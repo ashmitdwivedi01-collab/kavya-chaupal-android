@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: 3. Setup Java 17
+      - name: 3. Setup Java 17 (Android Build)
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -33,10 +33,10 @@ jobs:
             npx cap add android
           fi
 
-      - name: 6. Configure Native Permissions & Firebase Config
+      - name: 6. Configure Native Permissions (Camera, Mic, Audio, Notifications)
         run: |
           python3 - << 'EOF'
-          import os, shutil
+          import os, re
 
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
@@ -62,8 +62,11 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
+          # Copy google-services.json if user uploaded it to repo root
           if os.path.exists("google-services.json"):
+              import shutil
               shutil.copy("google-services.json", "android/app/google-services.json")
+              print("Copied google-services.json into android/app/")
           EOF
 
       - name: 7. Sync Web App into Android Native Project
