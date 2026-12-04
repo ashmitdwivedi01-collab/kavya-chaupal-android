@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: '20'
 
-      - name: 3. Setup Java 17 (Android Build)
+      - name: 3. Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
@@ -33,11 +33,12 @@ jobs:
             npx cap add android
           fi
 
-      - name: 6. Configure Native Permissions (Camera, Mic, Audio, Notifications)
+      - name: 6. Apply Official Kavya Chaupal App Icon, Permissions & Firebase Config
         run: |
           python3 - << 'EOF'
-          import os, re
+          import os, re, shutil, base64
 
+          # 1) Configure AndroidManifest permissions
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -62,11 +63,43 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
-          # Copy google-services.json if user uploaded it to repo root
+          # 2) Copy google-services.json
           if os.path.exists("google-services.json"):
-              import shutil
               shutil.copy("google-services.json", "android/app/google-services.json")
-              print("Copied google-services.json into android/app/")
+              print("Copied google-services.json")
+
+          # 3) Extract the exact official Kavya Chaupal PNG logo from www/index.html and replace ALL Capacitor launcher icons!
+          with open("www/index.html", "r", encoding="utf-8") as f:
+              html_txt = f.read()
+
+          m = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]{1000,})', html_txt)
+          if m:
+              raw_png = base64.b64decode(m.group(1))
+              res_root = "android/app/src/main/res"
+
+              # Remove adaptive icon XMLs that force the blue Capacitor X symbol on Android 8+
+              for anydpi in ["mipmap-anydpi-v26", "mipmap-anydpi"]:
+                  d = os.path.join(res_root, anydpi)
+                  if os.path.exists(d):
+                      shutil.rmtree(d)
+                      print("Removed Capacitor adaptive icon XML folder:", d)
+
+              # Write official Kavya Chaupal PNG to every density folder
+              densities = [
+                  "mipmap-mdpi",
+                  "mipmap-hdpi",
+                  "mipmap-xhdpi",
+                  "mipmap-xxhdpi",
+                  "mipmap-xxxhdpi",
+                  "drawable"
+              ]
+              for folder in densities:
+                  target_dir = os.path.join(res_root, folder)
+                  os.makedirs(target_dir, exist_ok=True)
+                  for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                      with open(os.path.join(target_dir, fname), "wb") as out_f:
+                          out_f.write(raw_png)
+              print("Installed official Kavya Chaupal PNG icon across all Android densities!")
           EOF
 
       - name: 7. Sync Web App into Android Native Project
@@ -81,5 +114,5 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v16.70-APK
+          name: KavyaChaupal-v16.75-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
