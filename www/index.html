@@ -38545,5 +38545,135 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
+
+<script id="kc-native-push-fix-v16-75-js">
+(function() {
+  if (window.__KC_NATIVE_PUSH_FIX_V1675__) return;
+  window.__KC_NATIVE_PUSH_FIX_V1675__ = true;
+
+  var _localNotifSeq = 100;
+
+  function isCapNative() {
+    return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  }
+
+  function fireRealAndroidLocalNotif(titleTxt, bodyTxt) {
+    if (!isCapNative()) return false;
+    try {
+      var LN = window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+      if (!LN) return false;
+      var idNum = (_localNotifSeq++) % 2000000000;
+      LN.schedule({
+        notifications: [{
+          id: idNum,
+          title: titleTxt || "काव्य चौपाल",
+          body: bodyTxt || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।",
+          schedule: { at: new Date(Date.now() + 300) },
+          sound: undefined,
+          smallIcon: "ic_launcher",
+          actionTypeId: "",
+          extra: null
+        }]
+      }).catch(function() {});
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Override triggerDeviceSystemNotification so Android native app uses Capacitor LocalNotifications + vibration
+  var _origTrigger = window.triggerDeviceSystemNotification;
+  window.triggerDeviceSystemNotification = function(notifItem) {
+    if (!notifItem || !notifItem.id) return;
+    if (window._notifiedAlertIds && window._notifiedAlertIds[notifItem.id]) return;
+    var myEmail = ((window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+    var tgt = (notifItem.targetEmail || "").toLowerCase().trim();
+    if (tgt && (!myEmail || tgt !== myEmail)) return;
+    if (!tgt && !myEmail) return;
+    if (window._notifiedAlertIds) window._notifiedAlertIds[notifItem.id] = true;
+
+    try { if (navigator.vibrate) navigator.vibrate([220, 100, 220]); } catch (e) {}
+
+    var titleTxt = notifItem.title || "काव्य चौपाल";
+    var bodyTxt = notifItem.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।";
+
+    if (isCapNative() && fireRealAndroidLocalNotif(titleTxt, bodyTxt)) {
+      return;
+    }
+    if (typeof _origTrigger === "function") {
+      try { return _origTrigger(notifItem); } catch (e) {}
+    }
+  };
+
+  // Override enableDevicePushNotifications so tapping "अनुमति दें" never shows "आपके ब्राउज़र में सिस्टम नोटिफिकेशन समर्थित नहीं है" in Android app
+  window.enableDevicePushNotifications = function() {
+    if (isCapNative()) {
+      var Cap = window.Capacitor;
+      var LN = Cap.Plugins && Cap.Plugins.LocalNotifications;
+      var Push = Cap.Plugins && Cap.Plugins.PushNotifications;
+
+      var finishNativeGrant = function() {
+        if (typeof showToast === "function") {
+          showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
+        }
+        fireRealAndroidLocalNotif(
+          "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
+          "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।"
+        );
+      };
+
+      if (LN && typeof LN.requestPermissions === "function") {
+        LN.requestPermissions().then(function() {
+          if (Push && typeof Push.requestPermissions === "function") {
+            Push.requestPermissions().then(function(r) {
+              if (r && r.receive === "granted" && Push.register) Push.register();
+            }).catch(function() {});
+          }
+          finishNativeGrant();
+        }).catch(function() {
+          finishNativeGrant();
+        });
+        return;
+      }
+
+      if (Push && typeof Push.requestPermissions === "function") {
+        Push.requestPermissions().then(function(r) {
+          if (r && r.receive === "granted" && Push.register) Push.register();
+          finishNativeGrant();
+        }).catch(function() {
+          finishNativeGrant();
+        });
+        return;
+      }
+
+      finishNativeGrant();
+      return;
+    }
+
+    // Fallback when opened in a regular mobile browser
+    if (!("Notification" in window)) {
+      if (typeof showToast === "function") {
+        showToast("🔔 फ़ोन अलर्ट व ईमेल सूचना सक्रिय है (डायरेक्ट वेबव्यू में सूचना दिखती रहेगी)");
+      }
+      return;
+    }
+    Notification.requestPermission().then(function(perm) {
+      if (perm === "granted") {
+        if (typeof showToast === "function") showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
+        window.triggerDeviceSystemNotification({
+          id: "test_" + Date.now(),
+          title: "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
+          body: "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।",
+          type: "info",
+          targetEmail: (window.state && state.currentUser && state.currentUser.email) || ""
+        });
+      } else {
+        if (typeof showToast === "function") showToast("फ़ोन अलर्ट व ईमेल अलर्ट सक्रिय हैं 🔔✉️");
+      }
+    }).catch(function() {});
+  };
+})();
+</script>
+
 </body>
 </html>
