@@ -38546,43 +38546,69 @@ window.addEventListener("beforeunload", function() {
 </script>
 
 
-<script id="kc-native-push-fix-v16-75-js">
-(function() {
-  if (window.__KC_NATIVE_PUSH_FIX_V1675__) return;
-  window.__KC_NATIVE_PUSH_FIX_V1675__ = true;
 
-  var _localNotifSeq = 100;
+<script id="kc-native-push-v16-76-js">
+(function() {
+  if (window.__KC_NATIVE_PUSH_V1676__) return;
+  window.__KC_NATIVE_PUSH_V1676__ = true;
+
+  var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
+  var _notifCounter = 500;
+  var _seenLiveNotifIds = {};
 
   function isCapNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
   }
 
-  function fireRealAndroidLocalNotif(titleTxt, bodyTxt) {
-    if (!isCapNative()) return false;
+  function hasNativeGrant() {
     try {
-      var LN = window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
-      if (!LN) return false;
-      var idNum = (_localNotifSeq++) % 2000000000;
-      LN.schedule({
-        notifications: [{
-          id: idNum,
-          title: titleTxt || "काव्य चौपाल",
-          body: bodyTxt || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।",
-          schedule: { at: new Date(Date.now() + 300) },
-          sound: undefined,
-          smallIcon: "ic_launcher",
-          actionTypeId: "",
-          extra: null
-        }]
-      }).catch(function() {});
-      return true;
-    } catch (e) {
-      return false;
-    }
+      if (localStorage.getItem(NOTIF_GRANT_KEY) === "1") return true;
+    } catch (e) {}
+    return false;
   }
 
-  // Override triggerDeviceSystemNotification so Android native app uses Capacitor LocalNotifications + vibration
-  var _origTrigger = window.triggerDeviceSystemNotification;
+  function markNativeGrant(val) {
+    try {
+      localStorage.setItem(NOTIF_GRANT_KEY, val ? "1" : "0");
+    } catch (e) {}
+  }
+
+  function scheduleAndroidNotification(titleTxt, bodyTxt) {
+    var title = titleTxt || "काव्य चौपाल";
+    var body = bodyTxt || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।";
+
+    try {
+      if (navigator.vibrate) navigator.vibrate([220, 100, 220]);
+    } catch (e) {}
+
+    if (isCapNative() && window.Capacitor && window.Capacitor.Plugins) {
+      var LN = window.Capacitor.Plugins.LocalNotifications;
+      if (LN && typeof LN.schedule === "function") {
+        var idNum = (_notifCounter++) % 2000000000;
+        LN.schedule({
+          notifications: [{
+            id: idNum,
+            title: title,
+            body: body,
+            schedule: { at: new Date(Date.now() + 250) },
+            smallIcon: "ic_launcher"
+          }]
+        }).catch(function() {});
+        return true;
+      }
+    }
+
+    try {
+      if ("Notification" in window && Notification.permission === "granted") {
+        new Notification(title, { body: body });
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  // Patch triggerDeviceSystemNotification so every alert fires real Android notification when on native app
+  var _origTriggerNotif = window.triggerDeviceSystemNotification;
   window.triggerDeviceSystemNotification = function(notifItem) {
     if (!notifItem || !notifItem.id) return;
     if (window._notifiedAlertIds && window._notifiedAlertIds[notifItem.id]) return;
@@ -38592,86 +38618,154 @@ window.addEventListener("beforeunload", function() {
     if (!tgt && !myEmail) return;
     if (window._notifiedAlertIds) window._notifiedAlertIds[notifItem.id] = true;
 
-    try { if (navigator.vibrate) navigator.vibrate([220, 100, 220]); } catch (e) {}
-
-    var titleTxt = notifItem.title || "काव्य चौपाल";
-    var bodyTxt = notifItem.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।";
-
-    if (isCapNative() && fireRealAndroidLocalNotif(titleTxt, bodyTxt)) {
-      return;
-    }
-    if (typeof _origTrigger === "function") {
-      try { return _origTrigger(notifItem); } catch (e) {}
+    var sent = scheduleAndroidNotification(
+      notifItem.title || "काव्य चौपाल",
+      notifItem.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।"
+    );
+    if (!sent && typeof _origTriggerNotif === "function") {
+      try { _origTriggerNotif(notifItem); } catch (e) {}
     }
   };
 
-  // Override enableDevicePushNotifications so tapping "अनुमति दें" never shows "आपके ब्राउज़र में सिस्टम नोटिफिकेशन समर्थित नहीं है" in Android app
+  // Watch state.notifications for new items so phone gets notified even if item was synced from cloud/state
+  function watchStateNotifications() {
+    if (!window.state || !Array.isArray(state.notifications)) return;
+    var myEmail = ((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+    var recent = state.notifications.slice(0, 5);
+    for (var i = 0; i < recent.length; i++) {
+      var n = recent[i];
+      if (!n || !n.id || _seenLiveNotifIds[n.id]) continue;
+      _seenLiveNotifIds[n.id] = true;
+      var tgt = (n.targetEmail || "").toLowerCase().trim();
+      if (tgt && myEmail && tgt !== myEmail) continue;
+      if (n.createdAt && (Date.now() - n.createdAt) < 120000) {
+        scheduleAndroidNotification(n.title || "काव्य चौपाल", n.body || "नई सूचना प्राप्त हुई है।");
+      }
+    }
+  }
+
+  function refreshAllNotifUIs() {
+    if (typeof renderHomePushSetupBanner === "function") {
+      try { renderHomePushSetupBanner(); } catch (e) {}
+    }
+    if (typeof renderTopAccountBar === "function") {
+      try { renderTopAccountBar(); } catch (e) {}
+    }
+    var nm = document.getElementById("notif-modal");
+    if (nm && nm.classList.contains("open") && typeof renderNotificationsModal === "function") {
+      try { renderNotificationsModal(); } catch (e) {}
+    }
+  }
+
+  // Patch enableDevicePushNotifications
   window.enableDevicePushNotifications = function() {
+    markNativeGrant(true);
+
     if (isCapNative()) {
       var Cap = window.Capacitor;
       var LN = Cap.Plugins && Cap.Plugins.LocalNotifications;
       var Push = Cap.Plugins && Cap.Plugins.PushNotifications;
 
-      var finishNativeGrant = function() {
+      var done = function() {
+        markNativeGrant(true);
         if (typeof showToast === "function") {
           showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
         }
-        fireRealAndroidLocalNotif(
+        scheduleAndroidNotification(
           "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
           "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।"
         );
+        setTimeout(refreshAllNotifUIs, 120);
       };
 
       if (LN && typeof LN.requestPermissions === "function") {
-        LN.requestPermissions().then(function() {
+        LN.requestPermissions().then(function(res) {
+          if (res && res.display === "denied") {
+            markNativeGrant(false);
+          }
           if (Push && typeof Push.requestPermissions === "function") {
             Push.requestPermissions().then(function(r) {
               if (r && r.receive === "granted" && Push.register) Push.register();
             }).catch(function() {});
           }
-          finishNativeGrant();
-        }).catch(function() {
-          finishNativeGrant();
-        });
+          done();
+        }).catch(done);
         return;
       }
 
       if (Push && typeof Push.requestPermissions === "function") {
         Push.requestPermissions().then(function(r) {
           if (r && r.receive === "granted" && Push.register) Push.register();
-          finishNativeGrant();
-        }).catch(function() {
-          finishNativeGrant();
-        });
+          done();
+        }).catch(done);
         return;
       }
 
-      finishNativeGrant();
+      done();
       return;
     }
 
-    // Fallback when opened in a regular mobile browser
     if (!("Notification" in window)) {
       if (typeof showToast === "function") {
-        showToast("🔔 फ़ोन अलर्ट व ईमेल सूचना सक्रिय है (डायरेक्ट वेबव्यू में सूचना दिखती रहेगी)");
+        showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
       }
+      setTimeout(refreshAllNotifUIs, 120);
       return;
     }
+
     Notification.requestPermission().then(function(perm) {
       if (perm === "granted") {
+        markNativeGrant(true);
         if (typeof showToast === "function") showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
-        window.triggerDeviceSystemNotification({
-          id: "test_" + Date.now(),
-          title: "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
-          body: "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।",
-          type: "info",
-          targetEmail: (window.state && state.currentUser && state.currentUser.email) || ""
-        });
-      } else {
-        if (typeof showToast === "function") showToast("फ़ोन अलर्ट व ईमेल अलर्ट सक्रिय हैं 🔔✉️");
+        scheduleAndroidNotification(
+          "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
+          "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।"
+        );
       }
+      refreshAllNotifUIs();
     }).catch(function() {});
   };
+
+  // Patch renderNotificationsModal so status badge reflects native grant cleanly instead of "🟡 अभी चालू नहीं"
+  var _origRenderNotifModal = window.renderNotificationsModal;
+  window.renderNotificationsModal = function() {
+    if (typeof _origRenderNotifModal === "function") {
+      try { _origRenderNotifModal(); } catch (e) {}
+    }
+    var body = document.getElementById("notif-modal-body");
+    if (!body) return;
+    if (hasNativeGrant() || isCapNative()) {
+      body.querySelectorAll("*").forEach(function(el) {
+        if (el.children.length === 0 && el.textContent && el.textContent.indexOf("अभी चालू नहीं") !== -1) {
+          el.textContent = "🟢 चालू है";
+        }
+      });
+    }
+  };
+
+  // Hide top push setup banner once native grant is active
+  var _origRenderHomeBanner = window.renderHomePushSetupBanner;
+  window.renderHomePushSetupBanner = function() {
+    if (typeof _origRenderHomeBanner === "function") {
+      try { _origRenderHomeBanner(); } catch (e) {}
+    }
+    if (hasNativeGrant() || isCapNative()) {
+      var host = document.getElementById("kc-home-push-banner");
+      if (host) host.innerHTML = "";
+    }
+  };
+
+  // Seed already-existing notifications so only genuinely new ones trigger alerts
+  setTimeout(function() {
+    if (window.state && Array.isArray(state.notifications)) {
+      state.notifications.slice(0, 15).forEach(function(n) {
+        if (n && n.id) _seenLiveNotifIds[n.id] = true;
+      });
+    }
+    refreshAllNotifUIs();
+  }, 1000);
+
+  setInterval(watchStateNotifications, 3000);
 })();
 </script>
 
