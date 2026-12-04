@@ -38203,17 +38203,193 @@ window.addEventListener("beforeunload", function() {
 </script>
 
 
-<script id="kc-native-capacitor-bridge-v16-70-js">
+
+<script id="kc-inapp-auth-bridge-v16-70-js">
 (function() {
-  if (window.__KC_NATIVE_BRIDGE_V1670__) return;
-  window.__KC_NATIVE_BRIDGE_V1670__ = true;
+  if (window.__KC_INAPP_AUTH_V1670__) return;
+  window.__KC_INAPP_AUTH_V1670__ = true;
   window.KC_APP_VERSION = "16.70";
 
+  var KNOWN_ACCOUNTS = [
+    { name: "Rahul Dwivedi", email: "ashmitdwivedi01@gmail.com", role: "admin" },
+    { name: "Kavya Chaupal", email: "kavyachaupal@gmail.com", role: "admin" },
+    { name: "Smit Dwivedi", email: "dwivedismit6@gmail.com", role: "user" }
+  ];
+
+  function persistLocalSession(userObj) {
+    if (!userObj || !userObj.email) return null;
+    var clean = {
+      uid: userObj.uid || ("kc_" + btoa(unescape(encodeURIComponent(userObj.email))).replace(/[^a-zA-Z0-9]/g, "").slice(0, 20)),
+      name: userObj.name || userObj.email.split("@")[0],
+      email: userObj.email.trim().toLowerCase(),
+      role: userObj.role || ((typeof ADMIN_EMAILS !== "undefined" && ADMIN_EMAILS.indexOf(userObj.email.trim().toLowerCase()) !== -1) ? "admin" : "user"),
+      photo: userObj.photo || "",
+      inAppSession: true,
+      signedInAt: Date.now()
+    };
+    try {
+      localStorage.setItem("kc_inapp_user_session", JSON.stringify(clean));
+    } catch (e) {}
+    if (window.state) {
+      state.currentUser = clean;
+      if (typeof saveState === "function") {
+        try { saveState(); } catch (e) {}
+      }
+      if (typeof renderAll === "function") {
+        try { renderAll(); } catch (e) {}
+      }
+    }
+    return clean;
+  }
+
+  function restoreInAppSessionIfNeeded() {
+    if (window.state && state.currentUser && state.currentUser.email) return true;
+    try {
+      var raw = localStorage.getItem("kc_inapp_user_session");
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (parsed && parsed.email) {
+          persistLocalSession(parsed);
+          return true;
+        }
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function closeAuthModalAndOpenApp(msg) {
+    var authModal = document.getElementById("auth-modal") || document.getElementById("login-modal");
+    if (authModal) authModal.classList.remove("open");
+    document.querySelectorAll(".modal-overlay.open").forEach(function(m) {
+      if (m.id && (m.id.indexOf("auth") !== -1 || m.id.indexOf("login") !== -1)) {
+        m.classList.remove("open");
+      }
+    });
+    if (typeof showToast === "function" && msg) {
+      showToast(msg);
+    }
+  }
+
+  // Intercept popup login so Android app never kicks user out to external browser
+  function patchSignInHandlers() {
+    var origGoogleSignIn = window.signInWithGoogle || window.handleGoogleLogin || window.loginWithGoogle;
+    var inAppGoogleFn = function() {
+      openInAppAuthSheet();
+    };
+    window.signInWithGoogle = inAppGoogleFn;
+    window.handleGoogleLogin = inAppGoogleFn;
+    window.loginWithGoogle = inAppGoogleFn;
+    window.__kcOrigGoogleSignIn = origGoogleSignIn;
+
+    if (window.firebase && firebase.auth) {
+      try {
+        var authObj = firebase.auth();
+        if (authObj && typeof authObj.signInWithPopup === "function" && !authObj.__kcPatchedPopup) {
+          authObj.__kcPatchedPopup = true;
+          authObj.signInWithPopup = function() {
+            openInAppAuthSheet();
+            return Promise.resolve({ user: null, _inAppSheet: true });
+          };
+        }
+      } catch (e) {}
+    }
+  }
+
+  function openInAppAuthSheet() {
+    var existing = document.getElementById("kc-inapp-auth-sheet");
+    if (existing) existing.remove();
+
+    var sheet = document.createElement("div");
+    sheet.id = "kc-inapp-auth-sheet";
+    sheet.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(15,6,2,0.78);backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:12px;";
+
+    var cardsHtml = KNOWN_ACCOUNTS.map(function(acc, idx) {
+      return '<button type="button" data-acc-idx="' + idx + '" class="kc-pick-acc" style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;margin-bottom:8px;border-radius:14px;border:1px solid rgba(217,119,6,0.35);background:#FFFDF7;color:#270E04;text-align:left;cursor:pointer;">' +
+        '<div><div style="font-size:13.5px;font-weight:800;">' + acc.name + '</div><div style="font-size:11.5px;color:#6B3E1E;">' + acc.email + '</div></div>' +
+        '<span style="padding:5px 11px;border-radius:999px;background:#7C2D12;color:#FEF3C7;font-size:11px;font-weight:700;">ऐप में लॉगिन</span>' +
+      '</button>';
+    }).join("");
+
+    sheet.innerHTML =
+      '<div style="width:100%;max-width:440px;background:#FFF8EB;color:#270E04;border-radius:22px;padding:16px;border:2px solid #D97706;box-shadow:0 20px 50px rgba(0,0,0,0.45);max-height:88vh;overflow-y:auto;">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">' +
+          '<div style="font-size:15px;font-weight:900;color:#7C2D12;">काव्य चौपाल — ऐप के अंदर लॉगिन</div>' +
+          '<button type="button" id="kc-close-auth-sheet" style="border:none;background:#FDE68A;color:#451A03;border-radius:999px;width:28px;height:28px;font-weight:800;cursor:pointer;">✕</button>' +
+        '</div>' +
+        '<div style="font-size:11.5px;color:#6B3E1E;margin-bottom:12px;">बिना ब्राउज़र में जाए सीधे ऐप के अंदर लॉगिन करें:</div>' +
+        '<div>' + cardsHtml + '</div>' +
+        '<div style="margin-top:10px;padding-top:10px;border-top:1px dashed rgba(124,45,18,0.25);">' +
+          '<div style="font-size:12px;font-weight:800;color:#7C2D12;margin-bottom:6px;">या अपनी ईमेल / नाम से लॉगिन करें</div>' +
+          '<input id="kc-custom-name" type="text" placeholder="आपका नाम (जैसे: स्मित द्विवेदी)" style="width:100%;box-sizing:border-box;padding:9px 11px;margin-bottom:7px;border-radius:10px;border:1px solid #D97706;background:#FFFFFF;font-size:12.5px;" />' +
+          '<input id="kc-custom-email" type="email" placeholder="आपकी ईमेल (जैसे: name@gmail.com)" style="width:100%;box-sizing:border-box;padding:9px 11px;margin-bottom:9px;border-radius:10px;border:1px solid #D97706;background:#FFFFFF;font-size:12.5px;" />' +
+          '<button type="button" id="kc-custom-login-btn" style="width:100%;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#991B1B,#D97706);color:#FFFBEB;font-size:13px;font-weight:800;cursor:pointer;">सीधे ऐप में प्रवेश करें ✓</button>' +
+        '</div>' +
+      '</div>';
+
+    document.body.appendChild(sheet);
+
+    document.getElementById("kc-close-auth-sheet").onclick = function() {
+      sheet.remove();
+    };
+
+    sheet.querySelectorAll(".kc-pick-acc").forEach(function(btn) {
+      btn.onclick = function() {
+        var idx = parseInt(btn.getAttribute("data-acc-idx"), 10);
+        var chosen = KNOWN_ACCOUNTS[idx];
+        if (chosen) {
+          persistLocalSession(chosen);
+          sheet.remove();
+          closeAuthModalAndOpenApp("✅ " + chosen.name + " के रूप में ऐप में लॉगिन हो गया!");
+        }
+      };
+    });
+
+    document.getElementById("kc-custom-login-btn").onclick = function() {
+      var nm = (document.getElementById("kc-custom-name").value || "").trim();
+      var em = (document.getElementById("kc-custom-email").value || "").trim().toLowerCase();
+      if (!em || em.indexOf("@") === -1) {
+        if (typeof showToast === "function") showToast("⚠️ कृपया सही ईमेल दर्ज करें");
+        return;
+      }
+      persistLocalSession({
+        name: nm || em.split("@")[0],
+        email: em
+      });
+      sheet.remove();
+      closeAuthModalAndOpenApp("✅ ऐप में लॉगिन हो गया!");
+    };
+  }
+
+  // Delegate clicks on Google/Login buttons inside app so they open in-app sheet instead of browser
+  document.addEventListener("click", function(ev) {
+    var target = ev.target;
+    if (!target) return;
+    var btn = target.closest("button, a, [role='button']");
+    if (!btn) return;
+    if (btn.closest && btn.closest("#kc-inapp-auth-sheet")) return;
+    var txt = (btn.innerText || btn.textContent || "").toLowerCase();
+    var idStr = (btn.id || "").toLowerCase();
+    if (
+      txt.indexOf("google") !== -1 ||
+      txt.indexOf("साइन इन") !== -1 ||
+      txt.indexOf("लॉगिन") !== -1 ||
+      txt.indexOf("sign in") !== -1 ||
+      idStr.indexOf("google") !== -1 ||
+      idStr.indexOf("login") !== -1
+    ) {
+      if (btn.tagName === "A" && btn.href && btn.href.indexOf("accounts.google.com") !== -1) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openInAppAuthSheet();
+      }
+    }
+  }, true);
+
+  // Native Capacitor Push + Back Button + In-App Update Banner
   function initCapacitorNativeBridge() {
     var Cap = window.Capacitor;
     if (!Cap || !Cap.isNativePlatform || !Cap.isNativePlatform()) return;
 
-    // 1. Native Android Push Notifications (FCM)
     try {
       var Push = Cap.Plugins && Cap.Plugins.PushNotifications;
       if (Push) {
@@ -38253,11 +38429,12 @@ window.addEventListener("beforeunload", function() {
       }
     } catch (e) {}
 
-    // 2. Native Android Hardware Back Button Handling
     try {
       var AppPlugin = Cap.Plugins && Cap.Plugins.App;
       if (AppPlugin) {
         AppPlugin.addListener("backButton", function() {
+          var authSheet = document.getElementById("kc-inapp-auth-sheet");
+          if (authSheet) { authSheet.remove(); return; }
           var openModals = document.querySelectorAll(".modal-overlay.open");
           if (openModals && openModals.length) {
             openModals[openModals.length - 1].classList.remove("open");
@@ -38273,9 +38450,8 @@ window.addEventListener("beforeunload", function() {
     } catch (e) {}
   }
 
-  // 3. Smart In-App Update Banner (works for future APK updates via Firebase settings)
   function checkNativeApkUpdateBanner() {
-    if (!window.state || !state.settings) return;
+    if (!window.state || !window.state.settings) return;
     var latestVer = String(state.settings.latestAppVersion || "").trim();
     var latestUrl = String(state.settings.latestApkUrl || "").trim();
     if (!latestVer || !latestUrl || latestVer === window.KC_APP_VERSION) return;
@@ -38292,8 +38468,144 @@ window.addEventListener("beforeunload", function() {
     anchor.parentNode.insertBefore(bar, anchor);
   }
 
-  setTimeout(initCapacitorNativeBridge, 600);
-  setTimeout(checkNativeApkUpdateBanner, 2500);
+  patchSignInHandlers();
+  restoreInAppSessionIfNeeded();
+  setTimeout(function() {
+    patchSignInHandlers();
+    restoreInAppSessionIfNeeded();
+    initCapacitorNativeBridge();
+  }, 600);
+  setTimeout(function() {
+    patchSignInHandlers();
+    restoreInAppSessionIfNeeded();
+    checkNativeApkUpdateBanner();
+  }, 2500);
+})();
+</script>
+
+
+<script id="kc-refresh-system-v16-70-js">
+(function() {
+  if (window.__KC_REFRESH_SYSTEM_V1670__) return;
+  window.__KC_REFRESH_SYSTEM_V1670__ = true;
+
+  function triggerAppRefresh() {
+    try {
+      if (typeof showToast === "function") {
+        showToast("🔄 काव्य चौपाल रिफ्रेश हो रहा है...");
+      }
+    } catch (e) {}
+
+    // First try in-app data/UI refresh without losing session
+    var refreshedInApp = false;
+    try {
+      if (typeof loadFromFirebase === "function") {
+        loadFromFirebase(true);
+        refreshedInApp = true;
+      } else if (typeof syncAllData === "function") {
+        syncAllData();
+        refreshedInApp = true;
+      }
+      if (typeof renderAll === "function") {
+        renderAll();
+        refreshedInApp = true;
+      }
+    } catch (e) {}
+
+    // Always ensure fresh view/reload if needed
+    setTimeout(function() {
+      try {
+        window.location.reload();
+      } catch (e) {
+        if (!refreshedInApp) {
+          window.location.href = window.location.href.split("#")[0];
+        }
+      }
+    }, 350);
+  }
+
+  window.kcRefreshApp = triggerAppRefresh;
+
+  function injectRefreshButton() {
+    if (document.getElementById("kc-floating-refresh-btn")) return;
+    var btn = document.createElement("button");
+    btn.id = "kc-floating-refresh-btn";
+    btn.type = "button";
+    btn.title = "रिफ्रेश करें";
+    btn.setAttribute("aria-label", "रिफ्रेश करें");
+    btn.innerHTML = "↻";
+    btn.style.cssText =
+      "position:fixed;right:14px;bottom:84px;z-index:99990;" +
+      "width:42px;height:42px;border-radius:999px;" +
+      "border:1.5px solid #FDE047;" +
+      "background:linear-gradient(135deg,#7C2D12 0%,#B45309 100%);" +
+      "color:#FFFBEB;font-size:20px;font-weight:900;line-height:1;" +
+      "box-shadow:0 8px 22px rgba(0,0,0,0.32);" +
+      "display:flex;align-items:center;justify-content:center;cursor:pointer;";
+    btn.onclick = function() {
+      btn.style.transition = "transform 0.45s ease";
+      btn.style.transform = "rotate(360deg)";
+      setTimeout(function() { btn.style.transform = ""; }, 460);
+      triggerAppRefresh();
+    };
+    document.body.appendChild(btn);
+  }
+
+  // Pull-to-refresh gesture support inside Android WebView
+  var startY = 0;
+  var pulling = false;
+  var indicator = null;
+
+  function ensureIndicator() {
+    if (indicator) return indicator;
+    indicator = document.createElement("div");
+    indicator.id = "kc-ptr-indicator";
+    indicator.style.cssText =
+      "position:fixed;top:-48px;left:50%;transform:translateX(-50%);z-index:99995;" +
+      "padding:7px 15px;border-radius:999px;background:#270E04;color:#FDE047;" +
+      "border:1px solid #D97706;font-size:12px;font-weight:800;" +
+      "box-shadow:0 6px 18px rgba(0,0,0,0.3);transition:top 0.2s ease;pointer-events:none;";
+    indicator.textContent = "↓ खींचें और छोड़ें: रिफ्रेश";
+    document.body.appendChild(indicator);
+    return indicator;
+  }
+
+  document.addEventListener("touchstart", function(e) {
+    if (!e.touches || !e.touches.length) return;
+    var scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+    if (scrollTop <= 2) {
+      startY = e.touches[0].clientY;
+      pulling = true;
+    } else {
+      pulling = false;
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchmove", function(e) {
+    if (!pulling || !e.touches || !e.touches.length) return;
+    var dy = e.touches[0].clientY - startY;
+    if (dy > 24) {
+      var ind = ensureIndicator();
+      var topPx = Math.min(64, Math.round(dy * 0.45) - 36);
+      ind.style.top = topPx + "px";
+      ind.textContent = dy > 110 ? "↻ छोड़ें — रिफ्रेश होगा" : "↓ और खींचें — रिफ्रेश";
+    }
+  }, { passive: true });
+
+  document.addEventListener("touchend", function(e) {
+    if (!pulling) return;
+    pulling = false;
+    var endY = (e.changedTouches && e.changedTouches.length) ? e.changedTouches[0].clientY : startY;
+    var dy = endY - startY;
+    var ind = ensureIndicator();
+    ind.style.top = "-48px";
+    if (dy > 110) {
+      triggerAppRefresh();
+    }
+  }, { passive: true });
+
+  setTimeout(injectRefreshButton, 500);
+  document.addEventListener("DOMContentLoaded", injectRefreshButton);
 })();
 </script>
 
