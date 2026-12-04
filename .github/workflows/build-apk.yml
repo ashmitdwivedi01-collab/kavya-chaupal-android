@@ -1,0 +1,82 @@
+name: Build Kavya Chaupal APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: 3. Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Install Capacitor Dependencies
+        run: npm install
+
+      - name: 5. Initialize Android Platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: 6. Configure Native Permissions & Firebase Config
+        run: |
+          python3 - << 'EOF'
+          import os, shutil
+
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.VIBRATE",
+              "android.permission.WAKE_LOCK"
+          ]
+          add_lines = []
+          for p in perms:
+              if p not in xml:
+                  add_lines.append(f'    <uses-permission android:name="{p}" />')
+          if add_lines:
+              xml = xml.replace("<application", "\n".join(add_lines) + "\n\n    <application", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(xml)
+
+          if os.path.exists("google-services.json"):
+              shutil.copy("google-services.json", "android/app/google-services.json")
+          EOF
+
+      - name: 7. Sync Web App into Android Native Project
+        run: npx cap sync android
+
+      - name: 8. Build KavyaChaupal APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 9. Upload Ready-to-Install APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KavyaChaupal-v16.70-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
