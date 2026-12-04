@@ -38769,5 +38769,137 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
+
+<script id="kc-call-ring-reliability-v16-77-js">
+(function() {
+  if (window.__KC_CALL_RING_V1677__) return;
+  window.__KC_CALL_RING_V1677__ = true;
+
+  var _lastAlertedCallId = "";
+
+  function getActiveUserEmail() {
+    var em = "";
+    try {
+      if (window.state && state.currentUser && state.currentUser.email) em = state.currentUser.email;
+    } catch (e) {}
+    if (!em) {
+      try {
+        var raw = localStorage.getItem("kc_inapp_user_session");
+        if (raw) {
+          var p = JSON.parse(raw);
+          if (p && p.email) em = p.email;
+        }
+      } catch (e) {}
+    }
+    return String(em || "").trim().toLowerCase();
+  }
+
+  function ensureIncomingOverlayTop() {
+    var ov = document.getElementById("global-incoming-call-overlay");
+    if (ov) ov.style.zIndex = "999995";
+  }
+
+  function bindCallerListenerForCurrentUser() {
+    var me = getActiveUserEmail();
+    if (me && typeof window.listenForIncomingCalls === "function") {
+      try { window.listenForIncomingCalls(me); } catch (e) {}
+    }
+  }
+
+  function checkRingingCallsDirectly() {
+    var me = getActiveUserEmail();
+    if (!window.db || !me || typeof ROOT_COL === "undefined") return;
+
+    db.collection(ROOT_COL).doc("live_calls").collection("rooms")
+      .where("status", "in", ["ringing", "connected"])
+      .get()
+      .then(function(snap) {
+        var nowTs = Date.now();
+        var foundRinging = null;
+        snap.forEach(function(doc) {
+          var d = Object.assign({ id: doc.id }, doc.data() || {});
+          var created = Number(d.createdAt || d.updatedAt || 0);
+          if (created && (nowTs - created) > 600000) return;
+          if (d.status === "ended" || d.status === "declined") return;
+
+          var callee = String(d.calleeEmail || "").trim().toLowerCase();
+          var caller = String(d.callerEmail || "").trim().toLowerCase();
+          var inParts = false;
+          var mySt = "";
+          if (Array.isArray(d.participants)) {
+            for (var i = 0; i < d.participants.length; i++) {
+              var pt = d.participants[i] || {};
+              if (String(pt.email || "").trim().toLowerCase() === me) {
+                inParts = true;
+                mySt = String(pt.status || "");
+                break;
+              }
+            }
+          }
+          if (!inParts && callee !== me && caller !== me) return;
+          if (mySt === "left" || mySt === "declined" || mySt === "removed") return;
+
+          if (d.status === "ringing" && caller !== me && (callee === me || mySt === "ringing")) {
+            foundRinging = d;
+          }
+        });
+
+        if (foundRinging && typeof window.showIncomingCallOverlay === "function") {
+          ensureIncomingOverlayTop();
+          if (!window.chaupalSocialState) window.chaupalSocialState = {};
+          if (!chaupalSocialState.incomingCallDoc || chaupalSocialState.incomingCallDoc.id !== foundRinging.id) {
+            chaupalSocialState.incomingCallDoc = foundRinging;
+            window.showIncomingCallOverlay(foundRinging);
+          }
+          if (_lastAlertedCallId !== foundRinging.id) {
+            _lastAlertedCallId = foundRinging.id;
+            var callerTitle = foundRinging.callerName || foundRinging.callerEmail || "काव्य चौपाल सदस्य";
+            var callKind = foundRinging.callType === "video" ? "वीडियो कॉल" : "ऑडियो कॉल";
+            try { if (navigator.vibrate) navigator.vibrate([400, 180, 400, 180, 400]); } catch (e) {}
+            if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+              var LN = window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+              if (LN && typeof LN.schedule === "function") {
+                LN.schedule({
+                  notifications: [{
+                    id: 9001,
+                    title: "📞 इनकमिंग " + callKind,
+                    body: callerTitle + " आपको कॉल कर रहे हैं — ऐप खोलकर उठाएँ",
+                    schedule: { at: new Date(Date.now() + 150) },
+                    smallIcon: "ic_launcher"
+                  }]
+                }).catch(function() {});
+              }
+            }
+          }
+        }
+      })
+      .catch(function() {});
+  }
+
+  var _origShowOverlay = window.showIncomingCallOverlay;
+  if (typeof _origShowOverlay === "function") {
+    window.showIncomingCallOverlay = function(callDoc) {
+      ensureIncomingOverlayTop();
+      return _origShowOverlay.apply(this, arguments);
+    };
+  }
+
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") {
+      bindCallerListenerForCurrentUser();
+      checkRingingCallsDirectly();
+    }
+  });
+
+  setTimeout(function() {
+    ensureIncomingOverlayTop();
+    bindCallerListenerForCurrentUser();
+    checkRingingCallsDirectly();
+  }, 1500);
+
+  setInterval(checkRingingCallsDirectly, 4000);
+})();
+</script>
+
 </body>
 </html>
