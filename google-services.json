@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "535311269440",
+    "project_id": "kavya-chaupal",
+    "storage_bucket": "kavya-chaupal.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:535311269440:android:5bf069b5dabbcca7c629a5",
+        "android_client_info": {
+          "package_name": "com.kavyachaupal.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "535311269440-lgatcc9bfhbtg11du48i0nc2b1b3uf5c.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBSz7tQlIkBXMdM9OtmG0dRiqTvgv33o6g"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "535311269440-lgatcc9bfhbtg11du48i0nc2b1b3uf5c.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
