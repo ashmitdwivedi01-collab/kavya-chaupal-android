@@ -24,19 +24,30 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Install Capacitor Dependencies
+      - name: 4. Install Fixed Kavya Chaupal Debug Keystore (Permanent SHA-1 for Native Google Sign-In)
+        run: |
+          if [ -f "kavya-debug.keystore" ]; then
+            mkdir -p ~/.android
+            cp kavya-debug.keystore ~/.android/debug.keystore
+            echo "✅ Fixed kavya-debug.keystore installed!"
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
+          else
+            echo "⚠️ kavya-debug.keystore not found in repo root — default random debug keystore will be used."
+          fi
+
+      - name: 5. Install Capacitor & Firebase Auth Dependencies
         run: npm install
 
-      - name: 5. Initialize Android Platform
+      - name: 6. Initialize Android Platform
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
 
-      - name: 6. Apply Official Kavya Chaupal Icon, Call/Push Permissions & Firebase Config
+      - name: 7. Apply Official Kavya Chaupal Icon, Call/Push Permissions & Firebase Config
         run: |
           python3 - << 'EOF'
-          import os, re, shutil, base64
+          import os, re, shutil, base64, json
 
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
@@ -71,7 +82,21 @@ jobs:
 
           if os.path.exists("google-services.json"):
               shutil.copy("google-services.json", "android/app/google-services.json")
-              print("Copied google-services.json")
+              print("✅ Copied google-services.json into android/app/")
+              try:
+                  with open("google-services.json", "r", encoding="utf-8") as gf:
+                      gdata = json.load(gf)
+                  web_clients = []
+                  for cl in gdata.get("client", []):
+                      for oc in cl.get("oauth_client", []):
+                          if oc.get("client_type") == 3:
+                              web_clients.append(oc.get("client_id"))
+                  if web_clients:
+                      print("✅ Found Google Web Client ID in google-services.json:", web_clients[0])
+                  else:
+                      print("⚠️ WARNING: No client_type 3 OAuth client in google-services.json. Add SHA-1 in Firebase Console and re-download google-services.json for Native Google Sign-In.")
+              except Exception as ex:
+                  print("Note reading google-services.json:", ex)
 
           with open("www/index.html", "r", encoding="utf-8") as f:
               html_txt = f.read()
@@ -92,20 +117,20 @@ jobs:
                   for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                       with open(os.path.join(target_dir, fname), "wb") as out_f:
                           out_f.write(raw_png)
-              print("Installed official Kavya Chaupal PNG icon across all Android densities!")
+              print("✅ Installed official Kavya Chaupal PNG icon across all Android densities!")
           EOF
 
-      - name: 7. Sync Web App into Android Native Project
+      - name: 8. Sync Web App into Android Native Project
         run: npx cap sync android
 
-      - name: 8. Build KavyaChaupal APK
+      - name: 9. Build KavyaChaupal APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
 
-      - name: 9. Upload Ready-to-Install APK
+      - name: 10. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v16.88-APK
+          name: KavyaChaupal-v16.89-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
