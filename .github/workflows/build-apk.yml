@@ -29,10 +29,10 @@ jobs:
           if [ -f "kavya-debug.keystore" ]; then
             mkdir -p ~/.android
             cp kavya-debug.keystore ~/.android/debug.keystore
-            echo "✅ Fixed kavya-debug.keystore installed!"
+            echo "Fixed kavya-debug.keystore installed!"
             keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
           else
-            echo "⚠️ kavya-debug.keystore not found in repo root."
+            echo "WARNING: kavya-debug.keystore not found in repo root."
           fi
 
       - name: 5. Install Capacitor & Firebase Auth Dependencies
@@ -44,12 +44,22 @@ jobs:
             npx cap add android
           fi
 
-      - name: 7. Apply Startup Crash Protection, Firebase Alignment, Icon & Permissions
+      - name: 7. Fix minSdk 23, Startup Crash Guard, Firebase BOM, Icon & Permissions
         run: |
           python3 - << 'EOF'
           import os, re, glob, shutil, base64, json
 
-          # A) Configure AndroidManifest permissions & FCM default channel
+          # A) Set minSdkVersion = 23 in android/variables.gradle (Required by Firebase Auth 23+)
+          vars_gradle = "android/variables.gradle"
+          if os.path.exists(vars_gradle):
+              with open(vars_gradle, "r", encoding="utf-8") as vf:
+                  vtxt = vf.read()
+              vtxt_new = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 23', vtxt)
+              with open(vars_gradle, "w", encoding="utf-8") as vf:
+                  vf.write(vtxt_new)
+              print("Updated android/variables.gradle -> minSdkVersion = 23")
+
+          # B) Configure AndroidManifest permissions & FCM default channel
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -81,7 +91,7 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
-          # B) Auto-detect google-services.json (or google-services (1).json etc.) & verify Web Client ID
+          # C) Auto-detect google-services.json (or google-services (1).json etc.) & verify Web Client ID
           gs_src = None
           if os.path.exists("google-services.json"):
               gs_src = "google-services.json"
@@ -93,7 +103,7 @@ jobs:
           has_web_client_id = False
           if gs_src:
               shutil.copy(gs_src, "android/app/google-services.json")
-              print(f"✅ Copied {gs_src} -> android/app/google-services.json")
+              print(f"Copied {gs_src} -> android/app/google-services.json")
               try:
                   with open("android/app/google-services.json", "r", encoding="utf-8") as gf:
                       gdata = json.load(gf)
@@ -101,13 +111,13 @@ jobs:
                       for oc in cl.get("oauth_client", []):
                           if oc.get("client_type") == 3 and oc.get("client_id"):
                               has_web_client_id = True
-                              print("✅ Found Google Web Client ID (client_type 3):", oc.get("client_id"))
+                              print("Found Google Web Client ID (client_type 3):", oc.get("client_id"))
               except Exception as ex:
-                  print("⚠️ Error parsing google-services.json:", ex)
+                  print("Error parsing google-services.json:", ex)
           else:
-              print("⚠️ WARNING: google-services.json not found in repo root!")
+              print("WARNING: google-services.json not found in repo root!")
 
-          # C) Prevent Resources$NotFoundException crash if google-services.json lacks client_type 3
+          # D) Safe FirebaseAuthentication config (skipNativeAuth=true prevents startup crash)
           if os.path.exists("capacitor.config.json"):
               with open("capacitor.config.json", "r", encoding="utf-8") as cf:
                   cap_cfg = json.load(cf)
@@ -115,14 +125,14 @@ jobs:
               fb_cfg["skipNativeAuth"] = True
               if has_web_client_id:
                   fb_cfg["providers"] = ["google.com"]
-                  print("✅ Enabled Native Google Provider with skipNativeAuth=true")
+                  print("Enabled Native Google Provider with skipNativeAuth=true")
               else:
                   fb_cfg["providers"] = []
-                  print("⚠️ No client_type 3 Web Client ID found — safely setting providers=[] to prevent startup crash!")
+                  print("WARNING: No client_type 3 Web Client ID found — setting providers=[] safely.")
               with open("capacitor.config.json", "w", encoding="utf-8") as cf:
                   json.dump(cap_cfg, cf, indent=2, ensure_ascii=False)
 
-          # D) Align Firebase BOM in android/app/build.gradle so push-notifications & firebase-authentication never conflict
+          # E) Align Firebase BOM 33.5.1 in android/app/build.gradle
           app_gradle = "android/app/build.gradle"
           if os.path.exists(app_gradle):
               with open(app_gradle, "r", encoding="utf-8") as gf:
@@ -135,9 +145,9 @@ jobs:
                   )
                   with open(app_gradle, "w", encoding="utf-8") as gf:
                       gf.write(gtxt)
-                  print("✅ Added unified Firebase BOM 33.5.1 to android/app/build.gradle")
+                  print("Added unified Firebase BOM 33.5.1 to android/app/build.gradle")
 
-          # E) Add zero-crash try/catch guard inside FirebaseAuthenticationPlugin.load()
+          # F) Add zero-crash try/catch guard inside FirebaseAuthenticationPlugin.load()
           plugin_java = "node_modules/@capacitor-firebase/authentication/android/src/main/java/io/capawesome/capacitorjs/plugins/firebase/authentication/FirebaseAuthenticationPlugin.java"
           if os.path.exists(plugin_java):
               with open(plugin_java, "r", encoding="utf-8") as pf:
@@ -168,9 +178,9 @@ jobs:
                           jtxt = jtxt[:start_brace + 1] + guarded + jtxt[end_brace:]
                           with open(plugin_java, "w", encoding="utf-8") as pf:
                               pf.write(jtxt)
-                          print("✅ Patched FirebaseAuthenticationPlugin.load() with zero-crash guard!")
+                          print("Patched FirebaseAuthenticationPlugin.load() with zero-crash guard!")
 
-          # F) Extract official 512x512 Kavya Chaupal PNG logo from www/index.html
+          # G) Extract official 512x512 Kavya Chaupal PNG logo from www/index.html
           with open("www/index.html", "r", encoding="utf-8") as f:
               html_txt = f.read()
 
@@ -190,7 +200,7 @@ jobs:
                   for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                       with open(os.path.join(target_dir, fname), "wb") as out_f:
                           out_f.write(raw_png)
-              print("✅ Installed official Kavya Chaupal PNG icon across all Android densities!")
+              print("Installed official Kavya Chaupal PNG icon across all Android densities!")
           EOF
 
       - name: 8. Sync Web App into Android Native Project
