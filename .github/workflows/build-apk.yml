@@ -24,7 +24,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Install Fixed Kavya Chaupal Debug Keystore (Permanent SHA-1 for Native Google Sign-In)
+      - name: 4. Install Fixed Kavya Chaupal Debug Keystore (Permanent SHA-1)
         run: |
           if [ -f "kavya-debug.keystore" ]; then
             mkdir -p ~/.android
@@ -32,7 +32,7 @@ jobs:
             echo "✅ Fixed kavya-debug.keystore installed!"
             keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
           else
-            echo "⚠️ kavya-debug.keystore not found in repo root — default random debug keystore will be used."
+            echo "⚠️ kavya-debug.keystore not found in repo root."
           fi
 
       - name: 5. Install Capacitor & Firebase Auth Dependencies
@@ -44,11 +44,12 @@ jobs:
             npx cap add android
           fi
 
-      - name: 7. Apply Official Kavya Chaupal Icon, Call/Push Permissions & Firebase Config
+      - name: 7. Apply Startup Crash Protection, Firebase Alignment, Icon & Permissions
         run: |
           python3 - << 'EOF'
-          import os, re, shutil, base64, json
+          import os, re, glob, shutil, base64, json
 
+          # A) Configure AndroidManifest permissions & FCM default channel
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -80,24 +81,96 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
+          # B) Auto-detect google-services.json (or google-services (1).json etc.) & verify Web Client ID
+          gs_src = None
           if os.path.exists("google-services.json"):
-              shutil.copy("google-services.json", "android/app/google-services.json")
-              print("✅ Copied google-services.json into android/app/")
+              gs_src = "google-services.json"
+          else:
+              cands = sorted(glob.glob("google-services*.json"))
+              if cands:
+                  gs_src = cands[-1]
+
+          has_web_client_id = False
+          if gs_src:
+              shutil.copy(gs_src, "android/app/google-services.json")
+              print(f"✅ Copied {gs_src} -> android/app/google-services.json")
               try:
-                  with open("google-services.json", "r", encoding="utf-8") as gf:
+                  with open("android/app/google-services.json", "r", encoding="utf-8") as gf:
                       gdata = json.load(gf)
-                  web_clients = []
                   for cl in gdata.get("client", []):
                       for oc in cl.get("oauth_client", []):
-                          if oc.get("client_type") == 3:
-                              web_clients.append(oc.get("client_id"))
-                  if web_clients:
-                      print("✅ Found Google Web Client ID in google-services.json:", web_clients[0])
-                  else:
-                      print("⚠️ WARNING: No client_type 3 OAuth client in google-services.json. Add SHA-1 in Firebase Console and re-download google-services.json for Native Google Sign-In.")
+                          if oc.get("client_type") == 3 and oc.get("client_id"):
+                              has_web_client_id = True
+                              print("✅ Found Google Web Client ID (client_type 3):", oc.get("client_id"))
               except Exception as ex:
-                  print("Note reading google-services.json:", ex)
+                  print("⚠️ Error parsing google-services.json:", ex)
+          else:
+              print("⚠️ WARNING: google-services.json not found in repo root!")
 
+          # C) Prevent Resources$NotFoundException crash if google-services.json lacks client_type 3
+          if os.path.exists("capacitor.config.json"):
+              with open("capacitor.config.json", "r", encoding="utf-8") as cf:
+                  cap_cfg = json.load(cf)
+              fb_cfg = cap_cfg.setdefault("plugins", {}).setdefault("FirebaseAuthentication", {})
+              fb_cfg["skipNativeAuth"] = True
+              if has_web_client_id:
+                  fb_cfg["providers"] = ["google.com"]
+                  print("✅ Enabled Native Google Provider with skipNativeAuth=true")
+              else:
+                  fb_cfg["providers"] = []
+                  print("⚠️ No client_type 3 Web Client ID found — safely setting providers=[] to prevent startup crash!")
+              with open("capacitor.config.json", "w", encoding="utf-8") as cf:
+                  json.dump(cap_cfg, cf, indent=2, ensure_ascii=False)
+
+          # D) Align Firebase BOM in android/app/build.gradle so push-notifications & firebase-authentication never conflict
+          app_gradle = "android/app/build.gradle"
+          if os.path.exists(app_gradle):
+              with open(app_gradle, "r", encoding="utf-8") as gf:
+                  gtxt = gf.read()
+              if "com.google.firebase:firebase-bom" not in gtxt:
+                  gtxt = gtxt.replace(
+                      "dependencies {",
+                      "dependencies {\n    implementation platform('com.google.firebase:firebase-bom:33.5.1')",
+                      1
+                  )
+                  with open(app_gradle, "w", encoding="utf-8") as gf:
+                      gf.write(gtxt)
+                  print("✅ Added unified Firebase BOM 33.5.1 to android/app/build.gradle")
+
+          # E) Add zero-crash try/catch guard inside FirebaseAuthenticationPlugin.load()
+          plugin_java = "node_modules/@capacitor-firebase/authentication/android/src/main/java/io/capawesome/capacitorjs/plugins/firebase/authentication/FirebaseAuthenticationPlugin.java"
+          if os.path.exists(plugin_java):
+              with open(plugin_java, "r", encoding="utf-8") as pf:
+                  jtxt = pf.read()
+              if "KC_SAFE_LOAD_GUARD" not in jtxt:
+                  m_load = re.search(r'public\s+void\s+load\s*\(\s*\)\s*\{', jtxt)
+                  if m_load:
+                      start_brace = m_load.end() - 1
+                      depth = 0
+                      end_brace = -1
+                      for idx in range(start_brace, len(jtxt)):
+                          if jtxt[idx] == '{':
+                              depth += 1
+                          elif jtxt[idx] == '}':
+                              depth -= 1
+                              if depth == 0:
+                                  end_brace = idx
+                                  break
+                      if end_brace > start_brace:
+                          body = jtxt[start_brace + 1:end_brace]
+                          guarded = (
+                              "\n        // KC_SAFE_LOAD_GUARD\n"
+                              "        try {\n" + body + "\n"
+                              "        } catch (Throwable kcLoadErr) {\n"
+                              "            android.util.Log.e(\"KC_FB_AUTH\", \"Safe load guard caught error\", kcLoadErr);\n"
+                              "        }\n    "
+                          )
+                          jtxt = jtxt[:start_brace + 1] + guarded + jtxt[end_brace:]
+                          with open(plugin_java, "w", encoding="utf-8") as pf:
+                              pf.write(jtxt)
+                          print("✅ Patched FirebaseAuthenticationPlugin.load() with zero-crash guard!")
+
+          # F) Extract official 512x512 Kavya Chaupal PNG logo from www/index.html
           with open("www/index.html", "r", encoding="utf-8") as f:
               html_txt = f.read()
 
@@ -132,5 +205,5 @@ jobs:
       - name: 10. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v16.89-APK
+          name: KavyaChaupal-v16.90-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
