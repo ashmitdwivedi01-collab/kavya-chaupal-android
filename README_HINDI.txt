@@ -1,21 +1,14 @@
-=== काव्य चौपाल Android ऐप (v16.89 — ऐप के अंदर सुरक्षित Google लॉगिन + पूर्ण ऑडिटेड संस्करण) ===
+=== काव्य चौपाल Android ऐप (v16.90 — Startup Crash Fix + Native Google Sign-In) ===
 
-1. ऐप के अंदर सीधे Google से लॉगिन (बिना Chrome खोले) चालू करने के लिए 1 बार का Firebase सेटअप:
-   - Firebase Console (https://console.firebase.google.com) → kavya-chaupal प्रोजेक्ट खोलें।
-   - Project Settings (⚙️) → Your apps → Android ऐप (com.kavyachaupal.app) चुनें।
-   - "Add fingerprint" दबाएँ और यह स्थायी SHA-1 पेस्ट करके Save करें:
-     SHA-1:   F4:AF:4E:DE:B8:2A:6F:FF:F2:0E:5F:76:25:E7:4E:D9:17:25:7D:44
-     SHA-256: FD:47:26:6E:D2:0E:3C:64:15:37:38:9E:45:19:F0:29:82:00:77:57:ED:3F:60:E1:A1:6F:4C:71:0B:47:14:1D
-   - वहीं से अपडेटेड `google-services.json` डाउनलोड करें।
+v16.89 में स्टार्टअप पर "keeps stopping" क्रैश रोकने के लिए ये 4 पक्के सुधार किए गए हैं:
+1. capacitor.config.json में `skipNativeAuth: true` — स्टार्टअप पर FirebaseAuth.getInstance() क्रैश बंद।
+2. android/app/build.gradle में एकीकृत Firebase BOM 33.5.1 — PushNotifications और FirebaseAuthentication का वर्ज़न टकराव खत्म।
+3. build-apk.yml में `google-services*.json` ऑटो-डिटेक्शन और `default_web_client_id` सुरक्षा जाँच।
+4. FirebaseAuthenticationPlugin.load() में ज़ीरो-क्रैश try/catch सुरक्षा।
 
-2. GitHub रिपॉजिटरी (`kavya-chaupal-android`) में ये फ़ाइलें अपलोड/अपडेट करें:
-   - `www/index.html`
-   - `package.json`
-   - `capacitor.config.json`
-   - `.github/workflows/build-apk.yml`
-   - `kavya-debug.keystore` (रिपॉजिटरी के मुख्य/root फोल्डर में)
-   - नई डाउनलोड की हुई `google-services.json` (रिपॉजिटरी के मुख्य/root फोल्डर में)
-
-3. GitHub Actions में `KavyaChaupal-v16.89-APK` बिल्ड होने पर एक बार इंस्टॉल कर लें।
-   - इसके बाद हर यूज़र अपने फ़ोन में सीधे ऐप के अंदर Google खाते या ईमेल-पासवर्ड से सुरक्षित लॉगिन कर सकेगा।
-   - स्थायी `kavya-debug.keystore` के कारण भविष्य के हर अपडेट में SHA-1 कभी नहीं बदलेगा।
+GitHub रिपॉजिटरी (`kavya-chaupal-android`) में अपडेट करें:
+- `www/index.html`
+- `package.json`
+- `capacitor.config.json`
+- `.github/workflows/build-apk.yml`
+(और `kavya-debug.keystore` तथा `google-services.json` पहले की तरह मुख्य फ़ोल्डर में रहें।)
