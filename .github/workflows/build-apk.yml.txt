@@ -1,0 +1,161 @@
+name: Build Kavya Chaupal APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 3. Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: 4. Install Fixed Kavya Chaupal Debug Keystore (Permanent SHA-1)
+        run: |
+          if [ -f "kavya-debug.keystore" ]; then
+            mkdir -p ~/.android
+            cp kavya-debug.keystore ~/.android/debug.keystore
+            echo "Fixed kavya-debug.keystore installed!"
+            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
+          else
+            echo "WARNING: kavya-debug.keystore not found in repo root."
+          fi
+
+      - name: 5. Install Capacitor & Firebase Auth Dependencies
+        run: npm install
+
+      - name: 6. Initialize Android Platform
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+
+      - name: 7. Apply Official Icon, Permissions & Safe Firebase Config
+        run: |
+          python3 - << 'EOF'
+          import os, re, glob, shutil, base64, json
+
+          # A) Configure AndroidManifest permissions & FCM default channel
+          manifest_path = "android/app/src/main/AndroidManifest.xml"
+          with open(manifest_path, "r", encoding="utf-8") as f:
+              xml = f.read()
+
+          perms = [
+              "android.permission.INTERNET",
+              "android.permission.ACCESS_NETWORK_STATE",
+              "android.permission.CAMERA",
+              "android.permission.RECORD_AUDIO",
+              "android.permission.MODIFY_AUDIO_SETTINGS",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.VIBRATE",
+              "android.permission.WAKE_LOCK",
+              "android.permission.USE_FULL_SCREEN_INTENT",
+              "android.permission.RECEIVE_BOOT_COMPLETED",
+              "android.permission.SCHEDULE_EXACT_ALARM"
+          ]
+          add_lines = []
+          for p in perms:
+              if p not in xml:
+                  add_lines.append(f'    <uses-permission android:name="{p}" />')
+          if add_lines:
+              xml = xml.replace("<application", "\n".join(add_lines) + "\n\n    <application", 1)
+
+          fcm_meta = '        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="kc_incoming_calls" />'
+          if "default_notification_channel_id" not in xml:
+              xml = xml.replace("</application>", fcm_meta + "\n    </application>", 1)
+
+          with open(manifest_path, "w", encoding="utf-8") as f:
+              f.write(xml)
+
+          # B) Auto-detect google-services.json (or google-services (1).json etc.) & verify Web Client ID
+          gs_src = None
+          if os.path.exists("google-services.json"):
+              gs_src = "google-services.json"
+          else:
+              cands = sorted(glob.glob("google-services*.json"))
+              if cands:
+                  gs_src = cands[-1]
+
+          has_web_client_id = False
+          if gs_src:
+              shutil.copy(gs_src, "android/app/google-services.json")
+              print(f"Copied {gs_src} -> android/app/google-services.json")
+              try:
+                  with open("android/app/google-services.json", "r", encoding="utf-8") as gf:
+                      gdata = json.load(gf)
+                  for cl in gdata.get("client", []):
+                      for oc in cl.get("oauth_client", []):
+                          if oc.get("client_type") == 3 and oc.get("client_id"):
+                              has_web_client_id = True
+                              print("Found Google Web Client ID (client_type 3):", oc.get("client_id"))
+              except Exception as ex:
+                  print("Error parsing google-services.json:", ex)
+          else:
+              print("WARNING: google-services.json not found in repo root!")
+
+          # C) Safe FirebaseAuthentication config (skipNativeAuth=true prevents startup crash)
+          if os.path.exists("capacitor.config.json"):
+              with open("capacitor.config.json", "r", encoding="utf-8") as cf:
+                  cap_cfg = json.load(cf)
+              fb_cfg = cap_cfg.setdefault("plugins", {}).setdefault("FirebaseAuthentication", {})
+              fb_cfg["skipNativeAuth"] = True
+              if has_web_client_id:
+                  fb_cfg["providers"] = ["google.com"]
+                  print("Enabled Native Google Provider with skipNativeAuth=true")
+              else:
+                  fb_cfg["providers"] = []
+                  print("WARNING: No client_type 3 Web Client ID found — setting providers=[] safely.")
+              with open("capacitor.config.json", "w", encoding="utf-8") as cf:
+                  json.dump(cap_cfg, cf, indent=2, ensure_ascii=False)
+
+          # D) Extract official 512x512 Kavya Chaupal PNG logo from www/index.html
+          with open("www/index.html", "r", encoding="utf-8") as f:
+              html_txt = f.read()
+
+          m = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]{1000,})', html_txt)
+          if m:
+              raw_png = base64.b64decode(m.group(1))
+              res_root = "android/app/src/main/res"
+
+              for anydpi in ["mipmap-anydpi-v26", "mipmap-anydpi"]:
+                  d = os.path.join(res_root, anydpi)
+                  if os.path.exists(d):
+                      shutil.rmtree(d)
+
+              for folder in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi", "drawable"]:
+                  target_dir = os.path.join(res_root, folder)
+                  os.makedirs(target_dir, exist_ok=True)
+                  for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
+                      with open(os.path.join(target_dir, fname), "wb") as out_f:
+                          out_f.write(raw_png)
+              print("Installed official Kavya Chaupal PNG icon across all Android densities!")
+          EOF
+
+      - name: 8. Sync Web App into Android Native Project
+        run: npx cap sync android
+
+      - name: 9. Build KavyaChaupal APK
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: 10. Upload Ready-to-Install APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: KavyaChaupal-v16.90-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
