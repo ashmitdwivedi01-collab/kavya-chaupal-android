@@ -14,6 +14,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "535311269440-q0affpqhbtb5ulmtb7bva0hvluqargnj.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.kavyachaupal.app",
+            "certificate_hash": "f4af4edeb82a6ffff20e5f7625e74ed917257d44"
+          }
+        },
+        {
           "client_id": "535311269440-lgatcc9bfhbtg11du48i0nc2b1b3uf5c.apps.googleusercontent.com",
           "client_type": 3
         }

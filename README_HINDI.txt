@@ -1,20 +1,21 @@
-काव्य चौपाल — मुफ़्त असली Android APK बनाने की सरल विधि
-============================================================
+=== काव्य चौपाल Android ऐप (v16.89 — ऐप के अंदर सुरक्षित Google लॉगिन + पूर्ण ऑडिटेड संस्करण) ===
 
-1. GitHub पर नया रिपॉजिटरी बनाएँ:
-   - github.com पर लॉगिन करें -> '+' -> 'New repository'
-   - नाम लिखें: kavya-chaupal-apk -> Create repository
+1. ऐप के अंदर सीधे Google से लॉगिन (बिना Chrome खोले) चालू करने के लिए 1 बार का Firebase सेटअप:
+   - Firebase Console (https://console.firebase.google.com) → kavya-chaupal प्रोजेक्ट खोलें।
+   - Project Settings (⚙️) → Your apps → Android ऐप (com.kavyachaupal.app) चुनें।
+   - "Add fingerprint" दबाएँ और यह स्थायी SHA-1 पेस्ट करके Save करें:
+     SHA-1:   F4:AF:4E:DE:B8:2A:6F:FF:F2:0E:5F:76:25:E7:4E:D9:17:25:7D:44
+     SHA-256: FD:47:26:6E:D2:0E:3C:64:15:37:38:9E:45:19:F0:29:82:00:77:57:ED:3F:60:E1:A1:6F:4C:71:0B:47:14:1D
+   - वहीं से अपडेटेड `google-services.json` डाउनलोड करें।
 
-2. फ़ाइलें अपलोड करें:
-   - इस ZIP को अनज़िप करें।
-   - Firebase से डाउनलोड की हुई 'google-services.json' फ़ाइल को इसी फ़ोल्डर (package.json के साथ) में रखें।
-   - सभी फ़ाइलों और फ़ोल्डरों (.github, www, package.json, capacitor.config.json, google-services.json) को GitHub रिपॉजिटरी में अपलोड कर दें।
+2. GitHub रिपॉजिटरी (`kavya-chaupal-android`) में ये फ़ाइलें अपलोड/अपडेट करें:
+   - `www/index.html`
+   - `package.json`
+   - `capacitor.config.json`
+   - `.github/workflows/build-apk.yml`
+   - `kavya-debug.keystore` (रिपॉजिटरी के मुख्य/root फोल्डर में)
+   - नई डाउनलोड की हुई `google-services.json` (रिपॉजिटरी के मुख्य/root फोल्डर में)
 
-3. 4 मिनट में असली APK डाउनलोड करें:
-   - GitHub में ऊपर 'Actions' टैब पर क्लिक करें।
-   - 'Build Kavya Chaupal APK' पर हरा टिक (✅) आने का इंतज़ार करें।
-   - उस पर क्लिक करें और नीचे Artifacts से 'KavyaChaupal-v16.70-APK' डाउनलोड कर लें।
-
-4. भविष्य में अपडेट कैसे करें?
-   - रचनाएँ, कवि, कार्यक्रम, वीडियो, चैट: Firebase से अपने आप तुरंत अपडेट होते रहेंगे।
-   - नया फ़ीचर/डिज़ाइन जोड़ने के लिए: बस GitHub के 'www/index.html' में नई फ़ाइल अपलोड करें—GitHub 4 मिनट में नई APK बना देगा।
+3. GitHub Actions में `KavyaChaupal-v16.89-APK` बिल्ड होने पर एक बार इंस्टॉल कर लें।
+   - इसके बाद हर यूज़र अपने फ़ोन में सीधे ऐप के अंदर Google खाते या ईमेल-पासवर्ड से सुरक्षित लॉगिन कर सकेगा।
+   - स्थायी `kavya-debug.keystore` के कारण भविष्य के हर अपडेट में SHA-1 कभी नहीं बदलेगा।
