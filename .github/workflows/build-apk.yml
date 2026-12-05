@@ -118,12 +118,57 @@ jobs:
           if "default_notification_channel_id" not in xml:
               xml = xml.replace("</application>", fcm_meta + "\n    </application>", 1)
 
-          # Allow true horizontal/landscape sensor rotation on MainActivity
+          # Lock ENTIRE app to Portrait by default; Studio unlocks rotation via KCAndroidOrientation JS bridge!
           if "android:screenOrientation=" not in xml:
-              xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:screenOrientation="fullSensor"\2', xml, count=1)
+              xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', xml, count=1)
+          else:
+              xml = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', xml, count=1)
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
+
+          # D2) Inject Studio-only native orientation controller into MainActivity.java
+          main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
+          if os.path.exists(main_act):
+              java_lines = [
+                  "package com.kavyachaupal.app;",
+                  "",
+                  "import android.content.pm.ActivityInfo;",
+                  "import android.webkit.JavascriptInterface;",
+                  "import com.getcapacitor.BridgeActivity;",
+                  "",
+                  "public class MainActivity extends BridgeActivity {",
+                  "    private boolean kcOriBridgeAdded = false;",
+                  "",
+                  "    @Override",
+                  "    public void onStart() {",
+                  "        super.onStart();",
+                  "        if (!kcOriBridgeAdded && getBridge() != null && getBridge().getWebView() != null) {",
+                  "            kcOriBridgeAdded = true;",
+                  "            getBridge().getWebView().addJavascriptInterface(new Object() {",
+                  "                @JavascriptInterface",
+                  "                public void setMode(final String mode) {",
+                  "                    runOnUiThread(new Runnable() {",
+                  "                        @Override",
+                  "                        public void run() {",
+                  "                            if (\"landscape\".equals(mode)) {",
+                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);",
+                  "                            } else if (\"sensor\".equals(mode)) {",
+                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);",
+                  "                            } else {",
+                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);",
+                  "                            }",
+                  "                        }",
+                  "                    });",
+                  "                }",
+                  "            }, \"KCAndroidOrientation\");",
+                  "        }",
+                  "    }",
+                  "}"
+              ]
+              with open(main_act, "w", encoding="utf-8") as jf:
+                  jf.write("\n".join(java_lines) + "\n")
+              print("Installed Studio-only KCAndroidOrientation native bridge in MainActivity.java!")
 
           # E) Smart google-services*.json picker: score ALL matching files and pick the one with SHA-1 + Web Client ID!
           gs_cands = sorted(set(glob.glob("google-services*.json") + glob.glob("**/google-services*.json", recursive=True)))
@@ -251,5 +296,5 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v18.01-APK
+          name: KavyaChaupal-v18.10-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
