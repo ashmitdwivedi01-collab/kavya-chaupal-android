@@ -24,32 +24,33 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 4. Install Fixed Kavya Chaupal Debug Keystore (Permanent SHA-1)
-        run: |
-          if [ -f "kavya-debug.keystore" ]; then
-            mkdir -p ~/.android
-            cp kavya-debug.keystore ~/.android/debug.keystore
-            echo "Fixed kavya-debug.keystore installed!"
-            keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android | grep -E "SHA1:|SHA256:" || true
-          else
-            echo "WARNING: kavya-debug.keystore not found in repo root."
-          fi
-
-      - name: 5. Install Capacitor & Firebase Auth Dependencies
+      - name: 4. Install Capacitor & Firebase Auth Dependencies
         run: npm install
 
-      - name: 6. Initialize Android Platform
+      - name: 5. Initialize Android Platform
         run: |
           if [ ! -d "android" ]; then
             npx cap add android
           fi
 
-      - name: 7. Fix minSdk 23, Startup Crash Guard, Firebase BOM, Icon & Permissions
+      - name: 6. Lock Exact SHA-1 Keystore, minSdk 23, google-services.json, BOM & Icon
         run: |
           python3 - << 'EOF'
           import os, re, glob, shutil, base64, json
 
-          # A) Set minSdkVersion = 23 in android/variables.gradle (Required by Firebase Auth 23+)
+          TARGET_SHA1_HEX = "f4af4edeb82a6ffff20e5f7625e74ed917257d44"
+          EMBEDDED_KEYSTORE_B64 = "MIIK1gIBAzCCCoAGCSqGSIb3DQEHAaCCCnEEggptMIIKaTCCBcAGCSqGSIb3DQEHAaCCBbEEggWtMIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFDNzFaacKIGt4CijtwekzAsKgxcIAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQvd+vCthecbrGGFA5Cby4uASCBNCOhyBJwSdcwbfQ/iklZgpqeniEfD7XWjG9W0luhe5g3Tp6p6+fmpftfnU6QoxQ+U+BcMHJ28VwRuMuYxPIrItSfKpfUQLW74Sp+I4Ii+LcxwjiRsRrxko5SIrHTBbitOXbS7sjrakhbFsDLiP5j/PDlXlgrOWHA1CmZ3xJaRGU+5jSkhLDsuu8mQ2gVepIbCSV8sF+9qTZr95kFFOO6TgNs97jjuK6sgL8RrHmk10zAJxd7HSUce5GrD3S//2q+9Hln2dwOXkVMUL9hECxKLB9ygfKeoBPdtvPqdj+cBXneL1yqvd1DsYiHxa9p0jL8WNa+RzkaN66L6llmnydgD8NurPsQDK6eepgJyNE76E/HVfJmBcEJ4BBkHn0K7xBWnUmn0ogLKH6NKx7JjYP2KWOACkj/288yIRUfOJIpZD+dyAuNs5mc6mhphNhT/Ozx6FkL+wbxnPjtIrhdSkiJHeNMMrYCEEpfM0SRWCZFtjkJ2ouGaaeJvNgQZC0xETPg14v9WQKVABWYzHXk6BqtjzyXWVKVm7Q50aivYjo+lAEIOF0rclyAirzQvu8lQt/G2Pvixwyb+HNFhfVDun84Bul/f9syEfzfaE7UKnq50oUzjPVz17l2A+hcN6nl9PyoK3V/9eMK1wqwXH9mltoAQH5ZLGaviUW2Q4RvQO046oTBnmpi2hrqVIeJ3S1xNwczbS52OK9DHWk3MoXonEXVLkaA7dLoLrZSfGG862k/zNpuRE4fZyg7z4zpOZrunbYSWdkk9gSq8JGK8KK52wRuPgg2rwm3Ye2ULINqCZOkqIKsIVYNtt4Ytl3d0FF7kbv/+QBzso7h12oQugpuGN1RNoUTGUjQL1gnQIrjE9Q1DIU5xKiyrMKoDU0FS82WNPfxNq2zeav131eaJDVt0N3MOP30OYO2QHLBV/IuJ7GTYfuAdBSg5erO/tGx9X8Mix90Jjd+I+AHzVPJCD6rAn+sAuyGFM9ZCP+ivydIIxR3ZjLBdqQBOWj0KZWlDD8xYyYWNuiE7aUOaONaWIDvNlHh/gXmQ3eFTpaJg86Bwok/YzFjQiXZKskZFZwHz1pBSxDcb6PrT2nuEWXZ1kLS9WESqFYfUkdXnZfd2d9kHz8IKrFFohfrtH7TkumKPdXCnRyPIQobwO8fafSo2uuoKJudEahKftp1yecXsyrg11Ejs6WylvoBYQuc7zoDpfr+C6VMkeMdZokL7c8gCE6XtMVxGnvtFqf+7QMU0KBJ5jI/l++qyf1jIa9i1KWVzzsiugAbsccAXWijk0DjZjvJKF3MlK3G21ufJxg3e3pJE2orh2YWsTilEbl6kg6CWMfHfCl4tiwiuPHjBBTztOE9BFZEi27GFwmOuegUIKGE8rhWvKD/Hgd6iDmTA8yOR01tPGJQgvxAQaU/DN6A6m+h8B9wzwRRrzhRSFtlmw5APoA3JgN2PS5/hBt5ekj9PwT4YPvcE+GuJWdXZAfmVjK6Y0iaO2ifVpjT50vDL/V69eMxUfVVZXYJTMp8hEYRHdw0naX30o6HcaU7X3uu4IlLVfTF4X+b+f58nKzT32Xu/FdRpD3CPDKsP2kGX70RNSXIP75kCwiZ4dJZsZ47Vou5cPZDZ3Wi5f7C/LbjVN8Ks+wv4o2IDFSMC0GCSqGSIb3DQEJFDEgHh4AYQBuAGQAcgBvAGkAZABkAGUAYgB1AGcAawBlAHkwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5NjQ1NDg0NTQzMTCCBKEGCSqGSIb3DQEHBqCCBJIwggSOAgEAMIIEhwYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBTbIsmt0f6D4z3hc5WkTFBptLMVKQICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEELfK3xEC9XaNcUk+yMvqTfeAggQQqDIL5BKB+3YN1L/BTSAo/mwiDecF9gpaMjstwV8oI4EOiFBOKU5Xz56VEuOcm+gAz0cv8jOjeKBLV1f6iOCyHD2dOO8zcyDDiZRR9L/szvXaVoF63dW1OWiaHa82HnuFTWzI/BuDQGidp4x69HqhguPfRIlFpybRJZb9Jp5G7wEZ3TLIlhuH7ez0bXa4RumxPVZ729l9l87GZmke1oZEjlYyw0aA8U998lfQuZrJnzjIPcHktL9GktwrNgqmSU10vaxDCQXy87pvzr9tSd3sxOQQz9HVQMMSgm6/3Y1bqOPxYR8phnsVt7wJQ6FY4+NNASeeQq9W/sIR1x9DAA41C9Lx6o/pTz3EYDs1AQ777NQnHEHNm9IXrCGj6p+TsV5L3L0z/px1IWb65gV1sC1qNvVIfOIvXPxqNNMmGQ+074CnB2yneejbFidywi2txI8kasdzV7C6jzDK+otCiSBSg+bu3bXdPi93CKTvwtQ4uGCOoDKtQq6iVb3j/yhL5f9BCiwiRsXczDDNz/lrbLHhgbtOKu3xPVFtWvHDLfPKJuut7m5sIja9Gb2pGsQ4vTGTnJK7vl76ghjCBcDAu5PiUwj/cgN9Kt7uBJ35hExgJDBuiEj6+MjL2D+6YcFfEC13bb8IJEyYgWGxT7lTEYujrK4AwgGmO/bvIK9Xofwgoi/WLjVLh9jMC3f+zLUTl9cRVaS1kR42YHtm9XWY98R8p+P6ARDwvC/DjdoZWAr7ArOUEiTS7wF1uhkDz6cN7em17IFUlMd7PLy5q5SlIgBwSoy6Rb2uv08Vc0VQEV1IMVDGVHIlNuZ6NkdAGJbeFRLWjVBmWMOvBOXePB3QZWxQIEkat+Qcm+WSPUdSQPEwL3wz6qBC1xrK8r/v3G4wR61cqLU0rysCLW1gbl1bFNZCjTfth26KoObxC/yZ0SMUYZkX8lUWq3tafI2hNeK6X+8jEeEZPJeiWtmEuYiuInN5fM5r8BxBgpvYls0lb3GqR5MC5V0JvUv+diZxMpLPEuq9aA0s3EBB4lzS0agWNRfvvKtPjokcKS/WSf0ItC+B4MLTE4S3lFp5E5rdwEfBPQhnT9fgTok35eIUvi/x/IQL+8eULxc97Ia5Qh+UncAyaZzpmkT9jp6Mifg6v2XILGCTZTYCdKU/vaKGsxMN+NSNERAcfTOsxwE1tQmTuwC96bnadWCckx7F3tzl86NfkWSFrZT/b8UNxq2wGgxqVivtXkMtGN+rHT5/cYNAUoYqVmwv3eAMXb+qM4FP5HFQGAw8nXKKzsS029uqrOS1OnMhvYLoB757wLoZH+XCBI18GTP8oKhZzqGDS2gLGXFbDad9ERvzv4OLxCXHvUw/dv4pczECWaMZWbGY1lQgmHvxUWowTTAxMA0GCWCGSAFlAwQCAQUABCBWX0dyFYqinFsmmVtGwX58lxleR4Al5SZPgIaauqSMbAQUL+g4Bl9monzG2/UJBQlTtDUQoywCAicQ"
+
+          # A) ALWAYS place the exact fixed kavya-debug.keystore into BOTH android/app/ and ~/.android/
+          ks_bytes = open("kavya-debug.keystore", "rb").read() if os.path.exists("kavya-debug.keystore") else base64.b64decode(EMBEDDED_KEYSTORE_B64)
+          os.makedirs(os.path.expanduser("~/.android"), exist_ok=True)
+          with open(os.path.expanduser("~/.android/debug.keystore"), "wb") as f:
+              f.write(ks_bytes)
+          with open("android/app/kavya-debug.keystore", "wb") as f:
+              f.write(ks_bytes)
+          print("Locked fixed kavya-debug.keystore into android/app/kavya-debug.keystore & ~/.android/debug.keystore")
+
+          # B) Set minSdkVersion = 23 in android/variables.gradle (Required by Firebase Auth 23+)
           vars_gradle = "android/variables.gradle"
           if os.path.exists(vars_gradle):
               with open(vars_gradle, "r", encoding="utf-8") as vf:
@@ -59,7 +60,36 @@ jobs:
                   vf.write(vtxt_new)
               print("Updated android/variables.gradle -> minSdkVersion = 23")
 
-          # B) Configure AndroidManifest permissions & FCM default channel
+          # C) Explicitly bind signingConfigs.debug + Firebase BOM 33.5.1 in android/app/build.gradle
+          app_gradle = "android/app/build.gradle"
+          if os.path.exists(app_gradle):
+              with open(app_gradle, "r", encoding="utf-8") as gf:
+                  gtxt = gf.read()
+              if "kavya-debug.keystore" not in gtxt and "buildTypes {" in gtxt:
+                  signing_block = (
+                      "    signingConfigs {\n"
+                      "        debug {\n"
+                      "            storeFile file('kavya-debug.keystore')\n"
+                      "            storePassword 'android'\n"
+                      "            keyAlias 'androiddebugkey'\n"
+                      "            keyPassword 'android'\n"
+                      "        }\n"
+                      "    }\n"
+                      "    buildTypes {"
+                  )
+                  gtxt = gtxt.replace("buildTypes {", signing_block, 1)
+                  print("Bound explicit signingConfigs.debug -> kavya-debug.keystore in android/app/build.gradle")
+              if "com.google.firebase:firebase-bom" not in gtxt:
+                  gtxt = gtxt.replace(
+                      "dependencies {",
+                      "dependencies {\n    implementation platform('com.google.firebase:firebase-bom:33.5.1')",
+                      1
+                  )
+                  print("Added unified Firebase BOM 33.5.1 to android/app/build.gradle")
+              with open(app_gradle, "w", encoding="utf-8") as gf:
+                  gf.write(gtxt)
+
+          # D) Configure AndroidManifest permissions & FCM default channel
           manifest_path = "android/app/src/main/AndroidManifest.xml"
           with open(manifest_path, "r", encoding="utf-8") as f:
               xml = f.read()
@@ -91,63 +121,65 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
-          # C) Auto-detect google-services.json (or google-services (1).json etc.) & verify Web Client ID
-          gs_src = None
-          if os.path.exists("google-services.json"):
-              gs_src = "google-services.json"
-          else:
-              cands = sorted(glob.glob("google-services*.json"))
-              if cands:
-                  gs_src = cands[-1]
+          # E) Smart google-services*.json picker: score ALL matching files and pick the one with SHA-1 + Web Client ID!
+          gs_cands = sorted(set(glob.glob("google-services*.json") + glob.glob("**/google-services*.json", recursive=True)))
+          gs_cands = [p for p in gs_cands if not p.startswith("android/") and not p.startswith("node_modules/")]
 
-          has_web_client_id = False
-          if gs_src:
-              shutil.copy(gs_src, "android/app/google-services.json")
-              print(f"Copied {gs_src} -> android/app/google-services.json")
+          best_gs = None
+          best_score = -1
+          best_has_sha1 = False
+          best_has_web = False
+          best_web_id = ""
+
+          for cand in gs_cands:
               try:
-                  with open("android/app/google-services.json", "r", encoding="utf-8") as gf:
+                  with open(cand, "r", encoding="utf-8") as gf:
                       gdata = json.load(gf)
+                  has_sha1 = False
+                  has_web = False
+                  web_id = ""
                   for cl in gdata.get("client", []):
                       for oc in cl.get("oauth_client", []):
                           if oc.get("client_type") == 3 and oc.get("client_id"):
-                              has_web_client_id = True
-                              print("Found Google Web Client ID (client_type 3):", oc.get("client_id"))
+                              has_web = True
+                              web_id = oc.get("client_id")
+                          ai = oc.get("android_info") or {}
+                          ch = str(ai.get("certificate_hash") or "").lower().replace(":", "")
+                          if ch == TARGET_SHA1_HEX:
+                              has_sha1 = True
+                  score = (100 if has_sha1 else 0) + (50 if has_web else 0) + (1 if cand == "google-services.json" else 0)
+                  print(f"Scanned {cand}: has_sha1={has_sha1}, has_web_client_id={has_web}, score={score}")
+                  if score > best_score:
+                      best_score = score
+                      best_gs = cand
+                      best_has_sha1 = has_sha1
+                      best_has_web = has_web
+                      best_web_id = web_id
               except Exception as ex:
-                  print("Error parsing google-services.json:", ex)
-          else:
-              print("WARNING: google-services.json not found in repo root!")
+                  print(f"Skipping invalid {cand}:", ex)
 
-          # D) Safe FirebaseAuthentication config (skipNativeAuth=true prevents startup crash)
+          if best_gs:
+              shutil.copy(best_gs, "android/app/google-services.json")
+              print(f"Selected {best_gs} -> android/app/google-services.json | SHA1_OK={best_has_sha1} | WEB_CLIENT_OK={best_has_web}")
+              if best_web_id:
+                  print("Google Web Client ID:", best_web_id)
+              if not best_has_sha1 or not best_has_web:
+                  print("CRITICAL WARNING: Your google-services.json in GitHub is OLD and does NOT contain SHA-1 f4:af:4e:... or Web Client ID! Re-download google-services.json from Firebase Console and replace it in GitHub root.")
+          else:
+              print("CRITICAL WARNING: No google-services.json found in repository!")
+
+          # F) Safe FirebaseAuthentication config (skipNativeAuth=true prevents startup crash)
           if os.path.exists("capacitor.config.json"):
               with open("capacitor.config.json", "r", encoding="utf-8") as cf:
                   cap_cfg = json.load(cf)
               fb_cfg = cap_cfg.setdefault("plugins", {}).setdefault("FirebaseAuthentication", {})
               fb_cfg["skipNativeAuth"] = True
-              if has_web_client_id:
-                  fb_cfg["providers"] = ["google.com"]
-                  print("Enabled Native Google Provider with skipNativeAuth=true")
-              else:
-                  fb_cfg["providers"] = []
-                  print("WARNING: No client_type 3 Web Client ID found — setting providers=[] safely.")
+              fb_cfg["providers"] = ["google.com"] if best_has_web else []
+              print("capacitor.config.json FirebaseAuthentication:", fb_cfg)
               with open("capacitor.config.json", "w", encoding="utf-8") as cf:
                   json.dump(cap_cfg, cf, indent=2, ensure_ascii=False)
 
-          # E) Align Firebase BOM 33.5.1 in android/app/build.gradle
-          app_gradle = "android/app/build.gradle"
-          if os.path.exists(app_gradle):
-              with open(app_gradle, "r", encoding="utf-8") as gf:
-                  gtxt = gf.read()
-              if "com.google.firebase:firebase-bom" not in gtxt:
-                  gtxt = gtxt.replace(
-                      "dependencies {",
-                      "dependencies {\n    implementation platform('com.google.firebase:firebase-bom:33.5.1')",
-                      1
-                  )
-                  with open(app_gradle, "w", encoding="utf-8") as gf:
-                      gf.write(gtxt)
-                  print("Added unified Firebase BOM 33.5.1 to android/app/build.gradle")
-
-          # F) Add zero-crash try/catch guard inside FirebaseAuthenticationPlugin.load()
+          # G) Add zero-crash try/catch guard inside FirebaseAuthenticationPlugin.load()
           plugin_java = "node_modules/@capacitor-firebase/authentication/android/src/main/java/io/capawesome/capacitorjs/plugins/firebase/authentication/FirebaseAuthenticationPlugin.java"
           if os.path.exists(plugin_java):
               with open(plugin_java, "r", encoding="utf-8") as pf:
@@ -180,7 +212,7 @@ jobs:
                               pf.write(jtxt)
                           print("Patched FirebaseAuthenticationPlugin.load() with zero-crash guard!")
 
-          # G) Extract official 512x512 Kavya Chaupal PNG logo from www/index.html
+          # H) Install official 512x512 Kavya Chaupal PNG icon
           with open("www/index.html", "r", encoding="utf-8") as f:
               html_txt = f.read()
 
@@ -188,12 +220,10 @@ jobs:
           if m:
               raw_png = base64.b64decode(m.group(1))
               res_root = "android/app/src/main/res"
-
               for anydpi in ["mipmap-anydpi-v26", "mipmap-anydpi"]:
                   d = os.path.join(res_root, anydpi)
                   if os.path.exists(d):
                       shutil.rmtree(d)
-
               for folder in ["mipmap-mdpi", "mipmap-hdpi", "mipmap-xhdpi", "mipmap-xxhdpi", "mipmap-xxxhdpi", "drawable"]:
                   target_dir = os.path.join(res_root, folder)
                   os.makedirs(target_dir, exist_ok=True)
@@ -203,17 +233,19 @@ jobs:
               print("Installed official Kavya Chaupal PNG icon across all Android densities!")
           EOF
 
-      - name: 8. Sync Web App into Android Native Project
+      - name: 7. Sync Web App into Android Native Project
         run: npx cap sync android
 
-      - name: 9. Build KavyaChaupal APK
+      - name: 8. Build KavyaChaupal APK & Verify Signed SHA-1
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug
+          echo "=== Verifying Built APK Signature SHA-1 ==="
+          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
 
-      - name: 10. Upload Ready-to-Install APK
+      - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v16.90-APK
+          name: KavyaChaupal-v16.91-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
