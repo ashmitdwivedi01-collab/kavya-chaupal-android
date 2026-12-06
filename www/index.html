@@ -157,7 +157,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v21.10 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v21.20 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6461,7 +6461,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v21.10</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v21.20</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6475,7 +6475,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v21.10</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v21.20</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -9216,7 +9216,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
           return true;
         }).catch(function(err) {
           if (err && err.name === "AbortError") return false;
-          if (typeof showToast === "function") showToast("ℹ️ सेव करने के लिए कार्ड पर देर तक दबाकर ‘Save image’ चुनें या नया v21.10 APK इंस्टॉल करें");
+          if (typeof showToast === "function") showToast("ℹ️ सेव करने के लिए कार्ड पर देर तक दबाकर ‘Save image’ चुनें या नया v21.20 APK इंस्टॉल करें");
           return false;
         });
       }
@@ -9777,8 +9777,7 @@ window.kcDownloadBirthdayCardNow = function() {
     jayantiCardDataUrl = url;
     var fname = "kavya-chaupal-birthday-" + Date.now() + ".jpg";
     var appUrl = window.kcGetAppShareUrl();
-    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ") + cur.name + "
-🪔 काव्य चौपाल ऐप: " + appUrl;
+    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ") + cur.name + "\n🪔 काव्य चौपाल ऐप: " + appUrl;
     window.kcDownloadImageDataUrl(url, fname, "काव्य चौपाल शुभकामना कार्ड • " + cur.name, wishTxt);
   });
 };
@@ -9795,14 +9794,7 @@ window.kcShareBirthdayCardImageNow = function() {
     renderDailyJayantiCorner();
     var appUrl = window.kcGetAppShareUrl();
     var fullTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *") +
-      cur.name + "*
-" + (cur.sub || "") + "
-
-“" + (cur.line || "") + "”
-
-— काव्य चौपाल साहित्य परिवार 🪔
-📱 सीधे काव्य चौपाल ऐप पर जुड़ें:
-" + appUrl;
+      cur.name + "*\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\n📱 सीधे काव्य चौपाल ऐप पर जुड़ें:\n" + appUrl;
     window.kcShareImageCardWithText(url, "kavya-chaupal-card-" + Date.now() + ".jpg", "काव्य चौपाल • " + cur.name, fullTxt).then(function(ok) {
       if (!ok) {
         window.open("https://wa.me/?text=" + encodeURIComponent(fullTxt), "_blank");
@@ -9819,13 +9811,7 @@ window.kcShareBirthdayEmailNow = function() {
   var appUrl = window.kcGetAppShareUrl();
   var subj = (cur.isTributeDeath ? "भावपूर्ण श्रद्धांजलि — " : "जन्मदिन की हार्दिक शुभकामनाएँ — ") + cur.name + " | काव्य चौपाल";
   var body = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — ") +
-    cur.name + "
-" + (cur.sub || "") + "
-
-“" + (cur.line || "") + "”
-
-— काव्य चौपाल साहित्य परिवार 🪔
-सीधे काव्य चौपाल ऐप से जुड़ें: " + appUrl;
+    cur.name + "\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\nसीधे काव्य चौपाल ऐप से जुड़ें: " + appUrl;
   window.location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
 };
 
@@ -14644,24 +14630,43 @@ function toggleTeleprompter() {
 }
 
 var mehfilAudioCtx = null, mehfilAudioTimer = null, mehfilPlaying = false;
-function stopMehfilMusic() { mehfilPlaying = false; clearInterval(mehfilAudioTimer); mehfilAudioTimer = null; if (mehfilAudioCtx) { try { mehfilAudioCtx.close(); } catch (e) {} mehfilAudioCtx = null; } var b = document.getElementById("mehfil-music-btn"); if (b) { b.classList.remove("on"); b.textContent = "🎶 महफ़िल धुन"; } }
+function stopMehfilMusic() {
+  mehfilPlaying = false;
+  if (mehfilAudioTimer) { clearInterval(mehfilAudioTimer); clearTimeout(mehfilAudioTimer); mehfilAudioTimer = null; }
+  if (mehfilAudioCtx) { try { mehfilAudioCtx.close(); } catch (e) {} mehfilAudioCtx = null; }
+  var b = document.getElementById("mehfil-music-btn");
+  if (b) { b.classList.remove("on"); b.textContent = "🎶 महफ़िल धुन"; }
+}
 function toggleMehfilMusic() {
-  if (mehfilPlaying) { stopMehfilMusic(); showToast("धुन बंद"); return; }
+  if (mehfilPlaying) { stopMehfilMusic(); showToast("महफ़िल धुन बंद"); return; }
   var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
   try {
-    mehfilAudioCtx = new AC(); mehfilPlaying = true;
-    var b = document.getElementById("mehfil-music-btn"); if (b) { b.classList.add("on"); b.textContent = "🎶 धुन चल रही है"; }
-    var osc = mehfilAudioCtx.createOscillator(); var g = mehfilAudioCtx.createGain();
-    osc.type = "sine"; osc.frequency.value = 196; g.gain.value = 0.02; osc.connect(g); g.connect(mehfilAudioCtx.destination); osc.start();
-    var notes = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25]; var k = 0;
-    var fn = function() {
-      if (!mehfilPlaying || !mehfilAudioCtx) return;
-      var now = mehfilAudioCtx.currentTime; var o = mehfilAudioCtx.createOscillator(); var gn = mehfilAudioCtx.createGain();
-      o.type = "triangle"; o.frequency.setValueAtTime(notes[k++ % notes.length], now);
-      gn.gain.setValueAtTime(0.0001, now); gn.gain.exponentialRampToValueAtTime(0.04, now + 0.35); gn.gain.exponentialRampToValueAtTime(0.0001, now + 2.0);
-      o.connect(gn); gn.connect(mehfilAudioCtx.destination); o.start(now); o.stop(now + 2.1);
-    };
-    fn(); mehfilAudioTimer = setInterval(fn, 2300);
+    mehfilAudioCtx = new AC();
+    mehfilPlaying = true;
+    var b = document.getElementById("mehfil-music-btn");
+    if (b) { b.classList.add("on"); b.textContent = "🎶 शांत धुन चल रही है"; }
+    // Soft warm low-pass velvet drone (Raag Bhupali C3-G3-C4-E4 — soothing, ZERO 8-bit beeps!)
+    var masterG = mehfilAudioCtx.createGain();
+    var lp = mehfilAudioCtx.createBiquadFilter();
+    lp.type = "lowpass"; lp.frequency.value = 420; lp.Q.value = 0.6;
+    var t0 = mehfilAudioCtx.currentTime;
+    masterG.gain.setValueAtTime(0.0001, t0);
+    masterG.gain.linearRampToValueAtTime(0.06, t0 + 1.0);
+    lp.connect(masterG);
+    masterG.connect(mehfilAudioCtx.destination);
+    var lfo = mehfilAudioCtx.createOscillator();
+    var lfoG = mehfilAudioCtx.createGain();
+    lfo.frequency.value = 0.12; lfoG.gain.value = 110;
+    lfo.connect(lfoG); lfoG.connect(lp.frequency); lfo.start();
+    [130.81, 196.00, 261.63, 329.63].forEach(function(freq, idx) {
+      var o = mehfilAudioCtx.createOscillator();
+      var og = mehfilAudioCtx.createGain();
+      o.type = idx % 2 === 0 ? "sine" : "triangle";
+      o.frequency.value = freq * (idx === 2 ? 1.002 : 1.0);
+      og.gain.value = idx < 2 ? 0.32 : 0.16;
+      o.connect(og); og.connect(lp); o.start();
+    });
+    showToast("🎶 शांत महफ़िल स्वराधार चालू");
   } catch (e) { stopMehfilMusic(); }
 }
 
@@ -18965,7 +18970,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "21.10";
+  window.KC_STUDIO_ULTRA_VERSION = "21.20";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -19010,12 +19015,13 @@ window.addEventListener("beforeunload", function() {
   ];
 
   var STUDIO_MUSIC_MODES = [
-    { id: "off",     label: "🔇 बंद" },
-    { id: "tanpura", label: "🎻 तानपूरा" },
-    { id: "bansuri", label: "🪈 बाँसुरी" },
-    { id: "sitar",   label: "🎶 सितार" },
-    { id: "piano",   label: "🎹 पियानो" },
-    { id: "custom",  label: "📁 फ़ोन MP3" }
+    { id: "off",      label: "🔇 बंद" },
+    { id: "tanpura",  label: "🎻 शास्त्रीय तानपूरा" },
+    { id: "warm_pad", label: "🌌 शांत महफ़िल पैड" },
+    { id: "rain",     label: "🌧️ सौम्य वर्षा" },
+    { id: "santoor",  label: "🎶 मधुर संतूर" },
+    { id: "bansuri",  label: "🪈 कोमल वेणु-आलाप" },
+    { id: "custom",   label: "📁 फ़ोन से असली MP3" }
   ];
 
   function safeEsc(s) {
@@ -19488,18 +19494,83 @@ window.addEventListener("beforeunload", function() {
 
   
 
-  /* ---------------- 4. LIGHTWEIGHT STUDIO AMBIENT MUSIC (ZERO CONVOLVER LAG) ---------------- */
+  /* ---------------- 4. ORGANIC ACOUSTIC POETRY RECITATION SOUND ENGINE (ZERO 8-BIT BEEPS!) ---------------- */
   var bgMusicCtx = null;
   var bgMusicGain = null;
   var bgMusicTimer = null;
-  var bgMusicOscs = [];
+  var bgMusicNodes = [];
   var customAudioEl = null;
 
   function stopAmbientMusic() {
-    if (bgMusicTimer) { clearInterval(bgMusicTimer); bgMusicTimer = null; }
-    bgMusicOscs.forEach(function(o) { try { o.stop(); o.disconnect(); } catch (e) {} });
-    bgMusicOscs = [];
+    if (bgMusicTimer) { clearTimeout(bgMusicTimer); clearInterval(bgMusicTimer); bgMusicTimer = null; }
+    if (bgMusicGain && bgMusicCtx) {
+      try {
+        var t0 = bgMusicCtx.currentTime;
+        bgMusicGain.gain.cancelScheduledValues(t0);
+        bgMusicGain.gain.setTargetAtTime(0.0001, t0, 0.08);
+      } catch (e) {}
+    }
+    var oldNodes = bgMusicNodes.slice();
+    bgMusicNodes = [];
+    setTimeout(function() {
+      oldNodes.forEach(function(nd) {
+        try { if (typeof nd.stop === "function") nd.stop(); } catch (e) {}
+        try { if (typeof nd.disconnect === "function") nd.disconnect(); } catch (e) {}
+      });
+    }, 180);
     if (customAudioEl) { try { customAudioEl.pause(); } catch (e) {} }
+  }
+
+  // Generate real Pink Noise AudioBuffer (1/f warm acoustic spectrum — ZERO harsh white static!)
+  function createPinkNoiseBuffer(ctx, durationSec) {
+    var sr = ctx.sampleRate || 44100;
+    var len = Math.floor(sr * (durationSec || 4));
+    var buf = ctx.createBuffer(2, len, sr);
+    for (var ch = 0; ch < 2; ch++) {
+      var out = buf.getChannelData(ch);
+      var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (var i = 0; i < len; i++) {
+        var white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.045;
+        b6 = white * 0.115926;
+      }
+    }
+    return buf;
+  }
+
+  // Karplus-Strong Physical-Modeling Acoustic Plucked String Buffer (sounds like real santoor/harp, NEVER robotic!)
+  function createKarplusPluckBuffer(ctx, freq, durationSec, damping) {
+    var sr = ctx.sampleRate || 44100;
+    var len = Math.floor(sr * (durationSec || 3.4));
+    var period = Math.max(2, Math.round(sr / Math.max(60, freq)));
+    var buf = ctx.createBuffer(1, len, sr);
+    var out = buf.getChannelData(0);
+    var ring = new Float32Array(period);
+    // Warm filtered excitation impulse
+    var prev = 0;
+    for (var i = 0; i < period; i++) {
+      var raw = (Math.random() * 2 - 1) * 0.65;
+      ring[i] = prev * 0.65 + raw * 0.35;
+      prev = ring[i];
+    }
+    var damp = damping || 0.9945;
+    var idx = 0;
+    for (var n = 0; n < len; n++) {
+      var nextIdx = (idx + 1) % period;
+      var sample = 0.5 * (ring[idx] + ring[nextIdx]) * damp;
+      ring[idx] = sample;
+      // Soft attack ramp (first 18ms) so pluck sounds silky & acoustic
+      var att = n < 780 ? (n / 780) : 1.0;
+      out[n] = sample * att;
+      idx = nextIdx;
+    }
+    return buf;
   }
 
   function startAmbientMusic(mode) {
@@ -19513,8 +19584,9 @@ window.addEventListener("beforeunload", function() {
         customAudioEl.volume = Math.max(0.05, Math.min(1, Number(st.musicVolume || 0.25)));
         customAudioEl.loop = true;
         customAudioEl.play().catch(function() {});
+        toast("🎵 आपका चुना हुआ MP3 संगीत चालू ✓");
       } else {
-        toast("कृपया पहले फ़ोन से कोई MP3 संगीत चुनें");
+        toast("नीचे ‘📁 फ़ोन से MP3 चुनें’ दबाकर अपनी पसंदीदा धुन लोड करें");
       }
       return;
     }
@@ -19525,45 +19597,192 @@ window.addEventListener("beforeunload", function() {
       if (!bgMusicCtx) {
         bgMusicCtx = new AC();
         bgMusicGain = bgMusicCtx.createGain();
+        bgMusicGain.gain.value = 0.0001;
         bgMusicGain.connect(bgMusicCtx.destination);
       }
       if (bgMusicCtx.state === "suspended") bgMusicCtx.resume().catch(function() {});
-      bgMusicGain.gain.value = Math.max(0.02, Math.min(0.6, Number(st.musicVolume || 0.25) * 0.45));
+
+      var targetVol = Math.max(0.04, Math.min(0.65, Number(st.musicVolume || 0.25) * 0.55));
+      var tNow = bgMusicCtx.currentTime;
+      bgMusicGain.gain.cancelScheduledValues(tNow);
+      bgMusicGain.gain.setValueAtTime(0.0001, tNow);
+      bgMusicGain.gain.linearRampToValueAtTime(targetVol, tNow + 0.85); // Silky 0.85s fade-in
+
+      // Master warm acoustic low-pass shaper (eliminates ALL digital harshness!)
+      var masterWarm = bgMusicCtx.createBiquadFilter();
+      masterWarm.type = "lowpass";
+      masterWarm.frequency.value = (st.activeMusic === "rain") ? 1350 : (st.activeMusic === "santoor" ? 1500 : 620);
+      masterWarm.Q.value = 0.65;
+      masterWarm.connect(bgMusicGain);
+      bgMusicNodes.push(masterWarm);
 
       if (st.activeMusic === "tanpura") {
-        [130.81, 196.0, 261.63].forEach(function(freq, idx) {
-          var osc = bgMusicCtx.createOscillator();
-          var g = bgMusicCtx.createGain();
-          osc.type = idx === 0 ? "triangle" : "sine";
-          osc.frequency.value = freq;
-          g.gain.value = idx === 0 ? 0.35 : 0.2;
-          osc.connect(g);
-          g.connect(bgMusicGain);
-          osc.start();
-          bgMusicOscs.push(osc);
+        // Authentic 4-string Indian Classical Tanpura (Pa - Sa - Sa - Low Sa in C#/D scale, gentle jawari resonance)
+        var baseSa = 138.59; // C#3 (ideal warm poetry pitch)
+        var strings = [
+          { f: baseSa * 1.5,    w: 0.22 }, // Pa
+          { f: baseSa * 2.0,    w: 0.26 }, // Sa
+          { f: baseSa * 2.003,  w: 0.24 }, // Sa (subtle jawari shimmer!)
+          { f: baseSa,          w: 0.34 }  // Kharaj Low Sa
+        ];
+        // Soft continuous resonant body drone underneath
+        [baseSa, baseSa * 1.5].forEach(function(df, di) {
+          var dOsc = bgMusicCtx.createOscillator();
+          var dG = bgMusicCtx.createGain();
+          dOsc.type = "sine";
+          dOsc.frequency.value = df;
+          dG.gain.value = di === 0 ? 0.14 : 0.07;
+          dOsc.connect(dG); dG.connect(masterWarm);
+          dOsc.start();
+          bgMusicNodes.push(dOsc, dG);
         });
-      } else {
-        var scale = st.activeMusic === "bansuri" ? [261.63, 293.66, 329.63, 392.0, 440.0, 523.25]
-          : (st.activeMusic === "sitar" ? [220, 246.94, 277.18, 329.63, 369.99, 440] : [261.63, 329.63, 392.0, 493.88]);
-        var idxN = 0;
-        var playNote = function() {
-          if (!bgMusicCtx || st.activeMusic === "off") return;
-          var now = bgMusicCtx.currentTime;
-          var osc = bgMusicCtx.createOscillator();
+        var sIdx = 0;
+        var pluckTanpuraString = function() {
+          if (!bgMusicCtx || st.activeMusic !== "tanpura") return;
+          var sDef = strings[sIdx % strings.length];
+          sIdx++;
+          var buf = createKarplusPluckBuffer(bgMusicCtx, sDef.f, 4.2, 0.9962);
+          var src = bgMusicCtx.createBufferSource();
+          src.buffer = buf;
           var g = bgMusicCtx.createGain();
-          osc.type = st.activeMusic === "sitar" ? "sawtooth" : "sine";
-          osc.frequency.value = scale[idxN % scale.length];
-          idxN++;
-          g.gain.setValueAtTime(0.001, now);
-          g.gain.linearRampToValueAtTime(0.28, now + 0.12);
-          g.gain.exponentialRampToValueAtTime(0.001, now + 1.55);
-          osc.connect(g);
-          g.connect(bgMusicGain);
-          osc.start(now);
-          osc.stop(now + 1.6);
+          g.gain.value = sDef.w * 0.9;
+          src.connect(g); g.connect(masterWarm);
+          src.start();
+          bgMusicTimer = setTimeout(pluckTanpuraString, 1180);
         };
-        playNote();
-        bgMusicTimer = setInterval(playNote, 1700);
+        pluckTanpuraString();
+      } else if (st.activeMusic === "warm_pad") {
+        // Lush Cinematic Velvet Pad (Raag Bhupali / Yaman warm breathing chord — ideal for stage poetry!)
+        var padFreqs = [130.81, 196.00, 261.63, 293.66, 329.63]; // C3 G3 C4 D4 E4 (warm open 9th)
+        var lfo = bgMusicCtx.createOscillator();
+        var lfoGain = bgMusicCtx.createGain();
+        lfo.type = "sine";
+        lfo.frequency.value = 0.11; // Slow 9-second natural breathing swell
+        lfoGain.gain.value = 140;
+        lfo.connect(lfoGain);
+        lfoGain.connect(masterWarm.frequency);
+        lfo.start();
+        bgMusicNodes.push(lfo, lfoGain);
+
+        padFreqs.forEach(function(pf, pi) {
+          var o1 = bgMusicCtx.createOscillator();
+          var o2 = bgMusicCtx.createOscillator();
+          var g = bgMusicCtx.createGain();
+          o1.type = "sine"; o1.frequency.value = pf;
+          o2.type = "triangle"; o2.frequency.value = pf * 1.0025; // Organic warm chorus detune
+          g.gain.value = pi < 2 ? 0.14 : 0.08;
+          o1.connect(g); o2.connect(g); g.connect(masterWarm);
+          o1.start(); o2.start();
+          bgMusicNodes.push(o1, o2, g);
+        });
+      } else if (st.activeMusic === "rain") {
+        // Authentic Soft Evening Rain + Barely-Audible Warm Harmonic Bed
+        var rainBuf = createPinkNoiseBuffer(bgMusicCtx, 5.0);
+        var rainSrc = bgMusicCtx.createBufferSource();
+        rainSrc.buffer = rainBuf;
+        rainSrc.loop = true;
+        var bp = bgMusicCtx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = 780;
+        bp.Q.value = 0.55;
+        var rg = bgMusicCtx.createGain();
+        rg.gain.value = 0.85;
+        rainSrc.connect(bp); bp.connect(rg); rg.connect(masterWarm);
+        rainSrc.start();
+        bgMusicNodes.push(rainSrc, bp, rg);
+
+        // Very soft warm Sa-Pa undertone
+        [130.81, 196.00].forEach(function(rf) {
+          var ro = bgMusicCtx.createOscillator();
+          var g = bgMusicCtx.createGain();
+          ro.type = "sine"; ro.frequency.value = rf; g.gain.value = 0.05;
+          ro.connect(g); g.connect(masterWarm); ro.start();
+          bgMusicNodes.push(ro, g);
+        });
+      } else if (st.activeMusic === "santoor") {
+        // Real Karplus-Strong Acoustic Santoor/Harp — slow, unhurried, human-timed Raag Bhupali phrases!
+        var bhupali = [261.63, 293.66, 329.63, 392.00, 440.00, 523.25, 392.00, 329.63];
+        // Soft warm drone underneath
+        var dO = bgMusicCtx.createOscillator();
+        var dG = bgMusicCtx.createGain();
+        dO.type = "sine"; dO.frequency.value = 130.81; dG.gain.value = 0.09;
+        dO.connect(dG); dG.connect(masterWarm); dO.start();
+        bgMusicNodes.push(dO, dG);
+
+        var lastPick = 0;
+        var playAcousticNote = function() {
+          if (!bgMusicCtx || st.activeMusic !== "santoor") return;
+          // Choose peaceful stepwise interval (never mechanical up-down arpeggio!)
+          var step = (Math.random() < 0.5 ? 1 : -1) * (Math.random() < 0.7 ? 1 : 2);
+          lastPick = (lastPick + step + bhupali.length) % bhupali.length;
+          var freq = bhupali[lastPick];
+          var buf = createKarplusPluckBuffer(bgMusicCtx, freq, 3.6, 0.9942);
+          var src = bgMusicCtx.createBufferSource();
+          src.buffer = buf;
+          var g = bgMusicCtx.createGain();
+          g.gain.value = 0.34;
+          src.connect(g); g.connect(masterWarm);
+          src.start();
+          var nextDelay = 3000 + Math.floor(Math.random() * 2200); // Organic 3.0–5.2s peaceful spacing
+          bgMusicTimer = setTimeout(playAcousticNote, nextDelay);
+        };
+        playAcousticNote();
+      } else if (st.activeMusic === "bansuri") {
+        // Soft Breath-Filtered Bansuri Alap Phrases over Warm Drone (long peaceful rests for poet's voice!)
+        var droneO = bgMusicCtx.createOscillator();
+        var droneG = bgMusicCtx.createGain();
+        droneO.type = "sine"; droneO.frequency.value = 146.83; droneG.gain.value = 0.11; // D3
+        droneO.connect(droneG); droneG.connect(masterWarm); droneO.start();
+        bgMusicNodes.push(droneO, droneG);
+
+        var breathBuf = createPinkNoiseBuffer(bgMusicCtx, 3.5);
+        var fluteNotes = [293.66, 329.63, 369.99, 440.00, 493.88, 587.33]; // Raag Bhupali in D
+        var fIdx = 0;
+        var playBansuriPhrase = function() {
+          if (!bgMusicCtx || st.activeMusic !== "bansuri") return;
+          var now = bgMusicCtx.currentTime;
+          var f1 = fluteNotes[fIdx % fluteNotes.length];
+          var f2 = fluteNotes[(fIdx + 1) % fluteNotes.length];
+          fIdx = (fIdx + (Math.random() < 0.65 ? 1 : 2)) % fluteNotes.length;
+
+          var o = bgMusicCtx.createOscillator();
+          var vib = bgMusicCtx.createOscillator();
+          var vibG = bgMusicCtx.createGain();
+          var g = bgMusicCtx.createGain();
+          var lp = bgMusicCtx.createBiquadFilter();
+          lp.type = "lowpass"; lp.frequency.value = 780;
+
+          o.type = "sine";
+          o.frequency.setValueAtTime(f1, now);
+          o.frequency.exponentialRampToValueAtTime(f2, now + 1.8); // Gentle Meend glide!
+
+          vib.type = "sine"; vib.frequency.value = 4.6;
+          vibG.gain.value = 2.4;
+          vib.connect(vibG); vibG.connect(o.frequency);
+
+          g.gain.setValueAtTime(0.0001, now);
+          g.gain.linearRampToValueAtTime(0.16, now + 0.95);
+          g.gain.setValueAtTime(0.14, now + 2.4);
+          g.gain.exponentialRampToValueAtTime(0.0001, now + 4.1);
+
+          // Subtle airy breath texture
+          var bSrc = bgMusicCtx.createBufferSource();
+          bSrc.buffer = breathBuf;
+          var bBp = bgMusicCtx.createBiquadFilter();
+          bBp.type = "bandpass"; bBp.frequency.value = f1 * 2.2; bBp.Q.value = 4.0;
+          var bG = bgMusicCtx.createGain();
+          bG.gain.setValueAtTime(0.0001, now);
+          bG.gain.linearRampToValueAtTime(0.05, now + 0.9);
+          bG.gain.exponentialRampToValueAtTime(0.0001, now + 3.9);
+          bSrc.connect(bBp); bBp.connect(bG); bG.connect(masterWarm);
+
+          o.connect(lp); lp.connect(g); g.connect(masterWarm);
+          o.start(now); vib.start(now); bSrc.start(now);
+          o.stop(now + 4.2); vib.stop(now + 4.2); bSrc.stop(now + 4.1);
+
+          bgMusicTimer = setTimeout(playBansuriPhrase, 5200 + Math.floor(Math.random() * 2400));
+        };
+        playBansuriPhrase();
       }
     } catch (e) {}
   }
@@ -19581,7 +19800,7 @@ window.addEventListener("beforeunload", function() {
     toast("🎵 फ़ोन संगीत लोड हुआ: " + f.name);
   };
 
-  /* ---------------- 5. ZERO-FREEZE NATIVE HARDWARE CAMERA, ANTI-ZOOM & RECORDING ENGINE ---------------- */
+/* ---------------- 5. ZERO-FREEZE NATIVE HARDWARE CAMERA, ANTI-ZOOM & RECORDING ENGINE ---------------- */
   var hostCamStream = null;
   var studioRecorder = null;
   var recChunks = [];
@@ -20637,7 +20856,7 @@ window.addEventListener("beforeunload", function() {
 
     if (tab === "audio") {
       return "" +
-        "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🎵 महफ़िल बैकग्राउंड संगीत (हल्का व ज़ीरो-लैग)</div>" +
+        "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🎵 काव्यपाठ हेतु सौम्य ऑर्गेनिक बैकग्राउंड संगीत (व फ़ोन से असली MP3)</div>" +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:9px;\">" +
           STUDIO_MUSIC_MODES.map(function(m) {
             return "<button type=\"button\" class=\"kcs18-chip " + (st.activeMusic === m.id ? "active" : "") + "\" onclick=\"kcs16Action('music','" + m.id + "')\">" + safeEsc(m.label) + "</button>";
@@ -20709,7 +20928,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v21.10 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v21.20 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -21073,7 +21292,7 @@ window.addEventListener("beforeunload", function() {
     if (act === "music") { startAmbientMusic(val || "off"); var dMu = document.getElementById("kcs18-dock-body"); if (dMu && st.dockTab === "audio") dMu.innerHTML = buildDockBodyHTML(); return; }
     if (act === "musicVol") {
       st.musicVolume = Math.max(0.05, Math.min(0.8, parseFloat(val) || 0.25));
-      if (bgMusicGain && bgMusicCtx) bgMusicGain.gain.value = st.musicVolume * 0.45;
+      if (bgMusicGain && bgMusicCtx) bgMusicGain.gain.setTargetAtTime(st.musicVolume * 0.55, bgMusicCtx.currentTime, 0.08);
       if (customAudioEl) customAudioEl.volume = st.musicVolume;
       return;
     }
@@ -37479,8 +37698,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "21.10";
-  window.KC_BUILD_EPOCH = 1797380000000;
+  window.KC_APP_VERSION = "21.20";
+  window.KC_BUILD_EPOCH = 1797420000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -38255,7 +38474,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v21.10 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v21.20 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
