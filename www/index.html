@@ -367,7 +367,18 @@
     return len + ":" + h.toString(36);
   };
 
-  // Zero-blink DOM writer: NEVER destroys/recreates DOM or re-decodes <img> if content signature is unchanged!
+  // Track every horizontal rail scrollLeft continuously so NO re-render can EVER snap a rail back to Poem #1!
+  window._kcRailScrollPositions = window._kcRailScrollPositions || {};
+  document.addEventListener("scroll", function(ev) {
+    var t = ev && ev.target;
+    if (!t || t === document || t === window || !t.classList) return;
+    if (t.classList.contains("kc-vidha-rail") || t.classList.contains("kc-cine-rail") || t.classList.contains("h-scroll")) {
+      var rk = t.id || (t.className + ":" + (t.getAttribute("data-kc-rail-key") || ""));
+      if (rk) window._kcRailScrollPositions[rk] = t.scrollLeft || 0;
+    }
+  }, { capture: true, passive: true });
+
+  // Zero-blink DOM writer that ALSO preserves exact scrollLeft of all horizontal rails inside `el`!
   window.kcSetHtmlIfChanged = function(el, htmlStr) {
     if (!el) return false;
     var str = String(htmlStr || "");
@@ -375,8 +386,36 @@
     if (el.getAttribute("data-kc-sig") === sig && el.childNodes.length > 0) {
       return false;
     }
+    var savedScrolls = {};
+    try {
+      var oldRails = el.querySelectorAll(".kc-vidha-rail, .kc-cine-rail, .h-scroll");
+      for (var i = 0; i < oldRails.length; i++) {
+        var r = oldRails[i];
+        var key = r.id || ("__idx_" + i);
+        savedScrolls[key] = r.scrollLeft || 0;
+        if (r.id) window._kcRailScrollPositions[r.id] = r.scrollLeft || 0;
+      }
+    } catch (e) {}
+
     el.setAttribute("data-kc-sig", sig);
     el.innerHTML = str;
+
+    try {
+      var newRails = el.querySelectorAll(".kc-vidha-rail, .kc-cine-rail, .h-scroll");
+      for (var j = 0; j < newRails.length; j++) {
+        var nr = newRails[j];
+        var nKey = nr.id || ("__idx_" + j);
+        var targetLeft = (savedScrolls[nKey] !== undefined)
+          ? savedScrolls[nKey]
+          : (nr.id && window._kcRailScrollPositions[nr.id] !== undefined ? window._kcRailScrollPositions[nr.id] : 0);
+        if (targetLeft > 0) {
+          var prevBeh = nr.style.scrollBehavior;
+          nr.style.scrollBehavior = "auto";
+          nr.scrollLeft = targetLeft;
+          nr.style.scrollBehavior = prevBeh || "";
+        }
+      }
+    } catch (e) {}
     return true;
   };
 
@@ -438,10 +477,10 @@
       var x = list[i];
       if (!x) continue;
       var phLen = typeof x.photo === "string" ? x.photo.length : 0;
+      // [v25.13] Exclude `views` from structural fingerprint so live view increments NEVER rebuild DOM or reset horizontal rails!
       parts.push(
         (x.id || "") + "|" +
         (x.updatedAt || x.createdAt || x.lastActiveAt || x.submittedAt || 0) + "|" +
-        (x.views || 0) + "|" +
         (x.name || x.title || "").slice(0, 18) + "|" +
         (x.ownerEmail || x.email || "").slice(0, 20) + "|" +
         phLen
@@ -481,7 +520,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.12 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.13 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -3587,13 +3626,13 @@
   gap: 12px;
   overflow-x: auto;
   padding: 2px 2px 8px;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: none;
   scrollbar-width: none;
 }
 .kc-cine-rail::-webkit-scrollbar { display: none; }
 .kc-cine-slide {
   flex: 0 0 148px;
-  scroll-snap-align: start;
+  /* snap disabled for strict user-controlled scroll */
   cursor: pointer;
   transition: transform 0.2s ease;
 }
@@ -5574,7 +5613,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   gap: 12px;
   overflow-x: auto;
   padding: 3px 2px 10px;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: none;
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
@@ -5590,7 +5629,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kc-vidha-rail > .poem-card {
   flex: 0 0 182px;
   width: 182px;
-  scroll-snap-align: start;
+  /* snap disabled for strict user-controlled scroll */
   margin: 0 !important;
 }
 @media (min-width: 560px) {
@@ -6594,7 +6633,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.12</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.13</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6608,7 +6647,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.12</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.13</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6828,7 +6867,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798040000000;
+      var CUR_EPOCH = 1798050000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -7868,7 +7907,30 @@ function initFirebaseSync() {
           window.kcMergePendingViewsIntoCloudList(stateKey, list);
         }
         var fp = window.kcCollectionFingerprint(list);
-        if (_kcColFingerprints[stateKey] === fp) return; // Identical cloud data -> 0ms, 0 blink!
+        if (_kcColFingerprints[stateKey] === fp) {
+          // Structural data identical — silently sync view/daad numbers IN-PLACE without rebuilding DOM or resetting scroll!
+          if (stateKey === "poems" || stateKey === "poets" || stateKey === "videos") {
+            var curArr = state[stateKey] || [];
+            var byIdCur = {};
+            for (var ci = 0; ci < curArr.length; ci++) {
+              if (curArr[ci] && curArr[ci].id) byIdCur[curArr[ci].id] = curArr[ci];
+            }
+            for (var li = 0; li < list.length; li++) {
+              var nu = list[li];
+              var ex = nu && byIdCur[nu.id];
+              if (!ex) continue;
+              var bestV = Math.max(Number(ex.views || 0), Number(nu.views || 0));
+              if (bestV !== Number(ex.views || 0)) {
+                ex.views = bestV;
+                if (stateKey === "poems" && typeof kcUpdatePoemViewsDomInPlace === "function") kcUpdatePoemViewsDomInPlace(ex.id, bestV, ex.poet);
+                else if (stateKey === "poets" && typeof kcUpdatePoetViewsDomInPlace === "function") kcUpdatePoetViewsDomInPlace(ex.id, bestV, ex.hideViews);
+                else if (stateKey === "videos" && typeof kcUpdateVideoViewsDomInPlace === "function") kcUpdateVideoViewsDomInPlace(ex.id, bestV);
+              }
+              if (stateKey === "poems" && nu.daad) ex.daad = nu.daad;
+            }
+          }
+          return;
+        }
         _kcColFingerprints[stateKey] = fp;
 
         state[stateKey] = list;
@@ -8519,7 +8581,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.12 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.13 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -9403,7 +9465,8 @@ function switchTab(tabName, fromPop) {
   if (tabName !== "manch" && typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
     window.kcExitAllStudioOverlaysAndChrome(true);
   }
-  if (!fromPop && state.activeTab !== tabName) pushAppView("tab-" + tabName);
+  var _prevTabName = state.activeTab;
+  if (!fromPop && _prevTabName !== tabName) pushAppView("tab-" + tabName);
   state.activeTab = tabName;
   persistCurrentViewState();
   document.querySelectorAll(".tab-view").forEach(function(v) { v.classList.remove("active"); });
@@ -9424,7 +9487,9 @@ function switchTab(tabName, fromPop) {
     document.getElementById("admins-list-view").style.display = "block";
     document.getElementById("admin-detail-view").style.display = "none";
   }
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  if (_prevTabName !== tabName) {
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
   renderAll();
 }
 
@@ -9618,7 +9683,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.12 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.13 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9638,7 +9703,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.12 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.13 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9710,7 +9775,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.12 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.13 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -10486,8 +10551,10 @@ function pickCuratedLines(content, desiredCount) {
 }
 
 function nextSpotlight(delta) {
-  if (!state.poems.length) return;
-  state.spotlightIdx = (state.spotlightIdx + delta + state.poems.length) % state.poems.length;
+  var pool = (typeof getChaupalSahityaPoems === "function") ? getChaupalSahityaPoems() : (state.poems || []);
+  if (!pool || !pool.length) return;
+  var cur = ((state.spotlightIdx || 0) % pool.length + pool.length) % pool.length;
+  state.spotlightIdx = (cur + delta + pool.length) % pool.length;
   renderSpotlight(true);
 }
 
@@ -15048,7 +15115,6 @@ function givePoemDaad(id, type) {
   burstCelebration(type === "wah" ? "👏" : (type === "naman" ? "🪔" : "🌹"));
   showToast("दाद पहुंची ✨");
   var el = document.getElementById("daad-cnt-" + type); if (el) el.textContent = d[type];
-  renderPoemsGrid();
   if (db) {
     var incObj = { daad: {} };
     incObj.daad[type] = firebase.firestore.FieldValue.increment(1);
@@ -19300,7 +19366,7 @@ function injectPWAManifest() {
 
 var navDepth = 0, ignoreNextPop = false;
 function pushAppView(tag) { try { navDepth += 1; window.history.pushState({ kcView: tag, depth: navDepth }, "", "#" + tag + "-" + navDepth); } catch (e) {} }
-function syncBackAfterUiClose() { if (navDepth > 0) { navDepth -= 1; ignoreNextPop = true; try { window.history.back(); } catch (e) { ignoreNextPop = false; } } }
+function syncBackAfterUiClose() { if (navDepth > 0) { navDepth -= 1; } /* [v25.13] Never auto-trigger browser history back on UI close */ }
 function handleSystemBackStep() {
   if (ignoreNextPop) { ignoreNextPop = false; return; }
   var splash = document.getElementById("splash-screen"); if (splash && !splash.classList.contains("hide")) { dismissSplash(true); return; }
@@ -19410,7 +19476,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.12";
+  window.KC_STUDIO_ULTRA_VERSION = "25.13";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -20000,7 +20066,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v25.12 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.13 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -20015,13 +20081,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.12 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.13 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.12 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.13 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -22226,7 +22292,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.12 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.13 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -29585,19 +29651,7 @@ window.addEventListener("beforeunload", function() {
       wrap.innerHTML = cardHtml;
     }
 
-    // Auto-flash cycle gently every 7.5s when MULTIPLE people celebrate their birthday today!
-    if (todaySpecials.length > 1 && !_kcBdayAutoFlashTimer) {
-      _kcBdayAutoFlashTimer = setInterval(function() {
-        if (document.visibilityState !== "visible") return;
-        if (!window.state || state.activeTab !== "poems") return;
-        if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
-        var tList = window.getTodaySahityakarBirthdays().filter(function(x) { return x && x.isTodaySpecial; });
-        if (tList.length > 1 && !jayantiCardDataUrl) {
-          jayantiIndex = (jayantiIndex + 1) % tList.length;
-          window.renderDailyJayantiCorner();
-        }
-      }, 7500);
-    }
+    // [v25.13] Manual-only direction control (zero unsolicited auto-jumping while reading!)
   };
 
 // Admin Modals to add UNLIMITED new Riddles & Sahityakars (synced with localStorage + Firestore!)
@@ -33651,9 +33705,13 @@ window.addEventListener("beforeunload", function() {
             "<h2 class=\"kc-cine-showcase-title\">🎬 आपके लिए विशेष काव्य चित्र-पटल</h2>" +
             "<div class=\"kc-cine-showcase-sub\">हर रचना के शब्दों व भाव के अनुरूप स्वतः निर्मित अनोखे सिनेमाई कवर • 100% मुफ़्त व असीमित</div>" +
           "</div>" +
-          "<button type=\"button\" class=\"kc-cine-studio-pill\" onclick=\"openAiStudioModal('image')\">🎨 कवर स्टूडियो →</button>" +
+          "<div style=\"display:flex; align-items:center; gap:5px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"kc-rail-arrow\" title=\"बाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', -1)\">◀</button>" +
+            "<button type=\"button\" class=\"kc-rail-arrow\" title=\"दाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', 1)\">▶</button>" +
+            "<button type=\"button\" class=\"kc-cine-studio-pill\" onclick=\"openAiStudioModal('image')\">🎨 कवर स्टूडियो →</button>" +
+          "</div>" +
         "</div>" +
-        "<div class=\"kc-cine-rail\">" +
+        "<div id=\"kc-cine-main-rail\" class=\"kc-cine-rail\">" +
           showList.map(function(p) {
             var cov = kcGetOrCreatePoemCover(p);
             var linesCnt = kcCountPoemLines(p.content);
@@ -40339,12 +40397,33 @@ window.addEventListener("beforeunload", function() {
     });
   }
 
-  // Smooth Left/Right Shelf Scroll Helper
+  // Strict Directional Left/Right Rail Helper (NEVER bounces or snaps back to Poem #1!)
   window.kcScrollVidhaRail = function(railId, dir) {
     var el = document.getElementById(railId);
     if (!el) return;
-    var step = Math.max(220, Math.floor(el.clientWidth * 0.78));
-    el.scrollBy({ left: dir * step, behavior: "smooth" });
+    var d = dir < 0 ? -1 : 1;
+    var maxScroll = Math.max(0, el.scrollWidth - el.clientWidth);
+    if (maxScroll <= 2) return;
+
+    var firstCard = el.querySelector(".kc-cine-card, .kc-cine-slide, .poem-card");
+    var cardStep = firstCard ? (firstCard.offsetWidth + 12) : 200;
+    var step = Math.max(cardStep, Math.floor(el.clientWidth * 0.72));
+
+    var now = Date.now();
+    var baseLeft = (el._kcTargetLeftTs && (now - el._kcTargetLeftTs < 650) && typeof el._kcTargetLeft === "number")
+      ? el._kcTargetLeft
+      : el.scrollLeft;
+
+    var nextLeft = Math.max(0, Math.min(maxScroll, Math.round(baseLeft + (d * step))));
+    el._kcTargetLeft = nextLeft;
+    el._kcTargetLeftTs = now;
+    if (window._kcRailScrollPositions) window._kcRailScrollPositions[railId] = nextLeft;
+
+    try {
+      el.scrollTo({ left: nextLeft, behavior: "smooth" });
+    } catch (e) {
+      el.scrollLeft = nextLeft;
+    }
   };
 
   window.kcOpenGenreInKosh = function(genreName) {
@@ -40492,8 +40571,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.12";
-  window.KC_BUILD_EPOCH = 1798040000000;
+  window.KC_APP_VERSION = "25.13";
+  window.KC_BUILD_EPOCH = 1798050000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -41269,7 +41348,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.12 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.13 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -43033,7 +43112,7 @@ window.addEventListener("beforeunload", function() {
   var _scrollEndTimer = null;
   var _deferredAfterScroll = false;
 
-  window.addEventListener("scroll", function() {
+  document.addEventListener("scroll", function() {
     _isScrollingNow = true;
     if (_scrollEndTimer) clearTimeout(_scrollEndTimer);
     _scrollEndTimer = setTimeout(function() {
@@ -43042,8 +43121,8 @@ window.addEventListener("beforeunload", function() {
         _deferredAfterScroll = false;
         scheduleSmoothRenderAll();
       }
-    }, 130);
-  }, { passive: true });
+    }, 260);
+  }, { capture: true, passive: true });
 
   var _rawRenderAll = window.renderAll;
   function runCoalescedRenderAll() {
