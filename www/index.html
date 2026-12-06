@@ -107,7 +107,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v20.00 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v20.10 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -5900,21 +5900,86 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-corner.bl { bottom: 6px; left: 6px; border-bottom: 3px solid #FEF08A; border-left: 3px solid #FEF08A; border-bottom-left-radius: 8px; }
 .kcs18-corner.br { bottom: 6px; right: 6px; border-bottom: 3px solid #FEF08A; border-right: 3px solid #FEF08A; border-bottom-right-radius: 8px; }
 
-/* True Immersive Fullscreen Mode: cleanly hides outer chrome so viewfinder is 100% unobstructed! */
-body.kc-studio-fs-active .app-header,
-body.kc-studio-fs-active .top-account-strip,
-body.kc-studio-fs-active .bottom-nav {
-  display: none !important;
-}
+/* True Pixel-Perfect Mobile Fullscreen & Distraction-Free Recording Focus Mode */
 body.kc-studio-fs-active {
   overflow: hidden !important;
+  background: #070204 !important;
+}
+body.kc-studio-fs-active .app-header,
+body.kc-studio-fs-active .top-account-strip,
+body.kc-studio-fs-active .bottom-nav,
+body.kc-studio-fs-active .hub-tabs,
+body.kc-studio-fs-active .kcs18-topbar,
+body.kc-studio-fs-active .kcs18-dock-tabs,
+body.kc-studio-fs-active #kcs18-dock-body,
+body.kc-studio-fs-active #kcs16-upload-banner {
+  display: none !important;
+}
+body.kc-studio-fs-active .app-main,
+body.kc-studio-fs-active #tab-manch,
+body.kc-studio-fs-active #manch-studio,
+body.kc-studio-fs-active .kcs18-shell {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: none !important;
+  width: 100% !important;
+  transform: none !important;
+  animation: none !important;
 }
 #kcs18-stage.stage-fullscreen {
   position: fixed !important;
+  inset: 0 !important;
   top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-  width: 100vw !important; height: 100dvh !important;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100vw !important;
+  max-height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
   z-index: 99990 !important;
-  border-radius: 0 !important; border: none !important;
+  border-radius: 0 !important;
+  border: none !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+#kcs18-stage.stage-fullscreen .kcs18-hud-top {
+  top: max(12px, env(safe-area-inset-top)) !important;
+  left: 12px !important;
+  right: 12px !important;
+}
+#kcs18-stage.stage-fullscreen .kcs18-rail {
+  right: 10px !important;
+  top: max(56px, calc(env(safe-area-inset-top) + 46px)) !important;
+}
+#kcs18-stage.stage-fullscreen .kcs18-hud-bottom {
+  left: 12px !important;
+  right: 12px !important;
+  bottom: max(16px, env(safe-area-inset-bottom)) !important;
+}
+#kcs18-stage.stage-fullscreen .kcs18-lower-third {
+  left: 14px !important;
+  right: 60px !important;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px)) !important;
+}
+/* Lens-Line Secret Teleprompter in Fullscreen (centered right beneath front camera lens for natural eye contact!) */
+#kcs18-stage.stage-fullscreen #kcs18-tp-box {
+  left: 12px !important;
+  right: 58px !important;
+  top: max(54px, calc(env(safe-area-inset-top) + 44px)) !important;
+  max-height: 36% !important;
+}
+/* Clean Focus Mode in Fullscreen: removes visual clutter so 100% focus stays on camera lens & recitation! */
+#kcs18-stage.focus-clean .kcs18-rail,
+#kcs18-stage.focus-clean .kcs18-frame-badge {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transition: opacity 0.2s ease;
+}
+#kcs18-stage.focus-clean #kcs18-tp-box {
+  right: 12px !important;
+}
+#kcs18-stage.focus-clean .kcs18-lower-third {
+  right: 14px !important;
 }
 /* Live Floating Quick-Daad Ribbon inside Studio Live Mode */
 .kcs18-daad-bar {
@@ -5975,7 +6040,7 @@ body.kc-studio-fs-active {
   font-size: 10.5px;
   font-weight: 800;
 }
-.tab-view.active, .modal-sheet, #kc-cine-carousel-wrap, .kc-cine-rail {
+.modal-sheet, #kc-cine-carousel-wrap, .kc-cine-rail {
   transform: translateZ(0);
 }
 .kc-cine-rail, .cards-grid, .modal-body, .app-main {
@@ -6349,7 +6414,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v20.00</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v20.10</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6363,7 +6428,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v20.00</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v20.10</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -18279,18 +18344,18 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "20.00";
+  window.KC_STUDIO_ULTRA_VERSION = "20.10";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
 
   var STUDIO_SETUPS = [
-    { id: "solo_poet",  label: "🎙️ एकल काव्य पाठ",      ori: "vertical",   layout: "solo",  frame: "royal_gold",    filter: "natural",      ring: false, fit: "smart" },
-    { id: "ghazal",     label: "🌙 शब-ए-ग़ज़ल महफ़िल",    ori: "vertical",   layout: "solo",  frame: "mehfil_night",  filter: "warm_mehfil",  ring: true,  fit: "smart" },
-    { id: "interview",  label: "🤝 साक्षात्कार (युगल)", ori: "horizontal", layout: "split", frame: "tv_news",       filter: "natural",      ring: false, fit: "smart" },
-    { id: "sammelan",   label: "🏛️ कवि सम्मेलन (4)",   ori: "horizontal", layout: "grid",  frame: "kavi_sammelan", filter: "warm_mehfil",  ring: false, fit: "smart" },
-    { id: "youtube_hd", label: "📺 YouTube 16:9",        ori: "horizontal", layout: "solo",  frame: "tv_news",       filter: "cinema_royal", ring: false, fit: "smart" },
-    { id: "reels_pro",  label: "📱 रील / शॉर्ट्स",        ori: "vertical",   layout: "solo",  frame: "lotus_grace",   filter: "golden_diya",  ring: true,  fit: "smart" }
+    { id: "solo_poet",  label: "🎙️ एकल काव्य पाठ",      ori: "vertical",   layout: "solo",  frame: "royal_gold",    filter: "natural",      ring: false, fit: "fill" },
+    { id: "ghazal",     label: "🌙 शब-ए-ग़ज़ल महफ़िल",    ori: "vertical",   layout: "solo",  frame: "mehfil_night",  filter: "warm_mehfil",  ring: true,  fit: "fill" },
+    { id: "interview",  label: "🤝 साक्षात्कार (युगल)", ori: "horizontal", layout: "split", frame: "tv_news",       filter: "natural",      ring: false, fit: "fill" },
+    { id: "sammelan",   label: "🏛️ कवि सम्मेलन (4)",   ori: "horizontal", layout: "grid",  frame: "kavi_sammelan", filter: "warm_mehfil",  ring: false, fit: "fill" },
+    { id: "youtube_hd", label: "📺 YouTube 16:9",        ori: "horizontal", layout: "solo",  frame: "tv_news",       filter: "cinema_royal", ring: false, fit: "fill" },
+    { id: "reels_pro",  label: "📱 रील / शॉर्ट्स",        ori: "vertical",   layout: "solo",  frame: "lotus_grace",   filter: "golden_diya",  ring: true,  fit: "fill" }
   ];
 
   var STUDIO_FRAMES = [
@@ -18538,7 +18603,8 @@ window.addEventListener("beforeunload", function() {
         autoOrient: true,
         facingMode: "user",
         mirrorFront: true,
-        fitMode: "smart",
+        fitMode: "fill",
+        cleanFocus: false,
         userZoom: 1.0,
         frameTheme: "royal_gold",
         layoutMode: "solo",
@@ -19016,23 +19082,29 @@ window.addEventListener("beforeunload", function() {
     var stageH = stage ? stage.clientHeight : 640;
     var isSolo = (st.layoutMode === "solo" && Object.keys(st.guestPeers || {}).length === 0);
 
-    var useSmartWideNoZoom = false;
+    // fitMode: "fill" (Default — TRUE 100% edge-to-edge Vertical/Horizontal!) | "balanced" (1.6x tall fill) | "wide" (uncropped contain)
+    var mode = st.fitMode || "fill";
+    var useContain = false;
     var baseScale = 1.0;
 
     if (isSolo && vw > 0 && vh > 0 && stageW > 0 && stageH > 0) {
       var camRatio = vw / vh;
       var stageRatio = stageW / stageH;
-      var coverZoomFactor = Math.max(camRatio / stageRatio, stageRatio / camRatio);
-      if (st.fitMode === "smart" && coverZoomFactor > 1.42) {
-        useSmartWideNoZoom = true;
-      } else if (st.fitMode === "balanced" && coverZoomFactor > 1.42) {
-        useSmartWideNoZoom = true;
-        baseScale = 1.24;
+      var ratioDiff = Math.max(camRatio / stageRatio, stageRatio / camRatio);
+      if (mode === "wide" && ratioDiff > 1.15) {
+        useContain = true;
+      } else if (mode === "balanced" && ratioDiff > 1.55) {
+        // Tall balanced cinema fill — avoids both tiny horizontal strip AND extreme crop
+        useContain = true;
+        baseScale = Math.min(1.68, ratioDiff * 0.62);
+      } else {
+        // "fill" (or naturally matching portrait/landscape sensor): 100% TRUE EDGE-TO-EDGE FULL SCREEN!
+        useContain = false;
       }
     }
 
-    if (tile) tile.classList.toggle("smart-wide-framed", useSmartWideNoZoom);
-    vEl.style.objectFit = useSmartWideNoZoom ? "contain" : "cover";
+    if (tile) tile.classList.toggle("smart-wide-framed", useContain);
+    vEl.style.objectFit = useContain ? "contain" : "cover";
     vEl.style.transform = "scaleX(" + mir + ") scale(" + (baseScale * zUser).toFixed(2) + ") translateZ(0)";
     vEl.style.filter = getActiveFilterCss();
   }
@@ -19050,7 +19122,11 @@ window.addEventListener("beforeunload", function() {
         vEl.onloadedmetadata = function() {
           st.camNaturalW = vEl.videoWidth || 0;
           st.camNaturalH = vEl.videoHeight || 0;
+          if (st.camNaturalW && st.camNaturalH) {
+            st.camResLabel = st.camNaturalW + "×" + st.camNaturalH + " • 30fps";
+          }
           applyVideoElementVisuals();
+          syncStageHudInPlace();
         };
         vEl.play().catch(function() {});
         applyVideoElementVisuals();
@@ -19112,35 +19188,46 @@ window.addEventListener("beforeunload", function() {
     var isHoriz = (st.orientation === "horizontal");
     var isSd = (st.qualityMode === "sd");
     var facing = st.facingMode || "user";
+    var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
-    // Clean Android Camera2-safe constraints (NO aspectRatio / frameRate.max traps!)
-    var c1 = {
-      video: {
-        facingMode: { ideal: facing },
-        width: { ideal: isHoriz ? (isSd ? 854 : 1280) : (isSd ? 480 : 720) },
-        height: { ideal: isHoriz ? (isSd ? 480 : 720) : (isSd ? 640 : 1280) }
-      },
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
-    };
-    var c2 = { video: { facingMode: facing }, audio: true };
-    var c3 = { video: true, audio: true };
-    var c4 = { video: true, audio: false };
+    // TRUE PORTRAIT-FIRST (for 9:16 Vertical) vs TRUE LANDSCAPE-FIRST (for 16:9 Horizontal) chain!
+    // Uses strict aspectRatio bounds first so Chromium VideoTrackAdapter delivers TRUE 720x1280 portrait instead of 1280x720 landscape!
+    var attempts = isHoriz
+      ? [
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 854 : 1280, min: 640 }, height: { ideal: isSd ? 480 : 720, max: 760 }, aspectRatio: { ideal: 16 / 9, min: 1.45 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 } }, audio: audCfg },
+          { video: { facingMode: facing }, audio: true },
+          { video: true, audio: true },
+          { video: true, audio: false }
+        ]
+      : [
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 480 : 720, max: 760 }, height: { ideal: isSd ? 854 : 1280, min: 800 }, aspectRatio: { ideal: 9 / 16, max: 0.78 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, aspectRatio: { exact: 9 / 16 }, height: { ideal: isSd ? 854 : 1280 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, aspectRatio: { ideal: 3 / 4, max: 0.85 }, height: { ideal: 960 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: 960, max: 1024 }, height: { ideal: 720 }, aspectRatio: { ideal: 4 / 3, max: 1.4 } }, audio: audCfg },
+          { video: { facingMode: facing }, audio: true },
+          { video: true, audio: true },
+          { video: true, audio: false }
+        ];
 
     if (hostCamStream) {
       try { hostCamStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
       hostCamStream = null;
     }
 
-    return getUserMediaWithTimeout(c1, 5000).catch(function(e1) {
-      if (e1 && e1.name === "NotAllowedError") throw e1;
-      return getUserMediaWithTimeout(c2, 4500);
-    }).catch(function(e2) {
-      if (e2 && e2.name === "NotAllowedError") throw e2;
-      return getUserMediaWithTimeout(c3, 4500);
-    }).catch(function(e3) {
-      if (e3 && e3.name === "NotAllowedError") throw e3;
-      return getUserMediaWithTimeout(c4, 4500);
-    }).then(function(stream) {
+    var tryIdx = 0;
+    var runAttempt = function() {
+      var curC = attempts[tryIdx];
+      var tMs = (tryIdx < 3) ? 2800 : 4200;
+      return getUserMediaWithTimeout(curC, tMs).catch(function(err) {
+        if (err && err.name === "NotAllowedError") throw err;
+        tryIdx += 1;
+        if (tryIdx >= attempts.length) throw err;
+        return runAttempt();
+      });
+    };
+
+    return runAttempt().then(function(stream) {
       _camStartInFlight = false;
       _lastCamStartMs = Date.now();
       hostCamStream = stream;
@@ -19148,11 +19235,23 @@ window.addEventListener("beforeunload", function() {
       st.isCameraReady = true;
       var vt = stream.getVideoTracks()[0];
       var s = (vt && vt.getSettings) ? vt.getSettings() : {};
+      // Post-acquire portrait hint if Android HAL returned landscape in vertical mode
+      if (!isHoriz && vt && s.width && s.height && s.width > s.height && typeof vt.applyConstraints === "function") {
+        vt.applyConstraints({ aspectRatio: { ideal: 9 / 16 }, width: { ideal: 720 }, height: { ideal: 1280 } }).then(function() {
+          var s2 = vt.getSettings ? vt.getSettings() : {};
+          if (s2.width && s2.height) {
+            st.camNaturalW = s2.width; st.camNaturalH = s2.height;
+            st.camResLabel = s2.width + "×" + s2.height + (s2.frameRate ? (" • " + Math.round(s2.frameRate) + "fps") : "");
+            applyVideoElementVisuals();
+            syncStageHudInPlace();
+          }
+        }).catch(function() {});
+      }
       st.camNaturalW = s.width || 0;
       st.camNaturalH = s.height || 0;
       st.camResLabel = (s.width && s.height)
         ? (s.width + "×" + s.height + (s.frameRate ? (" • " + Math.round(s.frameRate) + "fps") : ""))
-        : (isHoriz ? "16:9 HD" : "HD 30fps");
+        : (isHoriz ? "16:9 HD" : "9:16 HD");
 
       bindStreamsToStageGrid();
       syncStageHudInPlace();
@@ -19852,6 +19951,10 @@ window.addEventListener("beforeunload", function() {
         bBar.innerHTML = buildBottomControlsHTML();
       }
     }
+    var stgH = document.getElementById("kcs18-stage");
+    if (stgH) {
+      stgH.classList.toggle("focus-clean", !!(st.liveFullscreen && (st.cleanFocus || st.isRecording)));
+    }
   }
 
   function buildDockBodyHTML() {
@@ -19870,9 +19973,9 @@ window.addEventListener("beforeunload", function() {
         "</div>" +
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🖼️ फ़्रेमिंग व ज़ूम (ज़ीरो जबरन ज़ूम)</div>" +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:7px;\">" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "smart" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','smart')\">✨ स्मार्ट वाइड (1x No Zoom)</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "balanced" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','balanced')\">🎬 संतुलित (1.25x)</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "cover" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','cover')\">🔍 फुल भरें</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + ((st.fitMode || "fill") === "fill" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','fill')\">📱 फुल स्क्रीन फ़िट</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "balanced" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','balanced')\">🎬 संतुलित व्यू</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "wide" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','wide')\">📐 पूरा वाइड</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "vertical" ? "active" : "") + "\" onclick=\"kcs16Action('ori','vertical')\">📱 9:16 वर्टिकल</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "horizontal" ? "active" : "") + "\" onclick=\"kcs16Action('ori','horizontal')\">📺 16:9 हॉरिज़ॉन्टल</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.autoOrient ? "active" : "") + "\" onclick=\"kcs16Action('toggleAutoOri')\">🔄 केवल स्टूडियो रोटेट: " + (st.autoOrient ? "ON" : "OFF") + "</button>" +
@@ -20008,7 +20111,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v20.00 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v20.10 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -20083,6 +20186,7 @@ window.addEventListener("beforeunload", function() {
     var oriCls = (st.orientation === "horizontal") ? "ori-horizontal" : "ori-vertical";
     var fsCls = st.liveFullscreen ? "stage-fullscreen" : "";
     var rlCls = st.ringLight ? "ring-light-on" : "";
+    var fcCls = (st.liveFullscreen && (st.cleanFocus || st.isRecording)) ? "focus-clean" : "";
     var curFrameObj = STUDIO_FRAMES.find(function(fr) { return fr.id === st.frameTheme; }) || STUDIO_FRAMES[0];
     var gCnt = Object.keys(st.guestPeers || {}).length;
 
@@ -20092,7 +20196,7 @@ window.addEventListener("beforeunload", function() {
         "<div id=\"kcs16-upload-banner\"><div id=\"kcs16-upload-text\" style=\"font-size:12.5px; font-weight:700;\"></div><div class=\"kcs16-prog-track\"><div id=\"kcs16-upload-fill\"></div></div></div>" +
         endChoiceHtml +
         reviewHtml +
-        "<div id=\"kcs18-stage\" class=\"" + oriCls + " " + fsCls + " " + rlCls + "\">" +
+        "<div id=\"kcs18-stage\" class=\"" + oriCls + " " + fsCls + " " + rlCls + " " + fcCls + "\">" +
           buildSpeakersGridHTML() +
           "<div id=\"kcs18-frame-layer\" class=\"kcs18-frame-layer frame-" + safeEsc(st.frameTheme || "royal_gold") + "\">" +
             "<span class=\"kcs18-corner tl\"></span><span class=\"kcs18-corner tr\"></span><span class=\"kcs18-corner bl\"></span><span class=\"kcs18-corner br\"></span>" +
@@ -20106,16 +20210,18 @@ window.addEventListener("beforeunload", function() {
             "</div>" +
             "<div style=\"display:flex; align-items:center; gap:5px;\">" +
               "<span class=\"kcs18-pill\">🎙️ <span class=\"kcs18-vu-bar\"><span id=\"kcs18-vu-fill\"></span></span></span>" +
-              "<button type=\"button\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleFullscreen')\">" + (st.liveFullscreen ? "↙ छोटा" : "⛶ बड़ा") + "</button>" +
+              (st.liveFullscreen ? ("<button type=\"button\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleCleanFocus')\">" + (st.cleanFocus ? "👁️ टूल्स" : "🎯 फोकस") + "</button>") : "") +
+              "<button type=\"button\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleFullscreen')\">" + (st.liveFullscreen ? "↙ छोटा" : "⛶ फुल") + "</button>" +
             "</div>" +
           "</div>" +
           "<div class=\"kcs18-rail\">" +
             "<button type=\"button\" class=\"kcs18-rail-btn\" title=\"कैमरा पलटें\" onclick=\"kcs16Action('switchCam')\">🔄</button>" +
-            "<button type=\"button\" class=\"kcs18-rail-btn " + (st.fitMode === "smart" ? "active" : "") + "\" title=\"फ़्रेमिंग (स्मार्ट वाइड / संतुलित / फुल)\" onclick=\"kcs16Action('cycleFit')\">🖼️</button>" +
+            "<button type=\"button\" class=\"kcs18-rail-btn " + ((st.fitMode || "fill") === "fill" ? "active" : "") + "\" title=\"फ़्रेमिंग (स्मार्ट वाइड / संतुलित / फुल)\" onclick=\"kcs16Action('cycleFit')\">🖼️</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.orientation === "horizontal" ? "active" : "") + "\" title=\"9:16 वर्टिकल / 16:9 हॉरिज़ॉन्टल\" onclick=\"kcs16Action('ori','" + (st.orientation === "horizontal" ? "vertical" : "horizontal") + "')\">" + (st.orientation === "horizontal" ? "📺" : "📱") + "</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.showTeleprompter ? "active" : "") + "\" title=\"सीक्रेट टेलीप्रॉम्प्टर\" onclick=\"kcs16Action('toggleTp')\">📜</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.isGuestRoomOpen || st.layoutMode !== "solo" ? "active" : "") + "\" title=\"अतिथि व स्क्रीन लेआउट\" onclick=\"kcs16Action('dock','guests')\">🤝</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.activeMusic !== "off" ? "active" : "") + "\" title=\"संगीत\" onclick=\"kcs16Action('dock','audio')\">🎵</button>" +
+            "<button type=\"button\" class=\"kcs18-rail-btn\" title=\"फ़्रेम बदलें (10 थीम)\" onclick=\"kcs16Action('cycleFrame')\">🎨</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.ringLight ? "active" : "") + "\" title=\"फेस लाइट\" onclick=\"kcs16Action('toggleRingLight')\">☀️</button>" +
           "</div>" +
           "<div id=\"kcs18-tp-box\" class=\"" + (st.showTeleprompter ? "open" : "") + "\">" +
@@ -20242,17 +20348,31 @@ window.addEventListener("beforeunload", function() {
       return;
     }
     if (act === "fitMode") {
-      st.fitMode = (val === "balanced" || val === "cover") ? val : "smart";
-      if (st.fitMode === "smart") st.userZoom = 1.0;
+      st.fitMode = (val === "balanced" || val === "wide") ? val : "fill";
+      if (st.fitMode === "wide") st.userZoom = 1.0;
       applyVideoElementVisuals();
       var dFt = document.getElementById("kcs18-dock-body");
       if (dFt && st.dockTab === "look") dFt.innerHTML = buildDockBodyHTML();
-      toast(st.fitMode === "smart" ? "✨ स्मार्ट वाइड (1x ज़ीरो ज़ूम) ✓" : (st.fitMode === "balanced" ? "🎬 संतुलित फ़्रेम (1.25x) ✓" : "🔍 फुल स्क्रीन भरें"));
+      toast(st.fitMode === "fill" ? "📱 फुल स्क्रीन फ़िट सक्रिय ✓" : (st.fitMode === "balanced" ? "🎬 संतुलित व्यू सक्रिय ✓" : "📐 पूरा वाइड व्यू सक्रिय ✓"));
       return;
     }
     if (act === "cycleFit") {
-      var orderF = ["smart", "balanced", "cover"];
-      window.kcs16Action("fitMode", orderF[(orderF.indexOf(st.fitMode || "smart") + 1) % orderF.length]);
+      var orderF = ["fill", "balanced", "wide"];
+      window.kcs16Action("fitMode", orderF[(orderF.indexOf(st.fitMode || "fill") + 1) % orderF.length]);
+      return;
+    }
+    if (act === "cycleFrame") {
+      var curI = STUDIO_FRAMES.findIndex(function(x) { return x.id === st.frameTheme; });
+      var nextObj = STUDIO_FRAMES[(curI + 1) % STUDIO_FRAMES.length];
+      window.kcs16Action("frame", nextObj.id);
+      return;
+    }
+    if (act === "toggleCleanFocus") {
+      st.cleanFocus = !st.cleanFocus;
+      var stgFc = document.getElementById("kcs18-stage");
+      if (stgFc) stgFc.classList.toggle("focus-clean", !!(st.liveFullscreen && (st.cleanFocus || st.isRecording)));
+      renderStudioPane();
+      toast(st.cleanFocus ? "🎯 डिस्ट्रैक्शन-फ़्री फोकस व्यू चालू ✓" : "👁️ सभी स्टूडियो टूल्स वापस दिख रहे हैं");
       return;
     }
     if (act === "setZoom") {
@@ -20351,11 +20471,15 @@ window.addEventListener("beforeunload", function() {
     if (act === "cancelCountdown") { if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; } var ov = document.getElementById("kcs18-countdown"); if (ov) ov.classList.remove("show"); return; }
     if (act === "toggleFullscreen") {
       st.liveFullscreen = !st.liveFullscreen;
+      if (!st.liveFullscreen) st.cleanFocus = false;
       syncFullscreenChrome(st.liveFullscreen);
       syncOrientationPolicyForCurrentScreen();
       renderStudioPane();
-      setTimeout(applyVideoElementVisuals, 120);
-      toast(st.liveFullscreen ? "⛶ फुल स्क्रीन सिनेमा व्यू सक्रिय (बाहर आने हेतु ‘छोटा’ या बैक दबाएँ)" : "↙ सामान्य स्टूडियो व्यू");
+      setTimeout(function() {
+        applyVideoElementVisuals();
+        window.scrollTo(0, 0);
+      }, 80);
+      toast(st.liveFullscreen ? "⛶ फुल स्क्रीन फोकस मोड — ‘🎯 फोकस’ या ‘⏺️ रिकॉर्डिंग’ दबाएँ ✓" : "↙ सामान्य स्टूडियो व्यू");
       return;
     }
     if (act === "toggleTp") { st.showTeleprompter = !st.showTeleprompter; if (!st.showTeleprompter) st.tpScrolling = false; syncTpInPlace(); return; }
@@ -36550,8 +36674,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "20.00";
-  window.KC_BUILD_EPOCH = 1797250000000;
+  window.KC_APP_VERSION = "20.10";
+  window.KC_BUILD_EPOCH = 1797280000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -37326,7 +37450,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v20.00 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v20.10 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
