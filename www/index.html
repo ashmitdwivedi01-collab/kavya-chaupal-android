@@ -307,7 +307,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v24.00 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v24.10 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6420,7 +6420,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v24.00</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v24.10</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6434,7 +6434,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v24.00</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v24.10</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6654,7 +6654,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1797800000000;
+      var CUR_EPOCH = 1797840000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -9206,7 +9206,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v24.00 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v24.10 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9226,7 +9226,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v24.00 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v24.10 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9298,7 +9298,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v24.00 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v24.10 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -18990,7 +18990,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "24.00";
+  window.KC_STUDIO_ULTRA_VERSION = "24.10";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -19514,11 +19514,17 @@ window.addEventListener("beforeunload", function() {
     });
   }
 
-  function triggerBlobDownload(blob, fileName) {
+  function triggerBlobDownload(blob, fileName, autoShareAfterSave) {
     if (!blob) { toast("⚠️ वीडियो डेटा उपलब्ध नहीं है"); return Promise.resolve(false); }
-    var mime = blob.type || "video/webm";
-    var ext = mime.indexOf("mp4") !== -1 ? "mp4" : "webm";
-    var safeName = String(fileName || ("kavya_chaupal_" + Date.now() + "." + ext)).replace(/[^a-zA-Z0-9._-]/g, "_");
+    // CRITICAL ANDROID MEDIASTORE FIX: ALWAYS strip `;codecs=...` so MediaStore indexes clean bare MIME (`video/mp4` / `video/webm`)!
+    var rawMime = String(blob.type || "video/mp4");
+    var bareMime = rawMime.split(";")[0].trim().toLowerCase();
+    if (bareMime !== "video/mp4" && bareMime !== "video/webm") {
+      bareMime = rawMime.indexOf("mp4") !== -1 ? "video/mp4" : "video/webm";
+    }
+    var ext = (bareMime === "video/mp4") ? "mp4" : "webm";
+    var baseName = String(fileName || ("kavya_chaupal_" + Date.now())).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[^a-zA-Z0-9._-]/g, "_");
+    var safeName = baseName + "." + ext;
 
     // PATH 1: Native Android Chunked MediaStore Gallery Saver (Saves directly to Movies/KavyaChaupal!)
     if (window.KCAndroidMedia &&
@@ -19526,7 +19532,7 @@ window.addEventListener("beforeunload", function() {
         typeof window.KCAndroidMedia.appendVideoChunk === "function" &&
         typeof window.KCAndroidMedia.finishVideoSave === "function") {
       try {
-        var initRes = String(window.KCAndroidMedia.beginVideoSave(safeName, mime) || "");
+        var initRes = String(window.KCAndroidMedia.beginVideoSave(safeName, bareMime) || "");
         if (initRes.indexOf("OK:") === 0) {
           var handle = initRes.slice(3);
           var chunkBytes = 256 * 1024; // 256KB safe JNI chunk (zero OOM even for 100MB+ videos!)
@@ -19540,7 +19546,11 @@ window.addEventListener("beforeunload", function() {
               var finRes = String(window.KCAndroidMedia.finishVideoSave(handle) || "");
               setUploadBanner("", 0);
               if (finRes.indexOf("OK:") === 0) {
-                toast("✅ वीडियो फ़ोन की गैलरी (Movies/KavyaChaupal) में सेव हो गया ✨");
+                var savedUri = finRes.slice(3);
+                toast("✅ " + ext.toUpperCase() + " वीडियो गैलरी (Movies/KavyaChaupal) में सेव हो गया ✨");
+                if (autoShareAfterSave && savedUri.indexOf("content://") === 0 && typeof window.KCAndroidMedia.shareMediaUri === "function") {
+                  window.KCAndroidMedia.shareMediaUri(savedUri, bareMime, "काव्य चौपाल प्रस्तुति");
+                }
                 return Promise.resolve(true);
               }
               toast("⚠️ गैलरी सेव त्रुटि: " + finRes.slice(0, 50));
@@ -19570,12 +19580,12 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v24.00 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v24.10 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
         try {
-          var fObj = new File([blob], safeName, { type: mime });
+          var fObj = new File([blob], safeName, { type: bareMime });
           if (!navigator.canShare || navigator.canShare({ files: [fObj] })) {
             return navigator.share({
               files: [fObj],
@@ -19585,13 +19595,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v24.00 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v24.10 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v24.00 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v24.10 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -20188,11 +20198,15 @@ window.addEventListener("beforeunload", function() {
 
   function pickFastHardwareMime() {
     if (typeof MediaRecorder === "undefined") return "";
+    // PRIORITY #1: Standard MP4 (H.264 + AAC) -> 100% playable in Mi/Android Gallery, WhatsApp, Instagram & YouTube!
     var list = [
-      "video/webm;codecs=vp8,opus",
-      "video/webm;codecs=h264,opus",
       "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.4D401E,mp4a.40.2",
+      "video/mp4;codecs=avc1,mp4a.40.2",
+      "video/mp4;codecs=h264,aac",
       "video/mp4",
+      "video/webm;codecs=h264,opus",
+      "video/webm;codecs=vp8,opus",
       "video/webm"
     ];
     for (var i = 0; i < list.length; i++) {
@@ -20261,7 +20275,10 @@ window.addEventListener("beforeunload", function() {
           syncOrientationPolicyForCurrentScreen();
           st.recElapsedSec = 0;
 
-          var blob = new Blob(recChunks, { type: st.lastRecordedMime || "video/webm" });
+          var rawMime = String(st.lastRecordedMime || "video/mp4");
+          var bareMime = rawMime.split(";")[0].trim().toLowerCase() || "video/mp4";
+          st.lastRecordedMime = bareMime;
+          var blob = new Blob(recChunks, { type: bareMime });
           recChunks = [];
           if (st.lastRecordedUrl) { try { URL.revokeObjectURL(st.lastRecordedUrl); } catch (e) {} }
           st.lastRecordedBlob = blob;
@@ -20275,11 +20292,13 @@ window.addEventListener("beforeunload", function() {
           else {
             st.reviewOpen = true;
             renderStudioPane();
-            toast("🎬 HD रिकॉर्डिंग तैयार (" + fmtSec(durSec) + ") ✓");
+            var fmtTag = bareMime.indexOf("mp4") !== -1 ? "MP4 HD" : "WEBM HD";
+            toast("🎬 " + fmtTag + " रिकॉर्डिंग तैयार (" + fmtSec(durSec) + ") ✓");
           }
         };
 
-        studioRecorder.start(1500);
+        // Call start() WITHOUT fragmented timeslice so MP4 writes complete moov duration & seek table for Android/Mi Gallery!
+        try { studioRecorder.start(); } catch (eStart) { studioRecorder.start(1500); }
         st.isRecording = true;
         st.isPaused = false;
         st.reviewOpen = false;
@@ -21787,7 +21806,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v24.00 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v24.10 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -22380,15 +22399,20 @@ window.addEventListener("beforeunload", function() {
     }
     if (act === "shareRec") {
       if (!st.lastRecordedBlob) { toast("रिकॉर्डेड फ़ाइल उपलब्ध नहीं है"); return; }
-      var extS = (st.lastRecordedMime || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
+      var bareS = String(st.lastRecordedMime || st.lastRecordedBlob.type || "video/mp4").split(";")[0].trim();
+      var extS = bareS.indexOf("mp4") !== -1 ? "mp4" : "webm";
+      if (window.KCAndroidMedia && typeof window.KCAndroidMedia.shareMediaUri === "function") {
+        triggerBlobDownload(st.lastRecordedBlob, "kavya_chaupal_" + Date.now() + "." + extS, true);
+        return;
+      }
       try {
-        var fileObj = new File([st.lastRecordedBlob], "kavya_chaupal_" + Date.now() + "." + extS, { type: st.lastRecordedMime || "video/webm" });
+        var fileObj = new File([st.lastRecordedBlob], "kavya_chaupal_" + Date.now() + "." + extS, { type: bareS });
         if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
           navigator.share({ files: [fileObj], title: st.lowerThirdPoem || "काव्य चौपाल प्रस्तुति" }).catch(function() {}); return;
         }
       } catch (e) {}
-      triggerBlobDownload(st.lastRecordedBlob, "kavya_chaupal_" + Date.now() + "." + extS);
-      toast("⬇️ वीडियो सेव हुआ — अब सीधे शेयर करें ✓"); return;
+      triggerBlobDownload(st.lastRecordedBlob, "kavya_chaupal_" + Date.now() + "." + extS, false);
+      return;
     }
     if (act === "publishRec") {
       var tIn = document.getElementById("kcs18-pub-title");
@@ -35744,7 +35768,7 @@ window.addEventListener("beforeunload", function() {
     if (!blob) { ssToast("इस स्वर-सभा की ऑडियो रिकॉर्डिंग उपलब्ध नहीं है"); return; }
     var ext = ((mime || blob.type || "").indexOf("mp4") !== -1 || (mime || blob.type || "").indexOf("m4a") !== -1) ? "m4a" : "webm";
     var safeFile = "swarsabha_" + String(title || "recording").replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 24) + "_" + Date.now() + "." + ext;
-    var finalMime = mime || blob.type || "audio/webm";
+    var finalMime = String(mime || blob.type || "audio/mp4").split(";")[0].trim().toLowerCase() || "audio/mp4";
 
     if (window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
       blobToDataUrl(blob).then(function(dUrl) {
@@ -35917,7 +35941,7 @@ window.addEventListener("beforeunload", function() {
 
   function pickBestAudioRecMime() {
     if (typeof MediaRecorder === "undefined") return "";
-    var cands = ["audio/webm;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/webm", "audio/ogg;codecs=opus"];
+    var cands = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
     for (var i = 0; i < cands.length; i++) {
       try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
     }
@@ -39687,8 +39711,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "24.00";
-  window.KC_BUILD_EPOCH = 1797800000000;
+  window.KC_APP_VERSION = "24.10";
+  window.KC_BUILD_EPOCH = 1797840000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -40464,7 +40488,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v24.00 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v24.10 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
