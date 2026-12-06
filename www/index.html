@@ -241,8 +241,11 @@
     });
   } catch (e) {}
   window.kcIsMediaBusy = function() {
+    var ssOv = document.getElementById("kc-ss24-overlay");
+    var ssFullscreenOpen = !!(ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized"));
     return !!((window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) ||
-              (window.chaupalSocialState && chaupalSocialState.activeCallSession));
+              (window.chaupalSocialState && chaupalSocialState.activeCallSession) ||
+              ssFullscreenOpen);
   };
 
   // Strict detector for Gmail / Google / OAuth provider avatars — NEVER allowed as a poet/admin portrait!
@@ -380,7 +383,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v24.21 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.00 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6493,7 +6496,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v24.21</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.00</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6507,7 +6510,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v24.21</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.00</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6727,7 +6730,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1797920000000;
+      var CUR_EPOCH = 1798000000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -9279,7 +9282,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v24.21 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.00 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9299,7 +9302,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v24.21 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.00 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9371,7 +9374,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v24.21 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.00 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -11601,7 +11604,6 @@ function unlockCallRemoteAudioPlayback() {
     if (AC) {
       if (!_callAudioCtx || _callAudioCtx.state === "closed") _callAudioCtx = new AC();
       if (_callAudioCtx.state === "suspended") _callAudioCtx.resume().catch(function() {});
-      if (window._kcCallMixCtx && window._kcCallMixCtx.state === "suspended") window._kcCallMixCtx.resume().catch(function() {});
     }
   } catch (e) {}
 
@@ -12566,50 +12568,13 @@ function attachMediaStreamsToStage() {
     if (audEl && aTracks.length) {
       var aTr = aTracks[0];
       var curAId = audEl.getAttribute("data-atrack-id") || "";
-      var peerAudStream = audEl._kcAudStream || null;
-      if (!peerAudStream || curAId !== aTr.id) {
-        peerAudStream = new MediaStream([aTr]);
-        audEl._kcAudStream = peerAudStream;
+      if (!audEl.srcObject || curAId !== aTr.id) {
         audEl.setAttribute("data-atrack-id", aTr.id);
-        audEl.srcObject = peerAudStream;
+        audEl.srcObject = new MediaStream([aTr]);
       }
       audEl.playsInline = true;
-
-      var usingWebAudioMix = false;
-      try {
-        var AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          if (!window._kcCallMixCtx || window._kcCallMixCtx.state === "closed") {
-            window._kcCallMixCtx = new AC();
-            window._kcCallMixMaster = window._kcCallMixCtx.createGain();
-            window._kcCallMixMaster.gain.value = 1.0;
-            window._kcCallMixMaster.connect(window._kcCallMixCtx.destination);
-            window._kcCallMixSources = {};
-          }
-          if (window._kcCallMixCtx.state === "suspended") {
-            window._kcCallMixCtx.resume().catch(function() {});
-          }
-          var existingMix = window._kcCallMixSources[peerEm];
-          if (!existingMix || existingMix.trackId !== aTr.id) {
-            if (existingMix) {
-              try { existingMix.src.disconnect(); } catch (e) {}
-              try { existingMix.gain.disconnect(); } catch (e) {}
-            }
-            var mSrc = window._kcCallMixCtx.createMediaStreamSource(peerAudStream);
-            var mGain = window._kcCallMixCtx.createGain();
-            mGain.gain.value = 1.0;
-            mSrc.connect(mGain);
-            mGain.connect(window._kcCallMixMaster);
-            window._kcCallMixSources[peerEm] = { trackId: aTr.id, src: mSrc, gain: mGain };
-          }
-          if (window._kcCallMixCtx.state === "running") {
-            usingWebAudioMix = true;
-          }
-        }
-      } catch (e) {}
-
-      audEl.muted = usingWebAudioMix;
-      audEl.volume = usingWebAudioMix ? 0 : 1.0;
+      audEl.muted = false;
+      audEl.volume = 1.0;
       if (audEl.paused) {
         var ap = audEl.play();
         if (ap && ap.then) {
@@ -12618,11 +12583,9 @@ function attachMediaStreamsToStage() {
             var bOk = document.getElementById("kc-call-autoplay-banner");
             if (bOk) bOk.classList.remove("show");
           }).catch(function() {
-            if (!usingWebAudioMix) {
-              chaupalSocialState.autoplayBlocked = true;
-              var b = document.getElementById("kc-call-autoplay-banner");
-              if (b) b.classList.add("show");
-            }
+            chaupalSocialState.autoplayBlocked = true;
+            var b = document.getElementById("kc-call-autoplay-banner");
+            if (b) b.classList.add("show");
           });
         }
       }
@@ -12871,11 +12834,6 @@ function closeSinglePeerConnection(peerEm) {
   delete chaupalSocialState.remoteStreams[pe];
   delete chaupalSocialState.peerNetStats[pe];
   delete chaupalSocialState.peerSpeaking[pe];
-  if (window._kcCallMixSources && window._kcCallMixSources[pe]) {
-    try { window._kcCallMixSources[pe].src.disconnect(); } catch (e) {}
-    try { window._kcCallMixSources[pe].gain.disconnect(); } catch (e) {}
-    delete window._kcCallMixSources[pe];
-  }
 }
 
 function attachAllLocalTracksToPeer(pc, peerEm) {
@@ -19108,7 +19066,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "24.21";
+  window.KC_STUDIO_ULTRA_VERSION = "25.00";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -19698,7 +19656,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v24.21 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.00 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -19713,13 +19671,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v24.21 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.00 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v24.21 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.00 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -21924,7 +21882,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v24.21 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.00 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -35571,6 +35529,9 @@ window.addEventListener("beforeunload", function() {
     // DIRECT RAW MIC STREAM FOR WEBRTC (ZERO WebAudio AudioContext in live send path -> 100% loud & clear on Android!)
     localRawStream: null,
     acquiringMic: false,
+    audioUnlockNeeded: false,
+    pinDraftTitle: "",
+    pinDraftPoet: "",
     playAudioCtx: null,
     playMasterGain: null,
     playSources: {},
@@ -36297,72 +36258,50 @@ window.addEventListener("beforeunload", function() {
     }
 
     var curId = aud.getAttribute("data-tid") || "";
-    var cleanStream = aud._kcAudStream || null;
-    if (!cleanStream || curId !== aTr.id) {
-      cleanStream = new MediaStream([aTr]);
-      aud._kcAudStream = cleanStream;
+    if (!aud.srcObject || curId !== aTr.id) {
       aud.setAttribute("data-tid", aTr.id);
-      aud.srcObject = cleanStream;
+      aud.srcObject = new MediaStream([aTr]);
     }
 
-    var usingMixer = false;
-    try {
-      var ctx = ensureSsPlayMixer();
-      if (ctx && ssState.playMasterGain) {
-        var prevMix = ssState.playSources[remotePeerId];
-        if (!prevMix || prevMix.trackId !== aTr.id) {
-          if (prevMix) {
-            try { prevMix.src.disconnect(); } catch (e) {}
-            try { prevMix.gain.disconnect(); } catch (e) {}
-          }
-          var srcNode = ctx.createMediaStreamSource(cleanStream);
-          var gNode = ctx.createGain();
-          gNode.gain.value = 1.0;
-          srcNode.connect(gNode);
-          gNode.connect(ssState.playMasterGain);
-          ssState.playSources[remotePeerId] = { trackId: aTr.id, src: srcNode, gain: gNode };
-        }
-        ssState.playMasterGain.gain.value = ssState.speakerAudioMuted ? 0 : 1.0;
-        if (ctx.state === "running") usingMixer = true;
-      }
-    } catch (e) {}
-
-    aud.muted = usingMixer ? true : !!ssState.speakerAudioMuted;
-    aud.volume = usingMixer ? 0 : (ssState.speakerAudioMuted ? 0 : 1.0);
-    aud.play().then(function() {
-      ssState.peerAudioOk[remotePeerId] = true;
-      var barOk = document.getElementById("ss24-autoplay-bar");
-      if (barOk) barOk.classList.remove("show");
-      var dot = document.getElementById("ss-aud-dot-" + remotePeerId);
-      if (dot) dot.textContent = "🟢";
-    }).catch(function() {
-      if (!usingMixer) {
+    aud.muted = !!ssState.speakerAudioMuted;
+    aud.volume = ssState.speakerAudioMuted ? 0 : 1.0;
+    if (aud.paused) {
+      aud.play().then(function() {
+        ssState.peerAudioOk[remotePeerId] = true;
+        ssState.audioUnlockNeeded = false;
+        var barOk = document.getElementById("ss24-autoplay-bar");
+        if (barOk) barOk.classList.remove("show");
+        var dot = document.getElementById("ss-aud-dot-" + remotePeerId);
+        if (dot) dot.textContent = "🟢";
+      }).catch(function() {
+        ssState.audioUnlockNeeded = true;
         var bar = document.getElementById("ss24-autoplay-bar");
         if (bar) bar.classList.add("show");
-      }
-    });
+      });
+    } else {
+      ssState.peerAudioOk[remotePeerId] = true;
+      var dot2 = document.getElementById("ss-aud-dot-" + remotePeerId);
+      if (dot2) dot2.textContent = "🟢";
+    }
   }
 
   window.ssUnlockAllRemoteAudio = function() {
+    ssState.audioUnlockNeeded = false;
     if (ssState.vadAudioCtx && ssState.vadAudioCtx.state === "suspended") ssState.vadAudioCtx.resume().catch(function() {});
-    var ctx = ensureSsPlayMixer();
-    var mixerOn = !!(ctx && ctx.state === "running");
-    if (ssState.playMasterGain) ssState.playMasterGain.gain.value = ssState.speakerAudioMuted ? 0 : 1.0;
     var bar = document.getElementById("ss24-autoplay-bar");
     if (bar) bar.classList.remove("show");
     var pool = document.getElementById("kc-ss24-audio-pool");
     if (pool) {
       pool.querySelectorAll("audio").forEach(function(a) {
-        a.muted = mixerOn ? true : !!ssState.speakerAudioMuted;
-        a.volume = mixerOn ? 0 : (ssState.speakerAudioMuted ? 0 : 1.0);
-        if (a.srcObject) a.play().catch(function() {});
+        a.muted = !!ssState.speakerAudioMuted;
+        a.volume = ssState.speakerAudioMuted ? 0 : 1.0;
+        if (a.srcObject && a.paused) a.play().catch(function() {});
       });
     }
   };
 
   window.ssToggleSpeakerAudio = function() {
     ssState.speakerAudioMuted = !ssState.speakerAudioMuted;
-    if (ssState.playMasterGain) ssState.playMasterGain.gain.value = ssState.speakerAudioMuted ? 0 : 1.0;
     window.ssUnlockAllRemoteAudio();
     renderSwarSabhaFooter();
     ssToast(ssState.speakerAudioMuted ? "🔇 सभा की आवाज़ बंद (स्पीकर म्यूट)" : "🔊 सभा की आवाज़ चालू ✓");
@@ -37599,14 +37538,31 @@ window.addEventListener("beforeunload", function() {
     }, 500);
   }
 
+  window.ssOnPinPoemSelected = function(poemId) {
+    var customTxt = document.getElementById("ss-pin-custom-text");
+    var prevInfo = document.getElementById("ss-pin-sel-info");
+    if (!poemId) {
+      ssState.pinDraftTitle = "";
+      ssState.pinDraftPoet = "";
+      if (prevInfo) prevInfo.textContent = "";
+      return;
+    }
+    var found = (state && Array.isArray(state.poems)) ? state.poems.find(function(p) { return p && p.id === poemId; }) : null;
+    if (!found) return;
+    ssState.pinDraftTitle = found.title || "";
+    ssState.pinDraftPoet = found.poet || "";
+    if (customTxt) customTxt.value = found.content || "";
+    if (prevInfo) prevInfo.textContent = "✅ चयनित: " + (found.title || "") + (found.poet ? (" — " + found.poet) : "") + " (अब नीचे 'मंच पर पिन करें' दबाएँ)";
+  };
+
   window.ssSavePinnedPoem = function() {
     if (!db || !ssState.activeRoomId) return;
     var sel = document.getElementById("ss-pin-poem-select");
     var customTxt = document.getElementById("ss-pin-custom-text");
-    var t = "", pt = "", txt = "";
+    var t = ssState.pinDraftTitle || "", pt = ssState.pinDraftPoet || "", txt = "";
     if (sel && sel.value) {
-      var found = (state && Array.isArray(state.poems)) ? state.poems.find(function(p) { return p.id === sel.value; }) : null;
-      if (found) { t = found.title || ""; pt = found.poet || ""; txt = found.content || ""; }
+      var found = (state && Array.isArray(state.poems)) ? state.poems.find(function(p) { return p && p.id === sel.value; }) : null;
+      if (found) { t = found.title || t; pt = found.poet || pt; txt = found.content || ""; }
     }
     if (customTxt && customTxt.value.trim()) {
       txt = customTxt.value.trim();
@@ -37734,6 +37690,8 @@ window.addEventListener("beforeunload", function() {
     var hdrBtns = document.getElementById("ss24-hdr-btns-wrap");
     if (!room || !body) return;
 
+    var ovSync = document.getElementById("kc-ss24-overlay");
+    if (ovSync) ssState.minimized = ovSync.classList.contains("minimized");
     var me = ssGetMyIdentity();
     var amHostOrAdm = ssIsUserHostOfRoom(room, me) || ssIsAppAdmin();
     var canMod = ssCanModerateRoom(room, me);
@@ -37869,7 +37827,30 @@ window.addEventListener("beforeunload", function() {
     else body.innerHTML = _ssRoomHtml;
 
     renderSwarSabhaFooter();
-    renderSwarSabhaDrawer();
+    if (ssState.openDrawer === "hands") updateSwarSabhaHandsListInPlace();
+  }
+
+  function updateSwarSabhaHandsListInPlace() {
+    var box = document.getElementById("ss24-hands-list");
+    if (!box) return;
+    var hands = Object.keys(ssState.participants).map(function(k) { return ssState.participants[k]; })
+      .filter(function(p) { return p && p.handRaised && p.role === "listener"; });
+    var ttl = document.getElementById("ss24-hands-title");
+    if (ttl) ttl.textContent = "✋ वाचन अनुमति कतार (" + hands.length + ")";
+    var hHtml = hands.length
+      ? hands.map(function(h) {
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:8px 10px; border-radius:11px; background:rgba(255,255,255,0.08); margin-bottom:6px;">' +
+            '<strong style="font-size:13px;">✋ ' + ssEsc(h.name) + '</strong>' +
+            '<div style="display:flex; gap:5px;">' +
+              '<button type="button" class="ss-hdr-pill gold" onclick="ssSetParticipantRole(\'' + ssEsc(h.peerId) + '\',\'speaker\')">🎙️ वाचक</button>' +
+              '<button type="button" class="ss-hdr-pill" style="border-color:#D8B4FE;" onclick="ssSetParticipantRole(\'' + ssEsc(h.peerId) + '\',\'cohost\')">👑 को-होस्ट</button>' +
+              '<button type="button" class="ss-hdr-pill danger" onclick="ssDenyHandRequest(\'' + ssEsc(h.peerId) + '\')">✕</button>' +
+            '</div>' +
+          '</div>';
+        }).join("")
+      : '<div style="font-size:12.5px; color:rgba(255,249,236,0.78); padding:6px 0;">अभी किसी श्रोता ने बोलने हेतु हाथ नहीं उठाया है।</div>';
+    if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(box, hHtml);
+    else box.innerHTML = hHtml;
   }
 
   function updateSwarSabhaChatListInPlace() {
@@ -37924,7 +37905,7 @@ window.addEventListener("beforeunload", function() {
     if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(dock, footerHtml);
     else dock.innerHTML = footerHtml;
 
-    if (ssState.openDrawer === "hands") renderSwarSabhaDrawer(false);
+    if (ssState.openDrawer === "hands") updateSwarSabhaHandsListInPlace();
   }
 
   function renderSwarSabhaDrawer(forceRebuild) {
@@ -37963,25 +37944,13 @@ window.addEventListener("beforeunload", function() {
       if (cl) cl.scrollTop = cl.scrollHeight;
     } else if (ssState.openDrawer === "hands") {
       drawer.setAttribute("data-drawer-mode", "hands");
-      var hands = Object.keys(ssState.participants).map(function(k) { return ssState.participants[k]; })
-        .filter(function(p) { return p.handRaised && p.role === "listener"; });
       drawer.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">✋ वाचन अनुमति कतार (' + hands.length + ')</strong>' +
+          '<strong id="ss24-hands-title" style="font-size:13.5px; color:#FCE49C;">✋ वाचन अनुमति कतार</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
-        (hands.length
-          ? hands.map(function(h) {
-              return '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:8px 10px; border-radius:11px; background:rgba(255,255,255,0.08); margin-bottom:6px;">' +
-                '<strong style="font-size:13px;">✋ ' + ssEsc(h.name) + '</strong>' +
-                '<div style="display:flex; gap:5px;">' +
-                  '<button type="button" class="ss-hdr-pill gold" onclick="ssSetParticipantRole(\'' + ssEsc(h.peerId) + '\',\'speaker\')">🎙️ वाचक</button>' +
-                  '<button type="button" class="ss-hdr-pill" style="border-color:#D8B4FE;" onclick="ssSetParticipantRole(\'' + ssEsc(h.peerId) + '\',\'cohost\')">👑 को-होस्ट</button>' +
-                  '<button type="button" class="ss-hdr-pill danger" onclick="ssDenyHandRequest(\'' + ssEsc(h.peerId) + '\')">✕</button>' +
-                '</div>' +
-              '</div>';
-            }).join("")
-          : '<div style="font-size:12.5px; color:rgba(255,249,236,0.78); padding:6px 0;">अभी किसी श्रोता ने बोलने हेतु हाथ नहीं उठाया है।</div>');
+        '<div id="ss24-hands-list"></div>';
+      updateSwarSabhaHandsListInPlace();
     } else if (ssState.openDrawer === "pin") {
       if (!forceRebuild && curMode === "pin") return;
       drawer.setAttribute("data-drawer-mode", "pin");
@@ -37992,16 +37961,18 @@ window.addEventListener("beforeunload", function() {
           '<strong style="font-size:13.5px; color:#FCE49C;">📜 मंच पर काव्य-पट्ट प्रदर्शित करें</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
-        '<select id="ss-pin-poem-select" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:7px;">' +
+        '<select id="ss-pin-poem-select" onchange="ssOnPinPoemSelected(this.value)" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:6px;">' +
           '<option value="">— ऐप की कोई कविता चुनें —</option>' +
-          poems.slice(0, 50).map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
+          poems.slice(0, 60).map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
         '</select>' +
-        '<textarea id="ss-pin-custom-text" placeholder="या गोष्ठी का विषय / चुनिंदा पंक्तियाँ यहाँ लिखें..." style="width:100%; min-height:70px; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.5); background:rgba(255,255,255,0.10); color:#FFF9EC; font-family:inherit; font-size:13px; margin-bottom:8px;">' + ssEsc(curPinTxt) + '</textarea>' +
+        '<div id="ss-pin-sel-info" style="font-size:11.5px; color:#86EFAC; font-weight:700; margin-bottom:6px;"></div>' +
+        '<textarea id="ss-pin-custom-text" placeholder="या गोष्ठी का विषय / चुनिंदा पंक्तियाँ यहाँ लिखें..." style="width:100%; min-height:74px; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.5); background:rgba(255,255,255,0.10); color:#FFF9EC; font-family:inherit; font-size:13px; margin-bottom:8px;">' + ssEsc(curPinTxt) + '</textarea>' +
         '<div style="display:flex; gap:7px; flex-wrap:wrap;">' +
           '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSavePinnedPoem()">📜 मंच पर पिन करें</button>' +
           '<button type="button" class="ss-ctrl-btn muted" onclick="ssClearPinnedPoem(); ssToggleDrawer(\'\')">🗑️ पट्ट हटाएँ</button>' +
         '</div>';
     } else if (ssState.openDrawer === "music") {
+      if (!forceRebuild && curMode === "music") return;
       drawer.setAttribute("data-drawer-mode", "music");
       var volPct = Math.round(Number(ssState.tanpuraVol || 0.16) * 100);
       drawer.innerHTML =
@@ -38021,11 +37992,12 @@ window.addEventListener("beforeunload", function() {
     }
   }
 
-  ["pointerdown", "touchstart", "click"].forEach(function(evName) {
-    document.addEventListener(evName, function() {
-      if (ssState.activeRoomId) window.ssUnlockAllRemoteAudio();
-    }, { passive: true });
-  });
+  document.addEventListener("click", function(ev) {
+    if (!ssState.activeRoomId || !ssState.audioUnlockNeeded) return;
+    var tg = ev && ev.target ? (ev.target.tagName || "").toUpperCase() : "";
+    if (tg === "SELECT" || tg === "OPTION" || tg === "INPUT" || tg === "TEXTAREA" || tg === "LABEL") return;
+    window.ssUnlockAllRemoteAudio();
+  }, { passive: true });
 
   setTimeout(function() {
     ensureSwarSabhaDOM();
@@ -40120,8 +40092,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "24.21";
-  window.KC_BUILD_EPOCH = 1797920000000;
+  window.KC_APP_VERSION = "25.00";
+  window.KC_BUILD_EPOCH = 1798000000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -40897,7 +40869,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v24.21 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.00 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -41066,8 +41038,25 @@ window.addEventListener("beforeunload", function() {
   };
 
   var ptrStartY = 0, ptrActive = false, ptrPill = null;
+  function kcShouldBlockPullToRefresh(targetEl) {
+    try {
+      if (document.body.classList.contains("kc-studio-fs-active")) return true;
+      var ssOv = document.getElementById("kc-ss24-overlay");
+      if (ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized")) return true;
+      var callOv = document.getElementById("kc-persistent-call-overlay");
+      if (callOv && callOv.classList.contains("open") && !callOv.classList.contains("minimized")) return true;
+      if (document.querySelector(".modal-overlay.open")) return true;
+      if (document.getElementById("ss-action-sheet-ov") || document.getElementById("kc-inapp-auth-sheet")) return true;
+      if (targetEl && targetEl.closest && targetEl.closest("select, input, textarea, .ss-drawer, #ss24-drawer, #kcs18-live-drawer, .modal-sheet")) return true;
+    } catch (e) {}
+    return false;
+  }
   document.addEventListener("touchstart", function(e) {
     if (!e.touches || !e.touches.length) return;
+    if (kcShouldBlockPullToRefresh(e.target)) {
+      ptrActive = false;
+      return;
+    }
     if ((window.scrollY || document.documentElement.scrollTop || 0) <= 2) {
       ptrStartY = e.touches[0].clientY;
       ptrActive = true;
@@ -41393,24 +41382,47 @@ window.addEventListener("beforeunload", function() {
     }
   }
 
+  window.__kcOnNativeUpdateStatus = function(status, msg) {
+    if (status === "progress") {
+      updateAboutCardUI("⏳ " + (msg || "नई फ़ाइल डाउनलोड व इंस्टॉल हो रही है…"), "इंस्टॉल जारी", "rgba(245,158,11,0.22)", false);
+    } else if (status === "error") {
+      var c = document.getElementById("kc-upd-curtain");
+      if (c) c.remove();
+      updateAboutCardUI("⚠️ नेटिव अपडेट विफल: " + (msg || "पुनः प्रयास करें"), "त्रुटि", "rgba(220,38,38,0.18)", true);
+      if (typeof showToast === "function") showToast("⚠️ अपडेट त्रुटि: " + (msg || ""));
+    }
+  };
+
   function applyOtaNow() {
-    if (!_pendingRemoteUpdate || !_pendingRemoteUpdate.html) {
+    if (!_pendingRemoteUpdate || (!_pendingRemoteUpdate.html && !_pendingRemoteUpdate.downloadUrl)) {
       if (typeof showToast === "function") showToast("ℹ️ अभी कोई नया अपडेट लोड नहीं हुआ है");
       return;
     }
     var upd = _pendingRemoteUpdate;
-    updateAboutCardUI("⏳ नया संस्करण v" + upd.version + " लागू हो रहा है...", "अपडेट जारी...", "rgba(245,158,11,0.2)", false);
-    if (typeof showToast === "function") showToast("⏳ नया संस्करण v" + upd.version + " लागू हो रहा है...");
+    updateAboutCardUI("⏳ नया संस्करण v" + upd.version + " पुरानी फ़ाइल बदलकर स्थायी रूप से इंस्टॉल हो रहा है…", "इंस्टॉल जारी...", "rgba(245,158,11,0.22)", false);
+    if (typeof showToast === "function") showToast("⏳ नया संस्करण v" + upd.version + " इंस्टॉल हो रहा है…");
 
+    try {
+      var curt = document.createElement("div");
+      curt.id = "kc-upd-curtain";
+      curt.style.cssText = "position:fixed;inset:0;z-index:9999999;background:linear-gradient(160deg,#3E0B14,#14081A);color:#FEF08A;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;text-align:center;padding:24px;";
+      curt.innerHTML = "<div style='font-size:48px;margin-bottom:10px;'>🪔</div><div style='font-size:20px;font-weight:800;'>काव्य चौपाल v" + upd.version + " इंस्टॉल हो रहा है…</div><div style='font-size:12.5px;color:#FDE68A;margin-top:8px;'>पुरानी फ़ाइल नई से बदलकर ऐप ताज़ा शुरू होगा</div>";
+      document.body.appendChild(curt);
+    } catch (e) {}
+
+    // PATH 1 (PREFERRED ON NATIVE APK): Real Disk File-Replacement (`setServerBasePath` — ZERO document.write()!)
+    if (window.KCAppUpdater && typeof window.KCAppUpdater.installUpdateFromUrl === "function" && upd.downloadUrl) {
+      try {
+        try { localStorage.removeItem("kc_applied_bundle_epoch"); } catch (e) {}
+        var res = String(window.KCAppUpdater.installUpdateFromUrl(upd.downloadUrl, String(upd.epoch), String(upd.version)) || "");
+        if (res.indexOf("STARTED") === 0) return;
+      } catch (e) {}
+    }
+
+    // PATH 2 (Web/Older APK Fallback): IndexedDB + Teardown Swap
     saveOtaBundleToIdb(upd.html, upd.epoch, upd.version)
       .catch(function() {})
       .then(function() {
-        try {
-          var curt = document.createElement("div");
-          curt.style.cssText = "position:fixed;inset:0;z-index:9999999;background:linear-gradient(160deg,#3E0B14,#14081A);color:#FEF08A;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;";
-          curt.innerHTML = "<div style='font-size:44px;margin-bottom:10px;'>🪔</div><div style='font-size:20px;font-weight:800;'>काव्य चौपाल v" + upd.version + " लागू हो रहा है…</div>";
-          document.body.appendChild(curt);
-        } catch (e) {}
         setTimeout(function() {
           try { Object.keys(window).forEach(function(k) { if (k.indexOf("__KC_") === 0 && k !== "__KC_OTA_BOOTED__") { try { delete window[k]; } catch (e) { window[k] = false; } } }); } catch (e) {}
           if (typeof window.kcTeardownBeforeOtaSwap === "function") window.kcTeardownBeforeOtaSwap();
@@ -41423,12 +41435,32 @@ window.addEventListener("beforeunload", function() {
   }
   window.kcApplyPendingOtaUpdate = applyOtaNow;
 
+  function resolveFreshIndexUrl() {
+    var apiUrl = "https://api.github.com/repos/ashmitdwivedi01-collab/kavya-chaupal-android/commits/main?path=www/index.html&per_page=1";
+    return fetch(apiUrl, { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(data) {
+        var sha = (data && data.sha) ? data.sha : (Array.isArray(data) && data[0] && data[0].sha ? data[0].sha : "");
+        if (sha && /^[a-f0-9]{7,40}$/i.test(sha)) {
+          return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/" + sha + "/www/index.html";
+        }
+        return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/main/www/index.html?t=" + Date.now();
+      })
+      .catch(function() {
+        return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/main/www/index.html?t=" + Date.now();
+      });
+  }
+
   function checkForAppUpdate(fromManualClick) {
     if (fromManualClick) {
-      updateAboutCardUI("🔍 सर्वर पर नए संस्करण की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
+      updateAboutCardUI("🔍 सर्वर पर नवीनतम संस्करण की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
     }
-    var url = "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/main/www/index.html?t=" + Date.now();
-    fetch(url, { cache: "no-store" })
+    var resolvedUrl = "";
+    resolveFreshIndexUrl()
+      .then(function(u) {
+        resolvedUrl = u;
+        return fetch(u, { cache: "no-store" });
+      })
       .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
       .then(function(remoteHtml) {
         if (!remoteHtml || remoteHtml.length < 300000) {
@@ -41449,9 +41481,9 @@ window.addEventListener("beforeunload", function() {
           return;
         }
 
-        _pendingRemoteUpdate = { html: remoteHtml, epoch: remoteEpoch, version: remoteVer };
+        _pendingRemoteUpdate = { html: remoteHtml, epoch: remoteEpoch, version: remoteVer, downloadUrl: resolvedUrl };
         updateAboutCardUI(
-          "✨ नया संस्करण v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही नया संस्करण नए फ़ीचर्स के साथ तुरंत लागू हो जाएगा।",
+          "✨ नया संस्करण v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही पुरानी फ़ाइल नई फ़ाइल से स्थायी रूप से बदल जाएगी।",
           "नया अपडेट v" + remoteVer,
           "rgba(245,158,11,0.22)",
           true,
@@ -41468,13 +41500,17 @@ window.addEventListener("beforeunload", function() {
           bar.style.cssText =
             "position:fixed;top:52px;left:10px;right:10px;z-index:9996;" +
             "display:flex;align-items:center;justify-content:space-between;gap:8px;" +
-            "padding:8px 12px;border-radius:12px;background:#14532D;color:#FEF9C3;" +
-            "border:1px solid #FDE047;font-size:11.5px;font-weight:800;box-shadow:0 6px 18px rgba(0,0,0,0.3);";
+            "padding:9px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
+            "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
           bar.innerHTML =
             '<span>✨ नया अपडेट v' + remoteVer + ' उपलब्ध है</span>' +
-            '<button type="button" id="kc-do-update-now" style="padding:4px 10px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11px;font-weight:900;cursor:pointer;">अपडेट करें</button>';
+            '<div style="display:flex;gap:6px;align-items:center;">' +
+              '<button type="button" id="kc-do-update-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⬇️ अभी अपडेट करें</button>' +
+              '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
+            '</div>';
           document.body.appendChild(bar);
           var _updBtn = bar.querySelector("#kc-do-update-now"); if (_updBtn) _updBtn.onclick = applyOtaNow;
+          var _disBtn = bar.querySelector("#kc-dismiss-upd-bar"); if (_disBtn) _disBtn.onclick = function() { bar.remove(); };
         }
       })
       .catch(function() {
@@ -42684,18 +42720,9 @@ window.addEventListener("beforeunload", function() {
       if (locEl && locEl.srcObject && locEl.paused) locEl.play().catch(function() {});
 
       var anyPausedAudio = false;
-      var mixRunning = !!(window._kcCallMixCtx && window._kcCallMixCtx.state === "running");
-      if (window._kcCallMixCtx && window._kcCallMixCtx.state === "suspended") {
-        window._kcCallMixCtx.resume().catch(function() {});
-      }
       document.querySelectorAll("audio[id^='remote-rtc-audio-']").forEach(function(aud) {
-        if (mixRunning) {
-          if (!aud.muted) aud.muted = true;
-          if (aud.volume !== 0) aud.volume = 0;
-        } else {
-          if (aud.muted) aud.muted = false;
-          if (aud.volume !== 1) aud.volume = 1;
-        }
+        if (aud.muted) aud.muted = false;
+        if (aud.volume !== 1) aud.volume = 1;
         if (aud.srcObject && aud.paused) {
           anyPausedAudio = true;
           aud.play().then(function() {
