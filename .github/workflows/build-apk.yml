@@ -123,52 +123,72 @@ jobs:
               xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', xml, count=1)
           else:
               xml = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', xml, count=1)
+          if "android:configChanges=" not in xml:
+              xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"\2', xml, count=1)
 
           with open(manifest_path, "w", encoding="utf-8") as f:
               f.write(xml)
 
-          # D2) Inject Studio-only native orientation controller into MainActivity.java
+          # D2) Inject Horizontal-Only Orientation Bridge + Zero-White-Screen Warm Background into MainActivity.java
           main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
           if os.path.exists(main_act):
               java_lines = [
                   "package com.kavyachaupal.app;",
                   "",
                   "import android.content.pm.ActivityInfo;",
+                  "import android.os.Bundle;",
                   "import android.webkit.JavascriptInterface;",
                   "import com.getcapacitor.BridgeActivity;",
                   "",
                   "public class MainActivity extends BridgeActivity {",
                   "    private boolean kcOriBridgeAdded = false;",
+                  "    private static final int KC_WARM_BG = 0xFFFBF5E8;",
+                  "",
+                  "    @Override",
+                  "    public void onCreate(Bundle savedInstanceState) {",
+                  "        super.onCreate(savedInstanceState);",
+                  "        try {",
+                  "            if (getWindow() != null && getWindow().getDecorView() != null) {",
+                  "                getWindow().getDecorView().setBackgroundColor(KC_WARM_BG);",
+                  "            }",
+                  "        } catch (Throwable ignored) {}",
+                  "    }",
                   "",
                   "    @Override",
                   "    public void onStart() {",
                   "        super.onStart();",
-                  "        if (!kcOriBridgeAdded && getBridge() != null && getBridge().getWebView() != null) {",
-                  "            kcOriBridgeAdded = true;",
-                  "            getBridge().getWebView().addJavascriptInterface(new Object() {",
-                  "                @JavascriptInterface",
-                  "                public void setMode(final String mode) {",
-                  "                    runOnUiThread(new Runnable() {",
-                  "                        @Override",
-                  "                        public void run() {",
-                  "                            if (\"landscape\".equals(mode)) {",
-                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);",
-                  "                            } else if (\"sensor\".equals(mode)) {",
-                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);",
-                  "                            } else {",
-                  "                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);",
+                  "        try {",
+                  "            if (getWindow() != null && getWindow().getDecorView() != null) {",
+                  "                getWindow().getDecorView().setBackgroundColor(KC_WARM_BG);",
+                  "            }",
+                  "        } catch (Throwable ignored) {}",
+                  "        if (getBridge() != null && getBridge().getWebView() != null) {",
+                  "            try { getBridge().getWebView().setBackgroundColor(KC_WARM_BG); } catch (Throwable ignored) {}",
+                  "            if (!kcOriBridgeAdded) {",
+                  "                kcOriBridgeAdded = true;",
+                  "                getBridge().getWebView().addJavascriptInterface(new Object() {",
+                  "                    @JavascriptInterface",
+                  "                    public void setMode(final String mode) {",
+                  "                        runOnUiThread(new Runnable() {",
+                  "                            @Override",
+                  "                            public void run() {",
+                  "                                if (\"landscape\".equals(mode)) {",
+                  "                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);",
+                  "                                } else {",
+                  "                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);",
+                  "                                }",
                   "                            }",
-                  "                        }",
-                  "                    });",
-                  "                }",
-                  "            }, \"KCAndroidOrientation\");",
+                  "                        });",
+                  "                    }",
+                  "                }, \"KCAndroidOrientation\");",
+                  "            }",
                   "        }",
                   "    }",
                   "}"
               ]
               with open(main_act, "w", encoding="utf-8") as jf:
                   jf.write("\n".join(java_lines) + "\n")
-              print("Installed Studio-only KCAndroidOrientation native bridge in MainActivity.java!")
+              print("Installed Horizontal-Only KCAndroidOrientation + Zero-White-Screen MainActivity.java!")
 
           # E) Smart google-services*.json picker: score ALL matching files and pick the one with SHA-1 + Web Client ID!
           gs_cands = sorted(set(glob.glob("google-services*.json") + glob.glob("**/google-services*.json", recursive=True)))
@@ -296,5 +316,5 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v20.00-APK
+          name: KavyaChaupal-v21.00-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
