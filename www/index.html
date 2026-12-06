@@ -224,6 +224,104 @@
   transform: scale(0.93);
 }
 
+
+/* [v25.11] Zero-Overflow Responsive Hall of Fame (चौपाल गौरव-स्तंभ) + Unique Cinematic Covers */
+#kc-hall-of-fame-section {
+  padding: 14px 11px 14px !important;
+  box-sizing: border-box !important;
+  max-width: 100% !important;
+  overflow: hidden !important;
+}
+.kc-hof-tabs {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  overflow-x: visible !important;
+  padding-bottom: 2px !important;
+  margin-bottom: 10px !important;
+}
+@media (min-width: 640px) {
+  .kc-hof-tabs {
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  }
+}
+.kc-hof-tab {
+  width: 100% !important;
+  min-width: 0 !important;
+  padding: 7px 6px !important;
+  font-size: 11.5px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.kc-hof-list {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+  width: 100% !important;
+}
+@media (min-width: 600px) {
+  .kc-hof-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+.kc-hof-row {
+  min-width: 0 !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  gap: 8px !important;
+  padding: 9px 10px !important;
+}
+.kc-hof-medal {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 14px !important;
+  flex-shrink: 0 !important;
+}
+.kc-hof-row.rank-1 .kc-hof-medal {
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 18px !important;
+}
+.kc-hof-av {
+  width: 38px !important;
+  height: 38px !important;
+  font-size: 14px !important;
+  flex-shrink: 0 !important;
+}
+.kc-hof-info {
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+.kc-hof-name {
+  font-size: 14.5px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.kc-hof-row.rank-1 .kc-hof-name {
+  font-size: 15.5px !important;
+}
+.kc-hof-meta {
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+.kc-hof-score {
+  flex-shrink: 0 !important;
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  max-width: 82px !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
 </style>
 <script id="kc-ota-guard-reset-v16-85">
 (function() {
@@ -383,7 +481,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.10 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.11 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6496,7 +6594,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.10</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.11</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6510,7 +6608,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.10</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.11</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6730,7 +6828,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798020000000;
+      var CUR_EPOCH = 1798030000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8421,7 +8519,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.10 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.11 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -9440,7 +9538,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.10 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.11 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9460,7 +9558,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.10 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.11 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9532,7 +9630,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.10 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.11 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -19231,7 +19329,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.10";
+  window.KC_STUDIO_ULTRA_VERSION = "25.11";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -19821,7 +19919,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v25.10 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.11 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -19836,13 +19934,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.10 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.11 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.10 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.11 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -22047,7 +22145,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.10 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.11 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -39641,12 +39739,22 @@ window.addEventListener("beforeunload", function() {
     } else if (hofState.activeTab === "poems") {
       listHtml = d.topPoems.slice(0, 5).map(function(pm, idx) {
         var b = d.poemBadges[pm.id] ? [d.poemBadges[pm.id]] : [];
+        var fullP = (state.poems || []).find(function(x) { return x && x.id === pm.id; }) || pm;
+        var pmThumb = "";
+        try {
+          if (fullP.customCover || fullP.isCustomUploadedCover) pmThumb = fullP.customCover || fullP.bhavImage || "";
+          else if (typeof window.kcGetRealVisualForPoem === "function") {
+            var rv = window.kcGetRealVisualForPoem(fullP);
+            if (rv && rv.url) pmThumb = rv.url;
+          }
+          if (!pmThumb && typeof window.kcGetOrCreatePoemCover === "function") pmThumb = window.kcGetOrCreatePoemCover(fullP, false);
+        } catch (e) {}
         return renderRankRow(
           idx,
           pm.title,
           "✒️ " + pm.poet + " • " + pm.genre + " • ❤️ " + pm.daad + " दाद",
-          "👁️ " + pm.views,
-          "",
+          "👁️ " + (typeof kcFormatViewsCompact === "function" ? kcFormatViewsCompact(pm.views) : pm.views),
+          pmThumb,
           "openReader('" + escH(pm.id) + "')",
           b
         );
@@ -39869,34 +39977,63 @@ window.addEventListener("beforeunload", function() {
   };
 
   // Curated Photorealistic Human & Real-World Literary Visual Themes (Verified Unsplash High-Res CDN)
+  // Curated 100% Verified, Dignified, Atmospheric Literary & Indian-Heritage Photography (v25.11)
   var REAL_VISUAL_THEMES = [
+    {
+      id: "devotion_ghat",
+      label: "दीप, ज्योति एवं भक्ति",
+      rx: /दीया|दिया|दिये|दिए|दीप|दीपक|उजाल|रोशनी|चिराग|बाती|ज्योति|राम|कृष्ण|शिव|ईश्वर|प्रभु|भगवान|मंदिर|आरती|भक्ति|पूजा|घाट|गंगा|तीर्थ|शंख|हनुमान|राधा|मीरा/,
+      photos: [
+        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=600&h=800&q=82"
+      ]
+    },
+    {
+      id: "city_delhi_society",
+      label: "नगर, समाज एवं यथार्थ",
+      rx: /दिल्ली|शहर|महानगर|संसद|सड़क|बस्ती|गरीब|साजिश|राजनीति|सत्ता|भीड़|बाज़ार|सन्नाटा|शोर|मधुशाला|महफ़िल|ज़माना|दुनिया|महल|व्यंग्य/,
+      photos: [
+        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=600&h=800&q=82"
+      ]
+    },
+    {
+      id: "autumn_nature",
+      label: "प्रकृति, ऋतु एवं प्रभात",
+      rx: /शरद|वसंत|ऋतु|प्रकृति|फूल|बाग|उपवन|पवन|हवा|कोयल|नदी|झरना|सवेरा|भोर|सूर्य|सूरज|किरण|हिमालय|पर्वत|पहाड़|सुबह|मौसम|चाँदनी/,
+      photos: [
+        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&h=800&q=82"
+      ]
+    },
     {
       id: "mother_love",
       label: "मातृत्व एवं ममता",
       rx: /माँ|माता|ममता|जननी|आँचल|लोरी|गोद|मैया|अम्मा/,
       photos: [
-        "https://images.unsplash.com/photo-1531983412531-1f49a365ffed?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1519689680058-324335c77eba?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1531983412531-1f49a365ffed?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
       id: "romantic_couple",
       label: "प्रणय एवं मिलन",
-      rx: /प्रेम|प्रिय|प्रणय|प्यार|इश्क़|इश्क|मोहब्बत|साजन|सजना|प्रियतम|दिल|हृदय|मिलन|चूड़ी|बिंदिया|सिंदूर|चाहत|तुम|प्राण/,
+      rx: /प्रेम|प्रिय|प्रणय|प्यार|इश्क़|इश्क|मोहब्बत|साजन|सजना|प्रियतम|दिल|हृदय|मिलन|चूड़ी|बिंदिया|सिंदूर|चाहत|प्राण/,
       photos: [
-        "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1529634806980-85c3dd6d34ac?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1529634806980-85c3dd6d34ac?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
       id: "virah_solitude",
-      label: "विरह एवं प्रतीक्षा",
+      label: "संवेदना एवं प्रतीक्षा",
       rx: /विरह|जुदाई|तन्हा|अकेला|आँसू|दर्द|वेदना|पीड़ा|इंतज़ार|प्रतीक्षा|याद|सूना|खामोशी|मौन|बिछड़|टूट|अधूरा/,
       photos: [
-        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1518020382113-a7e8fc38eac9?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1508672019048-805c876b67e2?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
@@ -39904,8 +40041,8 @@ window.addEventListener("beforeunload", function() {
       label: "राष्ट्रभक्ति एवं शौर्य",
       rx: /देश|भारत|तिरंगा|वतन|शहीद|सैनिक|सीमा|सरहद|शौर्य|वीर|आज़ादी|स्वाधीन|हिंदुस्तान|मातृभूमि|रण|जवान/,
       photos: [
-        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
@@ -39913,8 +40050,8 @@ window.addEventListener("beforeunload", function() {
       label: "गाँव, किसान एवं माटी",
       rx: /किसान|खेत|फसल|गाँव|गँवई|माटी|मिट्टी|हल|खलिहान|चूल्हा|चौपाल|पगडंडी|बैल|धूल|आँगन/,
       photos: [
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1595841696677-6489ff3f8cd1?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
@@ -39922,18 +40059,8 @@ window.addEventListener("beforeunload", function() {
       label: "नारी शक्ति एवं गरिमा",
       rx: /नारी|स्त्री|बेटी|औरत|बहन|दुर्गा|शक्ति|स्वाभिमान|लड़की|वधू|सखी/,
       photos: [
-        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&h=800&q=80"
-      ]
-    },
-    {
-      id: "devotion_ghat",
-      label: "भक्ति, दीप एवं आध्यात्म",
-      rx: /राम|कृष्ण|शिव|ईश्वर|प्रभु|भगवान|मंदिर|आरती|भक्ति|पूजा|घाट|गंगा|दीप|दीपक|बाती|ज्योति|तीर्थ|शंख|हनुमान|राधा|मीरा/,
-      photos: [
-        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1604422548224-5c38b0101e99?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
@@ -39941,8 +40068,8 @@ window.addEventListener("beforeunload", function() {
       label: "वर्षा एवं सावन",
       rx: /बारिश|बरसात|सावन|मेघ|बादल|बूँद|बूंद|भीग|रिमझिम|झड़ी|छतरी|मोर/,
       photos: [
-        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1501999635878-71cb5379c2d8?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1501999635878-71cb5379c2d8?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
@@ -39950,56 +40077,50 @@ window.addEventListener("beforeunload", function() {
       label: "बालपन एवं मुस्कान",
       rx: /बचपन|बाल|बच्चा|बच्चे|खिलौना|तितली|पतंग|स्कूल|पाठशाला|कागज़ की नाव|चंदा मामा|मुस्कान/,
       photos: [
-        "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
       id: "poet_writing",
       label: "काव्य-साधना एवं लेखनी",
-      rx: /कलम|लेखनी|कागज़|स्याही|शब्द|कवि|कविता|ग़ज़ल|शेर|महफ़िल|पुस्तक|किताब|पन्ने|डायरी|छंद/,
+      rx: /कलम|लेखनी|कागज़|स्याही|शब्द|कवि|कविता|ग़ज़ल|शेर|पुस्तक|किताब|पन्ने|डायरी|छंद|गीत|दोहा/,
       photos: [
-        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
       id: "traveler_journey",
       label: "जीवन-पथ एवं संघर्ष",
-      rx: /पथ|राह|रास्ता|मंज़िल|सफ़र|मुसाफ़िर|संघर्ष|सूरज|सुबह|भोर|उजियास|विश्वास|हिम्मत|उड़ान|शिखर|लक्ष्य|समय|चल/,
+      rx: /पथ|राह|रास्ता|मंज़िल|सफ़र|मुसाफ़िर|संघर्ष|विश्वास|हिम्मत|उड़ान|शिखर|लक्ष्य|समय|जीवन/,
       photos: [
-        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     },
     {
       id: "moonlight_night",
       label: "रात्रि, चाँद एवं साँझ",
-      rx: /चाँद|चांद|रात|रात्रि|चाँदनी|तारे|सितारे|साँझ|शाम|प्रहर|अँधेरा|तिमिर|सपना|स्वप्न/,
+      rx: /चाँद|चांद|रात|रात्रि|तारे|सितारे|साँझ|शाम|प्रहर|अँधेरा|तिमिर|सपना|स्वप्न/,
       photos: [
-        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&h=800&q=80"
-      ]
-    },
-    {
-      id: "elder_wisdom",
-      label: "पिता, गुरु एवं अनुभव",
-      rx: /पिता|बापू|बाबा|बुज़ुर्ग|गुरु|आचार्य|दादा|अनुभव|झुर्री|संस्कार/,
-      photos: [
-        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=600&h=800&q=80"
-      ]
-    },
-    {
-      id: "friendship_life",
-      label: "मित्रता एवं उत्सव",
-      rx: /दोस्त|मित्र|यार|संग|साथ|उत्सव|होली|दिवाली|रंग|हँसी|व्यंग्य|शहर|मेला/,
-      photos: [
-        "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=600&h=800&q=80",
-        "https://images.unsplash.com/photo-1511632765486-a01980e01a18?auto=format&fit=crop&w=600&h=800&q=80"
+        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=82",
+        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&h=800&q=82"
       ]
     }
+  ];
+
+  // 8 Bespoke Editorial Cinema Grades + Focal Crops so EVERY poem cover feels distinct, rich & unique!
+  var CINEMA_GRADES = [
+    { filter: "contrast(1.08) saturate(1.18) brightness(0.95)", pos: "center 22%", scrim: "linear-gradient(180deg, rgba(48,10,18,0.42) 0%, rgba(16,6,10,0.06) 40%, rgba(34,8,14,0.68) 74%, rgba(16,4,8,0.93) 100%)" },
+    { filter: "contrast(1.10) saturate(1.12) sepia(0.14) brightness(0.94)", pos: "42% 28%", scrim: "linear-gradient(180deg, rgba(64,28,8,0.44) 0%, rgba(20,10,4,0.06) 40%, rgba(46,18,6,0.68) 74%, rgba(18,7,4,0.94) 100%)" },
+    { filter: "contrast(1.06) saturate(1.15) hue-rotate(-8deg) brightness(0.96)", pos: "58% 20%", scrim: "linear-gradient(180deg, rgba(22,16,48,0.46) 0%, rgba(12,10,24,0.08) 40%, rgba(18,12,40,0.70) 74%, rgba(10,6,22,0.94) 100%)" },
+    { filter: "contrast(1.12) saturate(1.22) brightness(0.93)", pos: "50% 35%", scrim: "linear-gradient(180deg, rgba(16,42,32,0.44) 0%, rgba(8,20,16,0.06) 40%, rgba(10,32,24,0.68) 74%, rgba(6,16,12,0.94) 100%)" },
+    { filter: "contrast(1.09) saturate(1.16) sepia(0.18) hue-rotate(6deg)", pos: "35% 18%", scrim: "linear-gradient(180deg, rgba(72,14,22,0.46) 0%, rgba(20,6,10,0.08) 40%, rgba(56,12,18,0.72) 74%, rgba(20,4,8,0.94) 100%)" },
+    { filter: "contrast(1.11) saturate(1.08) brightness(0.92)", pos: "65% 26%", scrim: "linear-gradient(180deg, rgba(24,20,38,0.46) 0%, rgba(10,8,16,0.08) 40%, rgba(20,14,32,0.70) 74%, rgba(10,6,16,0.94) 100%)" },
+    { filter: "contrast(1.07) saturate(1.20) sepia(0.08) brightness(0.96)", pos: "50% 15%", scrim: "linear-gradient(180deg, rgba(58,22,10,0.42) 0%, rgba(18,8,6,0.06) 40%, rgba(42,14,10,0.68) 74%, rgba(16,6,6,0.94) 100%)" },
+    { filter: "contrast(1.10) saturate(1.14) hue-rotate(8deg) brightness(0.94)", pos: "46% 30%", scrim: "linear-gradient(180deg, rgba(38,12,32,0.46) 0%, rgba(14,6,14,0.06) 40%, rgba(30,8,26,0.70) 74%, rgba(12,4,12,0.94) 100%)" }
   ];
 
   function hashStr(str) {
@@ -40021,9 +40142,6 @@ window.addEventListener("beforeunload", function() {
   }
 
   function matchRealVisualForPoem(poem) {
-    // [v25.10] Disabled random external Unsplash overlays (prevents off-topic/inappropriate photos on Hindi poetry!)
-    // Always honor user-uploaded custom covers & bespoke Kavya-Drishti literary canvas artwork.
-    return null;
     if (!poem) return null;
     if (poem.customCover || poem.isCustomUploadedCover) return null;
 
@@ -40037,8 +40155,8 @@ window.addEventListener("beforeunload", function() {
       var sc = 0;
       var tm = title.match(new RegExp(th.rx.source, "g"));
       var cm = content.match(new RegExp(th.rx.source, "g"));
-      if (tm) sc += tm.length * 12;
-      if (cm) sc += Math.min(cm.length * 3, 21);
+      if (tm) sc += tm.length * 16;
+      if (cm) sc += Math.min(cm.length * 3, 18);
       if (sc > bestScore) {
         bestScore = sc;
         best = th;
@@ -40050,38 +40168,49 @@ window.addEventListener("beforeunload", function() {
         "प्रेम व श्रृंगार": "romantic_couple",
         "करुणा व संवेदना": "virah_solitude",
         "देशभक्ति व शौर्य": "patriot_india",
-        "प्रकृति व ऋतु": "monsoon_rain",
+        "प्रकृति व ऋतु": "autumn_nature",
         "प्रेरणा व दर्शन": "traveler_journey",
         "भक्ति व आध्यात्म": "devotion_ghat",
-        "हास्य व व्यंग्य": "friendship_life",
+        "हास्य व व्यंग्य": "city_delhi_society",
         "बाल साहित्य": "childhood_joy"
       };
       var fId = fallbackByMood[mood] || "poet_writing";
-      best = REAL_VISUAL_THEMES.find(function(x) { return x.id === fId; }) || REAL_VISUAL_THEMES[9];
+      best = REAL_VISUAL_THEMES.find(function(x) { return x.id === fId; }) || REAL_VISUAL_THEMES[11];
     }
 
     var h = hashStr((poem.id || "") + "|" + title + "|" + (poem.poet || ""));
     var url = best.photos[h % best.photos.length];
-    return { url: url, label: best.label, themeId: best.id };
+    var grade = CINEMA_GRADES[(h >>> 3) % CINEMA_GRADES.length];
+    return {
+      url: url,
+      label: best.label,
+      themeId: best.id,
+      filter: grade.filter,
+      pos: grade.pos,
+      scrim: grade.scrim
+    };
   }
   window.kcMatchRealVisualForPoem = matchRealVisualForPoem;
 
-  // Enhance every poster frame across Home Carousel, Genre Shelves, Kavya Kosh & Favorites with Real-Human Visual Layer
+  // Enhance every poster frame across Home Carousel, Genre Shelves, Kavya Kosh & Favorites with Unique Photorealistic Visual Layer
   function enhancePosterFramesWithRealVisuals() {
     if (!window.state || !Array.isArray(state.poems)) return;
+    var byId = {};
     var byTitle = {};
     state.poems.forEach(function(p) {
-      if (p && p.title) byTitle[String(p.title).trim()] = p;
+      if (!p) return;
+      if (p.id) byId[String(p.id)] = p;
+      if (p.title) byTitle[String(p.title).trim()] = p;
     });
 
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");
     containers.forEach(function(card) {
       var frame = card.querySelector(".kc-poster-frame");
       if (!frame || frame.getAttribute("data-realvis") === "1") return;
+      var impId = card.getAttribute("data-kc-imp-id") || "";
       var titleEl = card.querySelector(".kc-cine-card-title, .kc-cine-meta-title");
-      if (!titleEl) return;
-      var ttl = (titleEl.textContent || "").trim();
-      var poem = byTitle[ttl];
+      var ttl = titleEl ? (titleEl.textContent || "").trim() : "";
+      var poem = (impId && byId[impId]) || (ttl && byTitle[ttl]) || null;
       if (!poem) return;
 
       var vis = matchRealVisualForPoem(poem);
@@ -40091,9 +40220,11 @@ window.addEventListener("beforeunload", function() {
       var img = document.createElement("img");
       img.className = "kc-real-photo-layer";
       img.src = vis.url;
-      img.alt = ttl;
+      img.alt = poem.title || ttl;
       img.loading = "lazy";
       img.referrerPolicy = "no-referrer";
+      if (vis.filter) img.style.filter = vis.filter;
+      if (vis.pos) img.style.objectPosition = vis.pos;
       img.onload = function() { this.style.opacity = "1"; };
       img.onerror = function() {
         this.style.display = "none";
@@ -40105,11 +40236,12 @@ window.addEventListener("beforeunload", function() {
 
       var scrim = document.createElement("div");
       scrim.className = "kc-real-scrim";
+      if (vis.scrim) scrim.style.background = vis.scrim;
 
       var overlay = document.createElement("div");
       overlay.className = "kc-real-title-overlay";
       overlay.innerHTML =
-        "<div class=\"kc-real-title-txt\">" + escH(poem.title || "") + "</div>" +
+        "<div class=\"kc-real-title-txt\">" + escH(poem.title || ttl) + "</div>" +
         "<span class=\"kc-real-scene-chip\">" + escH(vis.label) + "</span>";
 
       frame.appendChild(img);
@@ -40271,8 +40403,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.10";
-  window.KC_BUILD_EPOCH = 1798020000000;
+  window.KC_APP_VERSION = "25.11";
+  window.KC_BUILD_EPOCH = 1798030000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -41048,7 +41180,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.10 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.11 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -42701,9 +42833,10 @@ window.addEventListener("beforeunload", function() {
       return { url: cu, label: poem.mood || poem.genre || "काव्य चित्र", isPhoto: false, fallback: canvasFallback };
     }
 
-    // [v25.10] Clear stale external Unsplash cover locks so authentic Kavya-Drishti literary covers show immediately!
+    // [v25.11] Clear only retired/off-topic Unsplash cover locks so fresh theme-matched covers sync cleanly!
     try {
-      if (lockedCovers && lockedCovers[String(poem.id || "")] && String(lockedCovers[String(poem.id || "")]).indexOf("unsplash.com") !== -1) {
+      var _oldLk = lockedCovers && lockedCovers[String(poem.id || "")];
+      if (_oldLk && /(?:1604422548224|1518020382113|1519689680058|1529156069898|1544005313|1507003211169|1508672019048|1511632765486)/.test(String(_oldLk))) {
         delete lockedCovers[String(poem.id || "")];
         persistLockedCovers();
       }
