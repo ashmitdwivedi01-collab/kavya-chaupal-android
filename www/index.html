@@ -196,7 +196,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v22.20 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v22.30 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6309,7 +6309,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v22.20</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v22.30</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6323,7 +6323,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v22.20</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v22.30</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -9044,7 +9044,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v22.20 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v22.30 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9064,7 +9064,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v22.20 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v22.30 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9136,7 +9136,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v22.20 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v22.30 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -11358,25 +11358,8 @@ function kcShouldStreamRemoteVideo(peerEm) {
   if (chaupalSocialState.networkMode === "audio_only" || chaupalSocialState.callType === "audio") {
     return false;
   }
-  var pe = normConfEmail(peerEm);
-  if (chaupalSocialState.spotlightPeerKey && safeConfPeerKey(pe) === chaupalSocialState.spotlightPeerKey) {
-    return true;
-  }
-  var activeList = (chaupalSocialState.activeCallSession && chaupalSocialState.activeCallSession.participants) || [];
-  var activeConnectedCount = activeList.filter(function(p) {
-    var s = p && p.status;
-    return s === "connected" || s === "accepted";
-  }).length;
-  // In 1-on-1 or 2-person calls: always stream video smoothly
-  if (activeConnectedCount <= 2) return true;
-  // In 3+ party conference: prioritize pinned, currently speaking, or top 2 recent speakers so audio & active video stay 100% crisp!
-  if (chaupalSocialState.peerSpeaking && chaupalSocialState.peerSpeaking[pe]) return true;
-  if (chaupalSocialState.activeSpeakerTileKey && safeConfPeerKey(pe) === chaupalSocialState.activeSpeakerTileKey) return true;
-  if (chaupalSocialState.networkMode === "uhd") return true;
-
-  var peersArr = Object.keys(chaupalSocialState.peerConnections || {});
-  var idx = peersArr.indexOf(pe);
-  return idx !== -1 && idx < 2;
+  // In video calls & 3-6 member conferences: ALWAYS stream video for EVERY connected participant!
+  return true;
 }
 
 function unlockCallRemoteAudioPlayback() {
@@ -11411,13 +11394,17 @@ function kcRegisterLocalVad(stream) {
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     if (!_callAudioCtx || _callAudioCtx.state === "closed") _callAudioCtx = new AC();
-    if (_callLocalVad && _callLocalVad.src) { try { _callLocalVad.src.disconnect(); } catch (e) {} }
-    var srcNode = _callAudioCtx.createMediaStreamSource(stream);
+    if (_callLocalVad) {
+      try { if (_callLocalVad.src) _callLocalVad.src.disconnect(); } catch (e) {}
+      try { if (_callLocalVad.cloneTrack) _callLocalVad.cloneTrack.stop(); } catch (e) {}
+    }
+    var cloneTr = stream.getAudioTracks()[0].clone();
+    var srcNode = _callAudioCtx.createMediaStreamSource(new MediaStream([cloneTr]));
     var analyser = _callAudioCtx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.65;
     srcNode.connect(analyser);
-    _callLocalVad = { stream: stream, src: srcNode, analyser: analyser, data: new Uint8Array(analyser.frequencyBinCount) };
+    _callLocalVad = { stream: stream, cloneTrack: cloneTr, src: srcNode, analyser: analyser, data: new Uint8Array(analyser.frequencyBinCount) };
   } catch (e) {}
 }
 
@@ -12249,7 +12236,10 @@ function syncPersistentCallStageDOM() {
 
     var rStream = chaupalSocialState.remoteStreams[pt.email];
     var pc = chaupalSocialState.peerConnections[pt.email];
-    var hasLiveRemoteVideo = !!(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled && !t.muted; }));
+    var _remVidDom = document.getElementById("remote-rtc-video-" + pKey);
+    var hasLiveRemoteVideo = !!(rStream && rStream.getVideoTracks().some(function(t) {
+      return t.readyState === "live" && t.enabled && (!t.muted || (_remVidDom && _remVidDom.videoWidth > 0));
+    }));
     var hasLiveRemoteAudio = !!(rStream && rStream.getAudioTracks().some(function(t) { return t.readyState === "live"; }));
     var hasLocalVid = !!(localMediaStream && localMediaStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled; })) || !!chaupalSocialState.isScreenSharing;
 
@@ -12323,34 +12313,45 @@ function attachMediaStreamsToStage() {
     var rStream = chaupalSocialState.remoteStreams[peerEm];
     if (!rStream) return;
     var pKey = safeConfPeerKey(peerEm);
+    var vTracks = rStream.getVideoTracks().filter(function(t) { return t && t.readyState === "live"; });
+    var aTracks = rStream.getAudioTracks().filter(function(t) { return t && t.readyState === "live"; });
 
-    // 1. Remote <video> — bind directly to persistent rStream ONCE
     var remEl = document.getElementById("remote-rtc-video-" + pKey);
-    if (remEl) {
+    if (remEl && vTracks.length) {
       remEl.muted = true;
       remEl.defaultMuted = true;
       remEl.playsInline = true;
-      if (remEl.srcObject !== rStream) {
-        remEl.srcObject = rStream;
+      var curVId = remEl.getAttribute("data-vtrack-id") || "";
+      if (!remEl.srcObject || curVId !== vTracks[0].id) {
+        remEl.setAttribute("data-vtrack-id", vTracks[0].id);
+        remEl.srcObject = new MediaStream([vTracks[0]]);
       }
       if (remEl.paused) remEl.play().catch(function() {});
     }
 
-    // 2. Dedicated remote <audio> element per peer — guarantees multi-party audio on mobile!
     var audEl = document.getElementById("remote-rtc-audio-" + pKey);
-    if (audEl) {
+    if (audEl && aTracks.length) {
       audEl.playsInline = true;
       audEl.muted = false;
-      if (audEl.srcObject !== rStream) {
-        audEl.srcObject = rStream;
+      audEl.volume = 1.0;
+      var curAId = audEl.getAttribute("data-atrack-id") || "";
+      if (!audEl.srcObject || curAId !== aTracks[0].id) {
+        audEl.setAttribute("data-atrack-id", aTracks[0].id);
+        audEl.srcObject = new MediaStream([aTracks[0]]);
       }
-      var ap = audEl.play();
-      if (ap && ap.catch) {
-        ap.catch(function() {
-          chaupalSocialState.autoplayBlocked = true;
-          var b = document.getElementById("kc-call-autoplay-banner");
-          if (b) b.classList.add("show");
-        });
+      if (audEl.paused) {
+        var ap = audEl.play();
+        if (ap && ap.then) {
+          ap.then(function() {
+            chaupalSocialState.autoplayBlocked = false;
+            var bOk = document.getElementById("kc-call-autoplay-banner");
+            if (bOk) bOk.classList.remove("show");
+          }).catch(function() {
+            chaupalSocialState.autoplayBlocked = true;
+            var b = document.getElementById("kc-call-autoplay-banner");
+            if (b) b.classList.add("show");
+          });
+        }
       }
     }
   });
@@ -12524,7 +12525,9 @@ async function setLiveCallNetworkMode(modeVal) {
     showToast("🎙️ केवल ऑडियो मोड — कम डेटा में स्पष्ट आवाज़");
   } else if (cs && cs.type === "video" && !chaupalSocialState.isScreenSharing) {
     isVideoMuted = false;
-    await setupLocalMedia("video", chaupalSocialState.cameraFacingMode || "user");
+    var hasLiveLocVid = !!(localMediaStream && localMediaStream.getVideoTracks().some(function(t) { return t.readyState === "live"; }));
+    if (!hasLiveLocVid) await setupLocalMedia("video");
+    else localMediaStream.getVideoTracks().forEach(function(t) { t.enabled = true; });
     if (cs.roomId && myEm) kcWriteAtomicPeerState(cs.roomId, myEm, { videoMuted: false });
     showToast(modeVal === "uhd" ? "💎 हाई-HD वीडियो मोड" : (modeVal === "low_data" ? "📶 कम डेटा मोड सक्रिय" : "⚡ ऑटो HD मोड सक्रिय"));
   }
@@ -13122,49 +13125,8 @@ function startCallHealthWatchdog() {
   _callHealthWatchdogId = setInterval(function() {
     var cs = chaupalSocialState.activeCallSession;
     if (!cs || !cs.roomId) return;
-    attachMediaStreamsToStage();
-    var now = Date.now();
-
-    Object.keys(chaupalSocialState.peerConnections || {}).forEach(function(peerEm) {
-      var pc = chaupalSocialState.peerConnections[peerEm];
-      var meta = chaupalSocialState.peerMeta[peerEm];
-      if (!pc || !meta) return;
-
-      var isLive = (pc.connectionState === "connected" || pc.iceConnectionState === "connected" || pc.iceConnectionState === "completed");
-      var waitThreshold = meta.iceRetryCount >= 3 ? 9000 : 6000;
-      if (!isLive && (now - Number(meta.lastAttemptAt || meta.createdAt || 0) >= waitThreshold)) {
-        kcRecoverPeerConnection(cs.roomId, peerEm);
-      }
-
-      if (typeof pc.getStats === "function") {
-        pc.getStats().then(function(report) {
-          var rttMs = null;
-          var lostDelta = 0, recvDelta = 0;
-          report.forEach(function(st) {
-            if (st.type === "candidate-pair" && (st.nominated || st.state === "succeeded") && typeof st.currentRoundTripTime === "number") {
-              rttMs = Math.round(st.currentRoundTripTime * 1000);
-            }
-            if (st.type === "inbound-rtp" && st.kind === "audio") {
-              var lostNow = Number(st.packetsLost || 0);
-              var recvNow = Number(st.packetsReceived || 0);
-              lostDelta = Math.max(0, lostNow - Number(meta.lastPacketsLost || 0));
-              recvDelta = Math.max(0, recvNow - Number(meta.lastPacketsRecv || 0));
-              meta.lastPacketsLost = lostNow;
-              meta.lastPacketsRecv = recvNow;
-            }
-          });
-          var totalP = lostDelta + recvDelta;
-          var lossPct = totalP > 0 ? Math.round((lostDelta / totalP) * 100) : 0;
-          chaupalSocialState.peerNetStats[peerEm] = { rttMs: rttMs, lossPct: lossPct, updatedAt: Date.now() };
-          tuneRtpSenders(pc, peerEm);
-          var badge = document.getElementById("kc-tile-net-" + safeConfPeerKey(peerEm));
-          if (badge && isLive && rttMs !== null) {
-            badge.textContent = (rttMs < 180 ? "🟢 " : "🟡 ") + rttMs + "ms";
-          }
-        }).catch(function() {});
-      }
-    });
-  }, 2200);
+    if (!window.__KC_RTC_HYPERNOVA_V1696__) attachMediaStreamsToStage();
+  }, 5000);
 
   if (_callHeartbeatTimer) clearInterval(_callHeartbeatTimer);
   _callHeartbeatTimer = setInterval(function() {
@@ -18866,7 +18828,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "22.20";
+  window.KC_STUDIO_ULTRA_VERSION = "22.30";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -19345,7 +19307,7 @@ window.addEventListener("beforeunload", function() {
         var settled = false;
         var guard = setTimeout(function() {
           if (!settled) { settled = true; try { task.cancel(); } catch (e) {} reject(new Error("timeout")); }
-        }, 18000);
+        }, 45000);
         task.on("state_changed", function(sp) {
           if (sp.totalBytes > 0) {
             var p = Math.round((sp.bytesTransferred / sp.totalBytes) * 95);
@@ -19375,18 +19337,114 @@ window.addEventListener("beforeunload", function() {
     });
   }
 
+  function blobSliceToBase64(sliceBlob) {
+    return new Promise(function(resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function() {
+        var r = String(fr.result || "");
+        var idx = r.indexOf(",");
+        resolve(idx !== -1 ? r.slice(idx + 1) : r);
+      };
+      fr.onerror = reject;
+      fr.readAsDataURL(sliceBlob);
+    });
+  }
+
   function triggerBlobDownload(blob, fileName) {
-    if (!blob) return;
+    if (!blob) { toast("⚠️ वीडियो डेटा उपलब्ध नहीं है"); return Promise.resolve(false); }
+    var mime = blob.type || "video/webm";
+    var ext = mime.indexOf("mp4") !== -1 ? "mp4" : "webm";
+    var safeName = String(fileName || ("kavya_chaupal_" + Date.now() + "." + ext)).replace(/[^a-zA-Z0-9._-]/g, "_");
+
+    // PATH 1: Native Android Chunked MediaStore Gallery Saver (Saves directly to Movies/KavyaChaupal!)
+    if (window.KCAndroidMedia &&
+        typeof window.KCAndroidMedia.beginVideoSave === "function" &&
+        typeof window.KCAndroidMedia.appendVideoChunk === "function" &&
+        typeof window.KCAndroidMedia.finishVideoSave === "function") {
+      try {
+        var initRes = String(window.KCAndroidMedia.beginVideoSave(safeName, mime) || "");
+        if (initRes.indexOf("OK:") === 0) {
+          var handle = initRes.slice(3);
+          var chunkBytes = 256 * 1024; // 256KB safe JNI chunk (zero OOM even for 100MB+ videos!)
+          var totalSize = blob.size;
+          var offset = 0;
+          toast("⏳ वीडियो फ़ोन की गैलरी में सेव हो रहा है…");
+          setUploadBanner("⬇️ फ़ोन गैलरी में सेव हो रहा है (0%)…", 6);
+
+          var pumpNext = function() {
+            if (offset >= totalSize) {
+              var finRes = String(window.KCAndroidMedia.finishVideoSave(handle) || "");
+              setUploadBanner("", 0);
+              if (finRes.indexOf("OK:") === 0) {
+                toast("✅ वीडियो फ़ोन की गैलरी (Movies/KavyaChaupal) में सेव हो गया ✨");
+                return Promise.resolve(true);
+              }
+              toast("⚠️ गैलरी सेव त्रुटि: " + finRes.slice(0, 50));
+              return Promise.resolve(false);
+            }
+            var end = Math.min(totalSize, offset + chunkBytes);
+            var slice = blob.slice(offset, end);
+            return blobSliceToBase64(slice).then(function(b64) {
+              var appRes = String(window.KCAndroidMedia.appendVideoChunk(handle, b64) || "");
+              if (appRes.indexOf("OK") !== 0) {
+                throw new Error(appRes || "chunk_write_failed");
+              }
+              offset = end;
+              var pct = Math.min(98, Math.round((offset / Math.max(1, totalSize)) * 100));
+              setUploadBanner("⬇️ फ़ोन गैलरी में सेव हो रहा है (" + pct + "%)…", pct);
+              return pumpNext();
+            });
+          };
+
+          return pumpNext().catch(function(err) {
+            try { if (window.KCAndroidMedia.cancelVideoSave) window.KCAndroidMedia.cancelVideoSave(handle); } catch (e) {}
+            setUploadBanner("", 0);
+            toast("⚠️ सेव त्रुटि — कृपया ‘सीधे शेयर करें’ आज़माएँ (" + (err && err.message ? err.message.slice(0, 32) : "") + ")");
+            return false;
+          });
+        }
+      } catch (e) {}
+    }
+
+    // PATH 2: Android Capacitor WebView without v22.30 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    if (isCap) {
+      if (typeof File !== "undefined" && navigator.share) {
+        try {
+          var fObj = new File([blob], safeName, { type: mime });
+          if (!navigator.canShare || navigator.canShare({ files: [fObj] })) {
+            return navigator.share({
+              files: [fObj],
+              title: "काव्य चौपाल स्टूडियो वीडियो"
+            }).then(function() {
+              toast("✅ वीडियो साझा / सेव हो गया ✨");
+              return true;
+            }).catch(function(err) {
+              if (err && err.name === "AbortError") return false;
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v22.30 APK इंस्टॉल करें।");
+              return false;
+            });
+          }
+        } catch (e) {}
+      }
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v22.30 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      return Promise.resolve(false);
+    }
+
+    // PATH 3: Standard Web / Desktop Browser Download
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = fileName || ("kavya_chaupal_" + Date.now() + ".webm");
+    a.download = safeName;
+    a.style.display = "none";
     document.body.appendChild(a);
     a.click();
     setTimeout(function() {
       try { document.body.removeChild(a); } catch (e) {}
       try { URL.revokeObjectURL(url); } catch (e) {}
-    }, 2000);
+    }, 2200);
+    toast("⬇️ वीडियो डाउनलोड हो रहा है ✓");
+    return Promise.resolve(true);
   }
 
   
@@ -20135,11 +20193,20 @@ window.addEventListener("beforeunload", function() {
     return saveVideoBlobToDB(recId, blob).then(function() {
       if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", recId, vObj);
       if (typeof renderVideosPane === "function") renderVideosPane();
-      toast("✅ वीडियो सेव हुआ — क्लाउड सिंक शुरू…");
-      return uploadVideoBlobToCloud(recId, blob).then(function(res) {
-        if (res && res.mode === "storage" && res.url) { vObj.url = res.url; vObj.cloudMode = "storage"; }
-        else if (res && res.mode === "chunks") { vObj.cloudMode = "chunks"; vObj.chunkCount = res.chunkCount || 0; }
-        else vObj.cloudMode = "local";
+      toast("✅ वीडियो लोकल सेव हुआ — क्लाउड अपलोड शुरू…");
+      return uploadVideoToCloudMultiLayer(recId, blob).then(function(res) {
+        if (res && res.mode === "storage" && res.url) {
+          vObj.url = res.url;
+          vObj.cloudMode = "storage";
+          toast("☁️ वीडियो क्लाउड पर प्रकाशित — अब सभी फ़ोन पर चलेगा ✨");
+        } else if (res && (res.mode === "firestore_chunks" || res.mode === "chunks")) {
+          vObj.cloudMode = "firestore_chunks";
+          vObj.chunkCount = res.totalChunks || res.chunkCount || 0;
+          toast("☁️ वीडियो क्लाउड सिंक पूर्ण — अब सभी फ़ोन पर चलेगा ✨");
+        } else {
+          vObj.cloudMode = "local";
+          toast("📱 वीडियो इस फ़ोन में सुरक्षित है — वीडियो प्लेयर से कभी भी चलाएँ या सेव करें ✓");
+        }
         if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", recId, vObj);
         if (typeof renderVideosPane === "function") renderVideosPane();
         return vObj;
@@ -21314,7 +21381,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v22.20 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v22.30 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -21885,8 +21952,7 @@ window.addEventListener("beforeunload", function() {
     if (act === "downloadRec") {
       if (!st.lastRecordedBlob) { toast("रिकॉर्डेड फ़ाइल उपलब्ध नहीं है"); return; }
       var ext = (st.lastRecordedMime || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
-      triggerBlobDownload(st.lastRecordedBlob, "kavya_chaupal_" + Date.now() + "." + ext);
-      toast("⬇️ वीडियो फ़ोन में सेव हो रहा है ✓"); return;
+      triggerBlobDownload(st.lastRecordedBlob, "kavya_chaupal_" + Date.now() + "." + ext); return;
     }
     if (act === "shareRec") {
       if (!st.lastRecordedBlob) { toast("रिकॉर्डेड फ़ाइल उपलब्ध नहीं है"); return; }
@@ -22199,6 +22265,32 @@ window.addEventListener("beforeunload", function() {
     }
   }
 
+
+  window.kcs16RetryCloudUploadById = function(encId) {
+    var id = decodeURIComponent(encId || "");
+    var v = (typeof state !== "undefined" && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === id; }) : null;
+    if (!v) return;
+    toast("☁️ वीडियो क्लाउड पर अपलोड हो रहा है…");
+    getVideoBlobFromDB(id).then(function(blob) {
+      if (!blob) { toast("⚠️ लोकल वीडियो डेटा नहीं मिला"); return; }
+      return uploadVideoToCloudMultiLayer(id, blob).then(function(res) {
+        if (res && res.mode === "storage" && res.url) {
+          v.url = res.url; v.cloudMode = "storage";
+          if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", id, v);
+          toast("☁️ वीडियो क्लाउड पर सफलतापूर्वक प्रकाशित हो गया ✨");
+          if (typeof renderVideosPane === "function") renderVideosPane();
+        } else if (res && (res.mode === "firestore_chunks" || res.mode === "chunks")) {
+          v.cloudMode = "firestore_chunks"; v.chunkCount = res.totalChunks || res.chunkCount || 0;
+          if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", id, v);
+          toast("☁️ वीडियो क्लाउड सिंक पूर्ण — अब सभी फ़ोन पर चलेगा ✨");
+          if (typeof renderVideosPane === "function") renderVideosPane();
+        } else {
+          toast("⚠️ क्लाउड अपलोड नहीं हो सका (फ़ाइल बड़ी हो सकती है — पहले फ़ोन गैलरी में सेव करें)");
+        }
+      });
+    });
+  };
+
   window.kcs16DownloadVideoById = function(encId) {
     var id = decodeURIComponent(encId || "");
     var v = (typeof state !== "undefined" && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === id; }) : null;
@@ -22214,7 +22306,6 @@ window.addEventListener("beforeunload", function() {
       if (!blob) { toast("डाउनलोड के लिए वीडियो डेटा नहीं मिला"); return; }
       var ext = (blob.type || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
       triggerBlobDownload(blob, "kavya_chaupal_" + id + "." + ext);
-      toast("⬇️ डाउनलोड शुरू ✓");
     });
   };
 
@@ -22321,6 +22412,10 @@ window.addEventListener("beforeunload", function() {
     window.addEventListener("resize", handleStudioOnlyRotate);
   }
 
+  window.getVideoBlobFromDB = getVideoBlobFromDB;
+  window.saveVideoBlobToDB = saveVideoBlobToDB;
+  window.uploadVideoToCloudMultiLayer = uploadVideoToCloudMultiLayer;
+  window.kcTriggerVideoBlobDownload = triggerBlobDownload;
   window.openChaupalStudioNow = openChaupalStudioNow;
   window.renderStudioPane = renderStudioPane;
   window.renderVideosPane = renderVideosPane;
@@ -39085,8 +39180,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "22.20";
-  window.KC_BUILD_EPOCH = 1797600000000;
+  window.KC_APP_VERSION = "22.30";
+  window.KC_BUILD_EPOCH = 1797650000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -39861,7 +39956,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v22.20 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v22.30 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -40273,7 +40368,10 @@ window.addEventListener("beforeunload", function() {
       (v.description ? ('<p style="font-size:13.5px; color:var(--text-muted); margin:4px 0 10px;">' + escFn(v.description) + '</p>') : '') +
       '<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:6px 0 10px;">' +
         ((needsChunkOrIdb || (rawUrl && rawUrl.indexOf("firebasestorage") !== -1)) && typeof window.kcs16DownloadVideoById === "function"
-          ? ('<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="kcs16DownloadVideoById(\'' + argFn(v.id) + '\')">⬇️ डाउनलोड करें</button>')
+          ? ('<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="kcs16DownloadVideoById(\'' + argFn(v.id) + '\')">⬇️ फ़ोन गैलरी में सेव</button>')
+          : '') +
+        ((needsChunkOrIdb && !rawUrl && v.cloudMode !== "storage" && v.cloudMode !== "firestore_chunks" && typeof window.kcs16RetryCloudUploadById === "function")
+          ? ('<button type="button" class="action-btn primary" style="padding:7px 13px; font-size:12px;" onclick="kcs16RetryCloudUploadById(\'' + argFn(v.id) + '\')">☁️ क्लाउड पर सिंक करें</button>')
           : '') +
       '</div>' +
       '<div id="kc-video-eng-v1640"></div>';
@@ -41623,11 +41721,22 @@ window.addEventListener("beforeunload", function() {
       var locEl = document.getElementById("local-rtc-video");
       if (locEl && locEl.srcObject && locEl.paused) locEl.play().catch(function() {});
 
+      var anyPausedAudio = false;
       document.querySelectorAll("audio[id^='remote-rtc-audio-']").forEach(function(aud) {
         if (aud.muted) aud.muted = false;
         if (aud.volume !== 1) aud.volume = 1;
-        if (aud.srcObject && aud.paused) aud.play().catch(function() {});
+        if (aud.srcObject && aud.paused) {
+          anyPausedAudio = true;
+          aud.play().then(function() {
+            var b = document.getElementById("kc-call-autoplay-banner");
+            if (b) b.classList.remove("show");
+          }).catch(function() {});
+        }
       });
+      if (!anyPausedAudio) {
+        var bClr = document.getElementById("kc-call-autoplay-banner");
+        if (bClr) bClr.classList.remove("show");
+      }
 
       document.querySelectorAll("video[id^='remote-rtc-video-']").forEach(function(vid) {
         if (vid.srcObject && vid.paused) vid.play().catch(function() {});
@@ -41693,25 +41802,22 @@ window.addEventListener("beforeunload", function() {
       var maxFps = 24;
       var scaleDown = 1.0;
 
+      scaleDown = 1.0;
       if (isSharing) {
-        maxVid = isWeak ? 260000 : 750000;
+        maxVid = isWeak ? 320000 : 750000;
         maxFps = isWeak ? 12 : 20;
-        scaleDown = 1.0;
       } else if (isVeryWeak) {
-        maxVid = 90000;
-        maxFps = 12;
-        scaleDown = 2.0;
-      } else if (isWeak) {
-        maxVid = peerCount >= 4 ? 110000 : 160000;
+        maxVid = 160000;
         maxFps = 15;
-        scaleDown = peerCount >= 4 ? 2.0 : 1.5;
+      } else if (isWeak) {
+        maxVid = peerCount >= 4 ? 200000 : 240000;
+        maxFps = 18;
       } else if (mode === "uhd") {
-        maxVid = peerCount >= 4 ? 360000 : 850000;
-        maxFps = peerCount >= 4 ? 20 : 28;
+        maxVid = peerCount >= 4 ? 420000 : 850000;
+        maxFps = peerCount >= 4 ? 22 : 28;
       } else {
-        maxVid = peerCount >= 5 ? 140000 : (peerCount >= 3 ? 240000 : 420000);
-        maxFps = peerCount >= 4 ? 18 : 24;
-        scaleDown = peerCount >= 5 ? 1.5 : 1.0;
+        maxVid = peerCount >= 5 ? 220000 : (peerCount >= 3 ? 320000 : 480000);
+        maxFps = peerCount >= 4 ? 20 : 24;
       }
 
       var sigKey = (peerEm || "all") + "|" + maxAud + "|" + maxVid + "|" + maxFps + "|" + scaleDown + "|" + (isSharing ? "S" : "C");
@@ -41734,8 +41840,7 @@ window.addEventListener("beforeunload", function() {
           } else if (sender.track.kind === "video") {
             params.encodings[0].maxBitrate = maxVid;
             params.encodings[0].maxFramerate = maxFps;
-            if (scaleDown > 1.0) params.encodings[0].scaleResolutionDownBy = scaleDown;
-            else if (params.encodings[0].scaleResolutionDownBy) delete params.encodings[0].scaleResolutionDownBy;
+            if (params.encodings[0].scaleResolutionDownBy) delete params.encodings[0].scaleResolutionDownBy;
             params.degradationPreference = isSharing ? "maintain-resolution" : "maintain-framerate";
           }
           sender.setParameters(params).catch(function() {});
@@ -41803,8 +41908,31 @@ window.addEventListener("beforeunload", function() {
             if (!cs.peerNetStats) cs.peerNetStats = {};
             cs.peerNetStats[peerEm] = { rttMs: rttMs, lossPct: lossPct, updatedAt: now };
             window.tuneRtpSenders(pc, peerEm);
+            var badge = document.getElementById("kc-tile-net-" + (typeof safeConfPeerKey === "function" ? safeConfPeerKey(peerEm) : peerEm));
+            if (badge && rttMs > 0) badge.textContent = (rttMs < 180 ? "🟢 " : "🟡 ") + rttMs + "ms";
           }).catch(function() {});
         }
+
+        try {
+          var pKey = (typeof safeConfPeerKey === "function") ? safeConfPeerKey(peerEm) : "";
+          var remVid = pKey ? document.getElementById("remote-rtc-video-" + pKey) : null;
+          var partsList = (cs.activeCallSession && cs.activeCallSession.participants) || [];
+          var pObj = partsList.find(function(x) { return x && String(x.email || "").toLowerCase().trim() === peerEm; });
+          var expectVideo = (cs.type === "video" && cs.networkMode !== "audio_only" && !(pObj && pObj.videoMuted));
+          var hasZeroFrames = !!(remVid && remVid.videoWidth === 0);
+          var hasNoLiveVidTrack = !(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled; }));
+          if (expectVideo && (hasZeroFrames || hasNoLiveVidTrack)) {
+            if (!meta._zeroFrameSince) meta._zeroFrameSince = now;
+            if ((now - meta._zeroFrameSince > 5500) && (now - (meta._lastVidKickAt || 0) > 9000)) {
+              meta._lastVidKickAt = now;
+              if (typeof window.attachAllLocalTracksToPeer === "function") window.attachAllLocalTracksToPeer(pc, peerEm);
+              if (typeof window.attachMediaStreamsToStage === "function") window.attachMediaStreamsToStage();
+              if (typeof window.kcRequestOrSendPairOffer === "function") window.kcRequestOrSendPairOffer(roomId, peerEm, false, false);
+            }
+          } else {
+            meta._zeroFrameSince = 0;
+          }
+        } catch (e) {}
         return;
       }
 
