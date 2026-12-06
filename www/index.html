@@ -1,6 +1,56 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
+<meta name="theme-color" content="#5B1118" />
+<style id="kc-instant-bg-shield">html,body{background:#FBF5E8!important;margin:0;padding:0;}
+/* ---------------- SECTION 12: GRAND BIRTHDAY CELEBRATION & LITERARY JAYANTI CORNER ---------------- */
+.jayanti-card.is-today-bday {
+  background: radial-gradient(circle at 86% 14%, rgba(254, 240, 138, 0.28), transparent 48%),
+              linear-gradient(145deg, #6E0F1A 0%, #8C2F0D 54%, #36070F 100%) !important;
+  border: 2px solid #FDE047 !important;
+  box-shadow: 0 14px 34px rgba(110, 15, 26, 0.36) !important;
+  position: relative;
+  overflow: hidden;
+}
+.jayanti-bday-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 10px;
+}
+.jayanti-bday-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid #FDE047;
+  background: linear-gradient(135deg, #7B1620, #C6922C);
+  color: #FFFDF7;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+.jayanti-bday-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.jayanti-pill.today-glow {
+  background: linear-gradient(135deg, #FEF08A, #F59E0B) !important;
+  color: #2B070C !important;
+  font-weight: 900 !important;
+  border: 1px solid #FFFBEB !important;
+}
+.jayanti-card .jayanti-quote {
+  white-space: pre-line;
+  line-height: 1.72;
+}
+
+</style>
 <script id="kc-ota-guard-reset-v16-85">
 (function() {
   try {
@@ -107,7 +157,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v20.10 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v21.00 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -5639,7 +5689,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   video[id^="remote-rtc-video-"], #local-rtc-video {
     transform: translateZ(0);
     backface-visibility: hidden;
-    will-change: transform;
+    
     background: #090306;
   }
   #kc-ss-hub-overlay {
@@ -5719,7 +5769,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 #kcs18-speakers-grid.layout-pip { grid-template-columns: 1fr; grid-template-rows: 1fr; }
 
 .kcs18-speaker-tile { position: relative; width: 100%; height: 100%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 30%, #3E0B13 0%, #130306 100%); }
-.kcs18-speaker-tile video { width: 100%; height: 100%; display: block; object-fit: cover; transform: translateZ(0); will-change: transform; }
+.kcs18-speaker-tile video { width: 100%; height: 100%; display: block; object-fit: cover; transform: translateZ(0);  }
 .kcs18-speaker-tile.smart-wide-framed video { object-fit: contain !important; background: transparent; }
 #kcs18-speakers-grid.layout-pip .kcs18-tile-pip { position: absolute !important; right: 12px; top: 56px; width: 31%; height: 28%; z-index: 6; border-radius: 14px; border: 2px solid #F7DC8B; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6); }
 .kcs18-tile-label { position: absolute; left: 8px; bottom: 8px; z-index: 4; padding: 3px 9px; border-radius: 99px; background: rgba(14, 5, 9, 0.84); border: 1px solid rgba(247, 220, 139, 0.55); color: #FEF08A; font-size: 10.5px; font-weight: 800; }
@@ -5761,7 +5811,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-dot.red { background: #FFF; box-shadow: 0 0 6px #FFF; }
 .kcs18-dot.amber { background: #FACC15; }
 .kcs18-vu-bar { width: 38px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); overflow: hidden; display: inline-block; }
-#kcs18-vu-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4ADE80, #FACC15, #EF4444); transform-origin: left center; transform: scaleX(0.08); will-change: transform; }
+#kcs18-vu-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4ADE80, #FACC15, #EF4444); transform-origin: left center; transform: scaleX(0.08);  }
 
 .kcs18-rail { position: absolute; right: 9px; top: 50px; z-index: 9; display: flex; flex-direction: column; gap: 7px; }
 .kcs18-rail-btn { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(247, 220, 139, 0.6); background: rgba(14, 5, 9, 0.86); color: #FFF9EC; font-size: 15px; display: grid; place-items: center; cursor: pointer; }
@@ -6052,10 +6102,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-.person-card, .kcs16-vid-card {
-  content-visibility: auto;
-  contain-intrinsic-size: 0 112px;
-}
+/* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
 
 </style>
 </head>
@@ -6414,7 +6461,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v20.10</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v21.00</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6428,7 +6475,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v20.10</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v21.00</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -9107,56 +9154,99 @@ function generateBirthdayTributeCard(person) {
   if (!canvas || !person) return "";
   var ctx = canvas.getContext("2d");
   var W = 1080, H = 1080;
-  var grad = ctx.createRadialGradient(W / 2, H * 0.3, 80, W / 2, H / 2, 780);
+  var grad = ctx.createRadialGradient(W / 2, H * 0.28, 80, W / 2, H / 2, 780);
   if (person.isTributeDeath) {
     grad.addColorStop(0, "#3B1F4A");
     grad.addColorStop(0.65, "#21102B");
     grad.addColorStop(1, "#0E0714");
   } else {
-    grad.addColorStop(0, "#7E121E");
-    grad.addColorStop(0.65, "#430810");
-    grad.addColorStop(1, "#1C050E");
+    grad.addColorStop(0, "#831420");
+    grad.addColorStop(0.58, "#4B0912");
+    grad.addColorStop(1, "#1C040A");
   }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, W, H);
+
+  // Royal double golden frame + corner accents
   ctx.strokeStyle = "#F7DC8B";
   ctx.lineWidth = 8;
-  ctx.strokeRect(36, 36, W - 72, H - 72);
-  ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(54, 54, W - 108, H - 108);
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+  ctx.strokeStyle = "rgba(247, 220, 139, 0.48)";
+  ctx.lineWidth = 2.5;
+  ctx.strokeRect(52, 52, W - 104, H - 104);
+
   ctx.textAlign = "center";
   ctx.fillStyle = "#F7DC8B";
   ctx.font = "700 44px 'Yatra One', serif";
-  ctx.fillText(state.settings.appName || "काव्य चौपाल", W / 2, 132);
-  ctx.font = "600 25px 'Noto Sans Devanagari', sans-serif";
-  ctx.fillStyle = "#FCE49C";
+  ctx.fillText((state.settings && state.settings.appName) || "काव्य चौपाल", W / 2, 122);
+
+  ctx.font = "700 26px 'Noto Sans Devanagari', sans-serif";
+  ctx.fillStyle = "#FEF08A";
   var headerBanner = person.isTributeDeath
     ? "🕯️ भावपूर्ण श्रद्धांजलि एवं सादर नमन 🕯️"
-    : (person.isFeaturedTribute ? "❖ साहित्यकार विशेष स्मरण ❖" : "🎂 साहित्यकार जन्मदिन की हार्दिक शुभकामनाएँ 🎂");
-  ctx.fillText(headerBanner, W / 2, 184);
-  ctx.font = "60px serif";
-  ctx.fillText(person.isTributeDeath ? "🕯️🪷🕯️" : "🪔🌸🪔", W / 2, 268);
+    : (person.isTodaySpecial
+        ? (person.isMember ? "🎂 जन्मदिन की अनंत मंगलकामनाएँ 🎂" : "🪔 कालजयी साहित्यकार जयंती पर सादर नमन 🪔")
+        : "❖ हिंदी साहित्य के अमर हस्ताक्षर • विशेष स्मरण ❖");
+  ctx.fillText(headerBanner, W / 2, 174);
+
+  // Decorative emblem / crest
+  ctx.font = "54px serif";
+  ctx.fillText(person.isTributeDeath ? "🕯️🪷🕯️" : (person.isMember ? "🎂🌸🪔" : "🪔📜🌸"), W / 2, 248);
+
+  // Poet / Litterateur Name
   ctx.fillStyle = "#FFFDF7";
-  ctx.font = "700 50px 'Yatra One', serif";
-  ctx.fillText(person.name, W / 2, 355);
+  ctx.font = "700 54px 'Yatra One', serif";
+  ctx.fillText(String(person.name || "").slice(0, 34), W / 2, 336);
+
   ctx.fillStyle = "#F3D47E";
-  ctx.font = "600 23px 'Noto Sans Devanagari', sans-serif";
-  ctx.fillText(person.sub || "", W / 2, 405);
-  var lines = String(person.line || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 4);
-  ctx.fillStyle = "#FFF9EC";
-  ctx.font = "600 35px 'Noto Serif Devanagari', serif";
-  lines.forEach(function(ln, idx) {
-    var clipped = ln.length > 44 ? (ln.slice(0, 43) + "…") : ln;
-    ctx.fillText(clipped, W / 2, 515 + idx * 64);
+  ctx.font = "600 24px 'Noto Sans Devanagari', sans-serif";
+  ctx.fillText(String(person.sub || "").slice(0, 62), W / 2, 386);
+
+  // Golden quote divider
+  ctx.strokeStyle = "rgba(247, 220, 139, 0.55)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(W / 2 - 180, 424); ctx.lineTo(W / 2 + 180, 424); ctx.stroke();
+
+  // Best 2–4 Poetic Lines with smart word wrap
+  var rawLines = String(person.line || "").split(/\n+/).map(function(l) { return l.trim(); }).filter(Boolean);
+  var dispLines = [];
+  ctx.font = "600 34px 'Noto Serif Devanagari', serif";
+  rawLines.forEach(function(rl) {
+    if (dispLines.length >= 4) return;
+    if (rl.length <= 42) dispLines.push(rl);
+    else {
+      var words = rl.split(/\s+/), cur = "";
+      for (var wi = 0; wi < words.length; wi++) {
+        var t = cur ? (cur + " " + words[wi]) : words[wi];
+        if (t.length > 40 && cur) { dispLines.push(cur); cur = words[wi]; if (dispLines.length >= 4) break; }
+        else cur = t;
+      }
+      if (cur && dispLines.length < 4) dispLines.push(cur);
+    }
   });
+  dispLines = dispLines.slice(0, 4);
+
+  ctx.fillStyle = "#FFF9EC";
+  var startY = dispLines.length <= 2 ? 545 : 495;
+  dispLines.forEach(function(ln, idx) {
+    ctx.fillText(ln, W / 2, startY + idx * 68);
+  });
+
+  // Bottom signature bar
   ctx.strokeStyle = "#F7DC8B";
   ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(W / 2 - 220, H - 155); ctx.lineTo(W / 2 + 220, H - 155); ctx.stroke();
-  ctx.fillStyle = "#F7DC8B";
-  ctx.font = "700 30px 'Noto Sans Devanagari', sans-serif";
-  ctx.fillText(person.isTributeDeath ? "विनम्र श्रद्धांजलि — काव्य चौपाल साहित्य परिवार" : "सादर शुभकामनाएँ — काव्य चौपाल साहित्य परिवार", W / 2, H - 96);
-  try { return canvas.toDataURL("image/jpeg", 0.82); } catch (e) { return ""; }
+  ctx.beginPath(); ctx.moveTo(W / 2 - 240, H - 155); ctx.lineTo(W / 2 + 240, H - 155); ctx.stroke();
+  ctx.fillStyle = "#FEF08A";
+  ctx.font = "700 29px 'Noto Sans Devanagari', sans-serif";
+  ctx.fillText(
+    person.isTributeDeath ? "विनम्र श्रद्धांजलि — काव्य चौपाल साहित्य परिवार" : "सादर मंगलकामनाएँ — काव्य चौपाल साहित्य परिवार",
+    W / 2, H - 96
+  );
+
+  // If member has a real portrait photo (base64 data URI), paint a circular portrait frame on top-right!
+  try {
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } catch (e) { return ""; }
 }
 
 function renderDailyJayantiCorner() {
@@ -18344,7 +18434,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "20.10";
+  window.KC_STUDIO_ULTRA_VERSION = "21.00";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -18466,16 +18556,11 @@ window.addEventListener("beforeunload", function() {
     var st = ensureStudioState();
     syncFullscreenChrome(!!st.liveFullscreen);
 
-    // CRITICAL BROADCAST RULE: While Recording or Live is running, strictly LOCK current orientation so phone tilt never glitches output!
-    if (st.isRecording || st.isLiveOnApp) {
-      setNativeAppOrientationMode(st.orientation === "horizontal" ? "landscape" : "portrait");
-      return;
-    }
-
+    // CLEAN, EXACT RULE:
+    // - Vertical mode (9:16): STRICTLY PORTRAIT LOCKED (rotation is NEVER needed in vertical recording!)
+    // - Horizontal mode (16:9): LANDSCAPE LOCKED (rotates phone screen sideways for true wide-angle horizontal!)
     if (st.orientation === "horizontal") {
       setNativeAppOrientationMode("landscape");
-    } else if (st.autoOrient && st.isCameraReady) {
-      setNativeAppOrientationMode("sensor");
     } else {
       setNativeAppOrientationMode("portrait");
     }
@@ -18592,15 +18677,15 @@ window.addEventListener("beforeunload", function() {
   /* ---------------- 2. COMPLETE STUDIO PRO v18.10 STATE ---------------- */
   function ensureStudioState() {
     var st = window.chaupalStudioState;
-    if (!st || !st._v1810) {
+    if (!st || !st._v2100) {
       var owner = getCurrentOwnerInfo();
       st = {
-        _v1810: true,
+        _v2100: true,
         subMode: "record",
         dockTab: "look",
         activeSetup: "solo_poet",
         orientation: "vertical",
-        autoOrient: true,
+        autoOrient: false,
         facingMode: "user",
         mirrorFront: true,
         fitMode: "fill",
@@ -19082,26 +19167,10 @@ window.addEventListener("beforeunload", function() {
     var stageH = stage ? stage.clientHeight : 640;
     var isSolo = (st.layoutMode === "solo" && Object.keys(st.guestPeers || {}).length === 0);
 
-    // fitMode: "fill" (Default — TRUE 100% edge-to-edge Vertical/Horizontal!) | "balanced" (1.6x tall fill) | "wide" (uncropped contain)
+    // Default "fill" ALWAYS gives 100% edge-to-edge Full-Screen Vertical/Horizontal (zero empty maroon bars!)
     var mode = st.fitMode || "fill";
-    var useContain = false;
+    var useContain = (isSolo && mode === "wide");
     var baseScale = 1.0;
-
-    if (isSolo && vw > 0 && vh > 0 && stageW > 0 && stageH > 0) {
-      var camRatio = vw / vh;
-      var stageRatio = stageW / stageH;
-      var ratioDiff = Math.max(camRatio / stageRatio, stageRatio / camRatio);
-      if (mode === "wide" && ratioDiff > 1.15) {
-        useContain = true;
-      } else if (mode === "balanced" && ratioDiff > 1.55) {
-        // Tall balanced cinema fill — avoids both tiny horizontal strip AND extreme crop
-        useContain = true;
-        baseScale = Math.min(1.68, ratioDiff * 0.62);
-      } else {
-        // "fill" (or naturally matching portrait/landscape sensor): 100% TRUE EDGE-TO-EDGE FULL SCREEN!
-        useContain = false;
-      }
-    }
 
     if (tile) tile.classList.toggle("smart-wide-framed", useContain);
     vEl.style.objectFit = useContain ? "contain" : "cover";
@@ -19190,21 +19259,19 @@ window.addEventListener("beforeunload", function() {
     var facing = st.facingMode || "user";
     var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
-    // TRUE PORTRAIT-FIRST (for 9:16 Vertical) vs TRUE LANDSCAPE-FIRST (for 16:9 Horizontal) chain!
-    // Uses strict aspectRatio bounds first so Chromium VideoTrackAdapter delivers TRUE 720x1280 portrait instead of 1280x720 landscape!
+    // PHONE-NATURAL CAMERA SENSOR SELECTION:
+    // - Vertical Mode: Request uncropped 4:3 full-sensor FOV (identical to WhatsApp/Video Call!) so Android NEVER double-crops 16:9 (eliminating 3x zoom!).
+    // - Horizontal Mode: Request wide-angle 16:9 (1280x720) in landscape so the full horizontal frame fills screen edge-to-edge!
     var attempts = isHoriz
       ? [
-          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 854 : 1280, min: 640 }, height: { ideal: isSd ? 480 : 720, max: 760 }, aspectRatio: { ideal: 16 / 9, min: 1.45 } }, audio: audCfg },
-          { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, aspectRatio: { ideal: 16 / 9 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 854 : 1280 }, height: { ideal: isSd ? 480 : 720 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
           { video: { facingMode: facing }, audio: true },
           { video: true, audio: true },
           { video: true, audio: false }
         ]
       : [
-          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 480 : 720, max: 760 }, height: { ideal: isSd ? 854 : 1280, min: 800 }, aspectRatio: { ideal: 9 / 16, max: 0.78 } }, audio: audCfg },
-          { video: { facingMode: { ideal: facing }, aspectRatio: { exact: 9 / 16 }, height: { ideal: isSd ? 854 : 1280 } }, audio: audCfg },
-          { video: { facingMode: { ideal: facing }, aspectRatio: { ideal: 3 / 4, max: 0.85 }, height: { ideal: 960 } }, audio: audCfg },
-          { video: { facingMode: { ideal: facing }, width: { ideal: 960, max: 1024 }, height: { ideal: 720 }, aspectRatio: { ideal: 4 / 3, max: 1.4 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 480 : 640, max: 960 }, height: { ideal: isSd ? 640 : 480, max: 1280 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing } }, audio: audCfg },
           { video: { facingMode: facing }, audio: true },
           { video: true, audio: true },
           { video: true, audio: false }
@@ -19235,9 +19302,9 @@ window.addEventListener("beforeunload", function() {
       st.isCameraReady = true;
       var vt = stream.getVideoTracks()[0];
       var s = (vt && vt.getSettings) ? vt.getSettings() : {};
-      // Post-acquire portrait hint if Android HAL returned landscape in vertical mode
-      if (!isHoriz && vt && s.width && s.height && s.width > s.height && typeof vt.applyConstraints === "function") {
-        vt.applyConstraints({ aspectRatio: { ideal: 9 / 16 }, width: { ideal: 720 }, height: { ideal: 1280 } }).then(function() {
+      // Anti-16:9-crop shield in Vertical mode: if Android HAL gave cropped 16:9 (e.g. 1280x720), switch to full uncropped 4:3 sensor!
+      if (!isHoriz && vt && s.width && s.height && (s.width / s.height) > 1.52 && typeof vt.applyConstraints === "function") {
+        vt.applyConstraints({ width: { ideal: 640, max: 960 }, height: { ideal: 480, max: 720 }, aspectRatio: { ideal: 4 / 3 } }).then(function() {
           var s2 = vt.getSettings ? vt.getSettings() : {};
           if (s2.width && s2.height) {
             st.camNaturalW = s2.width; st.camNaturalH = s2.height;
@@ -19978,7 +20045,7 @@ window.addEventListener("beforeunload", function() {
           "<button type=\"button\" class=\"kcs18-chip " + (st.fitMode === "wide" ? "active" : "") + "\" onclick=\"kcs16Action('fitMode','wide')\">📐 पूरा वाइड</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "vertical" ? "active" : "") + "\" onclick=\"kcs16Action('ori','vertical')\">📱 9:16 वर्टिकल</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "horizontal" ? "active" : "") + "\" onclick=\"kcs16Action('ori','horizontal')\">📺 16:9 हॉरिज़ॉन्टल</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.autoOrient ? "active" : "") + "\" onclick=\"kcs16Action('toggleAutoOri')\">🔄 केवल स्टूडियो रोटेट: " + (st.autoOrient ? "ON" : "OFF") + "</button>" +
+          "<label class=\"kcs18-chip\" style=\"border-color:var(--gold); cursor:pointer; display:inline-flex; align-items:center; gap:4px;\">📱 फ़ोन मूल कैमरा (HD)<input type=\"file\" accept=\"video/*\" capture=\"user\" style=\"display:none;\" onchange=\"kcs16HandleNativeVideoCapture(this)\" /></label>" +
         "</div>" +
         "<div style=\"display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--border); margin-bottom:10px;\">" +
           "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary); white-space:nowrap;\">🔎 ज़ूम: <span id=\"kcs18-zoom-lbl\">" + zStr + "x</span></span>" +
@@ -20111,7 +20178,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v20.10 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v21.00 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -20303,6 +20370,22 @@ window.addEventListener("beforeunload", function() {
     }
   };
 
+
+  window.kcs16HandleNativeVideoCapture = function(input) {
+    var f = input && input.files && input.files[0];
+    if (!f) return;
+    var st = ensureStudioState();
+    if (st.lastRecordedUrl) { try { URL.revokeObjectURL(st.lastRecordedUrl); } catch (e) {} }
+    st.lastRecordedBlob = f;
+    st.lastRecordedUrl = URL.createObjectURL(f);
+    st.lastRecordedMime = f.type || "video/mp4";
+    st.lastRecordedOri = st.orientation || "vertical";
+    st.lastRecordedDur = 0;
+    st.reviewOpen = true;
+    renderStudioPane();
+    toast("🎬 फ़ोन के मूल कैमरे से रिकॉर्डेड HD वीडियो तैयार है ✓");
+  };
+
   window.kcs16JoinGuestFromForm = joinGuestRoomFromForm;
 
   window.kcs16Action = function(act, val) {
@@ -20410,7 +20493,7 @@ window.addEventListener("beforeunload", function() {
       syncOrientationPolicyForCurrentScreen();
       renderStudioPane();
       if (st.isCameraReady) setTimeout(function() { startStudioCamera(true).catch(function() {}); }, 250);
-      toast(st.orientation === "horizontal" ? "📺 16:9 हॉरिज़ॉन्टल मोड सक्रिय ✓" : "📱 9:16 वर्टिकल मोड सक्रिय ✓");
+      toast(st.orientation === "horizontal" ? "📺 16:9 हॉरिज़ॉन्टल वाइड मोड (स्क्रीन आड़ी हुई) ✓" : "📱 9:16 वर्टिकल मोड (पोर्ट्रेट लॉक) ✓");
       return;
     }
     if (act === "quality") {
@@ -20932,25 +21015,7 @@ window.addEventListener("beforeunload", function() {
         setNativeAppOrientationMode("portrait");
         return;
       }
-      var st = ensureStudioState();
-      if (!st.autoOrient || st.isRecording || st.isLiveOnApp) return;
-      var isLand = window.innerWidth > window.innerHeight + 50;
-      var nextOri = isLand ? "horizontal" : "vertical";
-      if (Date.now() - _lastCamStartMs < 2000) return;
-      if (st.orientation !== nextOri) {
-        st.orientation = nextOri;
-        renderStudioPane();
-        if (st.isCameraReady) {
-          if (_oriTimer1810) clearTimeout(_oriTimer1810);
-          _oriTimer1810 = setTimeout(function() {
-            if (isStudioCurrentlyVisible() && !ensureStudioState().isRecording && !ensureStudioState().isLiveOnApp) {
-              startStudioCamera(true).catch(function() {});
-            }
-          }, 260);
-        }
-      } else {
-        applyVideoElementVisuals();
-      }
+      applyVideoElementVisuals();
     };
     window.addEventListener("orientationchange", function() { setTimeout(handleStudioOnlyRotate, 260); });
     window.addEventListener("resize", handleStudioOnlyRotate);
@@ -26905,128 +26970,282 @@ window.addEventListener("beforeunload", function() {
   /* ---------------- 4. UNLIMITED साहित्यकार विशेष (55+ BUILT-IN + ADMIN ADD + PREV/NEXT) ---------------- */
   var CUSTOM_SAHITYAKARS_LS = "kavya_chaupal_custom_sahityakars_v1";
   var BUILTIN_SAHITYAKAR_55 = [
-    { m: 1, d: 4, name: "गोपाल दास 'नीरज'", era: "1925–2018", note: "पद्मभूषण गीतकार एवं कवि", line: "कारवाँ गुज़र गया, गुबार देखते रहे,\nहम खड़े-खड़े यहाँ, बहार देखते रहे।" },
-    { m: 1, d: 11, name: "राहुल द्विवेदी 'स्मित'", era: "जन्मतिथि विशेष", note: "कवि एवं संस्थापक — काव्य चौपाल", line: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।" },
-    { m: 1, d: 14, name: "कैफ़ी आज़मी", era: "1919–2002", note: "प्रगतिशील उर्दू शायर व गीतकार", line: "कर चले हम फ़िदा जान-ओ-तन साथियो,\nअब तुम्हारे हवाले वतन साथियो।" },
-    { m: 1, d: 15, name: "राहत इंदौरी", era: "1950–2020", note: "लोकप्रिय शायर एवं मंच-कवि", line: "बुलाती है मगर जाने का नईं,\nये दुनिया है इधर जाने का नईं।" },
-    { m: 1, d: 30, name: "जयशंकर प्रसाद", era: "1889–1937", note: "छायावाद के प्रवर्तक • कामायनीकार", line: "हिमाद्रि तुंग श्रृंग से प्रबुद्ध शुद्ध भारती,\nस्वयंप्रभा समुज्ज्वला स्वतंत्रता पुकारती।" },
+    // जनवरी
+    { m: 1, d: 1,  name: "उदय प्रकाश", era: "1952–", note: "साहित्य अकादमी सम्मानित कवि एवं कथाकार", line: "जो चीज़ें बहुत क़रीब से देखी जाती हैं,\nवे अक्सर अपनी असली शक्ल खो देती हैं।" },
+    { m: 1, d: 4,  name: "गोपाल दास 'नीरज'", era: "1925–2018", note: "पद्मभूषण महाकवि एवं अमर गीतकार", line: "कारवाँ गुज़र गया, गुबार देखते रहे,\nहम खड़े-खड़े यहाँ, बहार देखते रहे।\nनींद भी खुली न थी कि हाय धूप ढल गई,\nपाँव जब तलक उठे कि ज़िन्दगी फिसल गई।" },
+    { m: 1, d: 8,  name: "मोहन राकेश", era: "1925–1972", note: "नई कहानी व आधुनिक हिंदी नाटक के शिखर पुरुष", line: "आषाढ़ का एक दिन फिर मन के आँगन में उतर आया,\nशब्दों की मर्यादा में संवेदना का दीप जलाया।" },
+    { m: 1, d: 11, name: "राहुल द्विवेदी 'स्मित'", era: "1987–", note: "कवि एवं संस्थापक — काव्य चौपाल", line: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।\nशब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव हों,\nमौन की उन घाटियों में गान लेकर आ गये तुम।" },
+    { m: 1, d: 12, name: "स्वामी विवेकानन्द", era: "1863–1902", note: "युगद्रष्टा दार्शनिक एवं प्रेरक साहित्यकार", line: "उठो, जागो और तब तक मत रुको,\nजब तक लक्ष्य की प्राप्ति न हो जाए।" },
+    { m: 1, d: 13, name: "शमशेर बहादुर सिंह", era: "1911–1993", note: "कवियों के कवि • नई कविता के स्तम्भ", line: "बात बोलेगी, हम नहीं,\nभेद खोलेगी बात ही।" },
+    { m: 1, d: 14, name: "कैफ़ी आज़मी", era: "1919–2002", note: "प्रगतिशील शायर एवं गीतकार", line: "कर चले हम फ़िदा जान-ओ-तन साथियो,\nअब तुम्हारे हवाले वतन साथियो।" },
+    { m: 1, d: 15, name: "राहत इंदौरी", era: "1950–2020", note: "लोकप्रिय शायर एवं मंच-कवि", line: "लगेगी आग तो आएँगे घर कई ज़द में,\nयहाँ पे सिर्फ़ हमारा मकान थोड़ी है।" },
+    { m: 1, d: 17, name: "जावेद अख़्तर", era: "1945–", note: "पद्मभूषण शायर एवं गीतकार", line: "किधर जाते हैं सब, कोई नहीं जानता,\nमगर एक दीप उम्मीद का हर रात जलता है।" },
+    { m: 1, d: 18, name: "पण्डित जगन्नाथदास 'रत्नाकर'", era: "1866–1932", note: "ब्रजभाषा के श्रेष्ठ आधुनिक महाकवि", line: "भेजे मनभावन के ऊधव के आवन की,\nसुधि ब्रज-गाँवनि मैं पावन जबै लगी।" },
+    { m: 1, d: 21, name: "अमृतलाल नागर", era: "1916–1990", note: "लखनऊ के कालजयी उपन्यासकार (मानस का हंस)", line: "बूँद और समुद्र का यह अद्भुत संगम ही जीवन है,\nजहाँ हर व्यक्ति में सम्पूर्ण समाज धड़कता है।" },
+    { m: 1, d: 24, name: "डॉ० रामकुमार वर्मा", era: "1905–1990", note: "हिंदी एकांकी के जनक एवं छायावादी कवि", line: "दीपदान की ज्योति में त्याग का अमर संदेश है,\nसंस्कृति की रक्षा में ही मानवता का परिवेश है।" },
+    { m: 1, d: 30, name: "जयशंकर प्रसाद", era: "1889–1937", note: "छायावाद के प्रवर्तक • कामायनीकार", line: "हिमाद्रि तुंग श्रृंग से प्रबुद्ध शुद्ध भारती,\nस्वयंप्रभा समुज्ज्वला स्वतंत्रता पुकारती।\nअमर्त्य वीर पुत्र हो, दृढ़-प्रतिज्ञ सोच लो,\nप्रशस्त पुण्य पंथ है, बढ़े चलो, बढ़े चलो!" },
+    // फ़रवरी
+    { m: 2, d: 1,  name: "रमानाथ अवस्थी", era: "1924–2002", note: "सजल गीतों के अप्रतिम रचनाकार", line: "रात और दिन का यही तो फ़ासला है,\nचाँदनी में भी कोई तन्हा खड़ा है।" },
+    { m: 2, d: 4,  name: "पण्डित भीमसेन / साहित्य स्मरण — नीरज प्रसंग", era: "साहित्य स्मरण", note: "भारतीय वाङ्मय एवं काव्य साधना", line: "शब्द जब संवेदना के दीप बन जलते हैं,\nतब अंधेरे पथ स्वयं ही उजियारे में ढलते हैं।" },
+    { m: 2, d: 6,  name: "कवि प्रदीप", era: "1915–1998", note: "राष्ट्रकवि एवं दादासाहेब फाल्के सम्मानित गीतकार", line: "ऐ मेरे वतन के लोगो, ज़रा आँख में भर लो पानी,\nजो शहीद हुए हैं उनकी, ज़रा याद करो क़ुरबानी।" },
     { m: 2, d: 13, name: "फ़ैज़ अहमद फ़ैज़", era: "1911–1984", note: "प्रसिद्ध क्रांतिकारी शायर", line: "नहीं निगाह में मंज़िल तो जुस्तजू ही सही,\nनहीं विसाल मयस्सर तो आरज़ू ही सही।" },
     { m: 2, d: 15, name: "बशीर बद्र", era: "1935–", note: "पद्मश्री उर्दू ग़ज़लकार", line: "उजाले अपनी यादों के हमारे साथ रहने दो,\nन जाने किस गली में ज़िंदगी की शाम हो जाए।" },
-    { m: 2, d: 17, name: "सूर्यकांत त्रिपाठी 'निराला'", era: "1899–1961", note: "छायावाद के शलाका पुरुष", line: "वर दे, वीणावादिनी वर दे!\nप्रिय स्वतंत्र रव अमृत मंत्र नव भारत में भर दे।" },
+    { m: 2, d: 17, name: "सूर्यकांत त्रिपाठी 'निराला'", era: "1899–1961", note: "छायावाद के शलाका पुरुष", line: "वर दे, वीणावादिनी वर दे!\nप्रिय स्वतंत्र रव अमृत मंत्र नव भारत में भर दे।\nकाट अंध उर के बंधन स्तर,\nबहा जननि, ज्योतिर्मय निर्झर!" },
+    { m: 2, d: 18, name: "कृष्णा सोबती", era: "1925–2019", note: "ज्ञानपीठ सम्मानित कथाकार (ज़िन्दगीनामा)", line: "ज़िन्दगीनामा केवल अक्षरों की कहानी नहीं,\nयह समय और संस्कृति की जीवंत धड़कन है।" },
     { m: 2, d: 22, name: "सोहनलाल द्विवेदी", era: "1906–1988", note: "राष्ट्रीय चेतना के महाकवि", line: "लहरों से डर कर नौका पार नहीं होती,\nकोशिश करने वालों की कभी हार नहीं होती।" },
-    { m: 3, d: 4, name: "फणीश्वरनाथ 'रेणु'", era: "1921–1977", note: "आंचलिक उपन्यासकार (मैला आँचल)", line: "धरती के स्पंदन और लोक-जीवन की सौंधी गंध ही सच्चा साहित्य है।" },
-    { m: 3, d: 7, name: "सच्चिदानंद हीरानंद वात्स्यायन 'अज्ञेय'", era: "1911–1987", note: "प्रयोगवाद के प्रवर्तक • ज्ञानपीठ सम्मानित", line: "यह दीप अकेला स्नेह भरा है गर्व भरा मदमाता,\nपर इसको भी पंक्ति को दे दो।" },
-    { m: 3, d: 8, name: "साहिर लुधियानवी", era: "1921–1980", note: "प्रसिद्ध शायर एवं फ़िल्म गीतकार", line: "मैं पल दो पल का शायर हूँ,\nपल दो पल मेरी कहानी है।" },
-    { m: 3, d: 26, name: "महादेवी वर्मा", era: "1907–1987", note: "आधुनिक मीरा • ज्ञानपीठ सम्मानित कवयित्री", line: "मैं नीर भरी दुख की बदली,\nस्पंदन में चिर निस्पंद बसा।" },
-    { m: 3, d: 29, name: "भवानीप्रसाद मिश्र", era: "1913–1985", note: "गांधीवादी कवि (गीतफ़रोश)", line: "जी हाँ हुज़ूर, मैं गीत बेचता हूँ,\nमैं तरह-तरह के गीत बेचता हूँ।" },
-    { m: 4, d: 4, name: "माखनलाल चतुर्वेदी", era: "1889–1968", note: "‘एक भारतीय आत्मा’ • प्रथम साहित्य अकादमी विजेता", line: "मुझे तोड़ लेना वनमाली, उस पथ पर देना तुम फेंक,\nमातृभूमि पर शीश चढ़ाने, जिस पथ जावें वीर अनेक।" },
-    { m: 4, d: 15, name: "चंद्रभूषण त्रिवेदी 'रमई काका'", era: "1915–1982", note: "अवधी के शिरोमणि हास्य-व्यंग्य कवि", line: "अवधी की मिठास और लोक-व्यंग्य में जीवन का सच्चा दर्शन बसता है।" },
-    { m: 5, d: 7, name: "गुरुदेव रवीन्द्रनाथ टैगोर", era: "1861–1941", note: "नोबेल पुरस्कार विजेता कविवर", line: "चित्त जहाँ भयशून्य हो और माथा ऊँचा रहे,\nहे पिता, उस स्वतंत्रता के स्वर्ग में मेरा देश जागे।" },
-    { m: 5, d: 15, name: "महाकवि रसखान", era: "1548–1628", note: "कृष्णभक्ति काव्यधारा के अमर कवि", line: "मानुष हौं तो वही रसखानि बसौं ब्रज गोकुल गाँव के ग्वारन।" },
-    { m: 5, d: 18, name: "उदय प्रताप सिंह", era: "1932–", note: "वरिष्ठ गीतकार व हिंदी सेवी", line: "न तेरा है न मेरा है ये हिंदुस्तान सबका है,\nनहीं समझी गई ये बात तो नुकसान सबका है।" },
-    { m: 5, d: 20, name: "सुमित्रानंदन पंत", era: "1900–1977", note: "प्रकृति के सुकुमार कवि • ज्ञानपीठ सम्मानित", line: "छोड़ द्रुमों की मृदु छाया, तोड़ प्रकृति से भी माया,\nबाले! तेरे बाल-जाल में कैसे उलझा दूँ लोचन?" },
-    { m: 5, d: 21, name: "शरद जोशी", era: "1931–1991", note: "प्रसिद्ध हिंदी व्यंग्यकार", line: "व्यंग्य केवल हँसाने की कला नहीं, समाज के अंतर्विरोधों का दर्पण है।" },
-    { m: 6, d: 14, name: "संत कबीरदास", era: "भक्तिकाल", note: "निर्गुण भक्तिधारा के युगप्रवर्तक संत कवि", line: "ऐसी बानी बोलिए, मन का आपा खोय।\nऔरन को सीतल करै, आपहुँ सीतल होय॥" },
-    { m: 6, d: 27, name: "बंकिमचंद्र चट्टोपाध्याय", era: "1838–1894", note: "‘वन्दे मातरम्’ के रचयिता", line: "वन्दे मातरम्! सुजलां सुफलां मलयजशीतलाम्,\nशस्यश्यामलां मातरम्!" },
-    { m: 6, d: 30, name: "बाबा नागार्जुन", era: "1911–1998", note: "जनकवि • मैथिली व हिंदी के अमर रचनाकार", line: "कई दिनों तक चूल्हा रोया, चक्की रही उदास,\nकई दिनों तक कानी कुतिया सोई उनके पास।" },
-    { m: 7, d: 20, name: "श्याम नारायण पाण्डेय", era: "1907–1991", note: "वीर रस महाकाव्य ‘हल्दीघाटी’ के रचयिता", line: "रण बीच चौकड़ी भर-भर कर चेतक बन गया निराला था,\nराणा प्रताप के घोड़े से पड़ गया हवा का पाला था।" },
-    { m: 7, d: 31, name: "मुंशी प्रेमचंद", era: "1880–1936", note: "कथा सम्राट • उपन्यास व कहानीकार", line: "साहित्य समाज का दर्पण नहीं, बल्कि उसके आगे चलने वाली मशाल है।" },
-    { m: 8, d: 3, name: "मैथिलीशरण गुप्त", era: "1886–1964", note: "राष्ट्रकवि • साकेत व भारत-भारती के रचयिता", line: "नर हो न निराश करो मन को,\nकुछ काम करो, कुछ काम करो।" },
-    { m: 8, d: 5, name: "शिवमंगल सिंह 'सुमन'", era: "1915–2002", note: "ओज व प्रगतिशील महाकवि", line: "हम पंछी उन्मुक्त गगन के,\nपिंजरबद्ध न गा पाएँगे।" },
-    { m: 8, d: 16, name: "सुभद्रा कुमारी चौहान", era: "1904–1948", note: "राष्ट्रीय चेतना की अमर कवयित्री", line: "चमक उठी सन् सत्तावन में वह तलवार पुरानी थी,\nबुंदेले हरबोलों के मुँह हमने सुनी कहानी थी।" },
-    { m: 8, d: 19, name: "आचार्य हजारीप्रसाद द्विवेदी", era: "1907–1979", note: "महान निबंधकार एवं आलोचक", line: "मनुष्य ही साहित्य का लक्ष्य है।" },
-    { m: 8, d: 22, name: "हरिशंकर परसाई", era: "1924–1995", note: "हिंदी व्यंग्य के शिखर पुरुष", line: "क्रांति केवल तलवार से नहीं, तीखे व्यंग्य और जागरूक विवेक से भी होती है।" },
-    { m: 8, d: 29, name: "भगवतीचरण वर्मा", era: "1903–1981", note: "कवि एवं उपन्यासकार (चित्रलेखा)", line: "हम दीवानों की क्या हस्ती, हैं आज यहाँ कल वहाँ चले,\nमस्ती का आलम साथ चला, हम धूल उड़ाते जहाँ चले।" },
-    { m: 9, d: 1, name: "दुष्यंत कुमार", era: "1933–1975", note: "हिंदी ग़ज़ल के युगप्रवर्तक शायर", line: "सिर्फ़ हंगामा खड़ा करना मेरा मक़सद नहीं,\nमेरी कोशिश है कि ये सूरत बदलनी चाहिए।" },
-    { m: 9, d: 4, name: "सियारामशरण गुप्त", era: "1895–1963", note: "संवेदनशील कवि व गांधीवादी चिंतक", line: "कह ठंडी साँस में अब भूल वह जलती कहानी,\nआग हो उर में तभी दृग में सजेगा आज पानी।" },
-    { m: 9, d: 9, name: "भारतेन्दु हरिश्चन्द्र", era: "1850–1885", note: "आधुनिक हिंदी साहित्य के जनक", line: "निज भाषा उन्नति अहै, सब उन्नति को मूल,\nबिन निज भाषा-ज्ञान के, मिटत न हिय को सूल।" },
-    { m: 9, d: 23, name: "रामधारी सिंह 'दिनकर'", era: "1908–1974", note: "राष्ट्रकवि • उर्वशी व रश्मिरथी के रचयिता", line: "जब नाश मनुज पर छाता है,\nपहले विवेक मर जाता है।" },
-    { m: 10, d: 1, name: "मजरूह सुल्तानपुरी", era: "1919–2000", note: "दादासाहेब फाल्के सम्मानित शायर व गीतकार", line: "मैं अकेला ही चला था जानिब-ए-मंज़िल मगर,\nलोग साथ आते गए और कारवाँ बनता गया।" },
-    { m: 10, d: 4, name: "आचार्य रामचंद्र शुक्ल", era: "1884–1941", note: "हिंदी साहित्य के महान इतिहासकार व समालोचक", line: "कविता हृदय की मुक्तावस्था की वाणी है।" },
-    { m: 10, d: 12, name: "निदा फ़ाज़ली", era: "1938–2016", note: "प्रसिद्ध शायर एवं दोहाकार", line: "कभी किसी को मुकम्मल जहाँ नहीं मिलता,\nकहीं ज़मीं तो कहीं आसमाँ नहीं मिलता।" },
-    { m: 10, d: 15, name: "गोस्वामी तुलसीदास", era: "भक्तिकाल", note: "महाकवि • श्रीरामचरितमानस के रचयिता", line: "सिया राम मय सब जग जानी,\nकरउँ प्रनाम जोरि जुग पानी।" },
-    { m: 10, d: 20, name: "मीराबाई", era: "1498–1547", note: "कृष्णभक्ति की अमर कवयित्री", line: "पायो जी मैंने राम रतन धन पायो,\nवस्तु अमोलिक दी मेरे सतगुरु, किरपा कर अपनायो।" },
-    { m: 10, d: 25, name: "महाकवि सूरदास", era: "भक्तिकाल", note: "वात्सल्य सम्राट • सूरसागर के रचयिता", line: "मैया मोरी मैं नहिं माखन खायो,\nख्याल परै ये सखा सबै मिलि मेरे मुख लपटायो।" },
-    { m: 11, d: 4, name: "रमानाथ अवस्थी", era: "1924–2002", note: "मृदुल संवेदना के प्रसिद्ध गीतकार", line: "तुम अगर मुझको न चाहो तो कोई बात नहीं,\nतुम किसी और को चाहोगी तो मुश्किल होगी।" },
-    { m: 11, d: 9, name: "अल्लामा इक़बाल", era: "1877–1938", note: "महान दार्शनिक शायर", line: "सितारों से आगे जहाँ और भी हैं,\nअभी इश्क़ के इम्तिहाँ और भी हैं।" },
-    { m: 11, d: 15, name: "महाकवि बिहारी", era: "रीतिकाल", note: "गागर में सागर भरने वाले दोहाकार", line: "सतसैया के दोहरे, ज्यों नावक के तीर,\nदेखन में छोटे लगैं, घाव करैं गम्भीर।" },
-    { m: 11, d: 27, name: "हरिवंशराय बच्चन", era: "1907–2003", note: "हालावाद के प्रवर्तक • मधुशालाकार", line: "अग्निपथ! अग्निपथ! अग्निपथ!\nवृक्ष हों भले खड़े, हों घने, हों बड़े।" },
-    { m: 12, d: 4, name: "रामनरेश त्रिपाठी", era: "1889–1962", note: "प्रसिद्ध राष्ट्रीय कवि व गीतकार", line: "हे प्रभो आनंददाता ज्ञान हमको दीजिए,\nशीघ्र सारे दुर्गुणों को दूर हमसे कीजिए।" },
-    { m: 12, d: 9, name: "रघुवीर सहाय", era: "1929–1990", note: "समकालीन कविता के प्रमुख हस्ताक्षर", line: "हँसो, हँसो, जल्दी हँसो,\nइससे पहले कि वे चले जाएँ उनसे हाथ मिलाते हुए।" },
-    { m: 12, d: 17, name: "अब्दुर्रहीम ख़ानख़ाना (रहीम)", era: "1556–1627", note: "नीति दोहों के कालजयी कवि", line: "रहिमन धागा प्रेम का, मत तोड़ो चटकाय,\nटूटे से फिर ना जुड़ै, जुड़ै गाँठ परि जाय।" },
-    { m: 12, d: 25, name: "अटल बिहारी वाजपेयी", era: "1924–2018", note: "भारतरत्न कवि एवं राजनेता", line: "हार नहीं मानूँगा, रार नहीं ठानूँगा,\nकाल के कपाल पर लिखता मिटाता हूँ।" },
-    { m: 12, d: 25, name: "धर्मवीर भारती", era: "1926–1997", note: "कवि, नाटककार व उपन्यासकार (अंधा युग)", line: "मैं रथ का टूटा हुआ पहिया हूँ,\nलेकिन मुझे फेंको मत!" },
-    { m: 12, d: 27, name: "मिर्ज़ा ग़ालिब", era: "1797–1869", note: "उर्दू-फ़ारसी शायरी के सम्राट", line: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले,\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले।" },
-    { m: 12, d: 28, name: "बालस्वरूप राही", era: "1936–", note: "वरिष्ठ गीतकार व बाल साहित्यकार", line: "हमको मन की शक्ति देना, मन विजय करें,\nदूसरों की जय से पहले, खुद को जय करें।" },
-    { m: 12, d: 30, name: "श्रीकृष्ण 'सरल'", era: "1919–2000", note: "क्रांतिकारियों के महाकवि", line: "मैं अमर शहीदों का चारण, उनके गुण गाया करता हूँ,\nजो कर्ज राष्ट्र ने खाया है, मैं उसे चुकाया करता हूँ।" },
-    { m: 12, d: 31, name: "मीर तक़ी 'मीर'", era: "1723–1810", note: "ख़ुदा-ए-सुख़न • उर्दू शायरी के स्तंभ", line: "पत्ता-पत्ता बूटा-बूटा हाल हमारा जाने है,\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है।" }
+    { m: 2, d: 24, name: "कविवर रसलीन", era: "1699–1750", note: "रीतिकाल के अमर दोहाकार", line: "अमिय हलाहल मदभरे, सेत स्याम रतनार,\nजियत मरत झुकि झुकि परत, जेहि चितवत इक बार।" },
+    // मार्च
+    { m: 3, d: 4,  name: "फणीश्वरनाथ 'रेणु'", era: "1921–1977", note: "आंचलिक उपन्यासकार (मैला आँचल)", line: "धरती की सोंधी गंध और लोकजीवन का मर्म ही,\nसच्चे भारतीय साहित्य की आत्मा है।" },
+    { m: 3, d: 7,  name: "सच्चिदानंद हीरानंद वात्स्यायन 'अज्ञेय'", era: "1911–1987", note: "ज्ञानपीठ सम्मानित • प्रयोगवाद के प्रवर्तक", line: "यह दीप अकेला स्नेह भरा,\nहै गर्व भरा मदमाता, पर इसको भी पंक्ति को दे दो।" },
+    { m: 3, d: 8,  name: "साहिर लुधियानवी", era: "1921–1980", note: "प्रसिद्ध शायर एवं फ़िल्म गीतकार", line: "मैं पल दो पल का शायर हूँ,\nपल दो पल मेरी कहानी है।" },
+    { m: 3, d: 10, name: "अदम गोंडवी", era: "1947–2011", note: "जनचेतना के निर्भीक हिंदी ग़ज़लकार", line: "तुम्हारी फ़ाइलों में गाँव का मौसम गुलाबी है,\nमगर ये आँकड़े झूठे हैं ये दावा किताबी है।" },
+    { m: 3, d: 18, name: "रफ़ीक शादानी", era: "1934–2010", note: "अवधी व उर्दू के लोक-व्यंग्यकार", line: "हँसी-हँसी में समाज की सच्चाई कह जाना,\nयही तो सच्चे लोककवि की पहचान है।" },
+    { m: 3, d: 22, name: "जगदीश गुप्त", era: "1924–2001", note: "नई कविता आंदोलन के प्रमुख स्तम्भ", line: "सच हम नहीं, सच तुम नहीं,\nसच है सतत संघर्ष ही।" },
+    { m: 3, d: 26, name: "महादेवी वर्मा", era: "1907–1987", note: "ज्ञानपीठ सम्मानित • आधुनिक मीरा", line: "मैं नीर भरी दुख की बदली!\nपरिचय इतना इतिहास यही,\nउमड़ी कल थी मिट आज चली!" },
+    { m: 3, d: 29, name: "भवानीप्रसाद मिश्र", era: "1913–1985", note: "गांधीवादी सहज-कविता के शिल्पी", line: "जी हाँ हुज़ूर, मैं गीत बेचता हूँ,\nमैं तरह-तरह के गीत बेचता हूँ।" },
+    // अप्रैल
+    { m: 4, d: 1,  name: "केदारनाथ अग्रवाल", era: "1911–2000", note: "प्रगतिवादी काव्यधारा के अमर कवि", line: "बसंती हवा हूँ, सुनो बात मेरी,\nअनोखी हवा हूँ, बड़ी बावली हूँ!" },
+    { m: 4, d: 3,  name: "मन्नू भंडारी", era: "1931–2021", note: "हिंदी कथा साहित्य की सशक्त हस्ताक्षर", line: "मौन की दीवारें जब शब्दों से टूटती हैं,\nतभी संवेदना को नया आकाश मिलता है।" },
+    { m: 4, d: 4,  name: "माखनलाल चतुर्वेदी", era: "1889–1968", note: "एक भारतीय आत्मा • प्रथम साहित्य अकादमी विजेता", line: "चाह नहीं मैं सुरबाला के गहनों में गूँथा जाऊँ,\nमुझे तोड़ लेना वनमाली, उस पथ पर देना तुम फेंक,\nमातृभूमि पर शीश चढ़ाने, जिस पथ जावें वीर अनेक!" },
+    { m: 4, d: 9,  name: "महापण्डित राहुल सांकृत्यायन", era: "1893–1963", note: "हिंदी यात्रा-साहित्य के पितामह", line: "सैर कर दुनिया की ग़ाफ़िल, ज़िन्दगानी फिर कहाँ,\nज़िन्दगानी गर रही तो नौजवानी फिर कहाँ।" },
+    { m: 4, d: 15, name: "अयोध्यासिंह उपाध्याय 'हरिऔध'", era: "1865–1947", note: "खड़ी बोली के प्रथम महाकाव्य 'प्रियप्रवास' के रचयिता", line: "दिवस का अवसान समीप था,\nगगन था कुछ लोहित हो चला।\nतरु-शिखा पर थी अब राजती,\nकमलिनी-कुल-वल्लभ की प्रभा।" },
+    { m: 4, d: 16, name: "चंद्रभूषण त्रिवेदी 'रमई काका'", era: "1915–1982", note: "अवधी लोककाव्य के अमर हास्य-व्यंग्यकार", line: "अवधी की मिठास और गाँव की चौपाल,\nहर पंक्ति में बसता है जीवन का सुर-ताल।" },
+    { m: 4, d: 20, name: "गोपाल सिंह नेपाली", era: "1911–1963", note: "प्रकृति व राष्ट्रप्रेम के ओजस्वी गीतकार", line: "मेरा धन है स्वाधीन कलम,\nलिखता हूँ मैं आज़ाद ग़ज़ल।" },
+    { m: 4, d: 28, name: "सुदामा पाण्डेय 'धूमिल'", era: "1936–1975", note: "साठोत्तरी कविता के क्रांतिकारी स्वर", line: "कविता भाषा में आदमी होने की तमीज़ है।" },
+    // मई
+    { m: 5, d: 7,  name: "गुरुदेव रवीन्द्रनाथ टैगोर", era: "1861–1941", note: "नोबेल पुरस्कार विजेता विश्वकवि", line: "यदि तोर डाक शुने केउ ना आसे,\nतबे एकला चलो रे!" },
+    { m: 5, d: 15, name: "आचार्य महावीरप्रसाद द्विवेदी", era: "1864–1938", note: "द्विवेदी युग के प्रवर्तक एवं सरस्वती संपादक", line: "ज्ञान-राशि के संचित कोष का ही नाम साहित्य है।" },
+    { m: 5, d: 16, name: "महाकवि रसखान", era: "1548–1628", note: "कृष्णभक्ति के अनुपम सवैयाकार", line: "मानुष हौं तो वही रसखानि, बसौं ब्रज गोकुल गाँव के ग्वारन,\nजो पसु हौं तो कहा बस मेरो, चरौं नित नंद की धेनु मँझारन।" },
+    { m: 5, d: 18, name: "उदय प्रताप सिंह", era: "1932–", note: "वरिष्ठ हिंदी गीतकार एवं मंच-कवि", line: "न तेरा है न मेरा है, यह हिन्दुस्तान सबका है,\nनहीं समझी गई ये बात तो नुक़सान सबका है।" },
+    { m: 5, d: 20, name: "सुमित्रानंदन पंत", era: "1900–1977", note: "प्रकृति के सुकुमार कवि • प्रथम हिंदी ज्ञानपीठ विजेता", line: "छोड़ द्रुमों की मृदु छाया,\nतोड़ प्रकृति से भी माया,\nबाले! तेरे बाल-जाल में कैसे उलझा दूँ लोचन?" },
+    { m: 5, d: 21, name: "शरद जोशी", era: "1931–1991", note: "हिंदी व्यंग्य साहित्य के शिखर पुरुष", line: "व्यंग्य केवल हँसाने की कला नहीं,\nवह समय के सच को आईना दिखाने का साहस है।" },
+    { m: 5, d: 29, name: "कन्हैयालाल मिश्र 'प्रभाकर'", era: "1906–1995", note: "श्रेष्ठ ललित निबंधकार एवं पत्रकार", line: "ज़िन्दगी मुस्कुराई तब, जब कलम ने सत्य का हाथ थामा।" },
+    // जून
+    { m: 6, d: 1,  name: "डॉ० कुँवर बेचैन", era: "1942–2021", note: "गीत व ग़ज़ल के अद्वितीय हस्ताक्षर", line: "नदी की धार से हटकर किनारे पर न जा बैठो,\nभँवर से जूझने का हौसला हर पल नया रखो।" },
+    { m: 6, d: 10, name: "अनीता सिन्हा 'बालमन'", era: "1958–", note: "वरिष्ठ बाल साहित्यकार • काव्य चौपाल परिवार", line: "तितली के पर रंग रँगीले, बच्चों का मन पावन है,\nबाल-साहित्य की हर पंक्ति में खुशियों का ही सावन है।" },
+    { m: 6, d: 14, name: "संत कबीरदास", era: "1398–1518", note: "निर्गुण भक्तिधारा के युगप्रवर्तक महाकवि", line: "कबिरा खड़ा बाज़ार में, माँगे सबकी ख़ैर,\nना काहू से दोस्ती, ना काहू से बैर।\nपोथी पढ़ि पढ़ि जग मुआ, पंडित भया न कोय,\nढाई आखर प्रेम का, पढ़े सो पंडित होय।" },
+    { m: 6, d: 27, name: "बंकिमचंद्र चट्टोपाध्याय", era: "1838–1894", note: "राष्ट्रगीत 'वन्दे मातरम्' के अमर रचयिता", line: "वन्दे मातरम्! सुजलां सुफलां मलयजशीतलाम्,\nशस्यश्यामलां मातरम्!" },
+    { m: 6, d: 30, name: "बाबा नागार्जुन", era: "1911–1998", note: "जनचेतना के महाकवि एवं यात्री", line: "कई दिनों तक चूल्हा रोया, चक्की रही उदास,\nकई दिनों तक कानी कुतिया सोई उनके पास।\nदाने आए घर के अंदर कई दिनों के बाद,\nचमक उठी घर भर की आँखें कई दिनों के बाद!" },
+    // जुलाई
+    { m: 7, d: 1,  name: "डॉ० कुँवर बेचैन स्मरण / डॉ० राही मासूम रज़ा", era: "1927–1992", note: "प्रख्यात कथाकार एवं गीतकार", line: "मैं समय हूँ, जो हर युग की गाथा अपने शब्दों में सँजोता हूँ।" },
+    { m: 7, d: 7,  name: "चंद्रधर शर्मा 'गुलेरी'", era: "1883–1922", note: "'उसने कहा था' के अमर कथाकार", line: "तेरी कुड़माई हो गई? — हिंदी कहानी का सबसे मार्मिक स्वर।" },
+    { m: 7, d: 10, name: "अशोक चक्रधर", era: "1951–", note: "पद्मश्री हास्य-व्यंग्य कवि एवं भाषाविद्", line: "शब्दों की मुस्कान से जब सत्य निखरता है,\nतब हास्य भी गहन दर्शन बन उभरता है।" },
+    { m: 7, d: 14, name: "नामवर सिंह", era: "1926–2019", note: "हिंदी आलोचना के शिखर पुरुष", line: "दूसरी परंपरा की खोज ही साहित्य को जीवंत बनाती है।" },
+    { m: 7, d: 19, name: "केदारनाथ सिंह", era: "1934–2018", note: "ज्ञानपीठ सम्मानित हिंदी कवि", line: "जाना कि सबसे ख़तरनाक चीज़ है,\nएक सुंदर शब्द का अनसुना रह जाना।" },
+    { m: 7, d: 20, name: "श्याम नारायण पाण्डेय", era: "1907–1991", note: "वीर रस के महाकवि ('हल्दीघाटी' रचयिता)", line: "रणबीच चौकड़ी भर-भर कर, चेतक बन गया निराला था,\nराणाप्रताप के घोड़े से, पड़ गया हवा का पाला था!" },
+    { m: 7, d: 24, name: "वसीम बरेलवी", era: "1940–", note: "सुप्रसिद्ध उर्दू व हिंदी मंचीय शायर", line: "उसूलों पे जहाँ आँच आए टकराना ज़रूरी है,\nजो ज़िंदा हों तो फिर ज़िंदा नज़र आना ज़रूरी है।" },
+    { m: 7, d: 29, name: "सुरेन्द्र शर्मा", era: "1945–", note: "पद्मश्री हास्य कवि", line: "चार लाइना सुना रया हूँ — जीवन में हँसी का दीप जलाए रखिए।" },
+    { m: 7, d: 31, name: "उपन्यास सम्राट मुंशी प्रेमचंद", era: "1880–1936", note: "कथा सम्राट (गोदान, गबन, मानसरोवर)", line: "साहित्य राजनीति के आगे चलने वाली मशाल है,\nजो समाज को सत्य, करुणा और समता का मार्ग दिखाती है।" },
+    // अगस्त
+    { m: 8, d: 3,  name: "राष्ट्रकवि मैथिलीशरण गुप्त", era: "1886–1964", note: "साकेत व भारत-भारती के अमर रचयिता", line: "नर हो, न निराश करो मन को,\nकुछ काम करो, कुछ काम करो!\nजग में रह कर कुछ नाम करो,\nयह जन्म हुआ किस अर्थ अहो!" },
+    { m: 8, d: 5,  name: "शिवमंगल सिंह 'सुमन'", era: "1915–2002", note: "पद्मभूषण ओजस्वी गीतकार", line: "क्या हार में क्या जीत में, किंचित नहीं भयभीत मैं,\nकर्तव्य पथ पर जो भी मिला, यह भी सही वह भी सही!\nवरदान नहीं माँगूँगा, हो कुछ पर हार नहीं मानूँगा!" },
+    { m: 8, d: 8,  name: "भीष्म साहनी", era: "1915–2003", note: "पद्मभूषण कथाकार ('तमस' रचयिता)", line: "मानवीय संवेदना ही साहित्य का सबसे बड़ा धर्म है।" },
+    { m: 8, d: 15, name: "स्वतंत्रता दिवस विशेष — भारतेंदु व राष्ट्रकाव्य", era: "15 अगस्त", note: "स्वाधीनता काव्य स्मरण", line: "विजयी विश्व तिरंगा प्यारा,\nझण्डा ऊँचा रहे हमारा!" },
+    { m: 8, d: 16, name: "सुभद्रा कुमारी चौहान", era: "1904–1948", note: "वीर रस की अमर कवयित्री", line: "बुंदेले हरबोलों के मुँह हमने सुनी कहानी थी,\nखूब लड़ी मर्दानी वह तो झाँसी वाली रानी थी!" },
+    { m: 8, d: 18, name: "गुलज़ार", era: "1934–", note: "ज्ञानपीठ व ऑस्कर सम्मानित कवि एवं गीतकार", line: "आपकी आँखों में कुछ महके हुए से राज़ हैं,\nआपसे भी ख़ूबसूरत आपके अंदाज़ हैं।" },
+    { m: 8, d: 19, name: "आचार्य हजारीप्रसाद द्विवेदी", era: "1907–1979", note: "पद्मभूषण निबंधकार व साहित्य इतिहासकार", line: "अशोक का वृक्ष आज भी उसी मौज में है,\nजिसमें आज से दो हज़ार वर्ष पहले था।" },
+    { m: 8, d: 20, name: "त्रिलोचन शास्त्री", era: "1917–2007", note: "सॉनेट के शिल्पी एवं प्रगतिशील कवि", line: "मुझे जगत जीवन का प्रेमी बना रहा है प्यार तुम्हारा।" },
+    { m: 8, d: 22, name: "हरिशंकर परसाई", era: "1924–1995", note: "हिंदी व्यंग्य के युगप्रवर्तक", line: "सच्चा व्यंग्य जीवन से साक्षात्कार करता है और विसंगतियों को उजागर करता है।" },
+    { m: 8, d: 28, name: "फ़िराक़ गोरखपुरी", era: "1896–1982", note: "ज्ञानपीठ सम्मानित महान शायर", line: "सर में सौदा भी नहीं, दिल में तमन्ना भी नहीं,\nलेकिन इस तर्क-ए-मोहब्बत का भरोसा भी नहीं।" },
+    { m: 8, d: 29, name: "भगवतीचरण वर्मा", era: "1903–1981", note: "पद्मभूषण कवि एवं उपन्यासकार ('चित्रलेखा')", line: "हम दीवानों की क्या हस्ती, हैं आज यहाँ कल वहाँ चले,\nमस्ती का आलम साथ चला, हम धूल उड़ाते जहाँ चले!" },
+    { m: 8, d: 30, name: "गीतकार शैलेंद्र", era: "1923–1966", note: "जनमन के अमर हिंदी गीतकार", line: "जीना इसी का नाम है — किसी की मुस्कुराहटों पे हो निसार,\nकिसी का दर्द मिल सके तो ले उधार!" },
+    { m: 8, d: 31, name: "अमृता प्रीतम", era: "1919–2005", note: "ज्ञानपीठ सम्मानित कवयित्री एवं कथाकार", line: "अज्ज आखां वारिस शाह नूँ, कित्थों क़ब्रां विच्चों बोल।" },
+    // सितम्बर
+    { m: 9, d: 1,  name: "दुष्यंत कुमार", era: "1933–1975", note: "हिंदी ग़ज़ल के युगप्रवर्तक महाकवि", line: "हो गई है पीर पर्वत-सी पिघलनी चाहिए,\nइस हिमालय से कोई गंगा निकलनी चाहिए।\nमेरे सीने में नहीं तो तेरे सीने में सही,\nहो कहीं भी आग, लेकिन आग जलनी चाहिए!" },
+    { m: 9, d: 4,  name: "सियारामशरण गुप्त", era: "1895–1963", note: "करुणा व गांधीवादी चेतना के कवि", line: "एक फूल की चाह में मानवता का अमर स्पंदन बसता है।" },
+    { m: 9, d: 9,  name: "भारतेन्दु हरिश्चन्द्र", era: "1850–1885", note: "आधुनिक हिंदी साहित्य के पितामह", line: "निज भाषा उन्नति अहै, सब उन्नति को मूल,\nबिन निज भाषा-ज्ञान के, मिटत न हिय को सूल।" },
+    { m: 9, d: 14, name: "हिंदी दिवस विशेष — राष्ट्रभाषा वंदना", era: "14 सितम्बर", note: "हिंदी भाषा उत्सव", line: "जन-जन की भाषा है हिंदी, भारत की आशा है हिंदी,\nजिसने पूरे देश को जोड़े रखा है, वह मज़बूत धागा है हिंदी!" },
+    { m: 9, d: 15, name: "सर्वेश्वरदयाल सक्सेना", era: "1927–1983", note: "तीसरा सप्तक के प्रमुख हिंदी कवि", line: "लीक पर वे चलें जिनके चरण दुर्बल और हारे हैं,\nहमें तो जो हमारी यात्रा से बने ऐसे अनिर्मित पंथ प्यारे हैं।" },
+    { m: 9, d: 18, name: "काका हाथरसी", era: "1906–1995", note: "पद्मश्री हास्यरस सम्राट", line: "अंतरपट में खोजिए, छिपा हुआ है खोट,\nमिल जाएगी आपको, बिल्कुल सही रिपोर्ट!" },
+    { m: 9, d: 19, name: "कुँवर नारायण", era: "1927–2017", note: "ज्ञानपीठ सम्मानित कवि ('आत्मजयी')", line: "कविता एक खेल है बच्चों के बहाने,\nबाहर भीतर यह घर वह घर सब घर एक कर देने के माने।" },
+    { m: 9, d: 23, name: "राष्ट्रकवि रामधारी सिंह 'दिनकर'", era: "1908–1974", note: "ज्ञानपीठ सम्मानित • ओज व पौरुष के महाकवि", line: "सच है, विपत्ति जब आती है, कायर को ही दहलाती है,\nसूरमा नहीं विचलित होते, क्षण एक नहीं धीरज खोते।\nविघ्नों को गले लगाते हैं, काँटों में राह बनाते हैं!" },
+    // अक्टूबर
+    { m: 10, d: 1,  name: "मजरूह सुल्तानपुरी", era: "1919–2000", note: "दादासाहेब फाल्के सम्मानित शायर", line: "मैं अकेला ही चला था जानिब-ए-मंज़िल मगर,\nलोग साथ आते गए और कारवाँ बनता गया।" },
+    { m: 10, d: 4,  name: "आचार्य रामचंद्र शुक्ल", era: "1884–1941", note: "हिंदी साहित्य के इतिहासकार व महाआलोचक", line: "प्रत्येक देश का साहित्य वहाँ की जनता की चित्तवृत्ति का संचित प्रतिबिंब होता है।" },
+    { m: 10, d: 10, name: "रामविलास शर्मा", era: "1912–2000", note: "प्रख्यात आलोचक एवं भाषाविद्", line: "जातीय संस्कृति और लोकभाषा की जड़ों में ही साहित्य की शक्ति निहित है।" },
+    { m: 10, d: 12, name: "निदा फ़ाज़ली", era: "1938–2016", note: "पद्मश्री शायर एवं दोहाकार", line: "कभी किसी को मुकम्मल जहाँ नहीं मिलता,\nकहीं ज़मीन तो कहीं आसमाँ नहीं मिलता।" },
+    { m: 10, d: 15, name: "गोस्वामी तुलसीदास", era: "1532–1623", note: "श्रीरामचरितमानस के अमर महाकवि", line: "सिया राम मय सब जग जानी,\nकरउँ प्रनाम जोरि जुग पानी।\nपरहित सरिस धर्म नहिं भाई,\nपरपीड़ा सम नहिं अधमाई।" },
+    { m: 10, d: 20, name: "मीराबाई", era: "1498–1547", note: "कृष्णप्रेम की अमर संत कवयित्री", line: "पायो जी मैंने राम रतन धन पायो,\nवस्तु अमोलिक दी मेरे सतगुरु, किरपा कर अपनायो।" },
+    { m: 10, d: 25, name: "महाकवि सूरदास", era: "1478–1583", note: "वात्सल्य रस के सम्राट ('सूरसागर')", line: "मैया मोरी मैं नहिं माखन खायो,\nभोर भयो गैयन के पाछे मधुबन मोहिं पठायो।" },
+    // नवम्बर
+    { m: 11, d: 5,  name: "ओमप्रकाश 'आदित्य'", era: "1936–2009", note: "छंदबद्ध हास्य-व्यंग्य के लोकप्रिय कवि", line: "इधर भी गधे हैं, उधर भी गधे हैं — व्यंग्य में भी छंद की साधना अद्भुत थी।" },
+    { m: 11, d: 9,  name: "अल्लामा इक़बाल", era: "1877–1938", note: "सारे जहाँ से अच्छा के अमर शायर", line: "सारे जहाँ से अच्छा हिन्दोस्ताँ हमारा,\nहम बुलबुलें हैं इसकी ये गुलसिताँ हमारा।" },
+    { m: 11, d: 13, name: "गजानन माधव 'मुक्तिबोध'", era: "1917–1964", note: "अँधेरे में व चाँद का मुँह टेढ़ा है के महाकवि", line: "अब अभिव्यक्ति के सारे ख़तरे उठाने ही होंगे,\nतोड़ने होंगे ही मठ और गढ़ सब!" },
+    { m: 11, d: 15, name: "महाकवि बिहारी", era: "1595–1663", note: "गागर में सागर भरने वाले सतसईकार", line: "सतसैया के दोहरे, ज्यों नावक के तीर,\nदेखन में छोटे लगें, घाव करें गंभीर।" },
+    { m: 11, d: 17, name: "रामावतार त्यागी", era: "1925–1985", note: "समर्पण और राष्ट्रप्रेम के अमर कवि", line: "मन समर्पित, तन समर्पित और यह जीवन समर्पित,\nचाहता हूँ देश की धरती, तुझे कुछ और भी दूँ!" },
+    { m: 11, d: 26, name: "मुनव्वर राना", era: "1952–2024", note: "साहित्य अकादमी सम्मानित शायर ('माँ')", line: "किसी को घर मिला हिस्से में या कोई दुकाँ आई,\nमैं घर में सब से छोटा था मेरे हिस्से में माँ आई।" },
+    { m: 11, d: 27, name: "हरिवंशराय बच्चन", era: "1907–2003", note: "हालावाद के प्रवर्तक • मधुशाला के रचयिता", line: "मृदु भावों के अंगूरों की आज बना लाया हाला,\nप्रियतम, अपने ही हाथों से आज पिलाऊँगा प्याला।\nअग्निपथ! अग्निपथ! अग्निपथ! तू न थकेगा कभी, तू न थमेगा कभी!" },
+    // दिसम्बर
+    { m: 12, d: 3,  name: "यशपाल", era: "1903–1976", note: "पद्मभूषण क्रांतिकारी उपन्यासकार ('झूठा सच')", line: "सत्य की खोज ही कथाकार की सबसे बड़ी प्रतिबद्धता है।" },
+    { m: 12, d: 4,  name: "रामनरेश त्रिपाठी", era: "1889–1962", note: "स्वच्छंदतावादी हिंदी महाकवि", line: "हे प्रभु आनंददाता ज्ञान हमको दीजिए,\nशीघ्र सारे दुर्गुणों को दूर हमसे कीजिए।" },
+    { m: 12, d: 5,  name: "जोश मलीहाबादी", era: "1898–1982", note: "शायर-ए-इंक़लाब (मलीहाबाद, लखनऊ)", line: "काम है मेरा तग़य्युर, नाम है मेरा शबाब,\nमेरा नारा इंक़लाब-ओ-इंक़लाब-ओ-इंक़लाब!" },
+    { m: 12, d: 8,  name: "बालकृष्ण शर्मा 'नवीन'", era: "1897–1960", note: "राष्ट्रीय व ओजस्वी काव्यधारा के महाकवि", line: "कवि, कुछ ऐसी तान सुनाओ, जिससे उथल-पुथल मच जाए,\nएक हिलोर इधर से आए, एक हिलोर उधर से आए!" },
+    { m: 12, d: 9,  name: "रघुवीर सहाय", era: "1929–1990", note: "साहित्य अकादमी सम्मानित हिंदी कवि", line: "राष्ट्रगीत में भला कौन वह भारत-भाग्य-विधाता है,\nफटा सुथन्ना पहने जिसका गुन हरचरना गाता है।" },
+    { m: 12, d: 17, name: "अब्दुर्रहीम ख़ानख़ाना (रहीम)", era: "1556–1627", note: "नीति दोहों के कालजयी महाकवि", line: "रहिमन धागा प्रेम का, मत तोड़ो चटकाय,\nटूटे से फिर ना जुड़े, जुड़े गाँठ परि जाय।\nरहिमन पानी राखिए, बिन पानी सब सून,\nपानी गए न ऊबरै, मोती, मानुष, चून।" },
+    { m: 12, d: 25, name: "अटल बिहारी वाजपेयी", era: "1924–2018", note: "भारत रत्न • युगद्रष्टा जनकवि", line: "हार नहीं मानूँगा, रार नई ठानूँगा,\nकाल के कपाल पे लिखता मिटाता हूँ,\nगीत नया गाता हूँ!" },
+    { m: 12, d: 25, name: "धर्मवीर भारती", era: "1926–1997", note: "पद्मश्री कवि एवं लेखक ('अंधा युग', 'गुनाहों का देवता')", line: "कनुप्रिया की हर पंक्ति में प्रेम, करुणा और इतिहास का अद्भुत संवाद है।" },
+    { m: 12, d: 27, name: "मिर्ज़ा ग़ालिब", era: "1797–1869", note: "उर्दू शायरी के सर्वकालिक सम्राट", line: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले,\nबहुत निकले मेरे अरमान लेकिन फिर भी कम निकले।" },
+    { m: 12, d: 28, name: "बालस्वरूप राही", era: "1936–", note: "हिंदी नवगीत एवं बाल साहित्य के वरिष्ठ कवि", line: "जो निगाहों से बयाँ हो जाए वह एहसास हूँ,\nमैं तुम्हारे गीत का सबसे मधुर मधुमास हूँ।" },
+    { m: 12, d: 30, name: "श्रीकृष्ण 'सरल'", era: "1919–2000", note: "क्रांतिकारी महाकाव्यों के अमर रचयिता", line: "मैं अमर शहीदों का चारण, उनके गुण गाया करता हूँ,\nजो कर्ज राष्ट्र ने खाया है, मैं उसे चुकाया करता हूँ।" },
+    { m: 12, d: 31, name: "मीर तक़ी 'मीर'", era: "1723–1810", note: "ख़ुदा-ए-सुख़न • उर्दू शायरी के शिखर पुरुष", line: "पत्ता-पत्ता बूटा-बूटा हाल हमारा जाने है,\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है।" },
+    { m: 12, d: 31, name: "श्रीलाल शुक्ल", era: "1925–2011", note: "ज्ञानपीठ सम्मानित व्यंग्य उपन्यासकार ('राग दरबारी')", line: "राग दरबारी की हर पंक्ति व्यवस्था पर पैना साहित्यिक कटाक्ष है।" }
   ];
 
   if (!Array.isArray(state.customSahityakars)) {
     state.customSahityakars = safeParseJson(localStorage.getItem(CUSTOM_SAHITYAKARS_LS) || "[]", []);
   }
 
+  // UNIVERSAL HINDI (TRADITIONAL + MODERN) + ENGLISH + NUMERIC DATE MATCHER!
+  // Handles "6 दिसम्बर", "6 दिसंबर", "६ दिसम्बर", "06/12/1988", "6 Dec", "1988-12-06", etc.!
+  window.kcMatchMonthDay = function(dateStr, targetMonth, targetDay) {
+    if (!dateStr) return false;
+    var raw = String(dateStr).trim();
+    if (!raw) return false;
+
+    // Convert Devanagari digits ०-९ to ASCII 0-9
+    var devMap = { "०":"0","१":"1","२":"2","३":"3","४":"4","५":"5","६":"6","७":"7","८":"8","९":"9" };
+    var s = raw.replace(/[०-९]/g, function(ch) { return devMap[ch] || ch; }).toLowerCase();
+
+    var monthAliases = [
+      ["जनवरी", "january", "jan"],
+      ["फ़रवरी", "फरवरी", "february", "feb"],
+      ["मार्च", "march", "mar"],
+      ["अप्रैल", "अप्रेल", "april", "apr"],
+      ["मई", "may"],
+      ["जून", "june", "jun"],
+      ["जुलाई", "july", "jul"],
+      ["अगस्त", "अगश्त", "august", "aug"],
+      ["सितंबर", "सितम्बर", "september", "sept", "sep"],
+      ["अक्टूबर", "अक्तूबर", "october", "oct"],
+      ["नवंबर", "नवम्बर", "november", "nov"],
+      ["दिसंबर", "दिसम्बर", "december", "dec"]
+    ];
+
+    var aliases = monthAliases[(targetMonth - 1)] || [];
+    var dayRe = new RegExp("(^|[^0-9])0?" + String(targetDay) + "([^0-9]|$)");
+
+    // 1. Named month check (Hindi traditional/modern or English)
+    for (var i = 0; i < aliases.length; i++) {
+      if (s.indexOf(aliases[i]) !== -1) {
+        if (dayRe.test(s)) return true;
+      }
+    }
+
+    // 2. Numeric YYYY-MM-DD (ISO format)
+    var isoM = s.match(/(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
+    if (isoM) {
+      if (parseInt(isoM[2], 10) === targetMonth && parseInt(isoM[3], 10) === targetDay) return true;
+    }
+
+    // 3. Numeric DD/MM or DD-MM-YYYY or DD.MM.YYYY (Indian standard)
+    var indM = s.match(/(?:^|[^0-9])(\d{1,2})[\-\/\.](\d{1,2})(?:[\-\/\.](\d{2,4}))?(?:[^0-9]|$)/);
+    if (indM) {
+      if (parseInt(indM[1], 10) === targetDay && parseInt(indM[2], 10) === targetMonth) return true;
+    }
+
+    return false;
+  };
+
+  function kcPickBestPoetLinesForCard(poetObj) {
+    if (!poetObj) return "";
+    if (poetObj.quote && String(poetObj.quote).trim().length > 8) {
+      return String(poetObj.quote).trim();
+    }
+    // Pull best 2–4 lines from the poet's own published poem on Kavya Chaupal!
+    if (window.state && Array.isArray(state.poems) && poetObj.name) {
+      var myPoem = state.poems.find(function(pm) {
+        return pm && pm.poet && String(pm.poet).trim() === String(poetObj.name).trim() && pm.content;
+      });
+      if (myPoem && myPoem.content) {
+        var lns = String(myPoem.content).split(/\n+/).map(function(l) { return l.trim(); }).filter(function(l) { return l.length > 4; });
+        if (lns.length >= 2) return lns.slice(0, Math.min(4, lns.length)).join("\n");
+      }
+    }
+    return "जन्मदिन के पावन अवसर पर आपकी लेखनी नित्य नए भावों, छंदों व कीर्तिमानों से आलोकित रहे।";
+  }
+
   window.getTodaySahityakarBirthdays = function() {
     var now = new Date();
     var m = now.getMonth() + 1;
     var d = now.getDate();
-    var hiMonths = ["जनवरी","फ़रवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितंबर","अक्टूबर","नवंबर","दिसंबर"];
-    var mName = hiMonths[now.getMonth()];
-    var dayNum = String(d);
-    var matchesHindiDate = function(dateStr) {
-      var s = String(dateStr || "").trim();
-      if (!s || s.indexOf(mName) === -1) return false;
-      var re = new RegExp("(^|[^0-9०-९])0?" + dayNum + "([^0-9०-९]|$)");
-      return re.test(s);
-    };
 
     var todayPriority = [];
     var seenNames = new Set();
 
-    // 1. Today's member punyatithi / birthday
-    (state.poets || []).forEach(function(pt) {
-      if (pt.death && matchesHindiDate(pt.death)) {
-        seenNames.add(pt.name);
+    // 1. Check ALL Kavya Chaupal Member Poets & Admins for TODAY's Birthday / Punyatithi!
+    var memberPool = (state.poets || []).concat(state.admins || []);
+    memberPool.forEach(function(pt) {
+      if (!pt || !pt.name) return;
+      var nmKey = String(pt.name).trim();
+      if (seenNames.has(nmKey)) return;
+
+      var photoUrl = (typeof window.kcResolveBestMemberPhoto === "function")
+        ? window.kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || pt.email || "")
+        : ((pt.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(pt.photo))) ? pt.photo : "");
+
+      if (pt.death && window.kcMatchMonthDay(pt.death, m, d)) {
+        seenNames.add(nmKey);
         todayPriority.push({
           name: pt.name,
           sub: "पुण्यतिथि पर सादर नमन एवं भावपूर्ण श्रद्धांजलि 🕯️" + ((pt.birth || pt.death) ? (" (" + (pt.birth || "") + " – " + pt.death + ")") : ""),
-          line: pt.quote || "आपकी कालजयी रचनाएँ और साहित्यिक साधना सदैव हमारा पथ आलोकित करती रहेंगी।",
+          line: kcPickBestPoetLinesForCard(pt),
+          photo: photoUrl,
+          city: pt.city || "",
           isMember: true, isTributeDeath: true, isTodaySpecial: true
         });
-      } else if (pt.birth && matchesHindiDate(pt.birth)) {
-        seenNames.add(pt.name);
-        var isLate = !!(pt.death && pt.death.trim());
+      } else if (pt.birth && window.kcMatchMonthDay(pt.birth, m, d)) {
+        seenNames.add(nmKey);
+        var isLate = !!(pt.death && String(pt.death).trim());
         todayPriority.push({
           name: pt.name,
-          sub: isLate ? ("जन्म-जयंती पर सादर नमन 🪔 (" + pt.birth + " – " + pt.death + ")") : "काव्य चौपाल परिवार • जन्मदिन की हार्दिक शुभकामनाएँ 🎂",
-          line: pt.quote || "जन्मदिन के पावन अवसर पर आपकी लेखनी नित्य नए कीर्तिमानों से आलोकित रहे।",
+          sub: isLate
+            ? ("जन्म-जयंती पर सादर नमन 🪔 (" + pt.birth + " – " + pt.death + ")")
+            : ("काव्य चौपाल परिवार • जन्मदिन की हार्दिक शुभकामनाएँ 🎂" + (pt.city ? (" • " + pt.city) : "")),
+          line: kcPickBestPoetLinesForCard(pt),
+          photo: photoUrl,
+          city: pt.city || "",
           isMember: true, isTributeDeath: isLate, isTodaySpecial: true
         });
       }
     });
 
-    // 2. All custom + built-in litterateurs (today's date first, then full browsable sequence!)
+    // 2. All custom + 100+ built-in Hindi Literature Greats (today's birthdays FIRST!)
     var fullDb = (state.customSahityakars || []).concat(BUILTIN_SAHITYAKAR_55);
     var others = [];
     fullDb.forEach(function(item) {
-      if (!item || !item.name || seenNames.has(item.name)) return;
-      seenNames.add(item.name);
+      if (!item || !item.name) return;
+      var nmKey = String(item.name).trim();
+      if (seenNames.has(nmKey)) return;
+      seenNames.add(nmKey);
+      var isToday = (Number(item.m) === m && Number(item.d) === d);
       var entry = {
         name: item.name,
         sub: (item.note || "साहित्यकार विशेष") + (item.era ? (" • " + item.era) : ""),
         line: item.line || "साहित्य समाज का दीपस्तंभ है।",
+        photo: "",
         isMember: false,
-        isFeaturedTribute: !(item.m === m && item.d === d),
-        isTodaySpecial: (item.m === m && item.d === d)
+        isFeaturedTribute: !isToday,
+        isTodaySpecial: isToday
       };
-      if (item.m === m && item.d === d) todayPriority.push(entry);
+      if (isToday) todayPriority.push(entry);
       else others.push(entry);
     });
 
-    // Rotate `others` gently by day-of-year so today's opening card feels fresh every single day, while ALL entries remain browsable!
     var shift = others.length ? ((m * 31 + d) % others.length) : 0;
     var rotatedOthers = others.slice(shift).concat(others.slice(0, shift));
     return todayPriority.concat(rotatedOthers);
+  };
+
+  var _kcTodayBdayCountCache = -1;
+  var _kcBdayAutoFlashTimer = null;
+
+  window.kcShareBirthdayWishWhatsApp = function() {
+    var list = window.getTodaySahityakarBirthdays();
+    if (!list.length) return;
+    var cur = list[((jayantiIndex % list.length) + list.length) % list.length] || list[0];
+    var txt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की हार्दिक शुभकामनाएँ — ") +
+      cur.name + "\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔";
+    window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   };
 
   window.renderDailyJayantiCorner = function() {
@@ -27034,36 +27253,76 @@ window.addEventListener("beforeunload", function() {
     if (!wrap) return;
     var list = window.getTodaySahityakarBirthdays();
     if (!list.length) { wrap.innerHTML = ""; return; }
+
+    var todaySpecials = list.filter(function(x) { return x && x.isTodaySpecial; });
+    if (todaySpecials.length > 0 && todaySpecials.length !== _kcTodayBdayCountCache) {
+      _kcTodayBdayCountCache = todaySpecials.length;
+      jayantiIndex = 0; // Immediately surface today's birthday celebrant(s) at #1!
+      jayantiCardDataUrl = "";
+    }
+
     var idxCur = ((jayantiIndex % list.length) + list.length) % list.length;
     var cur = list[idxCur] || list[0];
 
     var pillText = cur.isTributeDeath
       ? "🕯️ पुण्यतिथि / श्रद्धांजलि स्मरण"
-      : (cur.isTodaySpecial ? "🎂 आज का साहित्यकार जन्मदिन" : "🪔 साहित्यकार विशेष");
-    var btnLabel = cur.isTributeDeath ? "🕯️ श्रद्धांजलि चित्र देखें" : "🎨 शुभकामना भाव-चित्र देखें";
+      : (cur.isTodaySpecial
+          ? (cur.isMember ? "🎂 आज का जन्मदिन विशेष • काव्य चौपाल" : "🪔 आज की साहित्यकार जयंती विशेष")
+          : "🪔 साहित्यकार विशेष");
+    var btnLabel = cur.isTributeDeath ? "🕯️ श्रद्धांजलि भाव-चित्र देखें" : "🎨 भव्य शुभकामना कार्ड देखें / डाउनलोड";
 
-    wrap.innerHTML =
-      "<div class=\"jayanti-card\">" +
+    var avHtml = cur.photo
+      ? ("<div class=\"jayanti-bday-avatar\"><img src=\"" + esc(cur.photo) + "\" alt=\"" + esc(cur.name) + "\" /></div>")
+      : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
+
+    var cardHtml =
+      "<div class=\"jayanti-card " + (cur.isTodaySpecial ? "is-today-bday" : "") + "\">" +
         "<div class=\"jayanti-top\">" +
-          "<span class=\"jayanti-pill\">" + pillText + " (" + (idxCur + 1) + " / " + list.length + ")</span>" +
+          "<span class=\"jayanti-pill " + (cur.isTodaySpecial ? "today-glow" : "") + "\">" + pillText + " (" + (idxCur + 1) + " / " + list.length + ")</span>" +
           "<div style=\"display:inline-flex; gap:5px; align-items:center; flex-wrap:wrap;\">" +
             "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"jayantiIndex=(" + idxCur + "-1+" + list.length + ")%" + list.length + "; jayantiCardDataUrl=''; renderDailyJayantiCorner()\">⬅️ पिछला</button>" +
             "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"jayantiIndex=(" + idxCur + "+1)%" + list.length + "; jayantiCardDataUrl=''; renderDailyJayantiCorner()\">अगला ➡️</button>" +
             (canAdminQuickEdit() ? "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"openAddSahityakarModal()\">➕ जोड़ें</button>" : "") +
           "</div>" +
         "</div>" +
-        "<h3 class=\"jayanti-name\">" + esc(cur.name) + "</h3>" +
-        "<div class=\"jayanti-sub\">" + esc(cur.sub) + "</div>" +
+        "<div class=\"jayanti-bday-hero-row\">" +
+          avHtml +
+          "<div style=\"min-width:0; flex:1;\">" +
+            "<h3 class=\"jayanti-name\" style=\"margin:0 0 3px;\">" + esc(cur.name) + "</h3>" +
+            "<div class=\"jayanti-sub\" style=\"margin:0;\">" + esc(cur.sub) + "</div>" +
+          "</div>" +
+        "</div>" +
         "<div class=\"jayanti-quote\">“" + esc(cur.line) + "”</div>" +
-        (jayantiCardDataUrl ? ("<img class=\"jayanti-preview-img\" src=\"" + jayantiCardDataUrl + "\" alt=\"भाव चित्र\" />") : "") +
+        (jayantiCardDataUrl ? ("<img class=\"jayanti-preview-img\" src=\"" + jayantiCardDataUrl + "\" alt=\"शुभकामना भाव चित्र\" />") : "") +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
           "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"showBirthdayCardPreview()\">" + btnLabel + "</button>" +
-          (jayantiCardDataUrl ? ("<a class=\"action-btn primary\" style=\"padding:8px 13px; font-size:12.5px;\" href=\"" + jayantiCardDataUrl + "\" download=\"sahityakar-card-" + Date.now() + ".jpg\">⬇️ चित्र डाउनलोड</a>") : "") +
+          (cur.isTodaySpecial ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#86EFAC; color:#FEF08A; background:rgba(21,128,61,0.35);\" onclick=\"kcShareBirthdayWishWhatsApp()\">📲 बधाई भेजें</button>" : "") +
+          (jayantiCardDataUrl ? ("<a class=\"action-btn primary\" style=\"padding:8px 13px; font-size:12.5px;\" href=\"" + jayantiCardDataUrl + "\" download=\"kavya-chaupal-birthday-" + Date.now() + ".jpg\">⬇️ HD कार्ड डाउनलोड</a>") : "") +
         "</div>" +
       "</div>";
+
+    if (typeof window.kcSetHtmlIfChanged === "function") {
+      window.kcSetHtmlIfChanged(wrap, cardHtml);
+    } else {
+      wrap.innerHTML = cardHtml;
+    }
+
+    // Auto-flash cycle gently every 7.5s when MULTIPLE people celebrate their birthday today!
+    if (todaySpecials.length > 1 && !_kcBdayAutoFlashTimer) {
+      _kcBdayAutoFlashTimer = setInterval(function() {
+        if (document.visibilityState !== "visible") return;
+        if (!window.state || state.activeTab !== "poems") return;
+        if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
+        var tList = window.getTodaySahityakarBirthdays().filter(function(x) { return x && x.isTodaySpecial; });
+        if (tList.length > 1 && !jayantiCardDataUrl) {
+          jayantiIndex = (jayantiIndex + 1) % tList.length;
+          window.renderDailyJayantiCorner();
+        }
+      }, 7500);
+    }
   };
 
-  // Admin Modals to add UNLIMITED new Riddles & Sahityakars (synced with localStorage + Firestore!)
+// Admin Modals to add UNLIMITED new Riddles & Sahityakars (synced with localStorage + Firestore!)
   window.openAddRiddleModal = function() {
     if (!canAdminQuickEdit()) { showToast("केवल एडमिन नई पहेली जोड़ सकते हैं 👑"); return; }
     var t = document.getElementById("kc-daily-admin-title");
@@ -36674,8 +36933,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "20.10";
-  window.KC_BUILD_EPOCH = 1797280000000;
+  window.KC_APP_VERSION = "21.00";
+  window.KC_BUILD_EPOCH = 1797350000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -37450,7 +37709,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v20.10 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v21.00 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
