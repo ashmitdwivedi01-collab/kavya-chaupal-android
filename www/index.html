@@ -520,7 +520,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.23 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.24 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6633,7 +6633,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.23</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.24</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6647,16 +6647,23 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.23</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.24</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
         <div id="kc-about-upd-status" style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
           नए वर्ज़न की जाँच करने के लिए नीचे बटन दबाएँ। नया अपडेट उपलब्ध होने पर यहीं से एक क्लिक में अपडेट होकर नए फ़ीचर्स लागू हो जाएँगे।
         </div>
+        <div id="kc-about-apk-prog-wrap" style="display:none; margin-bottom:10px; padding:9px 11px; border-radius:12px; background:var(--bg); border:1px solid var(--gold);">
+          <div id="kc-about-apk-prog-txt" style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:5px;">⏳ अपडेट डाउनलोड हो रहा है…</div>
+          <div style="height:8px; border-radius:999px; background:rgba(198,146,44,0.22); overflow:hidden;">
+            <div id="kc-about-apk-prog-bar" style="height:100%; width:4%; background:linear-gradient(90deg,#C6922C,#16A34A); transition:width 0.2s ease;"></div>
+          </div>
+        </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" id="kc-about-check-btn" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;" onclick="kcCheckAppUpdateFromAbout()">🔍 अपडेट जाँचें</button>
           <button type="button" id="kc-about-apply-btn" class="action-btn primary" style="display:none; padding:8px 14px; font-size:12.5px;" onclick="kcApplyPendingOtaUpdate()">⬇️ अभी अपडेट करें</button>
+          <button type="button" id="kc-about-broadcast-upd-btn" class="action-btn" style="display:none; padding:8px 13px; font-size:12px; border-color:var(--gold);" onclick="kcBroadcastUpdatePushToAll()">📢 सभी को अपडेट सूचना भेजें</button>
         </div>
       </div>
 
@@ -6867,7 +6874,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798150000000;
+      var CUR_EPOCH = 1798160000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8609,7 +8616,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.23 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.24 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -9713,7 +9720,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.23 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.24 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9733,7 +9740,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.23 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.24 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9805,7 +9812,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.23 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.24 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -19669,7 +19676,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.23";
+  window.KC_STUDIO_ULTRA_VERSION = "25.24";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -20259,7 +20266,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v25.23 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.24 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -20274,13 +20281,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.23 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.24 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.23 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.24 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -22485,7 +22492,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.23 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.24 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -40757,8 +40764,10 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.23";
-  window.KC_BUILD_EPOCH = 1798150000000;
+  window.KC_APP_VERSION = "25.24";
+  window.KC_BUILD_EPOCH = 1798160000000;
+  window.KC_REQUIRED_NATIVE_REV = 2524;
+  window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -41534,7 +41543,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.23 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.24 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -42027,10 +42036,34 @@ window.addEventListener("beforeunload", function() {
   };
   window.openVideoModal = window.openVideoPlayer;
 
-  // ==================== 5. ABOUT TAB VERSION + MANUAL & AUTO FORWARD-ONLY UPDATE ====================
-  function updateAboutCardUI(statusMsg, badgeText, badgeBg, showApplyBtn, nextVer) {
+  // ==================== 5. DUAL IN-APP AUTO-UPDATER (LIVE OTA + NATIVE APK SELF-INSTALLER v25.24) ====================
+  function kcGetInstalledNativeInfo() {
+    var info = { apkEpoch: window.KC_BUILD_EPOCH || 0, nativeRev: 0, liveEpoch: 0, liveVer: "", canInstallApk: false, supportsInAppApk: false };
+    try {
+      if (window.KCAppUpdater && typeof window.KCAppUpdater.getInstalledInfo === "function") {
+        var parsed = JSON.parse(window.KCAppUpdater.getInstalledInfo() || "{}");
+        info = Object.assign(info, parsed);
+      }
+    } catch (e) {}
+    return info;
+  }
+
+  function kcIsMasterAdminNow() {
+    try {
+      if (typeof window.isMainOrMasterAdmin === "function") {
+        var me = kcResolveCurrentLoginEmail("");
+        if (me && window.isMainOrMasterAdmin(me)) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function updateAboutCardUI(statusMsg, badgeText, badgeBg, showApplyBtn, nextVer, isNativeApk) {
     var verEl = document.getElementById("kc-about-ver-num");
-    if (verEl) verEl.textContent = "v" + window.KC_APP_VERSION;
+    var instInfo = kcGetInstalledNativeInfo();
+    if (verEl) {
+      verEl.textContent = "v" + window.KC_APP_VERSION + (instInfo.supportsInAppApk ? " (इन-ऐप ऑटो-अपडेटर सक्रिय ✓)" : "");
+    }
     var hdrBadge = document.getElementById("about-app-ver-badge");
     if (hdrBadge) hdrBadge.textContent = "साहित्यिक परिवार एवं मंच • संस्करण v" + window.KC_APP_VERSION;
     var stEl = document.getElementById("kc-about-upd-status");
@@ -42043,9 +42076,77 @@ window.addEventListener("beforeunload", function() {
     var appBtn = document.getElementById("kc-about-apply-btn");
     if (appBtn) {
       appBtn.style.display = showApplyBtn ? "inline-flex" : "none";
-      if (nextVer) appBtn.textContent = "⬇️ अभी अपडेट करें (v" + nextVer + ")";
+      if (nextVer) {
+        appBtn.textContent = isNativeApk
+          ? ("🚀 पूरा ऐप अपडेट करें (v" + nextVer + ")")
+          : ("⬇️ अभी अपडेट करें (v" + nextVer + ")");
+      }
+    }
+    var bcBtn = document.getElementById("kc-about-broadcast-upd-btn");
+    if (bcBtn) {
+      bcBtn.style.display = kcIsMasterAdminNow() ? "inline-flex" : "none";
     }
   }
+
+  function kcRenderApkProgressModal(pct, msg, isError, isNeedPerm) {
+    var ov = document.getElementById("kc-apk-upd-modal");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "kc-apk-upd-modal";
+      ov.style.cssText = "position:fixed;inset:0;z-index:9999999;background:rgba(15,5,9,0.88);display:flex;align-items:center;justify-content:center;padding:18px;font-family:'Noto Sans Devanagari',sans-serif;";
+      document.body.appendChild(ov);
+    }
+    var safePct = Math.max(0, Math.min(100, Number(pct || 0)));
+    var btnHtml = "";
+    if (isNeedPerm) {
+      btnHtml =
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;">' +
+          '<button type="button" onclick="if(window.KCAppUpdater&&window.KCAppUpdater.openInstallPermissionSettings)window.KCAppUpdater.openInstallPermissionSettings();" style="padding:9px 16px;border-radius:999px;border:none;background:linear-gradient(135deg,#F6DA86,#C6922C);color:#26070B;font-weight:800;font-size:13px;cursor:pointer;">🔓 अनुमति चालू करें</button>' +
+          '<button type="button" onclick="var m=document.getElementById(\'kc-apk-upd-modal\');if(m)m.remove();" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-weight:700;font-size:12.5px;cursor:pointer;">बंद करें</button>' +
+        '</div>';
+    } else if (isError) {
+      btnHtml =
+        '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:14px;">' +
+          '<button type="button" onclick="var m=document.getElementById(\'kc-apk-upd-modal\');if(m)m.remove();if(window.kcApplyPendingOtaUpdate)window.kcApplyPendingOtaUpdate();" style="padding:9px 16px;border-radius:999px;border:none;background:linear-gradient(135deg,#F6DA86,#C6922C);color:#26070B;font-weight:800;font-size:13px;cursor:pointer;">🔄 पुनः प्रयास करें</button>' +
+          '<button type="button" onclick="var m=document.getElementById(\'kc-apk-upd-modal\');if(m)m.remove();" style="padding:9px 14px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-weight:700;font-size:12.5px;cursor:pointer;">बंद करें</button>' +
+        '</div>';
+    }
+    ov.innerHTML =
+      '<div style="width:100%;max-width:390px;background:linear-gradient(155deg,#5B1118,#24070C);color:#FFF9EC;border:2px solid #F7DC8B;border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">' +
+        '<div style="font-size:44px;margin-bottom:6px;">' + (isError ? '⚠️' : (isNeedPerm ? '🔓' : '🚀')) + '</div>' +
+        '<div style="font-size:19px;font-weight:900;color:#FDE68A;margin-bottom:6px;">काव्य चौपाल इन-ऐप अपडेट</div>' +
+        '<div style="font-size:13px;color:#FFF5E1;line-height:1.55;margin-bottom:14px;">' + String(msg || "अपडेट तैयार हो रहा है…") + '</div>' +
+        '<div style="height:10px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;margin-bottom:6px;">' +
+          '<div style="height:100%;width:' + safePct + '%;background:linear-gradient(90deg,#FDE047,#4ADE80);transition:width 0.2s ease;"></div>' +
+        '</div>' +
+        '<div style="font-size:12px;font-weight:800;color:#FDE047;">' + safePct + '%</div>' +
+        btnHtml +
+      '</div>';
+  }
+
+  window.__kcOnNativeApkProgress = function(status, pct, msg) {
+    var pw = document.getElementById("kc-about-apk-prog-wrap");
+    var pt = document.getElementById("kc-about-apk-prog-txt");
+    var pb = document.getElementById("kc-about-apk-prog-bar");
+    if (pw) pw.style.display = "block";
+    if (pt && msg) pt.textContent = msg;
+    if (pb) pb.style.width = Math.max(4, Math.min(100, Number(pct || 0))) + "%";
+
+    if (status === "downloading" || status === "verifying") {
+      kcRenderApkProgressModal(pct, msg || "ऐप अपडेट डाउनलोड हो रहा है…", false, false);
+    } else if (status === "need_perm") {
+      kcRenderApkProgressModal(100, msg || "एक बार 'Allow from this source' अनुमति चालू करें, वापस आते ही इंस्टॉल शुरू हो जाएगा।", false, true);
+    } else if (status === "installing") {
+      kcRenderApkProgressModal(100, msg || "पैकेज तैयार है ✓ — अब Android स्क्रीन पर 'Update / इंस्टॉल करें' दबाएँ।", false, false);
+      setTimeout(function() {
+        var m = document.getElementById("kc-apk-upd-modal");
+        if (m) m.remove();
+      }, 4500);
+    } else if (status === "error") {
+      kcRenderApkProgressModal(0, "अपडेट विफल: " + (msg || "इंटरनेट जाँचकर पुनः प्रयास करें"), true, false);
+      updateAboutCardUI("⚠️ अपडेट त्रुटि: " + (msg || "पुनः प्रयास करें"), "त्रुटि", "rgba(220,38,38,0.18)", true);
+    }
+  };
 
   window.__kcOnNativeUpdateStatus = function(status, msg) {
     if (status === "progress") {
@@ -42059,11 +42160,28 @@ window.addEventListener("beforeunload", function() {
   };
 
   function applyOtaNow() {
-    if (!_pendingRemoteUpdate || (!_pendingRemoteUpdate.html && !_pendingRemoteUpdate.downloadUrl)) {
+    if (!_pendingRemoteUpdate || (!_pendingRemoteUpdate.html && !_pendingRemoteUpdate.downloadUrl && !_pendingRemoteUpdate.apkUrl)) {
       if (typeof showToast === "function") showToast("ℹ️ अभी कोई नया अपडेट लोड नहीं हुआ है");
       return;
     }
     var upd = _pendingRemoteUpdate;
+    var barOld = document.getElementById("kc-update-available-bar");
+    if (barOld) barOld.remove();
+
+    // MODE A: FULL NATIVE ANDROID APK SELF-UPDATE INSIDE THE APP (ZERO EXTERNAL LINKS!)
+    if (upd.mode === "native_apk") {
+      if (window.KCAppUpdater && typeof window.KCAppUpdater.downloadAndInstallApk === "function" && upd.apkUrl) {
+        updateAboutCardUI("🚀 पूरा ऐप अपडेट v" + upd.version + " ऐप के अंदर डाउनलोड हो रहा है…", "डाउनलोड जारी", "rgba(245,158,11,0.22)", false);
+        kcRenderApkProgressModal(3, "काव्य चौपाल v" + upd.version + " डाउनलोड शुरू हो रहा है…", false, false);
+        var apkRes = String(window.KCAppUpdater.downloadAndInstallApk(upd.apkUrl, String(upd.version)) || "");
+        if (apkRes.indexOf("STARTED") === 0 || apkRes === "BUSY") return;
+        kcRenderApkProgressModal(0, "अपडेट प्रारंभ त्रुटि: " + apkRes, true, false);
+        return;
+      }
+      if (typeof showToast === "function") showToast("⚡ लाइव वेब अपडेट लगाया जा रहा है (पूर्ण नेटिव अपडेट के लिए v25.24+ APK आवश्यक है)");
+    }
+
+    // MODE B: INSTANT 3-SECOND LIVE OTA WEB UPDATE (NO APK PROMPT NEEDED!)
     updateAboutCardUI("⏳ नया संस्करण v" + upd.version + " पुरानी फ़ाइल बदलकर स्थायी रूप से इंस्टॉल हो रहा है…", "इंस्टॉल जारी...", "rgba(245,158,11,0.22)", false);
     if (typeof showToast === "function") showToast("⏳ नया संस्करण v" + upd.version + " इंस्टॉल हो रहा है…");
 
@@ -42075,7 +42193,6 @@ window.addEventListener("beforeunload", function() {
       document.body.appendChild(curt);
     } catch (e) {}
 
-    // PATH 1 (PREFERRED ON NATIVE APK): Real Disk File-Replacement (`setServerBasePath` — ZERO document.write()!)
     if (window.KCAppUpdater && typeof window.KCAppUpdater.installUpdateFromUrl === "function" && upd.downloadUrl) {
       try {
         try { localStorage.removeItem("kc_applied_bundle_epoch"); } catch (e) {}
@@ -42084,7 +42201,6 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2 (Web/Older APK Fallback): IndexedDB + Teardown Swap
     saveOtaBundleToIdb(upd.html, upd.epoch, upd.version)
       .catch(function() {})
       .then(function() {
@@ -42099,6 +42215,32 @@ window.addEventListener("beforeunload", function() {
       });
   }
   window.kcApplyPendingOtaUpdate = applyOtaNow;
+
+  window.kcBroadcastUpdatePushToAll = function() {
+    if (!kcIsMasterAdminNow()) {
+      if (typeof showToast === "function") showToast("⚠️ यह सुविधा केवल मुख्य एडमिन के लिए है");
+      return;
+    }
+    if (typeof window.kcSendFreePush !== "function") {
+      if (typeof showToast === "function") showToast("⚠️ पुश सर्वर तैयार नहीं है");
+      return;
+    }
+    var verTxt = (_pendingRemoteUpdate && _pendingRemoteUpdate.version) ? _pendingRemoteUpdate.version : window.KC_APP_VERSION;
+    if (typeof showToast === "function") showToast("📢 सभी सदस्यों को v" + verTxt + " अपडेट सूचना भेजी जा रही है…");
+    window.kcSendFreePush({
+      type: "app_update",
+      title: "✨ काव्य चौपाल नया अपडेट v" + verTxt + " उपलब्ध!",
+      body: "ऐप खोलकर एक क्लिक में नया अपडेट सीधे ऐप के अंदर से इंस्टॉल करें (बिना किसी बाहरी लिंक के)।",
+      targetId: "app_update_" + verTxt,
+      broadcastAll: true
+    }).then(function(res) {
+      if (res && res.ok) {
+        if (typeof showToast === "function") showToast("🎉 सभी सदस्यों के फ़ोन पर अपडेट सूचना भेज दी गई ✓");
+      } else {
+        if (typeof showToast === "function") showToast("⚠️ अपडेट सूचना भेजने में समस्या आई");
+      }
+    });
+  };
 
   function resolveFreshIndexUrl() {
     var apiUrl = "https://api.github.com/repos/ashmitdwivedi01-collab/kavya-chaupal-android/commits/main?path=www/index.html&per_page=1";
@@ -42118,8 +42260,9 @@ window.addEventListener("beforeunload", function() {
 
   function checkForAppUpdate(fromManualClick) {
     if (fromManualClick) {
-      updateAboutCardUI("🔍 सर्वर पर नवीनतम संस्करण की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
+      updateAboutCardUI("🔍 सर्वर पर नवीनतम वेब व ऐप अपडेट की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
     }
+    var instInfo = kcGetInstalledNativeInfo();
     var resolvedUrl = "";
     resolveFreshIndexUrl()
       .then(function(u) {
@@ -42134,10 +42277,18 @@ window.addEventListener("beforeunload", function() {
         }
         var mEp = remoteHtml.match(/KC_BUILD_EPOCH\s*=\s*(\d+)/);
         var mVer = remoteHtml.match(/KC_APP_VERSION\s*=\s*["']([^"']+)["']/);
+        var mNRev = remoteHtml.match(/KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)/);
+        var mApk = remoteHtml.match(/KC_APK_RELEASE_URL\s*=\s*["']([^"']+)["']/);
+
         var remoteEpoch = mEp ? parseInt(mEp[1], 10) : 0;
         var remoteVer = (mVer && mVer[1]) ? mVer[1] : "नया";
+        var remoteNativeRev = mNRev ? parseInt(mNRev[1], 10) : 0;
+        var remoteApkUrl = (mApk && mApk[1]) ? mApk[1] : window.KC_APK_RELEASE_URL;
 
-        if (!remoteEpoch || remoteEpoch <= window.KC_BUILD_EPOCH) {
+        var needsNativeApk = !!(instInfo.supportsInAppApk && remoteNativeRev > 0 && Number(instInfo.nativeRev || 0) < remoteNativeRev);
+        var needsOtaWeb = !!(remoteEpoch && remoteEpoch > window.KC_BUILD_EPOCH);
+
+        if (!needsNativeApk && !needsOtaWeb) {
           _pendingRemoteUpdate = null;
           if (fromManualClick) {
             updateAboutCardUI("✅ आपका ऐप नवीनतम संस्करण (v" + window.KC_APP_VERSION + ") पर है। कोई नया अपडेट लंबित नहीं है।", "नवीनतम ✓", "rgba(34,197,94,0.16)", false);
@@ -42146,17 +42297,32 @@ window.addEventListener("beforeunload", function() {
           return;
         }
 
-        _pendingRemoteUpdate = { html: remoteHtml, epoch: remoteEpoch, version: remoteVer, downloadUrl: resolvedUrl };
+        var updMode = needsNativeApk ? "native_apk" : "ota";
+        _pendingRemoteUpdate = {
+          mode: updMode,
+          html: remoteHtml,
+          epoch: remoteEpoch,
+          version: remoteVer,
+          nativeRev: remoteNativeRev,
+          downloadUrl: resolvedUrl,
+          apkUrl: remoteApkUrl
+        };
+
+        var msgTxt = needsNativeApk
+          ? ("🚀 नया पूर्ण ऐप अपडेट v" + remoteVer + " उपलब्ध है! किसी बाहरी लिंक के बिना सीधे यहीं से 1 क्लिक में डाउनलोड व इंस्टॉल करें।")
+          : ("✨ नया लाइव अपडेट v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही 3 सेकंड में ऐप अपडेट हो जाएगा।");
+
         updateAboutCardUI(
-          "✨ नया संस्करण v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही पुरानी फ़ाइल नई फ़ाइल से स्थायी रूप से बदल जाएगी।",
-          "नया अपडेट v" + remoteVer,
+          msgTxt,
+          (needsNativeApk ? "पूरा अपडेट v" : "नया अपडेट v") + remoteVer,
           "rgba(245,158,11,0.22)",
           true,
-          remoteVer
+          remoteVer,
+          needsNativeApk
         );
 
         if (fromManualClick && typeof showToast === "function") {
-          showToast("✨ नया अपडेट v" + remoteVer + " मिल गया! 'अभी अपडेट करें' दबाएँ");
+          showToast((needsNativeApk ? "🚀 पूरा अपडेट v" : "✨ नया अपडेट v") + remoteVer + " मिल गया! 'अभी अपडेट करें' दबाएँ");
         }
 
         if (!document.getElementById("kc-update-available-bar")) {
@@ -42168,7 +42334,7 @@ window.addEventListener("beforeunload", function() {
             "padding:9px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
             "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
           bar.innerHTML =
-            '<span>✨ नया अपडेट v' + remoteVer + ' उपलब्ध है</span>' +
+            '<span>' + (needsNativeApk ? '🚀 बड़ा ऐप अपडेट v' : '✨ नया अपडेट v') + remoteVer + ' उपलब्ध है</span>' +
             '<div style="display:flex;gap:6px;align-items:center;">' +
               '<button type="button" id="kc-do-update-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⬇️ अभी अपडेट करें</button>' +
               '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
@@ -42358,7 +42524,7 @@ window.addEventListener("beforeunload", function() {
         if (existingTokens.length) p.tokens = existingTokens.slice(0, 38);
         return fetch(whUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-23" },
+          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-24" },
           body: JSON.stringify(p)
         }).then(function(r) {
           return r.json().catch(function() { return null; });
@@ -42544,7 +42710,10 @@ window.addEventListener("beforeunload", function() {
 
     if (act === "open_notif") {
       var nt = String(data.notifType || "");
-      if (nt === "social_chat" && typeof window.openChaupalSocial === "function") {
+      if (nt === "app_update") {
+        if (typeof window.switchTab === "function") window.switchTab("about");
+        setTimeout(function() { checkForAppUpdate(true); }, 350);
+      } else if (nt === "social_chat" && typeof window.openChaupalSocial === "function") {
         window.openChaupalSocial();
       } else if (nt === "swar_sabha" && typeof window.openSwarSabhaLobby === "function") {
         window.openSwarSabhaLobby();
@@ -42591,8 +42760,8 @@ window.addEventListener("beforeunload", function() {
 
     if (!st.nativeBridge && isCapNative()) {
       return "<div class=\"kc-alert-status-card\" style=\"border-color:#D97706;\">" +
-        "<div style=\"font-weight:800; font-size:14px; color:var(--primary); margin-bottom:5px;\">📞 व्हाट्सऐप जैसी बंद-ऐप कॉल घंटी (v25.23 APK आवश्यक)</div>" +
-        "<div style=\"font-size:12.5px; color:var(--text-muted); line-height:1.55;\">बंद ऐप में फ़ोन की असली रिंगटोन व लॉक-स्क्रीन कॉल स्क्रीन चलाने के लिए कृपया नया <strong>v25.23 APK</strong> इंस्टॉल करें।</div>" +
+        "<div style=\"font-weight:800; font-size:14px; color:var(--primary); margin-bottom:5px;\">📞 व्हाट्सऐप जैसी बंद-ऐप कॉल घंटी (v25.24 APK आवश्यक)</div>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); line-height:1.55;\">बंद ऐप में फ़ोन की असली रिंगटोन व लॉक-स्क्रीन कॉल स्क्रीन चलाने के लिए कृपया नया <strong>v25.24 APK</strong> इंस्टॉल करें।</div>" +
       "</div>";
     }
 
