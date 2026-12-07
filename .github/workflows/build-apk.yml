@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_07_V25_18
+# KC_BUILD_2026_12_07_V25_19
 name: Build Kavya Chaupal APK
 
 on:
@@ -195,7 +195,7 @@ jobs:
                 "    private boolean kcLivePathApplied = false;",
                 "    private String kcPendingNativeActionJson = \"\";",
                 "    private static final int KC_WARM_BG = 0xFF2B070D;",
-                "    private static final long KC_APK_BUILD_EPOCH = 1798100000000L;",
+                "    private static final long KC_APK_BUILD_EPOCH = 1798110000000L;",
                 "",
                 "    private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {",
                 "        if (intent == null) return;",
@@ -969,5 +969,5 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.18-APK
+          name: KavyaChaupal-v25.19-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
