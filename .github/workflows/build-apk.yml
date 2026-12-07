@@ -1,10 +1,13 @@
-# KC_BUILD_2026_12_07_V25_23
+# KC_BUILD_2026_12_07_V25_24
 name: Build Kavya Chaupal APK
 
 on:
   push:
     branches: [ main, master ]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
@@ -97,6 +100,18 @@ jobs:
                     1
                 )
                 print("Added firebase-messaging dependency to android/app/build.gradle")
+            # Dynamically sync Android versionCode & versionName from www/index.html
+            try:
+                _h_src = open("www/index.html", "r", encoding="utf-8").read()
+                _mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', _h_src)
+                _app_v = _mv.group(1) if _mv else "25.24"
+                _v_nums = re.findall(r'\d+', _app_v)
+                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2524
+                gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {_v_code}', gtxt, count=1)
+                gtxt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{_app_v}"', gtxt, count=1)
+                print(f"Synced Android versionCode={_v_code}, versionName={_app_v}")
+            except Exception as _vex:
+                print("Version sync notice:", _vex)
             with open(app_gradle, "w", encoding="utf-8") as gf:
                 gf.write(gtxt)
 
@@ -119,7 +134,8 @@ jobs:
             "android.permission.SCHEDULE_EXACT_ALARM",
             "android.permission.FOREGROUND_SERVICE",
             "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
+            "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            "android.permission.REQUEST_INSTALL_PACKAGES"
           ]
           add_lines = []
           for p in perms:
@@ -160,6 +176,34 @@ jobs:
           with open(manifest_path, "w", encoding="utf-8") as f:
             f.write(xml)
 
+          # D1b) Ensure FileProvider paths allow in-app APK self-updates cleanly on Android 7-15
+          fp_dir = "android/app/src/main/res/xml"
+          os.makedirs(fp_dir, exist_ok=True)
+          fp_path = os.path.join(fp_dir, "file_paths.xml")
+          if os.path.exists(fp_path):
+            fp_txt = open(fp_path, "r", encoding="utf-8").read()
+            if "kc_apk_updates" not in fp_txt and "</paths>" in fp_txt:
+                fp_txt = fp_txt.replace(
+                    "</paths>",
+                    '    <cache-path name="kc_apk_updates" path="kc_apk_updates/" />\n'
+                    '    <files-path name="kc_apk_files" path="kc_apk_updates/" />\n</paths>',
+                    1
+                )
+                with open(fp_path, "w", encoding="utf-8") as fpf:
+                    fpf.write(fp_txt)
+          else:
+            with open(fp_path, "w", encoding="utf-8") as fpf:
+                fpf.write(
+                    '<?xml version="1.0" encoding="utf-8"?>\n'
+                    '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                    '    <external-path name="my_images" path="." />\n'
+                    '    <cache-path name="my_cache_images" path="." />\n'
+                    '    <cache-path name="kc_apk_updates" path="kc_apk_updates/" />\n'
+                    '    <files-path name="kc_apk_files" path="kc_apk_updates/" />\n'
+                    '</paths>\n'
+                )
+          print("Verified FileProvider file_paths.xml for direct In-App APK updates!")
+
           # D2) Inject Horizontal-Only Orientation Bridge + Zero-White-Screen Warm Background into MainActivity.java
           main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
           if os.path.exists(main_act):
@@ -186,6 +230,7 @@ jobs:
                 "import android.webkit.JavascriptInterface;",
                 "import androidx.core.app.ActivityCompat;",
                 "import androidx.core.content.ContextCompat;",
+                "import androidx.core.content.FileProvider;",
                 "import com.getcapacitor.BridgeActivity;",
                 "import com.google.firebase.messaging.FirebaseMessaging;",
                 "import org.json.JSONObject;",
@@ -204,7 +249,51 @@ jobs:
                 "    private boolean kcLivePathApplied = false;",
                 "    private String kcPendingNativeActionJson = \"\";",
                 "    private static final int KC_WARM_BG = 0xFF2B070D;",
-                "    private static final long KC_APK_BUILD_EPOCH = 1798150000000L;",
+                "    private static final long KC_APK_BUILD_EPOCH = 1798160000000L;",
+                "    private static final int KC_NATIVE_REV = 2524;",
+                "    private volatile boolean kcApkDownloading = false;",
+                "    private File kcPendingInstallApkFile = null;",
+                "",
+                "    private void kcEmitApkProgress(final String status, final int pct, final String msg) {",
+                "        try {",
+                "            if (getBridge() == null || getBridge().getWebView() == null) return;",
+                "            final String safeSt = (status != null ? status : \"\").replace(\"'\", \"\");",
+                "            final String safeMsg = (msg != null ? msg : \"\").replace(\"\\\\\", \"\\\\\\\\\").replace(\"'\", \"\\\\'\").replace(\"\\r\", \" \").replace(\"\\n\", \" \");",
+                "            final String js = \"if(window.__kcOnNativeApkProgress){window.__kcOnNativeApkProgress('\" + safeSt + \"',\" + pct + \",'\" + safeMsg + \"');}\";",
+                "            runOnUiThread(() -> {",
+                "                try { getBridge().getWebView().evaluateJavascript(js, null); } catch (Throwable ignored) {}",
+                "            });",
+                "        } catch (Throwable ignored) {}",
+                "    }",
+                "",
+                "    private void kcLaunchApkInstaller(final File apkFile) {",
+                "        if (apkFile == null || !apkFile.exists()) return;",
+                "        runOnUiThread(() -> {",
+                "            try {",
+                "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !getPackageManager().canRequestPackageInstalls()) {",
+                "                    kcPendingInstallApkFile = apkFile;",
+                "                    kcEmitApkProgress(\"need_perm\", 100, \"एक बार 'Allow from this source' अनुमति चालू करें, वापस आते ही इंस्टॉल शुरू होगा।\");",
+                "                    Intent permIntent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(\"package:\" + getPackageName()));",
+                "                    startActivity(permIntent);",
+                "                    return;",
+                "                }",
+                "                kcPendingInstallApkFile = null;",
+                "                kcEmitApkProgress(\"installing\", 100, \"अपडेट तैयार है — कृपया 'Update / इंस्टॉल करें' दबाएँ\");",
+                "                Uri apkUri;",
+                "                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {",
+                "                    apkUri = FileProvider.getUriForFile(MainActivity.this, getPackageName() + \".fileprovider\", apkFile);",
+                "                } else {",
+                "                    apkUri = Uri.fromFile(apkFile);",
+                "                }",
+                "                Intent installIntent = new Intent(Intent.ACTION_VIEW);",
+                "                installIntent.setDataAndType(apkUri, \"application/vnd.android.package-archive\");",
+                "                installIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);",
+                "                startActivity(installIntent);",
+                "            } catch (Throwable ex) {",
+                "                kcEmitApkProgress(\"error\", 0, \"इंस्टॉलर खोलने में त्रुटि: \" + ex.getMessage());",
+                "            }",
+                "        });",
+                "    }",
                 "",
                 "    private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {",
                 "        if (intent == null) return;",
@@ -293,6 +382,15 @@ jobs:
                 "    @Override",
                 "    public void onResume() {",
                 "        super.onResume();",
+                "        try {",
+                "            if (kcPendingInstallApkFile != null && kcPendingInstallApkFile.exists()) {",
+                "                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls()) {",
+                "                    File readyApk = kcPendingInstallApkFile;",
+                "                    kcPendingInstallApkFile = null;",
+                "                    kcLaunchApkInstaller(readyApk);",
+                "                }",
+                "            }",
+                "        } catch (Throwable ignored) {}",
                 "        long now = System.currentTimeMillis();",
                 "        if ((now - kcLastTokenFetchMs) > 60000L) {",
                 "            kcLastTokenFetchMs = now;",
@@ -580,8 +678,119 @@ jobs:
                 "                            SharedPreferences sp = getSharedPreferences(\"kc_live_updater\", MODE_PRIVATE);",
                 "                            long liveEp = sp.getLong(\"live_epoch\", 0L);",
                 "                            String liveVer = sp.getString(\"live_ver\", \"\");",
-                "                            return \"{\\\"apkEpoch\\\":\" + KC_APK_BUILD_EPOCH + \",\\\"liveEpoch\\\":\" + liveEp + \",\\\"liveVer\\\":\\\"\" + liveVer + \"\\\"}\";",
+                "                            boolean canInst = (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) || getPackageManager().canRequestPackageInstalls();",
+                "                            JSONObject j = new JSONObject();",
+                "                            j.put(\"apkEpoch\", KC_APK_BUILD_EPOCH);",
+                "                            j.put(\"nativeRev\", KC_NATIVE_REV);",
+                "                            j.put(\"liveEpoch\", liveEp);",
+                "                            j.put(\"liveVer\", liveVer != null ? liveVer : \"\");",
+                "                            j.put(\"canInstallApk\", canInst);",
+                "                            j.put(\"supportsInAppApk\", true);",
+                "                            return j.toString();",
                 "                        } catch (Throwable e) { return \"{}\"; }",
+                "                    }",
+                "",
+                "                    @JavascriptInterface",
+                "                    public void openInstallPermissionSettings() {",
+                "                        runOnUiThread(() -> {",
+                "                            try {",
+                "                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {",
+                "                                    Intent i = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse(\"package:\" + getPackageName()));",
+                "                                    startActivity(i);",
+                "                                }",
+                "                            } catch (Throwable ignored) {}",
+                "                        });",
+                "                    }",
+                "",
+                "                    @JavascriptInterface",
+                "                    public String downloadAndInstallApk(final String apkUrl, final String verStr) {",
+                "                        try {",
+                "                            if (apkUrl == null || !apkUrl.startsWith(\"https://\")) return \"ERR:bad_url\";",
+                "                            if (kcApkDownloading) return \"BUSY\";",
+                "                            kcApkDownloading = true;",
+                "                            new Thread(new Runnable() {",
+                "                                @Override",
+                "                                public void run() {",
+                "                                    HttpURLConnection conn = null;",
+                "                                    try {",
+                "                                        kcEmitApkProgress(\"downloading\", 2, \"अपडेट पैकेज सर्वर से जुड़ रहा है…\");",
+                "                                        String curUrl = apkUrl + (apkUrl.contains(\"?\") ? \"&t=\" : \"?t=\") + System.currentTimeMillis();",
+                "                                        int code = 0;",
+                "                                        for (int hop = 0; hop < 7; hop++) {",
+                "                                            URL u = new URL(curUrl);",
+                "                                            conn = (HttpURLConnection) u.openConnection();",
+                "                                            conn.setInstanceFollowRedirects(false);",
+                "                                            conn.setConnectTimeout(20000);",
+                "                                            conn.setReadTimeout(60000);",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.24\");",
+                "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
+                "                                            code = conn.getResponseCode();",
+                "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
+                "                                                String loc = conn.getHeaderField(\"Location\");",
+                "                                                conn.disconnect();",
+                "                                                if (loc == null || loc.length() == 0) throw new Exception(\"Redirect location missing\");",
+                "                                                curUrl = loc;",
+                "                                                continue;",
+                "                                            }",
+                "                                            break;",
+                "                                        }",
+                "                                        if (code < 200 || code >= 300) throw new Exception(\"HTTP \" + code);",
+                "                                        long totalLen = conn.getContentLengthLong();",
+                "                                        File updDir = new File(getCacheDir(), \"kc_apk_updates\");",
+                "                                        if (!updDir.exists()) updDir.mkdirs();",
+                "                                        File tmpApk = new File(updDir, \"KavyaChaupal-update.apk.tmp\");",
+                "                                        File finalApk = new File(updDir, \"KavyaChaupal-update.apk\");",
+                "                                        InputStream is = conn.getInputStream();",
+                "                                        FileOutputStream fos = new FileOutputStream(tmpApk);",
+                "                                        byte[] buf = new byte[32768];",
+                "                                        long done = 0;",
+                "                                        int r;",
+                "                                        int lastPct = 2;",
+                "                                        long lastUiTs = 0;",
+                "                                        while ((r = is.read(buf)) != -1) {",
+                "                                            fos.write(buf, 0, r);",
+                "                                            done += r;",
+                "                                            long nowTs = System.currentTimeMillis();",
+                "                                            if (totalLen > 0) {",
+                "                                                int pct = (int) Math.min(98, Math.max(3, (done * 98L) / totalLen));",
+                "                                                if (pct >= lastPct + 2 || (nowTs - lastUiTs) > 350L) {",
+                "                                                    lastPct = pct;",
+                "                                                    lastUiTs = nowTs;",
+                "                                                    String mbTxt = String.format(\"%.1f / %.1f MB\", done / 1048576.0, totalLen / 1048576.0);",
+                "                                                    kcEmitApkProgress(\"downloading\", pct, \"डाउनलोड हो रहा है: \" + pct + \"% (\" + mbTxt + \")\");",
+                "                                                }",
+                "                                            } else if ((nowTs - lastUiTs) > 450L) {",
+                "                                                lastUiTs = nowTs;",
+                "                                                String mbTxt = String.format(\"%.1f MB\", done / 1048576.0);",
+                "                                                kcEmitApkProgress(\"downloading\", 50, \"डाउनलोड हो रहा है: \" + mbTxt);",
+                "                                            }",
+                "                                        }",
+                "                                        fos.flush();",
+                "                                        fos.close();",
+                "                                        is.close();",
+                "                                        if (done < 1500000L) throw new Exception(\"APK फ़ाइल अधूरी है (\" + done + \" bytes)\");",
+                "                                        java.io.FileInputStream fisCheck = new java.io.FileInputStream(tmpApk);",
+                "                                        byte[] hdr = new byte[4];",
+                "                                        int hr = fisCheck.read(hdr);",
+                "                                        fisCheck.close();",
+                "                                        if (hr < 4 || hdr[0] != 0x50 || hdr[1] != 0x4B) throw new Exception(\"अमान्य APK पैकेज\");",
+                "                                        if (finalApk.exists()) finalApk.delete();",
+                "                                        if (!tmpApk.renameTo(finalApk)) throw new Exception(\"फ़ाइल सुरक्षित करने में त्रुटि\");",
+                "                                        kcEmitApkProgress(\"verifying\", 99, \"पैकेज सत्यापित ✓ — इंस्टॉलर खुल रहा है…\");",
+                "                                        kcLaunchApkInstaller(finalApk);",
+                "                                    } catch (final Throwable ex) {",
+                "                                        kcEmitApkProgress(\"error\", 0, (ex.getMessage() != null ? ex.getMessage() : \"डाउनलोड विफल\"));",
+                "                                    } finally {",
+                "                                        kcApkDownloading = false;",
+                "                                        if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }",
+                "                                    }",
+                "                                }",
+                "                            }).start();",
+                "                            return \"STARTED\";",
+                "                        } catch (Throwable ex) {",
+                "                            kcApkDownloading = false;",
+                "                            return \"ERR:\" + ex.getMessage();",
+                "                        }",
                 "                    }",
                 "",
                 "                    @JavascriptInterface",
@@ -1010,5 +1219,29 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.23-APK
+          name: KavyaChaupal-v25.24-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk KavyaChaupal-latest.apk
+          APP_VER=$(python3 -c "import re; s=open('www/index.html',encoding='utf-8').read(); m=re.search(r'KC_APP_VERSION\s*=\s*[\"\']([^\"\']+)[\"\']',s); print(m.group(1) if m else '25.24')")
+          BUILD_EP=$(python3 -c "import re; s=open('www/index.html',encoding='utf-8').read(); m=re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)',s); print(m.group(1) if m else '1798160000000')")
+          NATIVE_REV=$(python3 -c "import re; s=open('www/index.html',encoding='utf-8').read(); m=re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)',s); print(m.group(1) if m else '2524')")
+          cat > update-manifest.json << MANEOF
+          {
+            "appVersion": "${APP_VER}",
+            "buildEpoch": ${BUILD_EP},
+            "nativeRev": ${NATIVE_REV},
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/download/latest-apk/KavyaChaupal-latest.apk",
+            "updatedAt": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          MANEOF
+          if gh release view latest-apk >/dev/null 2>&1; then
+            gh release upload latest-apk KavyaChaupal-latest.apk update-manifest.json --clobber
+            gh release edit latest-apk --title "काव्य चौपाल v${APP_VER} (इन-ऐप ऑटो अपडेट)" --notes "स्वचालित इन-ऐप अपडेट पैकेज • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+          else
+            gh release create latest-apk KavyaChaupal-latest.apk update-manifest.json --title "काव्य चौपाल v${APP_VER} (इन-ऐप ऑटो अपडेट)" --notes "स्वचालित इन-ऐप अपडेट पैकेज • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+          fi
