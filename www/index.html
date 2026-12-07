@@ -14047,13 +14047,27 @@ async function startChaupalCallSession(callType, label, peerEmail, peerName, ext
   }) : Promise.resolve();
 
   if (typeof window.kcSendFreePush === "function" && targetList.length) {
+    var expandedTargets = [];
+    targetList.forEach(function(t) {
+      var rawEm = normEm(t && t.email);
+      if (rawEm) expandedTargets.push(rawEm);
+      var nm = (t && t.name) ? String(t.name).trim() : "";
+      if (nm && window.state && Array.isArray(state.poets)) {
+        state.poets.forEach(function(p) {
+          if (p && p.ownerEmail && String(p.name || "").trim() === nm) {
+            expandedTargets.push(normEm(p.ownerEmail));
+          }
+        });
+      }
+    });
+    expandedTargets = expandedTargets.filter(function(v, i, a) { return v && a.indexOf(v) === i; });
     window.kcSendFreePush({
       type: "incoming_call",
       roomId: roomId,
       callerName: myName,
       callerEmail: me,
       callType: callType,
-      targetEmails: targetList.map(function(t) { return t.email; })
+      targetEmails: expandedTargets
     });
   }
   await Promise.all([mediaPromise, roomPromise]);
