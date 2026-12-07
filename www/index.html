@@ -520,7 +520,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.22 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.23 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -2096,8 +2096,8 @@
     /* ================= BOTTOM NAVIGATION ================= */
     .bottom-nav {
       position: fixed; bottom: 0; left: 0; right: 0; z-index: 65; height: var(--nav-height);
-      background: var(--surface-glass);  
-      border-top: 1.5px solid var(--border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08);
+      background: var(--bg-elevated);
+      border-top: 1.5px solid var(--border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
     }
     .nav-inner { max-width: 860px; height: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 4px 6px; }
     .nav-btn {
@@ -6633,7 +6633,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.22</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.23</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6647,7 +6647,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.22</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.23</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6867,7 +6867,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798140000000;
+      var CUR_EPOCH = 1798150000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -7845,7 +7845,7 @@ function initFirebaseSync() {
     else if ((tab === "admins" || tab === "about") && (dirty.admins || dirty.poets || dirty.settings)) needFullTabSync = true;
     else if ((tab === "favorites" || tab === "sahitya") && (dirty.poems || dirty.settings)) needFullTabSync = true;
     else if (tab === "corner" && (dirty.poems || dirty.poets || dirty.admins || dirty.pendingPoems || dirty.pendingPoets || dirty.messages || dirty.follows)) needFullTabSync = true;
-    else if (tab === "social" && (dirty.socialUsers || dirty.socialChats || dirty.socialGroups || dirty.socialCallRequests || dirty.socialPermissions)) needFullTabSync = true;
+    else if (tab === "social" && (dirty.socialChats || dirty.socialGroups || dirty.socialCallRequests || dirty.socialPermissions || (dirty.socialUsers && (!window.chaupalSocialState || chaupalSocialState.subTab !== "call")))) needFullTabSync = true;
 
     if (dirty.videos && tab === "poems" && typeof renderActiveLiveBroadcastBanner === "function") {
       try { renderActiveLiveBroadcastBanner(); } catch (e) {}
@@ -7985,7 +7985,14 @@ function initFirebaseSync() {
   syncCollection("social_call_requests", "socialCallRequests", "createdAt");
   syncCollection("social_permissions", "socialPermissions", "createdAt");
   syncCollection("social_users", "socialUsers", "updatedAt");
-  syncCollection("fcm_tokens", "fcmTokens", "updatedAt");
+  // [v25.23] Lightweight one-shot token cache load (zero continuous onSnapshot / saveLocalCache churn)
+  try {
+    rootRef.doc("fcm_tokens").collection("items").get().then(function(snap) {
+      var list = [];
+      if (snap && snap.forEach) snap.forEach(function(d) { list.push(Object.assign({ id: d.id }, d.data() || {})); });
+      state.fcmTokens = list;
+    }).catch(function() {});
+  } catch (e) {}
 
     rootRef.doc("live_relay").onSnapshot(function(docSnap) {
     try {
@@ -8602,7 +8609,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.22 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.23 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -9706,7 +9713,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.22 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.23 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9726,7 +9733,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.22 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.23 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9798,7 +9805,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.22 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.23 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -11712,6 +11719,8 @@ var MY_CALL_SESSION_ID = "v153_" + Date.now() + "_" + Math.random().toString(36)
 var chaupalSocialState = {
   subTab: "call",
   selectedPeerEmail: "",
+  selectedConfEmails: [],
+  selectedConfInit: false,
   selectedGroupId: "",
   callMode: "video",
   callType: "video",
@@ -14080,7 +14089,7 @@ async function startChaupalCallSession(callType, label, peerEmail, peerName, ext
           });
         }
       });
-      expandedTargets = expandedTargets.filter(function(v, i, a) { return v && a.indexOf(v) === i; });
+      expandedTargets = expandedTargets.filter(function(v, i, a) { return v && v !== me && a.indexOf(v) === i; });
       if (expandedTargets.length) {
         window.kcSendFreePush({
           type: "incoming_call",
@@ -14831,14 +14840,25 @@ function renderChaupalSocial() {
         ) : "") +
       "</div>";
   } else if (chaupalSocialState.subTab === "call") {
+    if (!Array.isArray(chaupalSocialState.selectedConfEmails)) chaupalSocialState.selectedConfEmails = [];
+    if (!chaupalSocialState.selectedConfInit && activePeerEm) {
+      chaupalSocialState.selectedConfInit = true;
+      if (chaupalSocialState.selectedConfEmails.indexOf(activePeerEm) === -1) {
+        chaupalSocialState.selectedConfEmails.push(activePeerEm);
+      }
+    }
+    var validMemberEmails = members.map(function(m) { return (m.email || m.ownerEmail || "").toLowerCase().trim(); }).filter(Boolean);
+    chaupalSocialState.selectedConfEmails = chaupalSocialState.selectedConfEmails.filter(function(em) { return validMemberEmails.indexOf(em) !== -1; });
+    var selCountNow = chaupalSocialState.selectedConfEmails.length;
+
     var checkboxesHtml = members.length
-      ? ("<div style=\"display:flex; flex-direction:column; gap:6px; max-height:190px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
+      ? ("<div style=\"display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
           members.map(function(pt) {
             var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
-            var checked = (pem === activePeerEm);
+            var checked = chaupalSocialState.selectedConfEmails.indexOf(pem) !== -1;
             var isActCb = isPersonCurrentlyActive(pt);
-            return "<label style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0;\">" +
-              "<input type=\"checkbox\" class=\"soc-multi-call-cb\" value=\"" + esc(pem) + "\" data-name=\"" + esc(pt.name || pem) + "\" " + (checked ? "checked" : "") + " style=\"width:auto; margin:0;\" />" +
+            return "<label style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0; padding:3px 2px;\">" +
+              "<input type=\"checkbox\" class=\"soc-multi-call-cb\" value=\"" + esc(pem) + "\" data-name=\"" + esc(pt.name || pem) + "\" onchange=\"toggleConfMemberSelection(this.value, this.checked)\" " + (checked ? "checked" : "") + " style=\"width:auto; margin:0;\" />" +
               "<span style=\"display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;\">" + (isActCb ? "<span title=\"सक्रिय\" style=\"width:9px; height:9px; border-radius:50%; background:#2563EB; box-shadow:0 0 7px #2563EB; display:inline-block;\"></span>" : "") + "<strong>" + esc(pt.name) + "</strong>" + (isActCb ? "<span style=\"color:#2563EB; font-size:11px; font-weight:700;\">(सक्रिय)</span>" : "") + (pt.city ? (" • <span style=\"color:var(--text-muted);\">" + esc(pt.city) + "</span>") : "") + "</span>" +
             "</label>";
           }).join("") +
@@ -14874,9 +14894,10 @@ function renderChaupalSocial() {
           "<option value=\"low_data\" " + (chaupalSocialState.networkMode === "low_data" ? "selected" : "") + ">📶 पुअर नेटवर्क ऑडियो-स्मूद मोड (अत्यंत धीमे इंटरनेट हेतु)</option>" +
         "</select></div>" +
         "<div class=\"field\"><label style=\"display:inline-flex; align-items:center; gap:7px; cursor:pointer; color:var(--text);\"><input type=\"checkbox\" " + (chaupalSocialState.conferenceMode ? "checked" : "") + " onchange=\"chaupalSocialState.conferenceMode=this.checked; renderChaupalSocial()\" style=\"width:auto; margin:0;\" /><span>🏛️ कॉन्फ्रेंस मंच लेआउट (सभी प्रतिभागियों का ग्रिड)</span></label></div>" +
+        "<div id=\"kc-conf-selected-summary\" style=\"font-size:12px; font-weight:700; color:var(--primary); margin-bottom:8px;\">✅ चुने गए सदस्य: " + selCountNow + "</div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
-          "<button type=\"button\" class=\"action-btn gold\" onclick=\"startMultiPartyCall(\'audio\')\">🎙️ ऑडियो कॉन्फ्रेंस शुरू करें</button>" +
-          "<button type=\"button\" class=\"action-btn primary\" onclick=\"startMultiPartyCall(\'video\')\">🎥 वीडियो कॉन्फ्रेंस शुरू करें</button>" +
+          "<button type=\"button\" id=\"kc-start-audio-conf-btn\" class=\"action-btn gold\" onclick=\"startMultiPartyCall(\'audio\')\">🎙️ ऑडियो कॉन्फ्रेंस शुरू करें (" + selCountNow + ")</button>" +
+          "<button type=\"button\" id=\"kc-start-video-conf-btn\" class=\"action-btn primary\" onclick=\"startMultiPartyCall(\'video\')\">🎥 वीडियो कॉन्फ्रेंस शुरू करें (" + selCountNow + ")</button>" +
         "</div>" +
       "</div>";
   } else {
@@ -14912,22 +14933,78 @@ function kcSyncLiteConferenceAfterRender() {
   if (typeof attachMediaStreamsToStage === "function") attachMediaStreamsToStage();
 }
 
+function kcUpdateConfCountUi() {
+  var cnt = Array.isArray(chaupalSocialState.selectedConfEmails) ? chaupalSocialState.selectedConfEmails.length : 0;
+  var sumEl = document.getElementById("kc-conf-selected-summary");
+  if (sumEl) sumEl.textContent = "✅ चुने गए सदस्य: " + cnt;
+  var aBtn = document.getElementById("kc-start-audio-conf-btn");
+  if (aBtn) aBtn.textContent = "🎙️ ऑडियो कॉन्फ्रेंस शुरू करें (" + cnt + ")";
+  var vBtn = document.getElementById("kc-start-video-conf-btn");
+  if (vBtn) vBtn.textContent = "🎥 वीडियो कॉन्फ्रेंस शुरू करें (" + cnt + ")";
+}
+
+function toggleConfMemberSelection(emailVal, isChecked) {
+  var em = String(emailVal || "").toLowerCase().trim();
+  if (!em) return;
+  chaupalSocialState.selectedConfInit = true;
+  if (!Array.isArray(chaupalSocialState.selectedConfEmails)) chaupalSocialState.selectedConfEmails = [];
+  var idx = chaupalSocialState.selectedConfEmails.indexOf(em);
+  if (isChecked) {
+    if (idx === -1) chaupalSocialState.selectedConfEmails.push(em);
+  } else {
+    if (idx !== -1) chaupalSocialState.selectedConfEmails.splice(idx, 1);
+  }
+  kcUpdateConfCountUi();
+}
+
 function selectAllCallMembers(checkedBool) {
-  document.querySelectorAll(".soc-multi-call-cb").forEach(function(cb) { cb.checked = !!checkedBool; });
+  chaupalSocialState.selectedConfInit = true;
+  var nextList = [];
+  document.querySelectorAll(".soc-multi-call-cb").forEach(function(cb) {
+    cb.checked = !!checkedBool;
+    if (checkedBool) {
+      var em = String(cb.value || "").toLowerCase().trim();
+      if (em && nextList.indexOf(em) === -1) nextList.push(em);
+    }
+  });
+  chaupalSocialState.selectedConfEmails = nextList;
+  kcUpdateConfCountUi();
 }
 
 function startMultiPartyCall(modeType) {
   var me = getCurrentMemberIdentity();
   if (!me) { showToast("कृपया पहले लॉगिन करें"); return; }
-  var checked = Array.prototype.slice.call(document.querySelectorAll(".soc-multi-call-cb:checked"));
-  if (!checked.length) {
+  var myEm = String(me.email || "").toLowerCase().trim();
+  var members = getAllCallableMembers(myEm);
+  var nameByEm = {};
+  members.forEach(function(m) {
+    var e = String(m.email || "").toLowerCase().trim();
+    if (e) nameByEm[e] = m.name || e;
+  });
+
+  // Collect from live DOM checkboxes AND persisted state so zero selections are ever lost
+  var chosenMap = {};
+  var domCbs = document.querySelectorAll(".soc-multi-call-cb");
+  if (domCbs.length) {
+    domCbs.forEach(function(cb) {
+      if (!cb.checked) return;
+      var em = String(cb.value || "").toLowerCase().trim();
+      if (em && em !== myEm) chosenMap[em] = cb.getAttribute("data-name") || nameByEm[em] || em;
+    });
+  } else if (Array.isArray(chaupalSocialState.selectedConfEmails)) {
+    chaupalSocialState.selectedConfEmails.forEach(function(em) {
+      var c = String(em || "").toLowerCase().trim();
+      if (c && c !== myEm) chosenMap[c] = nameByEm[c] || c;
+    });
+  }
+
+  var targets = Object.keys(chosenMap).map(function(em) {
+    return { email: em, name: chosenMap[em] };
+  });
+  if (!targets.length) {
     showToast("कृपया कम से कम एक सदस्य चुनें");
     return;
   }
-  var targets = checked.map(function(cb) {
-    var em = (cb.value || "").toLowerCase().trim();
-    return { email: em, name: cb.getAttribute("data-name") || em };
-  }).filter(function(x) { return !!x.email; });
   var labelStr = targets.length > 1 ? (targets.length + " सदस्यों की कॉन्फ्रेंस") : targets[0].name;
   startChaupalCallSession(modeType || "video", labelStr, targets[0].email, targets[0].name, targets);
 }
@@ -19592,7 +19669,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.22";
+  window.KC_STUDIO_ULTRA_VERSION = "25.23";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -20182,7 +20259,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v25.22 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.23 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -20197,13 +20274,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.22 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.23 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.22 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.23 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -22408,7 +22485,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.22 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.23 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -40680,8 +40757,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.22";
-  window.KC_BUILD_EPOCH = 1798140000000;
+  window.KC_APP_VERSION = "25.23";
+  window.KC_BUILD_EPOCH = 1798150000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -41457,7 +41534,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.22 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.23 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -42111,6 +42188,8 @@ window.addEventListener("beforeunload", function() {
 
   // ==================== 6. NATIVE WHATSAPP-GRADE CALL RINGING & FCM PUSH ENGINE (v25.16) ====================
   var _kcLastTokenWriteAt = 0;
+  var _kcLastSavedTokenSig = "";
+  var _kcLastNativeEmailSent = "__unset__";
 
   function kcResolveCurrentLoginEmail(emailOverride) {
     if (emailOverride && String(emailOverride).trim()) {
@@ -42142,24 +42221,37 @@ window.addEventListener("beforeunload", function() {
   function kcSaveFcmTokenToFirestore(tk, emailOverride, forceNow) {
     if (!tk || tk.length < 15) return;
     window.KC_NATIVE_FCM_TOKEN = tk;
-    try { localStorage.setItem("kc_native_fcm_token", tk); } catch (e) {}
+    try {
+      if (localStorage.getItem("kc_native_fcm_token") !== tk) {
+        localStorage.setItem("kc_native_fcm_token", tk);
+      }
+    } catch (e) {}
     if (!window.db || typeof ROOT_COL === "undefined") return;
 
     var em = kcResolveCurrentLoginEmail(emailOverride);
     var finalEm = em || "guest";
     var nowMs = Date.now();
-    var prevBound = "";
-    try { prevBound = localStorage.getItem("kc_fcm_bound_email") || ""; } catch (e) {}
-    if (!forceNow && (nowMs - _kcLastTokenWriteAt) < 12000 && em && prevBound === finalEm) {
+    var tokenSig = tk + "|" + finalEm;
+
+    // HARD ANTI-LOOP SHIELD: If exact same (token + email) was saved within last 10 min, DO NOT rewrite or re-call Native!
+    if (_kcLastSavedTokenSig === tokenSig && (nowMs - _kcLastTokenWriteAt) < 600000) {
+      return;
+    }
+    if (!forceNow && (nowMs - _kcLastTokenWriteAt) < 25000 && _kcLastSavedTokenSig === tokenSig) {
       return;
     }
     _kcLastTokenWriteAt = nowMs;
+    _kcLastSavedTokenSig = tokenSig;
 
-    try {
-      if (window.KCNativeNotify && typeof window.KCNativeNotify.setLoggedInEmail === "function") {
-        window.KCNativeNotify.setLoggedInEmail(em || "");
-      }
-    } catch (e) {}
+    // Only notify Android Native bridge when logged-in email ACTUALLY changes (breaks v25.21 setLoggedInEmail loop!)
+    if (_kcLastNativeEmailSent !== finalEm) {
+      _kcLastNativeEmailSent = finalEm;
+      try {
+        if (window.KCNativeNotify && typeof window.KCNativeNotify.setLoggedInEmail === "function") {
+          window.KCNativeNotify.setLoggedInEmail(em || "");
+        }
+      } catch (e) {}
+    }
 
     var docId = "tk_" + tk.slice(0, 28).replace(/[^a-zA-Z0-9_-]/g, "");
     var displayName = "";
@@ -42181,6 +42273,7 @@ window.addEventListener("beforeunload", function() {
       window.__KC_LAST_TOKEN_SAVED__ = { email: finalEm, at: Date.now() };
       try { localStorage.setItem("kc_fcm_bound_email", finalEm); } catch (e) {}
     }).catch(function(err) {
+      _kcLastSavedTokenSig = "";
       window.__KC_LAST_TOKEN_ERR__ = String((err && err.message) || err || "write_failed");
     });
 
@@ -42198,7 +42291,8 @@ window.addEventListener("beforeunload", function() {
   }
 
   window.kcOnNativeFcmToken = function(tk) {
-    if (tk && tk.length > 15) kcSaveFcmTokenToFirestore(tk, "", true);
+    // NEVER pass forceNow=true here — prevents re-entrant write loops from native callbacks!
+    if (tk && tk.length > 15) kcSaveFcmTokenToFirestore(tk, "", false);
   };
 
   window.kcSyncNativeFcmTokenNow = function(emailOverride, forceNow) {
@@ -42210,6 +42304,7 @@ window.addEventListener("beforeunload", function() {
       try { cached = window.KCNativeNotify.getFcmToken() || ""; } catch (e) {}
     }
     if (cached && cached.length > 15) {
+      if (forceNow) _kcLastSavedTokenSig = "";
       kcSaveFcmTokenToFirestore(cached, emailOverride, !!forceNow);
     }
   };
@@ -42232,9 +42327,11 @@ window.addEventListener("beforeunload", function() {
         ? p.tokens.filter(function(t) { return typeof t === "string" && t.length > 15; })
         : [];
 
-      var addTok = function(tk) {
+      var coveredEmails = {};
+      var addTok = function(tk, ownerEm) {
         var c = String(tk || "").trim();
         if (c.length > 15 && existingTokens.indexOf(c) === -1) existingTokens.push(c);
+        if (c.length > 15 && ownerEm) coveredEmails[ownerEm] = true;
       };
 
       if (targets.length && window.state) {
@@ -42244,14 +42341,14 @@ window.addEventListener("beforeunload", function() {
           state.fcmTokens.forEach(function(d) {
             if (!d) return;
             var dem = String(d.email || d.ownerEmail || d.userEmail || "").trim().toLowerCase();
-            if (dem && tSet[dem]) addTok(d.token);
+            if (dem && tSet[dem]) addTok(d.token, dem);
           });
         }
         if (Array.isArray(state.socialUsers)) {
           state.socialUsers.forEach(function(u) {
             if (!u) return;
             var uem = String(u.email || u.ownerEmail || "").trim().toLowerCase();
-            if (uem && tSet[uem]) addTok(u.fcmToken || u.token);
+            if (uem && tSet[uem]) addTok(u.fcmToken || u.token, uem);
           });
         }
       }
@@ -42261,24 +42358,35 @@ window.addEventListener("beforeunload", function() {
         if (existingTokens.length) p.tokens = existingTokens.slice(0, 38);
         return fetch(whUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-22" },
+          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-23" },
           body: JSON.stringify(p)
         }).then(function(r) {
           return r.json().catch(function() { return null; });
         }).then(function(res) {
           window.__KC_LAST_PUSH_RESULT__ = { ts: Date.now(), type: p.type || "", targets: targets, sentTokensCount: existingTokens.length, res: res };
-          if (p.type === "incoming_call" && res && Number(res.sent || 0) === 0 && typeof showToast === "function") {
-            var reason = "";
-            if (Array.isArray(res.errors) && res.errors.length) {
-              reason = "FCM त्रुटि: " + String(res.errors[0].msg || res.errors[0].status || "").slice(0, 90);
-            } else if (Array.isArray(res.firestoreErrors) && res.firestoreErrors.length) {
-              reason = "Firestore त्रुटि: " + String(res.firestoreErrors[0]).slice(0, 90);
-            } else if (res.error) {
-              reason = String(res.error).slice(0, 90);
-            } else {
-              reason = (targets.join(",") || "अज्ञात") + " का टोकन नहीं मिला (matched:" + Number(res.matchedTokens || 0) + ", local:" + existingTokens.length + ")";
+          if (p.type === "incoming_call" && res && typeof showToast === "function") {
+            var sentN = Number(res.sent || 0);
+            var delivEms = Array.isArray(res.deliveredEmails) ? res.deliveredEmails : [];
+            var missEms = Array.isArray(res.missingEmails) ? res.missingEmails : [];
+            if (sentN === 0) {
+              var reason = "";
+              if (Array.isArray(res.errors) && res.errors.length) {
+                reason = "FCM त्रुटि: " + String(res.errors[0].msg || res.errors[0].status || "").slice(0, 90);
+              } else if (Array.isArray(res.firestoreErrors) && res.firestoreErrors.length) {
+                reason = "Firestore त्रुटि: " + String(res.firestoreErrors[0]).slice(0, 90);
+              } else if (res.error) {
+                reason = String(res.error).slice(0, 90);
+              } else {
+                reason = (targets.join(", ") || "अज्ञात") + " का सक्रिय टोकन नहीं मिला";
+              }
+              showToast("⚠️ कॉल पुश नहीं गया: " + reason);
+            } else if (targets.length > 1) {
+              if (missEms.length) {
+                showToast("📞 " + delivEms.length + "/" + targets.length + " फ़ोन पर घंटी गई (टोकन बाकी: " + missEms.join(", ") + ")");
+              } else {
+                showToast("📞 सभी " + targets.length + " सदस्यों के फ़ोन पर कॉल घंटी भेज दी गई ✓");
+              }
             }
-            showToast("⚠️ कॉल पुश नहीं गया: " + reason);
           }
           return res;
         }).catch(function(err) {
@@ -42287,17 +42395,22 @@ window.addEventListener("beforeunload", function() {
         });
       };
 
-      if (!existingTokens.length && targets.length && window.db && typeof ROOT_COL !== "undefined") {
+      // If ANY target email in a 1-to-1 or conference call is missing from RAM cache, fetch live fcm_tokens once!
+      var anyMissing = targets.some(function(em) { return !coveredEmails[em]; });
+      if (anyMissing && targets.length && window.db && typeof ROOT_COL !== "undefined") {
         var tSet2 = {};
         targets.forEach(function(em) { tSet2[em] = true; });
         return db.collection(ROOT_COL).doc("fcm_tokens").collection("items").get().then(function(snap) {
+          var freshList = [];
           if (snap && snap.forEach) {
             snap.forEach(function(doc) {
               var d = doc.data() || {};
+              freshList.push(Object.assign({ id: doc.id }, d));
               var dem = String(d.email || d.ownerEmail || d.userEmail || "").trim().toLowerCase();
-              if (dem && tSet2[dem]) addTok(d.token);
+              if (dem && tSet2[dem]) addTok(d.token, dem);
             });
           }
+          if (window.state && freshList.length) state.fcmTokens = freshList;
           return dispatchNow();
         }).catch(function() {
           return dispatchNow();
@@ -42478,8 +42591,8 @@ window.addEventListener("beforeunload", function() {
 
     if (!st.nativeBridge && isCapNative()) {
       return "<div class=\"kc-alert-status-card\" style=\"border-color:#D97706;\">" +
-        "<div style=\"font-weight:800; font-size:14px; color:var(--primary); margin-bottom:5px;\">📞 व्हाट्सऐप जैसी बंद-ऐप कॉल घंटी (v25.22 APK आवश्यक)</div>" +
-        "<div style=\"font-size:12.5px; color:var(--text-muted); line-height:1.55;\">बंद ऐप में फ़ोन की असली रिंगटोन व लॉक-स्क्रीन कॉल स्क्रीन चलाने के लिए कृपया नया <strong>v25.22 APK</strong> इंस्टॉल करें।</div>" +
+        "<div style=\"font-weight:800; font-size:14px; color:var(--primary); margin-bottom:5px;\">📞 व्हाट्सऐप जैसी बंद-ऐप कॉल घंटी (v25.23 APK आवश्यक)</div>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); line-height:1.55;\">बंद ऐप में फ़ोन की असली रिंगटोन व लॉक-स्क्रीन कॉल स्क्रीन चलाने के लिए कृपया नया <strong>v25.23 APK</strong> इंस्टॉल करें।</div>" +
       "</div>";
     }
 
@@ -42686,6 +42799,8 @@ window.addEventListener("beforeunload", function() {
   }
 
   function checkRingingCallsNow() {
+    if (document.visibilityState === "hidden") return;
+    if (window.chaupalSocialState && chaupalSocialState.activeCallSession) return;
     var me = getActiveEmail();
     if (!window.db || !me || typeof ROOT_COL === "undefined") return;
     db.collection(ROOT_COL).doc("live_calls").collection("rooms")
@@ -42701,20 +42816,22 @@ window.addEventListener("beforeunload", function() {
           if (d.status === "ended" || d.status === "declined") return;
           var callee = normEm(d.calleeEmail);
           var caller = normEm(d.callerEmail);
+          if (caller === me) return;
+          var parts = (typeof window.kcExtractParticipantsFromRoomDoc === "function")
+            ? window.kcExtractParticipantsFromRoomDoc(d)
+            : (Array.isArray(d.participants) ? d.participants : []);
           var mySt = "", inParts = false;
-          if (Array.isArray(d.participants)) {
-            for (var i = 0; i < d.participants.length; i++) {
-              var pt = d.participants[i] || {};
-              if (normEm(pt.email) === me) {
-                inParts = true;
-                mySt = String(pt.status || "");
-                break;
-              }
+          for (var i = 0; i < parts.length; i++) {
+            var pt = parts[i] || {};
+            if (normEm(pt.email) === me) {
+              inParts = true;
+              mySt = String(pt.status || "");
+              break;
             }
           }
-          if (!inParts && callee !== me && caller !== me) return;
-          if (mySt === "left" || mySt === "declined" || mySt === "removed") return;
-          if (d.status === "ringing" && caller !== me && (callee === me || mySt === "ringing")) {
+          if (!inParts && callee !== me) return;
+          if (mySt === "left" || mySt === "declined" || mySt === "removed" || mySt === "connected" || mySt === "accepted") return;
+          if (mySt === "ringing" || (d.status === "ringing" && callee === me)) {
             ringingDoc = d;
           }
         });
@@ -42815,9 +42932,10 @@ window.addEventListener("beforeunload", function() {
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
   setTimeout(function() { checkForAppUpdate(false); window.kcSyncNativeFcmTokenNow(); }, 3500);
   setInterval(function() {
+    if (document.visibilityState !== "visible") return;
     window.kcSyncNativeFcmTokenNow();
     checkRingingCallsNow();
-  }, 4000);
+  }, 30000);
 })();
 </script>
 <script id="kc-admin-desig-bars-v16-83-js">
