@@ -520,7 +520,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.13 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.14 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6633,7 +6633,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.13</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.14</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6647,7 +6647,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.13</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.14</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6867,7 +6867,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798050000000;
+      var CUR_EPOCH = 1798060000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8581,7 +8581,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.13 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.14 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -9683,7 +9683,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
         '<div style="font-size:12px;line-height:1.55;color:#5A2312;background:#FEF3C7;border:1px solid #F59E0B;border-radius:12px;padding:9px 10px;margin-bottom:10px;text-align:left;">' +
           '<strong>ℹ️ गैलरी में 1-क्लिक सेव हेतु ज़रूरी सूचना:</strong><br>' +
-          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.13 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
+          'आपके फ़ोन में अभी पुराना APK इंस्टॉल है। सीधे गैलरी (<code>Pictures/KavyaChaupal</code>) में सेव करने वाला नेटिव ब्रिज नए <strong>v25.14 APK</strong> में जोड़ा गया है। एक बार नया APK इंस्टॉल करते ही यह बटन सीधे गैलरी में सेव करेगा।' +
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
@@ -9703,7 +9703,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
   } catch (e) {}
 };
 
-// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.13 APK + Honest Fallback!)
+// UNIVERSAL ZERO-LIE IMAGE DOWNLOADER (Native Android Gallery MediaStore in v25.14 APK + Honest Fallback!)
 window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareText) {
   if (!dataUrl || typeof dataUrl !== "string") {
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
@@ -9775,7 +9775,7 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
   }
 };
 
-// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.13 APK + Web Share Fallback!)
+// UNIVERSAL SHARE HD IMAGE + TEXT + APP LINK (Native Android Intent in v25.14 APK + Web Share Fallback!)
 window.kcShareImageCardWithText = function(dataUrl, fileName, title, text) {
   var safeName = String(fileName || ("kavya_chaupal_wish_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   // PATH 1: Native Android Share Sheet with real JPG Image + Wish + App Link!
@@ -13925,6 +13925,7 @@ function showIncomingCallOverlay(callDoc) {
 
 function hideIncomingCallOverlay() {
   stopRingtoneSynth();
+  try { if (window.KCNativeNotify && typeof window.KCNativeNotify.stopIncomingCallRing === "function") window.KCNativeNotify.stopIncomingCallRing(); } catch (e) {}
   if (_ringTimeoutId) { clearTimeout(_ringTimeoutId); _ringTimeoutId = null; }
   var ov = document.getElementById("global-incoming-call-overlay");
   if (ov) ov.style.display = "none";
@@ -19476,7 +19477,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.13";
+  window.KC_STUDIO_ULTRA_VERSION = "25.14";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -20066,7 +20067,7 @@ window.addEventListener("beforeunload", function() {
       } catch (e) {}
     }
 
-    // PATH 2: Android Capacitor WebView without v25.13 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
+    // PATH 2: Android Capacitor WebView without v25.14 APK -> Open Native Share/Save Sheet with real video File (NEVER fake download!)
     var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isCap) {
       if (typeof File !== "undefined" && navigator.share) {
@@ -20081,13 +20082,13 @@ window.addEventListener("beforeunload", function() {
               return true;
             }).catch(function(err) {
               if (err && err.name === "AbortError") return false;
-              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.13 APK इंस्टॉल करें।");
+              toast("ℹ️ सीधे गैलरी (Movies/KavyaChaupal) में सेव करने हेतु नया v25.14 APK इंस्टॉल करें।");
               return false;
             });
           }
         } catch (e) {}
       }
-      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.13 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
+      toast("ℹ️ सीधे फ़ोन गैलरी में वीडियो सेव करने हेतु नया v25.14 APK इंस्टॉल करें (वीडियो ऐप में सुरक्षित है)।");
       return Promise.resolve(false);
     }
 
@@ -22292,7 +22293,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.13 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.14 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -40571,8 +40572,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.13";
-  window.KC_BUILD_EPOCH = 1798050000000;
+  window.KC_APP_VERSION = "25.14";
+  window.KC_BUILD_EPOCH = 1798060000000;
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
   var NOTIF_GRANT_KEY = "kc_native_notif_granted_v1";
@@ -41348,7 +41349,7 @@ window.addEventListener("beforeunload", function() {
 
             // PATH 2: Older APK (before installing v16.89 APK) — never bounce out to broken Chrome redirect
             if (isCapNative()) {
-              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.13 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
+              setMsg("ℹ️ ऐप के अंदर सीधे Google लॉगिन के लिए एक बार नया v25.14 APK इंस्टॉल करें। अभी तुरंत प्रवेश के लिए नीचे ईमेल व पासवर्ड का उपयोग करें।", false);
               return;
             }
 
@@ -42000,9 +42001,220 @@ window.addEventListener("beforeunload", function() {
   }
   window.kcCheckAppUpdateFromAbout = function() { checkForAppUpdate(true); };
 
-  // ==================== 6. NATIVE FCM HIGH-PRIORITY CHANNELS & CALL NOTIFICATIONS ====================
+  // ==================== 6. NATIVE WHATSAPP-GRADE CALL RINGING & FCM PUSH ENGINE (v25.14) ====================
+  var _lastSyncedFcmKey = "";
+
+  function kcSaveFcmTokenToFirestore(tk, emailOverride) {
+    if (!tk || tk.length < 15) return;
+    window.KC_NATIVE_FCM_TOKEN = tk;
+    try { localStorage.setItem("kc_native_fcm_token", tk); } catch (e) {}
+    if (!window.db || typeof ROOT_COL === "undefined") return;
+    var em = normEm(emailOverride || getActiveEmail() || "");
+    var finalEm = em || "guest";
+    var syncKey = tk.slice(0, 20) + "|" + finalEm;
+    if (_lastSyncedFcmKey === syncKey) return;
+    _lastSyncedFcmKey = syncKey;
+
+    var docId = "tk_" + tk.slice(0, 28).replace(/[^a-zA-Z0-9_-]/g, "");
+    var displayName = "";
+    try {
+      var meId = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
+      displayName = (meId && meId.name) || (window.state && state.currentUser && state.currentUser.displayName) || "";
+    } catch (e) {}
+
+    db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(docId).set({
+      token: tk,
+      email: finalEm,
+      name: displayName,
+      platform: "android-native",
+      nativeCallRingV2: true,
+      appVersion: window.KC_APP_VERSION,
+      updatedAt: Date.now()
+    }, { merge: true }).then(function() {
+      try { localStorage.setItem("kc_fcm_bound_email", finalEm); } catch (e) {}
+    }).catch(function() {
+      _lastSyncedFcmKey = "";
+    });
+  }
+
+  window.kcOnNativeFcmToken = function(tk) {
+    if (tk && tk.length > 15) kcSaveFcmTokenToFirestore(tk);
+  };
+
+  window.kcSyncNativeFcmTokenNow = function(emailOverride) {
+    var cached = window.KC_NATIVE_FCM_TOKEN || "";
+    if (!cached) {
+      try { cached = localStorage.getItem("kc_native_fcm_token") || ""; } catch (e) {}
+    }
+    if (!cached && window.KCNativeNotify && typeof window.KCNativeNotify.getFcmToken === "function") {
+      try { cached = window.KCNativeNotify.getFcmToken() || ""; } catch (e) {}
+    }
+    if (cached && cached.length > 15) {
+      kcSaveFcmTokenToFirestore(cached, emailOverride);
+    }
+  };
+
+  window.kcHandleNativeAction = function(rawPayload) {
+    if (!rawPayload) return;
+    var data = null;
+    try { data = (typeof rawPayload === "string") ? JSON.parse(rawPayload) : rawPayload; } catch (e) { return; }
+    if (!data || !data.action) return;
+
+    var act = String(data.action);
+    var roomId = String(data.roomId || "").trim();
+    var callType = String(data.callType || "audio");
+
+    if (act === "answer_call") {
+      try { if (window.KCNativeNotify && window.KCNativeNotify.stopIncomingCallRing) window.KCNativeNotify.stopIncomingCallRing(); } catch (e) {}
+      if (roomId === "test_call_demo") {
+        if (typeof showToast === "function") showToast("✅ टेस्ट कॉल सफलतापूर्वक उठाई गई! आपका फ़ोन बंद-ऐप कॉल घंटी के लिए तैयार है।");
+        return;
+      }
+      if (!roomId || !window.db || typeof ROOT_COL === "undefined") {
+        setTimeout(checkRingingCallsNow, 400);
+        return;
+      }
+      if (typeof showToast === "function") showToast("📞 कॉल जोड़ी जा रही है…");
+      var attemptJoin = function(triesLeft) {
+        var me = getActiveEmail();
+        if (!me && triesLeft > 0) {
+          setTimeout(function() { attemptJoin(triesLeft - 1); }, 450);
+          return;
+        }
+        db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(roomId).get().then(function(docSnap) {
+          if (docSnap && docSnap.exists) {
+            var roomObj = Object.assign({ id: docSnap.id }, docSnap.data() || {});
+            if (roomObj.status === "ended" || roomObj.status === "declined") {
+              if (typeof showToast === "function") showToast("यह कॉल समाप्त हो चुकी है");
+              return;
+            }
+            if (typeof window.hideIncomingCallOverlay === "function") window.hideIncomingCallOverlay();
+            if (typeof window.openChaupalSocial === "function") window.openChaupalSocial();
+            if (typeof window.rejoinActiveRoomSession === "function") {
+              window.rejoinActiveRoomSession(roomObj, callType !== "video");
+            }
+          }
+        }).catch(function() {});
+      };
+      attemptJoin(8);
+      return;
+    }
+
+    if (act === "decline_call") {
+      try { if (window.KCNativeNotify && window.KCNativeNotify.stopIncomingCallRing) window.KCNativeNotify.stopIncomingCallRing(); } catch (e) {}
+      if (!roomId || roomId === "test_call_demo" || !window.db || typeof ROOT_COL === "undefined") return;
+      var meDec = getActiveEmail();
+      if (meDec && typeof window.kcWriteAtomicPeerState === "function") {
+        try { window.kcWriteAtomicPeerState(roomId, meDec, { status: "declined" }); } catch (e) {}
+      }
+      db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(roomId).get().then(function(s) {
+        if (!s || !s.exists) return;
+        var d = s.data() || {};
+        var parts = (typeof kcExtractParticipantsFromRoomDoc === "function") ? kcExtractParticipantsFromRoomDoc(d) : [];
+        if (parts.length <= 2) {
+          db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(roomId).set({ status: "declined", updatedAt: Date.now() }, { merge: true }).catch(function() {});
+        }
+      }).catch(function() {});
+      return;
+    }
+
+    if (act === "open_notif") {
+      var nt = String(data.notifType || "");
+      if (nt === "social_chat" && typeof window.openChaupalSocial === "function") {
+        window.openChaupalSocial();
+      } else if (nt === "swar_sabha" && typeof window.openSwarSabhaLobby === "function") {
+        window.openSwarSabhaLobby();
+      } else if (typeof window.openNotificationsModal === "function") {
+        window.openNotificationsModal();
+      }
+    }
+  };
+
+  function kcPollNativePendingAction() {
+    if (!window.KCNativeNotify || typeof window.KCNativeNotify.consumePendingAction !== "function") return;
+    try {
+      var raw = window.KCNativeNotify.consumePendingAction();
+      if (raw && raw.length > 2) window.kcHandleNativeAction(raw);
+    } catch (e) {}
+  }
+
+  window.kcGetNativeCallSetupStatus = function() {
+    var st = { nativeBridge: false, postNotifications: false, fullScreenIntent: true, batteryUnrestricted: true, fcmToken: window.KC_NATIVE_FCM_TOKEN || "", sdkInt: 0, manufacturer: "" };
+    if (window.KCNativeNotify && typeof window.KCNativeNotify.getStatusJson === "function") {
+      try {
+        var parsed = JSON.parse(window.KCNativeNotify.getStatusJson() || "{}");
+        st = Object.assign(st, parsed, { nativeBridge: true });
+        if (st.fcmToken && st.fcmToken.length > 15) kcSaveFcmTokenToFirestore(st.fcmToken);
+      } catch (e) {}
+    } else if ("Notification" in window) {
+      st.postNotifications = (Notification.permission === "granted");
+    }
+    return st;
+  };
+
+  window.kcBuildNativeCallSetupCardHtml = function() {
+    var st = window.kcGetNativeCallSetupStatus();
+    var boundEm = getActiveEmail();
+    var hasToken = !!(st.fcmToken && st.fcmToken.length > 15);
+    var isMi = /xiaomi|redmi|poco|mi/i.test(st.manufacturer || "");
+    var allGood = st.postNotifications && st.fullScreenIntent && st.batteryUnrestricted && hasToken && !!boundEm;
+
+    var pill = function(ok, yesTxt, noTxt) {
+      return "<span style=\"padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; " +
+        (ok ? "background:rgba(22,163,74,0.16); color:#15803D; border:1px solid rgba(22,163,74,0.45);" : "background:rgba(217,119,6,0.16); color:#B45309; border:1px solid rgba(217,119,6,0.48);") +
+        "\">" + (ok ? yesTxt : noTxt) + "</span>";
+    };
+
+    if (!st.nativeBridge && isCapNative()) {
+      return "<div class=\"kc-alert-status-card\" style=\"border-color:#D97706;\">" +
+        "<div style=\"font-weight:800; font-size:14px; color:var(--primary); margin-bottom:5px;\">📞 व्हाट्सऐप जैसी बंद-ऐप कॉल घंटी (v25.14 APK आवश्यक)</div>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); line-height:1.55;\">बंद ऐप में फ़ोन की असली रिंगटोन व लॉक-स्क्रीन कॉल स्क्रीन चलाने के लिए कृपया नया <strong>v25.14 APK</strong> इंस्टॉल करें।</div>" +
+      "</div>";
+    }
+
+    return "<div class=\"kc-alert-status-card\" style=\"background:linear-gradient(155deg, var(--bg-elevated), rgba(204,132,12,0.09));\">" +
+      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;\">" +
+        "<div style=\"font-family:'Yatra One',serif; font-size:16px; color:var(--primary);\">📞 व्हाट्सऐप-ग्रेड कॉल व नोटिफिकेशन स्थिति</div>" +
+        pill(allGood, "🟢 पूर्ण सक्रिय", "🟠 सेटअप बाकी") +
+      "</div>" +
+      "<div class=\"kc-status-row\">" +
+        "<span>🔔 फ़ोन नोटिफिकेशन अनुमति</span>" +
+        "<div style=\"display:flex; align-items:center; gap:6px;\">" + pill(st.postNotifications, "चालू ✓", "बंद") +
+          (!st.postNotifications && st.nativeBridge ? "<button type=\"button\" class=\"sm-btn\" onclick=\"KCNativeNotify.requestNotificationPermission(); setTimeout(function(){if(typeof renderNotificationsModal==='function')renderNotificationsModal();},1200);\">चालू करें</button>" : "") +
+        "</div>" +
+      "</div>" +
+      (st.nativeBridge ? (
+        "<div class=\"kc-status-row\">" +
+          "<span>📲 लॉक-स्क्रीन फुल-स्क्रीन कॉल</span>" +
+          "<div style=\"display:flex; align-items:center; gap:6px;\">" + pill(st.fullScreenIntent, "चालू ✓", "अनुमति दें") +
+            (!st.fullScreenIntent ? "<button type=\"button\" class=\"sm-btn\" onclick=\"KCNativeNotify.openFullScreenIntentSettings()\">खोलें →</button>" : "") +
+          "</div>" +
+        "</div>" +
+        "<div class=\"kc-status-row\">" +
+          "<span>🔋 बैकग्राउंड बैटरी छूट" + (isMi ? " (Mi/Redmi ज़रूरी)" : "") + "</span>" +
+          "<div style=\"display:flex; align-items:center; gap:6px;\">" + pill(st.batteryUnrestricted, "छूट प्राप्त ✓", "रोक लगी है") +
+            (!st.batteryUnrestricted ? "<button type=\"button\" class=\"sm-btn\" onclick=\"KCNativeNotify.requestBatteryUnrestricted()\">छूट दें →</button>" : "") +
+          "</div>" +
+        "</div>"
+      ) : "") +
+      "<div class=\"kc-status-row\">" +
+        "<span>☁️ डिवाइस पुश टोकन (" + (boundEm ? esc(boundEm) : "लॉगिन करें") + ")</span>" +
+        pill(hasToken && !!boundEm, "जुड़ा हुआ ✓", hasToken ? "लॉगिन करें" : "प्रतीक्षारत") +
+      "</div>" +
+      "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:10px;\">" +
+        (st.nativeBridge ? "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"KCNativeNotify.testIncomingCallRing('काव्य चौपाल टेस्ट कॉल','audio')\">📞 टेस्ट कॉल घंटी बजाएँ</button>" : "") +
+        (st.nativeBridge ? "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"KCNativeNotify.openAutostartSettings()\">⚡ ऑटो-स्टार्ट / ऐप सेटिंग</button>" : "") +
+        (st.nativeBridge ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"KCNativeNotify.openChannelSettings('kc_incoming_calls_v2')\">🔊 कॉल रिंगटोन सेटिंग</button>" : "") +
+      "</div>" +
+    "</div>";
+  };
+
   function registerNativeFcmToken(emailOverride) {
-    if (!isCapNative() || !window.Capacitor || !window.Capacitor.Plugins) return;
+    if (!isCapNative()) return;
+    // 1. Native Java bridge FCM token fetch (works independently even if Capacitor plugin delays)
+    window.kcSyncNativeFcmTokenNow(emailOverride);
+
+    if (!window.Capacitor || !window.Capacitor.Plugins) return;
     var Push = window.Capacitor.Plugins.PushNotifications;
     if (!Push) return;
 
@@ -42011,7 +42223,7 @@ window.addEventListener("beforeunload", function() {
       try {
         if (typeof Push.createChannel === "function") {
           Push.createChannel({
-            id: "kc_incoming_calls",
+            id: "kc_incoming_calls_v2",
             name: "काव्य चौपाल इनकमिंग कॉल",
             description: "व्हाट्सऐप की तरह इनकमिंग ऑडियो/वीडियो कॉल अलर्ट",
             importance: 5,
@@ -42019,9 +42231,17 @@ window.addEventListener("beforeunload", function() {
             vibration: true
           }).catch(function() {});
           Push.createChannel({
-            id: "kc_high_alerts",
-            name: "काव्य चौपाल सूचनाएँ व संदेश",
-            description: "नई रचना, टिप्पणी और संदेश अलर्ट",
+            id: "kc_chat_messages_v2",
+            name: "चौपाल सोशल चैट व संदेश",
+            description: "सदस्यों के नए चैट संदेश",
+            importance: 5,
+            visibility: 1,
+            vibration: true
+          }).catch(function() {});
+          Push.createChannel({
+            id: "kc_high_alerts_v2",
+            name: "काव्य चौपाल सूचनाएँ व स्वर-सभा",
+            description: "नई रचना, टिप्पणी और लाइव स्वर-सभा सूचनाएँ",
             importance: 5,
             visibility: 1,
             vibration: true
@@ -42031,34 +42251,32 @@ window.addEventListener("beforeunload", function() {
 
       Push.addListener("registration", function(tokenObj) {
         var tk = tokenObj && tokenObj.value ? tokenObj.value : "";
-        if (!tk) return;
-        window.KC_NATIVE_FCM_TOKEN = tk;
-        try { localStorage.setItem("kc_native_fcm_token", tk); } catch (e) {}
-        if (window.db && typeof ROOT_COL !== "undefined") {
-          var em = emailOverride || getActiveEmail() || "guest";
-          var docId = "tk_" + tk.slice(0, 24).replace(/[^a-zA-Z0-9_-]/g, "");
-          db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(docId).set({
-            token: tk,
-            email: em,
-            platform: "android-native",
-            appVersion: window.KC_APP_VERSION,
-            updatedAt: Date.now()
-          }, { merge: true }).catch(function() {});
-        }
+        if (tk) kcSaveFcmTokenToFirestore(tk, emailOverride);
       });
 
       Push.addListener("pushNotificationReceived", function(notif) {
-        var t = (notif && notif.title) || "काव्य चौपाल";
-        var b = (notif && notif.body) || "";
-        var ch = (notif && notif.data && notif.data.type === "incoming_call") ? "kc_incoming_calls" : "kc_high_alerts";
-        sendNativeNotification(t, b, [400, 180, 400, 180, 400], ch);
-        if (notif && notif.data && notif.data.type === "incoming_call") {
-          setTimeout(checkRingingCallsNow, 250);
+        var data = (notif && notif.data) || {};
+        if (data.type === "incoming_call") {
+          setTimeout(checkRingingCallsNow, 200);
+          return;
         }
+        if (data.type === "call_ended" || data.type === "call_cancelled") {
+          if (typeof window.hideIncomingCallOverlay === "function") window.hideIncomingCallOverlay();
+          return;
+        }
+        var t = (notif && notif.title) || data.title || "काव्य चौपाल";
+        var b = (notif && notif.body) || data.body || "";
+        var ch = (data.type === "social_chat") ? "kc_chat_messages_v2" : "kc_high_alerts_v2";
+        sendNativeNotification(t, b, [280, 140, 280], ch);
       });
 
-      Push.addListener("pushNotificationActionPerformed", function() {
-        setTimeout(checkRingingCallsNow, 200);
+      Push.addListener("pushNotificationActionPerformed", function(act) {
+        var data = (act && act.notification && act.notification.data) || {};
+        if (data.type === "incoming_call") {
+          setTimeout(checkRingingCallsNow, 200);
+        } else {
+          window.kcHandleNativeAction({ action: "open_notif", notifType: data.type || "info", targetId: data.notifId || "" });
+        }
       });
     }
 
@@ -42077,7 +42295,7 @@ window.addEventListener("beforeunload", function() {
           id: idNum,
           title: title || "काव्य चौपाल",
           body: body || "नई सूचना प्राप्त हुई है।",
-          channelId: channelId || "kc_high_alerts",
+          channelId: channelId || "kc_high_alerts_v2",
           schedule: { at: new Date(Date.now() + 150) },
           smallIcon: "ic_launcher"
         }]
@@ -42130,7 +42348,7 @@ window.addEventListener("beforeunload", function() {
             _lastCallAlertId = ringingDoc.id;
             var caller = ringingDoc.callerName || ringingDoc.callerEmail || "काव्य चौपाल सदस्य";
             var kind = ringingDoc.callType === "video" ? "वीडियो कॉल" : "ऑडियो कॉल";
-            sendNativeNotification("📞 इनकमिंग " + kind, caller + " आपको कॉल कर रहे हैं", [400, 180, 400, 180, 400], "kc_incoming_calls");
+            sendNativeNotification("📞 इनकमिंग " + kind, caller + " आपको कॉल कर रहे हैं", [400, 180, 400, 180, 400], "kc_incoming_calls_v2");
           }
         }
       }).catch(function() {});
@@ -42143,7 +42361,7 @@ window.addEventListener("beforeunload", function() {
       var LN = window.Capacitor.Plugins.LocalNotifications;
       var done = function() {
         if (typeof showToast === "function") showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
-        sendNativeNotification("काव्य चौपाल सूचनाएँ सक्रिय 🔔", "अब कॉल, संदेश और नई सूचनाएँ सीधे आपके फ़ोन पर आएँगी।", [250, 120, 250], "kc_high_alerts");
+        sendNativeNotification("काव्य चौपाल सूचनाएँ सक्रिय 🔔", "अब कॉल, संदेश और नई सूचनाएँ सीधे आपके फ़ोन पर आएँगी।", [250, 120, 250], "kc_high_alerts_v2");
         window.renderHomePushSetupBanner();
         smoothInPlaceRefresh(false);
       };
@@ -42161,6 +42379,15 @@ window.addEventListener("beforeunload", function() {
     window.renderNotificationsModal = function() {
       var r = _origRenderNotifModal.apply(this, arguments);
       var body = document.getElementById("notif-modal-body");
+      if (body && typeof window.kcBuildNativeCallSetupCardHtml === "function") {
+        var existingCard = document.getElementById("kc-native-call-setup-box");
+        var wrapHtml = "<div id=\"kc-native-call-setup-box\">" + window.kcBuildNativeCallSetupCardHtml() + "</div>";
+        if (existingCard) {
+          existingCard.outerHTML = wrapHtml;
+        } else {
+          body.insertAdjacentHTML("afterbegin", wrapHtml);
+        }
+      }
       var granted = false;
       try { granted = (localStorage.getItem(NOTIF_GRANT_KEY) === "1"); } catch (e) {}
       if (body && (granted || isCapNative())) {
@@ -42185,12 +42412,23 @@ window.addEventListener("beforeunload", function() {
     updateAboutCardUI(null, "सक्रिय", null, false);
     if (typeof window.kcBindUnifiedBackSystem === "function") window.kcBindUnifiedBackSystem();
     registerNativeFcmToken();
+    kcPollNativePendingAction();
     checkRingingCallsNow();
   }, 500);
 
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") {
+      window.kcSyncNativeFcmTokenNow();
+      kcPollNativePendingAction();
+    }
+  });
+
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
-  setTimeout(function() { checkForAppUpdate(false); }, 3500);
-  setInterval(checkRingingCallsNow, 4000);
+  setTimeout(function() { checkForAppUpdate(false); window.kcSyncNativeFcmTokenNow(); }, 3500);
+  setInterval(function() {
+    window.kcSyncNativeFcmTokenNow();
+    checkRingingCallsNow();
+  }, 4000);
 })();
 </script>
 <script id="kc-admin-desig-bars-v16-83-js">
