@@ -347,11 +347,57 @@
   };
 
   // Strict detector for Gmail / Google / OAuth provider avatars — NEVER allowed as a poet/admin portrait!
+  window.kcBlurActiveField = function() {
+    try {
+      var ae = document.activeElement;
+      if (ae && ae !== document.body && typeof ae.blur === "function") ae.blur();
+    } catch (e) {}
+  };
+  window.kcIsFacebookVideoUrl = function(rawUrl) {
+    var s = String(rawUrl || "").trim().toLowerCase();
+    return s.indexOf("facebook.com/") !== -1 || s.indexOf("fb.watch/") !== -1 || s.indexOf("fb.com/") !== -1;
+  };
+  window.kcIsFacebookReelUrl = function(rawUrl) {
+    var s = String(rawUrl || "").trim().toLowerCase();
+    return s.indexOf("/reel/") !== -1 || s.indexOf("/reels/") !== -1 || s.indexOf("/share/r/") !== -1;
+  };
+  window.kcNormalizeFacebookUrl = function(rawUrl) {
+    var s = String(rawUrl || "").trim();
+    if (!s) return "";
+    s = s.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i, "$1www.facebook.com");
+    return s;
+  };
+  window.kcResolveFacebookMetaViaWorker = function(rawUrl) {
+    var clean = window.kcNormalizeFacebookUrl(rawUrl);
+    if (!window.kcIsFacebookVideoUrl(clean)) return Promise.resolve(null);
+    var base = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+    return fetch(base + "/resolve-fb?url=" + encodeURIComponent(clean), { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .catch(function() { return null; });
+  };
   window.kcSafeGetLS = function(k, defVal) {
     try { var v = localStorage.getItem(k); return v === null ? defVal : v; } catch (e) { return defVal; }
   };
   window.kcSafeSetLS = function(k, v) {
     try { localStorage.setItem(k, v); } catch (e) {}
+  };
+  window._kcActiveVideoModalBlobUrl = "";
+  window.kcSetVideoModalBlobUrl = function(url) {
+    try {
+      if (window._kcActiveVideoModalBlobUrl && window._kcActiveVideoModalBlobUrl !== url) {
+        URL.revokeObjectURL(window._kcActiveVideoModalBlobUrl);
+      }
+    } catch (e) {}
+    window._kcActiveVideoModalBlobUrl = url || "";
+    return url || "";
+  };
+  window.kcRevokeVideoModalBlobUrl = function() {
+    try {
+      if (window._kcActiveVideoModalBlobUrl) {
+        URL.revokeObjectURL(window._kcActiveVideoModalBlobUrl);
+      }
+    } catch (e) {}
+    window._kcActiveVideoModalBlobUrl = "";
   };
   window.kcIsEmailAvatarUrl = function(src) {
     if (!src || typeof src !== "string") return false;
@@ -441,8 +487,10 @@
       }
     } catch (e) {}
     try {
-      var oldSs = document.getElementById("kc-swarsabha-overlay");
-      if (oldSs && oldSs.parentNode) oldSs.parentNode.removeChild(oldSs);
+      ["kc-ss24-overlay", "kc-swarsabha-overlay"].forEach(function(ovId) {
+        var el = document.getElementById(ovId);
+        if (el && el.parentNode) el.parentNode.removeChild(el);
+      });
     } catch (e) {}
   };
 
@@ -526,7 +574,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.32 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.35 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -2223,7 +2271,7 @@
     #toast {
       position: fixed; left: 50%; top: 74px; transform: translateX(-50%) translateY(-16px);
       background: rgba(35, 17, 14, 0.94); color: #F7DC8B; border: 1.5px solid var(--gold); padding: 8px 16px; border-radius: 99px;
-      font-size: 12.5px; font-weight: 700; z-index: 10200; opacity: 0; pointer-events: none; transition: all 0.25s ease;
+      font-size: 12.5px; font-weight: 700; z-index: 99999999 !important; opacity: 0; pointer-events: none; transition: all 0.25s ease;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); max-width: 92vw; text-align: center;
     }
     #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
@@ -5871,7 +5919,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   }
 
 /* ---------------- SECTION 09: KC-RTC HYPERNOVA CALLING & HD SCREEN SHARE HUB ---------------- */
-#global-incoming-call-overlay {  }
+#global-incoming-call-overlay { z-index: 999995 !important; }
   video[id^="remote-rtc-video-"], #local-rtc-video {
     transform: translateZ(0);
     backface-visibility: hidden;
@@ -6290,6 +6338,86 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 /* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
 
+/* [v25.35] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
+.kcs16-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  align-items: center;
+}
+.kcs16-chip {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kcs16-chip.active {
+  background: linear-gradient(135deg, #7B1620 0%, #B45309 100%);
+  color: #FFF9EC;
+  border-color: var(--gold);
+  box-shadow: 0 4px 12px rgba(123, 22, 32, 0.22);
+}
+[data-theme="night"] .kcs16-chip.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #1A0B05;
+}
+.kc-vid-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+.kc-vid-act-btn {
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.kc-vid-act-btn.save {
+  background: linear-gradient(135deg, rgba(246, 218, 134, 0.35), rgba(198, 146, 44, 0.2));
+  border-color: var(--gold);
+  color: var(--primary);
+}
+.kc-vid-act-btn.del {
+  background: rgba(217, 38, 78, 0.1);
+  border-color: rgba(217, 38, 78, 0.38);
+  color: #D9264E;
+}
+.fb-reel-embed-box {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto 12px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #000;
+  border: 1.5px solid var(--gold);
+}
+.fb-reel-embed-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+
 </style>
 </head>
 <body>
@@ -6643,7 +6771,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.32</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.35</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6657,7 +6785,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.32</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.35</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -6798,6 +6926,20 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   </div>
 
   <!-- ================= VIDEO PLAYER MODAL ================= -->
+  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v25.35) ================= -->
+  <div class="modal-overlay" id="video-editor-modal" style="z-index:480;" onclick="closeModalOnBg(event, 'video-editor-modal')">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <div style="display:flex; align-items:center; gap:9px; min-width:0;">
+          <button class="close-btn" style="width:auto; padding:0 11px; border-radius:99px; font-size:13px; font-weight:700;" onclick="closeModal('video-editor-modal')">← वापस</button>
+          <h3 class="modal-title" id="video-editor-title">🎬 वीडियो जोड़ें / संपादित करें</h3>
+        </div>
+        <button class="close-btn" onclick="closeModal('video-editor-modal')">✕</button>
+      </div>
+      <div class="modal-body" id="video-editor-body"></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="video-modal" onclick="closeModalOnBg(event, 'video-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -6874,7 +7016,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <canvas id="bday-canvas" width="1080" height="1350" style="display:none;"></canvas>
   <div id="dad-burst-layer"></div>
     <!-- इनकमिंग कॉल रिंगिंग पॉपअप ओवरले (पूरी स्क्रीन के ऊपर) -->
-<div id="global-incoming-call-overlay" style="display:none; position:fixed; inset:0; z-index:10050; background:rgba(15,6,9,0.86); backdrop-filter:blur(8px); align-items:center; justify-content:center; padding:18px;">
+<div id="global-incoming-call-overlay" style="display:none; position:fixed; inset:0; z-index:999995; background:rgba(15,6,9,0.86); backdrop-filter:blur(8px); align-items:center; justify-content:center; padding:18px;">
   <div id="global-incoming-call-card" style="width:100%; max-width:420px; border-radius:24px; padding:26px 20px; text-align:center; background:linear-gradient(155deg, #5B1118 0%, #24090E 100%); color:#FFF9EC; border:2.5px solid #F7DC8B; box-shadow:0 24px 60px rgba(0,0,0,0.65);"></div>
 </div>
   <div id="toast"></div>
@@ -6884,7 +7026,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798240000000;
+      var CUR_EPOCH = 1798270000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8855,7 +8997,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.32 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.35 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -15453,8 +15595,8 @@ function syncAdminToLinkedPoet(admObj) {
     if (admObj.city) matchedPoet.city = admObj.city;
     if (admObj.photo) matchedPoet.photo = admObj.photo;
     if (aEmail) matchedPoet.ownerEmail = aEmail;
-    if (admObj.designation) matchedPoet.occupation = admObj.designation;
-    if (admObj.role || admObj.bio) matchedPoet.special = admObj.role || admObj.bio;
+    if (admObj.designation && !matchedPoet.occupation) matchedPoet.occupation = admObj.designation;
+    if ((admObj.role || admObj.bio) && !matchedPoet.special) matchedPoet.special = admObj.role || admObj.bio;
     if (admObj.bio) matchedPoet.bio = admObj.bio;
     admObj.linkedPoetId = matchedPoet.id;
     cloudSaveDoc("poets", matchedPoet.id, matchedPoet);
@@ -15921,6 +16063,9 @@ function handleImageUpload(input, targetKey, previewId, maxDim, keepPng) {
       c.getContext("2d").drawImage(img, 0, 0, w, h);
       var dataUrl = (keepPng && file.type === "image/png") ? c.toDataURL("image/png") : c.toDataURL("image/jpeg", 0.82);
       state[targetKey] = dataUrl;
+      if (targetKey === "tempPoetPhoto") state.tempPoetPhotoCleared = false;
+      if (targetKey === "tempPublicPoetPhoto") state.tempPublicPoetPhotoCleared = false;
+      if (targetKey === "tempAdminPhoto") state.tempAdminPhotoCleared = false;
       var prev = document.getElementById(previewId); if (prev) prev.innerHTML = "<img src=\"" + dataUrl + "\" alt=\"preview\">";
       showToast("कवि चित्र तैयार है ✓");
     };
@@ -16128,9 +16273,12 @@ function renderAdminStudio() {
     contentHtml =
       "<div class=\"form-box\">" +
         "<h4 class=\"section-title\">" + (ept ? "✏️ कवि प्रोफ़ाइल संपादित करें" : "➕ नई कवि प्रोफ़ाइल जोड़ें") + "</h4>" +
-        "<div class=\"field\"><label>कवि चित्र अपलोड करें</label><div class=\"photo-preview-row\"><div class=\"photo-preview-thumb\" id=\"adm-poet-photo-prev\">" + (curPtPhoto ? ("<img src=\"" + curPtPhoto + "\">") : "✒️") + "</div><div style=\"flex:1;\"><input type=\"file\" accept=\"image/*\" onchange=\"handleImageUpload(this, 'tempPoetPhoto', 'adm-poet-photo-prev', 360)\" />" + (curPtPhoto ? ("<button type=\"button\" class=\"sm-btn del\" style=\"margin-top:6px;\" onclick=\"state.tempPoetPhoto=''; if(state.editingPoetId){var _p=state.poets.find(function(x){return x.id===state.editingPoetId;}); if(_p)_p.photo='';} renderAdminStudio()\">चित्र हटाएँ</button>") : "") + "</div></div></div>" +
+        "<div class=\"field\"><label>कवि चित्र अपलोड करें</label><div class=\"photo-preview-row\"><div class=\"photo-preview-thumb\" id=\"adm-poet-photo-prev\">" + (curPtPhoto ? ("<img src=\"" + curPtPhoto + "\">") : "✒️") + "</div><div style=\"flex:1;\"><input type=\"file\" accept=\"image/*\" onchange=\"handleImageUpload(this, 'tempPoetPhoto', 'adm-poet-photo-prev', 360)\" />" + (curPtPhoto ? ("<button type=\"button\" class=\"sm-btn del\" style=\"margin-top:6px;\" onclick=\"state.tempPoetPhoto=''; state.tempPoetPhotoCleared=true; var _prv=document.getElementById('adm-poet-photo-prev'); if(_prv)_prv.innerHTML='✒️'; showToast('चित्र हटाने हेतु चिह्नित — नीचे अपडेट/सहेजें दबाएँ');\">चित्र हटाएँ</button>") : "") + "</div></div></div>" +
         "<div class=\"field\"><label>कवि का नाम *</label><input id=\"f-poet-name\" value=\"" + esc(ept ? ept.name : "") + "\" placeholder=\"कवि का पूरा नाम...\" /></div>" +
-        "<div class=\"field\"><label>लॉगिन ईमेल (ईमेल लॉगिन पर प्रोफ़ाइल ऑटो-सिंक हेतु)</label><input id=\"f-poet-email\" type=\"email\" value=\"" + esc(ept ? (ept.ownerEmail || ept.email || "") : "") + "\" placeholder=\"जैसे: name@gmail.com\" /></div>" +
+        "<div class=\"two-fields\">" +
+          "<div class=\"field\"><label>लॉगिन ईमेल (ऑटो-सिंक हेतु)</label><input id=\"f-poet-email\" type=\"email\" value=\"" + esc(ept ? (ept.ownerEmail || ept.email || "") : "") + "\" placeholder=\"जैसे: name@gmail.com\" /></div>" +
+          "<div class=\"field\"><label>मोबाइल नम्बर 🔒</label><input id=\"f-poet-mobile\" type=\"tel\" value=\"" + esc(ept ? (ept.mobile || "") : "") + "\" placeholder=\"वैकल्पिक\" /></div>" +
+        "</div>" +
         "<div class=\"two-fields\">" +
           "<div class=\"field\"><label>जन्म तिथि</label><input id=\"f-poet-birth\" value=\"" + esc(ept ? ept.birth : "") + "\" placeholder=\"जैसे: 11 जनवरी 1987\" /></div>" +
           "<div class=\"field\"><label>पुण्यतिथि (यदि दिवंगत हों)</label><input id=\"f-poet-death\" value=\"" + esc(ept ? ept.death : "") + "\" placeholder=\"वैकल्पिक\" /></div>" +
@@ -16193,28 +16341,49 @@ function renderAdminStudio() {
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(b.title) + "</div><div class=\"admin-item-sub\">" + esc(b.author) + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteEbook(dec('" + arg(b.id) + "'))\">हटाएँ</button></div></div>";
       }).join("");
   } else if (state.adminTab === "events") {
+    var eev = state.editingEventId ? state.events.find(function(x) { return x.id === state.editingEventId; }) : null;
     contentHtml =
       "<div class=\"form-box\">" +
-        "<h4 class=\"section-title\">📅 नया कार्यक्रम जोड़ें</h4>" +
-        "<div class=\"field\"><label>कार्यक्रम का नाम *</label><input id=\"f-evt-title\" /></div>" +
-        "<div class=\"two-fields\"><div class=\"field\"><label>तिथि</label><input id=\"f-evt-date\" /></div><div class=\"field\"><label>समय</label><input id=\"f-evt-time\" /></div></div>" +
-        "<div class=\"field\"><label>विवरण</label><textarea id=\"f-evt-desc\"></textarea></div>" +
-        "<button type=\"button\" class=\"action-btn primary\" onclick=\"saveEventForm()\">कार्यक्रम जोड़ें</button>" +
+        "<h4 class=\"section-title\">" + (eev ? "✏️ कार्यक्रम संपादित करें" : "📅 नया कार्यक्रम जोड़ें") + "</h4>" +
+        "<div class=\"field\"><label>कार्यक्रम का नाम *</label><input id=\"f-evt-title\" value=\"" + esc(eev ? eev.title : "") + "\" placeholder=\"जैसे: मासिक काव्य गोष्ठी...\" /></div>" +
+        "<div class=\"two-fields\"><div class=\"field\"><label>तिथि</label><input id=\"f-evt-date\" value=\"" + esc(eev ? (eev.date || "") : "") + "\" placeholder=\"जैसे: 15 दिसम्बर 2026\" /></div><div class=\"field\"><label>समय</label><input id=\"f-evt-time\" value=\"" + esc(eev ? (eev.time || "") : "") + "\" placeholder=\"जैसे: रात्रि 8:00 बजे\" /></div></div>" +
+        "<div class=\"field\"><label>विवरण</label><textarea id=\"f-evt-desc\">" + esc(eev ? (eev.description || "") : "") + "</textarea></div>" +
+        "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveEventForm()\">" + (eev ? "💾 कार्यक्रम अपडेट करें" : "📅 कार्यक्रम जोड़ें") + "</button>" + (eev ? "<button type=\"button\" class=\"action-btn\" onclick=\"state.editingEventId=null; renderAdminStudio()\">रद्द करें</button>" : "") + "</div>" +
       "</div>" +
       state.events.map(function(ev) {
-        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(ev.title) + "</div><div class=\"admin-item-sub\">" + esc(ev.date || "") + " • " + esc(ev.time || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteEvent(dec('" + arg(ev.id) + "'))\">हटाएँ</button></div></div>";
+        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(ev.title) + "</div><div class=\"admin-item-sub\">" + esc(ev.date || "") + " • " + esc(ev.time || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"editEvent(dec('" + arg(ev.id) + "'))\">✏️ संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteEvent(dec('" + arg(ev.id) + "'))\">🗑️ हटाएँ</button></div></div>";
       }).join("");
   } else if (state.adminTab === "videos") {
+    var evd = state.editingVideoId ? state.videos.find(function(x) { return x.id === state.editingVideoId; }) : null;
     contentHtml =
       "<div class=\"form-box\">" +
-        "<h4 class=\"section-title\">🎬 नया वीडियो / लाइव लिंक जोड़ें</h4>" +
-        "<div class=\"field\"><label>शीर्षक *</label><input id=\"f-vid-title\" /></div>" +
-        "<div class=\"field\"><label>YouTube / वीडियो लिंक *</label><input id=\"f-vid-url\" /></div>" +
-        "<div class=\"field\"><label>विवरण</label><textarea id=\"f-vid-desc\"></textarea></div>" +
-        "<button type=\"button\" class=\"action-btn primary\" onclick=\"saveVideoForm()\">वीडियो जोड़ें</button>" +
+        "<h4 class=\"section-title\">" + (evd ? "✏️ वीडियो संपादित करें" : "🎬 नया वीडियो / YouTube / Facebook लिंक जोड़ें") + "</h4>" +
+        "<div class=\"field\"><label>शीर्षक *</label><input id=\"f-vid-title\" value=\"" + esc(evd ? (evd.title || "") : "") + "\" placeholder=\"जैसे: काव्य चौपाल सजीव गोष्ठी...\" /></div>" +
+        "<div class=\"field\"><label>YouTube / Facebook वीडियो-रील / Drive / MP4 लिंक</label><input id=\"f-vid-url\" type=\"url\" value=\"" + esc(evd ? (evd.url || "") : "") + "\" placeholder=\"https://youtu.be/... या https://www.facebook.com/.../videos/... या /reel/...\" /></div>" +
+        "<div class=\"field\"><label>या फ़ोन गैलरी से सीधा वीडियो फ़ाइल अपलोड करें (वैकल्पिक)</label><input id=\"f-vid-file\" type=\"file\" accept=\"video/*\" onchange=\"kcHandleAdminVideoFilePick(this)\" /><div id=\"f-vid-file-status\" style=\"font-size:11.5px; color:var(--primary); margin-top:4px;\">" + (state.tempAdminVideoFile ? ("✅ फ़ाइल चयनित: " + esc(state.tempAdminVideoFile.name)) : "") + "</div></div>" +
+        "<div class=\"two-fields\">" +
+          "<div class=\"field\"><label>कवि / प्रस्तुतकर्ता</label><input id=\"f-vid-poet\" value=\"" + esc(evd ? (evd.lowerThirdPoet || "") : "") + "\" placeholder=\"वैकल्पिक\" /></div>" +
+          "<div class=\"field\"><label>श्रेणी</label><select id=\"f-vid-cat\">" +
+            ["वीडियो", "📺 यूट्यूब वीडियो", "📘 फेसबुक वीडियो", "🎙️ स्टूडियो रिकॉर्डिंग", "सजीव प्रसारण संग्रह", "कवि सम्मेलन", "चौपाल कार्यशाला"].map(function(ct) {
+              return "<option value=\"" + esc(ct) + "\" " + (evd && evd.category === ct ? "selected" : "") + ">" + esc(ct) + "</option>";
+            }).join("") +
+          "</select></div>" +
+        "</div>" +
+        "<div class=\"field\"><label>विवरण</label><textarea id=\"f-vid-desc\">" + esc(evd ? (evd.description || evd.desc || "") : "") + "</textarea></div>" +
+        "<div class=\"field\"><label style=\"display:inline-flex; align-items:center; gap:7px; cursor:pointer;\"><input type=\"checkbox\" id=\"f-vid-islive\" style=\"width:auto;\" " + (evd && evd.isLive ? "checked" : "") + " /> 🔴 इसे ‘अभी लाइव’ के रूप में होम पर दिखाएँ</label></div>" +
+        "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveVideoForm()\">" + (evd ? "💾 वीडियो अपडेट करें" : "🎬 वीडियो जोड़ें") + "</button>" + (evd ? "<button type=\"button\" class=\"action-btn\" onclick=\"state.editingVideoId=null; state.tempAdminVideoFile=null; renderAdminStudio()\">रद्द करें</button>" : "") + "</div>" +
       "</div>" +
       state.videos.map(function(v) {
-        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + (v.isLive ? "🔴 LIVE • " : "") + esc(v.title) + "</div><div class=\"admin-item-sub\">" + esc(v.url || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteVideo(dec('" + arg(v.id) + "'))\">हटाएँ</button></div></div>";
+        var isFbV = window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(v.url || "");
+        var isYtV = typeof extractYouTubeId === "function" && !!extractYouTubeId(v.url || "");
+        var isDlV = !isYtV && !isFbV && (v.hasLocalBlob || v.cloudMode === "storage" || v.cloudMode === "firestore_chunks" || (v.url && (v.url.indexOf("firebasestorage") !== -1 || /\.(mp4|webm|ogg|m4v)(\?|$)/i.test(v.url))));
+        var tagTxt = v.isLive ? "🔴 LIVE" : (isFbV ? "📘 Facebook" : (isYtV ? "📺 YouTube" : "🎬 वीडियो"));
+        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + tagTxt + " • " + esc(v.title) + "</div><div class=\"admin-item-sub\">" + esc(v.lowerThirdPoet ? (v.lowerThirdPoet + " • ") : "") + esc((v.url || v.category || "").slice(0, 80)) + "</div></div><div class=\"admin-item-btns\">" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('admin-modal'); openVideoPlayer(dec('" + arg(v.id) + "'))\">▶ चलाएँ</button>" +
+          (isDlV ? ("<button type=\"button\" class=\"sm-btn\" onclick=\"kcs16DownloadVideoById('" + arg(v.id) + "')\">⬇️ सेव</button>") : "") +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"editVideo(dec('" + arg(v.id) + "'))\">✏️ एडिट</button>" +
+          "<button type=\"button\" class=\"sm-btn del\" onclick=\"deleteVideo(dec('" + arg(v.id) + "'))\">🗑️ हटाएँ</button>" +
+        "</div></div>";
       }).join("");
   } else if (state.adminTab === "competition") {
     var c = state.competition || DEFAULT_COMPETITION;
@@ -16296,6 +16465,7 @@ function deleteMemberMessage(id) {
 }
 
 function savePoemForm() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var tEl = document.getElementById("f-poem-title"); var pEl = document.getElementById("f-poem-poet");
   var gEl = document.getElementById("f-poem-genre"); var mEl = document.getElementById("f-poem-mood");
   var cEl = document.getElementById("f-poem-content");
@@ -16306,8 +16476,9 @@ function savePoemForm() {
   if (!title || !poet || !content) { showToast("शीर्षक, कवि और रचना भरें"); return; }
   var id = state.editingPoemId || ("poem_" + Date.now());
   var ex = state.poems.find(function(x) { return x.id === id; });
-  var autoImg = generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
-  var item = {
+  var keepCustomCover = !!(ex && ex.isCustomUploadedCover && ex.bhavImage);
+  var autoImg = keepCustomCover ? ex.bhavImage : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
+  var item = Object.assign({}, ex || {}, {
     id: id,
     title: title,
     poet: poet,
@@ -16317,19 +16488,27 @@ function savePoemForm() {
     content: content,
     glossary: ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim(),
     ownerEmail: (ex && ex.ownerEmail) || "",
-    createdAt: ex ? ex.createdAt : Date.now()
-  };
+    views: Number((ex && ex.views) || 0),
+    daad: (ex && ex.daad) || { wah: 0, tali: 0, phool: 0 },
+    createdAt: ex ? ex.createdAt : Date.now(),
+    updatedAt: Date.now()
+  });
   if (ex) state.poems = state.poems.map(function(x) { return x.id === id ? item : x; }); else state.poems.unshift(item);
   cloudSaveDoc("poems", id, item).then(function() {
     state.editingPoemId = null;
-    pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
+    if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
     renderAll();
     closeModal("admin-modal");
     openReader(id);
-    showToast("रचना व स्वतः भाव-चित्र प्रकाशित हुए ✨");
+    showToast(ex ? "रचना सफलतापूर्वक अपडेट हो गई ✨" : "रचना व स्वतः भाव-चित्र प्रकाशित हुए ✨");
   });
 }
-function editPoem(id) { state.editingPoemId = id; renderAdminStudio(); }
+function editPoem(id) {
+  state.adminTab = "poems";
+  state.editingPoemId = id;
+  renderAdminStudio();
+  var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+}
 function deletePoem(id) { if (!confirm("हटाएं?")) return; state.poems = state.poems.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("poems", id).then(function() { renderAll(); renderAdminStudio(); }); }
 
 function syncPoetToLinkedAdmin(poetObj) {
@@ -16360,13 +16539,17 @@ function syncPoetToLinkedAdmin(poetObj) {
 }
 
 function savePoetForm() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var nEl = document.getElementById("f-poet-name");
   var name = nEl ? nEl.value.trim() : ""; if (!name) { showToast("कवि का नाम लिखें"); return; }
   var id = state.editingPoetId || ("poet_" + Date.now());
   var ex = state.poets.find(function(x) { return x.id === id; }) || {};
+  var oldName = ex.name || "";
   var birthLoc = readLocationCascadeValue("adm-birth");
   var currLoc = readLocationCascadeValue("adm-curr");
-  var item = {
+  var photoCleared = !!state.tempPoetPhotoCleared;
+  var finalPhoto = photoCleared ? "" : (state.tempPoetPhoto || ex.photo || "");
+  var item = Object.assign({}, ex, {
     id: id, name: name, ownerEmail: (document.getElementById("f-poet-email") ? document.getElementById("f-poet-email").value.trim().toLowerCase() : (ex.ownerEmail || "")),
     mobile: (document.getElementById("f-poet-mobile") ? document.getElementById("f-poet-mobile").value.trim() : (ex.mobile || "")),
     birth: (document.getElementById("f-poet-birth") || { value: "" }).value.trim(),
@@ -16382,16 +16565,53 @@ function savePoetForm() {
     awards: (document.getElementById("f-poet-awards") || { value: "" }).value.trim(),
     quote: (document.getElementById("f-poet-quote") || { value: "" }).value.trim(),
     special: (document.getElementById("f-poet-special") || { value: "" }).value.trim(),
-    photo: state.tempPoetPhoto || ex.photo || "", bio: "", views: Number(ex.views || 0), hideViews: !!((document.getElementById("f-poet-hide-views") || { checked: false }).checked)
-  };
+    photo: finalPhoto,
+    _photoExplicitlyCleared: photoCleared,
+    bio: ex.bio || "",
+    views: Number(ex.views || 0),
+    hideViews: !!((document.getElementById("f-poet-hide-views") || { checked: false }).checked),
+    updatedAt: Date.now()
+  });
   var existed = state.poets.some(function(x) { return x.id === id; });
-  if (existed) state.poets = state.poets.map(function(x) { return x.id === id ? item : x; }); else state.poets.push(item);
-  syncPoetToLinkedAdmin(item); cloudSaveDoc("poets", id, item).then(function() { state.editingPoetId = null; state.tempPoetPhoto = ""; renderAll(); renderAdminStudio(); showToast("कवि परिचय व चित्र (व संबद्ध एडमिन प्रोफ़ाइल) सहेजे गए ✨"); });
+  if (existed) {
+    state.poets = state.poets.map(function(x) { return x.id === id ? item : x; });
+    if (oldName && oldName !== name) {
+      state.poems.forEach(function(pm) {
+        if ((pm.poet || "").trim() === oldName.trim()) {
+          pm.poet = name;
+          cloudSaveDoc("poems", pm.id, pm);
+        }
+      });
+    }
+  } else {
+    state.poets.push(item);
+  }
+  syncPoetToLinkedAdmin(item);
+  cloudSaveDoc("poets", id, item).then(function() {
+    state.editingPoetId = null;
+    state.tempPoetPhoto = "";
+    state.tempPoetPhotoCleared = false;
+    var pdv = document.getElementById("poet-detail-view");
+    if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
+      try { renderPoetDetail(name); } catch (e) {}
+    }
+    renderAll();
+    renderAdminStudio();
+    showToast("कवि परिचय व चित्र (व संबद्ध एडमिन प्रोफ़ाइल) सहेजे गए ✨");
+  });
 }
-function editPoet(id) { state.editingPoetId = id; state.tempPoetPhoto = ""; renderAdminStudio(); }
+function editPoet(id) {
+  state.adminTab = "poets";
+  state.editingPoetId = id;
+  state.tempPoetPhoto = "";
+  state.tempPoetPhotoCleared = false;
+  renderAdminStudio();
+  var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+}
 function deletePoet(id) { if (!confirm("हटाएं?")) return; state.poets = state.poets.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("poets", id).then(function() { renderAll(); renderAdminStudio(); }); }
 
 function saveAdminMemberForm() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var nEl = document.getElementById("f-adm-name"); var dEl = document.getElementById("f-adm-desig");
   var name = nEl ? nEl.value.trim() : ""; var designation = dEl ? dEl.value.trim() : "";
   if (!name || !designation) { showToast("नाम और पद लिखें"); return; }
@@ -16399,7 +16619,7 @@ function saveAdminMemberForm() {
   var ex = state.admins.find(function(x) { return x.id === id; }) || {};
   var linkedPt = getLinkedPoetForAdmin(Object.assign({}, ex, { name: name }));
   var emailVal = ((document.getElementById("f-adm-email") || { value: "" }).value || ex.ownerEmail || (linkedPt && linkedPt.ownerEmail) || "").trim().toLowerCase();
-  var item = {
+  var item = Object.assign({}, ex, {
     id: id,
     name: name,
     designation: designation,
@@ -16409,33 +16629,235 @@ function saveAdminMemberForm() {
     role: (document.getElementById("f-adm-role") || { value: "" }).value.trim(),
     photo: state.tempAdminPhoto || ex.photo || (linkedPt && linkedPt.photo) || "",
     bio: ex.bio || (linkedPt && (linkedPt.special || linkedPt.bio)) || "",
-    order: ex.order || (state.admins.length + 1)
-  };
+    order: ex.order || (state.admins.length + 1),
+    updatedAt: Date.now()
+  });
   syncAdminToLinkedPoet(item);
   var existed = state.admins.some(function(x) { return x.id === id; });
   if (existed) state.admins = state.admins.map(function(x) { return x.id === id ? item : x; }); else state.admins.push(item);
   cloudSaveDoc("admins", id, item).then(function() { state.editingAdminId = null; state.tempAdminPhoto = ""; renderAll(); renderAdminStudio(); showToast("एडमिन व कवि प्रोफ़ाइल दोनों सिंक होकर सहेजी गईं 👑"); });
 }
-function editAdminMember(id) { state.editingAdminId = id; state.tempAdminPhoto = ""; renderAdminStudio(); }
+function editAdminMember(id) {
+  state.adminTab = "admins";
+  state.editingAdminId = id;
+  state.tempAdminPhoto = "";
+  renderAdminStudio();
+  var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+}
 function deleteAdminMember(id) { if (!confirm("हटाएं?")) return; state.admins = state.admins.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("admins", id).then(function() { renderAll(); renderAdminStudio(); }); }
 
 function saveEventForm() {
-  var title = (document.getElementById("f-evt-title") || { value: "" }).value.trim(); if (!title) { showToast("नाम लिखें"); return; }
-  var id = "evt_" + Date.now();
-  var item = { id: id, title: title, date: (document.getElementById("f-evt-date") || { value: "" }).value.trim(), time: (document.getElementById("f-evt-time") || { value: "" }).value.trim(), status: "आगामी", description: (document.getElementById("f-evt-desc") || { value: "" }).value.trim(), createdAt: Date.now() };
-  state.events.unshift(item); cloudSaveDoc("events", id, item).then(function() { renderAll(); renderAdminStudio(); showToast("कार्यक्रम सहेजा गया 📅"); });
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+  var title = (document.getElementById("f-evt-title") || { value: "" }).value.trim(); if (!title) { showToast("कार्यक्रम का नाम लिखें"); return; }
+  var id = state.editingEventId || ("evt_" + Date.now());
+  var ex = state.events.find(function(x) { return x.id === id; });
+  var item = Object.assign({}, ex || {}, {
+    id: id,
+    title: title,
+    date: (document.getElementById("f-evt-date") || { value: "" }).value.trim(),
+    time: (document.getElementById("f-evt-time") || { value: "" }).value.trim(),
+    status: (ex && ex.status) || "आगामी",
+    description: (document.getElementById("f-evt-desc") || { value: "" }).value.trim(),
+    createdAt: ex ? ex.createdAt : Date.now(),
+    updatedAt: Date.now()
+  });
+  if (ex) state.events = state.events.map(function(x) { return x.id === id ? item : x; }); else state.events.unshift(item);
+  state.editingEventId = null;
+  cloudSaveDoc("events", id, item).then(function() { renderAll(); renderAdminStudio(); showToast(ex ? "कार्यक्रम अपडेट हो गया 📅" : "कार्यक्रम सहेजा गया 📅"); });
 }
-function deleteEvent(id) { state.events = state.events.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("events", id).then(function() { renderAll(); renderAdminStudio(); }); }
+function editEvent(id) {
+  state.adminTab = "events";
+  state.editingEventId = id;
+  renderAdminStudio();
+  var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+}
+function deleteEvent(id) {
+  if (!confirm("क्या आप इस कार्यक्रम को हटाना चाहते हैं?")) return;
+  state.events = state.events.filter(function(x) { return x.id !== id; });
+  cloudDeleteDoc("events", id).then(function() { renderAll(); renderAdminStudio(); showToast("कार्यक्रम हटाया गया"); });
+}
+
+function kcCaptureThumbFromVideoFile(fileBlob) {
+  return new Promise(function(resolve) {
+    try {
+      var u = URL.createObjectURL(fileBlob);
+      var v = document.createElement("video");
+      v.muted = true; v.playsInline = true; v.preload = "metadata"; v.src = u;
+      var done = false;
+      var finish = function(out) {
+        if (done) return; done = true;
+        try { URL.revokeObjectURL(u); } catch (e) {}
+        resolve(out);
+      };
+      setTimeout(function() { finish({ thumb: "", orientation: "horizontal", duration: "" }); }, 4500);
+      v.onloadeddata = function() {
+        try { v.currentTime = Math.min(1.0, (v.duration && isFinite(v.duration)) ? v.duration * 0.15 : 0); } catch (e) {}
+      };
+      v.onseeked = function() {
+        try {
+          var vw = v.videoWidth || 640, vh = v.videoHeight || 360;
+          var c = document.createElement("canvas");
+          var scale = Math.min(1, 480 / Math.max(vw, vh));
+          c.width = Math.max(160, Math.round(vw * scale));
+          c.height = Math.max(160, Math.round(vh * scale));
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          var dur = (v.duration && isFinite(v.duration)) ? (Math.floor(v.duration / 60) + ":" + String(Math.floor(v.duration % 60)).padStart(2, "0")) : "";
+          finish({ thumb: c.toDataURL("image/jpeg", 0.78), orientation: vh > vw ? "vertical" : "horizontal", duration: dur });
+        } catch (e) { finish({ thumb: "", orientation: "horizontal", duration: "" }); }
+      };
+      v.onerror = function() { finish({ thumb: "", orientation: "horizontal", duration: "" }); };
+    } catch (e) { resolve({ thumb: "", orientation: "horizontal", duration: "" }); }
+  });
+}
+
+function kcHandleAdminVideoFilePick(inp) {
+  var f = inp && inp.files && inp.files[0];
+  state.tempAdminVideoFile = f || null;
+  var stEl = document.getElementById("f-vid-file-status");
+  if (stEl) stEl.textContent = f ? ("✅ फ़ाइल चयनित: " + f.name + " (" + (f.size / 1048576).toFixed(1) + " MB)") : "";
+}
 
 function saveVideoForm() {
-  var title = (document.getElementById("f-vid-title") || { value: "" }).value.trim(); var url = (document.getElementById("f-vid-url") || { value: "" }).value.trim(); var desc = (document.getElementById("f-vid-desc") || { value: "" }).value.trim();
-  if (!title || !url) { showToast("शीर्षक व लिंक भरें"); return; }
-  var id = "vid_" + Date.now(); var item = { id: id, title: title, url: url, desc: desc, category: "वीडियो", createdAt: Date.now() };
-  state.videos.unshift(item); cloudSaveDoc("videos", id, item).then(function() { renderAll(); renderAdminStudio(); showToast("वीडियो जुड़ गया 🎬"); });
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+  var title = (document.getElementById("f-vid-title") || { value: "" }).value.trim();
+  var url = (document.getElementById("f-vid-url") || { value: "" }).value.trim();
+  var desc = (document.getElementById("f-vid-desc") || { value: "" }).value.trim();
+  var poet = (document.getElementById("f-vid-poet") || { value: "" }).value.trim();
+  var cat = ((document.getElementById("f-vid-cat") || { value: "वीडियो" }).value || "वीडियो").trim();
+  var isLive = !!((document.getElementById("f-vid-islive") || { checked: false }).checked);
+  var pickedFile = state.tempAdminVideoFile || null;
+  var id = state.editingVideoId || ("vid_" + Date.now());
+  var ex = state.videos.find(function(x) { return x.id === id; });
+
+  if (!title) { showToast("कृपया वीडियो का शीर्षक लिखें"); return; }
+  if (!url && !pickedFile && !(ex && (ex.hasLocalBlob || ex.cloudMode === "firestore_chunks" || ex.cloudMode === "storage"))) {
+    showToast("कृपया YouTube / Facebook लिंक भरें या फ़ोन से वीडियो फ़ाइल चुनें");
+    return;
+  }
+
+  var finalizeSave = function(extraMeta) {
+    var me = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
+    var isFb = window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(url);
+    var ytId = (typeof extractYouTubeId === "function") ? extractYouTubeId(url) : "";
+    var autoCat = cat;
+    if (!ex && cat === "वीडियो") {
+      if (isFb) autoCat = "📘 फेसबुक वीडियो";
+      else if (ytId) autoCat = "📺 यूट्यूब वीडियो";
+      else if (pickedFile) autoCat = "🎬 अपलोडेड वीडियो";
+    }
+    var item = Object.assign({}, ex || {}, {
+      id: id,
+      title: title,
+      url: url || (ex && ex.url) || "",
+      desc: desc,
+      description: desc,
+      lowerThirdPoet: poet || (ex && ex.lowerThirdPoet) || "",
+      category: autoCat,
+      isLive: isLive,
+      date: (ex && ex.date) || new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "short", year: "numeric" }),
+      ownerEmail: (ex && ex.ownerEmail) || me,
+      views: Number((ex && ex.views) || 0),
+      likes: Number((ex && ex.likes) || 0),
+      createdAt: ex ? ex.createdAt : Date.now(),
+      updatedAt: Date.now()
+    }, extraMeta || {});
+    if (ytId && !item.thumb) item.thumb = "https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg";
+
+    if (ex) state.videos = state.videos.map(function(x) { return x.id === id ? item : x; });
+    else state.videos.unshift(item);
+
+    state.editingVideoId = null;
+    state.tempAdminVideoFile = null;
+    cloudSaveDoc("videos", id, item).then(function() {
+      renderAll();
+      if (typeof renderVideosPane === "function") renderVideosPane();
+      renderAdminStudio();
+      showToast(ex ? "वीडियो अपडेट हो गया ✨" : "वीडियो जुड़ गया 🎬");
+    });
+
+    if (pickedFile && typeof window.saveVideoBlobToDB === "function") {
+      window.saveVideoBlobToDB(id, pickedFile).then(function() {
+        if (typeof window.uploadVideoToCloudMultiLayer === "function") {
+          showToast("☁️ वीडियो क्लाउड पर अपलोड हो रहा है…");
+          return window.uploadVideoToCloudMultiLayer(id, pickedFile).then(function(res) {
+            if (res && res.mode === "storage" && res.url) {
+              item.url = res.url; item.cloudMode = "storage";
+            } else if (res && (res.mode === "firestore_chunks" || res.mode === "chunks")) {
+              item.cloudMode = "firestore_chunks"; item.chunkCount = res.totalChunks || res.chunkCount || 0;
+            }
+            cloudSaveDoc("videos", id, item);
+            if (typeof renderVideosPane === "function") renderVideosPane();
+            showToast("☁️ वीडियो क्लाउड सिंक पूर्ण — अब हर फ़ोन पर चलेगा ✨");
+          });
+        }
+      });
+    }
+  };
+
+  if (pickedFile) {
+    showToast("⏳ वीडियो तैयार हो रहा है…");
+    kcCaptureThumbFromVideoFile(pickedFile).then(function(meta) {
+      finalizeSave({
+        thumb: (meta && meta.thumb) || (ex && ex.thumb) || "",
+        orientation: (meta && meta.orientation) || "horizontal",
+        duration: (meta && meta.duration) || "",
+        hasLocalBlob: true,
+        cloudMode: "syncing",
+        mimeType: pickedFile.type || "video/mp4"
+      });
+    });
+  } else if (window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(url)) {
+    showToast("📘 Facebook वीडियो लिंक जाँचा जा रहा है…");
+    window.kcResolveFacebookMetaViaWorker(url).then(function(fbMeta) {
+      var extra = { orientation: window.kcIsFacebookReelUrl(url) ? "vertical" : "horizontal" };
+      if (fbMeta && fbMeta.ok) {
+        if (fbMeta.resolvedUrl) extra.fbResolvedUrl = fbMeta.resolvedUrl;
+        if (fbMeta.thumb && !(ex && ex.thumb)) extra.thumb = fbMeta.thumb;
+        if (fbMeta.isReel) extra.orientation = "vertical";
+      }
+      finalizeSave(extra);
+    });
+  } else {
+    finalizeSave(null);
+  }
 }
-function deleteVideo(id) { state.videos = state.videos.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("videos", id).then(function() { renderAll(); renderAdminStudio(); }); }
+
+function editVideo(id) {
+  state.adminTab = "videos";
+  state.editingVideoId = id;
+  state.tempAdminVideoFile = null;
+  var am = document.getElementById("admin-modal");
+  if (am && !am.classList.contains("open")) {
+    state.adminUnlocked = true;
+    am.classList.add("open");
+  }
+  renderAdminStudio();
+  var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+}
+
+function deleteVideo(id) {
+  if (!confirm("क्या आप इस वीडियो को स्थायी रूप से हटाना चाहते हैं?")) return;
+  state.videos = state.videos.filter(function(x) { return x.id !== id; });
+  if (typeof window.deleteVideoBlobFromDB === "function") { try { window.deleteVideoBlobFromDB(id); } catch (e) {} }
+  if (window.db && typeof ROOT_COL !== "undefined") {
+    try {
+      db.collection(ROOT_COL).doc("video_chunks").collection(id).get().then(function(snap) {
+        if (snap && !snap.empty) snap.forEach(function(d) { d.ref.delete().catch(function() {}); });
+      }).catch(function() {});
+    } catch (e) {}
+  }
+  cloudDeleteDoc("videos", id).then(function() {
+    renderAll();
+    if (typeof renderVideosPane === "function") renderVideosPane();
+    if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+    var am = document.getElementById("admin-modal");
+    if (am && am.classList.contains("open")) renderAdminStudio();
+    showToast("🗑️ वीडियो हटाया गया");
+  });
+}
 
 function saveCompetitionForm() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   state.competition = Object.assign({}, state.competition, {
     title: (document.getElementById("f-cmp-title") || { value: state.competition.title }).value.trim() || state.competition.title,
     prize1: (document.getElementById("f-cmp-p1") || { value: "" }).value.trim(),
@@ -16561,6 +16983,7 @@ function syncConferenceConfigFromSettings() {
 }
 
 function saveSettingsForm() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   try {
     if (!state.settings || typeof state.settings !== "object") {
       state.settings = Object.assign({}, typeof DEFAULT_SETTINGS !== "undefined" ? DEFAULT_SETTINGS : {});
@@ -16890,7 +17313,19 @@ function signOutAccount() {
       window.Capacitor.Plugins.FirebaseAuthentication.signOut().catch(function() {});
     }
   } catch (e) {}
-  try { if (window.KCNativeNotify && typeof window.KCNativeNotify.setLoggedInEmail === "function") window.KCNativeNotify.setLoggedInEmail(""); localStorage.removeItem("kc_fcm_bound_email"); if (typeof window.kcResetTokenSyncGuard === "function") window.kcResetTokenSyncGuard(); } catch (e) {}
+  try {
+    var _tkLogout = "";
+    if (window.KCNativeNotify && typeof window.KCNativeNotify.getFcmToken === "function") {
+      _tkLogout = String(window.KCNativeNotify.getFcmToken() || "").trim();
+    }
+    if (_tkLogout.length > 15 && window.db && typeof ROOT_COL !== "undefined") {
+      var _tkDocId = "tk_" + _tkLogout.slice(0, 28).replace(/[^a-zA-Z0-9_-]/g, "");
+      db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(_tkDocId).set({ email: "", ownerEmail: "", updatedAt: Date.now() }, { merge: true }).catch(function() {});
+    }
+    if (window.KCNativeNotify && typeof window.KCNativeNotify.setLoggedInEmail === "function") window.KCNativeNotify.setLoggedInEmail("");
+    localStorage.removeItem("kc_fcm_bound_email");
+    if (typeof window.kcResetTokenSyncGuard === "function") window.kcResetTokenSyncGuard();
+  } catch (e) {}
   if (auth) { auth.signOut().catch(function() {}); }
   state.currentUser = null;
   state.adminUnlocked = false;
@@ -16987,13 +17422,13 @@ function renderSubmitModal() {
         "<div class=\"field\"><label>🖼️ कवि चित्र (अपना फ़ोटो अपलोड करें)</label>" +
           "<input type=\"file\" accept=\"image/*\" onchange=\"handleImageUpload(this, 'tempPublicPoetPhoto', 'pub-poet-photo-prev', 320)\" />" +
           "<div class=\"photo-preview-row\">" +
-            "<div class=\"photo-preview-thumb\" id=\"pub-poet-photo-prev\">" + (curPhoto ? ("<img src=\"" + curPhoto + "\">") : "✒️") + "</div>" +
-            "<span style=\"font-size:12px; color:var(--text-muted);\">यह चित्र आपकी प्रोफ़ाइल, कवि सूची और आपके निजी कॉर्नर में दिखेगा।</span>" +
+            "<div class=\"photo-preview-thumb\" id=\"pub-poet-photo-prev\">" + ((!state.tempPublicPoetPhotoCleared && curPhoto) ? ("<img src=\"" + curPhoto + "\">") : "✒️") + "</div>" +
+            "<div style=\"flex:1;\"><span style=\"font-size:12px; color:var(--text-muted); display:block;\">यह चित्र आपकी प्रोफ़ाइल, कवि सूची और आपके निजी कॉर्नर में दिखेगा।</span>" + ((!state.tempPublicPoetPhotoCleared && curPhoto) ? "<button type=\"button\" class=\"sm-btn del\" style=\"margin-top:6px;\" onclick=\"state.tempPublicPoetPhoto=''; state.tempPublicPoetPhotoCleared=true; var _p=document.getElementById('pub-poet-photo-prev'); if(_p)_p.innerHTML='✒️'; showToast('चित्र हटाने हेतु चिह्नित — नीचे सहेजें दबाएँ');\">🗑️ चित्र हटाएँ</button>" : "") + "</div>" +
           "</div>" +
         "</div>" +
         "<div class=\"field\"><label>नाम एवं उपनाम *</label><input id=\"sub-poet-name\" value=\"" + esc(activePoetObj ? activePoetObj.name : "") + "\" placeholder=\"जैसे: राहुल द्विवेदी 'स्मित'\" /></div>" +
         "<div class=\"two-fields\">" +
-          "<div class=\"field\"><label>भूमिका / परिचय श्रेणी (ड्रॉप-डाउन)</label><select id=\"sub-poet-occ\">" + ROLE_OPTIONS.map(function(r) { return "<option value=\"" + esc(r) + "\" " + (curRole === r ? "selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select></div>" +
+          "<div class=\"field\"><label>भूमिका / परिचय श्रेणी (ड्रॉप-डाउन)</label><select id=\"sub-poet-occ\">" + (ROLE_OPTIONS.indexOf(curRole) === -1 ? [curRole].concat(ROLE_OPTIONS) : ROLE_OPTIONS).map(function(r) { return "<option value=\"" + esc(r) + "\" " + (curRole === r ? "selected" : "") + ">" + esc(r) + "</option>"; }).join("") + "</select></div>" +
           "<div class=\"field\"><label>जन्म तिथि / वर्ष</label><input id=\"sub-poet-birth\" value=\"" + esc(activePoetObj ? (activePoetObj.birth || "") : "") + "\" placeholder=\"जैसे: 11 जनवरी 1987\" /></div>" +
         "</div>" +
         "<div class=\"two-fields\">" +
@@ -17246,6 +17681,7 @@ function openAdminSubmissionPreview(kind, id) {
 }
 
 function savePreviewPendingPoem(id, andApprove) {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var p = state.pendingPoems.find(function(x) { return x.id === id; });
   if (!p) return;
   p.title = ((document.getElementById("prev-edit-ptitle") || { value: p.title }).value || "").trim() || p.title;
@@ -17266,6 +17702,7 @@ function savePreviewPendingPoem(id, andApprove) {
 }
 
 function savePreviewPendingPoet(id, andApprove) {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var pt = state.pendingPoets.find(function(x) { return x.id === id; });
   if (!pt) return;
   pt.name = ((document.getElementById("prev-edit-ptname") || { value: pt.name }).value || "").trim() || pt.name;
@@ -19788,7 +20225,8 @@ var aiBusy = false;
 
 function injectPWAManifest() {
   try {
-    var manifest = { name: "काव्य चौपाल", short_name: "काव्य चौपाल", start_url: ".", display: "standalone", background_color: "#3E0B14", theme_color: "#5B1118" };
+    if (document.querySelector('link[rel="manifest"]')) return;
+    var manifest = { name: "काव्य चौपाल", short_name: "काव्य चौपाल", start_url: ".", display: "standalone", background_color: "#2B070D", theme_color: "#5B1118" };
     var blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
     var link = document.createElement("link"); link.rel = "manifest"; link.href = URL.createObjectURL(blob); document.head.appendChild(link);
   } catch (e) {}
@@ -19906,7 +20344,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.32";
+  window.KC_STUDIO_ULTRA_VERSION = "25.35";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -21995,6 +22433,10 @@ window.addEventListener("beforeunload", function() {
       st.openStudioRooms = list;
       if (st.subMode === "guest" && !st.joinedAsGuestRoom) renderStudioPane();
     }, function() {});
+    window.__KC_GLOBAL_UNSUBS__ = window.__KC_GLOBAL_UNSUBS__ || [];
+    window.__KC_GLOBAL_UNSUBS__.push(function() {
+      if (openRoomsUnsub) { try { openRoomsUnsub(); } catch (e) {} openRoomsUnsub = null; }
+    });
   }
 
   function leaveStudioRoomAsGuest(silent) {
@@ -22730,7 +23172,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.32 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.35 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -23609,7 +24051,7 @@ window.addEventListener("beforeunload", function() {
         var vp = document.getElementById("kcs16-vod-player");
         if (blob && vp) {
           if (ld) ld.style.display = "none";
-          vp.src = URL.createObjectURL(blob);
+          vp.src = window.kcSetVideoModalBlobUrl(URL.createObjectURL(blob));
           vp.play().catch(function() {});
         } else if (ld) {
           ld.textContent = "यह रिकॉर्डिंग इस डिवाइस पर उपलब्ध नहीं मिली।";
@@ -23620,6 +24062,7 @@ window.addEventListener("beforeunload", function() {
 
   function closeVideoModal(fromPop) {
     cleanupViewerLiveRtc();
+    if (typeof window.kcRevokeVideoModalBlobUrl === "function") window.kcRevokeVideoModalBlobUrl();
     var b = document.getElementById("video-modal-body");
     if (b) b.innerHTML = "";
     if (typeof closeModal === "function") closeModal("video-modal", fromPop);
@@ -23659,22 +24102,51 @@ window.addEventListener("beforeunload", function() {
     var id = decodeURIComponent(encId || "");
     var v = (typeof state !== "undefined" && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === id; }) : null;
     if (!v) return;
-    if (v.url && v.url.indexOf("http") === 0) {
-      window.open(v.url, "_blank", "noopener");
+    var rawUrl = String(v.url || "").trim();
+    var isYt = (typeof extractYouTubeId === "function") && !!extractYouTubeId(rawUrl);
+    var isFb = window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(rawUrl);
+    if (isYt || isFb) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(rawUrl).catch(function() {});
+      }
+      toast(isFb ? "📘 Facebook वीडियो लिंक कॉपी हुआ — बाहरी ऐप में खुल रहा है ↗" : "📺 YouTube वीडियो लिंक कॉपी हुआ — YouTube में खुल रहा है ↗");
+      window.open(rawUrl, "_blank", "noopener");
       return;
     }
-    toast("⏳ डाउनलोड तैयार हो रहा है…");
+    var safeTitle = String(v.title || ("kavya_chaupal_" + id)).replace(/[^a-zA-Z0-9\u0900-\u097F_-]+/g, "_").slice(0, 42) || ("kavya_chaupal_" + id);
+    toast("⏳ वीडियो फ़ोन की गैलरी में सेव करने हेतु तैयार हो रहा है…");
     getVideoBlobFromDB(id).then(function(b) {
-      return b || downloadVideoBlobFromFirestoreChunks(id, v.mimeType);
+      if (b) return b;
+      if (rawUrl && rawUrl.indexOf("http") === 0) {
+        return fetch(rawUrl).then(function(r) { return r.ok ? r.blob() : null; }).catch(function() { return null; });
+      }
+      return null;
+    }).then(function(b) {
+      if (b) return b;
+      return downloadVideoBlobFromFirestoreChunks(id, v.mimeType).then(function(cb) {
+        if (cb) saveVideoBlobToDB(id, cb);
+        return cb;
+      });
     }).then(function(blob) {
-      if (!blob) { toast("डाउनलोड के लिए वीडियो डेटा नहीं मिला"); return; }
-      var ext = (blob.type || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
-      triggerBlobDownload(blob, "kavya_chaupal_" + id + "." + ext);
+      if (blob && blob.size > 0) {
+        var ext = (blob.type || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
+        triggerBlobDownload(blob, safeTitle + "." + ext);
+      } else if (rawUrl && rawUrl.indexOf("http") === 0) {
+        toast("↗ सीधा डाउनलोड लिंक खोला जा रहा है…");
+        window.open(rawUrl, "_blank", "noopener");
+      } else {
+        toast("⚠️ इस वीडियो की फ़ाइल अभी उपलब्ध नहीं मिली (यदि यह दूसरे फ़ोन की लोकल रिकॉर्डिंग है तो पहले क्लाउड सिंक करें)");
+      }
     });
   };
 
   window.kcs16DeleteVideo = function(encId) {
     var id = decodeURIComponent(encId || "");
+    if (typeof window.deleteVideo === "function") {
+      closeVideoModal();
+      window.deleteVideo(id);
+      return;
+    }
     if (!confirm("क्या आप इस वीडियो को हटाना चाहते हैं?")) return;
     if (typeof state !== "undefined" && Array.isArray(state.videos)) {
       state.videos = state.videos.filter(function(x) { return x && x.id !== id; });
@@ -23687,6 +24159,185 @@ window.addEventListener("beforeunload", function() {
     toast("🗑️ वीडियो हटाया गया");
   };
 
+  window.kcCopyVideoLink = function(encId) {
+    var id = decodeURIComponent(encId || "");
+    var v = (typeof state !== "undefined" && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === id; }) : null;
+    if (!v) return;
+    var link = String(v.url || "").trim() || ((window.state && state.settings && state.settings.appShareUrl) || "https://kavya-chaupal.web.app");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(function() { toast("🔗 वीडियो लिंक कॉपी हो गया ✓"); }).catch(function() { toast("🔗 " + link); });
+    } else {
+      toast("🔗 " + link);
+    }
+  };
+
+  var _kcPubVidFile = null;
+  window.kcHandlePublicVideoFilePick = function(inp) {
+    var f = inp && inp.files && inp.files[0];
+    _kcPubVidFile = f || null;
+    var stEl = document.getElementById("ve-file-status");
+    if (stEl) stEl.textContent = f ? ("✅ चयनित वीडियो: " + f.name + " (" + (f.size / 1048576).toFixed(1) + " MB)") : "";
+  };
+
+  window.openVideoEditorModal = function(encId) {
+    var id = encId ? decodeURIComponent(encId) : "";
+    var isAdm = isCurrentUserAdmin();
+    var owner = getCurrentOwnerInfo();
+    if (!owner.email && !isAdm) {
+      toast("🔐 वीडियो जोड़ने के लिए कृपया पहले लॉगिन करें");
+      if (typeof openSubmitModal === "function") openSubmitModal("poet");
+      return;
+    }
+    var ex = id ? ((state.videos || []).find(function(x) { return x && x.id === id; }) || null) : null;
+    if (ex && !canManageVideo(ex)) {
+      toast("आप केवल अपना वीडियो संपादित कर सकते हैं");
+      return;
+    }
+    _kcPubVidFile = null;
+    var tEl = document.getElementById("video-editor-title");
+    var bEl = document.getElementById("video-editor-body");
+    var mEl = document.getElementById("video-editor-modal");
+    if (!bEl || !mEl) return;
+    if (tEl) tEl.textContent = ex ? "✏️ वीडियो संपादित करें" : "➕ नया वीडियो / YouTube / Facebook जोड़ें";
+
+    var defPoet = (ex && ex.lowerThirdPoet) || owner.name || "";
+    var curCat = (ex && ex.category) || "वीडियो";
+    bEl.innerHTML =
+      '<div class="form-box">' +
+        '<div style="font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">आप <strong>YouTube लिंक</strong>, <strong>Facebook वीडियो / रील लिंक</strong>, <strong>Google Drive / MP4 लिंक</strong> या सीधे अपने <strong>फ़ोन की गैलरी से वीडियो</strong> अपलोड कर सकते हैं।</div>' +
+        '<input type="hidden" id="ve-id" value="' + safeEsc(ex ? ex.id : "") + '" />' +
+        '<div class="field"><label>वीडियो का शीर्षक *</label><input id="ve-title" value="' + safeEsc(ex ? (ex.title || "") : "") + '" placeholder="जैसे: मेरी नई कविता / साँझ की ग़ज़ल..." /></div>' +
+        '<div class="field"><label>📺 YouTube या 📘 Facebook वीडियो / रील लिंक (वैकल्पिक यदि नीचे फ़ाइल चुन रहे हैं)</label><input id="ve-url" type="url" value="' + safeEsc(ex ? (ex.url || "") : "") + '" placeholder="https://youtu.be/... या https://www.facebook.com/.../videos/... या /reel/..." /></div>' +
+        '<div class="field"><label>📱 या फ़ोन गैलरी से वीडियो फ़ाइल चुनें (क्लाउड पर सेव होगा)</label><input id="ve-file" type="file" accept="video/*" onchange="kcHandlePublicVideoFilePick(this)" /><div id="ve-file-status" style="font-size:11.5px; color:var(--primary); margin-top:4px;"></div></div>' +
+        '<div class="two-fields">' +
+          '<div class="field"><label>कवि / प्रस्तुतकर्ता नाम</label><input id="ve-poet" value="' + safeEsc(defPoet) + '" placeholder="आपका नाम..." /></div>' +
+          '<div class="field"><label>श्रेणी</label><select id="ve-cat">' +
+            ["वीडियो", "📺 यूट्यूब वीडियो", "📘 फेसबुक वीडियो", "🎙️ स्टूडियो रिकॉर्डिंग", "कवि सम्मेलन", "काव्य पाठ", "चौपाल कार्यशाला"].map(function(ct) {
+              return '<option value="' + safeEsc(ct) + '"' + (curCat === ct ? ' selected' : '') + '>' + safeEsc(ct) + '</option>';
+            }).join("") +
+          '</select></div>' +
+        '</div>' +
+        '<div class="field"><label>संक्षिप्त विवरण (वैकल्पिक)</label><textarea id="ve-desc" style="min-height:70px;" placeholder="वीडियो के बारे में दो शब्द लिखें...">' + safeEsc(ex ? (ex.description || ex.desc || "") : "") + '</textarea></div>' +
+        (isAdm ? ('<div class="field"><label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;"><input type="checkbox" id="ve-islive" style="width:auto;" ' + (ex && ex.isLive ? 'checked' : '') + ' /> 🔴 इसे ‘अभी लाइव’ के रूप में दिखाएँ (केवल एडमिन)</label></div>') : '') +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px;">' +
+          '<button type="button" class="action-btn primary" style="flex:1;" onclick="kcSaveVideoFromModal()">' + (ex ? '💾 बदलाव सहेजें' : '🚀 वीडियो प्रकाशित करें') + '</button>' +
+          '<button type="button" class="action-btn" onclick="closeModal('video-editor-modal')">रद्द करें</button>' +
+        '</div>' +
+      '</div>';
+
+    if (!mEl.classList.contains("open") && typeof pushAppView === "function") {
+      try { pushAppView("video-editor"); } catch (e) {}
+    }
+    mEl.classList.add("open");
+  };
+
+  window.kcSaveVideoFromModal = function() {
+    if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+    var idVal = ((document.getElementById("ve-id") || { value: "" }).value || "").trim();
+    var title = ((document.getElementById("ve-title") || { value: "" }).value || "").trim();
+    var url = ((document.getElementById("ve-url") || { value: "" }).value || "").trim();
+    var poet = ((document.getElementById("ve-poet") || { value: "" }).value || "").trim();
+    var cat = ((document.getElementById("ve-cat") || { value: "वीडियो" }).value || "वीडियो").trim();
+    var desc = ((document.getElementById("ve-desc") || { value: "" }).value || "").trim();
+    var isLive = isCurrentUserAdmin() && !!((document.getElementById("ve-islive") || { checked: false }).checked);
+    var ex = idVal ? ((state.videos || []).find(function(x) { return x && x.id === idVal; }) || null) : null;
+    var picked = _kcPubVidFile;
+
+    if (!title) { toast("कृपया वीडियो का शीर्षक लिखें"); return; }
+    if (!url && !picked && !(ex && (ex.hasLocalBlob || ex.cloudMode === "storage" || ex.cloudMode === "firestore_chunks"))) {
+      toast("कृपया YouTube / Facebook लिंक भरें या फ़ोन से वीडियो चुनें");
+      return;
+    }
+
+    var id = ex ? ex.id : ("vid_" + Date.now());
+    var owner = getCurrentOwnerInfo();
+    var doSave = function(extraMeta) {
+      var isFb = window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(url);
+      var ytId = (typeof extractYouTubeId === "function") ? extractYouTubeId(url) : "";
+      var finalCat = cat;
+      if (!ex && cat === "वीडियो") {
+        if (isFb) finalCat = "📘 फेसबुक वीडियो";
+        else if (ytId) finalCat = "📺 यूट्यूब वीडियो";
+        else if (picked) finalCat = "🎬 अपलोडेड वीडियो";
+      }
+      var vObj = Object.assign({}, ex || {}, {
+        id: id,
+        title: title,
+        url: url || (ex && ex.url) || "",
+        desc: desc,
+        description: desc,
+        lowerThirdPoet: poet || owner.name || (ex && ex.lowerThirdPoet) || "",
+        category: finalCat,
+        isLive: isLive,
+        date: (ex && ex.date) || new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "short", year: "numeric" }),
+        ownerUid: (ex && ex.ownerUid) || owner.uid || "",
+        ownerEmail: (ex && ex.ownerEmail) || owner.email || "",
+        views: Number((ex && ex.views) || 0),
+        likes: Number((ex && ex.likes) || 0),
+        createdAt: ex ? ex.createdAt : Date.now(),
+        updatedAt: Date.now()
+      }, extraMeta || {});
+      if (ytId && !vObj.thumb) vObj.thumb = "https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg";
+
+      if (ex) state.videos = state.videos.map(function(x) { return x && x.id === id ? vObj : x; });
+      else state.videos.unshift(vObj);
+
+      _kcPubVidFile = null;
+      if (typeof closeModal === "function") closeModal("video-editor-modal");
+      if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", id, vObj);
+      renderVideosPane();
+      if (typeof renderAll === "function") renderAll();
+      if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+      if (!ex && typeof pushNotification === "function") {
+        pushNotification("🎬 नया वीडियो: “" + title + "”", (vObj.lowerThirdPoet || "काव्य चौपाल") + " • " + finalCat, "info", id, "");
+      }
+      toast(ex ? "💾 वीडियो अपडेट हो गया ✨" : "🎉 वीडियो गैलरी में प्रकाशित हो गया ✨");
+
+      if (picked) {
+        saveVideoBlobToDB(id, picked).then(function() {
+          toast("☁️ वीडियो क्लाउड पर अपलोड हो रहा है ताकि हर फ़ोन में चले…");
+          return uploadVideoToCloudMultiLayer(id, picked).then(function(res) {
+            if (res && res.mode === "storage" && res.url) {
+              vObj.url = res.url; vObj.cloudMode = "storage";
+            } else if (res && (res.mode === "firestore_chunks" || res.mode === "chunks")) {
+              vObj.cloudMode = "firestore_chunks"; vObj.chunkCount = res.totalChunks || res.chunkCount || 0;
+            }
+            if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", id, vObj);
+            renderVideosPane();
+            toast("☁️ वीडियो क्लाउड सिंक पूर्ण ✨");
+          });
+        });
+      }
+    };
+
+    if (picked && typeof kcCaptureThumbFromVideoFile === "function") {
+      toast("⏳ वीडियो तैयार हो रहा है…");
+      kcCaptureThumbFromVideoFile(picked).then(function(meta) {
+        doSave({
+          thumb: (meta && meta.thumb) || (ex && ex.thumb) || "",
+          orientation: (meta && meta.orientation) || "horizontal",
+          duration: (meta && meta.duration) || "",
+          hasLocalBlob: true,
+          cloudMode: "syncing",
+          mimeType: picked.type || "video/mp4"
+        });
+      });
+    } else if (window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(url)) {
+      toast("📘 Facebook वीडियो लिंक जाँचा जा रहा है…");
+      window.kcResolveFacebookMetaViaWorker(url).then(function(fbMeta) {
+        var extra = { orientation: window.kcIsFacebookReelUrl(url) ? "vertical" : "horizontal" };
+        if (fbMeta && fbMeta.ok) {
+          if (fbMeta.resolvedUrl) extra.fbResolvedUrl = fbMeta.resolvedUrl;
+          if (fbMeta.thumb && !(ex && ex.thumb)) extra.thumb = fbMeta.thumb;
+          if (fbMeta.isReel) extra.orientation = "vertical";
+        }
+        doSave(extra);
+      });
+    } else {
+      doSave(null);
+    }
+  };
+
   function renderVideosPane() {
     var box = document.getElementById("manch-videos");
     if (!box) return;
@@ -23694,37 +24345,60 @@ window.addEventListener("beforeunload", function() {
     var vids = (typeof state !== "undefined" && Array.isArray(state.videos)) ? state.videos : [];
     var flt = st.videoGalleryFilter || "all";
 
+    var isFbFn = function(u) { return window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(u || ""); };
+    var isYtFn = function(u) { return typeof extractYouTubeId === "function" && !!extractYouTubeId(u || ""); };
+
     var filtered = vids.filter(function(v) {
       if (!v) return false;
       if (flt === "live") return !!v.isLive;
-      if (flt === "recorded") return !v.isLive && (v.hasLocalBlob || v.cloudMode === "storage" || v.cloudMode === "firestore_chunks" || (v.category || "").indexOf("रिकॉर्डिंग") !== -1);
-      if (flt === "youtube") return !!(typeof extractYouTubeId === "function" && extractYouTubeId(v.url || ""));
+      if (flt === "recorded") return !v.isLive && (v.hasLocalBlob || v.cloudMode === "storage" || v.cloudMode === "firestore_chunks" || (v.category || "").indexOf("रिकॉर्डिंग") !== -1 || (v.category || "").indexOf("अपलोडेड") !== -1);
+      if (flt === "youtube") return isYtFn(v.url);
+      if (flt === "facebook") return isFbFn(v.url);
       return true;
     });
+
+    var fbCount = vids.filter(function(v) { return v && isFbFn(v.url); }).length;
+    var ytCount = vids.filter(function(v) { return v && isYtFn(v.url); }).length;
 
     box.innerHTML =
       "<div class=\"submit-cta-bar\" style=\"margin-bottom:12px;\">" +
         "<div class=\"submit-cta-text\">" +
-          "<div class=\"submit-cta-title\">🎙️ चौपाल स्टूडियो प्रो (रिकॉर्डिंग व अल्ट्रा-HD लाइव)</div>" +
-          "<div class=\"submit-cta-sub\">टेलीप्रॉम्प्टर, बैकग्राउंड संगीत, वोकल EQ और 4 कवियों तक मल्टी-गेस्ट लाइव प्रसारण।</div>" +
+          "<div class=\"submit-cta-title\">🎙️ चौपाल वीडियो गैलरी एवं स्टूडियो प्रो</div>" +
+          "<div class=\"submit-cta-sub\">सभी सदस्य यहाँ अपना वीडियो, YouTube या Facebook वीडियो/रील जोड़ सकते हैं या स्टूडियो से अल्ट्रा-HD रिकॉर्ड कर सकते हैं।</div>" +
         "</div>" +
-        "<button type=\"button\" class=\"action-btn primary\" style=\"padding:9px 14px; font-size:12.5px;\" onclick=\"openManchSub('studio')\">🎬 स्टूडियो खोलें →</button>" +
+        "<div style=\"display:flex; gap:7px; flex-wrap:wrap;\">" +
+          "<button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 13px; font-size:12.5px;\" onclick=\"openVideoEditorModal('')\">➕ वीडियो / FB / YT जोड़ें</button>" +
+          "<button type=\"button\" class=\"action-btn primary\" style=\"padding:9px 13px; font-size:12.5px;\" onclick=\"openManchSub('studio')\">🎬 स्टूडियो खोलें →</button>" +
+        "</div>" +
       "</div>" +
       "<div class=\"kcs16-chip-row\" style=\"margin-bottom:12px;\">" +
         "<button type=\"button\" class=\"kcs16-chip " + (flt === "all" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('all')\">🎬 सभी (" + vids.length + ")</button>" +
         "<button type=\"button\" class=\"kcs16-chip " + (flt === "live" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('live')\">🔴 अभी लाइव</button>" +
-        "<button type=\"button\" class=\"kcs16-chip " + (flt === "recorded" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('recorded')\">🎙️ स्टूडियो रिकॉर्डिंग</button>" +
-        "<button type=\"button\" class=\"kcs16-chip " + (flt === "youtube" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('youtube')\">📺 यूट्यूब</button>" +
+        "<button type=\"button\" class=\"kcs16-chip " + (flt === "recorded" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('recorded')\">🎙️ स्टूडियो / अपलोड</button>" +
+        "<button type=\"button\" class=\"kcs16-chip " + (flt === "youtube" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('youtube')\">📺 यूट्यूब (" + ytCount + ")</button>" +
+        "<button type=\"button\" class=\"kcs16-chip " + (flt === "facebook" ? "active" : "") + "\" onclick=\"kcs16SetVidFilter('facebook')\">📘 फेसबुक (" + fbCount + ")</button>" +
       "</div>" +
       (filtered.length
         ? ("<div class=\"cards-grid two-col\">" + filtered.map(function(v) {
             var ytId = typeof extractYouTubeId === "function" ? extractYouTubeId(v.url || "") : "";
+            var isFb = isFbFn(v.url);
+            var isFbReel = isFb && (v.orientation === "vertical" || (window.kcIsFacebookReelUrl && window.kcIsFacebookReelUrl(v.fbResolvedUrl || v.url || "")));
+            var canManage = canManageVideo(v);
+            var isSaveableFile = !ytId && !isFb && (v.hasLocalBlob || v.cloudMode === "storage" || v.cloudMode === "firestore_chunks" || (v.url && (v.url.indexOf("firebasestorage") !== -1 || /\.(mp4|webm|ogg|m4v)(\?|$)/i.test(v.url))));
             var thumb = v.thumb || (ytId ? ("https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg") : "");
-            return "<article class=\"video-card\" onclick=\"openVideoPlayer(dec('" + safeArg(v.id) + "'))\">" +
+            var platBadge = v.isLive
+              ? "<span style=\"position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:99px;background:#DC2626;color:#fff;font-size:10.5px;font-weight:800;\">● LIVE</span>"
+              : (isFb
+                ? ("<span style=\"position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:99px;background:#1877F2;color:#fff;font-size:10.5px;font-weight:800;\">" + (isFbReel ? "📘 FB रील" : "📘 Facebook") + "</span>")
+                : (ytId ? "<span style=\"position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:99px;background:rgba(185,28,28,0.92);color:#fff;font-size:10.5px;font-weight:800;\">📺 YouTube</span>" : ""));
+            var fallbackThumb = isFb
+              ? "<div style=\"width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(145deg,#1877F2,#0C3E8C);color:#FFF;font-weight:800;\"><span style=\"font-size:30px;\">📘</span><span style=\"font-size:12px;\">" + (isFbReel ? "Facebook रील" : "Facebook वीडियो") + "</span></div>"
+              : "<div style=\"width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(145deg,#5B1118,#1B060A);color:#F7DC8B;font-size:32px;\">🎬</div>";
+            return "<article class=\"video-card\" data-vid-id=\"" + safeEsc(v.id) + "\" onclick=\"openVideoPlayer(dec('" + safeArg(v.id) + "'))\">" +
               "<div class=\"video-thumb-wrap\">" +
-                (thumb ? ("<img src=\"" + safeEsc(thumb) + "\" alt=\"" + safeEsc(v.title) + "\">") : "<div style=\"width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(145deg,#5B1118,#1B060A);color:#F7DC8B;font-size:32px;\">🎬</div>") +
+                (thumb ? ("<img src=\"" + safeEsc(thumb) + "\" alt=\"" + safeEsc(v.title) + "\" loading=\"lazy\" decoding=\"async\" onerror=\"this.style.display='none'\">") : fallbackThumb) +
                 "<div class=\"play-overlay\"><div class=\"play-circle\">" + (v.isLive ? "🔴" : "▶") + "</div></div>" +
-                (v.isLive ? "<span style=\"position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:99px;background:#DC2626;color:#fff;font-size:10.5px;font-weight:800;\">● LIVE</span>" : "") +
+                platBadge +
                 (v.duration ? ("<span style=\"position:absolute;bottom:8px;right:8px;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,0.78);color:#FFE6A3;font-size:11px;font-weight:700;\">" + safeEsc(v.duration) + "</span>") : "") +
               "</div>" +
               "<div class=\"video-body\">" +
@@ -23733,10 +24407,17 @@ window.addEventListener("beforeunload", function() {
                   "<span>" + safeEsc(v.lowerThirdPoet || v.category || "काव्य चौपाल") + "</span>" +
                   "<span>" + safeEsc(v.date || "") + "</span>" +
                 "</div>" +
+                "<div class=\"kc-vid-card-actions\" onclick=\"event.stopPropagation()\">" +
+                  (isSaveableFile
+                    ? ("<button type=\"button\" class=\"kc-vid-act-btn save\" onclick=\"event.stopPropagation(); kcs16DownloadVideoById('" + safeArg(v.id) + "')\">⬇️ सेव</button>")
+                    : ("<button type=\"button\" class=\"kc-vid-act-btn save\" onclick=\"event.stopPropagation(); kcCopyVideoLink('" + safeArg(v.id) + "')\">🔗 लिंक सेव</button>")) +
+                  (canManage ? ("<button type=\"button\" class=\"kc-vid-act-btn\" onclick=\"event.stopPropagation(); openVideoEditorModal('" + safeArg(v.id) + "')\">✏️ एडिट</button>") : "") +
+                  (canManage ? ("<button type=\"button\" class=\"kc-vid-act-btn del\" onclick=\"event.stopPropagation(); kcs16DeleteVideo('" + safeArg(v.id) + "')\">🗑️ हटाएँ</button>") : "") +
+                "</div>" +
               "</div>" +
             "</article>";
           }).join("") + "</div>")
-        : "<div class=\"empty-box\">इस श्रेणी में अभी कोई वीडियो नहीं है — ऊपर ‘स्टूडियो खोलें’ से नया अल्ट्रा-HD वीडियो रिकॉर्ड करें!</div>");
+        : "<div class=\"empty-box\">इस श्रेणी में अभी कोई वीडियो नहीं है — ऊपर ‘➕ वीडियो / FB / YT जोड़ें’ या ‘🎬 स्टूडियो खोलें’ से नया वीडियो जोड़ें!</div>");
   }
 
   window.kcs16SetVidFilter = function(f) {
@@ -23778,6 +24459,7 @@ window.addEventListener("beforeunload", function() {
 
   window.getVideoBlobFromDB = getVideoBlobFromDB;
   window.saveVideoBlobToDB = saveVideoBlobToDB;
+  window.deleteVideoBlobFromDB = deleteVideoBlobFromDB;
   window.uploadVideoToCloudMultiLayer = uploadVideoToCloudMultiLayer;
   window.kcTriggerVideoBlobDownload = triggerBlobDownload;
   window.openChaupalStudioNow = openChaupalStudioNow;
@@ -23830,6 +24512,9 @@ window.addEventListener("beforeunload", function() {
 
   /* 1. Register Service Worker (firebase-messaging-sw.js) for OS-level Push & Call Actions */
   window.registerChaupalServiceWorker = function() {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+      return Promise.resolve(null);
+    }
     if (!("serviceWorker" in navigator)) return Promise.resolve(null);
     if (location.protocol !== "https:" && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
       return Promise.resolve(null);
@@ -24666,6 +25351,7 @@ window.addEventListener("beforeunload", function() {
 
   // Upgrade saveEbookForm so every uploaded PDF is stored in IndexedDB + Firebase Storage + Firestore Chunks
   window.saveEbookForm = async function() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var title = (document.getElementById("f-eb-title") || { value: "" }).value.trim();
     var author = (document.getElementById("f-eb-author") || { value: "" }).value.trim();
     var category = (document.getElementById("f-eb-cat") || { value: "साझा काव्य संकलन" }).value;
@@ -29052,6 +29738,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.saveChhandAdminEditor = function() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     if (!isAdminAuthorizedForChhandEdit()) { showToast("केवल एडमिन संपादन कर सकते हैं"); return; }
     var cat = (document.getElementById("ce-cat") || { value: "maapni_mukt" }).value;
     var existingId = ((document.getElementById("ce-id") || { value: "" }).value || "").trim();
@@ -29297,6 +29984,7 @@ window.addEventListener("beforeunload", function() {
 (function() {
   /* ---------------- 1. DIRECT PUBLISHING & EDITING WITHOUT APPROVAL ---------------- */
   window.submitPublicPoem = function() {
+    if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var userEmail = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
     if (!userEmail) { showToast("कृपया पहले लॉगिन करें 🔐"); return; }
     var poetObj = getPoetByEmail(userEmail) || getPendingPoetByEmail(userEmail);
@@ -29320,8 +30008,9 @@ window.addEventListener("beforeunload", function() {
     var existingPubPoem = targetPubId ? state.poems.find(function(x) { return x.id === targetPubId; }) : null;
     var id = existingPubPoem ? existingPubPoem.id : ("poem_" + Date.now());
 
-    var autoImg = generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
-    var item = {
+    var keepCustomCover = !!(existingPubPoem && existingPubPoem.isCustomUploadedCover && existingPubPoem.bhavImage);
+    var autoImg = keepCustomCover ? existingPubPoem.bhavImage : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
+    var item = Object.assign({}, existingPubPoem || {}, {
       id: id,
       title: title,
       poet: poetObj.name,
@@ -29335,7 +30024,7 @@ window.addEventListener("beforeunload", function() {
       daad: (existingPubPoem && existingPubPoem.daad) || { wah: 0, tali: 0, phool: 0 },
       createdAt: existingPubPoem ? existingPubPoem.createdAt : Date.now(),
       updatedAt: Date.now()
-    };
+    });
 
     if (existingPubPoem) {
       state.poems = state.poems.map(function(x) { return x.id === id ? item : x; });
@@ -29372,6 +30061,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.submitPublicPoet = function() {
+    if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var userEmail = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
     if (!userEmail) { showToast("कृपया पहले लॉगिन करें 🔐"); return; }
     var name = ((document.getElementById("sub-poet-name") || { value: "" }).value || "").trim();
@@ -29383,9 +30073,10 @@ window.addEventListener("beforeunload", function() {
     var existingPub = getPoetByEmail(userEmail);
     var existingPend = getPendingPoetByEmail(userEmail);
     var id = existingPub ? existingPub.id : ("poet_" + Date.now());
-    var finalPhoto = state.tempPublicPoetPhoto || (existingPub && existingPub.photo) || (existingPend && existingPend.photo) || "";
+    var photoCleared = !!state.tempPublicPoetPhotoCleared;
+    var finalPhoto = photoCleared ? "" : (state.tempPublicPoetPhoto || (existingPub && existingPub.photo) || (existingPend && existingPend.photo) || "");
 
-    var item = {
+    var item = Object.assign({}, existingPub || {}, {
       id: id,
       ownerEmail: userEmail,
       name: name,
@@ -29404,11 +30095,12 @@ window.addEventListener("beforeunload", function() {
       quote: ((document.getElementById("sub-poet-quote") || { value: "" }).value || "").trim(),
       special: ((document.getElementById("sub-poet-special") || { value: "" }).value || "").trim(),
       photo: finalPhoto,
+      _photoExplicitlyCleared: photoCleared,
       bio: (existingPub && existingPub.bio) || "",
       views: Number((existingPub && existingPub.views) || 0),
       hideViews: !!((document.getElementById("sub-poet-hide-views") || { checked: false }).checked),
       updatedAt: Date.now()
-    };
+    });
 
     if (existingPub) {
       var oldName = existingPub.name;
@@ -29438,6 +30130,7 @@ window.addEventListener("beforeunload", function() {
     state.lastPublishedPoemId = "";
     Promise.all(tasks).then(function() {
       state.tempPublicPoetPhoto = "";
+      state.tempPublicPoetPhotoCleared = false;
       pushNotification(
         existingPub ? ("कवि प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name),
         (item.occupation || "रचनाकार") + " • " + city,
@@ -29446,6 +30139,11 @@ window.addEventListener("beforeunload", function() {
         ""
       );
       state.submitSuccessMsg = name + " जी, आपकी कवि प्रोफ़ाइल एवं चित्र सीधे काव्य चौपाल पर प्रकाशित हो चुके हैं 🎉 अब आप सीधे अपनी रचनाएँ पोस्ट कर सकते हैं।";
+      var pdv = document.getElementById("poet-detail-view");
+      if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
+        try { renderPoetDetail(name); } catch (e) {}
+      }
+      if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
       renderAll();
       renderSubmitModal();
       showToast("कवि प्रोफ़ाइल सीधे प्रकाशित हुई 🎉");
@@ -30089,6 +30787,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.saveNewDailyRiddle = function() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var q = (document.getElementById("nr-q") || { value: "" }).value.trim();
     var opts = [0,1,2,3].map(function(i) { return (document.getElementById("nr-o" + i) || { value: "" }).value.trim(); });
     var ans = parseInt((document.getElementById("nr-ans") || { value: "0" }).value, 10) || 0;
@@ -30129,6 +30828,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.saveNewSahityakarEntry = function() {
+  if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var name = (document.getElementById("ns-name") || { value: "" }).value.trim();
     var m = parseInt((document.getElementById("ns-m") || { value: "1" }).value, 10) || 1;
     var d = parseInt((document.getElementById("ns-d") || { value: "1" }).value, 10) || 1;
@@ -36911,7 +37611,8 @@ window.addEventListener("beforeunload", function() {
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return;
-      var ctx = ssState.vadAudioCtx || new AC();
+      var isTempCtx = !ssState.vadAudioCtx || ssState.vadAudioCtx.state === "closed";
+      var ctx = isTempCtx ? new AC() : ssState.vadAudioCtx;
       if (ctx.state === "suspended") ctx.resume().catch(function() {});
       var now = ctx.currentTime;
       [528, 1056].forEach(function(freq, idx) {
@@ -36923,6 +37624,11 @@ window.addEventListener("beforeunload", function() {
         osc.connect(gain); gain.connect(ctx.destination);
         osc.start(now); osc.stop(now + 1.65);
       });
+      if (isTempCtx) {
+        setTimeout(function() {
+          try { if (ctx && ctx.state !== "closed") ctx.close().catch(function() {}); } catch (e) {}
+        }, 2100);
+      }
     } catch (e) {}
   }
 
@@ -39162,7 +39868,8 @@ window.addEventListener("beforeunload", function() {
     var cards = pane.querySelectorAll(".video-card");
     cards.forEach(function(card, idx) {
       if (card.querySelector(".kc-vid-card-views-pill")) return;
-      var v = state.videos[idx];
+      var vidAttr = card.getAttribute("data-vid-id") || "";
+      var v = vidAttr ? state.videos.find(function(x) { return x && x.id === vidAttr; }) : state.videos[idx];
       if (!v) return;
       card.setAttribute("data-kc-imp-type", "video");
       card.setAttribute("data-kc-imp-id", v.id);
@@ -40977,8 +41684,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.32";
-  window.KC_BUILD_EPOCH = 1798240000000;
+  window.KC_APP_VERSION = "25.35";
+  window.KC_BUILD_EPOCH = 1798270000000;
   window.KC_REQUIRED_NATIVE_REV = 2525;
   window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
@@ -42135,7 +42842,9 @@ window.addEventListener("beforeunload", function() {
     var ytId = window.extractYouTubeId(rawUrl);
     var driveId = extractDriveFileId(rawUrl);
     var lowerUrl = rawUrl.toLowerCase();
-    var isFb = lowerUrl.indexOf("facebook.com/") !== -1 || lowerUrl.indexOf("fb.watch/") !== -1;
+    var isFb = (window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(rawUrl)) || lowerUrl.indexOf("facebook.com/") !== -1 || lowerUrl.indexOf("fb.watch/") !== -1 || lowerUrl.indexOf("fb.com/") !== -1;
+    var fbPlayUrl = (v.fbResolvedUrl || (window.kcNormalizeFacebookUrl ? window.kcNormalizeFacebookUrl(rawUrl) : rawUrl));
+    var isFbReel = isFb && (v.orientation === "vertical" || (window.kcIsFacebookReelUrl && window.kcIsFacebookReelUrl(fbPlayUrl)));
     var isBlobUrl = rawUrl.indexOf("blob:") === 0;
     var isPlayableDirect = rawUrl.indexOf("data:video/") === 0 || rawUrl.indexOf("firebasestorage.googleapis.com") !== -1 || /\.(mp4|webm|ogg|m4v|m3u8)(\?|$)/i.test(rawUrl);
     var needsChunkOrIdb = isBlobUrl || !!v.hasLocalBlob || v.cloudMode === "firestore_chunks";
@@ -42154,11 +42863,13 @@ window.addEventListener("beforeunload", function() {
           '<a href="https://www.youtube.com/watch?v=' + escFn(ytId) + '" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--primary); font-weight:700; text-decoration:underline;">📺 यदि वीडियो न चले तो YouTube ऐप में देखें ↗</a>' +
         '</div>';
     } else if (isFb) {
-      var fbSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(rawUrl) + "&show_text=false";
+      var fbSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbPlayUrl) + "&show_text=false&t=0";
+      var fbBoxCls = isFbReel ? "fb-reel-embed-box" : "yt-embed-box";
       playerHtml =
-        '<div class="yt-embed-box"><iframe src="' + fbSrc + '" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>' +
-        '<div style="text-align:right; margin:-6px 0 10px;">' +
-          '<a href="' + escFn(rawUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--primary); font-weight:700; text-decoration:underline;">📺 Facebook पर देखें ↗</a>' +
+        '<div class="' + fbBoxCls + '"><iframe id="kc-fb-vid-iframe" src="' + fbSrc + '" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe></div>' +
+        '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 10px;">' +
+          '<span style="font-size:11px; color:var(--text-muted);">📘 Facebook ' + (isFbReel ? 'रील' : 'वीडियो') + ' प्लेयर</span>' +
+          '<a href="' + escFn(fbPlayUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--primary); font-weight:700; text-decoration:underline;">📺 यदि वीडियो न चले तो Facebook में देखें ↗</a>' +
         '</div>';
     } else if (driveId) {
       playerHtml =
@@ -42190,19 +42901,44 @@ window.addEventListener("beforeunload", function() {
     body.innerHTML =
       playerHtml +
       (v.lowerThirdPoet ? ('<div style="font-size:13px; font-weight:700; color:var(--primary); margin-bottom:4px;">✒️ ' + escFn(v.lowerThirdPoet) + (v.lowerThirdCity ? (' • ' + escFn(v.lowerThirdCity)) : '') + '</div>') : '') +
-      (v.description ? ('<p style="font-size:13.5px; color:var(--text-muted); margin:4px 0 10px;">' + escFn(v.description) + '</p>') : '') +
+      ((v.description || v.desc) ? ('<p style="font-size:13.5px; color:var(--text-muted); margin:4px 0 10px; white-space:pre-line;">' + escFn(v.description || v.desc) + '</p>') : '') +
       '<div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:6px 0 10px;">' +
-        ((needsChunkOrIdb || (rawUrl && rawUrl.indexOf("firebasestorage") !== -1)) && typeof window.kcs16DownloadVideoById === "function"
+        ((needsChunkOrIdb || isPlayableDirect) && typeof window.kcs16DownloadVideoById === "function"
           ? ('<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="kcs16DownloadVideoById(\'' + argFn(v.id) + '\')">⬇️ फ़ोन गैलरी में सेव</button>')
-          : '') +
+          : ('<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="kcCopyVideoLink(\'' + argFn(v.id) + '\')">🔗 लिंक कॉपी / सेव</button>')) +
         ((needsChunkOrIdb && !rawUrl && v.cloudMode !== "storage" && v.cloudMode !== "firestore_chunks" && typeof window.kcs16RetryCloudUploadById === "function")
           ? ('<button type="button" class="action-btn primary" style="padding:7px 13px; font-size:12px;" onclick="kcs16RetryCloudUploadById(\'' + argFn(v.id) + '\')">☁️ क्लाउड पर सिंक करें</button>')
+          : '') +
+        ((typeof window.canManageVideo === "function" && window.canManageVideo(v))
+          ? ('<button type="button" class="action-btn" style="padding:7px 12px; font-size:12px; border-color:var(--gold);" onclick="closeVideoModal(); openVideoEditorModal(\'' + argFn(v.id) + '\')">✏️ एडिट करें</button>' +
+             '<button type="button" class="action-btn danger" style="padding:7px 12px; font-size:12px;" onclick="kcs16DeleteVideo(\'' + argFn(v.id) + '\')">🗑️ हटाएँ</button>')
           : '') +
       '</div>' +
       '<div id="kc-video-eng-v1640"></div>';
 
+    try {
+      if (!modal.classList.contains("open") && typeof pushAppView === "function") {
+        pushAppView("video");
+      }
+    } catch (e) {}
     modal.classList.add("open");
     renderFallbackVideoEngagement(v);
+
+    if (isFb && !v.fbResolvedUrl && (/fb\.watch\/|\/share\/[vr]\//i.test(rawUrl)) && typeof window.kcResolveFacebookMetaViaWorker === "function") {
+      window.kcResolveFacebookMetaViaWorker(rawUrl).then(function(fbMeta) {
+        if (fbMeta && fbMeta.ok && fbMeta.resolvedUrl && fbMeta.resolvedUrl !== rawUrl) {
+          v.fbResolvedUrl = fbMeta.resolvedUrl;
+          if (fbMeta.thumb && !v.thumb) v.thumb = fbMeta.thumb;
+          if (fbMeta.isReel) v.orientation = "vertical";
+          if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", v.id, v);
+          var ifr = document.getElementById("kc-fb-vid-iframe");
+          if (ifr) {
+            ifr.src = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbMeta.resolvedUrl) + "&show_text=false&t=0";
+            if (fbMeta.isReel && ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
+          }
+        }
+      });
+    }
 
     var vpEl = document.getElementById("kcs16-vod-player");
     var ldEl = document.getElementById("kcs16-vod-loading");
@@ -42246,7 +42982,7 @@ window.addEventListener("beforeunload", function() {
         if (blob && vpEl) {
           if (ldEl) ldEl.style.display = "none";
           vpEl.style.display = "block";
-          vpEl.src = URL.createObjectURL(blob);
+          vpEl.src = window.kcSetVideoModalBlobUrl(URL.createObjectURL(blob));
           vpEl.load();
           vpEl.play().catch(function() {});
         } else if (ldEl) {
@@ -42740,7 +43476,7 @@ window.addEventListener("beforeunload", function() {
       var postToWorker = function(bodyObj) {
         return fetch(whUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-32" },
+          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-35" },
           body: JSON.stringify(bodyObj)
         }).then(function(r) {
           return r.json().catch(function() { return null; });
@@ -43928,6 +44664,12 @@ window.addEventListener("beforeunload", function() {
       window.kcExitAllStudioOverlaysAndChrome(false);
     }
 
+    // 0a. High-priority full-screen sheets (APK Update modal & HD Save/Share sheet) -> close cleanly first
+    var apkUpdOv = document.getElementById("kc-apk-upd-modal");
+    if (apkUpdOv) { apkUpdOv.remove(); return; }
+    var hdSaveOv = document.getElementById("kc-hd-save-sheet");
+    if (hdSaveOv) { hdSaveOv.remove(); return; }
+
     // 0b. Screen Share Hub popup -> close cleanly first
     var ssHubOv = document.getElementById("kc-ss-hub-overlay");
     if (ssHubOv) { ssHubOv.remove(); return; }
@@ -44338,6 +45080,7 @@ window.addEventListener("beforeunload", function() {
   function runCoalescedRenderAll() {
     _rafRenderPending = false;
     if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
+    if (typeof isUserTypingInForm === "function" && isUserTypingInForm()) return;
     if (_isScrollingNow) {
       _deferredAfterScroll = true;
       return;
