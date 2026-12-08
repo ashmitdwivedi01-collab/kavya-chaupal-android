@@ -1,6 +1,5 @@
-काव्य चौपाल v25.39 — अंतिम सुरक्षित मल्टी-GB फ्री क्लाउड वॉल्ट (शून्य डेटा-लॉस • 18/18 ऑडिट सत्यापित)
+काव्य चौपाल v25.40 — पूर्णतः पुनर्स्थापित चौपाल स्टूडियो + 0ms सुपर-फ़ास्ट बटन + कॉम्पैक्ट HD + मल्टी-वॉल्ट
 ========================================================================================================
-1. cloudflare-worker/worker.js -> Cloudflare Worker (kavya-chaupal-push) में पेस्ट कर Deploy करें
-2. www/index.html              -> GitHub के www/ फ़ोल्डर में अपलोड कर Commit करें
-3. www/manifest.json           -> GitHub के www/ फ़ोल्डर में अपलोड करें
-4. एडमिन स्टूडियो -> सेटिंग्स   -> '🧹 पुराना Firestore स्टोरेज खाली करें' दबाएँ और चाहें तो 25 GB फ्री Cloudinary जोड़ें
+1. www/index.html              -> GitHub के www/ फ़ोल्डर में अपलोड कर Commit करें
+2. cloudflare-worker/worker.js -> Cloudflare Worker (kavya-chaupal-push) में पेस्ट कर Deploy करें
+3. .github/workflows/build-apk.yml -> (नया APK बिल्ड करते समय हेतु)
