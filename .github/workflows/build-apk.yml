@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_08_V25_39
+# KC_BUILD_2026_12_08_V25_40
 name: Build Kavya Chaupal APK
 
 on:
@@ -104,7 +104,7 @@ jobs:
             try:
                 _h_src = open("www/index.html", "r", encoding="utf-8").read()
                 _mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', _h_src)
-                _app_v = _mv.group(1) if _mv else "25.39"
+                _app_v = _mv.group(1) if _mv else "25.40"
                 _v_nums = re.findall(r'\d+', _app_v)
                 _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2525
                 gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {_v_code}', gtxt, count=1)
@@ -249,7 +249,7 @@ jobs:
                 "    private boolean kcLivePathApplied = false;",
                 "    private String kcPendingNativeActionJson = \"\";",
                 "    private static final int KC_WARM_BG = 0xFF2B070D;",
-                "    private static final long KC_APK_BUILD_EPOCH = 1798310000000L;",
+                "    private static final long KC_APK_BUILD_EPOCH = 1798320000000L;",
                 "    private static final int KC_NATIVE_REV = 2525;",
                 "    private volatile boolean kcApkDownloading = false;",
                 "    private File kcPendingInstallApkFile = null;",
@@ -722,7 +722,7 @@ jobs:
                 "                                            conn.setInstanceFollowRedirects(false);",
                 "                                            conn.setConnectTimeout(20000);",
                 "                                            conn.setReadTimeout(60000);",
-                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.39\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.40\");",
                 "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
                 "                                            code = conn.getResponseCode();",
                 "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
@@ -1263,7 +1263,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.39-APK
+          name: KavyaChaupal-v25.40-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
@@ -1278,7 +1278,7 @@ jobs:
           m_ver = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', s)
           m_ep = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', s)
           m_nr = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', s)
-          app_ver = m_ver.group(1) if m_ver else "25.39"
+          app_ver = m_ver.group(1) if m_ver else "25.40"
           build_ep = int(m_ep.group(1)) if m_ep else 1798170000000
           native_rev = int(m_nr.group(1)) if m_nr else 2525
           repo = os.environ.get("GITHUB_REPO", "ashmitdwivedi01-collab/kavya-chaupal-android")
