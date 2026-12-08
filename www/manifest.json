@@ -1,0 +1,12 @@
+{
+  "name": "काव्य चौपाल — साहित्य का शाही उत्सव",
+  "short_name": "काव्य चौपाल",
+  "description": "हिंदी साहित्य का गौरवशाली डिजिटल मंच — रचनाएँ, छंद-मात्रा गणक, स्वर-सभा, चौपाल सोशल व स्टूडियो",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#2B070D",
+  "theme_color": "#5B1118",
+  "lang": "hi"
+}
