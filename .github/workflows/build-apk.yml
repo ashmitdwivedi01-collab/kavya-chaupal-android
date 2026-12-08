@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_08_V25_54
+# KC_BUILD_2026_12_08_V25_61
 name: Build Kavya Chaupal APK
 
 on:
@@ -104,9 +104,9 @@ jobs:
             try:
                 _h_src = open("www/index.html", "r", encoding="utf-8").read()
                 _mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', _h_src)
-                _app_v = _mv.group(1) if _mv else "25.54"
+                _app_v = _mv.group(1) if _mv else "25.61"
                 _v_nums = re.findall(r'\d+', _app_v)
-                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2539
+                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2546
                 gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {_v_code}', gtxt, count=1)
                 gtxt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{_app_v}"', gtxt, count=1)
                 print(f"Synced Android versionCode={_v_code}, versionName={_app_v}")
@@ -163,13 +163,17 @@ jobs:
           if "KavyaFirebaseMessagingService" not in xml:
             xml = xml.replace("</application>", fcm_components + "\n    </application>", 1)
 
-          # Lock ENTIRE app to Portrait by default; Studio unlocks rotation via KCAndroidOrientation JS bridge!
-          if "android:screenOrientation=" not in xml:
-            xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:screenOrientation="portrait"\2', xml, count=1)
-          else:
-            xml = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', xml, count=1)
-          if "android:configChanges=" not in xml:
-            xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', r'\1 android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"\2', xml, count=1)
+          # Lock MainActivity specifically to Portrait by default; Studio unlocks rotation via KCAndroidOrientation JS bridge!
+          def _kc_patch_main_activity(m):
+            tag = m.group(1)
+            if 'android:screenOrientation=' in tag:
+                tag = re.sub(r'android:screenOrientation="[^"]*"', 'android:screenOrientation="portrait"', tag, count=1)
+            else:
+                tag += ' android:screenOrientation="portrait"'
+            if 'android:configChanges=' not in tag:
+                tag += ' android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"'
+            return tag + m.group(2)
+          xml = re.sub(r'(<activity\b[^>]*MainActivity[^>]*)(>)', _kc_patch_main_activity, xml, count=1)
 
           if 'android:allowBackup="true"' in xml:
             xml = xml.replace('android:allowBackup="true"', 'android:allowBackup="false"', 1)
@@ -207,6 +211,17 @@ jobs:
           # D2) Inject Horizontal-Only Orientation Bridge + Zero-White-Screen Warm Background into MainActivity.java
           main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
           if os.path.exists(main_act):
+            _dyn_apk_epoch = 1798530000000
+            _dyn_native_rev = 2546
+            try:
+                _h_dyn = open("www/index.html", "r", encoding="utf-8").read()
+                _m_ep_d = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', _h_dyn)
+                _m_nr_d = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', _h_dyn)
+                if _m_ep_d: _dyn_apk_epoch = int(_m_ep_d.group(1))
+                if _m_nr_d: _dyn_native_rev = int(_m_nr_d.group(1))
+                print(f"Dynamically synced MainActivity.java -> KC_APK_BUILD_EPOCH={_dyn_apk_epoch}, KC_NATIVE_REV={_dyn_native_rev}")
+            except Exception as _dex:
+                print("Dynamic MainActivity version notice:", _dex)
             java_lines = [
                 "package com.kavyachaupal.app;",
                 "",
@@ -241,18 +256,24 @@ jobs:
                 "import java.io.OutputStream;",
                 "import java.net.HttpURLConnection;",
                 "import java.net.URL;",
-                "import java.util.HashMap;",
+                "import java.util.concurrent.ConcurrentHashMap;",
                 "import java.util.Map;",
                 "",
                 "public class MainActivity extends BridgeActivity {",
                 "    private boolean kcOriBridgeAdded = false;",
                 "    private boolean kcLivePathApplied = false;",
-                "    private String kcPendingNativeActionJson = \"\";",
+                "    private volatile String kcPendingNativeActionJson = \"\";",
+                "    private final Object kcActionLock = new Object();",
                 "    private static final int KC_WARM_BG = 0xFF2B070D;",
-                "    private static final long KC_APK_BUILD_EPOCH = 1798460000000L;",
-                "    private static final int KC_NATIVE_REV = 2539;",
+                f"    private static final long KC_APK_BUILD_EPOCH = {_dyn_apk_epoch}L;",
+                f"    private static final int KC_NATIVE_REV = {_dyn_native_rev};",
                 "    private volatile boolean kcApkDownloading = false;",
+                "    private volatile boolean kcOtaDownloading = false;",
                 "    private File kcPendingInstallApkFile = null;",
+                "    private final Map<String, OutputStream> kcVidStreams = new ConcurrentHashMap<>();",
+                "    private final Map<String, Uri> kcVidUris = new ConcurrentHashMap<>();",
+                "    private final Map<String, File> kcVidFiles = new ConcurrentHashMap<>();",
+                "    private final Map<String, String> kcVidMimes = new ConcurrentHashMap<>();",
                 "",
                 "    private void kcEmitApkProgress(final String status, final int pct, final String msg) {",
                 "        try {",
@@ -311,10 +332,11 @@ jobs:
                 "            obj.put(\"notifType\", intent.getStringExtra(\"kc_notif_type\") != null ? intent.getStringExtra(\"kc_notif_type\") : \"\");",
                 "            obj.put(\"targetId\", intent.getStringExtra(\"kc_target_id\") != null ? intent.getStringExtra(\"kc_target_id\") : \"\");",
                 "            obj.put(\"ts\", System.currentTimeMillis());",
-                "            kcPendingNativeActionJson = obj.toString();",
+                "            final String capturedJson = obj.toString();",
+                "            synchronized (kcActionLock) { kcPendingNativeActionJson = capturedJson; }",
                 "            intent.removeExtra(\"kc_action\");",
                 "            if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {",
-                "                final String payloadJs = kcPendingNativeActionJson.replace(\"\\\\\", \"\\\\\\\\\").replace(\"'\", \"\\\\'\");",
+                "                final String payloadJs = capturedJson.replace(\"\\\\\", \"\\\\\\\\\").replace(\"'\", \"\\\\'\");",
                 "                runOnUiThread(new Runnable() {",
                 "                    @Override",
                 "                    public void run() {",
@@ -406,6 +428,17 @@ jobs:
                 "    }",
                 "",
                 "    @Override",
+                "    public void onDestroy() {",
+                "        try {",
+                "            for (OutputStream os : kcVidStreams.values()) { if (os != null) { try { os.close(); } catch (Throwable ignored) {} } }",
+                "            for (Uri u : kcVidUris.values()) { if (u != null) { try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) {} } }",
+                "            for (File f : kcVidFiles.values()) { if (f != null && f.exists()) { try { f.delete(); } catch (Throwable ignored) {} } }",
+                "            kcVidStreams.clear(); kcVidUris.clear(); kcVidFiles.clear(); kcVidMimes.clear();",
+                "        } catch (Throwable ignored) {}",
+                "        super.onDestroy();",
+                "    }",
+                "",
+                "    @Override",
                 "    public void onStart() {",
                 "        super.onStart();",
                 "        try {",
@@ -434,10 +467,7 @@ jobs:
                 "                    }",
                 "                }, \"KCAndroidOrientation\");",
                 "                getBridge().getWebView().addJavascriptInterface(new Object() {",
-                "                    private final Map<String, OutputStream> kcVidStreams = new HashMap<>();",
-                "                    private final Map<String, Uri> kcVidUris = new HashMap<>();",
-                "                    private final Map<String, File> kcVidFiles = new HashMap<>();",
-                "                    private final Map<String, String> kcVidMimes = new HashMap<>();",
+                "                    // Uses Activity-scoped kcVidStreams/Uris/Files for guaranteed onDestroy cleanup",
                 "",
                 "                    private String kcCleanBareMime(String m, String fallback) {",
                 "                        if (m == null || m.trim().length() == 0) return fallback;",
@@ -466,8 +496,15 @@ jobs:
                 "                                cv.put(MediaStore.Video.Media.IS_PENDING, 1);",
                 "                                Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);",
                 "                                if (uri == null) return \"ERR:vid_insert_null\";",
-                "                                OutputStream os = getContentResolver().openOutputStream(uri);",
-                "                                if (os == null) return \"ERR:vid_stream_null\";",
+                "                                OutputStream os = null;",
+                "                                try { os = getContentResolver().openOutputStream(uri); } catch (Throwable openEx) {",
+                "                                    try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {}",
+                "                                    throw openEx;",
+                "                                }",
+                "                                if (os == null) {",
+                "                                    try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {}",
+                "                                    return \"ERR:vid_stream_null\";",
+                "                                }",
                 "                                kcVidStreams.put(handle, os);",
                 "                                kcVidUris.put(handle, uri);",
                 "                                kcVidMimes.put(handle, safeMime);",
@@ -502,25 +539,35 @@ jobs:
                 "",
                 "                    @JavascriptInterface",
                 "                    public String finishVideoSave(final String handle) {",
+                "                        OutputStream os = kcVidStreams.remove(handle);",
+                "                        Uri uri = kcVidUris.remove(handle);",
+                "                        File f = kcVidFiles.remove(handle);",
+                "                        String mime = kcVidMimes.remove(handle);",
+                "                        boolean finOk = false;",
                 "                        try {",
-                "                            OutputStream os = kcVidStreams.remove(handle);",
-                "                            Uri uri = kcVidUris.remove(handle);",
-                "                            File f = kcVidFiles.remove(handle);",
-                "                            String mime = kcVidMimes.remove(handle);",
-                "                            if (os != null) { os.flush(); os.close(); }",
+                "                            if (os != null) { os.flush(); os.close(); os = null; }",
                 "                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null) {",
                 "                                ContentValues cv = new ContentValues();",
                 "                                cv.put(MediaStore.Video.Media.IS_PENDING, 0);",
                 "                                getContentResolver().update(uri, cv, null, null);",
                 "                                try { getContentResolver().notifyChange(uri, null); } catch (Throwable ignored) {}",
+                "                                finOk = true;",
                 "                                return \"OK:\" + uri.toString();",
                 "                            } else if (f != null) {",
                 "                                MediaScannerConnection.scanFile(MainActivity.this, new String[]{ f.getAbsolutePath() }, new String[]{ mime != null ? mime : \"video/webm\" }, null);",
+                "                                finOk = true;",
                 "                                return \"OK:\" + f.getAbsolutePath();",
                 "                            }",
                 "                            return \"ERR:missing_target\";",
                 "                        } catch (Throwable ex) {",
                 "                            return \"ERR:\" + ex.getMessage();",
+                "                        } finally {",
+                "                            if (os != null) { try { os.close(); } catch (Throwable ignored) {} }",
+                "                            if (!finOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null) {",
+                "                                try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {}",
+                "                            } else if (!finOk && f != null && f.exists()) {",
+                "                                try { f.delete(); } catch (Throwable ignored) {}",
+                "                            }",
                 "                        }",
                 "                    }",
                 "",
@@ -554,23 +601,35 @@ jobs:
                 "                                cv.put(MediaStore.Images.Media.IS_PENDING, 1);",
                 "                                Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);",
                 "                                if (uri == null) return \"ERR:insert_null\";",
-                "                                OutputStream os = getContentResolver().openOutputStream(uri);",
-                "                                if (os == null) return \"ERR:stream_null\";",
-                "                                os.write(bytes);",
-                "                                os.flush();",
-                "                                os.close();",
-                "                                cv.clear();",
-                "                                cv.put(MediaStore.Images.Media.IS_PENDING, 0);",
-                "                                getContentResolver().update(uri, cv, null, null);",
-                "                                return \"OK:\" + uri.toString();",
+                "                                OutputStream os = null;",
+                "                                boolean imgSavedOk = false;",
+                "                                try {",
+                "                                    os = getContentResolver().openOutputStream(uri);",
+                "                                    if (os == null) return \"ERR:stream_null\";",
+                "                                    os.write(bytes);",
+                "                                    os.flush();",
+                "                                    os.close(); os = null;",
+                "                                    cv.clear();",
+                "                                    cv.put(MediaStore.Images.Media.IS_PENDING, 0);",
+                "                                    getContentResolver().update(uri, cv, null, null);",
+                "                                    imgSavedOk = true;",
+                "                                    return \"OK:\" + uri.toString();",
+                "                                } finally {",
+                "                                    if (os != null) { try { os.close(); } catch (Throwable ignored) {} }",
+                "                                    if (!imgSavedOk) { try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {} }",
+                "                                }",
                 "                            } else {",
                 "                                File dir = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), \"KavyaChaupal\");",
                 "                                if (!dir.exists()) dir.mkdirs();",
                 "                                File outFile = new File(dir, safeName);",
-                "                                FileOutputStream fos = new FileOutputStream(outFile);",
-                "                                fos.write(bytes);",
-                "                                fos.flush();",
-                "                                fos.close();",
+                "                                FileOutputStream fos = null;",
+                "                                try {",
+                "                                    fos = new FileOutputStream(outFile);",
+                "                                    fos.write(bytes);",
+                "                                    fos.flush();",
+                "                                } finally {",
+                "                                    if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
+                "                                }",
                 "                                MediaScannerConnection.scanFile(MainActivity.this, new String[]{ outFile.getAbsolutePath() }, new String[]{ safeMime }, null);",
                 "                                return \"OK:\" + outFile.getAbsolutePath();",
                 "                            }",
@@ -596,23 +655,35 @@ jobs:
                 "                                cv.put(MediaStore.Audio.Media.IS_PENDING, 1);",
                 "                                Uri uri = getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv);",
                 "                                if (uri == null) return \"ERR:audio_insert_null\";",
-                "                                OutputStream os = getContentResolver().openOutputStream(uri);",
-                "                                if (os == null) return \"ERR:audio_stream_null\";",
-                "                                os.write(bytes);",
-                "                                os.flush();",
-                "                                os.close();",
-                "                                cv.clear();",
-                "                                cv.put(MediaStore.Audio.Media.IS_PENDING, 0);",
-                "                                getContentResolver().update(uri, cv, null, null);",
-                "                                return \"OK:\" + uri.toString();",
+                "                                OutputStream os = null;",
+                "                                boolean audSavedOk = false;",
+                "                                try {",
+                "                                    os = getContentResolver().openOutputStream(uri);",
+                "                                    if (os == null) return \"ERR:audio_stream_null\";",
+                "                                    os.write(bytes);",
+                "                                    os.flush();",
+                "                                    os.close(); os = null;",
+                "                                    cv.clear();",
+                "                                    cv.put(MediaStore.Audio.Media.IS_PENDING, 0);",
+                "                                    getContentResolver().update(uri, cv, null, null);",
+                "                                    audSavedOk = true;",
+                "                                    return \"OK:\" + uri.toString();",
+                "                                } finally {",
+                "                                    if (os != null) { try { os.close(); } catch (Throwable ignored) {} }",
+                "                                    if (!audSavedOk) { try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {} }",
+                "                                }",
                 "                            } else {",
                 "                                File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), \"KavyaChaupal\");",
                 "                                if (!dir.exists()) dir.mkdirs();",
                 "                                File outFile = new File(dir, safeName);",
-                "                                FileOutputStream fos = new FileOutputStream(outFile);",
-                "                                fos.write(bytes);",
-                "                                fos.flush();",
-                "                                fos.close();",
+                "                                FileOutputStream fos = null;",
+                "                                try {",
+                "                                    fos = new FileOutputStream(outFile);",
+                "                                    fos.write(bytes);",
+                "                                    fos.flush();",
+                "                                } finally {",
+                "                                    if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
+                "                                }",
                 "                                MediaScannerConnection.scanFile(MainActivity.this, new String[]{ outFile.getAbsolutePath() }, new String[]{ safeMime }, null);",
                 "                                return \"OK:\" + outFile.getAbsolutePath();",
                 "                            }",
@@ -712,6 +783,11 @@ jobs:
                 "                                @Override",
                 "                                public void run() {",
                 "                                    HttpURLConnection conn = null;",
+                "                                    InputStream is = null;",
+                "                                    FileOutputStream fos = null;",
+                "                                    java.io.FileInputStream fisCheck = null;",
+                "                                    File tmpApk = null;",
+                "                                    boolean renamedOk = false;",
                 "                                    try {",
                 "                                        kcEmitApkProgress(\"downloading\", 2, \"अपडेट पैकेज सर्वर से जुड़ रहा है…\");",
                 "                                        String curUrl = apkUrl + (apkUrl.contains(\"?\") ? \"&t=\" : \"?t=\") + System.currentTimeMillis();",
@@ -722,26 +798,26 @@ jobs:
                 "                                            conn.setInstanceFollowRedirects(false);",
                 "                                            conn.setConnectTimeout(20000);",
                 "                                            conn.setReadTimeout(60000);",
-                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.54\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.61\");",
                 "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
                 "                                            code = conn.getResponseCode();",
                 "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
                 "                                                String loc = conn.getHeaderField(\"Location\");",
-                "                                                conn.disconnect();",
+                "                                                conn.disconnect(); conn = null;",
                 "                                                if (loc == null || loc.length() == 0) throw new Exception(\"Redirect location missing\");",
-                "                                                curUrl = loc;",
+                "                                                curUrl = new URL(u, loc).toString();",
                 "                                                continue;",
                 "                                            }",
                 "                                            break;",
                 "                                        }",
                 "                                        if (code < 200 || code >= 300) throw new Exception(\"HTTP \" + code);",
-                "                                        long totalLen = conn.getContentLengthLong();",
+                "                                        long totalLen = (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) ? conn.getContentLengthLong() : (long) conn.getContentLength();",
                 "                                        File updDir = new File(getCacheDir(), \"kc_apk_updates\");",
                 "                                        if (!updDir.exists()) updDir.mkdirs();",
-                "                                        File tmpApk = new File(updDir, \"KavyaChaupal-update.apk.tmp\");",
+                "                                        tmpApk = new File(updDir, \"KavyaChaupal-update.apk.tmp\");",
                 "                                        File finalApk = new File(updDir, \"KavyaChaupal-update.apk\");",
-                "                                        InputStream is = conn.getInputStream();",
-                "                                        FileOutputStream fos = new FileOutputStream(tmpApk);",
+                "                                        is = conn.getInputStream();",
+                "                                        fos = new FileOutputStream(tmpApk);",
                 "                                        byte[] buf = new byte[32768];",
                 "                                        long done = 0;",
                 "                                        int r;",
@@ -766,21 +842,26 @@ jobs:
                 "                                            }",
                 "                                        }",
                 "                                        fos.flush();",
-                "                                        fos.close();",
-                "                                        is.close();",
+                "                                        fos.close(); fos = null;",
+                "                                        is.close(); is = null;",
                 "                                        if (done < 1500000L) throw new Exception(\"APK फ़ाइल अधूरी है (\" + done + \" bytes)\");",
-                "                                        java.io.FileInputStream fisCheck = new java.io.FileInputStream(tmpApk);",
+                "                                        fisCheck = new java.io.FileInputStream(tmpApk);",
                 "                                        byte[] hdr = new byte[4];",
                 "                                        int hr = fisCheck.read(hdr);",
-                "                                        fisCheck.close();",
+                "                                        fisCheck.close(); fisCheck = null;",
                 "                                        if (hr < 4 || hdr[0] != 0x50 || hdr[1] != 0x4B) throw new Exception(\"अमान्य APK पैकेज\");",
                 "                                        if (finalApk.exists()) finalApk.delete();",
                 "                                        if (!tmpApk.renameTo(finalApk)) throw new Exception(\"फ़ाइल सुरक्षित करने में त्रुटि\");",
+                "                                        renamedOk = true;",
                 "                                        kcEmitApkProgress(\"verifying\", 99, \"पैकेज सत्यापित ✓ — इंस्टॉलर खुल रहा है…\");",
                 "                                        kcLaunchApkInstaller(finalApk);",
                 "                                    } catch (final Throwable ex) {",
                 "                                        kcEmitApkProgress(\"error\", 0, (ex.getMessage() != null ? ex.getMessage() : \"डाउनलोड विफल\"));",
                 "                                    } finally {",
+                "                                        if (fisCheck != null) { try { fisCheck.close(); } catch (Throwable ignored) {} }",
+                "                                        if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
+                "                                        if (is != null) { try { is.close(); } catch (Throwable ignored) {} }",
+                "                                        if (!renamedOk && tmpApk != null && tmpApk.exists()) { try { tmpApk.delete(); } catch (Throwable ignored) {} }",
                 "                                        kcApkDownloading = false;",
                 "                                        if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }",
                 "                                    }",
@@ -798,38 +879,58 @@ jobs:
                 "                        try {",
                 "                            final long newEp = Long.parseLong(epochStr);",
                 "                            if (downloadUrl == null || !downloadUrl.startsWith(\"https://\")) return \"ERR:bad_url\";",
+                "                            if (kcOtaDownloading) return \"BUSY\";",
+                "                            kcOtaDownloading = true;",
                 "                            new Thread(new Runnable() {",
                 "                                @Override",
                 "                                public void run() {",
                 "                                    HttpURLConnection conn = null;",
+                "                                    InputStream is = null;",
+                "                                    FileOutputStream fos = null;",
+                "                                    File tmpFile = null;",
+                "                                    boolean renamedOk = false;",
                 "                                    try {",
-                "                                        URL u = new URL(downloadUrl);",
-                "                                        conn = (HttpURLConnection) u.openConnection();",
-                "                                        conn.setConnectTimeout(15000);",
-                "                                        conn.setReadTimeout(30000);",
-                "                                        conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
-                "                                        int code = conn.getResponseCode();",
+                "                                        String curOtaUrl = downloadUrl;",
+                "                                        int code = 0;",
+                "                                        for (int hop = 0; hop < 7; hop++) {",
+                "                                            URL u = new URL(curOtaUrl);",
+                "                                            conn = (HttpURLConnection) u.openConnection();",
+                "                                            conn.setInstanceFollowRedirects(false);",
+                "                                            conn.setConnectTimeout(15000);",
+                "                                            conn.setReadTimeout(30000);",
+                "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
+                "                                            code = conn.getResponseCode();",
+                "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
+                "                                                String loc = conn.getHeaderField(\"Location\");",
+                "                                                conn.disconnect(); conn = null;",
+                "                                                if (loc == null || loc.length() == 0) throw new Exception(\"redirect_missing\");",
+                "                                                curOtaUrl = new URL(u, loc).toString();",
+                "                                                continue;",
+                "                                            }",
+                "                                            break;",
+                "                                        }",
                 "                                        if (code < 200 || code >= 300) throw new Exception(\"HTTP \" + code);",
-                "                                        InputStream is = conn.getInputStream();",
+                "                                        is = conn.getInputStream();",
                 "                                        ByteArrayOutputStream baos = new ByteArrayOutputStream();",
                 "                                        byte[] buf = new byte[16384];",
                 "                                        int r;",
                 "                                        while ((r = is.read(buf)) != -1) { baos.write(buf, 0, r); }",
-                "                                        is.close();",
+                "                                        is.close(); is = null;",
                 "                                        byte[] htmlBytes = baos.toByteArray();",
                 "                                        if (htmlBytes.length < 300000) throw new Exception(\"file_too_small\");",
                 "                                        String headCheck = new String(htmlBytes, 0, Math.min(htmlBytes.length, 4096), \"UTF-8\");",
                 "                                        if (!headCheck.contains(\"<!DOCTYPE html>\")) throw new Exception(\"invalid_html\");",
                 "                                        final File liveDir = new File(getFilesDir(), \"kc_live_www\");",
                 "                                        if (!liveDir.exists()) liveDir.mkdirs();",
-                "                                        File tmpFile = new File(liveDir, \"index.html.tmp\");",
+                "                                        tmpFile = new File(liveDir, \"index.html.tmp\");",
                 "                                        File finalFile = new File(liveDir, \"index.html\");",
-                "                                        FileOutputStream fos = new FileOutputStream(tmpFile);",
+                "                                        fos = new FileOutputStream(tmpFile);",
                 "                                        fos.write(htmlBytes);",
                 "                                        fos.flush();",
-                "                                        fos.close();",
+                "                                        fos.close(); fos = null;",
                 "                                        if (finalFile.exists()) finalFile.delete();",
                 "                                        if (!tmpFile.renameTo(finalFile)) throw new Exception(\"rename_failed\");",
+                "                                        renamedOk = true;",
                 "                                        SharedPreferences sp = getSharedPreferences(\"kc_live_updater\", MODE_PRIVATE);",
                 "                                        sp.edit().putLong(\"live_epoch\", newEp).putString(\"live_ver\", verStr != null ? verStr : \"\").apply();",
                 "                                        kcLivePathApplied = true;",
@@ -852,12 +953,17 @@ jobs:
                 "                                            }",
                 "                                        });",
                 "                                    } finally {",
+                "                                        if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
+                "                                        if (is != null) { try { is.close(); } catch (Throwable ignored) {} }",
+                "                                        if (!renamedOk && tmpFile != null && tmpFile.exists()) { try { tmpFile.delete(); } catch (Throwable ignored) {} }",
+                "                                        kcOtaDownloading = false;",
                 "                                        if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }",
                 "                                    }",
                 "                                }",
                 "                            }).start();",
                 "                            return \"STARTED\";",
                 "                        } catch (Throwable ex) {",
+                "                            kcOtaDownloading = false;",
                 "                            return \"ERR:\" + ex.getMessage();",
                 "                        }",
                 "                    }",
@@ -1084,8 +1190,8 @@ jobs:
                 "",
                 "                    @JavascriptInterface",
                 "                    public String consumePendingAction() {",
-                "                        String res = kcPendingNativeActionJson;",
-                "                        kcPendingNativeActionJson = \"\";",
+                "                        String res;",
+                "                        synchronized (kcActionLock) { res = kcPendingNativeActionJson; kcPendingNativeActionJson = \"\"; }",
                 "                        if (res == null || res.length() == 0) {",
                 "                            SharedPreferences sp = getSharedPreferences(\"kc_push_prefs\", MODE_PRIVATE);",
                 "                            String decRoom = sp.getString(\"pending_decline_room\", \"\");",
@@ -1240,6 +1346,16 @@ jobs:
           m = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]{1000,})', html_txt)
           if m:
             raw_png = base64.b64decode(m.group(1))
+            if raw_png[:8] != b'\x89PNG\r\n\x1a\n':
+                try:
+                    from PIL import Image
+                    import io as _io
+                    _im = Image.open(_io.BytesIO(raw_png)).convert("RGBA")
+                    _pb = _io.BytesIO()
+                    _im.save(_pb, format="PNG", optimize=True)
+                    raw_png = _pb.getvalue()
+                except Exception as _pe:
+                    print("PNG conversion notice:", _pe)
             res_root = "android/app/src/main/res"
             for anydpi in ["mipmap-anydpi-v26", "mipmap-anydpi"]:
                 d = os.path.join(res_root, anydpi)
@@ -1251,7 +1367,9 @@ jobs:
                 for fname in ["ic_launcher.png", "ic_launcher_round.png", "ic_launcher_foreground.png"]:
                     with open(os.path.join(target_dir, fname), "wb") as out_f:
                         out_f.write(raw_png)
-            print("Installed official Kavya Chaupal PNG icon across all Android densities!")
+            with open("www/icon-512.png", "wb") as pwa_f:
+                pwa_f.write(raw_png)
+            print("Installed official Kavya Chaupal PNG icon across all Android densities + www/icon-512.png!")
           EOF
 
       - name: 7. Sync Web App into Android Native Project
@@ -1268,7 +1386,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.54-APK
+          name: KavyaChaupal-v25.61-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
@@ -1283,16 +1401,16 @@ jobs:
           m_ver = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', s)
           m_ep = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', s)
           m_nr = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', s)
-          app_ver = m_ver.group(1) if m_ver else "25.54"
-          build_ep = int(m_ep.group(1)) if m_ep else 1798170000000
-          native_rev = int(m_nr.group(1)) if m_nr else 2539
+          app_ver = m_ver.group(1) if m_ver else "25.61"
+          build_ep = int(m_ep.group(1)) if m_ep else 1798530000000
+          native_rev = int(m_nr.group(1)) if m_nr else 2546
           repo = os.environ.get("GITHUB_REPO", "ashmitdwivedi01-collab/kavya-chaupal-android")
           manifest = {
               "appVersion": app_ver,
               "buildEpoch": build_ep,
               "nativeRev": native_rev,
               "apkUrl": f"https://github.com/{repo}/releases/download/latest-apk/KavyaChaupal-latest.apk",
-              "updatedAt": datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+              "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           }
           with open("update-manifest.json", "w", encoding="utf-8") as mf:
               json.dump(manifest, mf, indent=2, ensure_ascii=False)
