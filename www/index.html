@@ -355,6 +355,23 @@
   window.kcSafeDec = function(s) {
     try { return decodeURIComponent(String(s == null ? "" : s)); } catch (e) { return String(s == null ? "" : s); }
   };
+  window.kcResolveImageToDataUrl = function(urlOrData) {
+    if (!urlOrData) return Promise.resolve("");
+    var s = String(urlOrData);
+    if (s.indexOf("data:image") === 0) return Promise.resolve(s);
+    if (s.indexOf("http") === 0 && typeof fetch === "function") {
+      return fetch(s).then(function(r) { return r.ok ? r.blob() : null; }).then(function(b) {
+        if (!b) return "";
+        return new Promise(function(res) {
+          var fr = new FileReader();
+          fr.onload = function() { res(String(fr.result || "")); };
+          fr.onerror = function() { res(""); };
+          fr.readAsDataURL(b);
+        });
+      }).catch(function() { return ""; });
+    }
+    return Promise.resolve("");
+  };
   window.kcDownloadPoemCoverById = function(poemId) {
     var p = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
     var coverUrl = (p && (p.customCover || p.bhavImage)) || "";
@@ -367,16 +384,15 @@
     }
     if (!coverUrl) { if (typeof showToast === "function") showToast("⚠️ कवर चित्र उपलब्ध नहीं है"); return; }
     var fname = "kavya-cover-" + String(poemId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_") + ".jpg";
-    if (typeof window.kcDownloadImageDataUrl === "function" && coverUrl.indexOf("data:image") === 0) {
-      window.kcDownloadImageDataUrl(coverUrl, fname, (p && p.title) ? (p.title + " — काव्य कवर") : "काव्य चौपाल कवर", (p && p.poet) ? ("✒️ " + p.poet) : "काव्य चौपाल");
-    } else {
-      try {
-        var a = document.createElement("a"); a.href = coverUrl; a.download = fname;
-        document.body.appendChild(a); a.click();
-        setTimeout(function() { try { a.remove(); } catch (e) {} }, 500);
-        if (typeof showToast === "function") showToast("⬇️ कवर डाउनलोड शुरू हुआ");
-      } catch (e) {}
-    }
+    var ttl = (p && p.title) ? (p.title + " — काव्य कवर") : "काव्य चौपाल कवर";
+    var sub = (p && p.poet) ? ("✒️ " + p.poet) : "काव्य चौपाल";
+    window.kcResolveImageToDataUrl(coverUrl).then(function(dUrl) {
+      if (dUrl && typeof window.kcDownloadImageDataUrl === "function") {
+        window.kcDownloadImageDataUrl(dUrl, fname, ttl, sub);
+      } else if (coverUrl.indexOf("http") === 0) {
+        window.open(coverUrl, "_blank", "noopener");
+      }
+    });
   };
   window.kcSharePoemCoverById = function(poemId) {
     var p = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
@@ -384,15 +400,21 @@
     if (!coverUrl && p && typeof window.kcGetOrCreatePoemCover === "function") {
       try { coverUrl = window.kcGetOrCreatePoemCover(p) || ""; } catch (e) {}
     }
-    if (!coverUrl || coverUrl.indexOf("data:image") !== 0) {
-      if (typeof showToast === "function") showToast("⚠️ शेयर करने हेतु कवर तैयार नहीं है");
-      return;
+    if (!coverUrl) {
+      var img = document.querySelector("#reader-body .reader-bhav-img");
+      if (img && img.src) coverUrl = img.src;
     }
+    if (!coverUrl) { if (typeof showToast === "function") showToast("⚠️ शेयर करने हेतु कवर तैयार नहीं है"); return; }
     var appLnk = (typeof window.kcGetAppShareUrl === "function") ? window.kcGetAppShareUrl() : "https://kavya-chaupal.web.app";
     var shareTxt = (p ? ("*" + p.title + "* — " + p.poet + "\n") : "") + "🪔 काव्य चौपाल ऐप पर पढ़ें व जुड़ें:\n" + appLnk;
-    if (typeof window.kcShareImageCardWithText === "function") {
-      window.kcShareImageCardWithText(coverUrl, "kavya-cover-" + String(poemId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_") + ".jpg", (p && p.title) || "काव्य चौपाल", shareTxt);
-    }
+    var fname = "kavya-cover-" + String(poemId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "_") + ".jpg";
+    window.kcResolveImageToDataUrl(coverUrl).then(function(dUrl) {
+      if (dUrl && typeof window.kcShareImageCardWithText === "function") {
+        window.kcShareImageCardWithText(dUrl, fname, (p && p.title) || "काव्य चौपाल", shareTxt);
+      } else if (typeof window.kcShareImageCardWithText === "function") {
+        window.kcShareImageCardWithText("", fname, (p && p.title) || "काव्य चौपाल", shareTxt);
+      }
+    });
   };
   window.kcCopyTextUniversal = function(text, okMsg) {
     var txt = String(text || "");
@@ -421,6 +443,155 @@
       fallbackCopy();
     }
   };
+  // [v25.39] Multi-GB Free Cloud Storage Vault (Cloudinary 25 GB No-Card + Cloudflare R2 10 GB)
+  window.kcGetFreeVaultConfig = function() {
+    var st = (window.state && state.settings) || {};
+    var cldName = String(st.cloudinaryCloudName || "").trim();
+    var cldPreset = String(st.cloudinaryUploadPreset || "").trim();
+    var r2On = !!st.r2MediaEnabled;
+    var workerUrl = String(st.pushWebhookUrl || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").trim().replace(/\/+$/, "");
+    return { cldName: cldName, cldPreset: cldPreset, r2On: r2On, workerUrl: workerUrl };
+  };
+
+  window.kcUploadToFreeMediaVault = function(blobOrFile, folder, fileName, onProgress) {
+    var cfg = window.kcGetFreeVaultConfig();
+    if (!blobOrFile) return Promise.reject(new Error("no_file"));
+    var safeFolder = String(folder || "kavya_chaupal").replace(/[^a-zA-Z0-9_/-]/g, "");
+    var safeFile = String(fileName || ("media_" + Date.now())).replace(/[^a-zA-Z0-9._-]/g, "_");
+    var isPdf = /\.pdf$/i.test(safeFile) || String(blobOrFile.type || "").indexOf("pdf") !== -1;
+
+    var tryCloudinary = function() {
+      if (!cfg.cldName || !cfg.cldPreset) return Promise.reject(new Error("cld_not_configured"));
+      return new Promise(function(resolve, reject) {
+        var resType = isPdf ? "raw" : "auto";
+        var endpoint = "https://api.cloudinary.com/v1_1/" + encodeURIComponent(cfg.cldName) + "/" + resType + "/upload";
+        var fd = new FormData();
+        fd.append("file", blobOrFile, safeFile);
+        fd.append("upload_preset", cfg.cldPreset);
+        fd.append("folder", safeFolder);
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", endpoint, true);
+        xhr.timeout = 180000;
+        if (xhr.upload && typeof onProgress === "function") {
+          xhr.upload.onprogress = function(ev) {
+            if (ev && ev.lengthComputable && ev.total > 0) {
+              onProgress(Math.min(96, Math.max(5, Math.round((ev.loaded / ev.total) * 95))));
+            }
+          };
+        }
+        xhr.onload = function() {
+          try {
+            var res = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && res.secure_url) {
+              if (typeof onProgress === "function") onProgress(100);
+              resolve({ ok: true, mode: "storage", provider: "cloudinary", url: res.secure_url, mime: blobOrFile.type || "", size: blobOrFile.size || 0 });
+            } else {
+              reject(new Error((res && res.error && res.error.message) || ("cloudinary_http_" + xhr.status)));
+            }
+          } catch (e) { reject(e); }
+        };
+        xhr.onerror = function() { reject(new Error("cloudinary_network_error")); };
+        xhr.ontimeout = function() { reject(new Error("cloudinary_timeout")); };
+        xhr.send(fd);
+      });
+    };
+
+    var tryR2Worker = function() {
+      if (!cfg.r2On || !cfg.workerUrl) return Promise.reject(new Error("r2_not_enabled"));
+      return new Promise(function(resolve, reject) {
+        var ep = cfg.workerUrl + "/media/upload?folder=" + encodeURIComponent(safeFolder) + "&name=" + encodeURIComponent(safeFile);
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", ep, true);
+        xhr.timeout = 180000;
+        xhr.setRequestHeader("Content-Type", blobOrFile.type || (isPdf ? "application/pdf" : "application/octet-stream"));
+        if (xhr.upload && typeof onProgress === "function") {
+          xhr.upload.onprogress = function(ev) {
+            if (ev && ev.lengthComputable && ev.total > 0) {
+              onProgress(Math.min(96, Math.max(5, Math.round((ev.loaded / ev.total) * 95))));
+            }
+          };
+        }
+        xhr.onload = function() {
+          try {
+            var res = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && res.ok && res.url) {
+              if (typeof onProgress === "function") onProgress(100);
+              resolve({ ok: true, mode: "storage", provider: "r2", url: res.url, mime: blobOrFile.type || "", size: blobOrFile.size || 0 });
+            } else {
+              reject(new Error((res && res.error) || ("r2_http_" + xhr.status)));
+            }
+          } catch (e) { reject(e); }
+        };
+        xhr.onerror = function() { reject(new Error("r2_network_error")); };
+        xhr.ontimeout = function() { reject(new Error("r2_timeout")); };
+        xhr.send(blobOrFile);
+      });
+    };
+
+    return tryCloudinary().catch(function() { return tryR2Worker(); });
+  };
+
+  window.kcTestFreeMediaVault = function() {
+    var cldNameEl = document.getElementById("f-set-cld-name");
+    var cldPreEl = document.getElementById("f-set-cld-preset");
+    var r2ChkEl = document.getElementById("f-set-r2-enabled");
+    var cldName = cldNameEl ? cldNameEl.value.trim() : ((window.state && state.settings && state.settings.cloudinaryCloudName) || "");
+    var cldPre = cldPreEl ? cldPreEl.value.trim() : ((window.state && state.settings && state.settings.cloudinaryUploadPreset) || "");
+    var r2On = r2ChkEl ? !!r2ChkEl.checked : !!(window.state && state.settings && state.settings.r2MediaEnabled);
+    if (window.state && state.settings) {
+      state.settings.cloudinaryCloudName = cldName;
+      state.settings.cloudinaryUploadPreset = cldPre;
+      state.settings.r2MediaEnabled = r2On;
+    }
+    if (!cldName && !r2On) {
+      if (typeof showToast === "function") showToast("⚠️ पहले ऊपर Cloudinary Cloud Name + Preset भरें या R2 चुनें");
+      return;
+    }
+    if (typeof showToast === "function") showToast("🧪 फ्री मल्टी-GB स्टोरेज कनेक्शन जाँचा जा रहा है…");
+    var pngBytes = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,10,73,68,65,84,120,156,99,0,1,0,0,5,0,1,13,10,45,180,0,0,0,0,73,69,78,68,174,66,96,130]);
+    var tinyBlob = new Blob([pngBytes], { type: "image/png" });
+    window.kcUploadToFreeMediaVault(tinyBlob, "kavya_chaupal/test", "ping.png").then(function(res) {
+      if (typeof showToast === "function") showToast("🎉 100% सफल! " + (res.provider === "r2" ? "Cloudflare R2 (10 GB फ्री)" : "Cloudinary (25 GB फ्री)") + " सक्रिय है ✓");
+    }).catch(function(err) {
+      if (typeof showToast === "function") showToast("⚠️ स्टोरेज जाँच विफल: " + String((err && err.message) || "कृपया नाम व Unsigned Preset जाँचें"));
+    });
+  };
+
+  window.kcReclaimFirestoreBloat = function() {
+    if (!window.db || typeof ROOT_COL === "undefined" || !window.state || !Array.isArray(state.poems)) {
+      if (typeof showToast === "function") showToast("⚠️ क्लाउड डेटाबेस उपलब्ध नहीं है");
+      return;
+    }
+    var targets = state.poems.filter(function(p) {
+      return p && p.id && !p.isCustomUploadedCover && !p.customCover && typeof p.bhavImage === "string" && p.bhavImage.indexOf("data:image") === 0;
+    });
+    if (!targets.length) {
+      if (typeof showToast === "function") showToast("✅ Firestore पहले से हल्का और साफ़ है (0 अनावश्यक ऑटो-कवर) ✓");
+      return;
+    }
+    if (!confirm(targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)")) return;
+    if (typeof showToast === "function") showToast("🧹 " + targets.length + " रचनाओं का क्लाउड स्टोरेज हल्का किया जा रहा है…");
+    var totalChars = 0;
+    var done = 0;
+    var colRef = db.collection(ROOT_COL).doc("poems").collection("items");
+    var chain = Promise.resolve();
+    targets.forEach(function(p) {
+      totalChars += String(p.bhavImage || "").length;
+      chain = chain.then(function() {
+        return colRef.doc(p.id).set({ bhavImage: "" }, { merge: true }).then(function() {
+          p.bhavImage = "";
+          done++;
+        }).catch(function() {});
+      });
+    });
+    chain.then(function() {
+      var savedMb = (totalChars / (1024 * 1024)).toFixed(2);
+      if (typeof saveLocalCache === "function") try { saveLocalCache(); } catch (e) {}
+      if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems");
+      if (typeof showToast === "function") showToast("🎉 पूर्ण! " + done + " रचनाओं से लगभग " + savedMb + " MB Firestore स्टोरेज खाली हो गया ✓");
+    });
+  };
+
   window.kcBlurActiveField = function() {
     try {
       var ae = document.activeElement;
@@ -648,7 +819,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.37 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.39 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -6412,7 +6583,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 /* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
 
-/* [v25.37] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
+/* [v25.39] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
 .kcs16-chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -6845,7 +7016,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.37</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.39</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -6859,7 +7030,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.37</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.39</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -7000,7 +7171,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   </div>
 
   <!-- ================= VIDEO PLAYER MODAL ================= -->
-  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v25.37) ================= -->
+  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v25.39) ================= -->
   <div class="modal-overlay" id="video-editor-modal" style="z-index:480;" onclick="closeModalOnBg(event, 'video-editor-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -7100,7 +7271,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798290000000;
+      var CUR_EPOCH = 1798310000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8521,6 +8692,12 @@ function cloudSaveDoc(section, id, data) {
     }
   } catch (e) { safeData = data; }
   var rootRef = db.collection(ROOT_COL);
+  if ((section === "poems" || section === "pending_poems") && safeData && typeof safeData === "object") {
+    // [v25.39] 100x Firestore Storage Saver: NEVER bloat Firestore with auto-generated 200KB base64 covers!
+    if (!safeData.isCustomUploadedCover && !safeData.customCover && typeof safeData.bhavImage === "string" && safeData.bhavImage.indexOf("data:image") === 0) {
+      safeData.bhavImage = "";
+    }
+  }
   if ((section === "poets" || section === "admins") && safeData && typeof safeData === "object") {
     // Permanent Firestore Portrait Shield: never overwrite an existing cloud portrait with empty string!
     if (!safeData.photo && !safeData._photoExplicitlyCleared) {
@@ -9071,7 +9248,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.37 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.39 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -16525,6 +16702,19 @@ function renderAdminStudio() {
             "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcTestFreePushServer()\">🧪 फ्री पुश सर्वर टेस्ट करें</button>" +
           "</div>" +
         "</div>" +
+        "<div class=\"field\" style=\"padding:12px; border-radius:14px; background:rgba(204,132,12,0.10); border:1.5px solid var(--gold);\">" +
+          "<label style=\"color:var(--primary);\">☁️ मल्टी-GB फ्री क्लाउड स्टोरेज वॉल्ट (25 GB Cloudinary — बिना कार्ड • या 10 GB Cloudflare R2)</label>" +
+          "<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">यहाँ एक बार मुफ़्त Cloudinary विवरण सेव करते ही सभी <strong>वीडियो, PDF पुस्तकें, स्वर-सभा रिकॉर्डिंग व कस्टम कवर</strong> सीधे 25 GB फ्री CDN पर सेव होंगे — Firebase का 1 GB स्टोरेज केवल कविताओं के टेक्स्ट (5 लाख+ रचनाएँ) के लिए बचा रहेगा!</div>" +
+          "<div class=\"two-fields\">" +
+            "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">Cloudinary Cloud Name</label><input id=\"f-set-cld-name\" value=\"" + esc(s.cloudinaryCloudName || "") + "\" placeholder=\"जैसे: kavyachaupal\" /></div>" +
+            "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">Unsigned Upload Preset</label><input id=\"f-set-cld-preset\" value=\"" + esc(s.cloudinaryUploadPreset || "") + "\" placeholder=\"जैसे: kc_free_media\" /></div>" +
+          "</div>" +
+          "<label style=\"display:flex; align-items:center; gap:7px; font-size:12px; color:var(--text); margin:6px 0 8px; cursor:pointer;\"><input type=\"checkbox\" id=\"f-set-r2-enabled\" " + (s.r2MediaEnabled ? "checked" : "") + " style=\"width:auto;\" /> <span>Cloudflare R2 (10 GB फ्री) इस्तेमाल करें (यदि Worker में <code>KC_MEDIA_BUCKET</code> जुड़ा हो)</span></label>" +
+          "<div style=\"display:flex; gap:7px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcTestFreeMediaVault()\">🧪 फ्री स्टोरेज जाँचें</button>" +
+            "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 12px; font-size:12px; border-color:var(--gold);\" onclick=\"kcReclaimFirestoreBloat()\">🧹 पुराना Firestore स्टोरेज खाली करें</button>" +
+          "</div>" +
+        "</div>" +
         "<button type=\"button\" class=\"action-btn primary\" onclick=\"saveSettingsForm()\">सेटिंग्स सहेजें</button>" +
       "</div>";
   }
@@ -17130,6 +17320,9 @@ function saveSettingsForm() {
     state.settings.geminiApiKey = readVal("f-set-gemini-key", state.settings.geminiApiKey || "");
     state.settings.fcmVapidKey = readVal("f-set-fcm-vapid", state.settings.fcmVapidKey || "");
     state.settings.pushWebhookUrl = readVal("f-set-push-webhook", state.settings.pushWebhookUrl || "");
+    state.settings.cloudinaryCloudName = readVal("f-set-cld-name", state.settings.cloudinaryCloudName || "");
+    state.settings.cloudinaryUploadPreset = readVal("f-set-cld-preset", state.settings.cloudinaryUploadPreset || "");
+    state.settings.r2MediaEnabled = readChk("f-set-r2-enabled", state.settings.r2MediaEnabled);
     state.settings.sfuEnabled = readChk("f-set-sfu-enabled", state.settings.sfuEnabled);
     state.settings.sfuProvider = readVal("f-set-sfu-provider", state.settings.sfuProvider || "auto-sfu-mesh") || "auto-sfu-mesh";
     state.settings.sfuEndpoint = readVal("f-set-sfu-url", state.settings.sfuEndpoint || "");
@@ -20474,7 +20667,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.37";
+  window.KC_STUDIO_ULTRA_VERSION = "25.39";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -20977,7 +21170,20 @@ window.addEventListener("beforeunload", function() {
         });
       });
     };
-    return tryStorage().catch(function() {
+    var tryFreeVault = function() {
+      if (typeof window.kcUploadToFreeMediaVault !== "function") return Promise.reject(new Error("no_vault"));
+      var extV = (blob.type || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
+      return window.kcUploadToFreeMediaVault(blob, "kavya_chaupal/videos", recId + "." + extV, function(pct) {
+        setUploadBanner("☁️ फ्री मल्टी-GB क्लाउड अपलोड (" + pct + "%)…", pct);
+      }).then(function(res) {
+        setUploadBanner("✓ HD वीडियो फ्री क्लाउड पर सेव हुआ!", 100);
+        setTimeout(function() { setUploadBanner("", 0); }, 1500);
+        return res;
+      });
+    };
+    return tryFreeVault().catch(function() {
+      return tryStorage();
+    }).catch(function() {
       return uploadBlobToFirestoreChunks(recId, blob);
     }).catch(function(err) {
       setUploadBanner("", 0);
@@ -23315,7 +23521,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.37 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.39 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -25437,7 +25643,16 @@ window.addEventListener("beforeunload", function() {
     }
     if (!bytes || !bytes.length) return "";
 
-    // A) Try Firebase Storage first if available
+    // 0) Try Multi-GB Free Cloud Vault (Cloudinary 25 GB / Cloudflare R2 10 GB) FIRST -> 0 bytes Firestore used!
+    if (typeof window.kcUploadToFreeMediaVault === "function") {
+      try {
+        var pdfBlobV = new Blob([bytes], { type: "application/pdf" });
+        var vRes = await window.kcUploadToFreeMediaVault(pdfBlobV, "kavya_chaupal/ebooks", bookId + ".pdf");
+        if (vRes && vRes.url) return vRes.url;
+      } catch (eV) {}
+    }
+
+    // A) Try Firebase Storage next if available
     if (storage && typeof storage.ref === "function") {
       try {
         var ref = storage.ref().child("kavya_chaupal_ebooks/" + bookId + ".pdf");
@@ -35598,13 +35813,25 @@ window.addEventListener("beforeunload", function() {
     // Compress slightly to JPEG for fast Firestore persistence
     var tmp = document.getElementById("kc-art-hd-canvas");
     var savedUrl = tmp ? tmp.toDataURL("image/jpeg", 0.82) : KC_AI_ART_STATE.lastDataUrl;
-    p.customCover = savedUrl;
-    p.bhavImage = savedUrl;
-    p.isCustomUploadedCover = true;
-    cloudSaveDoc("poems", p.id, p).then(function() {
-      renderAll();
-      showToast("“" + p.title + "” का नया सिनेमाई कवर सहेजा गया ✓");
-    });
+    var persistCover = function(finalUrl) {
+      p.customCover = finalUrl;
+      p.bhavImage = finalUrl;
+      p.isCustomUploadedCover = true;
+      cloudSaveDoc("poems", p.id, p).then(function() {
+        renderAll();
+        showToast("“" + p.title + "” का नया सिनेमाई कवर सहेजा गया ✓");
+      });
+    };
+    if (typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+      var covBlob = window.kcDataUrlToBlob(savedUrl);
+      if (covBlob) {
+        window.kcUploadToFreeMediaVault(covBlob, "kavya_chaupal/covers", p.id + ".jpg")
+          .then(function(r) { persistCover((r && r.url) ? r.url : savedUrl); })
+          .catch(function() { persistCover(savedUrl); });
+        return;
+      }
+    }
+    persistCover(savedUrl);
   };
 
   window.runRhymeLabSearch = function() {
@@ -37521,7 +37748,12 @@ window.addEventListener("beforeunload", function() {
       });
     };
 
-    return tryStorage().catch(function() { return tryChunks(); }).catch(function() { return { mode: "local" }; });
+    var tryFreeVaultSs = function() {
+      if (typeof window.kcUploadToFreeMediaVault !== "function") return Promise.reject(new Error("no_vault"));
+      var extA = (blob.type || "").indexOf("mp4") !== -1 ? "m4a" : "webm";
+      return window.kcUploadToFreeMediaVault(blob, "kavya_chaupal/swarsabha", roomId + "." + extA);
+    };
+    return tryFreeVaultSs().catch(function() { return tryStorage(); }).catch(function() { return tryChunks(); }).catch(function() { return { mode: "local" }; });
   }
 
   function fetchSsRecordingBlob(roomObj) {
@@ -41895,8 +42127,8 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.37";
-  window.KC_BUILD_EPOCH = 1798290000000;
+  window.KC_APP_VERSION = "25.39";
+  window.KC_BUILD_EPOCH = 1798310000000;
   window.KC_REQUIRED_NATIVE_REV = 2525;
   window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
@@ -43057,7 +43289,7 @@ window.addEventListener("beforeunload", function() {
     var fbPlayUrl = (v.fbResolvedUrl || (window.kcNormalizeFacebookUrl ? window.kcNormalizeFacebookUrl(rawUrl) : rawUrl));
     var isFbReel = isFb && (v.orientation === "vertical" || (window.kcIsFacebookReelUrl && window.kcIsFacebookReelUrl(fbPlayUrl)));
     var isBlobUrl = rawUrl.indexOf("blob:") === 0;
-    var isPlayableDirect = rawUrl.indexOf("data:video/") === 0 || rawUrl.indexOf("firebasestorage.googleapis.com") !== -1 || /\.(mp4|webm|ogg|m4v|m3u8)(\?|$)/i.test(rawUrl);
+    var isPlayableDirect = rawUrl.indexOf("data:video/") === 0 || rawUrl.indexOf("firebasestorage.googleapis.com") !== -1 || rawUrl.indexOf("res.cloudinary.com/") !== -1 || rawUrl.indexOf("/media/") !== -1 || /\.(mp4|webm|ogg|m4v|m3u8)(\?|$)/i.test(rawUrl);
     var needsChunkOrIdb = isBlobUrl || !!v.hasLocalBlob || v.cloudMode === "firestore_chunks";
     var posterAttr = (v.thumb || (ytId ? ("https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg") : OFFICIAL_LOGO_URI));
 
@@ -43689,7 +43921,7 @@ window.addEventListener("beforeunload", function() {
       var postToWorker = function(bodyObj) {
         return fetch(whUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-37" },
+          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-39" },
           body: JSON.stringify(bodyObj)
         }).then(function(r) {
           return r.json().catch(function() { return null; });
