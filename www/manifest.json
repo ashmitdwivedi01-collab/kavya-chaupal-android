@@ -8,5 +8,13 @@
   "orientation": "portrait",
   "background_color": "#2B070D",
   "theme_color": "#5B1118",
-  "lang": "hi"
+  "lang": "hi",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
 }
