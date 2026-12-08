@@ -322,6 +322,57 @@
   text-overflow: ellipsis !important;
 }
 
+
+/* [v25.54] Separated Hindi vs Urdu Prosody Pillar Switch & 12-Source Scholarly Compendium */
+.kc-pillar-bar-2554 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1.5px solid var(--gold);
+}
+.kc-pillar-btn-2554 {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.25;
+}
+.kc-pillar-btn-2554.active.is-hindi {
+  background: linear-gradient(135deg, #15803D, #166534);
+  color: #FFFDF7;
+  border-color: #86EFAC;
+}
+.kc-pillar-btn-2554.active.is-urdu {
+  background: linear-gradient(135deg, #7B1620, #9E530B);
+  color: #FFE7A3;
+  border-color: var(--gold);
+}
+.kc-pillar-btn-2554.active.is-auto {
+  background: linear-gradient(135deg, #B45309, #78350F);
+  color: #FEF9C3;
+  border-color: #FDE047;
+}
+.kc-src-card-2554 {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--gold);
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  line-height: 1.62;
+}
+
 </style>
 <script id="kc-ota-guard-reset-v16-85">
 (function() {
@@ -443,7 +494,7 @@
       fallbackCopy();
     }
   };
-  // [v25.53] Multi-GB Free Cloud Storage Vault (Cloudinary 25 GB No-Card + Cloudflare R2 10 GB)
+  // [v25.54] Multi-GB Free Cloud Storage Vault (Cloudinary 25 GB No-Card + Cloudflare R2 10 GB)
   window.kcGetFreeVaultConfig = function() {
     var st = (window.state && state.settings) || {};
     var cldName = String(st.cloudinaryCloudName || "").trim();
@@ -805,6 +856,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#5B1118" />
   <title>काव्य चौपाल — साहित्य का शाही उत्सव</title>
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Khand:wght@500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Devanagari:wght@400;500;600;700&family=Rozha+One&family=Sahitya:wght@400;700&family=Tiro+Devanagari+Hindi:ital@0;1&family=Yatra+One&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -830,7 +883,7 @@
 
 <style id="kc-master-v19-css">
 /* ============================================================================
-   KAVYA CHAUPAL v25.53 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
+   KAVYA CHAUPAL v25.54 — UNIFIED CLEAN MASTER STYLESHEET (ZERO-BLUR 60FPS)
    ============================================================================ */
 
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
@@ -918,7 +971,7 @@
         linear-gradient(160deg, #1E070D 0%, #3E0B14 48%, #14081A 100%);
       color: #FDF5E6;
       overflow: hidden;
-      transition: opacity 0.75s cubic-bezier(0.22, 1, 0.36, 1), transform 0.75s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.75s;
+      transition: opacity 0.26s ease-out, transform 0.26s ease-out, visibility 0.26s;
     }
     #splash-screen.hide { opacity: 0; transform: scale(1.06); visibility: hidden; pointer-events: none; }
 
@@ -1023,7 +1076,7 @@
     }
     .splash-btn:active { transform: scale(0.96); }
     .splash-progress { width: 140px; height: 3px; margin: 22px auto 0; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-    .splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #F3D47E, #FFF2C2); animation: loadBar 3.8s linear forwards; }
+    .splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #F3D47E, #FFF2C2); animation: loadBar 0.52s ease-out forwards; }
 
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -6594,7 +6647,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 /* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
 
-/* [v25.53] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
+/* [v25.54] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
 .kcs16-chip-row {
   display: flex;
   flex-wrap: wrap;
@@ -6673,7 +6726,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   border: 0;
 }
 
-/* [v25.53] Kavya Chaupal Arooz Taqti Pro, 182 Bahar Kosh & Ironclad Tukant CSS (Zero-Blur 60fps) */
+/* [v25.54] Kavya Chaupal Arooz Taqti Pro, 182 Bahar Kosh & Ironclad Tukant CSS (Zero-Blur 60fps) */
 .kc-arooz-taqti-box {
   background: var(--bg-elevated);
   border: 1.5px solid var(--gold);
@@ -6864,7 +6917,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 [data-theme="night"] .kc-tukant-dosh-pill { color: #FCA5A5; }
 
-/* [v25.53] Kavya-Guru Arooz Suite — Live Typing Rukn-Bar, Auto-Fixer, Qafiya Factory, Audio Beat & Cloud Lexicon */
+/* [v25.54] Kavya-Guru Arooz Suite — Live Typing Rukn-Bar, Auto-Fixer, Qafiya Factory, Audio Beat & Cloud Lexicon */
 .kc-live-rukn-strip {
   background: linear-gradient(135deg, var(--bg) 0%, var(--gold-soft) 100%);
   border: 1.5px solid var(--gold);
@@ -7013,7 +7066,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 
 
-/* [v25.53] Maha-Shabdakosh Pro & Reader Auto-Glossary CSS (Zero-Blur 60fps) */
+/* [v25.54] Maha-Shabdakosh Pro & Reader Auto-Glossary CSS (Zero-Blur 60fps) */
 .kc-dict-hero {
   background: linear-gradient(140deg, #5B1118 0%, #8A470B 60%, #380910 100%);
   color: #FFF9EC;
@@ -7159,7 +7212,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 
 
-/* [v25.53] Royal Folder-inside-Folder, Compact Dropdown Hubs & First-Launch Wizard (Zero-Blur 60fps) */
+/* [v25.54] Royal Folder-inside-Folder, Compact Dropdown Hubs & First-Launch Wizard (Zero-Blur 60fps) */
 .kc-folder-card {
   background: var(--bg-elevated);
   border: 1.5px solid var(--border);
@@ -7722,7 +7775,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.53</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v25.54</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -7736,7 +7789,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.53</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v25.54</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -7877,7 +7930,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   </div>
 
   <!-- ================= VIDEO PLAYER MODAL ================= -->
-  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v25.53) ================= -->
+  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v25.54) ================= -->
   <div class="modal-overlay" id="video-editor-modal" style="z-index:480;" onclick="closeModalOnBg(event, 'video-editor-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -7961,7 +8014,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
     </div>
   </div>
 
-    <!-- ================= FIRST-LAUNCH ONE-TAP NOTIFICATION & CALL ALERT WIZARD (v25.53) ================= -->
+    <!-- ================= FIRST-LAUNCH ONE-TAP NOTIFICATION & CALL ALERT WIZARD (v25.54) ================= -->
   <div class="modal-overlay" id="kc-notif-wizard-modal" style="z-index:510;" onclick="closeModalOnBg(event, 'kc-notif-wizard-modal')">
     <div class="modal-sheet" style="max-width:480px;">
       <div class="modal-head">
@@ -8005,7 +8058,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   <script id="kc-early-ota-boot-v23">
   (function() {
     try {
-      var CUR_EPOCH = 1798450000000;
+      var CUR_EPOCH = 1798460000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -8556,7 +8609,7 @@ var DEFAULT_SETTINGS = {
   fcmVapidKey: "",
   pushWebhookUrl: "",
   featuredPoemId: "poem_rahul_1",
-  genres: ["गीत", "दोहा", "ग़ज़ल", "मुक्तक", "कविता", "छंद", "नवगीत", "बाल साहित्य", "कहानी", "लघुकथा", "लेख / निबंध", "संस्मरण", "यात्रा वृत्तांत", "जीवनी", "समीक्षा", "व्यंग्य", "एकांकी / नाटक"],
+  genres: ["गीत", "दोहा", "ग़ज़ल", "मुक्तक", "कविता", "छंद", "नवगीत", "गद्यकाव्य", "बाल साहित्य", "कहानी", "लघुकथा", "लेख / निबंध", "संस्मरण", "यात्रा वृत्तांत", "जीवनी", "समीक्षा", "व्यंग्य", "एकांकी / नाटक"],
   socials: {
     facebook: "https://www.facebook.com/KavyaChaupal",
     youtube: "https://youtube.com/@kavyachaupal",
@@ -9071,7 +9124,7 @@ function initFirebaseSync() {
         }
       });
     }
-    // [v25.53] NEVER let a slightly stale Edge Cache snapshot wipe out recently published/edited/queued poems or poets!
+    // [v25.54] NEVER let a slightly stale Edge Cache snapshot wipe out recently published/edited/queued poems or poets!
     if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems") {
       var seenIds = {};
       for (var si = 0; si < arr.length; si++) { if (arr[si] && arr[si].id) seenIds[arr[si].id] = si; }
@@ -9425,7 +9478,7 @@ function initFirebaseSync() {
     }, function() {});
   };
 
-  // [v25.53] Direct Firestore Personal Poems Recovery — guarantees logged-in poet ALWAYS gets 100% of their poems even right after Clear Data!
+  // [v25.54] Direct Firestore Personal Poems Recovery — guarantees logged-in poet ALWAYS gets 100% of their poems even right after Clear Data!
   window.kcFetchMyPoemsDirectlyFromFirestore = function(emailOverride, poetNameOverride) {
     if (!db) return Promise.resolve(0);
     var em = String(emailOverride || (state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
@@ -10165,19 +10218,23 @@ function initSplashParticles() {
   var box = document.getElementById("splash-particles");
   if (!box) return;
   box.innerHTML = "";
-  for (var i = 0; i < 18; i++) {
+  for (var i = 0; i < 6; i++) {
     var el = document.createElement("span");
     el.className = "spark";
-    el.style.left = (Math.random() * 100) + "%";
-    el.style.top = (35 + Math.random() * 60) + "%";
-    el.style.animationDelay = (Math.random() * 4) + "s";
-    el.style.animationDuration = (3.5 + Math.random() * 3) + "s";
+    el.style.left = (12 + i * 15) + "%";
+    el.style.top = (42 + (i % 3) * 16) + "%";
+    el.style.animationDelay = (i * 0.2) + "s";
+    el.style.animationDuration = "2.6s";
     box.appendChild(el);
   }
 }
 
 var splashTimer = null;
-function startSplashTimer() { clearTimeout(splashTimer); splashTimer = setTimeout(function() { dismissSplash(true); }, 3900); }
+function startSplashTimer(customMs) {
+  clearTimeout(splashTimer);
+  var holdMs = typeof customMs === "number" ? customMs : 560;
+  splashTimer = setTimeout(function() { dismissSplash(true); }, holdMs);
+}
 function dismissSplash(fromAuto) {
   clearTimeout(splashTimer);
   var el = document.getElementById("splash-screen");
@@ -10189,8 +10246,8 @@ function replaySplash() {
   var bar = document.getElementById("splash-bar");
   if (!el) return;
   el.classList.remove("hide");
-  if (bar) { bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "loadBar 3.8s linear forwards"; }
-  startSplashTimer();
+  if (bar) { bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = "loadBar 2.6s linear forwards"; }
+  startSplashTimer(2700);
 }
 
 function applyTheme(theme) {
@@ -10254,7 +10311,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.53 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.54 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -15975,7 +16032,7 @@ async function rejoinActiveRoomSession(callDoc, audioOnlyAnswer) {
   syncPersistentCallStageDOM();
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
 
-  // [v25.53] TURBO PARALLEL CONNECT: Acquire mic/cam, mark room connected & subscribe signals simultaneously!
+  // [v25.54] TURBO PARALLEL CONNECT: Acquire mic/cam, mark room connected & subscribe signals simultaneously!
   var roomRef = getConfRoomRef(callDoc.id);
   var roomJoinPromise = Promise.resolve();
   if (roomRef) {
@@ -21771,7 +21828,7 @@ function restoreCurrentViewStateOnRefresh() {
 }
 
 applyTheme(window.kcSafeGetLS(THEME_KEY, "light") || "light");
-// [v25.53] 0ms Instant Persistent Login Hydration (Zero re-login delay on app reopen!)
+// [v25.54] 0ms Instant Persistent Login Hydration (Zero re-login delay on app reopen!)
 (function kcHydrateInstantLoginAtBoot() {
   try {
     var rawSess = localStorage.getItem("kc_instant_auth_session_v1") || "";
@@ -21815,10 +21872,12 @@ if (isLaunchingForCall || hadSessionSplash || restoredView) {
   initSplashParticles();
   startSplashTimer();
 }
-injectPWAManifest();
 renderAll();
-initFirebaseSync();
 initSmartBackNavigation();
+setTimeout(function() {
+  try { injectPWAManifest(); } catch (e) {}
+  try { initFirebaseSync(); } catch (e) {}
+}, 0);
 window.addEventListener("beforeunload", function() {
   persistCurrentViewState();
 });
@@ -21829,7 +21888,7 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_STUDIO_PRO_V1810__) return;
   window.__KC_STUDIO_PRO_V1810__ = true;
   window.KC_STUDIO_ULTRA_V16 = true;
-  window.KC_STUDIO_ULTRA_VERSION = "25.53";
+  window.KC_STUDIO_ULTRA_VERSION = "25.54";
 
   var VIDEO_DB_NAME = "KavyaChaupalVideoDB";
   var VIDEO_STORE = "recordings";
@@ -24685,7 +24744,7 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.53 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v25.54 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -29080,14 +29139,23 @@ window.addEventListener("beforeunload", function() {
                 return "<option value=\"" + esc(vc.id) + "\" " + (tgt === vc.id ? "selected" : "") + ">" + esc(vc.name) + " (" + vc.varnaCount + " वर्ण)</option>";
               }).join("") +
             "</optgroup>" +
-            "<optgroup label=\"🎭 काव्य विधा जाँच (तुकांत व संरचना)\">" +
-              "<option value=\"v_ghazal\" " + (tgt === "v_ghazal" ? "selected" : "") + ">ग़ज़ल विधा (मतला + रदीफ़-क़ाफ़िया + नुक़्ता)</option>" +
-              "<option value=\"v_geetika_vidha\" " + (tgt === "v_geetika_vidha" ? "selected" : "") + ">गीतिका विधा (मुखड़ा + युग्म + हिंदी समांत)</option>" +
+            "<optgroup label=\"🇮🇳 हिंदी काव्य विधाएँ (पृथक हिंदी व्यवस्था)\" data-pillar=\"hindi\">" +
               "<option value=\"v_geet\" " + (tgt === "v_geet" ? "selected" : "") + ">गीत विधा (मुखड़ा + अंतरे + टेक-लौटाव)</option>" +
               "<option value=\"v_navgeet\" " + (tgt === "v_navgeet" ? "selected" : "") + ">नवगीत विधा (मुखड़ा + अंतरे + पूर्व-मात्रा समांत)</option>" +
+              "<option value=\"v_geetika_vidha\" " + (tgt === "v_geetika_vidha" ? "selected" : "") + ">गीतिका विधा (मुखड़ा + युग्म + हिंदी समांत)</option>" +
               "<option value=\"v_muktak\" " + (tgt === "v_muktak" ? "selected" : "") + ">मुक्तक विधा (4 पंक्तियाँ • AABA तुक)</option>" +
-              "<option value=\"v_qata\" " + (tgt === "v_qata" ? "selected" : "") + ">क़ता विधा (4 मिसरे • ABCB तुक)</option>" +
               "<option value=\"v_haiku\" " + (tgt === "v_haiku" ? "selected" : "") + ">हाइकु विधा (5 + 7 + 5 वर्ण)</option>" +
+              "<option value=\"v_tanka\" " + (tgt === "v_tanka" ? "selected" : "") + ">तांका विधा (5 + 7 + 5 + 7 + 7 वर्ण)</option>" +
+              "<option value=\"v_gadyakavya\" " + (tgt === "v_gadyakavya" ? "selected" : "") + ">गद्यकाव्य / गद्यगीत (काव्यात्मक गद्य, बिंब व भाव-लय)</option>" +
+            "</optgroup>" +
+            "<optgroup label=\"🕌 उर्दू काव्य विधाएँ (पृथक अरूज़ व्यवस्था)\" data-pillar=\"urdu\">" +
+              "<option value=\"v_ghazal\" " + (tgt === "v_ghazal" ? "selected" : "") + ">ग़ज़ल विधा (मतला + रदीफ़-क़ाफ़िया + बहर + नुक़्ता)</option>" +
+              "<option value=\"v_qata\" " + (tgt === "v_qata" ? "selected" : "") + ">क़ता विधा (4 मिसरे • ABCB सम-तुक)</option>" +
+              "<option value=\"v_rubai\" " + (tgt === "v_rubai" ? "selected" : "") + ">रुबाई विधा (4 मिसरे AABA • हज़ज अख़रब 24 वज़्न)</option>" +
+              "<option value=\"v_masnavi\" " + (tgt === "v_masnavi" ? "selected" : "") + ">मसनवी विधा (युग्म-शेर AABBCC • प्रबंधात्मक बहर)</option>" +
+              "<option value=\"v_nazm\" " + (tgt === "v_nazm" ? "selected" : "") + ">नज़्म विधा (पाबंद / आज़ाद / मुअर्रा • एकल विषय)</option>" +
+              "<option value=\"v_qasida\" " + (tgt === "v_qasida" ? "selected" : "") + ">क़सीदा विधा (तश्बीब + गुरेज़ + मद्ह • मतला विधान)</option>" +
+              "<option value=\"v_marsiya\" " + (tgt === "v_marsiya" ? "selected" : "") + ">मर्सिया विधा (शोककाव्य • मुसद्दस 6-पंक्ति बंद)</option>" +
             "</optgroup>" +
           "</select>" +
         "</div>" +
@@ -33178,8 +33246,14 @@ window.addEventListener("beforeunload", function() {
       if (tgt === "v_haiku" || tgt === "v_tanka") return { family: "varnik_laghu", targetId: tgt, vidhaHint: tgt === "v_haiku" ? "हाइकु" : "तांका", forced: true, nonUrduGenre: true };
       if (tgt === "v_geet") return { family: "vidha_geet", targetId: "v_geet", vidhaHint: "गीत", forced: true, nonUrduGenre: true };
       if (tgt === "v_navgeet") return { family: "vidha_geet", targetId: "v_navgeet", vidhaHint: "नवगीत", forced: true, nonUrduGenre: true };
+      if (tgt === "v_gadyakavya") return { family: "gadyakavya_vidha", targetId: "v_gadyakavya", vidhaHint: "गद्यकाव्य", forced: true, nonUrduGenre: true };
       if (tgt === "v_ghazal" || tgt.indexOf("rb_") === 0) return { family: "urdu_bahar", targetId: tgt, vidhaHint: "ग़ज़ल", forced: true, nonUrduGenre: false };
       if (tgt === "v_qata") return { family: "urdu_bahar", targetId: "v_qata", vidhaHint: "क़ता", forced: true, nonUrduGenre: false };
+      if (tgt === "v_rubai") return { family: "urdu_bahar", targetId: "v_rubai", vidhaHint: "रुबाई", forced: true, nonUrduGenre: false };
+      if (tgt === "v_masnavi") return { family: "urdu_bahar", targetId: "v_masnavi", vidhaHint: "मसनवी", forced: true, nonUrduGenre: false };
+      if (tgt === "v_nazm") return { family: "urdu_bahar", targetId: "v_nazm", vidhaHint: "नज़्म", forced: true, nonUrduGenre: false };
+      if (tgt === "v_qasida") return { family: "urdu_bahar", targetId: "v_qasida", vidhaHint: "क़सीदा", forced: true, nonUrduGenre: false };
+      if (tgt === "v_marsiya") return { family: "urdu_bahar", targetId: "v_marsiya", vidhaHint: "मर्सिया", forced: true, nonUrduGenre: false };
       if (tgt === "v_geetika_vidha") return { family: "vidha_geetika", targetId: "v_geetika_vidha", vidhaHint: "गीतिका (विधा)", forced: true, nonUrduGenre: true };
       if (tgt === "v_muktak") return { family: "vidha_muktak", targetId: "v_muktak", vidhaHint: "मुक्तक", forced: true, nonUrduGenre: true };
       var vHit = allV.find(function(x) { return x.id === tgt; });
@@ -33216,6 +33290,12 @@ window.addEventListener("beforeunload", function() {
       if (/सोरठा/.test(g)) return { family: "matrik_mukt", targetId: "m_soratha", vidhaHint: "छंदबद्ध पद्य (सोरठा)", forced: true };
       if (/चौपाई/.test(g)) return { family: "matrik_mukt", targetId: "m_chaupai", vidhaHint: "छंदबद्ध पद्य (चौपाई)", forced: true };
       if (/रोला/.test(g)) return { family: "matrik_mukt", targetId: "m_rola", vidhaHint: "छंदबद्ध पद्य (रोला)", forced: true };
+      if (/गद्यकाव्य|गद्य\s*काव्य|गद्यगीत|गद्य\s*गीत/.test(g)) return { family: "gadyakavya_vidha", targetId: "v_gadyakavya", vidhaHint: "गद्यकाव्य", forced: true, nonUrduGenre: true };
+      if (/रुबाई|रुबाईयाँ|रुबाइयाँ/.test(g)) return { family: "urdu_bahar", targetId: "v_rubai", vidhaHint: "रुबाई", forced: true, nonUrduGenre: false };
+      if (/मसनवी/.test(g)) return { family: "urdu_bahar", targetId: "v_masnavi", vidhaHint: "मसनवी", forced: true, nonUrduGenre: false };
+      if (/नज़्म|नज़्म|नज्म/.test(g)) return { family: "urdu_bahar", targetId: "v_nazm", vidhaHint: "नज़्म", forced: true, nonUrduGenre: false };
+      if (/क़सीदा|क़सीदा|कसीदा/.test(g)) return { family: "urdu_bahar", targetId: "v_qasida", vidhaHint: "क़सीदा", forced: true, nonUrduGenre: false };
+      if (/मर्सिया/.test(g)) return { family: "urdu_bahar", targetId: "v_marsiya", vidhaHint: "मर्सिया", forced: true, nonUrduGenre: false };
       if (/कहानी|लघुकथा|निबंध|निबन्ध|आलेख|संस्मरण|समीक्षा|रिपोर्ताज|एकांकी|नाटक|यात्रा\s*वृत्तांत|व्यंग्य\s*लेख|गद्य/.test(g)) return { family: "prose_gadya", targetId: "prose_gadya", vidhaHint: g, forced: true, nonUrduGenre: true };
       if (/कुण्डलिनी|कुंडलिनी/.test(g)) return { family: "matrik_mukt", targetId: "m_kundalini", vidhaHint: "छंदबद्ध पद्य (कुण्डलिनी)", forced: true, nonUrduGenre: true };
       if (/कुण्डलिया|कुंडलिया/.test(g)) return { family: "matrik_mukt", targetId: "m_kundaliya", vidhaHint: "छंदबद्ध पद्य (कुण्डलिया)", forced: true, nonUrduGenre: true };
@@ -34963,6 +35043,45 @@ window.addEventListener("beforeunload", function() {
       };
     }
 
+    if (intent.family === "gadyakavya_vidha") {
+      var joinedGk = lines.join(" ");
+      var wordArrGk = joinedGk.split(/\s+/).filter(Boolean);
+      var imageryMatches = joinedGk.match(/(?:चाँद|चाँदनी|धूप|छांव|छाँव|नदी|सागर|आकाश|नभ|तारे|दीप|अँधेरा|सन्नाटा|सपने|स्मृति|विरह|मिलन|हृदय|आत्मा|मौन|स्पंदन|झरना|मेघ|वर्षा|किरण|पवन|समीर|पुष्प|कमल|क्षितिज|आँसू|वेदना|करुणा|चेतना|अनुभूति|संवेदना|प्रकृति|गोधूलि|संध्या|प्रभात|अरण्य|क्षितिज)/g) || [];
+      var avgWordsPerLine = lines.length ? Math.round((wordArrGk.length / lines.length) * 10) / 10 : 0;
+      var gkStrengths = [
+        "गद्यकाव्य / गद्यगीत विधा सत्यापित: छंद और तुकांत के बंधन से मुक्त रहकर भाव-सघनता, बिंबात्मकता और आंतरिक लय पर आधारित रचना।",
+        "रचना विस्तार: " + lines.length + " काव्यात्मक वाक्य/खंड, कुल " + wordArrGk.length + " शब्द (औसत " + avgWordsPerLine + " शब्द प्रति खंड)।"
+      ];
+      if (imageryMatches.length >= 2) {
+        gkStrengths.push("समृद्ध काव्य-बिंब एवं संवेदना: रचना में " + imageryMatches.length + " काव्यात्मक/प्रकृति-बिंब प्रयुक्त हुए हैं।");
+      }
+      var gkIssues = [];
+      if (wordArrGk.length < 18) {
+        gkIssues.push("गद्यकाव्य के भाव-विस्तार हेतु कम से कम 2–3 सघन काव्यात्मक अनुच्छेद/वाक्य रखना अधिक प्रभावी होता है।");
+      }
+      var gkScore = Math.max(78, Math.min(98, 86 + Math.min(8, imageryMatches.length * 2) - gkIssues.length * 6));
+      return {
+        lines: lines, lineAnalyses: la, stanzas: pre.stanzas, excludedMeta: pre.excluded,
+        evidenceScore: 1000,
+        prosodySystem: "gadyakavya_vidha",
+        prosodySystemBadge: "🖋️ गद्यकाव्य / गद्यगीत विधा — काव्यात्मक गद्य, बिंब-विधान व आंतरिक भाव-लय (आचार्य दण्डी / रायकृष्ण दास परंपरा)",
+        evidenceNote: "गद्यकाव्य में बाह्य मात्रा-छंद या उर्दू बहर का बंधन नहीं होता; इसका प्राणतत्त्व रसमयता, बिंबात्मकता, संक्षिप्तता और आंतरिक लय है।",
+        isVarnikPure: false, isExactVerified: gkIssues.length === 0, isDominantMatch: true,
+        detectedChhand: "गद्यकाव्य / गद्यगीत (छंद-मुक्त काव्यात्मक गद्य)", detectedUrduBahar: "",
+        chhandModeLabel: "गद्यकाव्य • आंतरिक लय, बिंब व रसात्मकता प्रधान",
+        maapniFormula: "मात्रा/बहर बंधन से मुक्त • भावानुकूल काव्यात्मक वाक्य-विन्यास",
+        chhandNote: "आचार्य दण्डी के ‘गद्यकाव्य’ तथा हिंदी में रायकृष्ण दास (‘साधना’, 1916), वियोगी हरि, अज्ञेय व दिनकर की परंपरा के अनुसार गद्य में कविता जैसी चित्रात्मकता व संवेदना।",
+        detectedVidha: "गद्यकाव्य (गद्यगीत)",
+        explicitAuthorGenre: explicitGenre || "गद्यकाव्य",
+        tukant: { scheme: "गद्यकाव्य (तुकांत वैकल्पिक • आंतरिक अनुप्रास/नाद-सौंदर्य श्रेष्ठ)", radeef: "—", qafiyas: [], issues: [], isChecked: false, isOptional: true },
+        diagnostics: { matrik: [], maapni: [], varnik: [], tukant: [], vidha: gkIssues, totalIssues: gkIssues.length },
+        strengths: gkStrengths,
+        score: gkScore,
+        gradeLabel: gkScore >= 92 ? "🏆 उत्कृष्ट • सघन संवेदना व काव्यात्मक गद्य-शिल्प" : "✨ समर्थ गद्यकाव्य • बिंब व नाद-सौंदर्य निखारें",
+        primaryMetricText: wordArrGk.length + " शब्द • " + lines.length + " भाव-खंड"
+      };
+    }
+
     if (intent.family === "prose_gadya") {
       return {
         lines: lines, lineAnalyses: la, stanzas: pre.stanzas, excludedMeta: pre.excluded,
@@ -35277,7 +35396,7 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
-<!-- ================= KAVYA CHAUPAL v25.53 — KAVYA CHAUPAL AROOZ TAQTI PRO (182 BAHARS • 21 FAMILIES • IRONCLAD TUKANT) ================= -->
+<!-- ================= KAVYA CHAUPAL v25.54 — KAVYA CHAUPAL AROOZ TAQTI PRO (182 BAHARS • 21 FAMILIES • IRONCLAD TUKANT) ================= -->
 <script id="kc-arooz-taqti-v25-41-js">
 (function() {
   "use strict";
@@ -36030,7 +36149,7 @@ window.addEventListener("beforeunload", function() {
     var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
     var no1 = !!u1[io1].nasal, no2 = !!u2[io2].nasal;
     if (vo1 !== vo2) {
-      // [v25.53] Classical Open-Ravi Exemption (अलिफ़/ई/ऊ/आँ रवी):
+      // [v25.54] Classical Open-Ravi Exemption (अलिफ़/ई/ऊ/आँ रवी):
       // When the final long vowel itself is the Harf-e-Ravi (ko === 0, e.g. हुआ/दवा/दुआ/माजरा/ख़ुदा/फ़िज़ा, ज़िंदगी/बेख़ुदी)
       // OR nasal 'आँ' open-ravi (जहाँ/इम्तिहाँ/आसमाँ), AND BOTH preceding vowels are SHORT (अ/इ/उ — लघु भार 1),
       // it is 100% valid classical Qafiya; while नदी(अ)–वादी(आ), पूरा(ऊ)–गिरा(इ), कहानी(आ)–बनी(अ), चुनते(उ)–बनते(अ) remain STRICTLY REJECTED!
@@ -36092,7 +36211,9 @@ window.addEventListener("beforeunload", function() {
 
     // Decide rhyme target line indices based on vidhaMode
     var isQata = (vidhaMode === "क़ता" || vidhaMode === "v_qata");
-    var isMuktak = (vidhaMode === "मुक्तक" || vidhaMode === "v_muktak");
+    var isRubai = (vidhaMode === "रुबाई" || vidhaMode === "v_rubai");
+    var isMasnavi = (vidhaMode === "मसनवी" || vidhaMode === "v_masnavi");
+    var isMuktak = (vidhaMode === "मुक्तक" || vidhaMode === "v_muktak" || isRubai);
     var targetIdxs = [];
     var hasMatla = false;
     var hasHusnEMatla = false;
@@ -36195,7 +36316,7 @@ window.addEventListener("beforeunload", function() {
       if (normQ && !seenQ[normQ]) seenQ[normQ] = q.lineNo;
     });
 
-    // [v25.53] Strict Ghazal vs. Hindi Couplet / Chatushpadi / Muktak Rhyme Authenticator
+    // [v25.54] Strict Ghazal vs. Hindi Couplet / Chatushpadi / Muktak Rhyme Authenticator
     var pairEndMatch = function(aIdx, bIdx) {
       var wa = wordRows[aIdx] || [];
       var wb = wordRows[bIdx] || [];
@@ -36260,11 +36381,15 @@ window.addEventListener("beforeunload", function() {
 
     var schemeText = isQata
       ? "क़ता विधान (ABCB — सम मिसरों में तुक)"
-      : (isMuktak
-          ? "मुक्तक विधान (AABA — पंक्ति 1, 2 व 4 में तुक)"
-          : (hasHusnEMatla
-              ? "ग़ज़ल विधान — मतला + हुस्न-ए-मतला (AA, AA, BA…)"
-              : (hasMatla ? "ग़ज़ल विधान — शुद्ध मतला (AA, BA, CA…)" : "ग़ज़ल / सम-मिसरा तुक विधान")));
+      : (isRubai
+          ? "रुबाई विधान (AABA — पंक्ति 1, 2 व 4 में तुक • हज़ज अख़रब 24 वज़्न)"
+          : (isMasnavi
+              ? "मसनवी विधान (AABBCC — प्रत्येक शेर का स्वतंत्र क़ाफ़िया)"
+              : (isMuktak
+                  ? "मुक्तक विधान (AABA — पंक्ति 1, 2 व 4 में तुक)"
+                  : (hasHusnEMatla
+                      ? "ग़ज़ल विधान — मतला + हुस्न-ए-मतला (AA, AA, BA…)"
+                      : (hasMatla ? "ग़ज़ल विधान — शुद्ध मतला (AA, BA, CA…)" : (vidhaMode + " / सम-मिसरा तुक विधान"))))));
 
     return {
       scheme: schemeText,
@@ -36354,9 +36479,14 @@ window.addEventListener("beforeunload", function() {
       };
     });
 
-    var vidhaMode = (explicitTarget === "v_qata" || explicitGenre === "क़ता" || explicitGenre === "क़ता")
-      ? "क़ता"
-      : ((explicitTarget === "v_muktak" || explicitGenre === "मुक्तक") ? "मुक्तक" : "ग़ज़ल");
+    var vidhaMode = "ग़ज़ल";
+    if (explicitTarget === "v_qata" || /क़ता|क़ता|कता/.test(explicitGenre || "")) vidhaMode = "क़ता";
+    else if (explicitTarget === "v_rubai" || /रुबाई/.test(explicitGenre || "")) vidhaMode = "रुबाई";
+    else if (explicitTarget === "v_masnavi" || /मसनवी/.test(explicitGenre || "")) vidhaMode = "मसनवी";
+    else if (explicitTarget === "v_nazm" || /नज़्म|नज़्म|नज्म/.test(explicitGenre || "")) vidhaMode = "नज़्म";
+    else if (explicitTarget === "v_qasida" || /क़सीदा|क़सीदा|कसीदा/.test(explicitGenre || "")) vidhaMode = "क़सीदा";
+    else if (explicitTarget === "v_marsiya" || /मर्सिया/.test(explicitGenre || "")) vidhaMode = "मर्सिया";
+    else if (explicitTarget === "v_muktak" || explicitGenre === "मुक्तक") vidhaMode = "मुक्तक";
 
     var tukPro = analyzeTukantProV2541(lines, vidhaMode, extraOpts);
     var allMatched = (best.matched === best.total && best.total > 0);
@@ -36476,7 +36606,8 @@ window.addEventListener("beforeunload", function() {
   var _prevBuildHtml = window.buildPoemAnalysisHTML;
 
   window.analyzeFullPoemOrText = function(rawText, explicitGenre, explicitTarget, metaHints) {
-    var memoKey = String(rawText || "") + "|" + String(explicitGenre || "") + "|" + String(explicitTarget || "") + "|" + JSON.stringify(wordOverrides);
+    var activePillar = (!explicitGenre && window.state && state.matraProsodyPillar) ? String(state.matraProsodyPillar) : "auto";
+    var memoKey = String(rawText || "") + "|" + String(explicitGenre || "") + "|" + String(explicitTarget || "") + "|" + activePillar + "|" + JSON.stringify(wordOverrides);
     if (_kcAnalyzeMemoKey === memoKey && _kcAnalyzeMemoVal) {
       return _kcAnalyzeMemoVal;
     }
@@ -36485,7 +36616,7 @@ window.addEventListener("beforeunload", function() {
       : null;
     if (!baseRes || !Array.isArray(baseRes.lines) || !baseRes.lines.length) return baseRes;
 
-    if (baseRes.prosodySystem === "prose_gadya") {
+    if (baseRes.prosodySystem === "prose_gadya" || baseRes.prosodySystem === "gadyakavya_vidha") {
       _kcAnalyzeMemoKey = memoKey;
       _kcAnalyzeMemoVal = baseRes;
       return baseRes;
@@ -36494,11 +36625,13 @@ window.addEventListener("beforeunload", function() {
     var tgt = String(explicitTarget || "auto").trim();
     var g = String(explicitGenre || "").trim();
     var isExplicitUrdu = (
-      tgt === "v_ghazal" || tgt === "v_qata" ||
+      tgt === "v_ghazal" || tgt === "v_qata" || tgt === "v_rubai" || tgt === "v_masnavi" || tgt === "v_nazm" || tgt === "v_qasida" || tgt === "v_marsiya" ||
       tgt.indexOf("rb_") === 0 || tgt.indexOf("ub_") === 0 ||
-      /(?:ग़ज़ल|ग़ज़ल|गजल|क़ता|क़ता|कता)/.test(g)
+      /(?:ग़ज़ल|ग़ज़ल|गजल|क़ता|क़ता|कता|रुबाई|मसनवी|नज़्म|नज़्म|नज्म|क़सीदा|क़सीदा|मर्सिया)/.test(g) ||
+      (activePillar === "urdu" && !g && tgt === "auto")
     );
     var isExplicitHindiOrOther = (
+      (activePillar === "hindi" && !g && !isExplicitUrdu) ||
       (tgt && tgt !== "auto" && !isExplicitUrdu) ||
       (g && !isExplicitUrdu)
     );
@@ -36692,7 +36825,8 @@ window.addEventListener("beforeunload", function() {
     { lbl: "रोला (भारतेन्दु)", txt: "को पापिहि पंचत्व प्राप्त सुनि जमगन धावत,\nबनि बनि बावन बीर बढ़त चौचंद मचावत।\nपै तकि ताकी लोथ त्रिपथगा के तट लावत,\nनौ द्वै ग्यारह होत तीन पाँचहि बिसरावत॥", tgt: "auto" },
     { lbl: "हरिगीतिका", txt: "कहती हुई यों उत्तरा के नेत्र जल से भर गए,\nहिम के कणों से पूर्ण मानो हो गए पंकज नए।\nकहने लगी वह व्यथित होकर नाथ अब कैसे जियें,\nकिस भाँति हम सब शोक का यह घोर विष पीकर जियें॥", tgt: "auto" },
     { lbl: "घनाक्षरी", txt: "सपनेहुँ नहिं जाके हृदय में कलुष लेश, सदा सत्य पथ पर चलता जो धीर है।\nपरहित कारज में तन मन धन वारे, हरता जो दीन दुखियों की सब पीर है।\nमधुर वचन बोले शील गुण खानि होय, निरमल चित्त जैसे पावन समीर है।\nजग में वही तो सच्चा मानव कहाता सदा, वही नर श्रेष्ठ और वही महावीर है॥", tgt: "auto" },
-    { lbl: "मुक्तक", txt: "दीप जलाकर मन के भीतर तम को दूर भगाना है,\nथके हुए हर राही को अब नया सवेरा लाना है।\nकाँटों से घबराकर रुकना वीर हृदय का काम नहीं,\nसंघर्षों की राहों पर ही जीवन गीत सजाना है॥", tgt: "auto" }
+    { lbl: "मुक्तक", txt: "दीप जलाकर मन के भीतर तम को दूर भगाना है,\nथके हुए हर राही को अब नया सवेरा लाना है।\nकाँटों से घबराकर रुकना वीर हृदय का काम नहीं,\nसंघर्षों की राहों पर ही जीवन गीत सजाना है॥", tgt: "auto" },
+    { lbl: "गद्यकाव्य", txt: "संध्या की सुनहरी किरणें जब चुपचाप नदी के शांत जल पर उतरती हैं, तब मन के भीतर सोई हुई अनेक स्मृतियाँ दीप बनकर जल उठती हैं।\nमौन के इस विशाल आकाश में हर अनुभूति किसी अनकहे गीत की तरह गूँजती है, और वेदना भी करुणा का उजाला बनकर पथ दिखाने लगती है।", tgt: "v_gadyakavya" }
   ];
 
   var AROOZ_SAMPLES = [
@@ -36922,7 +37056,7 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
-<!-- ================= KAVYA CHAUPAL v25.53 — KAVYA-GURU AROOZ SUITE (6 KAVYA CHAUPAL PRO INNOVATIONS) ================= -->
+<!-- ================= KAVYA CHAUPAL v25.54 — KAVYA-GURU AROOZ SUITE (6 KAVYA CHAUPAL PRO INNOVATIONS) ================= -->
 <script id="kc-kavya-guru-v25-42-js">
 (function() {
   "use strict";
@@ -37371,7 +37505,10 @@ window.addEventListener("beforeunload", function() {
 
   function isUrduTargetMode2552(tgt) {
     var t = String(tgt || "auto").trim();
-    return (t === "v_ghazal" || t === "v_qata" || t.indexOf("rb_") === 0 || t.indexOf("ub_") === 0);
+    var pil = (window.state && state.matraProsodyPillar) || "auto";
+    if (pil === "hindi") return false;
+    if (pil === "urdu" && t === "auto") return true;
+    return (t === "v_ghazal" || t === "v_qata" || t === "v_rubai" || t === "v_masnavi" || t === "v_nazm" || t === "v_qasida" || t === "v_marsiya" || t.indexOf("rb_") === 0 || t.indexOf("ub_") === 0);
   }
 
   function resolveLiveBarBahar() {
@@ -37646,7 +37783,7 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
-<!-- ================= KAVYA CHAUPAL v25.53 — 4-LAYER HINDI-URDU MAHA-SHABDAKOSH PRO + READER AUTO-GLOSSARY ================= -->
+<!-- ================= KAVYA CHAUPAL v25.54 — 4-LAYER HINDI-URDU MAHA-SHABDAKOSH PRO + READER AUTO-GLOSSARY ================= -->
 <script id="kc-maha-shabdakosh-v25-43-js">
 (function() {
   "use strict";
@@ -37961,13 +38098,28 @@ window.addEventListener("beforeunload", function() {
   function fetchWordDirectCorsFailover(q) {
     var isLat = /^[a-zA-Z\s'-]+$/.test(q);
     var isUr = /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(q);
+    var fetchFreeDictApi = function(langCode, word) {
+      return fetch("https://freedictionaryapi.com/api/v1/entries/" + langCode + "/" + encodeURIComponent(word))
+        .then(function(r) { return r.ok ? r.json() : null; })
+        .then(function(d) {
+          if (!d || !Array.isArray(d.entries) || !d.entries.length) return "";
+          var defs = [];
+          d.entries.forEach(function(e) {
+            (e.senses || []).forEach(function(sn) {
+              if (sn && sn.definition && defs.length < 3) defs.push(String(sn.definition).trim());
+            });
+          });
+          return defs.join("; ");
+        }).catch(function() { return ""; });
+    };
     return Promise.all([
       kcFetchWikiPageTextCors("hi.wiktionary.org", q),
       !isLat ? kcFetchWikiPageTextCors("sa.wiktionary.org", q) : Promise.resolve(""),
       !isLat ? kcFetchHiWikiSummaryCors(q) : Promise.resolve(""),
-      kcFetchWikiPageTextCors("en.wiktionary.org", q)
+      kcFetchWikiPageTextCors("en.wiktionary.org", q),
+      fetchFreeDictApi(isLat ? "en" : "hi", q)
     ]).then(function(arr) {
-      var hiWt = arr[0], saWt = arr[1], hiWk = arr[2], enWt = arr[3];
+      var hiWt = arr[0], saWt = arr[1], hiWk = arr[2], enWt = arr[3], fdaDef = arr[4] || "";
       var pHi = kcParseDevanagariWikitextClient(hiWt, false);
       var pSa = kcParseDevanagariWikitextClient(saWt, true);
       var meaning = (pHi && pHi.meaning) || (pSa && pSa.meaning) || hiWk || "";
@@ -37985,6 +38137,11 @@ window.addEventListener("beforeunload", function() {
 
       if (meaning) return finish(meaning, origin, src);
 
+      if (fdaDef && !enWt) {
+        return kcTranslateFreeClient(fdaDef, "en", "hi").then(function(hiTr) {
+          return finish(hiTr || fdaDef, origin, "FreeDictionaryAPI / Wiktionary (CC BY-SA 4.0)");
+        });
+      }
       if (enWt) {
         var sm = enWt.match(/==\s*(?:Hindi|Sanskrit|Urdu|Awadhi|Braj|Hindustani|English)\s*==[\s\S]*?(?=\n==[^=]|$)/i);
         var blk = sm ? sm[0] : enWt.slice(0, 2600);
@@ -38111,8 +38268,13 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"kc-dict-meaning\">" + esc(entry.m) + "</div>" +
       hChips + uChips + antHtml +
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); font-size:11px; color:var(--text-muted);\">" +
-        "<span>📚 स्रोत: " + esc(srcLabel) + "</span>" +
+        "<span>📚 स्रोत: " + esc(srcLabel) + " <span style=\"opacity:0.8;\">(CC BY-SA / पब्लिक डोमेन)</span></span>" +
         "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m) + "')\">📋 अर्थ कॉपी</button>" +
+      "</div>" +
+      "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; font-size:10.5px;\">" +
+        "<a href=\"https://hi.wiktionary.org/wiki/" + encodeURIComponent(entry.word) + "\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">🌐 हिंदी विक्शनरी ↗</a>" +
+        "<a href=\"https://dsal.uchicago.edu/cgi-bin/app/dasa-hindi_query.py?qs=" + encodeURIComponent(entry.word) + "&matchtype=default\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">📘 हिंदी शब्दसागर (DSAL) ↗</a>" +
+        "<a href=\"https://dsal.uchicago.edu/cgi-bin/app/platts_query.py?qs=" + encodeURIComponent(entry.word) + "&matchtype=default\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">🕌 प्लैट्स उर्दू-हिंदी कोश (1884) ↗</a>" +
       "</div>" +
     "</div>";
   }
@@ -38486,7 +38648,7 @@ window.addEventListener("beforeunload", function() {
 })();
 </script>
 
-<!-- ================= KAVYA CHAUPAL v25.53 — DEEP STANZA/NAVGEET ENGINE + ENCYCLOPEDIC ARTICLES + AWADHI/BRAJ LEXICON ================= -->
+<!-- ================= KAVYA CHAUPAL v25.54 — DEEP STANZA/NAVGEET ENGINE + ENCYCLOPEDIC ARTICLES + AWADHI/BRAJ LEXICON ================= -->
 <script id="kc-sahitya-vidha-v25-44-js">
 (function() {
   "use strict";
@@ -38748,7 +38910,7 @@ window.addEventListener("beforeunload", function() {
   if (typeof _prevAnalyze2544 === "function") {
     window.analyzeFullPoemOrText = function(rawText, explicitGenre, explicitTarget, metaHints) {
       var baseRes = _prevAnalyze2544.apply(this, arguments);
-      if (!baseRes || baseRes.prosodySystem === "prose_gadya") return baseRes;
+      if (!baseRes || baseRes.prosodySystem === "prose_gadya" || baseRes.prosodySystem === "gadyakavya_vidha") return baseRes;
       var tgt = String(explicitTarget || "auto").trim();
       var gStr = String(explicitGenre || "").trim();
       var isExplicitGeetGenre = /गीत|नवगीत|भजन/.test(gStr) && gStr.indexOf("गीतिका") === -1;
@@ -47030,9 +47192,9 @@ window.addEventListener("beforeunload", function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = "25.53";
-  window.KC_BUILD_EPOCH = 1798450000000;
-  window.KC_REQUIRED_NATIVE_REV = 2525;
+  window.KC_APP_VERSION = "25.54";
+  window.KC_BUILD_EPOCH = 1798460000000;
+  window.KC_REQUIRED_NATIVE_REV = 2539;
   window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
@@ -48590,97 +48752,180 @@ window.addEventListener("beforeunload", function() {
       });
   }
 
+  function kcFetchLatestApkManifestFast(forceFresh) {
+    var workerBase = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+    var mUrl = workerBase + "/apk-manifest" + (forceFresh ? "?fresh=1&t=" + Date.now() : "");
+    return fetch(mUrl, { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(d) {
+        if (d && d.ok && (d.nativeRev || d.buildEpoch || d.appVersion)) return d;
+        return null;
+      })
+      .catch(function() { return null; });
+  }
+
+  function kcPresentAutoUpdateUI(upd, fromManualClick) {
+    var needsNativeApk = (upd.mode === "native_apk");
+    var remoteVer = upd.version || "नया";
+    var msgTxt = needsNativeApk
+      ? ("🚀 नया APK संस्करण v" + remoteVer + " तैयार होकर ऐप तक पहुँच चुका है! किसी बाहरी लिंक के बिना सीधे यहीं से 1 क्लिक में डाउनलोड व इंस्टॉल करें।")
+      : ("✨ नया लाइव अपडेट v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही 3 सेकंड में ऐप अपडेट हो जाएगा।");
+
+    updateAboutCardUI(
+      msgTxt,
+      (needsNativeApk ? "नया APK v" : "नया अपडेट v") + remoteVer,
+      "rgba(245,158,11,0.22)",
+      true,
+      remoteVer,
+      needsNativeApk
+    );
+
+    if (fromManualClick && typeof showToast === "function") {
+      showToast((needsNativeApk ? "🚀 नया APK v" : "✨ नया अपडेट v") + remoteVer + " मिल गया! 'अभी अपडेट करें' दबाएँ");
+    }
+
+    var oldBar = document.getElementById("kc-update-available-bar");
+    if (oldBar) oldBar.remove();
+    var bar = document.createElement("div");
+    bar.id = "kc-update-available-bar";
+    bar.style.cssText =
+      "position:fixed;top:52px;left:10px;right:10px;z-index:9996;" +
+      "display:flex;align-items:center;justify-content:space-between;gap:8px;" +
+      "padding:9px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
+      "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
+    bar.innerHTML =
+      '<span>' + (needsNativeApk ? '🚀 नया APK अपडेट v' : '✨ नया अपडेट v') + remoteVer + ' आ गया है</span>' +
+      '<div style="display:flex;gap:6px;align-items:center;">' +
+        '<button type="button" id="kc-do-update-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⬇️ अभी अपडेट करें</button>' +
+        '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
+      '</div>';
+    document.body.appendChild(bar);
+    var _updBtn = bar.querySelector("#kc-do-update-now"); if (_updBtn) _updBtn.onclick = applyOtaNow;
+    var _disBtn = bar.querySelector("#kc-dismiss-upd-bar"); if (_disBtn) _disBtn.onclick = function() { bar.remove(); };
+
+    // On brand-new APK release, surface an automatic one-time in-app prompt modal (never interrupts calls/studio!)
+    var promptKey = "kc_seen_apk_prompt_" + String(upd.nativeRev || upd.epoch || remoteVer);
+    var alreadyPrompted = false;
+    try { alreadyPrompted = (localStorage.getItem(promptKey) === "1"); } catch (e) {}
+    if (needsNativeApk && !fromManualClick && !alreadyPrompted && !(typeof window.kcIsMediaBusy === "function" && window.kcIsMediaBusy())) {
+      try { localStorage.setItem(promptKey, "1"); } catch (e) {}
+      if (!document.getElementById("kc-auto-apk-modal-2554")) {
+        var ov = document.createElement("div");
+        ov.id = "kc-auto-apk-modal-2554";
+        ov.style.cssText = "position:fixed;inset:0;z-index:99985;background:rgba(12,4,7,0.78);display:flex;align-items:center;justify-content:center;padding:16px;";
+        ov.innerHTML =
+          '<div style="width:100%;max-width:390px;background:var(--bg-elevated,#FFFDF7);color:var(--text,#26160D);border:2px solid var(--gold,#C6922C);border-radius:20px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.5);text-align:center;">' +
+            '<div style="font-size:36px;margin-bottom:6px;">🚀</div>' +
+            '<div class="font-royal" style="font-size:20px;color:var(--primary,#7B1620);margin-bottom:6px;">काव्य चौपाल नया APK v' + remoteVer + ' तैयार है!</div>' +
+            '<div style="font-size:13px;color:var(--text-muted,#6B5342);line-height:1.6;margin-bottom:14px;">नए सुधार व तेज़ प्रदर्शन के साथ ताज़ा APK सीधे ऐप तक पहुँच चुका है। बिना किसी बाहरी लिंक के 1 टैप में अपडेट करें।</div>' +
+            '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+              '<button type="button" id="kc-modal-apk-go" class="action-btn primary" style="padding:10px 18px;font-size:13.5px;">⬇️ अभी अपडेट करें</button>' +
+              '<button type="button" id="kc-modal-apk-later" class="action-btn" style="padding:10px 14px;font-size:12.5px;">बाद में</button>' +
+            '</div>' +
+          '</div>';
+        document.body.appendChild(ov);
+        var bGo = ov.querySelector("#kc-modal-apk-go");
+        var bLat = ov.querySelector("#kc-modal-apk-later");
+        if (bGo) bGo.onclick = function() { ov.remove(); applyOtaNow(); };
+        if (bLat) bLat.onclick = function() { ov.remove(); };
+      }
+    }
+  }
+
+  var _kcLastAutoUpdCheckAt = 0;
   function checkForAppUpdate(fromManualClick) {
+    _kcLastAutoUpdCheckAt = Date.now();
     if (fromManualClick) {
-      updateAboutCardUI("🔍 सर्वर पर नवीनतम वेब व ऐप अपडेट की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
+      updateAboutCardUI("🔍 सर्वर पर नवीनतम APK व लाइव अपडेट की जाँच हो रही है...", "जाँच जारी", "rgba(245,158,11,0.18)", false);
     }
     var instInfo = kcGetInstalledNativeInfo();
-    var resolvedUrl = "";
-    resolveFreshIndexUrl()
-      .then(function(u) {
-        resolvedUrl = u;
-        return fetch(u, { cache: "no-store" });
-      })
-      .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
-      .then(function(remoteHtml) {
-        if (!remoteHtml || remoteHtml.length < 300000) {
-          if (fromManualClick) updateAboutCardUI("✅ आपका ऐप नवीनतम संस्करण (v" + window.KC_APP_VERSION + ") पर है।", "अद्यतन ✓", "rgba(34,197,94,0.16)", false);
-          return;
-        }
-        var mEp = remoteHtml.match(/KC_BUILD_EPOCH\s*=\s*(\d+)/);
-        var mVer = remoteHtml.match(/KC_APP_VERSION\s*=\s*["']([^"']+)["']/);
-        var mNRev = remoteHtml.match(/KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)/);
-        var mApk = remoteHtml.match(/KC_APK_RELEASE_URL\s*=\s*["']([^"']+)["']/);
 
-        var remoteEpoch = mEp ? parseInt(mEp[1], 10) : 0;
-        var remoteVer = (mVer && mVer[1]) ? mVer[1] : "नया";
-        var remoteNativeRev = mNRev ? parseInt(mNRev[1], 10) : 0;
-        var remoteApkUrl = (mApk && mApk[1]) ? mApk[1] : window.KC_APK_RELEASE_URL;
+    // STEP 1 (Ultra-Fast ~300 byte APK Release Manifest check via Edge Worker!)
+    kcFetchLatestApkManifestFast(!!fromManualClick).then(function(man) {
+      if (man) {
+        var mNativeRev = Number(man.nativeRev || 0);
+        var mEpoch = Number(man.buildEpoch || 0);
+        var mVer = String(man.appVersion || "नया");
+        var mApkUrl = String(man.apkUrl || window.KC_APK_RELEASE_URL);
+        var localNativeRev = Number(instInfo.nativeRev || 0);
+        var localApkEpoch = Math.max(Number(window.KC_BUILD_EPOCH || 0), Number(instInfo.apkEpoch || 0));
 
-        var needsNativeApk = !!(instInfo.supportsInAppApk && remoteNativeRev > 0 && Number(instInfo.nativeRev || 0) < remoteNativeRev);
-        var needsOtaWeb = !!(remoteEpoch && remoteEpoch > window.KC_BUILD_EPOCH);
-
-        if (!needsNativeApk && !needsOtaWeb) {
-          _pendingRemoteUpdate = null;
-          if (fromManualClick) {
-            updateAboutCardUI("✅ आपका ऐप नवीनतम संस्करण (v" + window.KC_APP_VERSION + ") पर है। कोई नया अपडेट लंबित नहीं है।", "नवीनतम ✓", "rgba(34,197,94,0.16)", false);
-            if (typeof showToast === "function") showToast("✅ ऐप पहले से नवीनतम वर्ज़न v" + window.KC_APP_VERSION + " पर है");
-          }
-          return;
-        }
-
-        var updMode = needsNativeApk ? "native_apk" : "ota";
-        _pendingRemoteUpdate = {
-          mode: updMode,
-          html: remoteHtml,
-          epoch: remoteEpoch,
-          version: remoteVer,
-          nativeRev: remoteNativeRev,
-          downloadUrl: resolvedUrl,
-          apkUrl: remoteApkUrl
-        };
-
-        var msgTxt = needsNativeApk
-          ? ("🚀 नया पूर्ण ऐप अपडेट v" + remoteVer + " उपलब्ध है! किसी बाहरी लिंक के बिना सीधे यहीं से 1 क्लिक में डाउनलोड व इंस्टॉल करें।")
-          : ("✨ नया लाइव अपडेट v" + remoteVer + " उपलब्ध है! नीचे 'अभी अपडेट करें' दबाते ही 3 सेकंड में ऐप अपडेट हो जाएगा।");
-
-        updateAboutCardUI(
-          msgTxt,
-          (needsNativeApk ? "पूरा अपडेट v" : "नया अपडेट v") + remoteVer,
-          "rgba(245,158,11,0.22)",
-          true,
-          remoteVer,
-          needsNativeApk
+        var hasNewerApk = !!(
+          instInfo.supportsInAppApk &&
+          ((mNativeRev > 0 && localNativeRev > 0 && mNativeRev > localNativeRev) ||
+           (mEpoch > 0 && mEpoch > localApkEpoch))
         );
+        if (hasNewerApk) {
+          _pendingRemoteUpdate = {
+            mode: "native_apk",
+            html: "",
+            epoch: mEpoch,
+            version: mVer,
+            nativeRev: mNativeRev,
+            downloadUrl: "",
+            apkUrl: mApkUrl
+          };
+          kcPresentAutoUpdateUI(_pendingRemoteUpdate, fromManualClick);
+          return;
+        }
+        // If manifest proves we are ALREADY on latest epoch & nativeRev and not manual web check, stop without downloading 3.5MB!
+        if (!fromManualClick && mEpoch > 0 && mEpoch <= Number(window.KC_BUILD_EPOCH || 0)) {
+          return;
+        }
+      }
 
-        if (fromManualClick && typeof showToast === "function") {
-          showToast((needsNativeApk ? "🚀 पूरा अपडेट v" : "✨ नया अपडेट v") + remoteVer + " मिल गया! 'अभी अपडेट करें' दबाएँ");
-        }
+      // STEP 2: Check GitHub main www/index.html for Web / Instant OTA updates (or if manifest unavailable)
+      var resolvedUrl = "";
+      resolveFreshIndexUrl()
+        .then(function(u) {
+          resolvedUrl = u;
+          return fetch(u, { cache: "no-store" });
+        })
+        .then(function(r) { return r.ok ? r.text() : Promise.reject(r.status); })
+        .then(function(remoteHtml) {
+          if (!remoteHtml || remoteHtml.length < 300000) {
+            if (fromManualClick) updateAboutCardUI("✅ आपका ऐप नवीनतम संस्करण (v" + window.KC_APP_VERSION + ") पर है।", "अद्यतन ✓", "rgba(34,197,94,0.16)", false);
+            return;
+          }
+          var mEp = remoteHtml.match(/KC_BUILD_EPOCH\s*=\s*(\d+)/);
+          var mVer2 = remoteHtml.match(/KC_APP_VERSION\s*=\s*["']([^"']+)["']/);
+          var mNRev = remoteHtml.match(/KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)/);
+          var mApk = remoteHtml.match(/KC_APK_RELEASE_URL\s*=\s*["']([^"']+)["']/);
 
-        if (!document.getElementById("kc-update-available-bar")) {
-          var bar = document.createElement("div");
-          bar.id = "kc-update-available-bar";
-          bar.style.cssText =
-            "position:fixed;top:52px;left:10px;right:10px;z-index:9996;" +
-            "display:flex;align-items:center;justify-content:space-between;gap:8px;" +
-            "padding:9px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
-            "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
-          bar.innerHTML =
-            '<span>' + (needsNativeApk ? '🚀 बड़ा ऐप अपडेट v' : '✨ नया अपडेट v') + remoteVer + ' उपलब्ध है</span>' +
-            '<div style="display:flex;gap:6px;align-items:center;">' +
-              '<button type="button" id="kc-do-update-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⬇️ अभी अपडेट करें</button>' +
-              '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
-            '</div>';
-          document.body.appendChild(bar);
-          var _updBtn = bar.querySelector("#kc-do-update-now"); if (_updBtn) _updBtn.onclick = applyOtaNow;
-          var _disBtn = bar.querySelector("#kc-dismiss-upd-bar"); if (_disBtn) _disBtn.onclick = function() { bar.remove(); };
-        }
-      })
-      .catch(function() {
-        if (fromManualClick) {
-          updateAboutCardUI("⚠️ इंटरनेट कनेक्शन या सर्वर से संपर्क नहीं हो सका। कृपया थोड़ी देर बाद पुनः प्रयास करें।", "नेटवर्क जाँचें", "rgba(220,38,38,0.16)", false);
-        }
-      });
+          var remoteEpoch = mEp ? parseInt(mEp[1], 10) : 0;
+          var remoteVer = (mVer2 && mVer2[1]) ? mVer2[1] : "नया";
+          var remoteNativeRev = mNRev ? parseInt(mNRev[1], 10) : 0;
+          var remoteApkUrl = (mApk && mApk[1]) ? mApk[1] : window.KC_APK_RELEASE_URL;
+
+          var needsNativeApk = !!(instInfo.supportsInAppApk && remoteNativeRev > 0 && Number(instInfo.nativeRev || 0) < remoteNativeRev);
+          var needsOtaWeb = !!(remoteEpoch && remoteEpoch > window.KC_BUILD_EPOCH);
+
+          if (!needsNativeApk && !needsOtaWeb) {
+            _pendingRemoteUpdate = null;
+            if (fromManualClick) {
+              updateAboutCardUI("✅ आपका ऐप नवीनतम संस्करण (v" + window.KC_APP_VERSION + ") पर है। कोई नया अपडेट लंबित नहीं है।", "नवीनतम ✓", "rgba(34,197,94,0.16)", false);
+              if (typeof showToast === "function") showToast("✅ ऐप पहले से नवीनतम वर्ज़न v" + window.KC_APP_VERSION + " पर है");
+            }
+            return;
+          }
+
+          _pendingRemoteUpdate = {
+            mode: needsNativeApk ? "native_apk" : "ota",
+            html: remoteHtml,
+            epoch: remoteEpoch,
+            version: remoteVer,
+            nativeRev: remoteNativeRev,
+            downloadUrl: resolvedUrl,
+            apkUrl: remoteApkUrl
+          };
+          kcPresentAutoUpdateUI(_pendingRemoteUpdate, fromManualClick);
+        })
+        .catch(function() {
+          if (fromManualClick) {
+            updateAboutCardUI("⚠️ इंटरनेट कनेक्शन या सर्वर से संपर्क नहीं हो सका। कृपया थोड़ी देर बाद पुनः प्रयास करें।", "नेटवर्क जाँचें", "rgba(220,38,38,0.16)", false);
+          }
+        });
+    });
   }
   window.kcCheckAppUpdateFromAbout = function() { checkForAppUpdate(true); };
 
@@ -48851,7 +49096,7 @@ window.addEventListener("beforeunload", function() {
       var postToWorker = function(bodyObj) {
         return fetch(whUrl, {
           method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-53" },
+          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-54" },
           body: JSON.stringify(bodyObj)
         }).then(function(r) {
           return r.json().catch(function() { return null; });
@@ -49573,6 +49818,9 @@ window.addEventListener("beforeunload", function() {
       window.kcSyncNativeFcmTokenNow();
       kcPollNativePendingAction();
       checkRingingCallsNow();
+      if ((Date.now() - _kcLastAutoUpdCheckAt) > 900000) {
+        setTimeout(function() { checkForAppUpdate(false); }, 1200);
+      }
     }
   });
 
@@ -51548,6 +51796,215 @@ window.addEventListener("beforeunload", function() {
   });
 
   setTimeout(maybeAutoPromptWizard, 1500);
+})();
+</script>
+
+
+<script id="kc-prosody-pillar-and-12sources-v25-54-js">
+(function() {
+  if (window.__KC_PROSODY_V2554__) return;
+  window.__KC_PROSODY_V2554__ = true;
+
+  function esc2554(s) {
+    return typeof esc === "function" ? esc(s) : String(s || "").replace(/[&<>"]/g, function(c) {
+      return ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c] || c;
+    });
+  }
+
+  /* ---------------- 1. 12-SOURCE SCHOLARLY CHHANDSHASTRA & KAVYA-VIDHA COMPENDIUM ---------------- */
+  var SCHOLARLY_SOURCES_12 = [
+    { no: 1, scholar: "आचार्य पिंगल", work: "छन्दःसूत्र (पिंगलशास्त्र)", domain: "वैदिक एवं लौकिक छंदशास्त्र", insight: "छंदशास्त्र के आदि प्रणेता। लघु (। = 1) व गुरु (ऽ = 2) का नियम, 8 त्रि-अक्षरी गण (यमाताराजभानसलगा), तथा सम/अर्द्धसम/विषम चरण-विधान का मूल आधार।" },
+    { no: 2, scholar: "आचार्य केदार भट्ट", work: "वृत्तरत्नाकर", domain: "संस्कृत-हिंदी वर्णवृत्त", insight: "लौकिक वर्णवृत्तों (इन्द्रवज्रा, उपेन्द्रवज्रा, मालिनी, शिखरिणी, मन्दाक्रान्ता, शार्दूलविक्रीडित, स्रग्धरा) के अचूक गण-सूत्र, यति-स्थान व पादांत लघु-गुरु छूट के मानक नियम।" },
+    { no: 3, scholar: "आचार्य गंगादास", work: "छन्दोमञ्जरी", domain: "वर्णिक व मात्रिक छंद", insight: "लघु-गुरु निर्धारण का प्रसिद्ध सूत्र — ‘सानुस्वारश्च दीर्घश्च विसर्गी च गुरुर्भवेत्’ तथा संयुक्त वर्ण से पूर्व लघु का गुरु (भार-स्थानांतरण) होने का वैज्ञानिक नियम।" },
+    { no: 4, scholar: "महाकवि कालिदास", work: "श्रुतबोध", domain: "सुगम छंद-शिक्षण", insight: "सरल लक्षण-सह-उदाहरण पद्धति, जिसमें छंद की परिभाषा स्वयं उसी छंद में रची गई है जिससे लय व गण-क्रम का तत्काल अभ्यास संभव होता है।" },
+    { no: 5, scholar: "आचार्य क्षेमेन्द्र", work: "सुवृत्ततिलक", domain: "रसानुकूल छंद-विनियोग", insight: "काव्य के रस व भाव के अनुरूप छंद चयन का सिद्धांत — नीति/शास्त्र में अनुष्टुप्, वीर-रौद्र में वसन्ततिलका/कवित्त, करुण-शृंगार में मन्दाक्रान्ता/सवैया/गीत।" },
+    { no: 6, scholar: "आचार्य हेमचन्द्र", work: "छन्दोऽनुशासन", domain: "प्राकृत–अपभ्रंश मात्रिक छंद", insight: "दोहा (13+11, सम अंत २१), चौपाई (16 मात्रा), रोला (11+13=24), उल्लाला व छप्पय जैसे उत्तर भारतीय मात्रिक छंदों की ऐतिहासिक एवं शास्त्रीय व्यवस्था।" },
+    { no: 7, scholar: "आचार्य भिखारीदास", work: "छन्दार्णव पिंगल", domain: "रीतिकालीन हिंदी छंदशास्त्र", insight: "हिंदी के लोकप्रिय मुक्त वर्णिक (मनहरण, रूप, देव, जलहरण घनाक्षरी/कवित्त — 31 से 33 वर्ण) तथा मत्तगयन्द, दुर्मिल, किरीट आदि सवैया भेदों का विस्तृत विवेचन।" },
+    { no: 8, scholar: "जगन्नाथ प्रसाद ‘भानु’", work: "छन्द प्रभाकर (1894)", domain: "आधुनिक मानक हिंदी पिंगल", insight: "आधुनिक हिंदी छंदशास्त्र का सर्वाधिक प्रामाणिक आधार-ग्रंथ — सम, अर्द्धसम व विषम मात्रिक छंदों (दोहा, सोरठा, चौपाई, रोला, बरवै, कुण्डलिया, छप्पय, सार, सरसी, ताटंक, लावणी) के सटीक यति व चरणांत नियम।" },
+    { no: 9, scholar: "डॉ. पुत्तूलाल शुक्ल एवं आचार्य ओम नीरव", work: "आधुनिक हिंदी छंद-विवेचन एवं मापनी सिद्धांत", domain: "मापनी-युक्त बनाम मापनी-मुक्त छंद", insight: "17+ मापनी-युक्त वाचिक छंदों (मधुमालती, गीतिका, हरिगीतिका, विधाता आदि) को मापनी-मुक्त मात्रिक छंदों (दोहा, चौपाई, रोला) से पृथक रखने तथा ‘१+१→२’ संयोग व उच्चारण-आधारित वाचिक भार का स्पष्ट विज्ञान।" },
+    { no: 10, scholar: "आचार्य दण्डी एवं रायकृष्ण दास", work: "काव्यादर्श तथा ‘साधना’ (1916)", domain: "गद्यकाव्य / गद्यगीत विधा", insight: "दण्डी ने गद्यकाव्य को काव्य का स्वतंत्र भेद माना; हिंदी में रायकृष्ण दास, वियोगी हरि, चतुरसेन शास्त्री, अज्ञेय, दिनकर व दिनेशनंदिनी डालमिया ने छंद-मुक्त किंतु सघन बिंबात्मक, रसमय गद्यकाव्य परंपरा स्थापित की।" },
+    { no: 11, scholar: "इमाम ख़लील बिन अहमद फ़राहीदी", work: "इल्म-ए-अरूज़ (मूल अरबी-फ़ारसी छंदशास्त्र)", domain: "19 मूल बहरें व अरकान", insight: "उर्दू-फ़ारसी शायरी के 8 मूल अरकान (फ़ऊलुन, फ़ाइलुन, मफ़ाईलुन, फ़ाइलातुन, मुस्तफ़इलुन आदि), 19 मूल बहरें, ज़िहाफ़ात से निर्मित 182+ मुज़ाहिफ़ रूप, तलफ़्फ़ुज़-आधारित तक़्तीअ, मात्रा-पतन (तख़फ़ीफ़) और वस्ल/इज़ाफ़त के नियम।" },
+    { no: 12, scholar: "मौलाना अल्ताफ़ हुसैन हाली एवं शम्सुर्रहमान फ़ारूक़ी", work: "मुक़द्दमा-ए-शेर-ओ-शायरी एवं अरूज़, आहंग और बयान", domain: "उर्दू असनाफ़-ए-सुख़न (विधाएँ)", insight: "ग़ज़ल (मतला, हुस्न-ए-मतला, मक़्ता, हर्फ़-ए-रवी, क़ाफ़िया, रदीफ़), नज़्म (पाबंद, आज़ाद, मुअर्रा), रुबाई (हज़ज अख़रब के 24 विशिष्ट वज़्न), क़ता, मसनवी, क़सीदा और मर्सिया का सूक्ष्म शिल्प-विभाजन।" }
+  ];
+
+  var HINDI_VIDHA_MATRIX = [
+    { name: "दोहा / सोरठा / बरवै / उल्लाला", type: "अर्द्धसम मात्रिक", detail: "दोहा (13+11, सम अंत २१), सोरठा (11+13, विषम तुक व अंत २१), बरवै (12+7, अंत १२), उल्लाला (15+13 = 28)।" },
+    { name: "चौपाई / रोला / सार / सरसी / लावणी", type: "मापनी-मुक्त सम मात्रिक", detail: "चौपाई (16 मा., अंत १२१/२२१ वर्जित), रोला (11+13=24 मा.), सरसी (16+11=27 मा.), सार (16+12=28 मा.), लावणी/ताटंक (16+14=30 मा.)।" },
+    { name: "कुण्डलिया / कुण्डलिनी / छप्पय", type: "विषम मात्रिक छंद", detail: "कुण्डलिया (2 दोहा + 4 रोला = 6 चरण, आदि-अंत एक शब्द), कुण्डलिनी (2 दोहा + 2 अर्धरोला = 4 चरण), छप्पय (4 रोला + 2 उल्लाला = 6 चरण)।" },
+    { name: "गीतिका / हरिगीतिका / विधाता आदि (17+ छंद)", type: "मापनी-युक्त वाचिक मात्रिक", detail: "निश्चित लघु-गुरु मापनी (जैसे गीतिका २१२२×3+२१२ = 26, हरिगीतिका २२१२×4 = 28) जहाँ आवश्यकतानुसार १+१=२ संयोग मान्य है।" },
+    { name: "घनाक्षरी / कवित्त (12 भेद) एवं सवैया (48+ वृत्त)", type: "मुक्त वर्णिक व गणबद्ध वर्णवृत्त", detail: "मनहरण (16+15=31 वर्ण, अंत गुरु), रूप (32), देव (33); मत्तगयन्द/दुर्मिल/किरीट सवैया (22–26 वर्ण, कठोर गण-क्रम)।" },
+    { name: "गीत / नवगीत / गीतिका (विधा)", type: "गेय पद्य विधाएँ", detail: "गीत (स्थायी मुखड़ा + 3–5 अंतरे + टेक), नवगीत (1958 ‘गीतांगिनी’ परंपरा • आधुनिक बिंब व पूर्व-मात्रा समांत), गीतिका विधा (मुखड़ा + युग्म)।" },
+    { name: "मुक्तक / हाइकु / तांका / नई कविता", type: "लघु एवं आधुनिक काव्य विधाएँ", detail: "मुक्तक (4 पंक्तियाँ • AABA तुक व स्वतंत्र भाव), हाइकु (5+7+5 = 17 वर्ण), तांका (5+7+5+7+7 = 31 वर्ण), नई कविता/अतुकांत (आंतरिक लय व बिंब)।" },
+    { name: "गद्यकाव्य / गद्यगीत (विशेष विधा)", type: "काव्यात्मक गद्य विधा", detail: "छंद व तुकांत से मुक्त किंतु कविता जैसी रसमयता, चित्रात्मकता, संक्षिप्तता व भाव-लय (दण्डी, रायकृष्ण दास ‘साधना’, वियोगी हरि, अज्ञेय, दिनकर)।" }
+  ];
+
+  var URDU_VIDHA_MATRIX = [
+    { name: "ग़ज़ल", type: "अरूज़-बद्ध स्वतंत्र अशआर", detail: "एक ही बहर में 5+ शेर; प्रथम शेर मतला (AA), संभव हो तो हुस्न-ए-मतला, शेष शेरों के सानी मिसरे में समान क़ाफ़िया (+ वैकल्पिक रदीफ़); अंतिम शेर में तख़ल्लुस (मक़्ता)।" },
+    { name: "क़ता (क़िता)", type: "4 मिसरे • विचार-शृंखला", detail: "एक ही बहर में 2 शेर (4 मिसरे) जिनमें केवल सम पंक्तियाँ (2 व 4 — ABCB) तुकांत होती हैं और चारों मिसरे एक ही सुसंगत विषय को पूर्ण करते हैं।" },
+    { name: "रुबाई", type: "4 मिसरे AABA • विशिष्ट 24 वज़्न", detail: "बह्र-ए-हज़ज अख़रब/अख़रम के 24 निर्धारित वज़्नों (मूलतः ला हौला वला क़ुव्वता इल्ला बिल्लाह) में रचित 4 मिसरों की सूक्ति/दर्शन रचना; चौथे मिसरे में सर्वाधिक प्रभाव।" },
+    { name: "नज़्म (पाबंद • आज़ाद • मुअर्रा)", type: "एकल विषय केंद्रित काव्य", detail: "पूरी कविता एक शीर्षक व कथ्य पर केंद्रित। पाबंद नज़्म में बहर व क़ाफ़िया नियमित; मुअर्रा में बहर समान पर क़ाफ़िया नहीं; आज़ाद नज़्म में अरकान की संख्या पंक्ति-वार स्वतंत्र।" },
+    { name: "मसनवी", type: "युग्म-तुकांत प्रबंध काव्य", detail: "प्रत्येक शेर का अपना स्वतंत्र क़ाफ़िया (AA, BB, CC, DD…), प्रायः छोटी व प्रवाहमयी बहरों (मुतक़ारिब, हज़ज मुसद्दस, रमल मुसद्दस) में दीर्घ कथा या प्रेम-आख्यान।" },
+    { name: "क़सीदा एवं मर्सिया", type: "प्रशस्ति एवं शोककाव्य", detail: "क़सीदा: मतला-युक्त लंबी प्रशस्ति/व्यंग्य रचना (तश्बीब, गुरेज़, मद्ह, दुआ)। मर्सिया: करुण रस प्रधान शोककाव्य, प्रायः मुसद्दस (6-पंक्ति बंद: AAAA BB) में।" }
+  ];
+
+  /* ---------------- 2. 3-WAY PILLAR SWITCH (HINDI vs URDU vs AUTO) ---------------- */
+  function classifyOptgroupPillar(labelTxt, ogEl) {
+    var dp = ogEl.getAttribute("data-pillar");
+    if (dp === "hindi" || dp === "urdu") return dp;
+    var lbl = String(labelTxt || "");
+    if (/उर्दू|बहरें|बह्र|अरूज़|ग़ज़ल/.test(lbl)) return "urdu";
+    return "hindi";
+  }
+
+  function applyPillarFilterToGanakaUI() {
+    var pil = (window.state && state.matraProsodyPillar) || "auto";
+    var bar = document.getElementById("kc-prosody-pillar-bar-2554");
+    if (bar) {
+      bar.querySelectorAll(".kc-pillar-btn-2554").forEach(function(b) {
+        var isAct = (b.getAttribute("data-pil") === pil);
+        b.classList.toggle("active", isAct);
+      });
+    }
+
+    var sel = document.getElementById("matra-target-select");
+    if (sel) {
+      var autoOpt = sel.querySelector('option[value="auto"]');
+      if (autoOpt) {
+        autoOpt.textContent = pil === "hindi"
+          ? "🇮🇳 स्वतः हिंदी छंद व विधा पहचान (ग़ज़ल से पूर्णतः पृथक)"
+          : (pil === "urdu"
+              ? "🕌 स्वतः उर्दू बहर व अरूज़ तक़्तीअ (182 बहर कोष)"
+              : "✨ स्मार्ट स्वतः पहचान (हिंदी छंद • गीत • गद्यकाव्य • ग़ज़ल)");
+      }
+      var ogs = sel.querySelectorAll("optgroup");
+      for (var i = 0; i < ogs.length; i++) {
+        var og = ogs[i];
+        var ogPil = classifyOptgroupPillar(og.label, og);
+        var hideIt = (pil === "hindi" && ogPil === "urdu") || (pil === "urdu" && ogPil === "hindi");
+        og.hidden = hideIt;
+        og.disabled = hideIt;
+        og.style.display = hideIt ? "none" : "";
+      }
+      // If currently selected option became hidden under new pillar, reset safely to auto
+      var curOpt = sel.selectedOptions && sel.selectedOptions[0];
+      if (curOpt && curOpt.parentElement && curOpt.parentElement.tagName === "OPTGROUP" && curOpt.parentElement.hidden) {
+        sel.value = "auto";
+        if (window.state) state.matraTargetChhand = "auto";
+      }
+    }
+
+    // Also filter the Quick Sample Strip rows to match active pillar cleanly!
+    var sBar = document.getElementById("kc-arooz-sample-bar-2541");
+    if (sBar && sBar.children.length >= 2) {
+      var hiRow = sBar.children[0];
+      var urRow = sBar.children[1];
+      if (hiRow) hiRow.style.display = (pil === "urdu") ? "none" : "flex";
+      if (urRow) urRow.style.display = (pil === "hindi") ? "none" : "flex";
+    }
+  }
+
+  window.kcSetProsodyPillar = function(pil) {
+    var clean = (pil === "hindi" || pil === "urdu") ? pil : "auto";
+    if (window.state) {
+      state.matraProsodyPillar = clean;
+      state.matraTargetChhand = "auto";
+    }
+    var sel = document.getElementById("matra-target-select");
+    if (sel) sel.value = "auto";
+    applyPillarFilterToGanakaUI();
+    if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
+    if (typeof showToast === "function") {
+      showToast(clean === "hindi"
+        ? "🇮🇳 हिंदी छंद व विधा मोड सक्रिय — केवल हिंदी छंदशास्त्र लागू होगा ✓"
+        : (clean === "urdu"
+            ? "🕌 उर्दू अरूज़ व ग़ज़ल मोड सक्रिय — 182 बहर तक़्तीअ लागू ✓"
+            : "✨ स्मार्ट ऑटो मोड सक्रिय (हिंदी-प्रथम + सटीक ग़ज़ल पहचान) ✓"));
+    }
+  };
+
+  function injectScholarlyCompendiumInVidhaTab() {
+    var pane = document.getElementById("manch-matra");
+    if (!pane) return;
+    var activeSubBtn = pane.querySelector(".chhand-subbtn.active");
+    var subTxt = activeSubBtn ? activeSubBtn.textContent : "";
+    if (subTxt.indexOf("विधा") === -1) return;
+    if (document.getElementById("kc-12sources-compendium-2554")) return;
+
+    var hostWrap = document.getElementById("kc-deep-vidha-guide-2544") || pane;
+    var box = document.createElement("div");
+    box.id = "kc-12sources-compendium-2554";
+    box.style.marginTop = "12px";
+
+    var hiRows = HINDI_VIDHA_MATRIX.map(function(v) {
+      return "<div class=\"kc-src-card-2554\" style=\"border-left-color:#16A34A;\">" +
+        "<div><strong style=\"color:#15803D;\">" + esc2554(v.name) + "</strong> <span class=\"mini-badge\">" + esc2554(v.type) + "</span></div>" +
+        "<div style=\"margin-top:3px; color:var(--text-muted);\">" + esc2554(v.detail) + "</div>" +
+      "</div>";
+    }).join("");
+
+    var urRows = URDU_VIDHA_MATRIX.map(function(v) {
+      return "<div class=\"kc-src-card-2554\" style=\"border-left-color:#7B1620;\">" +
+        "<div><strong style=\"color:var(--primary);\">" + esc2554(v.name) + "</strong> <span class=\"mini-badge\">" + esc2554(v.type) + "</span></div>" +
+        "<div style=\"margin-top:3px; color:var(--text-muted);\">" + esc2554(v.detail) + "</div>" +
+      "</div>";
+    }).join("");
+
+    var srcRows = SCHOLARLY_SOURCES_12.map(function(s) {
+      return "<div class=\"kc-src-card-2554\">" +
+        "<div><strong>" + s.no + ". " + esc2554(s.scholar) + "</strong> — <em style=\"color:var(--primary);\">" + esc2554(s.work) + "</em> <span class=\"mini-badge\">" + esc2554(s.domain) + "</span></div>" +
+        "<div style=\"margin-top:3px; color:var(--text-muted);\">" + esc2554(s.insight) + "</div>" +
+      "</div>";
+    }).join("");
+
+    box.innerHTML =
+      "<details class=\"kc-folder-card\" open>" +
+        "<summary class=\"kc-folder-sum\">" +
+          "<span class=\"kc-folder-sum-title\">🇮🇳 हिंदी काव्य विधाएँ एवं छंद-वर्गीकरण (गद्यकाव्य सहित)</span>" +
+          "<span class=\"kc-folder-sum-meta\"><span>8 प्रमुख वर्ग</span><span class=\"kc-folder-chev\">▾</span></span>" +
+        "</summary>" +
+        "<div class=\"kc-folder-body\">" + hiRows + "</div>" +
+      "</details>" +
+      "<details class=\"kc-folder-card\">" +
+        "<summary class=\"kc-folder-sum\">" +
+          "<span class=\"kc-folder-sum-title\">🕌 उर्दू काव्य विधाएँ एवं असनाफ़-ए-सुख़न (पृथक खंड)</span>" +
+          "<span class=\"kc-folder-sum-meta\"><span>6 प्रमुख वर्ग</span><span class=\"kc-folder-chev\">▾</span></span>" +
+        "</summary>" +
+        "<div class=\"kc-folder-body\">" + urRows + "</div>" +
+      "</details>" +
+      "<details class=\"kc-folder-card\">" +
+        "<summary class=\"kc-folder-sum\">" +
+          "<span class=\"kc-folder-sum-title\">📚 12 प्रामाणिक छंदशास्त्री, विद्वान एवं आधार-ग्रंथ</span>" +
+          "<span class=\"kc-folder-sum-meta\"><span>12 शास्त्रीय स्रोत</span><span class=\"kc-folder-chev\">▾</span></span>" +
+        "</summary>" +
+        "<div class=\"kc-folder-body\">" + srcRows + "</div>" +
+      "</details>";
+
+    hostWrap.appendChild(box);
+  }
+
+  var _prevRenderMatra2554 = window.renderMatraPane;
+  if (typeof _prevRenderMatra2554 === "function") {
+    window.renderMatraPane = function() {
+      _prevRenderMatra2554();
+      var gBox = document.getElementById("kc-ganak-v46-box");
+      var sel = document.getElementById("matra-target-select");
+      if (gBox && sel && !document.getElementById("kc-prosody-pillar-bar-2554")) {
+        var pilBar = document.createElement("div");
+        pilBar.id = "kc-prosody-pillar-bar-2554";
+        pilBar.className = "kc-pillar-bar-2554";
+        pilBar.innerHTML =
+          "<button type=\"button\" class=\"kc-pillar-btn-2554 is-hindi\" data-pil=\"hindi\" onclick=\"kcSetProsodyPillar('hindi')\">🇮🇳 हिंदी छंद<br/><span style=\"font-size:10px; font-weight:600; opacity:0.9;\">पृथक हिंदी जाँच</span></button>" +
+          "<button type=\"button\" class=\"kc-pillar-btn-2554 is-urdu\" data-pil=\"urdu\" onclick=\"kcSetProsodyPillar('urdu')\">🕌 उर्दू अरूज़<br/><span style=\"font-size:10px; font-weight:600; opacity:0.9;\">182 बहर व ग़ज़ल</span></button>" +
+          "<button type=\"button\" class=\"kc-pillar-btn-2554 is-auto\" data-pil=\"auto\" onclick=\"kcSetProsodyPillar('auto')\">✨ स्मार्ट ऑटो<br/><span style=\"font-size:10px; font-weight:600; opacity:0.9;\">दोनों व्यवस्थाएँ</span></button>";
+        var selField = sel.closest ? sel.closest(".field") : sel.parentNode;
+        if (selField && selField.parentNode) {
+          selField.parentNode.insertBefore(pilBar, selField);
+        }
+      }
+      applyPillarFilterToGanakaUI();
+      injectScholarlyCompendiumInVidhaTab();
+    };
+  }
 })();
 </script>
 
