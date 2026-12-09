@@ -1,0 +1,923 @@
+/* KAVYA CHAUPAL v25.85 — MODULE CSS 02: SOCIAL HUB, KC-RTC CALLING, SCREEN SHARE & SWAR-SABHA */
+/* ================= USER PROVIDED CALLING & VIDEO STAGE CSS ================= */
+@keyframes livePulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(1.25); }
+}
+
+@keyframes ringShake {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(-10deg); }
+  40% { transform: rotate(10deg); }
+  60% { transform: rotate(-8deg); }
+  80% { transform: rotate(8deg); }
+}
+
+.live-pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.94);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 800;
+  border: 1px solid #FECACA;
+}
+
+.live-dot-anim {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #fff;
+  animation: livePulse 1.3s infinite;
+}
+
+.call-stage-card {
+  background: linear-gradient(155deg, #4B0D14 0%, #1F0D09 100%);
+  color: #FFF8EA;
+  border: 2px solid var(--gold, #C88A14);
+  border-radius: 20px;
+  padding: 16px;
+  margin-bottom: 14px;
+  box-shadow: 0 18px 42px rgba(74, 11, 18, 0.18);
+}
+
+.call-stage-card.is-call-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 10040;
+  margin: 0;
+  border-radius: 0;
+  border: none;
+  padding: 16px 14px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background: linear-gradient(160deg, #3A0910 0%, #140807 100%);
+}
+
+.call-stage-card.is-call-fullscreen .video-stage-grid {
+  flex: 1;
+  align-content: center;
+}
+
+.call-stage-card.is-call-fullscreen .video-box-tile {
+  aspect-ratio: auto;
+  min-height: 210px;
+  height: 100%;
+}
+
+.video-box-tile.spotlight-peer {
+  grid-column: 1 / -1;
+  min-height: 270px;
+}
+
+.call-stage-card.is-call-fullscreen .video-box-tile.spotlight-peer {
+  min-height: 360px;
+}
+
+.video-stage-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+@media (min-width: 560px) {
+  .video-stage-grid.two-peers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.video-box-tile {
+  position: relative;
+  background: #0E070A;
+  border: 1.5px solid #F7DC8B;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.video-box-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #000;
+}
+
+.video-label-badge {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #F7DC8B;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(247, 220, 139, 0.4);
+}
+
+.call-ctrl-bar {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+
+.call-ctrl-btn {
+  padding: 9px 14px;
+  border-radius: 999px;
+  border: 1.5px solid #F7DC8B;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.call-ctrl-btn.muted {
+  background: #B91C1C;
+  border-color: #FCA5A5;
+}
+
+.call-ctrl-btn.hangup {
+  background: #DC2626;
+  border-color: #FECACA;
+  color: #fff;
+}
+
+.btn-approve {
+  background: linear-gradient(135deg, #15803D 0%, #166534 100%);
+  color: #fff;
+  border: 1px solid #22C55E;
+  padding: 8px 14px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.btn-reject {
+  background: rgba(217, 38, 78, 0.14);
+  color: #D9264E;
+  border: 1px solid rgba(217, 38, 78, 0.4);
+  padding: 8px 13px;
+  border-radius: 11px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ================= NEW ZERO-BLINK PERSISTENT CALL STAGE (KAVYA CHAUPAL CALL STAGE) ================= */
+#kc-persistent-call-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10045;
+  display: none;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 0%, #4E0D16 0%, #1B070B 60%, #0C0406 100%);
+  color: #FFF9EC;
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  overflow: hidden;
+}
+#kc-persistent-call-overlay.open {
+  display: flex;
+}
+#kc-persistent-call-overlay.minimized {
+  inset: auto 12px 82px 12px;
+  height: auto;
+  max-width: 440px;
+  margin: 0 auto;
+  border-radius: 18px;
+  border: 2px solid #F7DC8B;
+  box-shadow: 0 14px 36px rgba(0,0,0,0.65);
+  background: linear-gradient(135deg, #5B1118 0%, #24080D 100%);
+}
+#kc-persistent-call-overlay.minimized .kc-call-body,
+#kc-persistent-call-overlay.minimized .kc-call-ringing-bar,
+#kc-persistent-call-overlay.minimized .kc-call-invite-drawer,
+#kc-persistent-call-overlay.minimized .kc-call-controls {
+  display: none !important;
+}
+.kc-call-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(0,0,0,0.38);
+  border-bottom: 1px solid rgba(247,220,139,0.28);
+  flex-shrink: 0;
+}
+.kc-call-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+}
+#kc-call-video-grid {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  flex: 1;
+  align-content: stretch;
+}
+.kc-video-tile {
+  position: relative;
+  background: #0D0608;
+  border: 1.5px solid rgba(247,220,139,0.65);
+  border-radius: 16px;
+  overflow: hidden;
+  min-height: 180px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+}
+.kc-video-tile.spotlight-peer {
+  grid-column: 1 / -1 !important;
+  min-height: 300px;
+  border-color: #FDE047;
+  box-shadow: 0 0 24px rgba(253,224,71,0.25);
+}
+.kc-video-tile video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  background: #090406;
+}
+.kc-video-tile.is-local video.mirror-cam {
+  transform: scaleX(-1);
+}
+.kc-tile-label {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.72);
+  color: #F7DC8B;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(247,220,139,0.38);
+  max-width: 72%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-tile-actions {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: flex;
+  gap: 5px;
+}
+.kc-tile-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(247,220,139,0.55);
+  background: rgba(0,0,0,0.65);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-tile-btn.danger {
+  background: rgba(185,28,28,0.88);
+  border-color: #FCA5A5;
+}
+.kc-call-ringing-bar {
+  padding: 7px 14px;
+  background: rgba(247,220,139,0.12);
+  border-top: 1px dashed rgba(247,220,139,0.38);
+  font-size: 12px;
+  color: #FCE49C;
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.kc-call-invite-drawer {
+  display: none;
+  padding: 10px 14px;
+  background: rgba(20,7,10,0.94);
+  border-top: 1px solid rgba(247,220,139,0.38);
+  max-height: 210px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.kc-call-invite-drawer.open {
+  display: block;
+}
+.kc-call-controls {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 11px 12px 16px;
+  background: rgba(0,0,0,0.52);
+  border-top: 1px solid rgba(247,220,139,0.28);
+  flex-shrink: 0;
+}
+
+/* ================= v15.30 — KC-RTC PERFECT MULTI-PARTY AUDIO + VIDEO + SCREEN SHARE UI ================= */
+#kc-persistent-call-overlay {
+  background: radial-gradient(circle at 50% 0%, #58101A 0%, #1B060A 58%, #090305 100%) !important;
+}
+#kc-persistent-call-overlay.minimized {
+  inset: auto 10px 78px 10px !important;
+  padding: 0 !important;
+  border-radius: 18px !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(247, 220, 139, 0.28) !important;
+}
+#kc-persistent-call-overlay.minimized .kc-call-body,
+#kc-persistent-call-overlay.minimized .kc-call-ringing-bar,
+#kc-persistent-call-overlay.minimized .kc-call-drawer-panel,
+#kc-persistent-call-overlay.minimized .kc-call-react-bar,
+#kc-persistent-call-overlay.minimized .kc-call-controls,
+#kc-persistent-call-overlay.minimized .kc-shared-poem-stage {
+  display: none !important;
+}
+.kc-call-header {
+  padding: 8px 11px !important;
+  background: rgba(12, 4, 7, 0.82) !important;
+  
+}
+.kc-call-mini-quick {
+  display: none;
+  align-items: center;
+  gap: 5px;
+}
+#kc-persistent-call-overlay.minimized .kc-call-mini-quick {
+  display: inline-flex;
+}
+.kc-video-tile {
+  min-height: 158px;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.kc-video-tile.speaking-now {
+  border: 2.5px solid #4ADE80 !important;
+  box-shadow: 0 0 26px rgba(74, 222, 128, 0.5), inset 0 0 16px rgba(74, 222, 128, 0.18) !important;
+}
+.kc-video-tile.audio-avatar-mode video {
+  opacity: 0;
+  pointer-events: none;
+}
+.kc-video-tile audio.kc-tile-audio-el {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  bottom: 0;
+  right: 0;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.kc-audio-avatar-stage {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: radial-gradient(circle at 50% 42%, rgba(204, 132, 12, 0.28), rgba(24, 7, 12, 0.94));
+  padding: 12px;
+  text-align: center;
+  z-index: 2;
+}
+.kc-video-tile.audio-avatar-mode .kc-audio-avatar-stage {
+  display: flex;
+}
+.kc-audio-avatar-circle {
+  width: 66px;
+  height: 66px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #7B1620, #CC840C);
+  border: 2.5px solid #F7DC8B;
+  color: #FFF9EC;
+  display: grid;
+  place-items: center;
+  font-family: 'Yatra One', serif;
+  font-size: 25px;
+  overflow: hidden;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.kc-audio-avatar-circle img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kc-video-tile.speaking-now .kc-audio-avatar-circle {
+  transform: scale(1.09);
+  border-color: #4ADE80;
+  box-shadow: 0 0 28px rgba(74, 222, 128, 0.72);
+}
+.kc-tile-net-badge {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.76);
+  color: #E2E8F0;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  max-width: 46%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  z-index: 4;
+}
+.kc-tile-actions {
+  top: 7px !important;
+  right: 7px !important;
+  gap: 4px !important;
+  z-index: 6 !important;
+}
+.kc-tile-btn {
+  padding: 3px 7px !important;
+  font-size: 10.5px !important;
+}
+.kc-tile-label {
+  z-index: 4 !important;
+}
+.kc-tile-hand-badge {
+  position: absolute;
+  top: 33px;
+  left: 7px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #FACC15, #D97706);
+  color: #1F0B04;
+  font-size: 10.5px;
+  font-weight: 800;
+  box-shadow: 0 4px 12px rgba(250, 204, 21, 0.45);
+  animation: livePulse 1.2s infinite;
+  display: none;
+  z-index: 4;
+}
+.kc-tile-hand-badge.show { display: inline-flex; align-items: center; gap: 3px; }
+.kc-call-autoplay-banner {
+  display: none;
+  padding: 8px 12px;
+  background: linear-gradient(135deg, #B45309, #78350F);
+  border-bottom: 1px solid #FDE047;
+  color: #FFFBEB;
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.kc-call-autoplay-banner.show { display: block; }
+
+/* Live Shared Screen / Image / Poem Stage inside Conference */
+.kc-shared-poem-stage {
+  display: none;
+  margin-bottom: 9px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #FFFDF6 0%, #F8EBD0 100%);
+  color: #24130C;
+  border: 2px solid #F7DC8B;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  max-height: 280px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.kc-shared-poem-stage.open { display: block; }
+.kc-shared-poem-text {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
+  line-height: 1.82;
+  white-space: pre-line;
+  text-align: center;
+  margin-top: 6px;
+}
+.kc-shared-stage-img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  margin: 8px auto 2px;
+  border-radius: 12px;
+  background: #14080B;
+  border: 1.5px solid #CC840C;
+}
+
+.kc-call-drawer-panel {
+  display: none;
+  padding: 10px 12px;
+  background: rgba(18, 6, 9, 0.97);
+  border-top: 1.5px solid rgba(247, 220, 139, 0.48);
+  max-height: 270px;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+.kc-call-drawer-panel.open { display: block; }
+.kc-call-chat-list {
+  max-height: 120px;
+  overflow-y: auto;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.kc-call-chat-msg {
+  padding: 6px 10px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(247, 220, 139, 0.22);
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #FFF9EC;
+  text-align: left;
+}
+.kc-call-chat-msg.mine {
+  background: rgba(204, 132, 12, 0.24);
+  border-color: rgba(247, 220, 139, 0.52);
+}
+
+/* Wrapped Reaction & Conference Tool Bar — ZERO hidden off-screen buttons! */
+.kc-call-react-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px 4px;
+  background: rgba(0, 0, 0, 0.42);
+  flex-shrink: 0;
+}
+.kc-call-react-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 220, 139, 0.45);
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-call-react-btn.active-accent {
+  background: linear-gradient(135deg, #FACC15, #CA8A04) !important;
+  color: #1F0B04 !important;
+  border-color: #FEF08A !important;
+}
+.kc-call-react-btn:active { transform: scale(0.92); }
+.kc-call-controls {
+  gap: 5px !important;
+  padding: 7px 7px 12px !important;
+}
+.call-ctrl-btn {
+  padding: 7px 9px !important;
+  font-size: 11.5px !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.call-ctrl-btn.active-accent {
+  background: linear-gradient(135deg, #FACC15, #CA8A04) !important;
+  color: #1F0B04 !important;
+  border-color: #FEF08A !important;
+}
+.kc-net-select-pill {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(247, 220, 139, 0.55);
+  background: rgba(34, 8, 13, 0.92);
+  color: #FCE49C;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+
+/* ---------------- SECTION 02: SWAR-SABHA PRO v22.00 (KAVYA CHAUPAL AUDIO MANDAP) ---------------- */
+#kc-swarsabha-live-banner { margin-bottom: 12px; }
+.ss-live-home-strip {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 12px 15px; border-radius: 18px;
+  background: radial-gradient(circle at 12% 50%, rgba(250, 204, 21, 0.25), transparent 55%),
+              linear-gradient(135deg, #6B0F1A 0%, #3F070E 55%, #1F060C 100%);
+  border: 2px solid #F7DC8B; color: #FFF9EC; box-shadow: 0 12px 30px rgba(74, 11, 18, 0.32); cursor: pointer;
+}
+.ss-live-pulse {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  background: #DC2626; color: #fff; font-size: 10.5px; font-weight: 800; border: 1px solid #FECACA;
+}
+.ss-rec-pill {
+  display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(185, 28, 28, 0.92); color: #FEF08A; font-size: 10.5px; font-weight: 800; border: 1px solid #FCA5A5;
+}
+.ss-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: livePulse 1.2s infinite; }
+
+#kc-swarsabha-overlay {
+  position: fixed; inset: 0; z-index: 10060; display: none; flex-direction: column;
+  background: radial-gradient(circle at 50% 0%, rgba(204, 132, 12, 0.25), transparent 46%),
+              radial-gradient(circle at 15% 88%, rgba(168, 32, 46, 0.32), transparent 52%),
+              linear-gradient(165deg, #3D0810 0%, #1C060B 52%, #0D0407 100%);
+  color: #FFF9EC; font-family: 'Noto Sans Devanagari', sans-serif; overflow: hidden;
+}
+#kc-swarsabha-overlay.open { display: flex; }
+#kc-swarsabha-overlay.minimized {
+  top: auto; bottom: 72px; left: 10px; right: 10px; height: auto; border-radius: 18px;
+  border: 2px solid #F7DC8B; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+}
+#kc-swarsabha-overlay.minimized .ss-body,
+#kc-swarsabha-overlay.minimized .ss-drawer,
+#kc-swarsabha-overlay.minimized .ss-footer-dock,
+#kc-swarsabha-overlay.minimized .ss-autoplay-bar { display: none !important; }
+
+.ss-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 13px; background: rgba(12, 3, 6, 0.90);
+  border-bottom: 1.5px solid rgba(247, 220, 139, 0.42); flex-shrink: 0;
+}
+.ss-brand-title { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 15.5px; color: #FFE8A3; flex-wrap: wrap; }
+.ss-hdr-btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.ss-hdr-pill {
+  padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(247, 220, 139, 0.55);
+  background: rgba(255, 255, 255, 0.11); color: #FFF9EC; font-size: 11.5px; font-weight: 800;
+  cursor: pointer; font-family: inherit;
+}
+.ss-hdr-pill.danger { background: #B91C1C; border-color: #FCA5A5; color: #FFF; }
+.ss-hdr-pill.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+
+.ss-autoplay-bar {
+  display: none; padding: 8px 14px; text-align: center; background: #B45309; color: #FFFBEB;
+  font-size: 12px; font-weight: 800; cursor: pointer; border-bottom: 1px solid #FDE047;
+}
+.ss-autoplay-bar.show { display: block; }
+
+.ss-body { flex: 1; overflow-y: auto; padding: 12px 13px 22px; -webkit-overflow-scrolling: touch; }
+.ss-mandap-card {
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(247, 220, 139, 0.34);
+  border-radius: 18px; padding: 13px; margin-bottom: 11px;
+}
+.ss-host-bar {
+  display: flex; gap: 6px; flex-wrap: wrap; margin-top: 9px; padding-top: 9px;
+  border-top: 1px dashed rgba(247, 220, 139, 0.28);
+}
+
+.ss-stage-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 11px; margin-top: 11px;
+}
+.ss-avatar-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 9px 6px 8px; border-radius: 16px; background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(247, 220, 139, 0.24); cursor: pointer;
+}
+.ss-avatar-tile.speaking {
+  background: rgba(250, 204, 21, 0.14); border-color: #FDE047;
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.35);
+}
+.ss-avatar-ring {
+  width: 60px; height: 60px; border-radius: 50%; overflow: hidden;
+  border: 2.5px solid #F7DC8B; background: linear-gradient(135deg, #7B1620, #C6922C);
+  color: #FFFDF7; display: grid; place-items: center; font-weight: 900; font-size: 20px; margin-bottom: 5px;
+}
+.ss-avatar-tile.speaking .ss-avatar-ring { border-color: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.4); }
+.ss-avatar-ring img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ss-mic-badge {
+  position: absolute; top: 6px; right: 7px; font-size: 12px;
+  background: rgba(12, 4, 8, 0.86); padding: 2px 5px; border-radius: 99px; border: 1px solid rgba(247, 220, 139, 0.45);
+}
+.ss-role-tag {
+  display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.8px; font-weight: 800;
+  background: rgba(247, 220, 139, 0.16); color: #FCE49C; border: 1px solid rgba(247, 220, 139, 0.42); margin-bottom: 3px;
+}
+.ss-role-tag.host { background: linear-gradient(135deg, #F6DA86, #D97706); color: #26070B; border-color: #FFF; }
+.ss-role-tag.cohost { background: rgba(168, 85, 247, 0.35); color: #F3E8FF; border-color: #D8B4FE; }
+.ss-tile-name { font-size: 11.8px; font-weight: 700; color: #FFFDF7; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.ss-listeners-wrap { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 9px; }
+.ss-listener-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(247, 220, 139, 0.30);
+  color: #FFF9EC; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.ss-listener-chip.hand-up { border-color: #FACC15; background: rgba(250, 204, 21, 0.18); color: #FEF08A; }
+
+.ss-pinned-poem {
+  background: #FFF9EE; color: #2B070C; border: 2px solid #E5B95C; border-radius: 16px;
+  padding: 12px 14px; margin-bottom: 11px;
+}
+.ss-pinned-poem-text {
+  margin-top: 7px; font-family: 'Noto Serif Devanagari', serif; font-size: 14px;
+  line-height: 1.75; white-space: pre-line; max-height: 190px; overflow-y: auto;
+}
+.ss-yt-audio-bridge {
+  background: rgba(220, 38, 38, 0.14); border: 1.5px solid rgba(252, 165, 165, 0.55);
+  border-radius: 16px; padding: 10px 12px; margin-bottom: 11px;
+}
+.ss-eq-bars { display: inline-flex; align-items: flex-end; gap: 2px; height: 14px; }
+.ss-eq-bars span { width: 3px; height: 100%; background: #FDE047; border-radius: 2px; }
+
+.ss-drawer {
+  display: none; background: rgba(16, 4, 8, 0.96); border-top: 1.5px solid rgba(247, 220, 139, 0.55);
+  padding: 11px 13px; flex-shrink: 0; max-height: 44vh; overflow-y: auto;
+}
+.ss-drawer.open { display: block; }
+.ss-chat-msg { font-size: 12.5px; line-height: 1.5; padding: 4px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+
+.ss-footer-dock {
+  background: rgba(12, 3, 6, 0.95); border-top: 1.5px solid rgba(247, 220, 139, 0.45);
+  padding: 9px 11px 12px; flex-shrink: 0;
+}
+.ss-react-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.ss-react-btn {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(247, 220, 139, 0.42);
+  background: rgba(255, 255, 255, 0.08); color: #FFF9EC; font-size: 11.5px; font-weight: 700; cursor: pointer;
+}
+.ss-ctrl-row { display: flex; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.ss-ctrl-btn {
+  padding: 8px 12px; border-radius: 999px; border: 1.5px solid rgba(247, 220, 139, 0.55);
+  background: rgba(255, 255, 255, 0.10); color: #FFF9EC; font-family: inherit;
+  font-size: 12px; font-weight: 800; cursor: pointer;
+}
+.ss-ctrl-btn.active-gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+.ss-ctrl-btn.muted { background: #B91C1C; border-color: #FCA5A5; color: #FFF; }
+
+/* Participant Action Sheet & End Confirmation Modal inside Swar-Sabha */
+#ss-action-sheet-ov {
+  position: fixed; inset: 0; z-index: 10090; background: rgba(8, 2, 5, 0.78);
+  display: flex; align-items: flex-end; justify-content: center; padding: 12px;
+}
+.ss-action-sheet-card {
+  width: 100%; max-width: 440px; background: #26070D; color: #FFF9EC;
+  border: 2px solid #F7DC8B; border-radius: 22px; padding: 15px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+}
+.ss-sheet-btn {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 13px;
+  margin-bottom: 7px; border-radius: 13px; border: 1px solid rgba(247, 220, 139, 0.42);
+  background: rgba(255, 255, 255, 0.08); color: #FFF9EC; font-family: inherit;
+  font-size: 13px; font-weight: 800; text-align: left; cursor: pointer;
+}
+.ss-sheet-btn.danger { background: rgba(185, 28, 28, 0.42); border-color: #FCA5A5; color: #FEE2E2; }
+.ss-sheet-btn.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+
+.ss-archive-card {
+  padding: 11px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(247, 220, 139, 0.34); margin-bottom: 9px;
+}
+.ss-replay-audio { width: 100%; height: 40px; margin-top: 8px; border-radius: 10px; }
+
+/* ---------------- SECTION 09: KC-RTC HYPERNOVA CALLING & HD SCREEN SHARE HUB ---------------- */
+#global-incoming-call-overlay { z-index: 999995 !important; }
+  video[id^="remote-rtc-video-"], #local-rtc-video {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    
+    background: #090306;
+  }
+  #kc-ss-hub-overlay {
+    position: fixed; inset: 0; z-index: 999998;
+    background: rgba(12, 4, 6, 0.78);
+    
+    display: flex; align-items: flex-end; justify-content: center;
+    padding: 12px;
+  }
+  .kc-ss-hub-card {
+    width: 100%; max-width: 460px;
+    background: #FFF9EE; color: #260B06;
+    border-radius: 22px; padding: 16px;
+    border: 2px solid #D97706;
+    box-shadow: 0 20px 55px rgba(0, 0, 0, 0.5);
+    max-height: 88vh; overflow-y: auto;
+  }
+  .kc-ss-opt-btn {
+    width: 100%; display: flex; align-items: center; gap: 11px;
+    padding: 11px 13px; margin-bottom: 8px;
+    border-radius: 14px; border: 1.5px solid rgba(217, 119, 6, 0.4);
+    background: #FFFFFF; color: #260B06; text-align: left;
+    cursor: pointer; transition: transform 0.12s ease;
+  }
+  .kc-ss-opt-btn:active { transform: scale(0.98); }
+  .kc-ss-opt-ico {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: linear-gradient(135deg, #7B1620, #C6922C);
+    color: #FFF8EB; display: grid; place-items: center;
+    font-size: 18px; flex-shrink: 0;
+  }
+  .kc-ss-live-bar {
+    position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
+    z-index: 999997; display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px; border-radius: 999px;
+    background: rgba(123, 22, 32, 0.94); color: #FEF08A;
+    border: 1.5px solid #FDE047; font-size: 12px; font-weight: 800;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  }
+
+/* Mirror Swar-Sabha v24.00 isolated overlay IDs */
+#kc-ss24-overlay {
+  position: fixed; inset: 0; z-index: 10060; display: none; flex-direction: column;
+  background: radial-gradient(circle at 50% 0%, rgba(204, 132, 12, 0.25), transparent 46%),
+              radial-gradient(circle at 15% 88%, rgba(168, 32, 46, 0.32), transparent 52%),
+              linear-gradient(165deg, #3D0810 0%, #1C060B 52%, #0D0407 100%);
+  color: #FFF9EC; font-family: 'Noto Sans Devanagari', sans-serif; overflow: hidden;
+}
+#kc-ss24-overlay.open { display: flex; }
+#kc-ss24-overlay.minimized {
+  top: auto !important;
+  bottom: calc(var(--nav-height, 64px) + 10px) !important;
+  left: 10px !important;
+  right: 10px !important;
+  height: auto !important;
+  max-height: 82px !important;
+  border-radius: 18px !important;
+  border: 2px solid #F7DC8B !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55) !important;
+}
+#kc-ss24-overlay.minimized .ss-header {
+  border-bottom: none !important;
+  padding: 9px 12px !important;
+}
+#kc-ss24-overlay.minimized .ss-body,
+#kc-ss24-overlay.minimized .ss-drawer,
+#kc-ss24-overlay.minimized .ss-footer-dock,
+#kc-ss24-overlay.minimized .ss-autoplay-bar,
+#kc-ss24-overlay.minimized #ss24-body,
+#kc-ss24-overlay.minimized #ss24-drawer,
+#kc-ss24-overlay.minimized #ss24-footer-dock,
+#kc-ss24-overlay.minimized #ss24-autoplay-bar { display: none !important; }
+
+/* [v24.21] Ensure floating Daad bursts ALWAYS appear ABOVE Swar-Sabha (10060) & Call Stage (10045)! */
+#dad-burst-layer {
+  z-index: 10160 !important;
+}
+#ss24-daad-stage {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+}
+.ss-daad-pill {
+  position: absolute;
+  bottom: 92px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(123, 22, 32, 0.94), rgba(180, 108, 12, 0.94));
+  border: 1.5px solid #FEF08A;
+  color: #FFFDF7;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  animation: ssDaadFloatUp 2.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.ss-daad-emoji-pop {
+  position: absolute;
+  bottom: 84px;
+  font-size: 32px;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.45));
+  animation: ssDaadFloatUp 2.0s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+@keyframes ssDaadFloatUp {
+  0% { transform: translateY(0) scale(0.65); opacity: 0; }
+  16% { transform: translateY(-24px) scale(1.08); opacity: 1; }
+  78% { transform: translateY(-195px) scale(1.0); opacity: 0.95; }
+  100% { transform: translateY(-265px) scale(0.92); opacity: 0; }
+}
+#ss24-drawer.ss-drawer {
+  position: relative;
+  z-index: 25;
+  max-height: 48vh;
+  overflow-y: auto;
+  border-top: 2px solid #F7DC8B;
+  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
+}
+#ss24-footer-dock.ss-footer-dock {
+  position: relative;
+  z-index: 30;
+}
+.ss-react-btn:active, .ss-ctrl-btn:active {
+  transform: scale(0.93);
+}

@@ -1,0 +1,4048 @@
+/* KAVYA CHAUPAL v25.85 — MODULE CSS 01: CORE THEME, LAYOUT, READER, ADMIN & FOLDERS */
+/* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
+:root {
+      --bg: #FBF5E8;
+      --bg-elevated: #FFFDF7;
+      --bg-soft: #F3E7CE;
+      --surface-glass: rgba(255, 251, 240, 0.92);
+      --primary: #7B1620;
+      --primary-deep: #4A0B12;
+      --gold: #C6922C;
+      --gold-light: #F3D47E;
+      --gold-soft: rgba(198, 146, 44, 0.16);
+      --text: #271710;
+      --text-muted: #6C5547;
+      --border: rgba(182, 134, 42, 0.28);
+      --shadow: 0 10px 30px rgba(74, 11, 18, 0.08);
+      --shadow-strong: 0 18px 42px rgba(74, 11, 18, 0.16);
+      --radius-lg: 22px;
+      --radius-md: 15px;
+      --radius-sm: 11px;
+      --nav-height: 70px;
+      --header-height: 64px;
+    }
+
+    [data-theme="night"] {
+      --bg: #0B0F1E;
+      --bg-elevated: #141A30;
+      --bg-soft: #1C2440;
+      --surface-glass: rgba(16, 22, 42, 0.94);
+      --primary: #D9A74A;
+      --primary-deep: #070A14;
+      --gold: #E8C068;
+      --gold-light: #FCE29A;
+      --gold-soft: rgba(232, 192, 104, 0.15);
+      --text: #F6EFE2;
+      --text-muted: #B6A992;
+      --border: rgba(232, 192, 104, 0.25);
+      --shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+      --shadow-strong: 0 18px 44px rgba(0, 0, 0, 0.65);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Noto Sans Devanagari', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.35s ease, color 0.35s ease;
+    }
+
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.35;
+      background-image:
+        radial-gradient(circle at 12% 10%, var(--gold-soft), transparent 42%),
+        radial-gradient(circle at 88% 85%, rgba(123, 22, 32, 0.08), transparent 45%);
+    }
+
+    .font-royal { font-family: 'Yatra One', 'Rozha One', serif; }
+    .font-literary { font-family: 'Noto Serif Devanagari', serif; }
+
+    /* ================= SPLASH SCREEN ================= */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 28px;
+      background:
+        radial-gradient(circle at 50% 38%, rgba(168, 32, 46, 0.42), transparent 58%),
+        radial-gradient(circle at 50% 80%, rgba(212, 160, 56, 0.18), transparent 55%),
+        linear-gradient(160deg, #1E070D 0%, #3E0B14 48%, #14081A 100%);
+      color: #FDF5E6;
+      overflow: hidden;
+      transition: opacity 0.26s ease-out, transform 0.26s ease-out, visibility 0.26s;
+    }
+    #splash-screen.hide { opacity: 0; transform: scale(1.06); visibility: hidden; pointer-events: none; }
+    #splash-screen.hide, #splash-screen.hide * { animation: none !important; }
+
+    .splash-border {
+      position: absolute;
+      inset: 14px;
+      border: 1.5px solid rgba(243, 212, 126, 0.34);
+      border-radius: 26px;
+      pointer-events: none;
+    }
+    .splash-border::after {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border: 1px dashed rgba(243, 212, 126, 0.22);
+      border-radius: 20px;
+    }
+
+    .splash-mandala {
+      position: absolute;
+      width: min(86vw, 440px);
+      height: min(86vw, 440px);
+      opacity: 0.16;
+      animation: spinSlow 44s linear infinite;
+      pointer-events: none;
+    }
+    .splash-mandala-inner {
+      position: absolute;
+      width: min(62vw, 310px);
+      height: min(62vw, 310px);
+      opacity: 0.22;
+      animation: spinReverse 30s linear infinite;
+      pointer-events: none;
+    }
+
+    .splash-particles { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+    .spark {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: #F6DA86;
+      box-shadow: 0 0 10px #F6DA86;
+      opacity: 0;
+      animation: floatSpark 5s ease-in-out infinite;
+    }
+
+    .splash-content {
+      position: relative;
+      z-index: 2;
+      max-width: 420px;
+      animation: fadeUp 0.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    .diya-emblem {
+      width: 112px;
+      height: 112px;
+      margin: 0 auto 18px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: radial-gradient(circle, rgba(247, 217, 126, 0.26), rgba(91, 17, 24, 0.72));
+      border: 2.5px solid rgba(243, 212, 126, 0.78);
+      box-shadow: 0 0 42px rgba(243, 212, 126, 0.35), inset 0 0 20px rgba(243, 212, 126, 0.2);
+      animation: pulseGlow 2.6s ease-in-out infinite;
+      overflow: hidden;
+      padding: 6px;
+    }
+    .diya-emblem img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+      display: block;
+    }
+
+    .splash-kicker { font-size: 12px; letter-spacing: 2.2px; color: #F3D47E; margin-bottom: 8px; opacity: 0.92; }
+    .splash-title {
+      font-family: 'Yatra One', serif;
+      font-size: clamp(42px, 11vw, 60px);
+      line-height: 1.12;
+      margin: 0;
+      background: linear-gradient(180deg, #FFF7DC 0%, #F4D27B 55%, #C89027 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));
+    }
+    .splash-ornament { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 16px; color: #F3D47E; }
+    .splash-ornament span { height: 1.5px; width: 58px; background: linear-gradient(90deg, transparent, #F3D47E, transparent); }
+    .splash-couplet { font-family: 'Noto Serif Devanagari', serif; font-size: 16px; line-height: 1.75; color: #F7EBD5; margin: 0 0 26px; opacity: 0.95; }
+    .splash-btn {
+      background: linear-gradient(135deg, #F6DA86 0%, #C6922C 100%);
+      color: #2B080D;
+      border: none;
+      border-radius: 999px;
+      padding: 13px 34px;
+      font-family: 'Noto Sans Devanagari', sans-serif;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(243, 212, 126, 0.32);
+    }
+    .splash-btn:active { transform: scale(0.96); }
+    .splash-progress { width: 140px; height: 3px; margin: 22px auto 0; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+    .splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #F3D47E, #FFF2C2); animation: loadBar 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+
+    @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 32px rgba(243, 212, 126, 0.32); transform: scale(1); }
+      50% { box-shadow: 0 0 54px rgba(243, 212, 126, 0.56); transform: scale(1.03); }
+    }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes floatSpark {
+      0% { transform: translateY(0) scale(0.6); opacity: 0; }
+      35% { opacity: 0.9; }
+      100% { transform: translateY(-90px) scale(1.2); opacity: 0; }
+    }
+    @keyframes loadBar { from { width: 0%; } to { width: 100%; } }
+    @keyframes livePulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.3); } }
+
+    /* ================= HEADER ================= */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 60;
+      height: var(--header-height);
+      background: linear-gradient(135deg, #5B1118 0%, #36080E 100%);
+      color: #FFF7E6;
+      border-bottom: 1.5px solid rgba(243, 212, 126, 0.4);
+      box-shadow: 0 6px 20px rgba(34, 6, 10, 0.25);
+    }
+    [data-theme="night"] .app-header { background: linear-gradient(135deg, #131A33 0%, #090D1C 100%); }
+
+    .header-inner {
+      max-width: 860px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 10px; cursor: pointer; min-width: 0; }
+    .brand-seal {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #F6DA86 0%, #B88022 100%);
+      color: #36080E;
+      display: grid;
+      place-items: center;
+      font-family: 'Yatra One', serif;
+      font-size: 20px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.32);
+      border: 1.5px solid #F7DC8B;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .brand-seal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .brand-title { font-family: 'Yatra One', serif; font-size: 21px; line-height: 1.05; color: #F7DC8B; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 11px; color: rgba(255, 245, 224, 0.82); display: flex; align-items: center; gap: 5px; }
+
+    .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; display: inline-block; box-shadow: 0 0 6px #4ADE80; }
+    .sync-dot.offline { background: #FBBF24; box-shadow: 0 0 6px #FBBF24; }
+
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      position: relative;
+      width: 37px;
+      height: 37px;
+      border-radius: 12px;
+      border: 1px solid rgba(243, 212, 126, 0.38);
+      background: rgba(255, 255, 255, 0.08);
+      color: #F6DA86;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 17px;
+      transition: transform 0.15s ease;
+    }
+    .icon-btn:active { transform: scale(0.92); }
+    .icon-btn.crown {
+      background: linear-gradient(135deg, rgba(246, 218, 134, 0.25), rgba(198, 146, 44, 0.16));
+      border-color: rgba(246, 218, 134, 0.68);
+    }
+    .hdr-badge {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 4px;
+      border-radius: 99px;
+      background: #E11D48;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      display: none;
+      place-items: center;
+      border: 1.5px solid #36080E;
+    }
+    .hdr-badge.show { display: grid; }
+
+    /* ================= MAIN CONTAINER ================= */
+    .app-main {
+      position: relative;
+      z-index: 1;
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 15px 14px calc(var(--nav-height) + 28px);
+    }
+
+    .tab-view { display: none; animation: fadeIn 0.26s ease; }
+    .tab-view.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* ================= GRAND ROYAL SPOTLIGHT (आज का विशेष भाव कॉर्नर) ================= */
+    .spotlight-card {
+      position: relative;
+      border-radius: 28px;
+      padding: 22px 18px 18px;
+      margin-bottom: 18px;
+      color: #FFF9EC;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(252, 226, 154, 0.32), transparent 52%),
+        radial-gradient(circle at 12% 92%, rgba(234, 88, 12, 0.25), transparent 46%),
+        radial-gradient(circle at 90% 85%, rgba(212, 160, 56, 0.22), transparent 48%),
+        linear-gradient(155deg, #740E1A 0%, #460810 52%, #1D050E 100%);
+      border: 2px solid #F3D47E;
+      box-shadow: 0 22px 52px rgba(58, 7, 14, 0.34), 0 0 28px rgba(212, 160, 56, 0.22), inset 0 0 36px rgba(247, 220, 139, 0.16);
+      overflow: hidden;
+    }
+    [data-theme="night"] .spotlight-card {
+      background:
+        radial-gradient(circle at 50% 0%, rgba(252, 226, 154, 0.24), transparent 55%),
+        radial-gradient(circle at 88% 88%, rgba(232, 192, 104, 0.18), transparent 48%),
+        linear-gradient(155deg, #222B56 0%, #11162E 56%, #080B1A 100%);
+      border-color: #E8C068;
+    }
+    .spotlight-card::before {
+      content: "";
+      position: absolute;
+      inset: 7px;
+      border-radius: 22px;
+      border: 1.5px solid rgba(247, 220, 139, 0.45);
+      pointer-events: none;
+    }
+    .spotlight-card::after {
+      content: "✦  ❖  ✦";
+      position: absolute;
+      top: 9px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      letter-spacing: 6px;
+      color: #F7DC8B;
+      opacity: 0.75;
+      pointer-events: none;
+    }
+    .spotlight-crown-crest {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 4px 0 10px;
+    }
+    .spotlight-crest-line {
+      height: 1.5px;
+      flex: 1;
+      max-width: 90px;
+      background: linear-gradient(90deg, transparent, #F7DC8B, transparent);
+    }
+    .spotlight-diya-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(247, 220, 139, 0.28), rgba(180, 120, 24, 0.2));
+      border: 1px solid rgba(247, 220, 139, 0.72);
+      color: #FCE6A4;
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+    .spotlight-top-row {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .spotlight-badge {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700;
+      padding: 5px 13px; border-radius: 999px;
+      background: rgba(255, 248, 234, 0.12);
+      border: 1px solid rgba(247, 220, 139, 0.58); color: #FCE49C;
+    }
+    .spotlight-nav-btns { display: inline-flex; align-items: center; gap: 6px; }
+    .spot-mini-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(247, 220, 139, 0.52);
+      color: #FCE49C;
+      border-radius: 99px;
+      padding: 4px 11px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .spot-mini-btn:active { transform: scale(0.94); }
+    .spotlight-body-grid {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    @media (min-width: 580px) {
+      .spotlight-body-grid.has-img {
+        flex-direction: row;
+        align-items: center;
+      }
+    }
+    .spotlight-bhav-thumb {
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      border-radius: 18px;
+      border: 2px solid #F7DC8B;
+      object-fit: contain;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.42);
+      cursor: pointer;
+      display: block;
+    }
+    @media (min-width: 580px) {
+      .spotlight-bhav-thumb { width: 210px; height: 210px; margin: 0; flex-shrink: 0; }
+    }
+    .spotlight-quote-box {
+      position: relative;
+      padding: 15px 16px;
+      border-radius: 18px;
+      background:
+        linear-gradient(135deg, rgba(255, 249, 232, 0.11), rgba(247, 220, 139, 0.04));
+      border: 1px solid rgba(247, 220, 139, 0.42);
+      box-shadow: inset 0 0 18px rgba(247, 220, 139, 0.08);
+      cursor: pointer;
+    }
+    .spotlight-quote-box.flash-anim {
+      animation: bhavFlashPulse 0.65s ease;
+    }
+    @keyframes bhavFlashPulse {
+      0% { opacity: 0.25; transform: translateY(6px) scale(0.985); }
+      60% { opacity: 1; transform: translateY(-1px) scale(1.005); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .spotlight-quote {
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 17.5px;
+      line-height: 1.88;
+      margin: 0;
+      white-space: pre-line;
+      color: #FFFDF7;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4);
+    }
+    .spotlight-line-chip {
+      display: block;
+      padding: 2px 0;
+    }
+    .spotlight-foot {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(247, 220, 139, 0.35);
+      font-size: 13px;
+      color: #F7DC8B;
+    }
+    .spotlight-actions { display: flex; gap: 7px; flex-wrap: wrap; }
+
+    /* ================= QUICK FEATURE TILES (HOME) ================= */
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .quick-tile {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 11px 6px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, border-color 0.18s ease;
+    }
+    .quick-tile:active { transform: scale(0.95); }
+    .quick-ic {
+      width: 38px;
+      height: 38px;
+      margin: 0 auto 6px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 19px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border);
+    }
+    .quick-lbl { font-size: 11.5px; font-weight: 700; color: var(--text); line-height: 1.25; }
+
+    /* ================= SEARCH & SECTION HEADINGS ================= */
+    .search-box { position: relative; margin-bottom: 14px; }
+    .search-box input {
+      width: 100%; padding: 12px 42px; border-radius: 16px; border: 1.5px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-family: inherit; font-size: 14.5px;
+      box-shadow: var(--shadow); outline: none;
+    }
+    .search-box input:focus { border-color: var(--gold); }
+    .search-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--gold); font-size: 17px; pointer-events: none; }
+    .search-clear {
+      position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+      background: var(--bg-soft); color: var(--text-muted); border: none; width: 24px; height: 24px;
+      border-radius: 50%; cursor: pointer; display: none; place-items: center; font-size: 13px;
+    }
+    .search-clear.show { display: grid; }
+
+    .section-head { display: flex; align-items: center; justify-content: space-between; margin: 14px 0 9px; gap: 8px; }
+    .section-title { font-family: 'Yatra One', serif; font-size: 18px; color: var(--primary); display: flex; align-items: center; gap: 7px; margin: 0; }
+    .section-hint { font-size: 12px; color: var(--text-muted); }
+
+    /* ================= FILTER STRIPS ================= */
+    .h-scroll { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; scrollbar-width: none; }
+    .h-scroll::-webkit-scrollbar { display: none; }
+
+    .pill-chip {
+      flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px;
+      border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-elevated);
+      color: var(--text); font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .pill-chip .count { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: var(--bg-soft); color: var(--text-muted); }
+    .pill-chip.active {
+      background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+      color: #FFF7E4; border-color: var(--gold); box-shadow: 0 5px 14px rgba(123, 22, 32, 0.25);
+    }
+    [data-theme="night"] .pill-chip.active { background: linear-gradient(135deg, #E8C068 0%, #B88424 100%); color: #160D06; }
+    .pill-chip.active .count { background: rgba(255, 255, 255, 0.22); color: inherit; }
+
+    .poet-chip {
+      flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 7px 13px 7px 7px;
+      border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text); cursor: pointer;
+    }
+    .poet-chip.active { border-color: var(--gold); background: var(--gold-soft); }
+    .avatar-sm {
+      width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #7B1620, #C6922C);
+      color: #FFF7E4; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+      border: 1.5px solid var(--gold); flex-shrink: 0; overflow: hidden;
+    }
+    .avatar-sm img, .avatar-md img, .avatar-lg img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .poet-chip-name { font-size: 13px; font-weight: 600; line-height: 1.15; text-align: left; }
+    .poet-chip-sub { font-size: 11px; color: var(--text-muted); text-align: left; }
+
+    .active-filter-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 13px; margin: 6px 0 12px; border-radius: var(--radius-sm);
+      background: var(--gold-soft); border: 1px solid var(--border); font-size: 13px;
+    }
+    .active-filter-bar.show { display: flex; }
+    .clear-filter-btn {
+      background: var(--primary); color: #FFF7E6; border: none; border-radius: 99px;
+      padding: 5px 12px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    [data-theme="night"] .clear-filter-btn { color: #160D06; }
+
+    /* ================= CARDS GRID & AUTO BHAV IMAGE ================= */
+    .cards-grid { display: grid; grid-template-columns: 1fr; gap: 13px; }
+    @media (min-width: 640px) { .cards-grid.two-col { grid-template-columns: repeat(2, 1fr); } }
+
+    .poem-card {
+      position: relative; background: var(--bg-elevated); border: 1.5px solid var(--border);
+      border-radius: var(--radius-md); padding: 16px; box-shadow: var(--shadow); cursor: pointer;
+    }
+    .poem-card:active { transform: scale(0.985); }
+    .poem-card::before {
+      content: ""; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3.5px;
+      border-radius: 0 4px 4px 0; background: linear-gradient(180deg, var(--gold), var(--primary));
+    }
+    .poem-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .genre-tag {
+      display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 700;
+      padding: 3px 10px; border-radius: 99px; background: var(--gold-soft); color: var(--primary); border: 1px solid var(--border);
+    }
+    .mood-tag {
+      display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+      padding: 3px 9px; border-radius: 99px; background: var(--bg-soft); color: var(--text-muted); border: 1px solid var(--border);
+    }
+    .poem-bhav-banner {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      border-radius: 14px;
+      border: 1.5px solid var(--gold);
+      margin: 8px 0 10px;
+      display: block;
+      box-shadow: 0 8px 20px rgba(74, 11, 18, 0.14);
+    }
+    .reader-bhav-img {
+      width: 100%;
+      max-width: 380px;
+      aspect-ratio: 1 / 1;
+      object-fit: contain;
+      margin: 12px auto 14px;
+      display: block;
+      border-radius: 18px;
+      border: 2px solid var(--gold);
+      box-shadow: var(--shadow-strong);
+    }
+
+    .fav-mini { background: none; border: none; font-size: 20px; line-height: 1; cursor: pointer; color: var(--text-muted); padding: 2px 4px; }
+    .fav-mini.liked { color: #D9264E; }
+    .poem-card-title { font-family: 'Yatra One', serif; font-size: 19px; margin: 0 0 6px; color: var(--text); line-height: 1.25; }
+    .poem-card-excerpt {
+      font-family: 'Noto Serif Devanagari', serif; font-size: 14.5px; line-height: 1.7; color: var(--text-muted);
+      margin: 0 0 12px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line;
+    }
+    .poem-card-foot { display: flex; align-items: center; justify-content: space-between; border-top: 1px dashed var(--border); padding-top: 9px; font-size: 13px; }
+    .poem-author-link { font-weight: 600; color: var(--primary); display: inline-flex; align-items: center; gap: 6px; }
+    .read-more-link { font-size: 12.5px; font-weight: 700; color: var(--gold); }
+
+    /* ================= COMMENTS & NOTIFICATIONS ================= */
+    .comments-section {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1.5px dashed var(--border);
+      text-align: left;
+    }
+    .comment-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+    }
+    .comment-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 12px;
+      margin-bottom: 4px;
+    }
+    .comment-author { font-weight: 700; color: var(--primary); }
+    .comment-time { font-size: 11px; color: var(--text-muted); }
+    .comment-body { font-family: 'Noto Serif Devanagari', serif; font-size: 14px; line-height: 1.6; color: var(--text); white-space: pre-line; }
+
+    .notif-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 11px;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      margin-bottom: 9px;
+      cursor: pointer;
+    }
+    .notif-card.unread {
+      border-color: var(--gold);
+      background: var(--gold-soft);
+    }
+    .notif-ic {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--primary);
+      color: #F7DC8B;
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    /* ================= MEMBER CORNER & MESSAGES ================= */
+    .corner-hero {
+      background:
+        radial-gradient(circle at 86% 16%, rgba(246, 218, 134, 0.26), transparent 48%),
+        linear-gradient(135deg, #65111A 0%, #37080F 100%);
+      color: #FFF8EA;
+      border-radius: 22px;
+      padding: 20px 18px;
+      border: 1.5px solid rgba(243, 212, 126, 0.52);
+      box-shadow: var(--shadow-strong);
+      margin-bottom: 16px;
+    }
+    [data-theme="night"] .corner-hero {
+      background: linear-gradient(135deg, #1E264A 0%, #10152B 100%);
+    }
+    .corner-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .corner-stat-box {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(243, 212, 126, 0.36);
+      border-radius: 13px;
+      padding: 9px 6px;
+      text-align: center;
+    }
+    .corner-stat-num { font-family: 'Yatra One', serif; font-size: 20px; color: #F7DC8B; }
+    .corner-stat-lbl { font-size: 11px; color: rgba(255, 248, 234, 0.85); }
+
+    .msg-bubble-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 15px;
+      padding: 13px 14px;
+      margin-bottom: 10px;
+      box-shadow: var(--shadow);
+    }
+    .admin-reply-box {
+      margin-top: 9px;
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--gold-soft);
+      border-left: 3px solid var(--gold);
+      font-size: 13px;
+    }
+
+    /* ================= MANCH HUB SUB-TABS ================= */
+    .hub-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      background: var(--bg-soft);
+      padding: 5px;
+      border-radius: 16px;
+      border: 1.5px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .hub-tab-btn[data-sub="studio"] {
+      grid-column: 1 / -1;
+      flex-direction: row;
+      justify-content: center;
+      gap: 7px;
+      background: linear-gradient(135deg, rgba(123, 22, 32, 0.12), rgba(204, 132, 12, 0.2));
+    }
+    @media (min-width: 640px) {
+      .hub-tabs { grid-template-columns: repeat(7, 1fr); }
+      .hub-tab-btn[data-sub="studio"] { grid-column: auto; flex-direction: column; gap: 3px; }
+    }
+    .hub-tab-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 9px 4px;
+      border-radius: 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.2s ease;
+    }
+    .hub-tab-btn .hic { font-size: 17px; line-height: 1; }
+    .hub-tab-btn.active {
+      background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+      color: #F7DC8B;
+      box-shadow: 0 4px 12px rgba(74, 11, 18, 0.24);
+    }
+    [data-theme="night"] .hub-tab-btn.active {
+      background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+      color: #160D06;
+    }
+
+    /* ================= EVENT CARDS ================= */
+    .event-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .event-body { padding: 16px; }
+    .event-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 8px 0 10px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .event-meta-pill {
+      background: var(--bg-soft);
+      padding: 4px 10px;
+      border-radius: 99px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ================= VIDEO / YOUTUBE CARDS ================= */
+    .video-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+    .video-thumb-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      background: #1A0B10;
+      overflow: hidden;
+    }
+    .video-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .play-overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      background: rgba(0, 0, 0, 0.25);
+    }
+    .play-circle {
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(220, 38, 38, 0.92);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 22px;
+      padding-left: 4px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+      border: 2px solid #F7DC8B;
+    }
+    .video-body { padding: 14px; }
+    .yt-embed-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #000;
+      border: 1.5px solid var(--gold);
+      margin-bottom: 14px;
+    }
+    .yt-embed-box iframe { width: 100%; height: 100%; border: 0; }
+
+    /* ================= COMPETITION HUB ================= */
+    .comp-hero {
+      background:
+        radial-gradient(circle at 85% 15%, rgba(246, 218, 134, 0.3), transparent 48%),
+        linear-gradient(145deg, #6B111B 0%, #3A080F 65%, #1E0713 100%);
+      color: #FFF8EA;
+      border-radius: var(--radius-lg);
+      padding: 22px 18px;
+      border: 1.5px solid rgba(243, 212, 126, 0.55);
+      box-shadow: var(--shadow-strong);
+      margin-bottom: 16px;
+    }
+    .prize-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+    .prize-box {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(243, 212, 126, 0.38);
+      border-radius: 14px;
+      padding: 10px 6px;
+      text-align: center;
+    }
+    .prize-rank { font-size: 11px; color: #F3D47E; margin-bottom: 3px; }
+    .prize-val { font-family: 'Yatra One', serif; font-size: 18px; color: #FFF8EA; }
+
+    /* ================= E-BOOK LIBRARY ================= */
+    .ebook-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      gap: 14px;
+      box-shadow: var(--shadow);
+    }
+    .ebook-cover {
+      width: 88px;
+      height: 122px;
+      border-radius: 12px;
+      background: linear-gradient(155deg, #6E131D 0%, #31070C 100%);
+      border: 2px solid var(--gold);
+      color: #F7DC8B;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      flex-shrink: 0;
+      overflow: hidden;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
+    }
+    .ebook-cover img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 10px; }
+    .ebook-info { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+
+    /* ================= POET & ADMIN DIRECTORY ================= */
+    .person-card {
+      background: var(--bg-elevated); border: 1.5px solid var(--border); border-radius: var(--radius-md);
+      padding: 15px; display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow); cursor: pointer;
+    }
+    .person-card:active { transform: scale(0.985); }
+    .avatar-md {
+      width: 60px; height: 60px; border-radius: 18px; background: linear-gradient(135deg, #7B1620, #C6922C);
+      color: #FFF7E6; display: grid; place-items: center; font-family: 'Yatra One', serif; font-size: 22px;
+      border: 2px solid var(--gold); flex-shrink: 0; overflow: hidden;
+    }
+    .person-info { flex: 1; min-width: 0; }
+    .person-name { font-family: 'Yatra One', serif; font-size: 18px; margin: 0 0 2px; color: var(--text); }
+    .person-role { font-size: 12.5px; font-weight: 600; color: var(--primary); margin-bottom: 4px; }
+    .person-meta { font-size: 12.5px; color: var(--text-muted); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .mini-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--gold-soft); color: var(--primary); }
+
+    /* ================= PROFILE DETAIL VIEW ================= */
+    .back-bar {
+      display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 99px;
+      border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text);
+      font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: 14px;
+    }
+    .profile-hero {
+      background: radial-gradient(circle at 85% 18%, rgba(246, 218, 134, 0.24), transparent 50%), linear-gradient(135deg, #611019 0%, #36080E 100%);
+      color: #FFF7E8; border-radius: var(--radius-lg); padding: 22px 18px; border: 1.5px solid rgba(243, 212, 126, 0.45);
+      box-shadow: var(--shadow-strong); margin-bottom: 18px;
+    }
+    [data-theme="night"] .profile-hero { background: radial-gradient(circle at 85% 18%, rgba(232, 192, 104, 0.2), transparent 50%), linear-gradient(135deg, #1E264A 0%, #10152B 100%); }
+    .profile-top { display: flex; align-items: center; gap: 16px; margin-bottom: 14px; }
+    .avatar-lg {
+      width: 78px; height: 78px; border-radius: 22px; background: linear-gradient(135deg, #F6DA86, #B88022);
+      color: #36080E; display: grid; place-items: center; font-family: 'Yatra One', serif; font-size: 30px;
+      border: 2.5px solid #F7DC8B; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3); flex-shrink: 0; overflow: hidden;
+    }
+    .profile-name { font-family: 'Yatra One', serif; font-size: 24px; margin: 0 0 4px; color: #F7DC8B; line-height: 1.15; }
+    .profile-sub { font-size: 13.5px; color: rgba(255, 247, 232, 0.88); }
+
+    /* ================= STRUCTURED POET & ADMIN BIO CARD ================= */
+    .profile-quote {
+      position: relative;
+      margin: 12px 0 0;
+      padding: 12px 15px;
+      border-radius: 14px;
+      background: rgba(243, 212, 126, 0.12);
+      border-left: 3.5px solid #F7DC8B;
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 14.5px;
+      line-height: 1.75;
+      color: #FFF8EA;
+      white-space: pre-line;
+      font-style: italic;
+    }
+    .bio-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      margin-bottom: 18px;
+      box-shadow: var(--shadow);
+    }
+    .bio-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    @media (min-width: 560px) {
+      .bio-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    .bio-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .bio-item.full { grid-column: 1 / -1; }
+    .bio-ic {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border);
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .bio-lbl {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--gold);
+      margin-bottom: 2px;
+      letter-spacing: 0.2px;
+    }
+    .bio-val {
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-line;
+      word-break: break-word;
+    }
+    .vidha-pills-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    /* ================= SELF-SUBMISSION CTA & APPROVAL QUEUE ================= */
+    .submit-cta-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 13px 15px;
+      margin-bottom: 15px;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(198, 146, 44, 0.18) 0%, rgba(123, 22, 32, 0.1) 100%);
+      border: 1.5px solid var(--gold);
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+    }
+    .submit-cta-text { flex: 1; min-width: 185px; }
+    .submit-cta-title { font-family: 'Yatra One', serif; font-size: 17px; color: var(--primary); margin: 0 0 2px; }
+    .submit-cta-sub { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    .pending-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--gold);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .pending-poem-preview {
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 14px;
+      line-height: 1.7;
+      white-space: pre-line;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 11px 12px;
+      margin: 10px 0 12px;
+      max-height: 240px;
+      overflow-y: auto;
+      color: var(--text);
+    }
+    .pending-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 4px 0 8px;
+    }
+    .pending-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+    .btn-approve {
+      background: linear-gradient(135deg, #15803D 0%, #166534 100%);
+      color: #fff;
+      border: 1px solid #22C55E;
+      padding: 8px 13px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-reject {
+      background: rgba(217, 38, 78, 0.12);
+      color: #D9264E;
+      border: 1px solid rgba(217, 38, 78, 0.35);
+      padding: 8px 12px;
+      border-radius: 11px;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .submit-success-box {
+      text-align: center;
+      padding: 28px 16px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--gold);
+      border-radius: 18px;
+    }
+
+    /* ================= ACCOUNT AUTH & IDENTITY BINDING CSS ================= */
+    .account-chip-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 13px;
+      margin-bottom: 12px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--gold);
+      box-shadow: var(--shadow);
+      flex-wrap: wrap;
+    }
+    .account-user-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .account-email-txt {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .auth-gate-box {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--gold);
+      border-radius: 18px;
+      padding: 18px 15px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+    }
+    .google-auth-btn {
+      width: 100%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      padding: 11px 16px;
+      border-radius: 12px;
+      border: 1.5px solid var(--gold);
+      background: linear-gradient(135deg, #FFFDF7 0%, #F5E6C8 100%);
+      color: #271710;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+    [data-theme="night"] .google-auth-btn {
+      background: linear-gradient(135deg, #1E2747 0%, #141B34 100%);
+      color: #FCE29A;
+    }
+    .auth-divider {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin: 12px 0;
+    }
+    .my-profile-card {
+      background: var(--gold-soft);
+      border: 1.5px solid var(--gold);
+      border-radius: 15px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+    }
+
+    /* ================= FLOATING DAAD & READER STRIP ================= */
+    #dad-burst-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 9998;
+      overflow: hidden;
+    }
+    .dad-float {
+      position: fixed;
+      font-size: 28px;
+      pointer-events: none;
+      user-select: none;
+      animation: dadRise 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.28));
+    }
+    @keyframes dadRise {
+      0% { transform: translateY(0) scale(0.5) rotate(-10deg); opacity: 0; }
+      20% { opacity: 1; transform: translateY(-28px) scale(1.15) rotate(8deg); }
+      100% { transform: translateY(-210px) scale(0.95) rotate(-6deg); opacity: 0; }
+    }
+
+    .daad-bar {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin: 14px 0 8px;
+      padding: 10px;
+      border-radius: 16px;
+      background: var(--gold-soft);
+      border: 1px solid var(--border);
+    }
+    .daad-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1.5px solid var(--gold);
+      background: var(--bg-elevated);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .daad-btn:active { transform: scale(0.91); background: var(--gold-soft); }
+    .daad-cnt {
+      background: var(--primary);
+      color: #FFF7E6;
+      font-size: 11px;
+      padding: 1px 7px;
+      border-radius: 99px;
+    }
+    [data-theme="night"] .daad-cnt { color: #160D06; }
+
+    .mehfil-strip {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding: 9px 12px;
+      margin-bottom: 12px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+    }
+    .mehfil-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .mehfil-pill.on {
+      background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+      color: #F7DC8B;
+      border-color: var(--gold);
+    }
+    [data-theme="night"] .mehfil-pill.on {
+      background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+      color: #160D06;
+    }
+
+    .riddle-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 15px;
+      margin-bottom: 15px;
+      box-shadow: var(--shadow);
+    }
+    .riddle-opts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 7px;
+      margin-top: 10px;
+    }
+    .riddle-opt-btn {
+      text-align: left;
+      padding: 8px 11px;
+      border-radius: 11px;
+      border: 1.5px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .riddle-opt-btn.correct { background: rgba(22, 163, 74, 0.16); border-color: #16A34A; color: #15803D; }
+    [data-theme="night"] .riddle-opt-btn.correct { color: #86EFAC; }
+    .riddle-opt-btn.wrong { background: rgba(220, 38, 38, 0.14); border-color: #DC2626; color: #DC2626; }
+
+    .matra-line-box {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .syllable-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+    .syl-chip {
+      display: inline-flex; flex-direction: column; align-items: center;
+      padding: 4px 7px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); min-width: 28px;
+    }
+    .syl-wt { font-size: 11px; font-weight: 800; color: var(--primary); line-height: 1; margin-bottom: 2px; }
+    .syl-wt.guru { color: #B45309; }
+    [data-theme="night"] .syl-wt.guru { color: #F7DC8B; }
+    .syl-ch { font-family: 'Noto Serif Devanagari', serif; font-size: 14.5px; color: var(--text); }
+
+    .akshara-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    @media (min-width: 560px) { .akshara-grid { grid-template-columns: repeat(10, 1fr); } }
+    .ak-btn {
+      position: relative; padding: 9px 2px; border-radius: 11px; border: 1.5px solid var(--border);
+      background: var(--bg-elevated); color: var(--text-muted); font-family: 'Yatra One', serif; font-size: 16px; cursor: pointer; text-align: center;
+    }
+    .ak-btn.has-poems { color: var(--primary); border-color: var(--gold); background: var(--gold-soft); }
+    .ak-btn.active { background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%); color: #F7DC8B; border-color: var(--gold); }
+    [data-theme="night"] .ak-btn.active { background: linear-gradient(135deg, #E8C068 0%, #B88424 100%); color: #160D06; }
+
+    .theme-cards-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
+    @media (min-width: 520px) { .theme-cards-row { grid-template-columns: repeat(4, 1fr); } }
+    .theme-opt {
+      padding: 9px 8px; border-radius: 12px; border: 2px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; text-align: center;
+    }
+    .theme-opt.active { border-color: var(--gold); background: var(--gold-soft); color: var(--primary); }
+    .studio-preview-img {
+      width: 100%; max-width: 360px; margin: 0 auto 12px; display: block;
+      border-radius: 16px; border: 2px solid var(--gold); box-shadow: var(--shadow-strong);
+    }
+    .cert-preview-img {
+      width: 100%; max-width: 480px; margin: 0 auto 12px; display: block;
+      border-radius: 14px; border: 2px solid var(--gold); box-shadow: var(--shadow-strong);
+    }
+
+    /* ================= BOOK PAGE-FLIP PDF VIEWER ================= */
+    .book-stage-wrap {
+      perspective: 1600px;
+      flex: 1;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 6px 4px 14px;
+    }
+    .book-flip-card {
+      position: relative;
+      width: 100%;
+      max-width: 780px;
+      background: #FFFFFF;
+      border: 2px solid var(--gold);
+      border-radius: 6px 18px 18px 6px;
+      padding: 6px;
+      box-shadow:
+        -6px 0 16px rgba(74, 11, 18, 0.18),
+        0 18px 40px rgba(39, 23, 16, 0.26);
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    }
+    .book-flip-card.sharp-contrast canvas {
+      filter: contrast(1.16) brightness(1.03);
+    }
+    .book-flip-card::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 14px;
+      border-radius: 6px 0 0 6px;
+      background: linear-gradient(90deg, rgba(74, 11, 18, 0.28), rgba(198, 146, 44, 0.16), transparent);
+      pointer-events: none;
+    }
+    .book-flip-card.flip-next {
+      transform: rotateY(-18deg) translateX(-14px);
+      opacity: 0.35;
+    }
+    .book-flip-card.flip-prev {
+      transform: rotateY(14deg) translateX(12px);
+      opacity: 0.45;
+    }
+    .book-nav-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 8px 10px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+    }
+    .book-page-indicator {
+      font-family: 'Yatra One', serif;
+      font-size: 14px;
+      color: var(--primary);
+      text-align: center;
+    }
+
+    /* ================= AUTO DAILY SAHITYAKAR JAYANTI / BIRTHDAY CARD ================= */
+    .jayanti-card {
+      position: relative;
+      border-radius: 22px;
+      padding: 16px 16px 15px;
+      margin-bottom: 16px;
+      background:
+        radial-gradient(circle at 90% 15%, rgba(247, 220, 139, 0.25), transparent 45%),
+        linear-gradient(140deg, #5B1118 0%, #380910 60%, #1F0712 100%);
+      color: #FFF9EC;
+      border: 1.5px solid #F3D47E;
+      box-shadow: var(--shadow-strong);
+      overflow: hidden;
+    }
+    [data-theme="night"] .jayanti-card {
+      background: linear-gradient(140deg, #1E274E 0%, #10152C 65%, #090C1B 100%);
+    }
+    .jayanti-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .jayanti-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: rgba(247, 220, 139, 0.2);
+      border: 1px solid rgba(247, 220, 139, 0.65);
+      color: #FCE49C;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .jayanti-name {
+      font-family: 'Yatra One', serif;
+      font-size: 22px;
+      color: #F7DC8B;
+      margin: 0 0 4px;
+    }
+    .jayanti-sub {
+      font-size: 12.5px;
+      color: rgba(255, 249, 236, 0.85);
+      margin-bottom: 10px;
+    }
+    .jayanti-quote {
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 15.5px;
+      line-height: 1.8;
+      padding: 11px 14px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.08);
+      border-left: 3px solid #F7DC8B;
+      margin: 0 0 12px;
+      white-space: pre-line;
+      color: #FFFDF7;
+    }
+    .jayanti-preview-img {
+      width: 100%;
+      max-width: 300px;
+      display: block;
+      margin: 10px auto 12px;
+      border-radius: 15px;
+      border: 2px solid #F7DC8B;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+    }
+
+    /* ================= EXPERT CHHAND IDENTIFIER & SHIKSHA GUIDE ================= */
+    .chhand-detect-card {
+      background: linear-gradient(140deg, rgba(123, 22, 32, 0.08), rgba(198, 146, 44, 0.14));
+      border: 1.5px solid var(--gold);
+      border-radius: 16px;
+      padding: 14px 15px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .chhand-badge-main {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #7B1620, #4E0D14);
+      color: #F7DC8B;
+      font-family: 'Yatra One', serif;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    [data-theme="night"] .chhand-badge-main {
+      background: linear-gradient(135deg, #E8C068, #B88424);
+      color: #160D06;
+    }
+    .chhand-guide-card {
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 12px;
+      box-shadow: var(--shadow);
+    }
+    .chhand-example-box {
+      background: var(--bg);
+      border-left: 3.5px solid var(--gold);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-top: 8px;
+      font-family: 'Noto Serif Devanagari', serif;
+      font-size: 14px;
+      line-height: 1.75;
+      white-space: pre-line;
+    }
+    .matra-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    /* ================= ABOUT & SOCIAL CARDS ================= */
+    .about-banner {
+      background: radial-gradient(circle at 50% 10%, rgba(246, 218, 134, 0.28), transparent 60%), linear-gradient(150deg, #5F1018 0%, #31070C 68%, #1C0814 100%);
+      color: #FFF8EA; border-radius: var(--radius-lg); padding: 24px 20px; text-align: center;
+      border: 1.5px solid rgba(243, 212, 126, 0.5); box-shadow: var(--shadow-strong); margin-bottom: 18px;
+    }
+    [data-theme="night"] .about-banner { background: radial-gradient(circle at 50% 10%, rgba(232, 192, 104, 0.22), transparent 60%), linear-gradient(150deg, #1E2546 0%, #10152B 100%); }
+    .about-logo-circle {
+      width: 92px; height: 92px; margin: 0 auto 12px; border-radius: 50%; border: 2.5px solid #F7DC8B;
+      background: rgba(255,255,255,0.08); display: grid; place-items: center; overflow: hidden;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    .about-logo-circle img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    .about-card { background: var(--bg-elevated); border: 1.5px solid var(--border); border-radius: var(--radius-md); padding: 18px; margin-bottom: 16px; box-shadow: var(--shadow); }
+    .about-card p { font-family: 'Noto Serif Devanagari', serif; font-size: 15px; line-height: 1.8; margin: 8px 0 0; color: var(--text); white-space: pre-line; }
+
+    .social-grid { display: grid; grid-template-columns: 1fr; gap: 11px; margin-top: 12px; }
+    @media (min-width: 580px) { .social-grid { grid-template-columns: repeat(2, 1fr); } }
+    .social-card {
+      display: flex; align-items: center; gap: 13px; padding: 14px; border-radius: 16px; text-decoration: none;
+      color: var(--text); background: var(--bg-elevated); border: 1.5px solid var(--border); box-shadow: var(--shadow);
+    }
+    .social-card::after { content: "↗"; font-size: 16px; font-weight: 700; color: var(--gold); margin-left: auto; }
+    .social-icon { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; color: #fff; flex-shrink: 0; box-shadow: 0 6px 14px rgba(0, 0, 0, 0.18); }
+    .s-fb { background: linear-gradient(135deg, #1877F2, #0C52B5); }
+    .s-yt { background: linear-gradient(135deg, #FF2424, #B80909); }
+    .s-ig { background: linear-gradient(135deg, #F58529, #DD2A7B 52%, #8134AF); }
+    .s-x  { background: linear-gradient(135deg, #2B2B2B, #000000); }
+    .s-wa { background: linear-gradient(135deg, #25D366, #128C7E); }
+    .s-wac { background: linear-gradient(135deg, #075E54, #1DA851); }
+    .social-title { font-weight: 700; font-size: 14.5px; margin-bottom: 2px; }
+    .social-desc { font-size: 12px; color: var(--text-muted); line-height: 1.35; }
+
+    /* ================= BOTTOM NAVIGATION ================= */
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0; z-index: 65; height: var(--nav-height);
+      background: var(--bg-elevated);
+      border-top: 1.5px solid var(--border); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.12);
+    }
+    .nav-inner { max-width: 860px; height: 100%; margin: 0 auto; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; padding: 4px 6px; }
+    .nav-btn {
+      background: none; border: none; color: var(--text-muted); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 3px; font-family: inherit; font-size: 11px;
+      font-weight: 600; cursor: pointer; padding: 6px 2px; border-radius: 14px;
+    }
+    .nav-btn .nav-ic { font-size: 20px; line-height: 1; }
+    .nav-btn.active { color: var(--primary); background: var(--gold-soft); }
+
+    /* ================= MODALS ================= */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 200; background: rgba(15, 7, 10, 0.75);
+       display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    @media (min-width: 640px) { .modal-overlay { align-items: center; padding: 18px; } }
+
+    .modal-sheet {
+      width: 100%; max-width: 740px; max-height: 92vh; background: var(--bg); color: var(--text);
+      border-radius: 24px 24px 0 0; border-top: 2px solid var(--gold); display: flex; flex-direction: column;
+      overflow: hidden; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35); animation: slideUp 0.26s ease;
+    }
+    @media (min-width: 640px) { .modal-sheet { border-radius: 24px; border: 1.5px solid var(--gold); } }
+    @keyframes slideUp { from { transform: translateY(36px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+    .modal-head {
+      padding: 14px 18px; background: linear-gradient(135deg, #5B1118 0%, #36080E 100%); color: #FFF7E6;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      border-bottom: 1px solid rgba(243, 212, 126, 0.38);
+    }
+    [data-theme="night"] .modal-head { background: linear-gradient(135deg, #172040 0%, #0D1226 100%); }
+    .modal-title { font-family: 'Yatra One', serif; font-size: 19px; color: #F7DC8B; margin: 0; }
+    .close-btn {
+      width: 34px; height: 34px; border-radius: 50%; border: 1px solid rgba(243, 212, 126, 0.45);
+      background: rgba(255, 255, 255, 0.1); color: #FFF7E6; font-size: 18px; cursor: pointer; display: grid; place-items: center;
+    }
+    .modal-body { padding: 18px; overflow-y: auto; flex: 1; }
+
+    /* Reader */
+    .reader-paper { background: var(--bg-elevated); border: 1.5px solid var(--border); border-radius: 20px; padding: 22px 18px; box-shadow: var(--shadow); text-align: center; }
+    .reader-poem-title { font-family: 'Yatra One', serif; font-size: 26px; color: var(--primary); margin: 8px 0 6px; }
+    .reader-poet-btn { background: var(--gold-soft); border: 1px solid var(--border); color: var(--text); padding: 5px 14px; border-radius: 99px; font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; margin-bottom: 12px; }
+    .reader-text { font-family: 'Noto Serif Devanagari', serif; font-size: 18px; line-height: 1.95; white-space: pre-line; text-align: center; color: var(--text); margin: 14px 0 8px; }
+    .reader-toolbar { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 16px; }
+
+    .action-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 15px;
+      border-radius: 13px; border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text);
+      font-family: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; text-decoration: none;
+    }
+    .action-btn.primary { background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%); color: #FFF7E6; border-color: var(--gold); }
+    .action-btn.gold { background: linear-gradient(135deg, #F6DA86 0%, #C6922C 100%); color: #2B080D; border-color: #C6922C; }
+    .action-btn.danger { background: rgba(217, 38, 78, 0.12); color: #D9264E; border-color: rgba(217, 38, 78, 0.35); }
+
+    /* Admin Studio */
+    .admin-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .admin-tab-btn {
+      flex-shrink: 0; padding: 8px 12px; border-radius: 11px; border: 1.5px solid var(--border);
+      background: var(--bg-elevated); color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    }
+    .admin-tab-btn.active { background: var(--primary); color: #FFF7E6; border-color: var(--gold); }
+    [data-theme="night"] .admin-tab-btn.active { color: #160D06; }
+
+    .form-box { background: var(--bg-elevated); border: 1.5px solid var(--border); border-radius: 16px; padding: 15px; margin-bottom: 16px; }
+    .field { margin-bottom: 12px; }
+    .field label { display: block; font-size: 13px; font-weight: 700; color: var(--primary); margin-bottom: 5px; }
+    .field input, .field textarea, .field select {
+      width: 100%; padding: 10px 12px; border-radius: 11px; border: 1.5px solid var(--border);
+      background: var(--bg); color: var(--text); font-family: inherit; font-size: 14px; outline: none;
+    }
+    .field select {
+      appearance: menulist;
+      -webkit-appearance: menulist;
+      padding: 11px 12px;
+      color: var(--text) !important;
+      background-color: var(--bg-elevated) !important;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .field textarea { min-height: 96px; resize: vertical; line-height: 1.65; }
+    .field input:focus, .field textarea:focus, .field select:focus { border-color: var(--gold); }
+    .two-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    .admin-list-item {
+      display: flex; flex-direction: column; align-items: stretch; gap: 10px;
+      padding: 13px 14px; background: var(--bg-elevated); border: 1.5px solid var(--border);
+      border-radius: 14px; margin-bottom: 10px; box-shadow: var(--shadow);
+    }
+    @media (min-width: 600px) {
+      .admin-list-item { flex-direction: row; align-items: center; justify-content: space-between; }
+    }
+    .admin-item-info { min-width: 0; flex: 1; }
+    .admin-item-title { font-weight: 700; font-size: 15px; color: var(--text); line-height: 1.4; white-space: normal; word-break: break-word; }
+    .admin-item-sub { font-size: 12px; color: var(--text-muted); line-height: 1.5; margin-top: 3px; white-space: normal; word-break: break-word; }
+    .admin-item-btns { display: flex; gap: 7px; flex-wrap: wrap; }
+    .sm-btn { padding: 6px 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--text); font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+    .sm-btn.del { color: #D9264E; border-color: rgba(217, 38, 78, 0.35); }
+
+    .empty-box { text-align: center; padding: 34px 18px; background: var(--bg-elevated); border: 1.5px dashed var(--border); border-radius: 18px; color: var(--text-muted); }
+
+    .photo-preview-row { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+    .photo-preview-thumb {
+      width: 64px; height: 64px; border-radius: 16px; border: 2px solid var(--gold);
+      background: var(--bg-soft); display: grid; place-items: center; overflow: hidden; font-size: 24px; flex-shrink: 0;
+    }
+    .photo-preview-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+    #toast {
+      position: fixed; left: 50%; top: 74px; transform: translateX(-50%) translateY(-16px);
+      background: rgba(35, 17, 14, 0.94); color: #F7DC8B; border: 1.5px solid var(--gold); padding: 8px 16px; border-radius: 99px;
+      font-size: 12.5px; font-weight: 700; z-index: 99999999 !important; opacity: 0; pointer-events: none; transition: all 0.25s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); max-width: 92vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  
+    .top-account-strip {
+      max-width: 860px;
+      margin: 10px auto 0;
+      padding: 0 14px;
+      position: relative;
+      z-index: 2;
+    }
+    .top-account-box {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: var(--bg-elevated);
+      border: 1.5px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    @media (min-width: 540px) {
+      .top-account-box {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+      }
+    }
+    .top-account-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+    .top-account-av {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #7B1620, #C6922C);
+      color: #FFF7E6;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 14px;
+      border: 1.5px solid var(--gold);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .top-account-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .top-account-title { font-size: 13px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .top-account-sub { font-size: 11.5px; color: var(--text-muted); line-height: 1.35; }
+    .top-account-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-start; }
+    @media (min-width: 540px) {
+      .top-account-btns { width: auto; justify-content: flex-end; }
+    }
+  
+    /* ================= LOGO-INSPIRED AMBER-GOLD & WARM MAROON THEME ================= */
+    :root {
+      --bg: #FCF6E8;
+      --bg-elevated: #FFFDF7;
+      --bg-soft: #F5E6C6;
+      --surface-glass: rgba(255, 251, 240, 0.96);
+      --primary: #8C4A08;
+      --primary-deep: #5A1118;
+      --gold: #CC840C;
+      --gold-light: #FCE29A;
+      --gold-soft: rgba(204, 132, 12, 0.15);
+      --text: #26160D;
+      --text-muted: #6B5342;
+      --border: rgba(204, 132, 12, 0.34);
+      --shadow: 0 10px 28px rgba(108, 62, 10, 0.08);
+      --shadow-strong: 0 18px 42px rgba(90, 17, 24, 0.16);
+    }
+    [data-theme="night"] {
+      --bg: #140D0B;
+      --bg-elevated: #201511;
+      --bg-soft: #2C1C16;
+      --surface-glass: rgba(24, 15, 12, 0.96);
+      --primary: #F0B43A;
+      --primary-deep: #0C0706;
+      --gold: #E4840C;
+      --gold-light: #FFE6A3;
+      --gold-soft: rgba(228, 132, 12, 0.18);
+      --text: #FBF3E4;
+      --text-muted: #C8B49A;
+      --border: rgba(228, 132, 12, 0.32);
+    }
+    .app-header {
+      background: linear-gradient(135deg, #5C1218 0%, #8E4B0A 52%, #C97E0B 100%) !important;
+      border-bottom: 2px solid #F7DC8B !important;
+      height: 68px !important;
+    }
+    .header-inner {
+      padding: 0 14px !important;
+      gap: 10px !important;
+    }
+    .brand-group {
+      gap: 11px !important;
+      flex: 1;
+      min-width: 0;
+    }
+    .brand-seal {
+      width: 44px !important;
+      height: 44px !important;
+      border: 2px solid #FFE599 !important;
+    }
+    .brand-title {
+      color: #FFF4CC !important;
+      font-size: 20px !important;
+      letter-spacing: 0.3px;
+      white-space: nowrap !important;
+      overflow: visible !important;
+      text-overflow: clip !important;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+    @media (min-width: 480px) { .brand-title { font-size: 23px !important; } }
+    .brand-sub {
+      color: #FCE6A4 !important;
+      font-size: 11.5px !important;
+      margin-top: 2px;
+    }
+    .top-account-strip {
+      margin: 12px auto 4px !important;
+    }
+    .top-account-box {
+      padding: 11px 14px !important;
+      border-radius: 16px !important;
+      border-color: rgba(204, 132, 12, 0.42) !important;
+      background: linear-gradient(135deg, var(--bg-elevated) 0%, #FFF7E4 100%) !important;
+    }
+    [data-theme="night"] .top-account-box {
+      background: linear-gradient(135deg, var(--bg-elevated) 0%, #261813 100%) !important;
+    }
+    .spotlight-card {
+      background:
+        radial-gradient(circle at 82% 18%, rgba(252, 226, 154, 0.28), transparent 50%),
+        radial-gradient(circle at 15% 88%, rgba(228, 132, 12, 0.28), transparent 48%),
+        linear-gradient(150deg, #69121B 0%, #8F4A0B 56%, #4B0D14 100%) !important;
+      border: 2px solid #F3D47E !important;
+      margin-bottom: 18px !important;
+    }
+    .quick-grid {
+      gap: 9px !important;
+      margin-bottom: 18px !important;
+    }
+    .quick-tile {
+      padding: 12px 6px !important;
+      border-radius: 17px !important;
+      border-color: rgba(204, 132, 12, 0.32) !important;
+    }
+    .submit-cta-bar {
+      padding: 15px 16px !important;
+      margin-bottom: 16px !important;
+      border-radius: 18px !important;
+      background: linear-gradient(135deg, rgba(204, 132, 12, 0.16) 0%, rgba(123, 22, 32, 0.08) 100%) !important;
+    }
+    .search-box {
+      margin-bottom: 16px !important;
+    }
+    .section-head {
+      margin: 18px 0 10px !important;
+    }
+    .profile-hero {
+      background:
+        radial-gradient(circle at 85% 18%, rgba(252, 225, 152, 0.26), transparent 50%),
+        linear-gradient(145deg, #69121B 0%, #8F4A0B 58%, #4B0D14 100%) !important;
+      color: #FFF9EC !important;
+      border: 2px solid var(--gold) !important;
+    }
+    .social-hub-hero {
+      background:
+        radial-gradient(circle at 85% 18%, rgba(252, 225, 152, 0.26), transparent 48%),
+        linear-gradient(145deg, #69121B 0%, #8F4A0B 58%, #4B0D14 100%);
+      color: #FFF8EA;
+      border-radius: 22px;
+      padding: 18px 16px;
+      border: 1.5px solid var(--gold);
+      box-shadow: var(--shadow-strong);
+      margin-bottom: 14px;
+    }
+    .social-subnav { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 12px; scrollbar-width: none; }
+    .social-subnav::-webkit-scrollbar { display: none; }
+    .social-subbtn { flex-shrink: 0; padding: 8px 13px; border-radius: 999px; border: 1.5px solid var(--border); background: var(--bg-elevated); color: var(--text); font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
+    .social-subbtn.active { background: linear-gradient(135deg, #7B1620 0%, #9E530B 100%); color: #FFE599; border-color: var(--gold); }
+    .social-thread-box { background: var(--bg); border: 1.5px solid var(--border); border-radius: 15px; padding: 12px; max-height: 290px; overflow-y: auto; margin-bottom: 10px; }
+    .social-msg-bubble { padding: 9px 12px; border-radius: 13px; background: var(--bg-elevated); border: 1px solid var(--border); margin-bottom: 8px; }
+    .social-msg-bubble.mine { background: var(--gold-soft); border-color: var(--gold); }
+    .call-stage-card { background: linear-gradient(155deg, #4B0D14 0%, #24130C 100%); color: #FFF8EA; border: 2px solid var(--gold); border-radius: 20px; padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow-strong); transition: all 0.25s ease; }
+    .call-stage-card.fullscreen-stage {
+      position: fixed;
+      inset: 0;
+      z-index: 9950;
+      margin: 0;
+      border-radius: 0;
+      border: none;
+      overflow-y: auto;
+      padding: 18px 14px 28px;
+      background: radial-gradient(circle at 50% 12%, rgba(247, 220, 139, 0.14), transparent 55%), linear-gradient(160deg, #2D070D 0%, #160B08 100%);
+    }
+    .call-stage-card.fullscreen-stage video {
+      height: 220px !important;
+    }
+    .conf-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 10px 0 12px; }
+    @media (min-width: 600px) { .conf-grid { grid-template-columns: repeat(3, 1fr); } }
+    .conf-tile { background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(252, 225, 152, 0.35); border-radius: 14px; padding: 12px 10px; text-align: center; }
+    .conf-tile.active-speaker { border-color: #FFE599; box-shadow: 0 0 18px rgba(252, 225, 152, 0.28); }
+
+  
+    .chhand-subnav {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    @media (min-width: 560px) { .chhand-subnav { grid-template-columns: repeat(4, 1fr); } }
+    .chhand-subnav-legacy {
+      background: var(--bg-soft);
+      padding: 6px;
+      border-radius: 15px;
+      border: 1.5px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .chhand-subbtn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 9px 8px;
+      border-radius: 11px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      text-align: center;
+      transition: all 0.2s ease;
+    }
+    .chhand-subbtn.active {
+      background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+      color: #F7DC8B;
+      box-shadow: 0 4px 12px rgba(74, 11, 18, 0.22);
+    }
+    [data-theme="night"] .chhand-subbtn.active {
+      background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+      color: #160D06;
+    }
+
+/* ================= CLEAN LOGO-ONLY HEADER & REFINED HOME PAGE POLISH ================= */
+.sr-only-label {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+.app-header .header-inner {
+  padding: 0 12px !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+}
+.app-header .brand-group {
+  flex: 0 0 auto !important;
+  gap: 0 !important;
+  position: relative;
+}
+.app-header .brand-seal {
+  width: 48px !important;
+  height: 48px !important;
+  border: 2.5px solid #FFE599 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), 0 0 12px rgba(255, 229, 153, 0.28) !important;
+}
+.brand-sync-pip {
+  position: absolute;
+  bottom: 0;
+  right: -1px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: #22C55E;
+  border: 2px solid #4A0B12;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.85);
+  transition: background 0.25s ease;
+}
+.brand-sync-pip.offline {
+  background: #FBBF24;
+  box-shadow: 0 0 8px rgba(251, 191, 36, 0.85);
+}
+.app-header .header-actions {
+  gap: 7px !important;
+}
+.app-header .icon-btn {
+  width: 39px;
+  height: 39px;
+  border-radius: 13px;
+  font-size: 17px;
+  background: rgba(255, 249, 232, 0.12);
+  border: 1px solid rgba(255, 229, 153, 0.45);
+}
+.app-header .icon-btn:hover {
+  background: rgba(255, 249, 232, 0.2);
+}
+
+/* Home Page Visual Polish */
+.kc-push-alert-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.14) 0%, rgba(204, 132, 12, 0.16) 100%);
+  border: 1.5px solid var(--gold);
+  box-shadow: var(--shadow);
+}
+.quick-tile {
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, rgba(245, 230, 198, 0.35) 100%) !important;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+[data-theme="night"] .quick-tile {
+  background: linear-gradient(180deg, var(--bg-elevated) 0%, rgba(44, 28, 22, 0.65) 100%) !important;
+}
+.quick-tile:hover {
+  border-color: var(--gold) !important;
+  box-shadow: 0 12px 26px rgba(108, 62, 10, 0.14) !important;
+}
+.quick-tile.featured-tile {
+  border-color: var(--gold) !important;
+  background: linear-gradient(155deg, rgba(204, 132, 12, 0.22) 0%, rgba(123, 22, 32, 0.08) 100%) !important;
+}
+.kc-alert-status-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.kc-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-bottom: 1px dashed var(--border);
+  font-size: 12.5px;
+}
+.kc-status-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+/* ================= v12.36 — BOOK PAGE-FLIP, MASTER CONTROLS & CLEAN HOME ================= */
+.book-stage-wrap {
+  perspective: 1800px;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 10px 6px 18px;
+}
+.book-flip-card {
+  position: relative;
+  width: 100%;
+  max-width: 820px;
+  background: #FFFDF8;
+  border: 2.5px solid var(--gold);
+  border-radius: 8px 20px 20px 8px;
+  padding: 8px;
+  box-shadow:
+    -8px 0 20px rgba(74, 11, 18, 0.22),
+    0 20px 44px rgba(39, 23, 16, 0.28);
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+}
+.book-flip-card canvas {
+  width: 100% !important;
+  height: auto !important;
+  display: block;
+  border-radius: 12px;
+  background: #FFFFFF;
+}
+.kc-master-quick-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.kc-master-chip {
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-master-chip.del {
+  color: #D9264E;
+  border-color: rgba(217, 38, 78, 0.42);
+  background: rgba(217, 38, 78, 0.08);
+}
+
+/* ================= v12.37 — ATTRACTIVE HOME SCREEN & COMPLETE CHHAND/VIDHA ANALYZER ================= */
+.kc-home-welcome-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 15px 17px;
+  margin-bottom: 14px;
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 92% 15%, rgba(252, 226, 154, 0.25), transparent 48%),
+    linear-gradient(135deg, #5B1118 0%, #87460A 62%, #470C13 100%);
+  color: #FFF9EC;
+  border: 2px solid var(--gold);
+  box-shadow: var(--shadow-strong);
+}
+.kc-home-kicker {
+  font-size: 11.5px;
+  letter-spacing: 0.8px;
+  color: #FCE49C;
+  font-weight: 700;
+  margin-bottom: 3px;
+}
+.kc-home-hero-title {
+  margin: 0;
+  font-size: 28px;
+  line-height: 1.15;
+  color: #FFE9A6;
+  text-shadow: 0 2px 10px rgba(0,0,0,0.35);
+}
+.kc-home-hero-sub {
+  font-size: 12.5px;
+  color: rgba(255, 249, 236, 0.9);
+  margin-top: 3px;
+}
+.kc-home-mode-pills {
+  display: inline-flex;
+  gap: 6px;
+  background: rgba(0, 0, 0, 0.26);
+  padding: 5px;
+  border-radius: 999px;
+  border: 1px solid rgba(252, 226, 154, 0.45);
+}
+.kc-mode-pill {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: #FFF5DC;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-mode-pill.active {
+  background: linear-gradient(135deg, #F6DA86 0%, #C6922C 100%);
+  color: #2B080D;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+}
+
+/* Comprehensive Chhand & Vidha Inspector Box */
+.kc-chhand-report-box {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 18px;
+  padding: 15px;
+  margin-top: 12px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.kc-chhand-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+@media (min-width: 560px) {
+  .kc-chhand-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.kc-chhand-stat {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+.kc-chhand-stat-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  margin-bottom: 2px;
+}
+.kc-line-diag-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 10px 12px;
+  margin-bottom: 8px;
+}
+.kc-err-pill {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(217, 38, 78, 0.11);
+  color: #B91C1C;
+  border: 1px solid rgba(217, 38, 78, 0.35);
+}
+[data-theme="night"] .kc-err-pill {
+  color: #FCA5A5;
+}
+.kc-ok-pill {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 600;
+  background: rgba(21, 128, 61, 0.12);
+  color: #15803D;
+  border: 1px solid rgba(21, 128, 61, 0.35);
+}
+[data-theme="night"] .kc-ok-pill {
+  color: #86EFAC;
+}
+
+/* ================= v12.38 — IMPERIAL DARBAR HOME & MAAPNI/CHHAND ENGINE ================= */
+.kc-royal-darbar-hero {
+  position: relative;
+  border-radius: 26px;
+  padding: 18px 18px 16px;
+  margin-bottom: 16px;
+  color: #FFF9EC;
+  background:
+    radial-gradient(circle at 88% 12%, rgba(252, 226, 154, 0.32), transparent 46%),
+    radial-gradient(circle at 12% 90%, rgba(228, 132, 12, 0.28), transparent 48%),
+    linear-gradient(148deg, #68101A 0%, #8E490A 54%, #3B080F 100%);
+  border: 2px solid #F3D47E;
+  box-shadow: 0 20px 46px rgba(58, 7, 14, 0.3), inset 0 0 28px rgba(247, 220, 139, 0.14);
+  overflow: hidden;
+}
+.kc-royal-darbar-hero::before {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  border-radius: 20px;
+  border: 1px solid rgba(247, 220, 139, 0.42);
+  pointer-events: none;
+}
+.kc-darbar-ornament-top {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-size: 11px;
+  letter-spacing: 5px;
+  color: #F7DC8B;
+  opacity: 0.85;
+  margin-bottom: 6px;
+}
+.kc-darbar-head-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.kc-darbar-title {
+  margin: 0;
+  font-size: 31px;
+  line-height: 1.12;
+  background: linear-gradient(180deg, #FFFDF5 0%, #F7DC8B 65%, #D99B26 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 3px 10px rgba(0, 0, 0, 0.4));
+}
+.kc-darbar-sub {
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 13px;
+  color: rgba(255, 249, 236, 0.92);
+  margin-top: 4px;
+}
+.kc-darbar-metrics {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 7px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(247, 220, 139, 0.34);
+}
+.kc-metric-pill {
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(247, 220, 139, 0.35);
+  border-radius: 13px;
+  padding: 7px 4px;
+  text-align: center;
+  cursor: pointer;
+}
+.kc-metric-num {
+  font-family: 'Yatra One', serif;
+  font-size: 18px;
+  color: #FFE69C;
+  line-height: 1.1;
+}
+.kc-metric-lbl {
+  font-size: 10.5px;
+  color: rgba(255, 248, 234, 0.86);
+  margin-top: 2px;
+}
+.kc-gateway-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 22px;
+  padding: 13px 12px 14px;
+  margin-bottom: 16px;
+  box-shadow: var(--shadow);
+}
+.kc-gateway-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px dashed var(--border);
+}
+.kc-maapni-code {
+  display: inline-block;
+  font-family: monospace;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  color: var(--primary);
+  border: 1px solid var(--gold);
+  margin-top: 4px;
+}
+
+/* ================= v12.39 — MAAPNI-YUKT / MUKT & COMPLETE URDU BAHAR ENGINE ================= */
+.kc-bahar-filter-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.kc-filter-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-filter-pill.active {
+  background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+  color: #F7DC8B;
+  border-color: var(--gold);
+}
+[data-theme="night"] .kc-filter-pill.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #160D06;
+}
+.kc-rukn-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0;
+}
+.kc-rukn-chip {
+  padding: 4px 9px;
+  border-radius: 9px;
+  background: var(--bg-soft);
+  border: 1px solid var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ================= v12.40 — MAAPNI-YUKT / MUKT, MATRA-PATAN (~ / ⌄), 32+ BAHARS & VIDHA ENGINE ================= */
+.kc-diag-banner {
+  border-radius: 16px;
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(145deg, var(--bg-elevated) 0%, var(--gold-soft) 100%);
+  box-shadow: var(--shadow);
+}
+.kc-fix-tip-box {
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  border-left: 4px solid #D97706;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.kc-ok-banner {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: rgba(21, 128, 61, 0.12);
+  border: 1px solid rgba(21, 128, 61, 0.4);
+  color: #15803D;
+  font-size: 13px;
+  font-weight: 700;
+}
+[data-theme="night"] .kc-ok-banner { color: #86EFAC; }
+.kc-patan-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ================= v12.41 — 5-TAB CHHAND/URDU-KAVYASHASTRA/VIDHA & KAVYA KOSH ================= */
+.chhand-subnav {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 7px !important;
+  background: var(--bg-soft);
+  padding: 6px;
+  border-radius: 15px;
+  border: 1.5px solid var(--border);
+  margin-bottom: 14px;
+}
+@media (min-width: 620px) {
+  .chhand-subnav {
+    grid-template-columns: repeat(5, 1fr) !important;
+  }
+}
+.kc-diag-banner {
+  border-radius: 16px;
+  padding: 13px 15px;
+  margin-bottom: 12px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(145deg, var(--bg-elevated) 0%, var(--gold-soft) 100%);
+  box-shadow: var(--shadow);
+}
+.kc-fix-tip-box {
+  margin-top: 10px;
+  padding: 11px 13px;
+  border-radius: 13px;
+  background: var(--bg);
+  border-left: 4px solid #D97706;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.kc-ok-banner {
+  margin-top: 10px;
+  padding: 10px 13px;
+  border-radius: 13px;
+  background: rgba(21, 128, 61, 0.12);
+  border: 1px solid rgba(21, 128, 61, 0.4);
+  color: #15803D;
+  font-size: 13px;
+  font-weight: 700;
+}
+[data-theme="night"] .kc-ok-banner { color: #86EFAC; }
+.kc-patan-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+/* ================= v12.43 — PROGRESSIVE DISCLOSURE (संक्षिप्त से विस्तार) & DIAGNOSTIC CARDS ================= */
+.kc-subpills-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.kc-subpill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+.kc-subpill.active {
+  background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+  color: #F7DC8B;
+  border-color: var(--gold);
+}
+[data-theme="night"] .kc-subpill.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #160D06;
+}
+.kc-acc-item {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.kc-acc-item.is-open {
+  border-color: var(--gold);
+}
+.kc-acc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 13px;
+  cursor: pointer;
+  user-select: none;
+}
+.kc-acc-title {
+  font-family: 'Yatra One', serif;
+  font-size: 15.5px;
+  color: var(--primary);
+  line-height: 1.3;
+}
+.kc-acc-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+.kc-acc-body {
+  padding: 11px 13px 13px;
+  border-top: 1px dashed var(--border);
+  background: var(--bg);
+  font-size: 13.5px;
+  line-height: 1.72;
+}
+.kc-diag-section {
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 13px;
+  margin-top: 10px;
+}
+.kc-diag-section.has-err {
+  border-left: 4px solid #D97706;
+}
+.kc-diag-section.all-ok {
+  border-left: 4px solid #16A34A;
+}
+.kc-diag-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kc-issue-list {
+  margin: 7px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.kc-issue-list li {
+  margin-bottom: 5px;
+}
+.kc-tukant-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.kc-details-box {
+  margin-top: 11px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  background: var(--bg);
+  overflow: hidden;
+}
+.kc-details-box summary {
+  padding: 10px 13px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  background: var(--gold-soft);
+  list-style: none;
+}
+.kc-details-box summary::-webkit-details-marker { display: none; }
+.kc-details-inner {
+  padding: 10px 12px;
+}
+
+/* ================= v12.44 — DEEP CRAFT EVALUATION DASHBOARD & PATHSHALA ================= */
+.kc-score-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 15px;
+  margin-bottom: 10px;
+  background: linear-gradient(135deg, #5B1118 0%, #87460A 100%);
+  color: #FFF9EC;
+  border: 1.5px solid var(--gold);
+}
+.kc-score-ring {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: rgba(255, 249, 236, 0.14);
+  border: 2px solid #FFE599;
+  font-family: 'Yatra One', serif;
+  font-size: 19px;
+  color: #FFE599;
+  flex-shrink: 0;
+}
+.kc-strengths-card {
+  background: rgba(21, 128, 61, 0.08);
+  border: 1.5px solid rgba(21, 128, 61, 0.35);
+  border-left: 4px solid #16A34A;
+  border-radius: 14px;
+  padding: 11px 13px;
+  margin-top: 10px;
+}
+.kc-strengths-card ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.65;
+}
+.kc-strengths-card li { margin-bottom: 4px; }
+.kc-craft-box {
+  background: var(--bg-elevated);
+  border: 1px dashed var(--gold);
+  border-radius: 11px;
+  padding: 9px 11px;
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 1.65;
+}
+.kc-extra-ex-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--primary);
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-top: 8px;
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 13.5px;
+  line-height: 1.72;
+  white-space: pre-line;
+}
+.kc-poet-credit {
+  display: block;
+  margin-top: 4px;
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--gold);
+}
+.kc-try-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--primary);
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ================= v14.00 — KAVYA-DRISHTI CINEMATIC COVERS (KAVYA CHAUPAL ROYAL GRADE) & NEURO-AI SUITE ================= */
+.kc-cine-showcase {
+  background: linear-gradient(155deg, var(--bg-elevated) 0%, var(--bg-soft) 100%);
+  border: 1.5px solid var(--gold);
+  border-radius: 22px;
+  padding: 15px 13px 14px;
+  margin-bottom: 18px;
+  box-shadow: var(--shadow-strong);
+  position: relative;
+  overflow: hidden;
+}
+.kc-cine-showcase-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.kc-cine-showcase-title {
+  font-family: 'Yatra One', serif;
+  font-size: 19px;
+  color: var(--primary);
+  margin: 0 0 2px;
+  line-height: 1.2;
+}
+.kc-cine-showcase-sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+.kc-cine-studio-pill {
+  flex-shrink: 0;
+  padding: 7px 13px;
+  border-radius: 13px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(135deg, #FFF7DC 0%, #F3D47E 100%);
+  color: #3A0A10;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(198, 146, 44, 0.25);
+}
+[data-theme="night"] .kc-cine-studio-pill {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #1A0B05;
+}
+.kc-cine-rail {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  scroll-snap-type: none;
+  scrollbar-width: none;
+}
+.kc-cine-rail::-webkit-scrollbar { display: none; }
+.kc-cine-slide {
+  flex: 0 0 148px;
+  /* snap disabled for strict user-controlled scroll */
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+@media (min-width: 560px) {
+  .kc-cine-slide { flex: 0 0 166px; }
+}
+.kc-cine-slide:active { transform: scale(0.96); }
+
+/* Vertical 3:4 Kavya Chaupal Royal Cinematic Poster Box */
+.kc-poster-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid rgba(204, 132, 12, 0.65);
+  background: #1B0910;
+  box-shadow: 0 10px 24px rgba(34, 8, 12, 0.28);
+}
+.kc-poster-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transition: transform 0.35s ease;
+}
+.kc-cine-slide:hover .kc-poster-frame img,
+.kc-cine-card:hover .kc-poster-frame img {
+  transform: scale(1.03);
+}
+.kc-poster-top-row {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  z-index: 2;
+  pointer-events: none;
+}
+.kc-poster-genre-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(24, 10, 14, 0.78);
+  
+  color: #FFE7A3;
+  font-size: 10.5px;
+  font-weight: 700;
+  border: 1px solid rgba(247, 220, 139, 0.55);
+  max-width: 62%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-poster-star-pill {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  
+  color: #FDE047;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid rgba(253, 224, 71, 0.5);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.kc-poster-fav-btn {
+  pointer-events: auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid rgba(247, 220, 139, 0.55);
+  background: rgba(20, 8, 12, 0.72);
+  color: #FFF4DC;
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.kc-poster-fav-btn.liked {
+  color: #FB7185;
+  background: rgba(136, 19, 55, 0.88);
+  border-color: #FDA4AF;
+}
+.kc-poster-bottom-pill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 2;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(12, 6, 10, 0.78);
+  
+  border: 1px solid rgba(247, 220, 139, 0.35);
+  color: #F9EBC8;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-cine-meta-title {
+  font-family: 'Yatra One', serif;
+  font-size: 15px;
+  color: var(--text);
+  margin: 7px 2px 2px;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-cine-meta-poet {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin: 0 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Upgraded 2-Col Cinematic Poem Cards — SCOPED strictly to Poem Grids (NEVER squishes Person/Admin/Video cards!) */
+#poems-grid,
+#kosh-poems-grid,
+#favorites-grid,
+.kc-poems-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr) !important;
+  gap: 11px !important;
+}
+@media (min-width: 720px) {
+  #poems-grid,
+  #kosh-poems-grid,
+  #favorites-grid,
+  .kc-poems-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+}
+/* Ensure .admin-tabs NEVER clips its left side on mobile! */
+.admin-tabs {
+  justify-content: flex-start !important;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 10px !important;
+}
+.admin-tabs::-webkit-scrollbar { display: none; }
+
+/* Spotlight thumb matches 3:4 cinematic cover cleanly */
+.spotlight-bhav-thumb {
+  aspect-ratio: 3 / 4 !important;
+  object-fit: cover !important;
+  max-width: 240px !important;
+}
+@media (min-width: 580px) {
+  .spotlight-bhav-thumb { width: 186px !important; height: 248px !important; }
+}
+
+/* My Corner 4-Tab Clean 2x2 Grid (zero clipping, 100% visible!) */
+.kc-corner-tabs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-bottom: 14px;
+}
+@media (min-width: 560px) {
+  .kc-corner-tabs-grid { grid-template-columns: repeat(4, 1fr); }
+}
+.kc-corner-tab-pill {
+  padding: 9px 8px;
+  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: all 0.18s ease;
+}
+.kc-corner-tab-pill.active {
+  background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+  color: #FCE29A;
+  border-color: var(--gold);
+  box-shadow: 0 4px 12px rgba(90, 17, 24, 0.22);
+}
+[data-theme="night"] .kc-corner-tab-pill.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #1A0B05;
+}
+
+/* Royal Admin Mandal नाम + चित्र पट्टी (Progressive Disclosure Accordion) */
+.kc-admin-strip-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.kc-admin-strip-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.kc-admin-strip-card.is-open {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-strong);
+}
+.kc-admin-strip-head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 12px;
+  cursor: pointer;
+  user-select: none;
+}
+.kc-admin-strip-av {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #7B1620, #C6922C);
+  color: #FFF7E6;
+  display: grid;
+  place-items: center;
+  font-family: 'Yatra One', serif;
+  font-size: 19px;
+  border: 2px solid var(--gold);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.kc-admin-strip-av img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kc-admin-strip-meta {
+  flex: 1;
+  min-width: 0;
+}
+.kc-admin-strip-name {
+  font-family: 'Yatra One', serif;
+  font-size: 16.5px;
+  color: var(--text);
+  line-height: 1.25;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kc-admin-strip-desig {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.kc-admin-strip-city {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-top: 1px;
+}
+.kc-admin-strip-chev {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--gold-soft);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 800;
+  flex-shrink: 0;
+  transition: transform 0.22s ease;
+}
+.kc-admin-strip-card.is-open .kc-admin-strip-chev {
+  transform: rotate(180deg);
+  background: var(--primary);
+  color: #FCE29A;
+}
+.kc-admin-strip-body {
+  padding: 12px 13px 14px;
+  border-top: 1px dashed var(--border);
+  background: var(--bg);
+}
+
+/* Compact Collapsible Filter & Top Account Bar */
+.kc-compact-acc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+.kc-compact-acc-drawer {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.kc-filter-drawer-box {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  margin-bottom: 12px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.kc-filter-drawer-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 13px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--gold-soft) 100%);
+  list-style: none;
+}
+.kc-filter-drawer-sum::-webkit-details-marker { display: none; }
+.kc-filter-drawer-inner {
+  padding: 10px 12px 6px;
+  border-top: 1px dashed var(--border);
+}
+.kc-photo-sync-strip {
+  margin-top: 11px;
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(247, 220, 139, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #FFF8EA;
+}
+.kc-cine-card {
+  position: relative;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 18px;
+  padding: 8px 8px 10px;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+.kc-cine-card:hover {
+  border-color: var(--gold);
+  box-shadow: var(--shadow-strong);
+}
+.kc-cine-card:active { transform: scale(0.98); }
+.kc-cine-card-body {
+  padding: 8px 3px 0;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.kc-cine-card-title {
+  font-family: 'Yatra One', serif;
+  font-size: 16px;
+  color: var(--text);
+  margin: 0 0 3px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kc-cine-card-poet {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-bottom: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-cine-card-stats {
+  margin-top: auto;
+  padding-top: 5px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+/* Neuro-AI v14.0 Modal Polish */
+.kc-ai-hero-strip {
+  padding: 11px 13px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #5B1118 0%, #8A470B 100%);
+  color: #FFF9EC;
+  border: 1.5px solid var(--gold);
+  margin-bottom: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kc-ai-badge-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.22);
+  border: 1px solid #86EFAC;
+  color: #DCFCE7;
+  font-size: 11px;
+  font-weight: 700;
+}
+.kc-rhyme-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--gold);
+  color: var(--text);
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+.kc-rhyme-chip:hover { background: var(--gold-soft); }
+
+/* ================= v14.20 — WORLD-CLASS LITERARY TYPOGRAPHY, READING STUDIO & ADMIN CURATION ================= */
+.font-literary,
+.spotlight-quote,
+.poem-card-excerpt {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
+}
+
+/* Reading Studio Toolbar inside Poem Reader */
+.kc-reader-studio-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.kc-reader-studio-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kc-rs-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.kc-rs-btn {
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.kc-rs-btn.active {
+  background: linear-gradient(135deg, #7B1620 0%, #4E0D14 100%);
+  color: #FCE29A;
+  border-color: var(--gold);
+}
+[data-theme="night"] .kc-rs-btn.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #1A0B05;
+}
+
+/* Admin Quick Curation Bar inside Reader */
+.kc-reader-admin-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(198, 146, 44, 0.16), rgba(123, 22, 32, 0.08));
+  border: 1.5px solid var(--gold);
+}
+
+/* Royal Book-Page Reader Paper (4 Reading Paper Moods) */
+.kc-royal-paper {
+  position: relative;
+  border-radius: 22px;
+  padding: 26px 20px 24px;
+  border: 2px solid var(--gold);
+  box-shadow: 0 16px 38px rgba(58, 12, 16, 0.14), inset 0 0 42px rgba(204, 132, 12, 0.09);
+  overflow: hidden;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+.kc-royal-paper::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border-radius: 15px;
+  border: 1px solid rgba(204, 132, 12, 0.32);
+  pointer-events: none;
+}
+.kc-royal-paper.paper-parchment {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 248, 226, 0.9), transparent 60%),
+    linear-gradient(180deg, #FFFDF6 0%, #FBF2DC 55%, #F7EAD0 100%);
+  color: #24130C;
+}
+.kc-royal-paper.paper-white {
+  background: #FFFFFF;
+  color: #1C1917;
+  border-color: rgba(182, 134, 42, 0.45);
+}
+.kc-royal-paper.paper-sepia {
+  background: linear-gradient(180deg, #F6E9D0 0%, #EEDBB8 100%);
+  color: #2C180E;
+}
+.kc-royal-paper.paper-night {
+  background: radial-gradient(circle at 50% 0%, rgba(232, 192, 104, 0.12), transparent 55%), linear-gradient(180deg, #161B30 0%, #0D1120 100%);
+  color: #F6EFE2;
+  border-color: #E8C068;
+}
+.kc-royal-paper.paper-night .kc-paper-title { color: #FCE29A; }
+.kc-royal-paper.paper-night .kc-stanza-sep { color: #E8C068; }
+.kc-royal-paper.paper-night .kc-sher-block {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(232, 192, 104, 0.28);
+}
+.kc-royal-paper.paper-night .kc-mukhda-block {
+  background: rgba(232, 192, 104, 0.1);
+  border-color: rgba(232, 192, 104, 0.42);
+}
+
+.kc-paper-ornament-top {
+  text-align: center;
+  font-size: 12px;
+  letter-spacing: 6px;
+  color: var(--gold);
+  opacity: 0.85;
+  margin-bottom: 10px;
+}
+.kc-paper-title {
+  font-family: 'Yatra One', 'Rozha One', serif;
+  font-size: clamp(24px, 6vw, 31px);
+  line-height: 1.24;
+  color: #7B1620;
+  margin: 10px 0 8px;
+  text-align: center;
+  letter-spacing: 0.2px;
+}
+.kc-paper-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 12px auto 18px;
+  max-width: 240px;
+  color: var(--gold);
+  font-size: 13px;
+}
+.kc-paper-divider span {
+  height: 1.5px;
+  flex: 1;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+}
+
+/* Compact Collapsible Cover Banner inside Reader */
+.kc-reader-cover-accordion {
+  margin: 0 auto 16px;
+  max-width: 440px;
+  border-radius: 15px;
+  border: 1px solid rgba(204, 132, 12, 0.38);
+  background: rgba(204, 132, 12, 0.08);
+  overflow: hidden;
+  text-align: left;
+}
+.kc-reader-cover-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 11px;
+  cursor: pointer;
+  list-style: none;
+}
+.kc-reader-cover-summary::-webkit-details-marker { display: none; }
+.kc-reader-cover-mini-thumb {
+  width: 38px;
+  height: 50px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1.5px solid var(--gold);
+  flex-shrink: 0;
+}
+.kc-reader-cover-full-wrap {
+  padding: 10px 12px 12px;
+  text-align: center;
+  border-top: 1px dashed rgba(204, 132, 12, 0.35);
+}
+
+/* Exquisite Typeset Poem Body */
+.kc-typeset-body {
+  position: relative;
+  z-index: 1;
+  max-width: 34em;
+  margin: 4px auto 10px;
+  line-height: 2.02;
+  letter-spacing: 0.012em;
+  word-spacing: 0.04em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+.kc-typeset-body.font-tiro { font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif; }
+.kc-typeset-body.font-sahitya { font-family: 'Sahitya', 'Noto Serif Devanagari', serif; }
+.kc-typeset-body.font-modern { font-family: 'Noto Sans Devanagari', sans-serif; line-height: 1.92; }
+
+.kc-typeset-body.align-center { text-align: center; }
+.kc-typeset-body.align-left { text-align: left; }
+.kc-typeset-body.align-justify { text-align: justify; text-justify: inter-word; }
+
+.kc-stanza-block {
+  margin: 0 auto 1.15em;
+  padding: 2px 4px;
+}
+.kc-stanza-block:last-child { margin-bottom: 0; }
+.kc-verse-line {
+  display: block;
+  margin: 0;
+  padding: 1px 0;
+}
+.kc-mukhda-block {
+  padding: 12px 14px;
+  margin: 0 auto 1.25em;
+  border-radius: 14px;
+  background: rgba(204, 132, 12, 0.09);
+  border-top: 1.5px solid rgba(204, 132, 12, 0.42);
+  border-bottom: 1.5px solid rgba(204, 132, 12, 0.42);
+  font-weight: 600;
+}
+.kc-sher-block {
+  padding: 11px 14px;
+  margin: 0 auto 1em;
+  border-radius: 14px;
+  background: rgba(255, 253, 247, 0.55);
+  border: 1px solid rgba(204, 132, 12, 0.26);
+  border-left: 3.5px solid var(--gold);
+}
+.kc-doha-block {
+  padding: 12px 14px;
+  margin: 0 auto 1.05em;
+  border-radius: 14px;
+  background: rgba(204, 132, 12, 0.07);
+  border: 1px dashed rgba(204, 132, 12, 0.42);
+}
+.kc-verse-num {
+  display: inline-block;
+  font-family: 'Yatra One', serif;
+  font-size: 0.72em;
+  color: var(--gold);
+  margin-bottom: 3px;
+  letter-spacing: 1px;
+}
+.kc-stanza-sep {
+  text-align: center;
+  color: var(--gold);
+  font-size: 12px;
+  letter-spacing: 5px;
+  opacity: 0.72;
+  margin: -0.45em 0 0.75em;
+  user-select: none;
+}
+.kc-prose-para {
+  margin: 0 0 1.05em;
+  text-indent: 1.4em;
+  line-height: 1.96;
+}
+.kc-prose-para:first-child { text-indent: 0; }
+.kc-prose-para:first-child::first-letter {
+  font-family: 'Yatra One', serif;
+  font-size: 1.75em;
+  color: #7B1620;
+  font-weight: 700;
+}
+.kc-royal-paper.paper-night .kc-prose-para:first-child::first-letter {
+  color: #FCE29A;
+}
+
+.kc-paper-colophon {
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(204, 132, 12, 0.4);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+/* Improved Master Action Chips on Poem Cards (Clean & Never Missing Chaupal Sahitya Button!) */
+.kc-card-excerpt-teaser {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--text-muted);
+  margin: 0 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.kc-master-quick-bar {
+  display: flex !important;
+  align-items: center;
+  gap: 4px !important;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+.kc-master-chip {
+  padding: 4px 7px !important;
+  border-radius: 8px !important;
+  font-size: 10.5px !important;
+  line-height: 1.25;
+}
+.kc-master-chip.sahitya-add {
+  background: linear-gradient(135deg, rgba(21, 128, 61, 0.14), rgba(204, 132, 12, 0.18));
+  color: #15803D;
+  border: 1px solid #16A34A;
+}
+[data-theme="night"] .kc-master-chip.sahitya-add { color: #86EFAC; }
+.kc-master-chip.sahitya-on {
+  background: linear-gradient(135deg, #7B1620 0%, #8C4A08 100%);
+  color: #FCE29A;
+  border: 1px solid var(--gold);
+}
+
+/* ---------------- SECTION 07: HEADER POLISH ---------------- */
+.header-inner { gap: 6px !important; padding-left: 10px !important; padding-right: 10px !important; }
+  .header-actions { gap: 5px !important; flex-wrap: nowrap !important; }
+  @media (max-width: 440px) {
+    .header-actions { gap: 4px !important; }
+    .header-actions .icon-btn { width: 33px !important; height: 33px !important; font-size: 15px !important; border-radius: 10px !important; }
+  }
+  #kc-video-eng-v1640 { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--border); }
+  .kc-vod-clean-wrap { position: relative; width: 100%; border-radius: 16px; overflow: hidden; background: #120608; border: 1.5px solid var(--gold); margin-bottom: 12px; }
+
+/* ---------------- SECTION 08: ADMIN DESIGNATION BARS ---------------- */
+.kc-desig-groups-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .kc-desig-bar-box {
+    background: var(--bg-elevated);
+    border: 1.5px solid var(--border);
+    border-radius: 17px;
+    overflow: hidden;
+    box-shadow: var(--shadow);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kc-desig-bar-box.is-founder {
+    border-color: var(--gold);
+    background: linear-gradient(160deg, var(--bg-elevated) 0%, rgba(204, 132, 12, 0.08) 100%);
+  }
+  .kc-desig-bar-box.is-open {
+    border-color: var(--gold);
+    box-shadow: var(--shadow-strong);
+  }
+  .kc-desig-bar-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 11px 13px;
+    cursor: pointer;
+    user-select: none;
+    background: linear-gradient(90deg, rgba(123, 22, 32, 0.07), rgba(198, 146, 44, 0.1));
+  }
+  .kc-desig-bar-box.is-founder .kc-desig-bar-head {
+    background: linear-gradient(90deg, rgba(123, 22, 32, 0.14), rgba(198, 146, 44, 0.2));
+  }
+  .kc-desig-bar-left {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    flex: 1;
+  }
+  .kc-desig-bar-ico {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    background: linear-gradient(135deg, #7B1620, #C6922C);
+    color: #FFF7E6;
+    display: grid;
+    place-items: center;
+    font-size: 16px;
+    flex-shrink: 0;
+    border: 1px solid rgba(247, 220, 139, 0.6);
+  }
+  .kc-desig-bar-title {
+    font-family: 'Yatra One', serif;
+    font-size: 15.5px;
+    color: var(--primary);
+    line-height: 1.25;
+  }
+  .kc-desig-bar-sub {
+    font-size: 11.5px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+  .kc-desig-bar-right {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-shrink: 0;
+  }
+  .kc-desig-mini-avs {
+    display: flex;
+    align-items: center;
+  }
+  .kc-desig-mini-av {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1.5px solid var(--gold);
+    background: linear-gradient(135deg, #7B1620, #C6922C);
+    color: #FFF8EB;
+    font-size: 10px;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    margin-left: -7px;
+  }
+  .kc-desig-mini-av:first-child { margin-left: 0; }
+  .kc-desig-mini-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .kc-desig-count-pill {
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: var(--gold-soft);
+    border: 1px solid rgba(198, 146, 44, 0.5);
+    color: var(--primary);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .kc-desig-chev {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    color: var(--primary);
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 900;
+    transition: transform 0.2s ease;
+  }
+  .kc-desig-bar-box.is-open .kc-desig-chev {
+    transform: rotate(180deg);
+  }
+  .kc-desig-bar-body {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-top: 1px dashed var(--border);
+  }
+  .kc-admin-extra-box {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(123, 22, 32, 0.07), rgba(198, 146, 44, 0.12));
+    border: 1px solid rgba(198, 146, 44, 0.45);
+    margin-bottom: 9px;
+  }
+  .kc-admin-extra-hdr {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--primary);
+    letter-spacing: 0.3px;
+    margin-bottom: 5px;
+  }
+  .kc-poet-link-box {
+    padding: 9px 11px;
+    border-radius: 12px;
+    background: var(--bg);
+    border: 1px dashed var(--border);
+    margin-bottom: 8px;
+  }
+
+/* ---------------- SECTION 11: READER PHOTOREALISTIC COVER PARITY & 60FPS POLISH ---------------- */
+.kc-reader-real-cover-box {
+  position: relative;
+  width: 100%;
+  max-width: 270px;
+  aspect-ratio: 3 / 4;
+  margin: 0 auto 10px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #140508;
+  border: 2px solid rgba(247, 220, 139, 0.72);
+  box-shadow: 0 12px 28px rgba(20, 5, 8, 0.35);
+}
+.kc-reader-real-cover-box img.reader-bhav-img {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  margin: 0 !important;
+  object-fit: cover !important;
+  border-radius: 0 !important;
+  display: block !important;
+}
+.kc-reader-real-cover-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(12, 4, 8, 0.14) 0%, rgba(12, 4, 8, 0.08) 48%, rgba(12, 4, 8, 0.84) 100%);
+  pointer-events: none;
+}
+.kc-reader-real-cover-caption {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  text-align: center;
+  pointer-events: none;
+}
+.kc-reader-real-cover-title {
+  color: #FFFDF7;
+  font-family: 'Yatra One', 'Noto Serif Devanagari', serif;
+  font-size: 17px;
+  line-height: 1.25;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+  margin-bottom: 5px;
+}
+.kc-reader-real-cover-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(20, 6, 10, 0.84);
+  border: 1px solid rgba(247, 220, 139, 0.72);
+  color: #FEF08A;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.modal-sheet, #kc-cine-carousel-wrap, .kc-cine-rail {
+  transform: translateZ(0);
+}
+.kc-cine-rail, .cards-grid, .modal-body, .app-main {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
+.kc-cine-card, .kcs18-chip, .kcs18-rail-btn, .kcs18-shutter-btn, .sm-btn, .action-btn {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+/* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
+
+/* [v25.85] Royal Folder-inside-Folder, Compact Dropdown Hubs & First-Launch Wizard (Zero-Blur 60fps) */
+.kc-folder-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 17px;
+  margin-bottom: 11px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+}
+.kc-folder-card[open] { border-color: var(--gold); }
+.kc-folder-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 11px 13px;
+  cursor: pointer;
+  list-style: none;
+  background: linear-gradient(135deg, var(--bg-elevated) 0%, var(--gold-soft) 100%);
+  user-select: none;
+}
+.kc-folder-sum::-webkit-details-marker { display: none; }
+.kc-folder-sum-title {
+  font-family: 'Yatra One', serif;
+  font-size: 15.5px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.kc-folder-sum-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.kc-folder-chev {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 900;
+  transition: transform 0.2s ease;
+}
+.kc-folder-card[open] > .kc-folder-sum .kc-folder-chev {
+  transform: rotate(180deg);
+  background: var(--primary);
+  color: #FCE29A;
+}
+.kc-folder-body {
+  padding: 10px 11px 12px;
+  border-top: 1px dashed var(--border);
+  background: var(--bg);
+}
+.kc-subfolder-card {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.kc-subfolder-card:last-child { margin-bottom: 0; }
+.kc-subfolder-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 11px;
+  cursor: pointer;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--primary);
+  background: rgba(204, 132, 12, 0.06);
+  user-select: none;
+}
+.kc-subfolder-sum::-webkit-details-marker { display: none; }
+.kc-subfolder-body {
+  padding: 9px 10px 10px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kc-folder-action-btn {
+  flex: 1 1 130px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.kc-folder-action-btn:active { transform: scale(0.97); }
+.kc-folder-action-btn:hover { border-color: var(--gold); background: var(--gold-soft); }
+.kc-dropdown-hub-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 17px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow);
+}
+.kc-dropdown-hub-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.kc-dropdown-hub-select {
+  flex: 1;
+  min-width: 190px;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--gold);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+.kc-quick-hub-pill {
+  padding: 7px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-quick-hub-pill.active {
+  background: linear-gradient(135deg, #7B1620 0%, #9E530B 100%);
+  color: #FFE7A3;
+  border-color: var(--gold);
+}
+[data-theme="night"] .kc-quick-hub-pill.active {
+  background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
+  color: #1A0B05;
+}
+.kc-wiz-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  margin-bottom: 7px;
+  font-size: 12.5px;
+}
+
+/* [v25.85] Instant Tap-Any-Word Meaning Popover & Collapsed Reader Glossary */
+.kc-tap-w {
+  cursor: pointer;
+  border-radius: 5px;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.kc-tap-w:active,
+.kc-tap-w.kc-tap-active {
+  background: rgba(204, 132, 12, 0.28);
+  color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(204, 132, 12, 0.25);
+}
+#kc-word-meaning-popover {
+  position: fixed;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  max-width: 540px;
+  margin: 0 auto;
+  z-index: 999992;
+  background: var(--bg-elevated);
+  color: var(--text);
+  border: 2px solid var(--gold);
+  border-radius: 18px;
+  padding: 12px 14px;
+  box-shadow: 0 18px 46px rgba(15, 5, 8, 0.55);
+  animation: slideUp 0.18s ease;
+}
+.kc-wmp-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.kc-wmp-word {
+  font-family: 'Yatra One', 'Rozha One', serif;
+  font-size: 20px;
+  color: var(--primary);
+  line-height: 1.2;
+}
+.kc-wmp-meaning {
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--bg);
+  border-left: 3px solid var(--gold);
+  margin-bottom: 7px;
+}
+.kc-reader-tap-tip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin: 2px 0 10px;
+}
+
+.kc-wiz-row.ok {
+  border-color: rgba(22, 163, 74, 0.55);
+  background: rgba(22, 163, 74, 0.08);
+}
+
+/* ---------------- SECTION 12: GRAND BIRTHDAY CELEBRATION & LITERARY JAYANTI CORNER ---------------- */
+.jayanti-card.is-today-bday {
+  background: radial-gradient(circle at 86% 14%, rgba(254, 240, 138, 0.28), transparent 48%),
+              linear-gradient(145deg, #6E0F1A 0%, #8C2F0D 54%, #36070F 100%) !important;
+  border: 2px solid #FDE047 !important;
+  box-shadow: 0 14px 34px rgba(110, 15, 26, 0.36) !important;
+  position: relative;
+  overflow: hidden;
+}
+.jayanti-bday-hero-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 10px;
+}
+.jayanti-bday-avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2.5px solid #FDE047;
+  background: linear-gradient(135deg, #7B1620, #C6922C);
+  color: #FFFDF7;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 900;
+  flex-shrink: 0;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+}
+.jayanti-bday-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.jayanti-pill.today-glow {
+  background: linear-gradient(135deg, #FEF08A, #F59E0B) !important;
+  color: #2B070C !important;
+  font-weight: 900 !important;
+  border: 1px solid #FFFBEB !important;
+}
+.jayanti-card .jayanti-quote {
+  white-space: pre-line;
+  line-height: 1.72;
+}

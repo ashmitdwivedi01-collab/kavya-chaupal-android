@@ -1,0 +1,534 @@
+/* KAVYA CHAUPAL v25.85 — MODULE CSS 04: AROOZ 185 BAHAR, KAVYA-GURU, MAHA-SHABDAKOSH & 12 SOURCES */
+/* [v25.85] Kavya Chaupal Arooz Taqti Pro, 182 Bahar Kosh & Ironclad Tukant CSS (Zero-Blur 60fps) */
+.kc-arooz-taqti-box {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  padding: 12px 13px;
+  margin-top: 11px;
+  box-shadow: var(--shadow);
+}
+.kc-arooz-hdr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.kc-arooz-line-card {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 4px solid #16A34A;
+  border-radius: 13px;
+  padding: 10px 11px;
+  margin-bottom: 9px;
+}
+.kc-arooz-line-card.is-broken {
+  border-left-color: #DC2626;
+  background: rgba(220, 38, 38, 0.04);
+}
+.kc-arooz-line-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+.kc-arooz-line-txt {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.55;
+}
+.kc-rukn-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 7px;
+}
+.kc-rukn-cell {
+  flex: 1 1 82px;
+  min-width: 78px;
+  background: var(--bg-elevated);
+  border: 1px solid rgba(204, 132, 12, 0.42);
+  border-radius: 10px;
+  padding: 6px 7px;
+  text-align: center;
+}
+.kc-rukn-cell.has-drop {
+  border-color: #D97706;
+  background: rgba(217, 119, 6, 0.07);
+}
+.kc-rukn-cell.is-err {
+  border-color: #DC2626;
+  background: rgba(220, 38, 38, 0.09);
+}
+.kc-rukn-name {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--primary);
+  margin-bottom: 2px;
+}
+.kc-rukn-w {
+  font-family: monospace;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--gold);
+  margin-bottom: 4px;
+}
+.kc-rukn-words {
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 12.5px;
+  color: var(--text);
+  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+}
+.kc-word-tap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1.5px 5px;
+  border-radius: 6px;
+  background: var(--bg-soft);
+  border: 1px dashed rgba(204, 132, 12, 0.45);
+  color: var(--text);
+  font-size: 12px;
+  cursor: pointer;
+}
+.kc-word-tap.is-drop {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: #D97706;
+}
+.kc-word-tap.is-ovr {
+  background: rgba(22, 163, 74, 0.16);
+  border-color: #16A34A;
+}
+.kc-word-wtag {
+  font-family: monospace;
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--primary);
+}
+.kc-patan-mark {
+  color: #D97706;
+  font-weight: 900;
+  font-size: 11px;
+}
+.kc-arooz-sample-bar {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.kc-arooz-sample-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-bahar-fam-bar {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  scrollbar-width: none;
+}
+.kc-bahar-fam-bar::-webkit-scrollbar { display: none; }
+.kc-bahar-fam-chip {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-bahar-fam-chip.active {
+  background: linear-gradient(135deg, #7B1620, #9E530B);
+  color: #FFE7A3;
+  border-color: var(--gold);
+}
+[data-theme="night"] .kc-bahar-fam-chip.active {
+  background: linear-gradient(135deg, #E8C068, #B88424);
+  color: #1A0B05;
+}
+.kc-bahar-card-2541 {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 11px 12px;
+  margin-bottom: 9px;
+  box-shadow: var(--shadow);
+}
+.kc-tukant-dosh-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  margin: 2px 3px 2px 0;
+  background: rgba(217, 38, 78, 0.12);
+  color: #B91C1C;
+  border: 1px solid rgba(217, 38, 78, 0.35);
+}
+[data-theme="night"] .kc-tukant-dosh-pill { color: #FCA5A5; }
+
+/* [v25.85] Kavya-Guru Arooz Suite — Live Typing Rukn-Bar, Auto-Fixer, Qafiya Factory, Audio Beat & Cloud Lexicon */
+.kc-live-rukn-strip {
+  background: linear-gradient(135deg, var(--bg) 0%, var(--gold-soft) 100%);
+  border: 1.5px solid var(--gold);
+  border-radius: 13px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.kc-live-rukn-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  margin-bottom: 6px;
+}
+.kc-live-rukn-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kc-lrb-pill {
+  padding: 4px 8px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.kc-lrb-pill.done {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: #16A34A;
+  color: #15803D;
+}
+[data-theme="night"] .kc-lrb-pill.done { color: #86EFAC; }
+.kc-lrb-pill.active {
+  background: rgba(217, 119, 6, 0.16);
+  border-color: #D97706;
+  color: var(--primary);
+}
+.kc-lrb-pill.over {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: #DC2626;
+  color: #DC2626;
+}
+.kc-lrb-pill.beat-lit {
+  background: linear-gradient(135deg, #F6DA86, #C6922C) !important;
+  color: #26070B !important;
+  border-color: #FFFBEB !important;
+  transform: scale(1.06);
+}
+.kc-beat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px dashed var(--gold);
+  font-size: 12px;
+}
+.kc-autofix-row {
+  margin-top: 7px;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: rgba(22, 163, 74, 0.08);
+  border: 1px solid rgba(22, 163, 74, 0.38);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+}
+.kc-autofix-btn {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid #16A34A;
+  background: linear-gradient(135deg, #15803D, #166534);
+  color: #FFFDF7;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-qfactory-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: var(--bg);
+  border: 1.5px solid var(--gold);
+}
+.kc-qfactory-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 7px;
+}
+.kc-qf-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--gold);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kc-qf-chip:hover { background: var(--gold-soft); }
+.kc-qf-chip.exact-w {
+  border-color: #16A34A;
+  background: rgba(22, 163, 74, 0.09);
+  font-weight: 700;
+}
+.kc-nuqta-fix-bar {
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+.kc-hindi-bridge-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(123, 22, 32, 0.1), rgba(204, 132, 12, 0.18));
+  border: 1px solid var(--gold);
+  color: var(--primary);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+/* [v25.85] Maha-Shabdakosh Pro & Reader Auto-Glossary CSS (Zero-Blur 60fps) */
+.kc-dict-hero {
+  background: linear-gradient(140deg, #5B1118 0%, #8A470B 60%, #380910 100%);
+  color: #FFF9EC;
+  border: 1.5px solid var(--gold);
+  border-radius: 17px;
+  padding: 13px 14px;
+  margin-bottom: 11px;
+}
+.kc-dict-search-row {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 9px;
+}
+.kc-dict-search-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 13px;
+  border-radius: 13px;
+  border: 1.5px solid var(--gold);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 15px;
+  outline: none;
+}
+.kc-dict-card {
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  padding: 13px 14px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow);
+  text-align: left;
+}
+.kc-dict-word-hdr {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 7px;
+}
+.kc-dict-word-title {
+  font-family: 'Yatra One', 'Rozha One', serif;
+  font-size: 24px;
+  color: var(--primary);
+  line-height: 1.2;
+}
+.kc-dict-origin-pill {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  background: var(--gold-soft);
+  color: var(--primary);
+  border: 1px solid var(--gold);
+}
+.kc-dict-meaning {
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--text);
+  padding: 9px 11px;
+  border-radius: 11px;
+  background: var(--bg);
+  border-left: 3.5px solid var(--gold);
+  margin-bottom: 9px;
+}
+.kc-dict-syn-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--primary);
+  margin: 7px 0 4px;
+}
+.kc-dict-syn-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kc-dict-syn-chip {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 13px;
+  cursor: pointer;
+}
+.kc-dict-syn-chip.urdu {
+  border-color: rgba(204, 132, 12, 0.55);
+  background: var(--gold-soft);
+}
+.kc-dict-syn-chip:hover { border-color: var(--gold); }
+.kc-dict-suggest-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 10px;
+}
+#kc-reader-glossary-panel {
+  margin-top: 13px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--gold);
+  border-radius: 16px;
+  padding: 12px 13px;
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+.kc-gloss-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 7px;
+  margin-top: 8px;
+}
+@media (min-width: 560px) {
+  .kc-gloss-grid { grid-template-columns: repeat(2, 1fr); }
+}
+.kc-gloss-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--gold);
+  border-radius: 11px;
+  padding: 8px 10px;
+  cursor: pointer;
+}
+.kc-gloss-item:hover { border-color: var(--gold); }
+.kc-gloss-w {
+  font-weight: 800;
+  font-size: 14px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.kc-gloss-m {
+  font-family: 'Noto Serif Devanagari', serif;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* [v25.85] Separated Hindi vs Urdu Prosody Pillar Switch & 12-Source Scholarly Compendium */
+.kc-pillar-bar-2554 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  padding: 5px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  background: var(--bg);
+  border: 1.5px solid var(--gold);
+}
+.kc-pillar-btn-2554 {
+  padding: 8px 6px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  text-align: center;
+  line-height: 1.25;
+}
+.kc-pillar-btn-2554.active.is-hindi {
+  background: linear-gradient(135deg, #15803D, #166534);
+  color: #FFFDF7;
+  border-color: #86EFAC;
+}
+.kc-pillar-btn-2554.active.is-urdu {
+  background: linear-gradient(135deg, #7B1620, #9E530B);
+  color: #FFE7A3;
+  border-color: var(--gold);
+}
+.kc-pillar-btn-2554.active.is-auto {
+  background: linear-gradient(135deg, #B45309, #78350F);
+  color: #FEF9C3;
+  border-color: #FDE047;
+}
+.kc-src-card-2554 {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-left: 3.5px solid var(--gold);
+  border-radius: 11px;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  line-height: 1.62;
+}

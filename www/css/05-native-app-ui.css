@@ -1,0 +1,556 @@
+/* KAVYA CHAUPAL v25.85 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
+
+/* ==========================================================================
+   KAVYA CHAUPAL v25.85 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
+   Uses 100% Real Theme Tokens (--bg, --bg-elevated, --gold, --primary, --text)
+   ========================================================================== */
+
+/* 1. Sleek Native App Bar */
+header.app-header.kc-native-appbar {
+  height: 58px !important;
+  box-shadow: 0 3px 16px rgba(45, 10, 14, 0.22) !important;
+  border-bottom: 1.5px solid rgba(247, 220, 139, 0.55) !important;
+}
+header.kc-native-appbar .header-inner {
+  padding: 0 10px !important;
+  height: 100% !important;
+  gap: 6px !important;
+}
+header.kc-native-appbar .brand-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  position: relative;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+header.kc-native-appbar .brand-seal {
+  width: 39px !important;
+  height: 39px !important;
+  border-width: 2px !important;
+  flex-shrink: 0;
+}
+header.kc-native-appbar .brand-sync-pip {
+  left: 29px;
+  right: auto;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+}
+.kc-appbar-brand-txt {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.08;
+  min-width: 0;
+  overflow: hidden;
+}
+.kc-appbar-title {
+  font-size: 17.5px;
+  font-weight: 700;
+  color: #FFF4CC;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.32);
+}
+.kc-appbar-sub {
+  font-size: 10px;
+  font-weight: 700;
+  color: #FCE6A4;
+  letter-spacing: 0.3px;
+  opacity: 0.92;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-native-hdr-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  flex-shrink: 0 !important;
+}
+.kc-hdr-pill-btn {
+  width: 35px !important;
+  height: 35px !important;
+  border-radius: 11px !important;
+  font-size: 15px !important;
+}
+.kc-hdr-avatar-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid #FFE599;
+  background: linear-gradient(135deg, #5B1118, #C6922C);
+  color: #FFF7E0;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.16s ease;
+  flex-shrink: 0;
+}
+.kc-hdr-avatar-btn:active { transform: scale(0.92); }
+.kc-hdr-av-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  font-weight: 800;
+}
+.kc-hdr-av-inner img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.kc-hdr-online-dot {
+  display: none;
+  position: absolute;
+  bottom: -1px;
+  right: -1px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #22C55E;
+  border: 2px solid #4A0B12;
+}
+body.kc-user-logged-in .kc-hdr-online-dot { display: block; }
+
+@media (max-width: 400px) {
+  header.kc-native-appbar .header-inner { padding: 0 8px !important; gap: 4px !important; }
+  header.kc-native-appbar .brand-seal { width: 35px !important; height: 35px !important; }
+  header.kc-native-appbar .brand-sync-pip { left: 26px; width: 9px; height: 9px; }
+  .kc-appbar-title { font-size: 15.5px; }
+  .kc-appbar-sub { font-size: 9.5px; }
+  .kc-native-hdr-actions { gap: 4px !important; }
+  .kc-hdr-pill-btn { width: 31px !important; height: 31px !important; font-size: 14px !important; border-radius: 9px !important; }
+  .kc-hdr-avatar-btn { width: 32px; height: 32px; }
+}
+
+/* 2. Razor-Thin Live Telemetry Ribbon + Smart Top Account Strip */
+.top-account-strip {
+  margin: 7px auto 2px !important;
+  padding: 0 12px !important;
+}
+#kc-live-visitor-ticker {
+  padding: 5px 10px !important;
+  margin-bottom: 6px !important;
+  border-radius: 999px !important;
+  border-width: 1px !important;
+  font-size: 11px !important;
+}
+body:not([data-active-tab="poems"]) #kc-live-visitor-ticker {
+  display: none !important;
+}
+body.kc-user-logged-in #top-account-bar:not(.kc-force-show) {
+  display: none !important;
+}
+body:not(.kc-user-logged-in) #top-account-bar {
+  padding: 8px 11px !important;
+  border-radius: 14px !important;
+  border: 1px solid var(--border) !important;
+  margin-bottom: 4px !important;
+}
+body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
+  display: none !important;
+}
+
+/* 3. Instagram/YouTube-Style Circular Story Rings Bar */
+.kc-native-story-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 10px;
+  margin: 0 0 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kc-native-story-bar::-webkit-scrollbar { display: none; }
+.kc-story-item {
+  flex: 0 0 auto;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+  transition: transform 0.15s ease;
+}
+.kc-story-item:active { transform: scale(0.92); }
+.kc-story-ring {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  padding: 2.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #CC840C, #7B1620);
+  box-shadow: 0 3px 10px rgba(90, 17, 24, 0.16);
+}
+.kc-story-item.is-live .kc-story-ring { background: linear-gradient(135deg, #EF4444, #D97706, #991B1B); }
+.kc-story-item.is-rose .kc-story-ring { background: linear-gradient(135deg, #E11D48, #F59E0B); }
+.kc-story-item.is-amber .kc-story-ring { background: linear-gradient(135deg, #D97706, #FBBF24); }
+.kc-story-item.is-emerald .kc-story-ring { background: linear-gradient(135deg, #059669, #34D399); }
+.kc-story-item.is-indigo .kc-story-ring { background: linear-gradient(135deg, #2563EB, #60A5FA); }
+.kc-story-item.is-crimson .kc-story-ring { background: linear-gradient(135deg, #991B1B, #F97316); }
+.kc-story-item.is-violet .kc-story-ring { background: linear-gradient(135deg, #7C3AED, #EC4899); }
+.kc-story-core {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--bg-elevated);
+  border: 2px solid var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+}
+.kc-story-live-dot {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #DC2626;
+  color: #FFFFFF;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.4px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bg);
+}
+.kc-story-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  max-width: 66px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 4. Streamlined Compact Royal Darbar Hero */
+#tab-poems .kc-royal-darbar-hero {
+  padding: 12px 14px !important;
+  border-radius: 18px !important;
+  margin-bottom: 11px !important;
+  border: 1.5px solid var(--gold) !important;
+}
+#tab-poems .kc-darbar-ornament-top { display: none !important; }
+#tab-poems .kc-darbar-head-row { gap: 8px !important; align-items: center !important; }
+#tab-poems .kc-home-kicker { font-size: 10.5px !important; margin-bottom: 2px !important; }
+#tab-poems .kc-darbar-title { font-size: 22px !important; line-height: 1.15 !important; margin: 0 !important; }
+#tab-poems .kc-darbar-sub { font-size: 11.8px !important; margin-top: 2px !important; opacity: 0.9; }
+#tab-poems .kc-home-mode-pills { gap: 5px !important; margin-top: 4px !important; }
+#tab-poems .kc-mode-pill { padding: 5px 10px !important; font-size: 11.5px !important; border-radius: 999px !important; }
+#tab-poems #kc-darbar-metrics-strip { margin-top: 9px !important; padding-top: 9px !important; gap: 6px !important; }
+
+/* 5. Clean Compact Gateway & Decluttered Home */
+#tab-poems .kc-gateway-card {
+  padding: 10px 11px !important;
+  border-radius: 17px !important;
+  border: 1.5px solid var(--border) !important;
+  margin-bottom: 11px !important;
+}
+#tab-poems .kc-gateway-hdr { margin-bottom: 8px !important; padding-bottom: 7px !important; }
+#tab-poems .kc-gateway-card .quick-grid { gap: 7px !important; margin-bottom: 8px !important; }
+#tab-poems .kc-gateway-card .quick-tile { padding: 8px 5px !important; border-radius: 14px !important; border-width: 1px !important; }
+#tab-poems .kc-gateway-card .quick-ic { width: 34px !important; height: 34px !important; font-size: 16px !important; margin-bottom: 4px !important; }
+#tab-poems .kc-gateway-card .quick-lbl { font-size: 10.8px !important; line-height: 1.2 !important; }
+#tab-poems #kc-home-daily-folder { display: none !important; }
+#tab-poems .submit-cta-bar { display: none !important; }
+
+/* 6. Unified Native Pill Search Bar + Inline Filter Button */
+.search-box.kc-native-search-bar {
+  border-radius: 999px !important;
+  padding: 4px 6px 4px 12px !important;
+  border: 1.5px solid var(--border) !important;
+  background: var(--bg-elevated) !important;
+  box-shadow: var(--shadow) !important;
+  margin-bottom: 10px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+}
+.search-box.kc-native-search-bar .search-icon {
+  position: static !important;
+  transform: none !important;
+  flex-shrink: 0;
+  font-size: 16px !important;
+}
+.search-box.kc-native-search-bar input {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: auto !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  font-size: 13.5px !important;
+  padding: 7px 4px !important;
+}
+.search-box.kc-native-search-bar .search-clear {
+  position: static !important;
+  transform: none !important;
+  flex-shrink: 0;
+}
+.kc-inline-filter-chip {
+  flex-shrink: 0;
+  border: 1px solid var(--gold);
+  background: var(--gold-soft);
+  color: var(--primary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  padding: 6px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kc-inline-filter-chip.is-open {
+  background: linear-gradient(135deg, #7B1620, #9E530B);
+  color: #FFF4D4;
+  border-color: var(--gold);
+}
+#home-filter-drawer {
+  border-radius: 16px !important;
+  margin-bottom: 10px !important;
+  border: 1.5px solid var(--border) !important;
+}
+#home-filter-drawer:not([open]) { display: none !important; }
+#home-filter-drawer > summary.kc-filter-drawer-sum { display: none !important; }
+#home-filter-drawer .kc-filter-drawer-inner { padding: 10px 12px !important; }
+
+/* 7. Native Visual App-Icon Grid inside Manch Tab */
+.kc-manch-app-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 6px;
+}
+.kc-manch-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 4px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.kc-manch-tile:active { transform: scale(0.94); }
+.kc-manch-tile.active {
+  border-color: var(--gold);
+  background: var(--gold-soft);
+  box-shadow: 0 3px 10px rgba(204, 132, 12, 0.22);
+}
+.kc-mt-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  color: #FFFDF8;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.16);
+}
+.kc-mt-lb {
+  font-size: 10.5px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* 8. Floating Compose Action Button (Native FAB) */
+.kc-native-fab {
+  position: fixed;
+  right: 14px;
+  bottom: calc(var(--nav-height, 70px) + 12px + env(safe-area-inset-bottom, 0px));
+  z-index: 90;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 11px 16px;
+  border-radius: 999px;
+  border: 1.5px solid #F7DC8B;
+  background: linear-gradient(135deg, #7B1620 0%, #A84A12 100%);
+  color: #FFF7DF;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(74, 11, 18, 0.36);
+  transition: transform 0.16s ease, opacity 0.18s ease;
+}
+.kc-native-fab:active { transform: scale(0.93); }
+.kc-fab-ic { font-size: 15px; line-height: 1; }
+body:not([data-active-tab="poems"]):not([data-active-tab="kosh"]) #kc-native-fab,
+body.kc-modal-open #kc-native-fab,
+body.kc-studio-fs-active #kc-native-fab {
+  opacity: 0 !important;
+  pointer-events: none !important;
+  transform: scale(0.82);
+}
+
+/* 9. Refined Bottom Navigation */
+nav.bottom-nav .nav-btn {
+  position: relative;
+  transition: transform 0.14s ease, color 0.16s ease;
+}
+nav.bottom-nav .nav-btn.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 28px;
+  height: 3px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(90deg, #7B1620, #CC840C);
+}
+[data-theme="night"] nav.bottom-nav .nav-btn.active::before {
+  background: linear-gradient(90deg, #F0B43A, #FFE6A3);
+}
+nav.bottom-nav .nav-btn.active .nav-ic {
+  transform: translateY(-1px) scale(1.08);
+}
+
+/* 10. Native Bottom Sheet Grabber & Profile Menu Grid */
+.kc-sheet-grabber {
+  width: 42px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(247, 220, 139, 0.55);
+  margin: 7px auto 0;
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+}
+.kc-native-sheet-card {
+  position: relative;
+}
+.kc-menu-profile-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--gold);
+  background: var(--gold-soft);
+  margin-bottom: 11px;
+}
+.kc-menu-av {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--gold);
+  background: linear-gradient(135deg, #7B1620, #C6922C);
+  color: #FFF7DF;
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.kc-menu-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.kc-menu-online-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 11px;
+  border-radius: 13px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text);
+}
+.kc-menu-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.kc-menu-tile {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 11px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.16s ease;
+}
+.kc-menu-tile:hover { border-color: var(--gold); }
+.kc-menu-tile:active { transform: scale(0.96); }
+.kc-menu-tile-ic { font-size: 18px; flex-shrink: 0; }
+
+/* === v25.85 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
+.kc-story-bday-dot {
+  position: absolute;
+  bottom: -3px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #E11D48, #F59E0B);
+  color: #FFFBEB;
+  font-size: 8px;
+  font-weight: 900;
+  padding: 1px 5px;
+  border-radius: 999px;
+  border: 1.5px solid var(--bg);
+  white-space: nowrap;
+  display: none;
+}
+.kc-story-item.has-today-bday .kc-story-bday-dot { display: inline-block; }
+.kc-story-item.has-today-bday .kc-story-ring {
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.42), 0 4px 14px rgba(225, 29, 72, 0.34);
+}
+#tab-poems .kc-royal-darbar-hero .kc-darbar-title {
+  display: none !important;
+}
+#tab-poems .kc-royal-darbar-hero .kc-home-kicker {
+  font-size: 13px !important;
+  font-family: 'Yatra One', serif;
+  letter-spacing: 0.3px;
+  color: #FFE7A3 !important;
+  margin-bottom: 2px !important;
+}
+.kc-cine-card, .poem-card, .person-card, .kcs16-vid-card, .ebook-card {
+  contain: layout style;
+}
