@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.88 — MODULE JS 09: SWAR-SABHA PRO AUDIO MANDAP, DIARY, VOICE RECITATION & THREADED COMMENTS */
+/* KAVYA CHAUPAL v25.90 — MODULE JS 09: SWAR-SABHA PRO AUDIO MANDAP, DIARY, VOICE RECITATION & THREADED COMMENTS */
 (function() {
   "use strict";
 
@@ -882,7 +882,7 @@
       ssState.localRawStream = raw;
       // Passive read-only VAD on existing track WITHOUT cloning (preserves Android hardware AEC!)
       try {
-        // v25.88 FIX: Keep Android hardware AEC pure by skipping WebAudio VAD on native Android WebView
+        // v25.90 FIX: Keep Android hardware AEC pure by skipping WebAudio VAD on native Android WebView
         var AC = (!window.KCAndroidAudio) ? (window.AudioContext || window.webkitAudioContext) : null;
         if (AC && raw.getAudioTracks().length) {
           if (!ssState.vadAudioCtx) ssState.vadAudioCtx = new AC();

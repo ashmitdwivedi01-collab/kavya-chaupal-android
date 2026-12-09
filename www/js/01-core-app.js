@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.88 — MODULE JS 01: CORE APP, FIREBASE SYNC, POEMS, POETS, ADMINS, CORNER, EVENTS, EBOOKS & VIDEOS */
+/* KAVYA CHAUPAL v25.90 — MODULE JS 01: CORE APP, FIREBASE SYNC, POEMS, POETS, ADMINS, CORNER, EVENTS, EBOOKS & VIDEOS */
 window.addEventListener("error", function() {
   try {
     var sp = document.getElementById("splash-screen");
@@ -1043,7 +1043,7 @@ function initFirebaseSync() {
         }
       });
     }
-    // [v25.88] NEVER let a slightly stale Edge Cache snapshot wipe out recently published/edited/queued poems or poets!
+    // [v25.90] NEVER let a slightly stale Edge Cache snapshot wipe out recently published/edited/queued poems or poets!
     if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems") {
       var seenIds = {};
       for (var si = 0; si < arr.length; si++) { if (arr[si] && arr[si].id) seenIds[arr[si].id] = si; }
@@ -1397,7 +1397,7 @@ function initFirebaseSync() {
     }, function() {});
   };
 
-  // [v25.88] Direct Firestore Personal Poems Recovery — guarantees logged-in poet ALWAYS gets 100% of their poems even right after Clear Data!
+  // [v25.90] Direct Firestore Personal Poems Recovery — guarantees logged-in poet ALWAYS gets 100% of their poems even right after Clear Data!
   window.kcFetchMyPoemsDirectlyFromFirestore = function(emailOverride, poetNameOverride) {
     if (!db) return Promise.resolve(0);
     var em = String(emailOverride || (state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
@@ -2240,7 +2240,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v25.88 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v25.90 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -5853,7 +5853,7 @@ function kcShouldStreamRemoteVideo(peerEm) {
 function unlockCallRemoteAudioPlayback() {
   chaupalSocialState.autoplayBlocked = false;
   try {
-    // v25.88 FIX: Never create WebAudio AudioContext on native Android during calls (protects hardware AEC!)
+    // v25.90 FIX: Never create WebAudio AudioContext on native Android during calls (protects hardware AEC!)
     var AC = (!window.KCAndroidAudio) ? (window.AudioContext || window.webkitAudioContext) : null;
     if (AC) {
       if (!_callAudioCtx || _callAudioCtx.state === "closed") _callAudioCtx = new AC();
@@ -5878,7 +5878,7 @@ function unlockCallRemoteAudioPlayback() {
 
 function kcRegisterLocalVad(stream) {
   try {
-    // v25.88 FIX: Skip WebAudio VAD on Android WebView so hardware VOICE_COMMUNICATION AEC is never downgraded
+    // v25.90 FIX: Skip WebAudio VAD on Android WebView so hardware VOICE_COMMUNICATION AEC is never downgraded
     if (window.KCAndroidAudio) return;
     if (!stream || !stream.getAudioTracks().length) return;
     if (_callLocalVad && _callLocalVad.stream === stream) return;
@@ -6955,7 +6955,7 @@ async function setupLocalMedia(callType, facingOverride) {
         }
       }
     }
-    // v25.88 FIX: Re-assert Android MODE_IN_COMMUNICATION + speaker routing AFTER getUserMedia initializes WebView audio
+    // v25.90 FIX: Re-assert Android MODE_IN_COMMUNICATION + speaker routing AFTER getUserMedia initializes WebView audio
     try {
       if (typeof kcEnterNativeCallAudio === "function") {
         var wantSpk = (callType === "video") ? true : !!_kcCallSpeakerOn;
@@ -7781,7 +7781,7 @@ function listenForIncomingCalls(myEmail) {
         var isFromCache = !!(snap && snap.metadata && snap.metadata.fromCache);
         var joinAgeMs = Date.now() - Number(chaupalSocialState.callJoinedAt || curCs.startedAt || 0);
         if (!matchedDoc) {
-          // v25.88 FIX: Never kill a freshly answered / connecting call on empty local-cache snapshot!
+          // v25.90 FIX: Never kill a freshly answered / connecting call on empty local-cache snapshot!
           if (isFromCache || curCs.status === "connecting" || joinAgeMs < 9000) {
             return;
           }
@@ -8098,7 +8098,7 @@ async function rejoinActiveRoomSession(callDoc, audioOnlyAnswer) {
   syncPersistentCallStageDOM();
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
 
-  // [v25.88] ZERO-RECONNECT ORDER: Lock Native AEC Audio + Acquire Mic/Cam FIRST, then subscribe WebRTC signals!
+  // [v25.90] ZERO-RECONNECT ORDER: Lock Native AEC Audio + Acquire Mic/Cam FIRST, then subscribe WebRTC signals!
   kcEnterNativeCallAudio(cType === "video");
   var roomRef = getConfRoomRef(callDoc.id);
   var roomJoinPromise = Promise.resolve();
@@ -13913,7 +13913,7 @@ function restoreCurrentViewStateOnRefresh() {
 }
 
 applyTheme(window.kcSafeGetLS(THEME_KEY, "light") || "light");
-// [v25.88] 0ms Instant Persistent Login Hydration (Zero re-login delay on app reopen!)
+// [v25.90] 0ms Instant Persistent Login Hydration (Zero re-login delay on app reopen!)
 (function kcHydrateInstantLoginAtBoot() {
   try {
     var rawSess = localStorage.getItem("kc_instant_auth_session_v1") || "";
@@ -13957,7 +13957,7 @@ if (isLaunchingForCall || hadSessionSplash || restoredView) {
   initSplashParticles();
   startSplashTimer();
 }
-// v25.88 TURBO SINGLE-PASS BOOT: Defer DOM build until all script wrappers finish parsing (ZERO 4x duplicate renders!)
+// v25.90 TURBO SINGLE-PASS BOOT: Defer DOM build until all script wrappers finish parsing (ZERO 4x duplicate renders!)
 initSmartBackNavigation();
 if (isLaunchingForCall) {
   try { initFirebaseSync(); } catch (e) {}

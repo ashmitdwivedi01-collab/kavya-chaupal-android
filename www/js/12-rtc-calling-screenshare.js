@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.88 — MODULE JS 12: KC-RTC HYPERNOVA MULTI-PARTY AUDIO/VIDEO CALLING & HD SCREEN SHARE */
+/* KAVYA CHAUPAL v25.90 — MODULE JS 12: KC-RTC HYPERNOVA MULTI-PARTY AUDIO/VIDEO CALLING & HD SCREEN SHARE */
 (function() {
   if (window.__KC_RTC_HYPERNOVA_V1696__) return;
   window.__KC_RTC_HYPERNOVA_V1696__ = true;
@@ -27,7 +27,7 @@
 
   // ==================== 1. ZERO-CHURN AUDIO/VIDEO UNLOCK & PLAYBACK ====================
   function ensureCallMediaPlaying() {
-    // v25.88 FIX: Do NOT create WebAudio AudioContext during calls — keeps Android hardware AEC 100% intact!
+    // v25.90 FIX: Do NOT create WebAudio AudioContext during calls — keeps Android hardware AEC 100% intact!
 
     try {
       var locEl = document.getElementById("local-rtc-video");

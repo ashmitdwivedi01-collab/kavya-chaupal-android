@@ -1,11 +1,11 @@
-/* KAVYA CHAUPAL v25.88 — MODULE JS 11: UNIFIED AUTH/OTA/APK UPDATER, ADMIN DESIGNATION BARS, BACK SHIELD & 60FPS RENDER COORDINATOR */
+/* KAVYA CHAUPAL v25.90 — MODULE JS 11: UNIFIED AUTH/OTA/APK UPDATER, ADMIN DESIGNATION BARS, BACK SHIELD & 60FPS RENDER COORDINATOR */
 (function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = window.KC_APP_VERSION || "25.88";
-  window.KC_BUILD_EPOCH = window.KC_BUILD_EPOCH || 1799600000000;
-  window.KC_REQUIRED_NATIVE_REV = window.KC_REQUIRED_NATIVE_REV || 2588;
+  window.KC_APP_VERSION = window.KC_APP_VERSION || "25.90";
+  window.KC_BUILD_EPOCH = window.KC_BUILD_EPOCH || 1799800000000;
+  window.KC_REQUIRED_NATIVE_REV = window.KC_REQUIRED_NATIVE_REV || 2590;
   window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
@@ -1670,7 +1670,7 @@
     }
   }
 
-  /* ==================== [v25.88] HYBRID AUTO-UPDATER: DIRECT MINOR OTA + IN-APP MAJOR APK ==================== */
+  /* ==================== [v25.90] HYBRID AUTO-UPDATER: DIRECT MINOR OTA + IN-APP MAJOR APK ==================== */
   var _kcSilentOtaAttemptedEpoch = 0;
 
   function kcIsUserIdleForDirectOtaReload() {
@@ -3848,7 +3848,7 @@
     };
   }
 
-  // [v25.88] SINGLE UNIFIED TURBO FIRST-PAINT: Render active Home Page ONCE right after all scripts finish parsing!
+  // [v25.90] SINGLE UNIFIED TURBO FIRST-PAINT: Render active Home Page ONCE right after all scripts finish parsing!
   requestAnimationFrame(function() {
     try {
       if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
