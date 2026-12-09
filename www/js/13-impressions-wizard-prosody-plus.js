@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.90 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
+/* KAVYA CHAUPAL v25.93 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
 (function() {
   "use strict";
   if (window.__KC_EYE_IMPRESSIONS_V2510__) return;
@@ -185,7 +185,7 @@
       if (markDone) {
         localStorage.setItem(WIZ_DONE_KEY, "1");
       } else {
-        localStorage.setItem(WIZ_SNOOZE_KEY, String(Date.now() + 259200000));
+        localStorage.setItem(WIZ_SNOOZE_KEY, String(Date.now() + 259300000));
       }
     } catch (e) {}
   };
@@ -335,7 +335,7 @@
 
     var sel = document.getElementById("matra-target-select");
     if (sel) {
-      // [v25.90] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
+      // [v25.93] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
       if (!sel._kcAllOptgroups2555 || sel.querySelectorAll("optgroup").length > sel._kcAllOptgroups2555.length) {
         var snap = [];
         var curOgs = sel.querySelectorAll("optgroup");

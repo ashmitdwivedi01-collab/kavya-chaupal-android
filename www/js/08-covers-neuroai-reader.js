@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.90 — MODULE JS 08: KAVYA-DRISHTI COVERS, NEURO-AI, PORTRAIT RESOLVER & LITERARY READING STUDIO */
+/* KAVYA CHAUPAL v25.93 — MODULE JS 08: KAVYA-DRISHTI COVERS, NEURO-AI, PORTRAIT RESOLVER & LITERARY READING STUDIO */
 (function() {
   "use strict";
 
@@ -179,7 +179,7 @@
       id: "childhood_butterfly", label: "बाल साहित्य व स्वप्न", icon: "🦋",
       rx: /बच्चा|बच्चे|बच्चों|बाल|तितली|चंदा|लोरी|खिलौना|परी|नन्हे|पाठशाला|गुड़िया|कंचे|कौआ|प्यारे/,
       palettes: [
-        { sky: ["#1B1045", "#472590", "#8E3E8C", "#F28B82"], fog: "#FBCFE8", accent: "#FEF08A", glow: "#F9A8D4", hill1: "#2D185E", hill2: "#160B33", snow: "#FFF1F2" },
+        { sky: ["#1B1045", "#472593", "#8E3E8C", "#F28B82"], fog: "#FBCFE8", accent: "#FEF08A", glow: "#F9A8D4", hill1: "#2D185E", hill2: "#160B33", snow: "#FFF1F2" },
         { sky: ["#0D2A4A", "#1C5C87", "#3D94A8", "#F4C96B"], fog: "#E0F2FE", accent: "#FEF9C3", glow: "#FDE047", hill1: "#143E5C", hill2: "#092133", snow: "#F0F9FF" }
       ]
     }
@@ -1125,7 +1125,7 @@
     if (!forceFresh && window.KC_COVER_CACHE[cacheKey]) {
       return window.KC_COVER_CACHE[cacheKey];
     }
-    // v25.90 TURBO BOOT: 0.1ms instant SVG poster for home/shelves/reader (zero 480x640 canvas freeze!);
+    // v25.93 TURBO BOOT: 0.1ms instant SVG poster for home/shelves/reader (zero 480x640 canvas freeze!);
     // full HD JPEG canvas runs ONLY on explicit forceFresh (download / share / AI studio)!
     if (!forceFresh) {
       var svgUrl = kcBuildInstantSvgCover(dna);

@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.90 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
+/* KAVYA CHAUPAL v25.93 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
 /* ============================================================================
    KAVYA CHAUPAL — PHONE NOTIFICATION, BACKGROUND CALL ALERT & FCM PUSH ENGINE
    (Modular Add-on: Keeps the perfected WebRTC Calling Engine 100% Untouched)
@@ -1208,5 +1208,5 @@
   /* ---------------- 6. ZERO-BARRIER PHONE RING & NOTIFICATION DISPATCH ---------------- */
   /* [v25.32] Duplicate showIncomingCallOverlay chime/notification wrapper retired cleanly */
 
-  /* [v25.90] Single-pass boot: tab-about renders lazily when opened or via unified boot pass */
+  /* [v25.93] Single-pass boot: tab-about renders lazily when opened or via unified boot pass */
 })();
