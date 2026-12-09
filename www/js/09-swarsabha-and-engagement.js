@@ -1,0 +1,3417 @@
+/* KAVYA CHAUPAL v25.85 — MODULE JS 09: SWAR-SABHA PRO AUDIO MANDAP, DIARY, VOICE RECITATION & THREADED COMMENTS */
+(function() {
+  "use strict";
+
+  var ENG_STORAGE_KEY = "kc_nextgen_engagement_v1620";
+  var defaultEngState = {
+    diaryCollections: {
+      "प्रेम व श्रृंगार": [],
+      "दोहा व छंद": [],
+      "प्रेरणा व गीत": []
+    },
+    activeDiaryCol: "प्रेम व श्रृंगार",
+    recitations: {},
+    streakDays: 1,
+    lastVisitDay: "",
+    readPoemIds: [],
+    stageRole: "संचालक (Host)",
+    stageGuestName: "",
+    recitationTimerSec: 180,
+    recitationRunning: false,
+    pollQuestion: "आज की चौपाल गोष्ठी की प्रमुख विधा क्या हो?",
+    pollOptions: {
+      "गीत व नवगीत": 3,
+      "दोहा व छंद": 4,
+      "ग़ज़ल व मुक्तक": 2
+    },
+    userVotedOption: ""
+  };
+
+  var kcEng = Object.assign({}, defaultEngState);
+  try {
+    var saved = JSON.parse(localStorage.getItem(ENG_STORAGE_KEY) || "null");
+    if (saved && typeof saved === "object") {
+      kcEng = Object.assign({}, defaultEngState, saved, {
+        diaryCollections: Object.assign({}, defaultEngState.diaryCollections, saved.diaryCollections || {}),
+        recitations: Object.assign({}, defaultEngState.recitations, saved.recitations || {}),
+        pollOptions: Object.assign({}, defaultEngState.pollOptions, saved.pollOptions || {})
+      });
+    }
+  } catch (e) {}
+
+  function saveEngState() {
+    try {
+      localStorage.setItem(ENG_STORAGE_KEY, JSON.stringify(kcEng));
+    } catch (e) {}
+    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+      var uEmail = "";
+      try { uEmail = (state && state.currentUser && state.currentUser.email) || ""; } catch (e) {}
+      var docKey = uEmail ? ("eng_" + uEmail.toLowerCase().trim().replace(/[^a-z0-9]/g, "_")) : "eng_public_shared";
+      db.collection(ROOT_COL).doc("engagement").collection("items").doc(docKey).set({
+        ownerEmail: uEmail || "public",
+        diaryCollections: kcEng.diaryCollections,
+        recitations: kcEng.recitations,
+        pollQuestion: kcEng.pollQuestion,
+        pollOptions: kcEng.pollOptions,
+        updatedAt: Date.now()
+      }, { merge: true }).catch(function() {});
+    }
+  }
+
+  // Update daily streak safely
+  (function initStreak() {
+    var todayKey = new Date().toISOString().slice(0, 10);
+    if (!kcEng.lastVisitDay) {
+      kcEng.lastVisitDay = todayKey;
+      kcEng.streakDays = 1;
+      saveEngState();
+    } else if (kcEng.lastVisitDay !== todayKey) {
+      var prev = new Date(kcEng.lastVisitDay + "T00:00:00");
+      var curr = new Date(todayKey + "T00:00:00");
+      var diffDays = Math.round((curr - prev) / 86400000);
+      kcEng.streakDays = (diffDays === 1) ? ((kcEng.streakDays || 1) + 1) : 1;
+      kcEng.lastVisitDay = todayKey;
+      saveEngState();
+    }
+  })();
+
+  function escH(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // 1. VOICE RECITATION RECORDER FOR ANY POEM
+  var _voiceRecorder = null;
+  var _voiceChunks = [];
+  var _voiceRecordingPoemId = "";
+
+  window.kcToggleVoiceRecitation = function(poemId) {
+    if (!poemId) return;
+    if (_voiceRecorder && _voiceRecorder.state === "recording") {
+      try { _voiceRecorder.stop(); } catch (e) {}
+      return;
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (typeof showToast === "function") showToast("इस ब्राउज़र में वॉइस रिकॉर्डिंग उपलब्ध नहीं है");
+      return;
+    }
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+      _voiceChunks = [];
+      _voiceRecordingPoemId = poemId;
+      var rec = null;
+      try {
+        rec = new MediaRecorder(stream);
+      } catch (e) {
+        rec = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      }
+      _voiceRecorder = rec;
+      rec.ondataavailable = function(ev) {
+        if (ev.data && ev.data.size > 0) _voiceChunks.push(ev.data);
+      };
+      rec.onstop = function() {
+        try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+        var blob = new Blob(_voiceChunks, { type: rec.mimeType || "audio/webm" });
+        var reader = new FileReader();
+        reader.onload = function() {
+          kcEng.recitations[poemId] = {
+            dataUrl: reader.result,
+            savedAt: Date.now()
+          };
+          saveEngState();
+          if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ रिकॉर्डिंग सहेजी गई ✓");
+          kcRefreshReaderEngagementBox(poemId);
+        };
+        reader.readAsDataURL(blob);
+        _voiceRecorder = null;
+      };
+      rec.start();
+      if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ रिकॉर्डिंग शुरू... रोकने के लिए पुनः दबाएँ");
+      kcRefreshReaderEngagementBox(poemId);
+    }).catch(function() {
+      if (typeof showToast === "function") showToast("माइक्रोफ़ोन अनुमति दें");
+    });
+  };
+
+  window.kcDeleteVoiceRecitation = function(poemId) {
+    if (!poemId || !kcEng.recitations[poemId]) return;
+    delete kcEng.recitations[poemId];
+    saveEngState();
+    if (typeof showToast === "function") showToast("स्वर-पाठ हटाया गया");
+    kcRefreshReaderEngagementBox(poemId);
+  };
+
+  // 2. PERSONAL KAVYA DIARY BOOKMARKS
+  window.kcToggleDiaryBookmark = function(poemId) {
+    if (!poemId) return;
+    var col = kcEng.activeDiaryCol || "प्रेम व श्रृंगार";
+    if (!Array.isArray(kcEng.diaryCollections[col])) kcEng.diaryCollections[col] = [];
+    var idx = kcEng.diaryCollections[col].indexOf(poemId);
+    if (idx === -1) {
+      kcEng.diaryCollections[col].push(poemId);
+      if (typeof showToast === "function") showToast("📖 डायरी संग्रह (" + col + ") में जोड़ा गया ✓");
+    } else {
+      kcEng.diaryCollections[col].splice(idx, 1);
+      if (typeof showToast === "function") showToast("डायरी संग्रह से हटाया गया");
+    }
+    saveEngState();
+    kcRefreshReaderEngagementBox(poemId);
+  };
+
+  window.kcCreateDiaryCollection = function() {
+    var inp = document.getElementById("kc-new-diary-col-input");
+    var nm = inp ? inp.value.trim() : "";
+    if (!nm) return;
+    if (!kcEng.diaryCollections[nm]) kcEng.diaryCollections[nm] = [];
+    kcEng.activeDiaryCol = nm;
+    if (inp) inp.value = "";
+    saveEngState();
+    kcRenderNextGenClubPanel();
+    if (typeof showToast === "function") showToast("✦ नया संग्रह “" + nm + "” बना ✓");
+  };
+
+  // 3. LIVE SABHA STAGE ROLE & 3-MIN RECITATION TIMER
+  var _recitInterval = null;
+  window.kcSetStageRole = function(roleVal) {
+    kcEng.stageRole = roleVal || "संचालक (Host)";
+    saveEngState();
+    kcRenderNextGenClubPanel();
+    if (typeof showToast === "function") showToast("मंच भूमिका: " + kcEng.stageRole);
+  };
+
+  window.kcToggleRecitationTimer = function() {
+    if (kcEng.recitationRunning) {
+      kcEng.recitationRunning = false;
+      if (_recitInterval) { clearInterval(_recitInterval); _recitInterval = null; }
+      saveEngState();
+      kcUpdateTimerDisplay();
+      return;
+    }
+    if (!kcEng.recitationTimerSec || kcEng.recitationTimerSec <= 0) {
+      kcEng.recitationTimerSec = 180;
+    }
+    kcEng.recitationRunning = true;
+    saveEngState();
+    if (_recitInterval) clearInterval(_recitInterval);
+    _recitInterval = setInterval(function() {
+      if (!kcEng.recitationRunning) {
+        clearInterval(_recitInterval);
+        _recitInterval = null;
+        return;
+      }
+      if (kcEng.recitationTimerSec > 0) {
+        kcEng.recitationTimerSec -= 1;
+        kcUpdateTimerDisplay();
+      } else {
+        kcEng.recitationRunning = false;
+        clearInterval(_recitInterval);
+        _recitInterval = null;
+        saveEngState();
+        kcUpdateTimerDisplay();
+        if (typeof showToast === "function") showToast("⏱️ 3 मिनट काव्यपाठ समय पूर्ण!");
+      }
+    }, 1000);
+    kcUpdateTimerDisplay();
+  };
+
+  window.kcResetRecitationTimer = function() {
+    kcEng.recitationRunning = false;
+    if (_recitInterval) { clearInterval(_recitInterval); _recitInterval = null; }
+    kcEng.recitationTimerSec = 180;
+    saveEngState();
+    kcUpdateTimerDisplay();
+  };
+
+  function kcUpdateTimerDisplay() {
+    var el = document.getElementById("kc-recit-timer-val");
+    if (!el) return;
+    var s = Math.max(0, Number(kcEng.recitationTimerSec || 0));
+    var mm = String(Math.floor(s / 60)).padStart(2, "0");
+    var ss = String(s % 60).padStart(2, "0");
+    el.textContent = mm + ":" + ss;
+  }
+
+  // 4. MEHFIL POLL VOTING
+  window.kcVoteMehfilPoll = function(optKey) {
+    if (!optKey || !kcEng.pollOptions.hasOwnProperty(optKey)) return;
+    if (kcEng.userVotedOption && kcEng.pollOptions[kcEng.userVotedOption] > 0) {
+      kcEng.pollOptions[kcEng.userVotedOption] -= 1;
+    }
+    kcEng.pollOptions[optKey] = Number(kcEng.pollOptions[optKey] || 0) + 1;
+    kcEng.userVotedOption = optKey;
+    saveEngState();
+    kcRenderNextGenClubPanel();
+    if (typeof showToast === "function") showToast("मत दर्ज हुआ: " + optKey + " ✓");
+  };
+
+  // Inject interactive Voice Recitation + Diary Save box inside Reader modal
+  function kcRefreshReaderEngagementBox(poemId) {
+    var bodyEl = document.getElementById("reader-body");
+    if (!bodyEl || !poemId) return;
+    var existing = document.getElementById("kc-reader-eng-box");
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+
+    var recObj = kcEng.recitations[poemId];
+    var col = kcEng.activeDiaryCol || "प्रेम व श्रृंगार";
+    var inDiary = Array.isArray(kcEng.diaryCollections[col]) && kcEng.diaryCollections[col].indexOf(poemId) !== -1;
+    var isRec = !!(_voiceRecorder && _voiceRecorder.state === "recording" && _voiceRecordingPoemId === poemId);
+
+    var box = document.createElement("div");
+    box.id = "kc-reader-eng-box";
+    box.style.cssText = "margin-top:14px; padding:12px 14px; border-radius:16px; background:var(--bg-elevated); border:1.5px solid var(--gold); box-shadow:var(--shadow); text-align:left;";
+    box.innerHTML =
+      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;\">" +
+        "<strong style=\"color:var(--primary); font-size:13.5px;\">🎙️ स्वर-पाठ व 📖 व्यक्तिगत काव्य-डायरी</strong>" +
+        "<span style=\"font-size:11.5px; color:var(--text-muted);\">संग्रह: " + escH(col) + "</span>" +
+      "</div>" +
+      "<div style=\"display:flex; gap:8px; flex-wrap:wrap; align-items:center;\">" +
+        "<button type=\"button\" class=\"action-btn " + (isRec ? "danger" : "primary") + "\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcToggleVoiceRecitation(kcSafeDec('" + kcSafeArg(poemId) + "'))\">" +
+          (isRec ? "⏹️ रिकॉर्डिंग रोकें" : "🎙️ स्वर-पाठ रिकॉर्ड करें") +
+        "</button>" +
+        "<button type=\"button\" class=\"action-btn " + (inDiary ? "gold" : "") + "\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcToggleDiaryBookmark(kcSafeDec('" + kcSafeArg(poemId) + "'))\">" +
+          (inDiary ? "✓ डायरी में सहेजी गई" : "+ डायरी में सहेजें") +
+        "</button>" +
+      "</div>" +
+      (recObj && recObj.dataUrl
+        ? "<div style=\"margin-top:10px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;\">" +
+            "<audio controls src=\"" + recObj.dataUrl + "\" style=\"flex:1; min-width:200px; height:36px;\"></audio>" +
+            "<button type=\"button\" class=\"sm-btn del\" onclick=\"kcDeleteVoiceRecitation(kcSafeDec('" + kcSafeArg(poemId) + "'))\">हटाएँ</button>" +
+          "</div>"
+        : "");
+
+    var cmtAnchor = document.getElementById("kc-rich-poem-comments-holder") || bodyEl.querySelector(".comments-section");
+    if (cmtAnchor && cmtAnchor.parentNode) {
+      cmtAnchor.parentNode.insertBefore(box, cmtAnchor);
+    } else {
+      bodyEl.appendChild(box);
+    }
+  }
+
+  // Render Next-Gen Club Panel (Streak, Stage Roles + 3-Min Timer, Diary Collections, Live Mehfil Poll)
+  window.kcSelectDiaryCol = function(col) {
+    kcEng.activeDiaryCol = col || "";
+    saveEngState();
+    kcRenderNextGenClubPanel();
+  };
+  window.kcRenderNextGenClubPanel = kcRenderNextGenClubPanel;
+
+  function kcRenderNextGenClubPanel() {
+    var homeSec = document.getElementById("tab-poems");
+    if (!homeSec) return;
+    var hostDiv = document.getElementById("kc-nextgen-club-panel");
+    if (!hostDiv) {
+      hostDiv = document.createElement("div");
+      hostDiv.id = "kc-nextgen-club-panel";
+      hostDiv.style.cssText = "margin:14px 0 16px;";
+      var jayantiWrap = document.getElementById("daily-jayanti-wrap");
+      if (jayantiWrap && jayantiWrap.parentNode) {
+        jayantiWrap.parentNode.insertBefore(hostDiv, jayantiWrap.nextSibling);
+      } else {
+        homeSec.appendChild(hostDiv);
+      }
+    }
+
+    var cols = Object.keys(kcEng.diaryCollections || {});
+    var curCol = kcEng.activeDiaryCol || cols[0] || "प्रेम व श्रृंगार";
+    var savedIds = kcEng.diaryCollections[curCol] || [];
+    var allPoems = (typeof state !== "undefined" && Array.isArray(state.poems)) ? state.poems : [];
+    var savedPoems = allPoems.filter(function(p) { return savedIds.indexOf(p.id) !== -1; });
+
+    var pollEntries = Object.keys(kcEng.pollOptions || {});
+    var totalVotes = pollEntries.reduce(function(acc, k) { return acc + Number(kcEng.pollOptions[k] || 0); }, 0) || 1;
+
+    hostDiv.innerHTML =
+      "<div style=\"background:var(--bg-elevated); border:1.5px solid var(--gold); border-radius:20px; padding:14px 15px; box-shadow:var(--shadow);\">" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">" +
+          "<div><span class=\"font-royal\" style=\"font-size:17px; color:var(--primary);\">✦ चौपाल विशेष प्रकोष्ठ — स्ट्रीक, मंच व डायरी</span></div>" +
+          "<span style=\"padding:4px 11px; border-radius:999px; background:var(--gold-soft); border:1px solid var(--gold); font-size:12px; font-weight:800; color:var(--primary);\">🔥 " + Number(kcEng.streakDays || 1) + " दिन काव्य-यात्रा</span>" +
+        "</div>" +
+        "<div style=\"display:grid; grid-template-columns:1fr; gap:10px;\">" +
+          "<div style=\"background:var(--bg); border:1px solid var(--border); border-radius:14px; padding:11px 12px;\">" +
+            "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\">" +
+              "<strong style=\"font-size:13px; color:var(--primary);\">🎭 मंच भूमिका व 3-मिनट पाठ टाइमर</strong>" +
+              "<span id=\"kc-recit-timer-val\" style=\"font-family:monospace; font-size:15px; font-weight:800; color:#B45309;\">" +
+                String(Math.floor((kcEng.recitationTimerSec || 180) / 60)).padStart(2, "0") + ":" + String((kcEng.recitationTimerSec || 180) % 60).padStart(2, "0") +
+              "</span>" +
+            "</div>" +
+            "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; align-items:center;\">" +
+              "<select onchange=\"kcSetStageRole(this.value)\" style=\"padding:6px 10px; border-radius:10px; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:12px; font-weight:700;\">" +
+                ["संचालक (Host)", "अध्यक्ष", "मुख्य अतिथि", "पाठक / श्रोता"].map(function(r) {
+                  return "<option value=\"" + escH(r) + "\" " + (kcEng.stageRole === r ? "selected" : "") + ">" + escH(r) + "</option>";
+                }).join("") +
+              "</select>" +
+              "<button type=\"button\" class=\"sm-btn\" style=\"background:var(--primary); color:#FFF9EC;\" onclick=\"kcToggleRecitationTimer()\">" + (kcEng.recitationRunning ? "⏸️ रोकें" : "▶ 3-मिनट शुरू") + "</button>" +
+              "<button type=\"button\" class=\"sm-btn\" onclick=\"kcResetRecitationTimer()\">↺ रीसेट</button>" +
+            "</div>" +
+          "</div>" +
+          "<div style=\"background:var(--bg); border:1px solid var(--border); border-radius:14px; padding:11px 12px;\">" +
+            "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-bottom:6px;\">" +
+              "<strong style=\"font-size:13px; color:var(--primary);\">📖 व्यक्तिगत काव्य-डायरी (" + savedPoems.length + " रचनाएँ)</strong>" +
+              "<div style=\"display:flex; gap:4px; flex-wrap:wrap;\">" +
+                cols.map(function(c) {
+                  return "<button type=\"button\" class=\"kc-subpill " + (c === curCol ? "active" : "") + "\" style=\"padding:3px 9px; font-size:11px;\" onclick=\"kcSelectDiaryCol(kcSafeDec('" + kcSafeArg(c) + "'))\">" + escH(c) + "</button>";
+                }).join("") +
+              "</div>" +
+            "</div>" +
+            "<div style=\"display:flex; gap:6px; margin-bottom:7px;\">" +
+              "<input id=\"kc-new-diary-col-input\" type=\"text\" placeholder=\"नया संग्रह नाम...\" style=\"flex:1; padding:5px 9px; border-radius:9px; border:1px solid var(--border); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:12px;\" />" +
+              "<button type=\"button\" class=\"sm-btn\" onclick=\"kcCreateDiaryCollection()\">+ जोड़ें</button>" +
+            "</div>" +
+            (savedPoems.length
+              ? "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" + savedPoems.slice(0, 6).map(function(sp) {
+                  return "<button type=\"button\" class=\"sm-btn\" onclick=\"if(typeof openReader==='function')openReader(kcSafeDec('" + kcSafeArg(sp.id) + "'))\">📜 " + escH(sp.title || "रचना") + "</button>";
+                }).join("") + "</div>"
+              : "<div style=\"font-size:12px; color:var(--text-muted);\">किसी भी रचना को खोलकर “+ डायरी में सहेजें” दबाएँ।</div>") +
+          "</div>" +
+          "<div style=\"background:var(--bg); border:1px solid var(--border); border-radius:14px; padding:11px 12px;\">" +
+            "<strong style=\"font-size:13px; color:var(--primary); display:block; margin-bottom:6px;\">🗳️ महफ़िल मतदान: " + escH(kcEng.pollQuestion) + "</strong>" +
+            pollEntries.map(function(opt) {
+              var cnt = Number(kcEng.pollOptions[opt] || 0);
+              var pct = Math.round((cnt / totalVotes) * 100);
+              var voted = kcEng.userVotedOption === opt;
+              return "<button type=\"button\" onclick=\"kcVoteMehfilPoll(kcSafeDec('" + kcSafeArg(opt) + "'))\" style=\"width:100%; display:flex; justify-content:space-between; align-items:center; padding:6px 10px; margin-bottom:5px; border-radius:10px; border:1px solid " + (voted ? "var(--gold)" : "var(--border)") + "; background:" + (voted ? "var(--gold-soft)" : "var(--bg-elevated)") + "; color:var(--text); font-family:inherit; font-size:12px; font-weight:700; cursor:pointer;\">" +
+                "<span>" + (voted ? "✓ " : "") + escH(opt) + "</span>" +
+                "<span>" + cnt + " मत (" + pct + "%)</span>" +
+              "</button>";
+            }).join("") +
+          "</div>" +
+        "</div>" +
+      "</div>";
+  }
+
+  // Wrap openPoemReader & renderAll safely without touching core v15.30 or KC-RTC Nexus functions
+  var origOpenReader = window.openReader;
+  if (typeof origOpenReader === "function") {
+    window.openReader = function(poemId) {
+      origOpenReader.apply(this, arguments);
+      setTimeout(function() { kcRefreshReaderEngagementBox(poemId); }, 40);
+    };
+  }
+
+  var origRenderAll = window.renderAll;
+  if (typeof origRenderAll === "function") {
+    window.renderAll = function() {
+      origRenderAll.apply(this, arguments);
+      if (!window.kcIsMediaBusy() && window.state && state.activeTab === "poems") {
+        try { kcRenderNextGenClubPanel(); } catch (e) {}
+      }
+    };
+  }
+
+  setTimeout(function() {
+    try { kcRenderNextGenClubPanel(); } catch (e) {}
+  }, 500);
+})();
+
+(function() {
+  "use strict";
+  if (window.__KC_SWARSABHA_PRO_V2400__) return;
+  window.__KC_SWARSABHA_PRO_V2400__ = true;
+  window.__KC_SWARSABHA_PRO_V2220__ = true;
+  window.__KC_SWARSABHA_PRO_V2200__ = true; // suppresses legacy v16.40 archive injector
+
+  var SS_COL = "swarsabha_rooms";
+  var SS_AUDIO_CHUNKS_COL = "swarsabha_audio_chunks";
+  var SS_REC_DB_NAME = "KavyaChaupalSwarSabhaAudioDB";
+  var SS_REC_STORE = "recordings";
+
+  var SS_NET_PROFILES = {
+    "2g": { label: "कम-नेट स्पष्ट (24 kbps)", bps: 24000 },
+    "3g": { label: "संतुलित 4G (36 kbps)", bps: 36000 },
+    "hd": { label: "स्टूडियो HD (64 kbps)", bps: 64000 }
+  };
+
+  var ssState = {
+    rooms: [],
+    archivedRooms: [],
+    activeRoomId: "",
+    activeRoom: null,
+    participants: {},
+    chatMsgs: [],
+    myPeerId: "",
+    myRole: "listener", // "host" | "cohost" | "speaker" | "listener"
+    muted: true,
+    speakerAudioMuted: false,
+    myMediaSessionId: "ms_" + Date.now(),
+    handRaised: false,
+    netMode: "3g",
+    minimized: false,
+    openDrawer: "",
+    joinEpoch: 0,
+    joinedAtMs: 0,
+    creatingRoom: false,
+
+    // DIRECT RAW MIC STREAM FOR WEBRTC (ZERO WebAudio AudioContext in live send path -> 100% loud & clear on Android!)
+    localRawStream: null,
+    acquiringMic: false,
+    audioUnlockNeeded: false,
+    pinDraftTitle: "",
+    pinDraftPoet: "",
+    playAudioCtx: null,
+    playMasterGain: null,
+    playSources: {},
+    vadAudioCtx: null,
+    vadAnalyser: null,
+    vadCloneTrack: null,
+
+    // Separate Isolated Recording Bus (uses ONLY cloned tracks -> NEVER mutes <audio> speaker playback!)
+    recAudioCtx: null,
+    recMixDest: null,
+    recClonedTracks: {},
+    recSources: {},
+    mediaRecorder: null,
+    recChunks: [],
+    isRecording: false,
+    recStartMs: 0,
+    recElapsedSec: 0,
+    recTimerInt: null,
+    lastEndedReplay: null,
+
+    // WebRTC Mesh & Health
+    peers: {},
+    remoteStreams: {},
+    peerAudioOk: {},
+    unsubRoom: null,
+    unsubParts: null,
+    unsubChat: null,
+    unsubReact: null,
+    heartbeatTimer: null,
+    vadTimer: null,
+    healthTimer: null,
+    timerInterval: null,
+    seenReactIds: {},
+    reactInitDone: false,
+    unreadChatCount: 0,
+    lastReadChatCount: 0,
+    tanpuraOn: false,
+    tanpuraNodes: null,
+    tanpuraVol: 0.16,
+    lastMuteAllAt: 0,
+    replayUrlsById: {}
+  };
+
+  function ssEsc(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function ssToast(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+
+  function ssFmtSec(sec) {
+    sec = Math.max(0, Math.floor(sec || 0));
+    var h = Math.floor(sec / 3600);
+    var m = Math.floor((sec % 3600) / 60);
+    var s = sec % 60;
+    var mm = (m < 10 ? "0" : "") + m;
+    var ss = (s < 10 ? "0" : "") + s;
+    return h > 0 ? (h + ":" + mm + ":" + ss) : (mm + ":" + ss);
+  }
+
+  function ssIsAppAdmin() {
+    try {
+      if (typeof window.isCurrentUserAdmin === "function" && window.isCurrentUserAdmin()) return true;
+      if (typeof window.isMainOrMasterAdmin === "function" && window.isMainOrMasterAdmin()) return true;
+      if (window.state && (state.adminUnlocked || state.isAdmin)) return true;
+    } catch (e) {}
+    return false;
+  }
+
+  // Persistent per-device tag so even testing on 2 phones with the SAME email NEVER causes peerId collision or kicks Host out!
+  function ssGetDeviceTag() {
+    var tag = "";
+    try {
+      tag = localStorage.getItem("kc_ss_dev_tag_v2") || "";
+      if (!tag) {
+        tag = "d" + Math.random().toString(36).slice(2, 8);
+        localStorage.setItem("kc_ss_dev_tag_v2", tag);
+      }
+    } catch (e) { tag = "d" + String(Date.now()).slice(-6); }
+    return tag;
+  }
+
+  function ssGetMyIdentity() {
+    var devTag = ssGetDeviceTag();
+    var idObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
+    if (idObj && idObj.email) {
+      var em = idObj.email.toLowerCase().trim();
+      var pt = (typeof getPoetByEmail === "function") ? getPoetByEmail(em, idObj.name) : null;
+      var adm = (typeof getAdminByEmail === "function") ? getAdminByEmail(em, idObj.name) : null;
+      var realPhoto = (typeof window.kcResolveBestMemberPhoto === "function")
+        ? window.kcResolveBestMemberPhoto(pt, adm, em)
+        : ((pt && pt.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(pt.photo))) ? pt.photo : "");
+      return {
+        peerId: "u_" + em.replace(/[^a-z0-9]/g, "_").slice(0, 28) + "_" + devTag,
+        deviceTag: devTag,
+        name: (pt && pt.name) || (adm && adm.name) || idObj.name || "काव्य प्रेमी",
+        email: em,
+        photo: realPhoto || ""
+      };
+    }
+    return { peerId: "g_" + devTag, deviceTag: devTag, name: "अतिथि श्रोता", email: "", photo: "" };
+  }
+
+  // STRICT device-aware Host check:
+  // - Exact hostPeerId match ALWAYS makes this device the Host (even on rejoin!)
+  // - Legacy rooms without hostDeviceTag fall back to hostEmail match.
+  // - Second phone with same email (different deviceTag) joins cleanly as Listener/Speaker without hijacking Host!
+  function ssIsUserHostOfRoom(room, me) {
+    if (!room || !me) return false;
+    if (room.hostPeerId && room.hostPeerId === me.peerId) return true;
+    if (!room.hostDeviceTag && room.hostEmail && me.email && room.hostEmail.toLowerCase().trim() === me.email) return true;
+    return false;
+  }
+
+  function ssIsUserCohostOfRoom(room, me) {
+    if (!room || !me) return false;
+    if (Array.isArray(room.cohostPeerIds) && room.cohostPeerIds.indexOf(me.peerId) !== -1) return true;
+    return false;
+  }
+
+  function ssCanModerateRoom(room, me) {
+    return ssIsUserHostOfRoom(room, me) || ssIsUserCohostOfRoom(room, me) || ssIsAppAdmin();
+  }
+
+  function ssResolveAvatarForParticipant(p) {
+    if (!p) return "";
+    if (p.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(p.photo))) return p.photo;
+    if (typeof window.kcResolveBestMemberPhoto === "function") {
+      var found = window.kcResolveBestMemberPhoto({ name: p.name, ownerEmail: p.email || "" }, null, p.email || "");
+      if (found) return found;
+    }
+    return "";
+  }
+
+  function ssGetIceConfig() {
+    if (typeof getRtcIceConfig === "function") return getRtcIceConfig();
+    return {
+      iceServers: [
+        { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302"] },
+        { urls: "stun:stun.cloudflare.com:3478" },
+        {
+          urls: [
+            "turn:openrelay.metered.ca:80",
+            "turn:openrelay.metered.ca:443",
+            "turn:openrelay.metered.ca:443?transport=tcp",
+            "turns:openrelay.metered.ca:443?transport=tcp"
+          ],
+          username: "openrelayproject",
+          credential: "openrelayproject"
+        }
+      ],
+      iceCandidatePoolSize: 1
+    };
+  }
+
+  // SAFE Opus Voice SDP Optimizer (NEVER destroys existing fmtp params, NEVER forces broken DTX/40ms ptime!)
+  function ssOptimizeVoiceSdp(sdp, netKey) {
+    if (!sdp) return sdp;
+    try {
+      var prof = SS_NET_PROFILES[netKey] || SS_NET_PROFILES["3g"];
+      return String(sdp).replace(/(a=fmtp:\d+ .*minptime=\d+)/g, "$1;useinbandfec=1;maxaveragebitrate=" + prof.bps);
+    } catch (e) { return sdp; }
+  }
+
+  function applySenderBitrate(pc) {
+    try {
+      var prof = SS_NET_PROFILES[ssState.netMode] || SS_NET_PROFILES["3g"];
+      pc.getSenders().forEach(function(sender) {
+        if (sender.track && sender.track.kind === "audio" && sender.getParameters) {
+          var p = sender.getParameters();
+          if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+          p.encodings[0].maxBitrate = prof.bps;
+          sender.setParameters(p).catch(function() {});
+        }
+      });
+    } catch (e) {}
+  }
+
+  // ==================== 1. RECORDING INDEXEDDB + CLOUD ARCHIVE STORAGE ====================
+  function openSsRecDB() {
+    return new Promise(function(resolve, reject) {
+      if (!window.indexedDB) { reject(new Error("no_idb")); return; }
+      var req = indexedDB.open(SS_REC_DB_NAME, 1);
+      req.onupgradeneeded = function(ev) {
+        var idb = ev.target.result;
+        if (!idb.objectStoreNames.contains(SS_REC_STORE)) idb.createObjectStore(SS_REC_STORE, { keyPath: "id" });
+      };
+      req.onsuccess = function() { resolve(req.result); };
+      req.onerror = function() { reject(req.error); };
+    });
+  }
+
+  function saveSsRecToDB(roomId, blob, meta) {
+    if (!roomId || !blob) return Promise.resolve(false);
+    return openSsRecDB().then(function(idb) {
+      return new Promise(function(resolve) {
+        var tx = idb.transaction(SS_REC_STORE, "readwrite");
+        tx.objectStore(SS_REC_STORE).put(Object.assign({ id: roomId, blob: blob, mime: blob.type || "audio/webm", savedAt: Date.now() }, meta || {}));
+        tx.oncomplete = function() { resolve(true); };
+        tx.onerror = function() { resolve(false); };
+      });
+    }).catch(function() { return false; });
+  }
+
+  function getSsRecFromDB(roomId) {
+    if (!roomId) return Promise.resolve(null);
+    return openSsRecDB().then(function(idb) {
+      return new Promise(function(resolve) {
+        var tx = idb.transaction(SS_REC_STORE, "readonly");
+        var req = tx.objectStore(SS_REC_STORE).get(roomId);
+        req.onsuccess = function() { resolve(req.result || null); };
+        req.onerror = function() { resolve(null); };
+      });
+    }).catch(function() { return null; });
+  }
+
+  function deleteSsRecFromDB(roomId) {
+    if (!roomId) return Promise.resolve(false);
+    return openSsRecDB().then(function(idb) {
+      return new Promise(function(resolve) {
+        var tx = idb.transaction(SS_REC_STORE, "readwrite");
+        tx.objectStore(SS_REC_STORE).delete(roomId);
+        tx.oncomplete = function() { resolve(true); };
+        tx.onerror = function() { resolve(false); };
+      });
+    }).catch(function() { return false; });
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise(function(resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function() { resolve(String(fr.result || "")); };
+      fr.onerror = reject;
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function uploadSsRecordingToCloud(roomId, blob) {
+    if (!blob || !roomId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") {
+      return Promise.resolve({ mode: "local" });
+    }
+    var tryStorage = function() {
+      return new Promise(function(resolve, reject) {
+        if (typeof storage === "undefined" || !storage) { reject(new Error("no_storage")); return; }
+        var ext = (blob.type || "").indexOf("mp4") !== -1 ? "m4a" : "webm";
+        if (!storage && typeof window.kcEnsureFirebaseStorage === "function") storage = window.kcEnsureFirebaseStorage(); var ref = storage.ref().child("swarsabha_recordings/" + roomId + "." + ext);
+        var settled = false;
+        var guard = setTimeout(function() { if (!settled) { settled = true; reject(new Error("timeout")); } }, 25000);
+        var task = ref.put(blob, { contentType: blob.type || "audio/webm" });
+        task.on("state_changed", null, function(err) {
+          clearTimeout(guard);
+          if (!settled) { settled = true; reject(err); }
+        }, function() {
+          clearTimeout(guard);
+          ref.getDownloadURL().then(function(url) {
+            if (!settled) { settled = true; resolve({ mode: "storage", url: url }); }
+          }).catch(function(e) { if (!settled) { settled = true; reject(e); } });
+        });
+      });
+    };
+
+    var tryChunks = function() {
+      if (blob.size > 18 * 1024 * 1024) return Promise.resolve({ mode: "local" });
+      return blobToDataUrl(blob).then(function(dataUrl) {
+        var comma = dataUrl.indexOf(",");
+        var b64 = comma !== -1 ? dataUrl.slice(comma + 1) : dataUrl;
+        var chunkSize = 420000;
+        var total = Math.ceil(b64.length / chunkSize);
+        var colRef = db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(roomId);
+        var p = Promise.resolve();
+        for (var i = 0; i < total; i++) {
+          (function(idx) {
+            p = p.then(function() {
+              return colRef.doc("c_" + String(idx).padStart(4, "0")).set({
+                index: idx, data: b64.slice(idx * chunkSize, (idx + 1) * chunkSize)
+              });
+            });
+          })(i);
+        }
+        return p.then(function() { return { mode: "chunks", chunkCount: total }; });
+      });
+    };
+
+    var tryFreeVaultSs = function() {
+      if (typeof window.kcUploadToFreeMediaVault !== "function") return Promise.reject(new Error("no_vault"));
+      var extA = (blob.type || "").indexOf("mp4") !== -1 ? "m4a" : "webm";
+      return window.kcUploadToFreeMediaVault(blob, "kavya_chaupal/swarsabha", roomId + "." + extA);
+    };
+    return tryFreeVaultSs().catch(function() { return tryStorage(); }).catch(function() { return tryChunks(); }).catch(function() { return { mode: "local" }; });
+  }
+
+  function fetchSsRecordingBlob(roomObj) {
+    if (!roomObj || !roomObj.id) return Promise.resolve(null);
+    return getSsRecFromDB(roomObj.id).then(function(localRec) {
+      if (localRec && localRec.blob) return localRec.blob;
+      if (roomObj.audioUrl) {
+        return fetch(roomObj.audioUrl).then(function(r) { return r.blob(); }).then(function(b) {
+          saveSsRecToDB(roomObj.id, b, { title: roomObj.title });
+          return b;
+        }).catch(function() { return null; });
+      }
+      if (roomObj.audioChunkCount > 0 && typeof db !== "undefined" && db) {
+        return db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(roomObj.id).get().then(function(snap) {
+          if (snap.empty) return null;
+          var parts = [];
+          snap.forEach(function(d) { parts.push(d.data() || {}); });
+          parts.sort(function(a, b) { return Number(a.index || 0) - Number(b.index || 0); });
+          try {
+            var fullB64 = parts.map(function(x) { return x.data || ""; }).join("").replace(/\s+/g, "");
+            var bin = atob(fullB64);
+            var u8 = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+            var blob = new Blob([u8], { type: roomObj.audioMime || "audio/webm" });
+            saveSsRecToDB(roomObj.id, blob, { title: roomObj.title });
+            return blob;
+          } catch (eB64) { return null; }
+        }).catch(function() { return null; });
+      }
+      return null;
+    });
+  }
+
+  function downloadSsAudioBlob(blob, title, mime) {
+    if (!blob) { ssToast("इस स्वर-सभा की ऑडियो रिकॉर्डिंग उपलब्ध नहीं है"); return; }
+    var ext = ((mime || blob.type || "").indexOf("mp4") !== -1 || (mime || blob.type || "").indexOf("m4a") !== -1) ? "m4a" : "webm";
+    var safeFile = "swarsabha_" + String(title || "recording").replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 24) + "_" + Date.now() + "." + ext;
+    var finalMime = String(mime || blob.type || "audio/mp4").split(";")[0].trim().toLowerCase() || "audio/mp4";
+
+    if (window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
+      blobToDataUrl(blob).then(function(dUrl) {
+        var res = window.KCAndroidMedia.saveAudioBase64(dUrl, safeFile, finalMime);
+        if (res && String(res).indexOf("OK:") === 0) {
+          ssToast("✅ स्वर-सभा रिकॉर्डिंग फ़ोन (Music/KavyaChaupal) में सेव हो गई ✨");
+        } else {
+          ssToast("⚠️ सेव त्रुटि — साझा करें विकल्प आज़माएँ");
+        }
+      }).catch(function() {});
+      return;
+    }
+
+    var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    if (isCap && typeof File !== "undefined" && navigator.share) {
+      try {
+        var fObj = new File([blob], safeFile, { type: finalMime });
+        if (!navigator.canShare || navigator.canShare({ files: [fObj] })) {
+          navigator.share({ files: [fObj], title: title || "काव्य चौपाल स्वर-सभा रिकॉर्डिंग" }).then(function() {
+            ssToast("✅ रिकॉर्डिंग साझा / सेव हो गई ✨");
+          }).catch(function() {});
+          return;
+        }
+      } catch (e) {}
+    }
+
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = safeFile; a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function() {
+      try { document.body.removeChild(a); } catch (e) {}
+      try { URL.revokeObjectURL(url); } catch (e) {}
+    }, 2000);
+    ssToast("⬇️ स्वर-सभा ऑडियो डाउनलोड हो रहा है ✓");
+  }
+
+  // ==================== 2. PERSISTENT DOM + DIRECT RAW AUDIO + CLONE-BASED RECORDER ====================
+  function ensureSwarSabhaDOM() {
+    try {
+      var legacyOv = document.getElementById("kc-swarsabha-overlay");
+      if (legacyOv && legacyOv.parentNode) legacyOv.parentNode.removeChild(legacyOv);
+    } catch (e) {}
+    if (!document.getElementById("kc-ss24-overlay")) {
+      var ov = document.createElement("div");
+      ov.id = "kc-ss24-overlay";
+      ov.innerHTML =
+        '<div class="ss-header">' +
+          '<div style="min-width:0; flex:1;">' +
+            '<div class="ss-brand-title">' +
+              '<span>🪔 स्वर-सभा</span>' +
+              '<span id="ss24-hdr-live-pill" class="ss-live-pulse" style="display:none;"><span class="ss-live-dot"></span>सजीव</span>' +
+              '<span id="ss24-hdr-rec-pill" class="ss-rec-pill" style="display:none;">⏺️ REC</span>' +
+            '</div>' +
+            '<div id="ss24-hdr-sub" style="font-size:11.5px; color:#FCE49C; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">सजीव काव्य ऑडियो मंच • रिकॉर्डिंग व रिप्ले सहित</div>' +
+          '</div>' +
+          '<div class="ss-hdr-btns" id="ss24-hdr-btns-wrap">' +
+            '<button type="button" id="ss24-mini-btn" class="ss-hdr-pill" onclick="ssToggleMinimize()">लघु करें</button>' +
+            '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बाहर</button>' +
+          '</div>' +
+        '</div>' +
+        '<div id="ss24-autoplay-bar" class="ss-autoplay-bar" onclick="ssUnlockAllRemoteAudio()">🔊 ध्वनि सुनने के लिए यहाँ स्पर्श करें (अधिक स्पष्ट स्वर हेतु)</div>' +
+        '<div id="kc-ss24-audio-pool" style="position:absolute; width:1px; height:1px; opacity:0.01; pointer-events:none; overflow:hidden;"></div>' +
+        '<div id="ss24-body" class="ss-body"></div>' +
+        '<div id="ss24-drawer" class="ss-drawer"></div>' +
+        '<div id="ss24-footer-dock" class="ss-footer-dock" style="display:none;"></div>' +
+        '<div id="ss24-daad-stage"></div>';
+      document.body.appendChild(ov);
+    }
+  }
+
+  // DIRECT RAW MIC ACQUISITION (IDENTICAL TO CHAUPAL SOCIAL CALLING — 100% LOUD & CLEAR ON ANDROID!)
+  function acquireRawMicStream() {
+    if (ssState.localRawStream && ssState.localRawStream.active && ssState.localRawStream.getAudioTracks().some(function(t) { return t.readyState === "live"; })) {
+      return Promise.resolve(ssState.localRawStream);
+    }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return Promise.reject(new Error("माइक्रोफ़ोन उपलब्ध नहीं है"));
+    }
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.enterCallAudioMode === "function") window.KCAndroidAudio.enterCallAudioMode(true); } catch (e) {}
+    return navigator.mediaDevices.getUserMedia({
+      audio: {
+        echoCancellation: true,
+        noiseSuppression: true,
+        autoGainControl: true,
+        googEchoCancellation: true,
+        googDAEchoCancellation: true,
+        googNoiseSuppression: true,
+        googHighpassFilter: true,
+        channelCount: 1
+      },
+      video: false
+    }).catch(function() {
+      return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    }).then(function(raw) {
+      ssState.localRawStream = raw;
+      // Passive read-only VAD on existing track WITHOUT cloning (preserves Android hardware AEC!)
+      try {
+        // v25.85 FIX: Keep Android hardware AEC pure by skipping WebAudio VAD on native Android WebView
+        var AC = (!window.KCAndroidAudio) ? (window.AudioContext || window.webkitAudioContext) : null;
+        if (AC && raw.getAudioTracks().length) {
+          if (!ssState.vadAudioCtx) ssState.vadAudioCtx = new AC();
+          if (ssState.vadAudioCtx.state === "suspended") ssState.vadAudioCtx.resume().catch(function() {});
+          ssState.vadCloneTrack = null;
+          var vSrc = ssState.vadAudioCtx.createMediaStreamSource(new MediaStream([raw.getAudioTracks()[0]]));
+          var an = ssState.vadAudioCtx.createAnalyser();
+          an.fftSize = 128;
+          vSrc.connect(an);
+          ssState.vadAnalyser = an;
+        }
+      } catch (e) {}
+      if (ssState.isRecording) addClonedTrackToRecBus("__local__", raw);
+      return raw;
+    });
+  }
+
+  function releaseMicStream() {
+    removeClonedTrackFromRecBus("__local__");
+    if (ssState.vadCloneTrack) { try { ssState.vadCloneTrack.stop(); } catch (e) {} ssState.vadCloneTrack = null; }
+    ssState.vadAnalyser = null;
+    if (ssState.localRawStream) {
+      try { ssState.localRawStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+      ssState.localRawStream = null;
+    }
+  }
+
+  function setLocalMicMute(isMuted) {
+    ssState.muted = !!isMuted;
+    if (ssState.localRawStream) {
+      ssState.localRawStream.getAudioTracks().forEach(function(t) { t.enabled = !ssState.muted; });
+    }
+    if (ssState.recClonedTracks.__local__) {
+      ssState.recClonedTracks.__local__.enabled = !ssState.muted;
+    }
+    if (ssState.activeRoomId && ssState.myPeerId && db) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+        .collection("participants").doc(ssState.myPeerId)
+        .set({ muted: ssState.muted, forceMuted: false, lastSeen: Date.now() }, { merge: true }).catch(function() {});
+    }
+    renderSwarSabhaFooter();
+  }
+
+  // ISOLATED CLONE-BASED RECORDING BUS (Clones tracks so Android WebView <audio> playback is NEVER muted!)
+  function ensureRecAudioCtx() {
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!ssState.recAudioCtx) {
+      ssState.recAudioCtx = new AC();
+      ssState.recMixDest = ssState.recAudioCtx.createMediaStreamDestination();
+    }
+    if (ssState.recAudioCtx.state === "suspended") ssState.recAudioCtx.resume().catch(function() {});
+    return ssState.recAudioCtx;
+  }
+
+  function addClonedTrackToRecBus(key, stream) {
+    if (!ssState.isRecording || !stream) return;
+    var aTr = stream.getAudioTracks()[0];
+    if (!aTr || aTr.readyState !== "live") return;
+    try {
+      var ctx = ensureRecAudioCtx();
+      if (!ctx || !ssState.recMixDest) return;
+      removeClonedTrackFromRecBus(key);
+      var cloned = aTr.clone();
+      ssState.recClonedTracks[key] = cloned;
+      var src = ctx.createMediaStreamSource(new MediaStream([cloned]));
+      src.connect(ssState.recMixDest);
+      ssState.recSources[key] = src;
+    } catch (e) {}
+  }
+
+  function removeClonedTrackFromRecBus(key) {
+    if (ssState.recSources[key]) { try { ssState.recSources[key].disconnect(); } catch (e) {} delete ssState.recSources[key]; }
+    if (ssState.recClonedTracks[key]) { try { ssState.recClonedTracks[key].stop(); } catch (e) {} delete ssState.recClonedTracks[key]; }
+  }
+
+  function pickBestAudioRecMime() {
+    if (typeof MediaRecorder === "undefined") return "";
+    var cands = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+    for (var i = 0; i < cands.length; i++) {
+      try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
+    }
+    return "";
+  }
+
+  function startSabhaAudioRecording() {
+    if (ssState.isRecording || typeof MediaRecorder === "undefined") return;
+    var ctx = ensureRecAudioCtx();
+    if (!ctx || !ssState.recMixDest) return;
+    ssState.isRecording = true;
+
+    if (ssState.localRawStream) addClonedTrackToRecBus("__local__", ssState.localRawStream);
+    Object.keys(ssState.remoteStreams || {}).forEach(function(pid) {
+      if (ssState.remoteStreams[pid]) addClonedTrackToRecBus(pid, ssState.remoteStreams[pid]);
+    });
+
+    var mime = pickBestAudioRecMime();
+    ssState.recChunks = [];
+    try {
+      var opts = { audioBitsPerSecond: 32000 };
+      if (mime) opts.mimeType = mime;
+      ssState.mediaRecorder = new MediaRecorder(ssState.recMixDest.stream, opts);
+    } catch (e1) {
+      try { ssState.mediaRecorder = new MediaRecorder(ssState.recMixDest.stream); }
+      catch (e2) { ssState.mediaRecorder = null; ssState.isRecording = false; return; }
+    }
+    ssState.mediaRecorder.ondataavailable = function(ev) {
+      if (ev && ev.data && ev.data.size > 0) ssState.recChunks.push(ev.data);
+    };
+    ssState.mediaRecorder.start(2000);
+    ssState.recStartMs = Date.now();
+    ssState.recElapsedSec = 0;
+    if (ssState.recTimerInt) clearInterval(ssState.recTimerInt);
+    ssState.recTimerInt = setInterval(function() {
+      if (!ssState.isRecording) return;
+      ssState.recElapsedSec = Math.floor((Date.now() - ssState.recStartMs) / 1000);
+      var rp = document.getElementById("ss24-hdr-rec-pill");
+      if (rp) { rp.style.display = "inline-flex"; rp.textContent = "⏺️ REC " + ssFmtSec(ssState.recElapsedSec); }
+    }, 1000);
+    var rp0 = document.getElementById("ss24-hdr-rec-pill");
+    if (rp0) { rp0.style.display = "inline-flex"; rp0.textContent = "⏺️ REC 00:00"; }
+  }
+
+  function stopSabhaAudioRecordingAsync() {
+    return new Promise(function(resolve) {
+      if (ssState.recTimerInt) { clearInterval(ssState.recTimerInt); ssState.recTimerInt = null; }
+      var rp = document.getElementById("ss24-hdr-rec-pill");
+      if (rp) rp.style.display = "none";
+      if (!ssState.isRecording || !ssState.mediaRecorder) {
+        ssState.isRecording = false;
+        Object.keys(ssState.recClonedTracks).forEach(removeClonedTrackFromRecBus);
+        resolve(null);
+        return;
+      }
+      var mr = ssState.mediaRecorder;
+      var dur = Math.max(1, Math.round((Date.now() - ssState.recStartMs) / 1000));
+      var mime = mr.mimeType || "audio/webm";
+      ssState.isRecording = false;
+      ssState.mediaRecorder = null;
+      var done = false;
+      var finish = function() {
+        if (done) return;
+        done = true;
+        Object.keys(ssState.recClonedTracks).forEach(removeClonedTrackFromRecBus);
+        var blob = ssState.recChunks.length ? new Blob(ssState.recChunks, { type: mime }) : null;
+        ssState.recChunks = [];
+        resolve(blob ? { blob: blob, mime: mime, durSec: dur } : null);
+      };
+      mr.onstop = finish;
+      setTimeout(finish, 1800);
+      try {
+        if (mr.state === "recording" || mr.state === "paused") mr.stop();
+        else finish();
+      } catch (e) { finish(); }
+    });
+  }
+
+  function playSoftTempleBell() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      var isTempCtx = !ssState.vadAudioCtx || ssState.vadAudioCtx.state === "closed";
+      var ctx = isTempCtx ? new AC() : ssState.vadAudioCtx;
+      if (ctx.state === "suspended") ctx.resume().catch(function() {});
+      var now = ctx.currentTime;
+      [528, 1056].forEach(function(freq, idx) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine"; osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.06 / (idx + 1), now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.6);
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.start(now); osc.stop(now + 1.65);
+      });
+      if (isTempCtx) {
+        setTimeout(function() {
+          try { if (ctx && ctx.state !== "closed") ctx.close().catch(function() {}); } catch (e) {}
+        }, 2100);
+      }
+    } catch (e) {}
+  }
+
+  window.ssStopBuiltinTanpura = function(silent) {
+    if (ssState.tanpuraNodes) {
+      try { ssState.tanpuraNodes.oscs.forEach(function(o) { try { o.stop(); o.disconnect(); } catch (e) {} }); } catch (e) {}
+      try { ssState.tanpuraNodes.gain.disconnect(); } catch (e) {}
+      try { if (ssState.tanpuraNodes.ctx && ssState.tanpuraNodes.ctx.state !== "closed") ssState.tanpuraNodes.ctx.close().catch(function() {}); } catch (e) {}
+      ssState.tanpuraNodes = null;
+    }
+    ssState.tanpuraOn = false;
+    if (!silent) {
+      renderSwarSabhaFooter();
+      if (ssState.openDrawer === "music") renderSwarSabhaDrawer(true);
+    }
+  };
+
+  window.ssToggleBuiltinTanpura = function() {
+    if (ssState.tanpuraOn) {
+      window.ssStopBuiltinTanpura(false);
+      ssToast("🔇 शाही तानपूरा धुन बंद");
+      return;
+    }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { ssToast("इस डिवाइस में वेब-ऑडियो उपलब्ध नहीं है"); return; }
+      var ctx = new AC();
+      if (ctx.state === "suspended") ctx.resume().catch(function() {});
+      var master = ctx.createGain();
+      master.gain.value = Number(ssState.tanpuraVol || 0.16);
+      var filt = ctx.createBiquadFilter();
+      filt.type = "lowpass";
+      filt.frequency.value = 620;
+      filt.connect(master);
+      master.connect(ctx.destination);
+      // Warm Indian Classical Sa-Pa-Sa tanpura chord (C3 - G3 - C4)
+      var freqs = [130.81, 196.0, 261.63];
+      var oscs = freqs.map(function(fr, idx) {
+        var o = ctx.createOscillator();
+        var g = ctx.createGain();
+        o.type = idx === 1 ? "triangle" : "sine";
+        o.frequency.value = fr;
+        g.gain.value = idx === 0 ? 0.45 : (idx === 1 ? 0.25 : 0.30);
+        o.connect(g);
+        g.connect(filt);
+        o.start();
+        return o;
+      });
+      ssState.tanpuraNodes = { ctx: ctx, gain: master, oscs: oscs };
+      ssState.tanpuraOn = true;
+      ssToast("🪕 शाही तानपूरा महफ़िल धुन चालू ✓");
+      renderSwarSabhaFooter();
+      if (ssState.openDrawer === "music") renderSwarSabhaDrawer(true);
+    } catch (e) {
+      ssToast("धुन प्रारंभ करने में त्रुटि");
+    }
+  };
+
+  window.ssSetTanpuraVol = function(val) {
+    var v = Math.max(0.03, Math.min(0.45, parseFloat(val) || 0.16));
+    ssState.tanpuraVol = v;
+    if (ssState.tanpuraNodes && ssState.tanpuraNodes.gain) {
+      ssState.tanpuraNodes.gain.gain.value = v;
+    }
+  };
+
+  window.ssPlayMp3Track = function() {
+    if (typeof window.kcPlayOrStopRealLibraryMusicForReader === "function") {
+      var r = window.kcPlayOrStopRealLibraryMusicForReader();
+      if (r.needsUpload) {
+        ssToast("नीचे '📁 फ़ोन से MP3 चुनें' बटन से अपनी धुन जोड़ें");
+      } else {
+        ssToast(r.playing ? ("🎵 MP3 संगीत चालू: " + r.name) : "🔇 MP3 संगीत बंद");
+      }
+      renderSwarSabhaFooter();
+      if (ssState.openDrawer === "music") renderSwarSabhaDrawer(true);
+    }
+  };
+
+  window.ssToggleTanpura = function() {
+    window.ssToggleDrawer("music");
+  };
+
+  // ==================== 3. ROCK-SOLID MULTI-SPEAKER WEBRTC MESH + UNIFIED WEBAUDIO MIXER (v24.20) ====================
+  function getPairId(a, b) { return (a < b) ? (a + "__" + b) : (b + "__" + a); }
+
+  function shouldConnectWebRTCWith(remotePeer) {
+    if (!remotePeer || remotePeer.peerId === ssState.myPeerId) return false;
+    var room = ssState.activeRoom;
+    if (!room) return false;
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var remoteIsSpeaker = (remotePeer.role === "host" || remotePeer.role === "cohost" || remotePeer.role === "speaker");
+    if (room.youtubeId) return amSpeaker && remoteIsSpeaker;
+    return amSpeaker || remoteIsSpeaker;
+  }
+
+  function ensureSsPlayMixer() {
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      if (!ssState.playAudioCtx || ssState.playAudioCtx.state === "closed") {
+        ssState.playAudioCtx = new AC();
+        ssState.playMasterGain = ssState.playAudioCtx.createGain();
+        ssState.playMasterGain.gain.value = ssState.speakerAudioMuted ? 0 : 1.0;
+        ssState.playMasterGain.connect(ssState.playAudioCtx.destination);
+      }
+      if (ssState.playAudioCtx.state === "suspended") {
+        ssState.playAudioCtx.resume().catch(function() {});
+      }
+      return ssState.playAudioCtx;
+    } catch (e) { return null; }
+  }
+
+  function attachRemoteAudioElement(remotePeerId, stream) {
+    var pool = document.getElementById("kc-ss24-audio-pool");
+    if (!pool || !stream) return;
+    var aTr = stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; });
+    if (!aTr) return;
+
+    var elId = "ss-rem-aud-" + remotePeerId;
+    var aud = document.getElementById(elId);
+    if (!aud) {
+      aud = document.createElement("audio");
+      aud.id = elId;
+      aud.autoplay = true;
+      aud.playsInline = true;
+      aud.setAttribute("autoplay", "true");
+      aud.setAttribute("playsinline", "true");
+      pool.appendChild(aud);
+    }
+
+    var curId = aud.getAttribute("data-tid") || "";
+    if (!aud.srcObject || curId !== aTr.id) {
+      aud.setAttribute("data-tid", aTr.id);
+      aud.srcObject = new MediaStream([aTr]);
+    }
+
+    aud.muted = !!ssState.speakerAudioMuted;
+    aud.volume = ssState.speakerAudioMuted ? 0 : 1.0;
+    if (aud.paused) {
+      aud.play().then(function() {
+        ssState.peerAudioOk[remotePeerId] = true;
+        ssState.audioUnlockNeeded = false;
+        var barOk = document.getElementById("ss24-autoplay-bar");
+        if (barOk) barOk.classList.remove("show");
+        var dot = document.getElementById("ss-aud-dot-" + remotePeerId);
+        if (dot) dot.textContent = "🟢";
+      }).catch(function() {
+        ssState.audioUnlockNeeded = true;
+        var bar = document.getElementById("ss24-autoplay-bar");
+        if (bar) bar.classList.add("show");
+      });
+    } else {
+      ssState.peerAudioOk[remotePeerId] = true;
+      var dot2 = document.getElementById("ss-aud-dot-" + remotePeerId);
+      if (dot2) dot2.textContent = "🟢";
+    }
+  }
+
+  window.ssUnlockAllRemoteAudio = function() {
+    ssState.audioUnlockNeeded = false;
+    if (ssState.vadAudioCtx && ssState.vadAudioCtx.state === "suspended") ssState.vadAudioCtx.resume().catch(function() {});
+    var bar = document.getElementById("ss24-autoplay-bar");
+    if (bar) bar.classList.remove("show");
+    var pool = document.getElementById("kc-ss24-audio-pool");
+    if (pool) {
+      pool.querySelectorAll("audio").forEach(function(a) {
+        a.muted = !!ssState.speakerAudioMuted;
+        a.volume = ssState.speakerAudioMuted ? 0 : 1.0;
+        if (a.srcObject && a.paused) a.play().catch(function() {});
+      });
+    }
+  };
+
+  window.ssToggleSpeakerAudio = function() {
+    ssState.speakerAudioMuted = !ssState.speakerAudioMuted;
+    window.ssUnlockAllRemoteAudio();
+    renderSwarSabhaFooter();
+    ssToast(ssState.speakerAudioMuted ? "🔇 सभा की आवाज़ बंद (स्पीकर म्यूट)" : "🔊 सभा की आवाज़ चालू ✓");
+  };
+
+  window.ssResyncAllAudioPeers = function() {
+    if (!ssState.activeRoomId) return;
+    window.ssUnlockAllRemoteAudio();
+    Object.keys(ssState.peers).forEach(closePeerConnection);
+    syncWebRTCPeers();
+    ssToast("↻ सभी प्रतिभागियों का ऑडियो री-सिंक किया जा रहा है…");
+  };
+
+  function closePeerConnection(remotePeerId) {
+    var entry = ssState.peers[remotePeerId];
+    if (entry) {
+      try { if (entry.unsubSig) entry.unsubSig(); } catch (e) {}
+      try { if (entry.unsubIce) entry.unsubIce(); } catch (e) {}
+      try { if (entry.pc) entry.pc.close(); } catch (e) {}
+      delete ssState.peers[remotePeerId];
+    }
+    if (ssState.playSources[remotePeerId]) {
+      try { ssState.playSources[remotePeerId].src.disconnect(); } catch (e) {}
+      try { ssState.playSources[remotePeerId].gain.disconnect(); } catch (e) {}
+      delete ssState.playSources[remotePeerId];
+    }
+    removeClonedTrackFromRecBus(remotePeerId);
+    delete ssState.remoteStreams[remotePeerId];
+    delete ssState.peerAudioOk[remotePeerId];
+    var aud = document.getElementById("ss-rem-aud-" + remotePeerId);
+    if (aud && aud.parentNode) aud.parentNode.removeChild(aud);
+  }
+
+  function ssEnsureLocalMicTrackOnPc(pc) {
+    if (!pc || pc.signalingState === "closed") return false;
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (!amSpeaker || !ssState.localRawStream) return false;
+    var locTr = ssState.localRawStream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; });
+    if (!locTr) return false;
+    var senders = pc.getSenders ? pc.getSenders() : [];
+    var existing = senders.find(function(s) { return s.track && s.track.kind === "audio"; });
+    if (existing) {
+      if (existing.track !== locTr && existing.replaceTrack) {
+        existing.replaceTrack(locTr).catch(function() {});
+      }
+      return false;
+    }
+    try {
+      pc.addTrack(locTr, ssState.localRawStream);
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function ssRequestOrSendOffer(remotePeerId, iceRestartFlag) {
+    var entry = ssState.peers[remotePeerId];
+    if (!entry || !db || !ssState.activeRoomId) return;
+    if (entry.isOfferer) {
+      ssSendFreshOffer(remotePeerId, !!iceRestartFlag);
+    } else {
+      entry.lastOfferSentAt = Date.now();
+      entry.sigDocRef.set({
+        renegReqAt: Date.now(),
+        renegFrom: ssState.myPeerId
+      }, { merge: true }).catch(function() {});
+    }
+  }
+
+  function ssSendFreshOffer(remotePeerId, iceRestartFlag) {
+    var entry = ssState.peers[remotePeerId];
+    if (!entry || !entry.isOfferer || !db || !ssState.activeRoomId) return;
+    var pc = entry.pc;
+    if (!pc || pc.signalingState === "closed" || entry.makingOffer) return;
+
+    entry.makingOffer = true;
+    entry.lastOfferSentAt = Date.now();
+    var newOfferId = "off_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+    entry.currentOfferId = newOfferId;
+
+    ssEnsureLocalMicTrackOnPc(pc);
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var hasAnyAudioTrans = (pc.getTransceivers ? pc.getTransceivers().some(function(tr) { return tr.receiver && tr.receiver.track && tr.receiver.track.kind === "audio"; }) : false);
+    if (!amSpeaker && !hasAnyAudioTrans && pc.addTransceiver) {
+      try { pc.addTransceiver("audio", { direction: "recvonly" }); } catch (e) {}
+    }
+
+    var pReset = (pc.signalingState !== "stable")
+      ? pc.setLocalDescription({ type: "rollback" }).catch(function() {})
+      : Promise.resolve();
+
+    pReset.then(function() {
+      return pc.createOffer({ offerToReceiveAudio: true, iceRestart: !!iceRestartFlag });
+    }).then(function(off) {
+      off.sdp = ssOptimizeVoiceSdp(off.sdp, ssState.netMode);
+      return pc.setLocalDescription(off);
+    }).then(function() {
+      applySenderBitrate(pc);
+      return entry.sigDocRef.set({
+        offerId: newOfferId,
+        offerFrom: ssState.myPeerId,
+        offer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
+        answer: null,
+        updatedAt: Date.now()
+      }, { merge: true });
+    }).catch(function() {}).finally(function() {
+      entry.makingOffer = false;
+    });
+  }
+
+  function ensurePeerConnection(remotePeerId, remoteMetaSig) {
+    if (!db || !ssState.activeRoomId || !remotePeerId || remotePeerId === ssState.myPeerId) return;
+    var existing = ssState.peers[remotePeerId];
+    if (existing) {
+      if (remoteMetaSig && existing.remoteMetaSig && existing.remoteMetaSig !== remoteMetaSig) {
+        closePeerConnection(remotePeerId);
+      } else {
+        if (ssEnsureLocalMicTrackOnPc(existing.pc)) {
+          ssRequestOrSendOffer(remotePeerId, false);
+        }
+        return;
+      }
+    }
+
+    var pairId = getPairId(ssState.myPeerId, remotePeerId);
+    var isOfferer = (ssState.myPeerId < remotePeerId);
+    var pc = new RTCPeerConnection(ssGetIceConfig());
+    var sigDocRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("signals").doc(pairId);
+
+    var entry = {
+      pc: pc,
+      isOfferer: isOfferer,
+      sigDocRef: sigDocRef,
+      remoteMetaSig: remoteMetaSig || "",
+      makingOffer: false,
+      currentOfferId: "",
+      appliedOfferId: "",
+      appliedAnswerId: "",
+      lastRenegHandled: Date.now() - 500,
+      lastOfferSentAt: 0,
+      iceQueue: [],
+      seenCandIds: {},
+      unsubSig: null,
+      unsubIce: null
+    };
+    ssState.peers[remotePeerId] = entry;
+
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    ssEnsureLocalMicTrackOnPc(pc);
+    if (!amSpeaker && isOfferer && pc.addTransceiver) {
+      try { pc.addTransceiver("audio", { direction: "recvonly" }); } catch (e) {}
+    }
+
+    var remoteStream = new MediaStream();
+    ssState.remoteStreams[remotePeerId] = remoteStream;
+
+    pc.ontrack = function(ev) {
+      var strm = (ev.streams && ev.streams[0]) ? ev.streams[0] : remoteStream;
+      if (ev.track && strm === remoteStream && !remoteStream.getTracks().some(function(x) { return x.id === ev.track.id; })) {
+        remoteStream.addTrack(ev.track);
+      }
+      ssState.remoteStreams[remotePeerId] = strm;
+      attachRemoteAudioElement(remotePeerId, strm);
+      if (ssState.isRecording) addClonedTrackToRecBus(remotePeerId, strm);
+    };
+
+    pc.onicecandidate = function(ev) {
+      if (!ev.candidate || !ssState.activeRoomId) return;
+      sigDocRef.collection("ice").add({
+        from: ssState.myPeerId,
+        oid: entry.currentOfferId || entry.appliedOfferId || "",
+        cand: ev.candidate.toJSON(),
+        at: Date.now()
+      }).catch(function() {});
+    };
+
+    pc.oniceconnectionstatechange = function() {
+      var ics = pc.iceConnectionState || "";
+      if (ics === "connected" || ics === "completed") {
+        ssState.peerAudioOk[remotePeerId] = true;
+        var dotOk = document.getElementById("ss-aud-dot-" + remotePeerId);
+        if (dotOk) dotOk.textContent = "🟢";
+        var strm = ssState.remoteStreams[remotePeerId];
+        if (strm && strm.getAudioTracks().length) attachRemoteAudioElement(remotePeerId, strm);
+      } else if (ics === "failed") {
+        ssRequestOrSendOffer(remotePeerId, true);
+      }
+    };
+
+    entry.unsubSig = sigDocRef.onSnapshot(function(snap) {
+      if (!snap.exists || !ssState.peers[remotePeerId] || pc.signalingState === "closed") return;
+      var d = snap.data() || {};
+      var oid = d.offerId || "";
+
+      if (entry.isOfferer && d.renegReqAt && d.renegFrom === remotePeerId && Number(d.renegReqAt) > entry.lastRenegHandled) {
+        entry.lastRenegHandled = Number(d.renegReqAt);
+        ssSendFreshOffer(remotePeerId, false);
+        return;
+      }
+
+      if (!entry.isOfferer && d.offer && d.offerFrom === remotePeerId && oid && oid !== entry.appliedOfferId) {
+        entry.appliedOfferId = oid;
+        entry.currentOfferId = oid;
+        var pPrep = (pc.signalingState !== "stable") ? pc.setLocalDescription({ type: "rollback" }).catch(function() {}) : Promise.resolve();
+        pPrep.then(function() {
+          return pc.setRemoteDescription(new RTCSessionDescription(d.offer));
+        }).then(function() {
+          ssEnsureLocalMicTrackOnPc(pc);
+          return pc.createAnswer();
+        }).then(function(ans) {
+          ans.sdp = ssOptimizeVoiceSdp(ans.sdp, ssState.netMode);
+          return pc.setLocalDescription(ans);
+        }).then(function() {
+          applySenderBitrate(pc);
+          return sigDocRef.set({
+            answerOfferId: oid,
+            answerFrom: ssState.myPeerId,
+            answer: { type: pc.localDescription.type, sdp: pc.localDescription.sdp },
+            answeredAt: Date.now()
+          }, { merge: true });
+        }).then(function() {
+          while (entry.iceQueue.length) {
+            pc.addIceCandidate(new RTCIceCandidate(entry.iceQueue.shift())).catch(function() {});
+          }
+        }).catch(function() {});
+      }
+
+      if (entry.isOfferer && d.answer && d.answerFrom === remotePeerId && d.answerOfferId === entry.currentOfferId && oid !== entry.appliedAnswerId) {
+        if (pc.signalingState === "have-local-offer") {
+          entry.appliedAnswerId = oid;
+          pc.setRemoteDescription(new RTCSessionDescription(d.answer)).then(function() {
+            while (entry.iceQueue.length) {
+              pc.addIceCandidate(new RTCIceCandidate(entry.iceQueue.shift())).catch(function() {});
+            }
+          }).catch(function() {});
+        }
+      }
+    }, function() {});
+
+    entry.unsubIce = sigDocRef.collection("ice").onSnapshot(function(snap) {
+      if (!ssState.peers[remotePeerId] || pc.signalingState === "closed") return;
+      snap.docChanges().forEach(function(chg) {
+        if (chg.type !== "added") return;
+        var cid = chg.doc.id;
+        if (entry.seenCandIds[cid]) return;
+        entry.seenCandIds[cid] = true;
+        var cd = chg.doc.data() || {};
+        if (!cd.cand || cd.from !== remotePeerId) return;
+        var activeOid = entry.currentOfferId || entry.appliedOfferId;
+        if (cd.oid && activeOid && cd.oid !== activeOid) return;
+        if (pc.remoteDescription && pc.remoteDescription.type) {
+          pc.addIceCandidate(new RTCIceCandidate(cd.cand)).catch(function() {});
+        } else {
+          entry.iceQueue.push(cd.cand);
+        }
+      });
+    }, function() {});
+
+    if (isOfferer) {
+      ssSendFreshOffer(remotePeerId, false);
+      setTimeout(function() {
+        var e2 = ssState.peers[remotePeerId];
+        if (!e2 || !e2.pc || e2.pc.signalingState === "closed") return;
+        var ics2 = e2.pc.iceConnectionState || "";
+        if (ics2 !== "connected" && ics2 !== "completed" && !e2.appliedAnswerId) {
+          ssSendFreshOffer(remotePeerId, false);
+        }
+      }, 2200);
+    } else {
+      setTimeout(function() {
+        var e3 = ssState.peers[remotePeerId];
+        if (!e3 || !e3.pc || e3.pc.signalingState === "closed") return;
+        var ics3 = e3.pc.iceConnectionState || "";
+        if (ics3 !== "connected" && ics3 !== "completed" && !e3.appliedOfferId) {
+          ssRequestOrSendOffer(remotePeerId, false);
+        }
+      }, 1600);
+    }
+  }
+
+  function syncWebRTCPeers() {
+    if (ssState.acquiringMic) return;
+    var desired = {};
+    Object.keys(ssState.participants).forEach(function(pid) {
+      var p = ssState.participants[pid];
+      if (shouldConnectWebRTCWith(p)) {
+        desired[pid] = (p.role || "listener") + "|" + (p.mediaSessionId || "");
+      }
+    });
+    Object.keys(ssState.peers).forEach(function(pid) { if (!desired[pid]) closePeerConnection(pid); });
+    Object.keys(desired).forEach(function(pid) { ensurePeerConnection(pid, desired[pid]); });
+  }
+
+  function startAudioHealthAndVadLoops() {
+    if (ssState.vadTimer) clearInterval(ssState.vadTimer);
+    ssState.vadTimer = setInterval(function() {
+      if (!ssState.activeRoomId) return;
+      if (ssState.vadAnalyser && !ssState.muted) {
+        var arr = new Uint8Array(ssState.vadAnalyser.frequencyBinCount);
+        ssState.vadAnalyser.getByteFrequencyData(arr);
+        var sum = 0; for (var i = 0; i < arr.length; i++) sum += arr[i];
+        var avg = sum / arr.length;
+        var myTile = document.getElementById("ss-tile-" + ssState.myPeerId);
+        if (myTile) myTile.classList.toggle("speaking", avg > 12);
+      }
+    }, 260);
+
+    if (ssState.healthTimer) clearInterval(ssState.healthTimer);
+    ssState.healthTimer = setInterval(function() {
+      if (!ssState.activeRoomId) return;
+      var now = Date.now();
+      Object.keys(ssState.peers).forEach(function(pid) {
+        var e = ssState.peers[pid];
+        if (!e || !e.pc) return;
+        var ics = e.pc.iceConnectionState || "";
+        if (ics !== "connected" && ics !== "completed" && !e.makingOffer && (now - (e.lastOfferSentAt || 0) > 6500)) {
+          ssRequestOrSendOffer(pid, ics === "failed" || ics === "disconnected");
+        }
+        if ((ics === "connected" || ics === "completed") && ssState.remoteStreams[pid]) {
+          attachRemoteAudioElement(pid, ssState.remoteStreams[pid]);
+        }
+      });
+    }, 4000);
+  }
+
+  // ==================== 4. LIVE ROOMS + ARCHIVE SYNC, HOME BANNER & LOBBY ====================
+  function initSwarSabhaRoomsSync() {
+    if (!db) return;
+    window.__KC_GLOBAL_UNSUBS__ = window.__KC_GLOBAL_UNSUBS__ || [];
+    var _unsubRooms = db.collection(ROOT_COL).doc(SS_COL).collection("items").where("active", "==", true).onSnapshot(function(snap) {
+      var activeList = [];
+      var now = Date.now();
+      snap.forEach(function(doc) {
+        var d = Object.assign({ id: doc.id }, doc.data() || {});
+        if (d.active && (!d.updatedAt || (now - d.updatedAt < 10800000))) activeList.push(d);
+      });
+      activeList.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
+      ssState.rooms = activeList;
+
+      renderSwarSabhaHomeBanner();
+      var ov = document.getElementById("kc-ss24-overlay");
+      if (ov && ov.classList.contains("open") && !ssState.activeRoomId && !window.__KC_SS_ACTIVE_ROOM_ID__) renderSwarSabhaLobby();
+    }, function() {});
+    window.__KC_GLOBAL_UNSUBS__.push(_unsubRooms);
+  }
+
+  function renderSwarSabhaHomeBanner() {
+    var box = document.getElementById("kc-swarsabha-live-banner");
+    if (!box) return;
+    if (!ssState.rooms.length) { box.innerHTML = ""; return; }
+    var r = ssState.rooms[0];
+    var me = ssGetMyIdentity();
+    var amHost = ssIsUserHostOfRoom(r, me);
+    box.innerHTML =
+      '<div class="ss-live-home-strip" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' +
+        '<div style="flex:1; min-width:190px;">' +
+          '<div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:3px;">' +
+            '<span class="ss-live-pulse"><span class="ss-live-dot"></span>स्वर-सभा सजीव है</span>' +
+            (r.recordingEnabled ? '<span class="ss-rec-pill">⏺️ REC</span>' : '') +
+            '<span style="font-size:11px; color:#FCE49C; font-weight:700;">' + (r.youtubeId ? "🌐 महा-सभा" : "🎙️ ऑडियो स्पेस") + '</span>' +
+          '</div>' +
+          '<div class="font-royal" style="font-size:18px; color:#FFE8A3;">🪔 ' + ssEsc(r.title || "काव्य चौपाल स्वर-सभा") + '</div>' +
+          '<div style="font-size:12px; color:rgba(255,249,236,0.88);">सूत्रधार: ' + ssEsc(r.hostName || "काव्य चौपाल") + '</div>' +
+        '</div>' +
+        '<button type="button" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;">' + (amHost ? "👑 सूत्रधार जुड़ें →" : "🎧 सभा में जुड़ें →") + '</button>' +
+      '</div>';
+  }
+
+  var _kcSsArchiveFetchedAt = 0;
+  function kcLoadSwarSabhaArchiveOnDemand(forceNow) {
+    if (!db || typeof ROOT_COL === "undefined") return;
+    var nowMs = Date.now();
+    if (!forceNow && _kcSsArchiveFetchedAt && (nowMs - _kcSsArchiveFetchedAt) < 90000) return;
+    _kcSsArchiveFetchedAt = nowMs;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").where("active", "==", false).limit(20).get().then(function(snap) {
+      var ended = [];
+      snap.forEach(function(doc) {
+        var d = Object.assign({ id: doc.id }, doc.data() || {});
+        if (d.active === false || d.endedAt) ended.push(d);
+      });
+      ended.sort(function(a, b) { return Number(b.endedAt || b.createdAt || 0) - Number(a.endedAt || a.createdAt || 0); });
+      ssState.archivedRooms = ended.slice(0, 20);
+      var ov = document.getElementById("kc-ss24-overlay");
+      if (ov && ov.classList.contains("open") && !ssState.activeRoomId) renderSwarSabhaLobby();
+    }).catch(function() {});
+  }
+
+  window.openSwarSabhaLobby = function() {
+    ensureSwarSabhaDOM();
+    var ov = document.getElementById("kc-ss24-overlay");
+    ov.classList.add("open");
+    ov.classList.remove("minimized");
+    ssState.minimized = false;
+    if (ssState.activeRoomId) renderSwarSabhaRoom();
+    else {
+      renderSwarSabhaLobby();
+      kcLoadSwarSabhaArchiveOnDemand(false);
+    }
+  };
+
+  function renderSwarSabhaLobby() {
+    var body = document.getElementById("ss24-body");
+    var dock = document.getElementById("ss24-footer-dock");
+    var drawer = document.getElementById("ss24-drawer");
+    var livePill = document.getElementById("ss24-hdr-live-pill");
+    var recPill = document.getElementById("ss24-hdr-rec-pill");
+    var sub = document.getElementById("ss24-hdr-sub");
+    var hdrBtns = document.getElementById("ss24-hdr-btns-wrap");
+    if (dock) dock.style.display = "none";
+    if (drawer) drawer.classList.remove("open");
+    if (livePill) livePill.style.display = "none";
+    if (recPill) recPill.style.display = "none";
+    if (sub) sub.textContent = "ट्विटर स्पेस स्तर का काव्य ऑडियो मंच • रिकॉर्डिंग, रिप्ले व डाउनलोड सहित";
+    if (hdrBtns) hdrBtns.innerHTML = '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बंद करें</button>';
+
+    var me = ssGetMyIdentity();
+    var canAdminEnd = ssIsAppAdmin();
+
+    var justEndedHtml = "";
+    if (ssState.lastEndedReplay) {
+      var lr = ssState.lastEndedReplay;
+      justEndedHtml =
+        '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:rgba(123,22,32,0.45);">' +
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">' +
+            '<strong style="font-size:15px; color:#FEF08A;">🎉 स्वर-सभा रिकॉर्डिंग तैयार! (' + ssFmtSec(lr.durSec) + ')</strong>' +
+            '<button type="button" class="ss-hdr-pill" onclick="ssDismissJustEndedReplay()">✕</button>' +
+          '</div>' +
+          '<div style="font-size:12.5px; color:#FFF9EC; margin-bottom:6px;">🪔 ' + ssEsc(lr.title) + '</div>' +
+          (lr.blobUrl ? '<audio class="ss-replay-audio" controls src="' + ssEsc(lr.blobUrl) + '"></audio>' : '') +
+          '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:9px;">' +
+            '<button type="button" class="ss-hdr-pill gold" onclick="ssDownloadArchiveById(kcSafeDec(\'' + kcSafeArg(lr.roomId) + '\'))">⬇️ ऑडियो डाउनलोड करें</button>' +
+            '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.55); border-color:#86EFAC;" onclick="ssShareSpaceLink(kcSafeDec(\'' + kcSafeArg(lr.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(lr.hostName || '') + '\'), true)">📲 WhatsApp शेयर</button>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var roomsHTML = ssState.rooms.length
+      ? ssState.rooms.map(function(r) {
+          var isOwnerOrAdm = ssIsUserHostOfRoom(r, me) || canAdminEnd;
+          return '<div class="ss-archive-card" style="border-color:#F7DC8B;">' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
+              '<div style="flex:1; min-width:170px; cursor:pointer;" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' +
+                '<div style="display:flex; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">' +
+                  '<span class="ss-live-pulse"><span class="ss-live-dot"></span>सजीव</span>' +
+                  (r.recordingEnabled ? '<span class="ss-rec-pill">⏺️ REC</span>' : '') +
+                '</div>' +
+                '<div class="font-royal" style="font-size:18px; color:#FCE49C;">🪔 ' + ssEsc(r.title) + '</div>' +
+                '<div style="font-size:12px; color:rgba(255,249,236,0.85);">सूत्रधार: ' + ssEsc(r.hostName) + '</div>' +
+              '</div>' +
+              '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+                '<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' + (ssIsUserHostOfRoom(r, me) ? "👑 मंच खोलें" : "🎧 जुड़ें") + '</button>' +
+                (isOwnerOrAdm ? '<button type="button" class="ss-hdr-pill danger" onclick="ssForceEndRoomFromLobby(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">⏹️ समाप्त</button>' : '') +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        }).join("")
+      : '<div style="text-align:center; padding:14px 8px; font-size:12.5px; color:rgba(255,249,236,0.82);">अभी कोई स्वर-सभा सजीव नहीं है — नीचे से नई स्वर-सभा आरम्भ करें 🪔</div>';
+
+    var archiveHTML = ssState.archivedRooms.length
+      ? ssState.archivedRooms.map(function(ar) {
+          var durTxt = ar.audioDurationSec
+            ? ssFmtSec(ar.audioDurationSec)
+            : (ar.endedAt && ar.createdAt ? Math.max(1, Math.round((ar.endedAt - ar.createdAt) / 60000)) + " मिनट" : "");
+          var canDel = ssIsUserHostOfRoom(ar, me) || canAdminEnd;
+          var hasRec = !!(ar.hasRecording || ar.audioUrl || ar.audioChunkCount > 0 || ssState.replayUrlsById[ar.id]);
+          var activeAudioUrl = ssState.replayUrlsById[ar.id] || "";
+          return '<div class="ss-archive-card">' +
+            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">' +
+              '<div style="flex:1; min-width:170px;">' +
+                '<div style="font-weight:800; color:#FFE8A3; font-size:14.5px;">🪔 ' + ssEsc(ar.title || "स्वर-सभा") + '</div>' +
+                '<div style="font-size:11.5px; color:rgba(255,249,236,0.82); margin-top:2px;">सूत्रधार: ' + ssEsc(ar.hostName || "काव्य चौपाल") + (durTxt ? (" • अवधि: " + durTxt) : "") + '</div>' +
+              '</div>' +
+              '<div style="display:flex; gap:5px; flex-wrap:wrap;">' +
+                (hasRec ? '<button type="button" class="ss-hdr-pill gold" onclick="ssPlayArchiveById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'))">▶️ पुनः सुनें</button>' : '') +
+                (hasRec ? '<button type="button" class="ss-hdr-pill" onclick="ssDownloadArchiveById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'))">⬇️ डाउनलोड</button>' : '') +
+                (ar.youtubeId ? '<a href="https://www.youtube.com/watch?v=' + ssEsc(ar.youtubeId) + '" target="_blank" rel="noopener" class="ss-hdr-pill" style="text-decoration:none; background:#DC2626;">▶ YouTube</a>' : '') +
+                '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.45); border-color:#86EFAC;" onclick="ssShareSpaceLink(kcSafeDec(\'' + kcSafeArg(ar.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(ar.hostName || '') + '\'), true)">📲</button>' +
+                (canDel ? '<button type="button" class="ss-hdr-pill danger" onclick="ssDeleteArchivedSabha(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'))">🗑️</button>' : '') +
+              '</div>' +
+            '</div>' +
+            (activeAudioUrl ? '<audio class="ss-replay-audio" controls autoplay src="' + ssEsc(activeAudioUrl) + '"></audio>' : '') +
+            (!hasRec && !ar.youtubeId ? '<div style="font-size:11px; color:rgba(255,249,236,0.62); margin-top:5px;">(बिना ऑडियो रिकॉर्डिंग वाली विगत सभा)</div>' : '') +
+          '</div>';
+        }).join("")
+      : '<div style="font-size:12px; color:rgba(255,249,236,0.75);">समाप्त हुई स्वर-सभाओं की ऑडियो रिकॉर्डिंग, रिप्ले प्लेयर और डाउनलोड बटन यहाँ स्वतः सुरक्षित रहेंगे।</div>';
+
+    body.innerHTML =
+      justEndedHtml +
+      '<div class="ss-mandap-card">' +
+        '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:7px;">🔴 सजीव स्वर-सभाएँ (' + ssState.rooms.length + ')</div>' +
+        roomsHTML +
+      '</div>' +
+      '<div class="ss-mandap-card">' +
+        '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:6px;">🎙️ नई स्वर-सभा आरम्भ करें</div>' +
+        '<div class="field" style="margin-bottom:9px;">' +
+          '<label style="color:#FCE49C;">सभा का शीर्षक / विषय</label>' +
+          '<input id="ss-create-title" type="text" value="काव्य चौपाल — साप्ताहिक स्वर-सभा" placeholder="जैसे: वसंत काव्य गोष्ठी..." style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
+        '</div>' +
+        '<div class="two-fields" style="margin-bottom:9px;">' +
+          '<div class="field" style="margin:0;">' +
+            '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
+            '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
+              '<option value="2g">📶 कम-नेट (24k)</option>' +
+              '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
+              '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
+            '</select>' +
+          '</div>' +
+          '<div class="field" style="margin:0;">' +
+            '<label style="color:#FCE49C;">🌐 YouTube लिंक (वैकल्पिक)</label>' +
+            '<input id="ss-create-yt" type="text" placeholder="वैकल्पिक लाइव लिंक" style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
+          '</div>' +
+        '</div>' +
+        '<label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:11px; background:rgba(250,204,21,0.12); border:1px solid rgba(247,220,139,0.45); font-size:12.5px; font-weight:700; color:#FEF08A; margin-bottom:10px; cursor:pointer;">' +
+          '<input type="checkbox" id="ss-create-record" checked style="width:18px; height:18px; accent-color:#D97706;" />' +
+          '<span>⏺️ स्वर-सभा रिकॉर्ड करें (समाप्ति के बाद रिप्ले व डाउनलोड हेतु)</span>' +
+        '</label>' +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">' +
+          '<span style="font-size:12px; color:#FCE49C;">सूत्रधार: <strong>' + ssEsc(me.name) + '</strong></span>' +
+          '<button type="button" class="action-btn gold" style="padding:10px 18px; font-size:13.5px;" onclick="createAndStartSwarSabha()">🪔 स्वर-सभा आरम्भ करें</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ss-mandap-card">' +
+        '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:8px;">📜 विगत स्वर-सभाएँ — रिप्ले व डाउनलोड (' + ssState.archivedRooms.length + ')</div>' +
+        archiveHTML +
+      '</div>';
+  }
+
+  // ==================== 5. ZERO-KICK CREATE & JOIN (PERMANENT HOST ON STAGE!) ====================
+  window.createAndStartSwarSabha = function() {
+    if (!db) { ssToast("क्लाउड जुड़ाव उपलब्ध नहीं है"); return; }
+    if (ssState.creatingRoom) return;
+    ssState.creatingRoom = true;
+
+    var titleEl = document.getElementById("ss-create-title");
+    var netEl = document.getElementById("ss-create-net");
+    var ytEl = document.getElementById("ss-create-yt");
+    var recEl = document.getElementById("ss-create-record");
+    var title = (titleEl && titleEl.value.trim()) || "काव्य चौपाल — स्वर-सभा";
+    ssState.netMode = (netEl && netEl.value) || "3g";
+    var rawYt = (ytEl && ytEl.value.trim()) || "";
+    var ytId = (typeof extractYouTubeId === "function") ? extractYouTubeId(rawYt) : "";
+    if (!ytId && /^[A-Za-z0-9_-]{11}$/.test(rawYt)) ytId = rawYt;
+    var enableRec = recEl ? !!recEl.checked : true;
+
+    var me = ssGetMyIdentity();
+    var roomId = "ss_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    // Keep roomDoc lightweight (<20KB) so Firestore writes instantaneously without stalls!
+    var safeHostPhoto = (me.photo && me.photo.length < 35000) ? me.photo : "";
+    var roomDoc = {
+      id: roomId,
+      title: title,
+      hostPeerId: me.peerId,
+      hostDeviceTag: me.deviceTag,
+      hostEmail: me.email || "",
+      hostName: me.name,
+      hostPhoto: safeHostPhoto,
+      cohostPeerIds: [],
+      kickedPeers: {},
+      allowRequests: true,
+      recordingEnabled: enableRec,
+      youtubeId: ytId,
+      netMode: ssState.netMode,
+      pinnedTitle: "",
+      pinnedPoet: "",
+      pinnedText: "",
+      timerEndAt: 0,
+      muteAllAt: 0,
+      active: true,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+
+    ssToast("🎙️ स्वर-सभा मंच तैयार हो रहा है…");
+    acquireRawMicStream().then(function() {
+      return db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set(roomDoc);
+    }).then(function() {
+      ssState.creatingRoom = false;
+      if (typeof pushNotification === "function") {
+        pushNotification("🪔 स्वर-सभा सजीव आरम्भ!", me.name + " ने “" + title + "” आरम्भ की है। अभी जुड़ें!", "swar_sabha", roomId, "");
+      }
+      joinSwarSabhaRoom(roomId, "host", roomDoc);
+    }).catch(function(err) {
+      ssState.creatingRoom = false;
+      ssToast("⚠️ माइक्रोफ़ोन अनुमति दें: " + (err && err.message ? err.message : ""));
+    });
+  };
+
+  function cleanupListenersOnly() {
+    if (ssState.unsubRoom) { try { ssState.unsubRoom(); } catch (e) {} ssState.unsubRoom = null; }
+    if (ssState.unsubParts) { try { ssState.unsubParts(); } catch (e) {} ssState.unsubParts = null; }
+    if (ssState.unsubChat) { try { ssState.unsubChat(); } catch (e) {} ssState.unsubChat = null; }
+    if (ssState.unsubReact) { try { ssState.unsubReact(); } catch (e) {} ssState.unsubReact = null; }
+    if (ssState.heartbeatTimer) { clearInterval(ssState.heartbeatTimer); ssState.heartbeatTimer = null; }
+    if (ssState.vadTimer) { clearInterval(ssState.vadTimer); ssState.vadTimer = null; }
+    if (ssState.healthTimer) { clearInterval(ssState.healthTimer); ssState.healthTimer = null; }
+    if (ssState.timerInterval) { clearInterval(ssState.timerInterval); ssState.timerInterval = null; }
+  }
+
+  window.joinSwarSabhaRoom = function(roomId, forcedRole, preloadedRoom) {
+    if (!db || !roomId) return;
+    ensureSwarSabhaDOM();
+
+    // Always clean up old listeners & old room cleanly (even if rejoining same room!)
+    if (ssState.activeRoomId && ssState.activeRoomId !== roomId) {
+      leaveSwarSabhaRoom(true);
+    } else {
+      cleanupListenersOnly();
+      Object.keys(ssState.peers).forEach(closePeerConnection);
+    }
+
+    var myEpoch = ++ssState.joinEpoch;
+    var me = ssGetMyIdentity();
+    var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId);
+    var cachedRoom = preloadedRoom || ssState.rooms.find(function(x) { return x && x.id === roomId; }) || null;
+
+    var proceedJoin = function(roomData) {
+      if (myEpoch !== ssState.joinEpoch) return;
+      if (!roomData || roomData.active === false) {
+        ssToast("यह स्वर-सभा समाप्त हो चुकी है 🪔");
+        renderSwarSabhaLobby();
+        return;
+      }
+      var isHost = ssIsUserHostOfRoom(roomData, me) || forcedRole === "host";
+      var isCo = ssIsUserCohostOfRoom(roomData, me);
+      if (!isHost && !ssIsAppAdmin() && roomData.kickedPeers && roomData.kickedPeers[me.peerId]) {
+        ssToast("🚫 सूत्रधार द्वारा आपको इस स्वर-सभा से हटा दिया गया है");
+        return;
+      }
+
+      var ov = document.getElementById("kc-ss24-overlay");
+      ov.classList.add("open");
+      ov.classList.remove("minimized");
+      ssState.minimized = false;
+
+      var resolvedRole = isHost ? "host" : (isCo ? "cohost" : (forcedRole || "listener"));
+
+      ssState.myPeerId = me.peerId;
+      ssState.activeRoomId = roomId;
+      window.__KC_SS_ACTIVE_ROOM_ID__ = roomId;
+      ssState.activeRoom = roomData;
+      ssState.myRole = resolvedRole;
+      ssState.muted = (resolvedRole === "listener");
+      ssState.handRaised = false;
+      ssState.participants = {};
+      ssState.chatMsgs = [];
+      ssState.seenReactIds = {};
+      ssState.joinedAtMs = Date.now();
+      ssState.lastMuteAllAt = Number(roomData.muteAllAt || 0);
+      if (roomData.netMode) ssState.netMode = roomData.netMode;
+
+      var registerAndSubscribe = function() {
+        if (myEpoch !== ssState.joinEpoch) return;
+        var safePartPhoto = (me.photo && me.photo.length < 35000) ? me.photo : "";
+        var myPartObj = {
+          peerId: me.peerId,
+          name: me.name,
+          email: me.email || "",
+          photo: safePartPhoto,
+          role: ssState.myRole,
+          muted: ssState.muted,
+          handRaised: false,
+          mediaSessionId: (ssState.myMediaSessionId = "ms_" + Date.now()),
+          joinedAt: Date.now(),
+          lastSeen: Date.now()
+        };
+        // Immediately place Host/Self in participants map BEFORE snapshot arrives so Host ALWAYS appears on Stage!
+        ssState.participants[me.peerId] = myPartObj;
+        roomRef.collection("participants").doc(me.peerId).set(myPartObj).catch(function() {});
+
+        if (ssState.myRole === "host" && roomData.recordingEnabled && !ssState.isRecording) {
+          startSabhaAudioRecording();
+        }
+
+        if (ssState.heartbeatTimer) clearInterval(ssState.heartbeatTimer);
+        ssState.heartbeatTimer = setInterval(function() {
+          if (!ssState.activeRoomId || !db || myEpoch !== ssState.joinEpoch) return;
+          roomRef.collection("participants").doc(me.peerId).set({
+            role: ssState.myRole,
+            muted: ssState.muted,
+            lastSeen: Date.now()
+          }, { merge: true }).catch(function() {});
+          if (ssState.myRole === "host") {
+            roomRef.set({ updatedAt: Date.now() }, { merge: true }).catch(function() {});
+          }
+        }, 30000);
+
+        // Room Metadata Listener — ZERO false kicks on initial cache lag!
+        ssState.unsubRoom = roomRef.onSnapshot(function(doc) {
+          if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
+          var ageMs = Date.now() - ssState.joinedAtMs;
+          if (!doc.exists) {
+            if (ageMs < 6000) return; // Grace period while Firestore syncs new room
+            ssToast("🪔 यह स्वर-सभा समाप्त हो चुकी है");
+            leaveSwarSabhaRoom(true);
+            renderSwarSabhaLobby();
+            return;
+          }
+          var rd = Object.assign({ id: doc.id }, doc.data() || {});
+          if (rd.active === false) {
+            ssToast("🪔 यह स्वर-सभा ससम्मान सम्पन्न हो चुकी है");
+            leaveSwarSabhaRoom(true);
+            renderSwarSabhaLobby();
+            return;
+          }
+          ssState.activeRoom = rd;
+          if (rd.netMode) ssState.netMode = rd.netMode;
+
+          if (!ssIsUserHostOfRoom(rd, me) && !ssIsAppAdmin() && rd.kickedPeers && rd.kickedPeers[me.peerId]) {
+            ssToast("🚫 सूत्रधार ने आपको स्वर-सभा से हटा दिया है");
+            leaveSwarSabhaRoom(false);
+            return;
+          }
+
+          if (rd.muteAllAt && Number(rd.muteAllAt) > ssState.lastMuteAllAt) {
+            ssState.lastMuteAllAt = Number(rd.muteAllAt);
+            if (ssState.myRole !== "host" && !ssState.muted && (ssState.myRole === "speaker" || ssState.myRole === "cohost")) {
+              setLocalMicMute(true);
+              ssToast("🔇 सूत्रधार ने सभी वाचकों को मौन किया है");
+            }
+          }
+
+          renderSwarSabhaRoom();
+          syncRecitationTimerUI();
+        }, function() {});
+
+        // Participants Listener — ALWAYS keeps Host on Stage & heals stale Firestore roles!
+        ssState.unsubParts = roomRef.collection("participants").onSnapshot(function(snap) {
+          if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
+          var map = {};
+          var now = Date.now();
+          snap.forEach(function(d) {
+            var pd = Object.assign({ peerId: d.id }, d.data() || {});
+            // Tolerate clock skew up to 5 minutes so remote devices NEVER vanish!
+            if (!pd.lastSeen || (now - Number(pd.lastSeen) < 300000)) {
+              // Ensure room host ALWAYS has role="host" on every viewer's screen too!
+              if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) pd.role = "host";
+              map[d.id] = pd;
+            }
+          });
+
+          // Ensure self ALWAYS stays present in map & Host NEVER gets downgraded to listener!
+          var mine = map[ssState.myPeerId];
+          var amRoomHost = isHost || ssIsUserHostOfRoom(ssState.activeRoom, me);
+          if (!mine) {
+            mine = Object.assign({}, myPartObj, { role: amRoomHost ? "host" : ssState.myRole, muted: ssState.muted, lastSeen: now });
+            map[ssState.myPeerId] = mine;
+            roomRef.collection("participants").doc(ssState.myPeerId).set(mine, { merge: true }).catch(function() {});
+          } else {
+            var prevRole = ssState.myRole;
+            var nextRole = amRoomHost ? "host" : (mine.role || "listener");
+            if (amRoomHost && mine.role !== "host") {
+              mine.role = "host";
+              roomRef.collection("participants").doc(ssState.myPeerId).set({ role: "host", muted: ssState.muted }, { merge: true }).catch(function() {});
+            }
+            ssState.myRole = nextRole;
+            ssState.handRaised = !!mine.handRaised;
+
+            if (prevRole === "listener" && (nextRole === "speaker" || nextRole === "cohost")) {
+              ssToast(nextRole === "cohost" ? "👑 आपको सह-सूत्रधार (Co-Host) बनाया गया है!" : "🎙️ आपको काव्य-वाचक मंच पर आमन्त्रित किया गया है!");
+              ssState.acquiringMic = true;
+              acquireRawMicStream().then(function() {
+                ssState.acquiringMic = false;
+                ssState.myMediaSessionId = "ms_" + Date.now();
+                roomRef.collection("participants").doc(ssState.myPeerId).set({ mediaSessionId: ssState.myMediaSessionId, muted: false, forceMuted: false }, { merge: true }).catch(function() {});
+                setLocalMicMute(false);
+                Object.keys(ssState.peers).forEach(closePeerConnection);
+                syncWebRTCPeers();
+              }).catch(function() {
+                ssState.acquiringMic = false;
+                ssToast("कृपया माइक्रोफ़ोन अनुमति दें");
+                syncWebRTCPeers();
+              });
+            } else if ((prevRole === "speaker" || prevRole === "cohost") && nextRole === "listener") {
+              ssToast("🎧 आपको श्रोता-कक्ष में स्थान दिया गया है");
+              releaseMicStream();
+              ssState.muted = true;
+              Object.keys(ssState.peers).forEach(closePeerConnection);
+            } else if (prevRole === "speaker" && nextRole === "cohost") {
+              ssToast("👑 आपको सह-सूत्रधार (Co-Host) बनाया गया है!");
+            }
+
+            if (mine.forceMuted && !ssState.muted && ssState.myRole !== "host") {
+              setLocalMicMute(true);
+              ssToast("🔇 सूत्रधार ने आपका माइक मौन किया है");
+            }
+          }
+
+          ssState.participants = map;
+          syncWebRTCPeers();
+          renderSwarSabhaRoom();
+        }, function() {});
+
+        ssState.reactInitDone = false;
+        ssState.seenReactIds = {};
+        ssState.unreadChatCount = 0;
+        ssState.lastReadChatCount = 0;
+
+        ssState.unsubChat = roomRef.collection("chat").onSnapshot(function(snap) {
+          if (myEpoch !== ssState.joinEpoch) return;
+          var msgs = [];
+          snap.forEach(function(d) { msgs.push(Object.assign({ id: d.id }, d.data() || {})); });
+          msgs.sort(function(a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+          ssState.chatMsgs = msgs.slice(-60);
+          if (ssState.openDrawer === "chat") {
+            ssState.lastReadChatCount = ssState.chatMsgs.length;
+            ssState.unreadChatCount = 0;
+            updateSwarSabhaChatListInPlace();
+          } else {
+            ssState.unreadChatCount = Math.max(0, ssState.chatMsgs.length - (ssState.lastReadChatCount || 0));
+            renderSwarSabhaFooter();
+          }
+        }, function() {});
+
+        ssState.unsubReact = roomRef.collection("reactions").onSnapshot(function(snap) {
+          if (myEpoch !== ssState.joinEpoch) return;
+          if (!ssState.reactInitDone) {
+            // Mark historical reactions as seen on first snapshot -> ZERO stale burst, ZERO clock-skew drops for all live reactions!
+            snap.forEach(function(d) { ssState.seenReactIds[d.id] = true; });
+            ssState.reactInitDone = true;
+            return;
+          }
+          snap.docChanges().forEach(function(chg) {
+            if (chg.type === "added") {
+              if (ssState.seenReactIds[chg.doc.id]) return;
+              ssState.seenReactIds[chg.doc.id] = true;
+              var rd = chg.doc.data() || {};
+              spawnSwarSabhaDaad(rd.emoji || "👏", rd.label || "", rd.from || "");
+            }
+          });
+        }, function() {});
+
+        startAudioHealthAndVadLoops();
+        if (ssState.myRole === "host" || ssState.myRole === "cohost") setLocalMicMute(false);
+        renderSwarSabhaRoom();
+      };
+
+      if (resolvedRole === "host" || resolvedRole === "cohost" || resolvedRole === "speaker") {
+        acquireRawMicStream().then(registerAndSubscribe).catch(function() {
+          ssToast("⚠️ माइक्रोफ़ोन अनुमति दें — अभी मंच पर म्यूट रूप में जुड़े हैं");
+          ssState.muted = true;
+          registerAndSubscribe();
+        });
+      } else {
+        registerAndSubscribe();
+      }
+    };
+
+    if (cachedRoom) {
+      proceedJoin(cachedRoom);
+    } else {
+      roomRef.get().then(function(doc) {
+        proceedJoin(doc.exists ? Object.assign({ id: doc.id }, doc.data() || {}) : null);
+      }).catch(function() { ssToast("सभा से जुड़ने में त्रुटि"); });
+    }
+  };
+
+  function spawnSwarSabhaDaad(emoji, label, fromName) {
+    var stage = document.getElementById("ss24-daad-stage") || document.getElementById("dad-burst-layer");
+    if (!stage) return;
+    // Launch 3 celebratory floating emojis
+    for (var i = 0; i < 3; i++) {
+      (function(idx) {
+        setTimeout(function() {
+          var emEl = document.createElement("div");
+          emEl.className = "ss-daad-emoji-pop";
+          emEl.textContent = emoji || "👏";
+          emEl.style.left = (14 + Math.random() * 68) + "%";
+          stage.appendChild(emEl);
+          setTimeout(function() { if (emEl.parentNode) emEl.parentNode.removeChild(emEl); }, 2100);
+        }, idx * 120);
+      })(i);
+    }
+    // Launch golden sender Daad banner pill so everyone clearly sees who applauded!
+    if (label || fromName) {
+      var pill = document.createElement("div");
+      pill.className = "ss-daad-pill";
+      pill.textContent = (emoji || "👏") + " " + (label || "वाह") + (fromName ? (" • " + String(fromName).slice(0, 22)) : "");
+      pill.style.left = (10 + Math.random() * 32) + "%";
+      stage.appendChild(pill);
+      setTimeout(function() { if (pill.parentNode) pill.parentNode.removeChild(pill); }, 2400);
+    }
+  }
+
+  window.ssSendDaad = function(emoji, label) {
+    var me = ssGetMyIdentity();
+    spawnSwarSabhaDaad(emoji, label, me.name);
+    if (!db || !ssState.activeRoomId) return;
+    var docId = "r_" + Date.now() + "_" + Math.floor(Math.random() * 9999);
+    ssState.seenReactIds[docId] = true; // prevent local double-spawn when snapshot echoes back
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("reactions").doc(docId)
+      .set({ emoji: emoji, label: label || "", from: me.name, peerId: me.peerId, createdAt: Date.now() }).catch(function() {});
+  };
+
+  window.ssToggleMic = function() {
+    var canSpeak = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (!canSpeak) { ssToast("बोलने के लिए पहले ‘✋ वाचन अनुमति’ दबाएँ"); return; }
+    if (!ssState.localRawStream || !ssState.localRawStream.active) {
+      acquireRawMicStream().then(function() {
+        setLocalMicMute(false);
+        Object.keys(ssState.peers).forEach(closePeerConnection);
+        syncWebRTCPeers();
+      }).catch(function() { ssToast("कृपया माइक्रोफ़ोन अनुमति दें"); });
+      return;
+    }
+    setLocalMicMute(!ssState.muted);
+    ssToast(ssState.muted ? "🔇 माइक मौन किया गया" : "🎙️ आपका स्वर सजीव है");
+  };
+
+  window.ssToggleRaiseHand = function() {
+    if (!db || !ssState.activeRoomId) return;
+    if (ssState.activeRoom && ssState.activeRoom.allowRequests === false) {
+      ssToast("🔒 सूत्रधार ने अभी नए वाचन अनुरोध बंद रखे हैं");
+      return;
+    }
+    ssState.handRaised = !ssState.handRaised;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("participants").doc(ssState.myPeerId)
+      .set({ handRaised: ssState.handRaised, lastSeen: Date.now() }, { merge: true }).catch(function() {});
+    ssToast(ssState.handRaised ? "✋ वाचन अनुरोध सूत्रधार को भेजा गया" : "अनुरोध वापस लिया गया");
+    renderSwarSabhaFooter();
+  };
+
+  // ==================== 6. KAVYA CHAUPAL SWAR-SABHA MODERATION ACTIONS ====================
+  window.ssSetParticipantRole = function(targetPeerId, newRole) {
+    if (!db || !ssState.activeRoomId || !targetPeerId) return;
+    if (!ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId);
+    var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
+      ? ssState.activeRoom.cohostPeerIds.slice() : [];
+    if (newRole === "cohost") {
+      if (coList.indexOf(targetPeerId) === -1) coList.push(targetPeerId);
+    } else {
+      coList = coList.filter(function(x) { return x !== targetPeerId; });
+    }
+    roomRef.set({ cohostPeerIds: coList, updatedAt: Date.now() }, { merge: true }).catch(function() {});
+    roomRef.collection("participants").doc(targetPeerId).set({
+      role: newRole, handRaised: false, forceMuted: (newRole === "listener"), muted: (newRole === "listener")
+    }, { merge: true }).then(function() {
+      ssToast(newRole === "cohost" ? "👑 सह-सूत्रधार (Co-Host) बनाया गया ✓" : (newRole === "speaker" ? "🎙️ काव्य-वाचक बनाया गया ✓" : "🎧 श्रोता-कक्ष में भेजा गया ✓"));
+      ssCloseActionSheet();
+    }).catch(function() {});
+  };
+
+  window.ssDenyHandRequest = function(targetPeerId) {
+    if (!db || !ssState.activeRoomId || !targetPeerId) return;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("participants").doc(targetPeerId)
+      .set({ handRaised: false }, { merge: true }).then(function() { ssToast("अनुरोध अस्वीकार किया गया"); }).catch(function() {});
+  };
+
+  window.ssMuteParticipant = function(targetPeerId) {
+    if (!db || !ssState.activeRoomId || !targetPeerId) return;
+    if (!ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("participants").doc(targetPeerId)
+      .set({ forceMuted: true, muted: true }, { merge: true }).then(function() {
+        ssToast("🔇 प्रतिभागी का माइक मौन किया गया");
+        ssCloseActionSheet();
+      }).catch(function() {});
+  };
+
+  window.ssMuteAllSpeakers = function() {
+    if (!db || !ssState.activeRoomId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .set({ muteAllAt: Date.now() }, { merge: true }).then(function() { ssToast("🔇 मंच के सभी वाचकों को मौन किया गया ✓"); }).catch(function() {});
+  };
+
+  window.ssToggleAllowRequests = function() {
+    if (!db || !ssState.activeRoomId || !ssState.activeRoom || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    var nextVal = !(ssState.activeRoom.allowRequests !== false);
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .set({ allowRequests: nextVal }, { merge: true }).then(function() {
+        ssToast(nextVal ? "✋ श्रोताओं के वाचन अनुरोध चालू किए गए ✓" : "🔒 वाचन अनुरोध बंद किए गए");
+      }).catch(function() {});
+  };
+
+  window.ssRemoveParticipant = function(targetPeerId) {
+    if (!db || !ssState.activeRoomId || !targetPeerId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    if (ssState.activeRoom && ssState.activeRoom.hostPeerId === targetPeerId) { ssToast("मुख्य सूत्रधार को हटाया नहीं जा सकता"); return; }
+    var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId);
+    var kickedPatch = {}; kickedPatch[targetPeerId] = true;
+    var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
+      ? ssState.activeRoom.cohostPeerIds.filter(function(x) { return x !== targetPeerId; }) : [];
+    roomRef.set({ kickedPeers: kickedPatch, cohostPeerIds: coList, updatedAt: Date.now() }, { merge: true }).catch(function() {});
+    roomRef.collection("participants").doc(targetPeerId).delete().catch(function() {});
+    closePeerConnection(targetPeerId);
+    ssCloseActionSheet();
+    ssToast("🚫 प्रतिभागी को स्वर-सभा से हटा दिया गया ✓");
+  };
+
+  window.ssCloseActionSheet = function() {
+    var old = document.getElementById("ss-action-sheet-ov");
+    if (old) old.remove();
+  };
+
+  window.ssOpenMemberControlSheet = function(targetPeerId) {
+    var p = ssState.participants[targetPeerId];
+    if (!p) return;
+    var me = ssGetMyIdentity();
+    var canMod = ssCanModerateRoom(ssState.activeRoom, me);
+    var amHostOrAdm = ssIsUserHostOfRoom(ssState.activeRoom, me) || ssIsAppAdmin();
+    if (targetPeerId === ssState.myPeerId) {
+      var canSpkSelf = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+      if (canSpkSelf) {
+        window.ssToggleMic();
+      } else {
+        window.ssToggleRaiseHand();
+      }
+      return;
+    }
+    if (!canMod) {
+      if (p.name && typeof window.openPoetProfile === "function") {
+        ssToggleMinimize();
+        window.openPoetProfile(p.name);
+      }
+      return;
+    }
+
+    ssCloseActionSheet();
+    var ov = document.createElement("div");
+    ov.id = "ss-action-sheet-ov";
+    ov.onclick = function(ev) { if (ev.target === ov) ssCloseActionSheet(); };
+
+    var isTargetHost = (p.role === "host");
+    var isTargetCo = (p.role === "cohost");
+    var isTargetSpeaker = (p.role === "speaker");
+    var isTargetListener = !isTargetHost && !isTargetCo && !isTargetSpeaker;
+
+    var btns = "";
+    if (!isTargetHost) {
+      if (isTargetListener) {
+        btns += '<button type="button" class="ss-sheet-btn gold" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'),\'speaker\')">🎙️ मंच पर बुलाएँ (काव्य-वाचक बनाएँ)</button>';
+      }
+      if (amHostOrAdm) {
+        btns += isTargetCo
+          ? '<button type="button" class="ss-sheet-btn" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'),\'speaker\')">👤 सह-सूत्रधार पद हटाएँ (केवल वाचक रखें)</button>'
+          : '<button type="button" class="ss-sheet-btn" style="border-color:#D8B4FE; color:#F3E8FF;" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'),\'cohost\')">👑 सह-सूत्रधार (Co-Host) बनाएँ</button>';
+      }
+      if (!isTargetListener) {
+        btns += '<button type="button" class="ss-sheet-btn" onclick="ssMuteParticipant(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'))">🔇 इनका माइक मौन करें</button>';
+        btns += '<button type="button" class="ss-sheet-btn" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'),\'listener\')">🎧 मंच से उतारें (श्रोता-कक्ष में भेजें)</button>';
+      }
+      btns += '<button type="button" class="ss-sheet-btn danger" onclick="ssRemoveParticipant(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'))">🚫 स्वर-सभा से हटाएँ (Remove & Block)</button>';
+    }
+    if (p.name && typeof window.openPoetProfile === "function") {
+      btns += '<button type="button" class="ss-sheet-btn" onclick="ssCloseActionSheet(); ssToggleMinimize(); openPoetProfile(kcSafeDec(\'' + kcSafeArg(p.name || '') + '\'))">👤 कवि प्रोफ़ाइल देखें</button>';
+    }
+    btns += '<button type="button" class="ss-sheet-btn" style="justify-content:center; opacity:0.8;" onclick="ssCloseActionSheet()">रद्द करें</button>';
+
+    ov.innerHTML =
+      '<div class="ss-action-sheet-card">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">' +
+          '<div>' +
+            '<div style="font-size:16px; font-weight:800; color:#FEF08A;">' + ssEsc(p.name) + '</div>' +
+            '<div style="font-size:11.5px; color:rgba(255,249,236,0.75);">वर्तमान भूमिका: ' + (isTargetHost ? "सूत्रधार" : (isTargetCo ? "सह-सूत्रधार" : (isTargetSpeaker ? "काव्य-वाचक" : "श्रोता"))) + '</div>' +
+          '</div>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssCloseActionSheet()">✕</button>' +
+        '</div>' +
+        btns +
+      '</div>';
+    document.body.appendChild(ov);
+  };
+
+  window.ssToggleRecordingManual = function() {
+    if (ssState.myRole !== "host" && !ssIsAppAdmin()) { ssToast("केवल सूत्रधार रिकॉर्डिंग नियंत्रित कर सकते हैं"); return; }
+    if (ssState.isRecording) {
+      stopSabhaAudioRecordingAsync().then(function(rec) {
+        if (rec && rec.blob && ssState.activeRoomId) {
+          saveSsRecToDB(ssState.activeRoomId, rec.blob, { title: (ssState.activeRoom && ssState.activeRoom.title) || "स्वर-सभा" });
+          ssToast("⏹️ रिकॉर्डिंग रोकी व सहेजी गई (" + ssFmtSec(rec.durSec) + ")");
+        }
+        renderSwarSabhaRoom();
+      });
+    } else {
+      startSabhaAudioRecording();
+      ssToast("⏺️ स्वर-सभा ऑडियो रिकॉर्डिंग शुरू ✓");
+      renderSwarSabhaRoom();
+    }
+  };
+
+  window.ssShareSpaceLink = function(title, hostName, isReplay) {
+    var appUrl = (typeof window.kcGetAppShareUrl === "function") ? window.kcGetAppShareUrl() : "https://kavya-chaupal.web.app";
+    var t = title || (ssState.activeRoom && ssState.activeRoom.title) || "काव्य चौपाल स्वर-सभा";
+    var h = hostName || (ssState.activeRoom && ssState.activeRoom.hostName) || "काव्य चौपाल";
+    var msg = isReplay
+      ? ("🎧 *काव्य चौपाल स्वर-सभा रिप्ले*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nपूरी रिकॉर्डिंग सुनने व डाउनलोड करने के लिए ऐप खोलें:\n" + appUrl)
+      : ("🔴 *सजीव स्वर-सभा चल रही है!*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nअभी लाइव जुड़ने व काव्य-पाठ सुनने के लिए काव्य चौपाल ऐप खोलें:\n" + appUrl);
+    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  };
+
+  window.ssConfirmEndSabhaDialog = function() {
+    var me = ssGetMyIdentity();
+    if (!ssState.activeRoomId || (!ssIsUserHostOfRoom(ssState.activeRoom, me) && !ssIsAppAdmin())) {
+      ssToast("केवल सूत्रधार या एडमिन सभा समाप्त कर सकते हैं");
+      return;
+    }
+    ssCloseActionSheet();
+    var ov = document.createElement("div");
+    ov.id = "ss-action-sheet-ov";
+    ov.onclick = function(ev) { if (ev.target === ov) ssCloseActionSheet(); };
+    ov.innerHTML =
+      '<div class="ss-action-sheet-card">' +
+        '<div class="font-royal" style="font-size:20px; color:#FEF08A; margin-bottom:6px;">🪔 स्वर-सभा समाप्त करें?</div>' +
+        '<div style="font-size:12.5px; color:rgba(255,249,236,0.85); margin-bottom:13px;">यह सभा सभी प्रतिभागियों के लिए समाप्त हो जाएगी' + (ssState.isRecording ? ' और आपकी पूरी ऑडियो रिकॉर्डिंग रिप्ले व डाउनलोड के लिए सहेजी जाएगी।' : '।') + '</div>' +
+        '<button type="button" class="ss-sheet-btn danger" style="justify-content:center;" onclick="ssEndSabhaForAll()">⏹️ हाँ, सभा समाप्त करें व सहेजें</button>' +
+        '<button type="button" class="ss-sheet-btn" style="justify-content:center;" onclick="ssCloseActionSheet()">रद्द करें (सभा जारी रखें)</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+  };
+
+  window.ssEndSabhaForAll = function() {
+    ssCloseActionSheet();
+    var roomId = ssState.activeRoomId;
+    var roomObj = ssState.activeRoom;
+    var me = ssGetMyIdentity();
+    if (!db || !roomId) return;
+    if (!ssIsUserHostOfRoom(roomObj, me) && !ssIsAppAdmin()) return;
+
+    ssToast(ssState.isRecording ? "⏳ रिकॉर्डिंग सहेजी जा रही है व सभा समाप्त हो रही है…" : "🪔 स्वर-सभा समाप्त की जा रही है…");
+
+    stopSabhaAudioRecordingAsync().then(function(recRes) {
+      var patch = { active: false, endedAt: Date.now(), updatedAt: Date.now() };
+      var afterSave = function() {
+        return db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set(patch, { merge: true }).then(function() {
+          leaveSwarSabhaRoom(true);
+          renderSwarSabhaLobby();
+          kcLoadSwarSabhaArchiveOnDemand(true);
+          ssToast(recRes ? "✅ स्वर-सभा समाप्त — ऑडियो रिप्ले व डाउनलोड तैयार है ✨" : "🪔 स्वर-सभा ससम्मान सम्पन्न हुई");
+        });
+      };
+
+      if (recRes && recRes.blob && recRes.blob.size > 600) {
+        if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
+        var bUrl = URL.createObjectURL(recRes.blob);
+        ssState.replayUrlsById[roomId] = bUrl;
+        ssState.lastEndedReplay = {
+          roomId: roomId,
+          title: (roomObj && roomObj.title) || "काव्य चौपाल स्वर-सभा",
+          hostName: (roomObj && roomObj.hostName) || me.name,
+          durSec: recRes.durSec,
+          blobUrl: bUrl,
+          blob: recRes.blob,
+          mime: recRes.mime
+        };
+        patch.hasRecording = true;
+        patch.audioDurationSec = recRes.durSec;
+        patch.audioMime = recRes.mime;
+        patch.audioSizeBytes = recRes.blob.size;
+        return saveSsRecToDB(roomId, recRes.blob, { title: (roomObj && roomObj.title) || "स्वर-सभा" }).then(function() {
+          return afterSave().then(function() {
+            uploadSsRecordingToCloud(roomId, recRes.blob).then(function(upRes) {
+              if (upRes && (upRes.mode === "storage" || upRes.mode === "chunks")) {
+                var cPatch = { audioCloudMode: upRes.mode };
+                if (upRes.url) cPatch.audioUrl = upRes.url;
+                if (upRes.chunkCount) cPatch.audioChunkCount = upRes.chunkCount;
+                db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set(cPatch, { merge: true }).catch(function() {});
+                ssToast("☁️ स्वर-सभा रिकॉर्डिंग क्लाउड में भी सिंक हो गई ✓");
+              }
+            });
+          });
+        });
+      }
+      return afterSave();
+    }).catch(function() {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set({ active: false, endedAt: Date.now() }, { merge: true }).catch(function() {});
+      leaveSwarSabhaRoom(true);
+      renderSwarSabhaLobby();
+    });
+  };
+
+  window.ssForceEndRoomFromLobby = function(roomId) {
+    if (!db || !roomId) return;
+    var r = ssState.rooms.find(function(x) { return x && x.id === roomId; });
+    if (!r) return;
+    if (!ssIsUserHostOfRoom(r, ssGetMyIdentity()) && !ssIsAppAdmin()) return;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId)
+      .set({ active: false, endedAt: Date.now() }, { merge: true }).then(function() {
+        ssToast("🪔 स्वर-सभा समाप्त कर दी गई ✓");
+      }).catch(function() {});
+  };
+
+  window.ssDismissJustEndedReplay = function() { ssState.lastEndedReplay = null; renderSwarSabhaLobby(); };
+
+  window.ssPlayArchiveById = function(roomId) {
+    var ar = ssState.archivedRooms.find(function(x) { return x && x.id === roomId; });
+    if (!ar && ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === roomId) ar = { id: roomId, title: ssState.lastEndedReplay.title };
+    if (!ar) return;
+    if (ssState.replayUrlsById[roomId]) { renderSwarSabhaLobby(); return; }
+    ssToast("⏳ ऑडियो रिकॉर्डिंग लोड हो रही है…");
+    fetchSsRecordingBlob(ar).then(function(blob) {
+      if (!blob) { ssToast("⚠️ इस सभा की रिकॉर्डिंग इस डिवाइस या क्लाउड पर उपलब्ध नहीं है"); return; }
+      if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
+      ssState.replayUrlsById[roomId] = URL.createObjectURL(blob);
+      renderSwarSabhaLobby();
+      ssToast("▶️ स्वर-सभा रिप्ले चालू ✓");
+    });
+  };
+
+  window.ssDownloadArchiveById = function(roomId) {
+    var ar = ssState.archivedRooms.find(function(x) { return x && x.id === roomId; });
+    if (!ar && ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === roomId) {
+      downloadSsAudioBlob(ssState.lastEndedReplay.blob, ssState.lastEndedReplay.title, ssState.lastEndedReplay.mime);
+      return;
+    }
+    if (!ar) return;
+    ssToast("⏳ डाउनलोड हेतु ऑडियो तैयार हो रहा है…");
+    fetchSsRecordingBlob(ar).then(function(blob) {
+      if (!blob) { ssToast("⚠️ इस सभा की रिकॉर्डिंग उपलब्ध नहीं है"); return; }
+      downloadSsAudioBlob(blob, ar.title || "swarsabha", ar.audioMime || blob.type);
+    });
+  };
+
+  window.ssDeleteArchivedSabha = function(roomId) {
+    if (!db || !roomId) return;
+    var ar = ssState.archivedRooms.find(function(x) { return x && x.id === roomId; });
+    if (ar && !ssIsUserHostOfRoom(ar, ssGetMyIdentity()) && !ssIsAppAdmin()) return;
+    deleteSsRecFromDB(roomId);
+    if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
+    delete ssState.replayUrlsById[roomId];
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).delete().then(function() {
+      ssToast("🗑️ विगत स्वर-सभा हटा दी गई");
+    }).catch(function() {});
+  };
+
+  // ==================== 7. TIMER, PINNED POEM, CHAT, NET MODE & LEAVE ====================
+  window.ssChangeNetMode = function(modeKey) {
+    if (!SS_NET_PROFILES[modeKey]) return;
+    ssState.netMode = modeKey;
+    Object.keys(ssState.peers).forEach(function(pid) { applySenderBitrate(ssState.peers[pid].pc); });
+    ssToast("📶 ध्वनि गति: " + SS_NET_PROFILES[modeKey].label);
+    renderSwarSabhaRoom();
+  };
+
+  window.ssStart3MinBellTimer = function() {
+    if (!db || !ssState.activeRoomId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    var endAt = Date.now() + 180000;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .set({ timerEndAt: endAt }, { merge: true }).catch(function() {});
+    playSoftTempleBell();
+    ssToast("⏱️ 3 मिनट काव्य-पाठ चक्र आरम्भ!");
+  };
+
+  function syncRecitationTimerUI() {
+    if (ssState.timerInterval) { clearInterval(ssState.timerInterval); ssState.timerInterval = null; }
+    var room = ssState.activeRoom;
+    if (!room || !room.timerEndAt || room.timerEndAt <= Date.now()) return;
+    var bellRung = false;
+    ssState.timerInterval = setInterval(function() {
+      var el = document.getElementById("ss-bell-timer-badge");
+      if (!ssState.activeRoom || !ssState.activeRoom.timerEndAt) { clearInterval(ssState.timerInterval); ssState.timerInterval = null; return; }
+      var rem = Math.max(0, Math.ceil((ssState.activeRoom.timerEndAt - Date.now()) / 1000));
+      if (el) el.textContent = "⏱️ " + ssFmtSec(rem);
+      if (rem === 0 && !bellRung) {
+        bellRung = true; playSoftTempleBell(); ssToast("🔔 3 मिनट काव्य-पाठ समय पूर्ण!");
+        clearInterval(ssState.timerInterval); ssState.timerInterval = null;
+      }
+    }, 500);
+  }
+
+  window.ssOnPinPoemSelected = function(poemId) {
+    var customTxt = document.getElementById("ss-pin-custom-text");
+    var prevInfo = document.getElementById("ss-pin-sel-info");
+    if (!poemId) {
+      ssState.pinDraftTitle = "";
+      ssState.pinDraftPoet = "";
+      if (prevInfo) prevInfo.textContent = "";
+      return;
+    }
+    var found = (state && Array.isArray(state.poems)) ? state.poems.find(function(p) { return p && p.id === poemId; }) : null;
+    if (!found) return;
+    ssState.pinDraftTitle = found.title || "";
+    ssState.pinDraftPoet = found.poet || "";
+    if (customTxt) customTxt.value = found.content || "";
+    if (prevInfo) prevInfo.textContent = "✅ चयनित: " + (found.title || "") + (found.poet ? (" — " + found.poet) : "") + " (अब नीचे 'मंच पर पिन करें' दबाएँ)";
+  };
+
+  window.ssSavePinnedPoem = function() {
+    if (!db || !ssState.activeRoomId) return;
+    var sel = document.getElementById("ss-pin-poem-select");
+    var customTxt = document.getElementById("ss-pin-custom-text");
+    var t = ssState.pinDraftTitle || "", pt = ssState.pinDraftPoet || "", txt = "";
+    if (sel && sel.value) {
+      var found = (state && Array.isArray(state.poems)) ? state.poems.find(function(p) { return p && p.id === sel.value; }) : null;
+      if (found) { t = found.title || t; pt = found.poet || pt; txt = found.content || ""; }
+    }
+    if (customTxt && customTxt.value.trim()) {
+      txt = customTxt.value.trim();
+      if (!t) t = "गोष्ठी विषय / काव्य-पट्ट";
+    }
+    if (!txt) {
+      ssToast("⚠️ कृपया सूची से कोई कविता चुनें या नीचे पंक्तियाँ/विषय लिखें");
+      return;
+    }
+    if (ssState.activeRoom) {
+      ssState.activeRoom.pinnedTitle = t;
+      ssState.activeRoom.pinnedPoet = pt;
+      ssState.activeRoom.pinnedText = txt;
+    }
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .set({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt, updatedAt: Date.now() }, { merge: true }).then(function() {
+        ssToast("📜 काव्य-पट्ट मंच पर सबसे ऊपर प्रदर्शित हुआ ✓");
+        ssToggleDrawer("");
+        renderSwarSabhaRoom();
+        var bEl = document.getElementById("ss24-body");
+        if (bEl) bEl.scrollTop = 0;
+      }).catch(function() { ssToast("काव्य-पट्ट सेव करने में त्रुटि"); });
+  };
+
+  window.ssClearPinnedPoem = function() {
+    if (!db || !ssState.activeRoomId) return;
+    if (ssState.activeRoom) {
+      ssState.activeRoom.pinnedTitle = "";
+      ssState.activeRoom.pinnedPoet = "";
+      ssState.activeRoom.pinnedText = "";
+    }
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .set({ pinnedTitle: "", pinnedPoet: "", pinnedText: "", updatedAt: Date.now() }, { merge: true }).then(function() {
+        ssToast("काव्य-पट्ट हटाया गया");
+        renderSwarSabhaRoom();
+      }).catch(function() {});
+  };
+
+  window.ssSendChatMsg = function() {
+    var inp = document.getElementById("ss-chat-input");
+    var txt = inp ? inp.value.trim() : "";
+    if (!txt) { ssToast("कृपया पहले कोई संदेश लिखें"); return; }
+    if (!db || !ssState.activeRoomId) return;
+    var me = ssGetMyIdentity();
+    inp.value = "";
+    var msgId = "m_" + Date.now() + "_" + Math.floor(Math.random() * 9999);
+    var msgObj = { id: msgId, from: me.name, peerId: me.peerId, text: txt, createdAt: Date.now() };
+    ssState.chatMsgs.push(msgObj);
+    ssState.lastReadChatCount = ssState.chatMsgs.length;
+    updateSwarSabhaChatListInPlace();
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("chat").doc(msgId)
+      .set({ from: me.name, peerId: me.peerId, text: txt, createdAt: msgObj.createdAt }).catch(function() {});
+  };
+
+  window.ssToggleDrawer = function(which) {
+    var next = (ssState.openDrawer === which) ? "" : (which || "");
+    ssState.openDrawer = next;
+    if (next === "chat") {
+      ssState.lastReadChatCount = ssState.chatMsgs.length;
+      ssState.unreadChatCount = 0;
+    }
+    renderSwarSabhaDrawer(true);
+    renderSwarSabhaFooter();
+  };
+
+  window.ssToggleMinimize = function() {
+    var ov = document.getElementById("kc-ss24-overlay");
+    var btn = document.getElementById("ss24-mini-btn");
+    if (!ov) return;
+    ssState.minimized = !ssState.minimized;
+    ov.classList.toggle("minimized", ssState.minimized);
+    if (ssState.minimized) {
+      ssState.openDrawer = "";
+      var dr = document.getElementById("ss24-drawer");
+      if (dr) dr.classList.remove("open");
+    }
+    if (btn) btn.textContent = ssState.minimized ? "विस्तार" : "लघु";
+  };
+
+  window.ssCloseOrLeave = function() {
+    if (ssState.activeRoomId) leaveSwarSabhaRoom(false);
+    else {
+      var ov = document.getElementById("kc-ss24-overlay");
+      if (ov) ov.classList.remove("open");
+    }
+  };
+
+  function leaveSwarSabhaRoom(keepOverlayOpen) {
+    ssState.joinEpoch += 1;
+    var roomId = ssState.activeRoomId;
+    var myPid = ssState.myPeerId;
+    cleanupListenersOnly();
+    if (ssState.isRecording) stopSabhaAudioRecordingAsync();
+
+    Object.keys(ssState.peers).forEach(closePeerConnection);
+    releaseMicStream();
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") window.KCAndroidAudio.exitCallAudioMode(); } catch (e) {}
+    if (typeof window.ssStopBuiltinTanpura === "function") window.ssStopBuiltinTanpura(true);
+    ssCloseActionSheet();
+
+    if (db && roomId && myPid) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId)
+        .collection("participants").doc(myPid).delete().catch(function() {});
+    }
+
+    ssState.activeRoomId = "";
+    window.__KC_SS_ACTIVE_ROOM_ID__ = "";
+    ssState.activeRoom = null;
+    ssState.participants = {};
+    ssState.openDrawer = "";
+
+    var ov = document.getElementById("kc-ss24-overlay");
+    if (ov) {
+      ov.classList.remove("minimized");
+      if (!keepOverlayOpen) ov.classList.remove("open");
+    }
+  }
+
+  // ==================== 8. LIVE ROOM RENDERER ====================
+  function renderSwarSabhaRoom() {
+    var room = ssState.activeRoom;
+    var body = document.getElementById("ss24-body");
+    var livePill = document.getElementById("ss24-hdr-live-pill");
+    var sub = document.getElementById("ss24-hdr-sub");
+    var hdrBtns = document.getElementById("ss24-hdr-btns-wrap");
+    if (!room || !body) return;
+
+    var ovSync = document.getElementById("kc-ss24-overlay");
+    if (ovSync) ssState.minimized = ovSync.classList.contains("minimized");
+    var me = ssGetMyIdentity();
+    var amHostOrAdm = ssIsUserHostOfRoom(room, me) || ssIsAppAdmin();
+    var canMod = ssCanModerateRoom(room, me);
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+
+    if (livePill) livePill.style.display = "inline-flex";
+    if (hdrBtns) {
+      var _hdrHtml =
+        '<button type="button" id="ss24-mini-btn" class="ss-hdr-pill" onclick="ssToggleMinimize()">' + (ssState.minimized ? "विस्तार" : "लघु") + '</button>' +
+        (amHostOrAdm
+          ? '<button type="button" class="ss-hdr-pill danger" onclick="ssConfirmEndSabhaDialog()">⏹️ समाप्त</button>'
+          : '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बाहर</button>');
+      if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(hdrBtns, _hdrHtml);
+      else hdrBtns.innerHTML = _hdrHtml;
+    }
+
+    var allParts = Object.keys(ssState.participants).map(function(k) { return ssState.participants[k]; });
+    var roleRank = { host: 0, cohost: 1, speaker: 2, listener: 3 };
+    var speakers = allParts.filter(function(p) { return p.role === "host" || p.role === "cohost" || p.role === "speaker"; })
+      .sort(function(a, b) { return (roleRank[a.role] || 9) - (roleRank[b.role] || 9); });
+    var listeners = allParts.filter(function(p) { return p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; });
+    var raisedHands = listeners.filter(function(p) { return p.handRaised; });
+
+    if (sub) sub.textContent = room.title + " • " + speakers.length + " मंच पर • " + listeners.length + " श्रोता";
+
+    var timerText = "⏱️ 03:00";
+    if (room.timerEndAt && room.timerEndAt > Date.now()) {
+      timerText = "⏱️ " + ssFmtSec(Math.ceil((room.timerEndAt - Date.now()) / 1000));
+    }
+
+    var ytBridgeHTML = "";
+    if (room.youtubeId && !amSpeaker) {
+      ytBridgeHTML =
+        '<div class="ss-yt-audio-bridge">' +
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:7px;">' +
+            '<strong style="font-size:12.5px; color:#FCE49C;">🌐 महा-सभा सजीव ध्वनि-प्रवाह</strong>' +
+            '<a href="https://www.youtube.com/watch?v=' + ssEsc(room.youtubeId) + '" target="_blank" rel="noopener" class="ss-hdr-pill" style="text-decoration:none;">↗ यूट्यूब</a>' +
+          '</div>' +
+          '<div style="position:relative; width:100%; height:62px; border-radius:11px; overflow:hidden; border:1px solid rgba(247,220,139,0.45); background:#090406;">' +
+            '<iframe src="https://www.youtube.com/embed/' + ssEsc(room.youtubeId) + '?autoplay=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media" style="width:100%; height:100%; border:0;"></iframe>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var pinnedHTML = "";
+    if (room.pinnedText) {
+      pinnedHTML =
+        '<div class="ss-pinned-poem">' +
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">' +
+            '<strong style="color:#7B1620; font-size:13.5px;">📜 ' + ssEsc(room.pinnedTitle || "काव्य-पट्ट") + (room.pinnedPoet ? " — " + ssEsc(room.pinnedPoet) : "") + '</strong>' +
+            (canMod ? '<button type="button" class="sm-btn del" onclick="ssClearPinnedPoem()">✕ हटाएँ</button>' : '') +
+          '</div>' +
+          '<div class="ss-pinned-poem-text">' + ssEsc(room.pinnedText) + '</div>' +
+        '</div>';
+    }
+
+    var hostModBar = canMod
+      ? '<div class="ss-host-bar">' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssMuteAllSpeakers()">🔇 सबको मौन</button>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleAllowRequests()">' + (room.allowRequests !== false ? "✋ अनुरोध: ON" : "🔒 अनुरोध: OFF") + '</button>' +
+          (amHostOrAdm ? '<button type="button" class="ss-hdr-pill ' + (ssState.isRecording ? "danger" : "gold") + '" onclick="ssToggleRecordingManual()">' + (ssState.isRecording ? "⏹️ REC रोकें" : "⏺️ रिकॉर्ड शुरू") + '</button>' : '') +
+          '<button type="button" class="ss-hdr-pill" onclick="ssResyncAllAudioPeers()">↻ ऑडियो सिंक</button><button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.45); border-color:#86EFAC;" onclick="ssShareSpaceLink()">📲 निमंत्रण</button>' +
+        '</div>'
+      : '<div class="ss-host-bar">' +
+          '<button type="button" class="ss-hdr-pill gold" onclick="ssUnlockAllRemoteAudio()">🔊 आवाज़ अनलॉक करें</button>' +
+          '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.45); border-color:#86EFAC;" onclick="ssShareSpaceLink()">📲 मित्रों को आमन्त्रित करें</button>' +
+        '</div>';
+
+    var speakersHTML = speakers.length
+      ? speakers.map(function(sp) {
+          var roleLabel = sp.role === "host" ? "👑 सूत्रधार" : (sp.role === "cohost" ? "⭐ सह-सूत्रधार" : "🎙️ वाचक");
+          var roleCls = sp.role === "host" ? "host" : (sp.role === "cohost" ? "cohost" : "");
+          var avUrl = ssResolveAvatarForParticipant(sp);
+          var av = avUrl ? '<img src="' + ssEsc(avUrl) + '" alt="" />' : ssEsc((sp.name || "क").trim().slice(0, 2));
+          var tapHint = (sp.peerId === ssState.myPeerId)
+            ? ('<div style="font-size:9.5px; font-weight:800; color:' + (sp.muted ? '#FCA5A5' : '#86EFAC') + '; margin-top:2px;">' + (sp.muted ? '🔇 टैप: खोलें' : '🎙️ टैप: म्यूट') + '</div>')
+            : ((canMod && sp.role !== "host") ? '<div style="font-size:9.5px; color:#FDE047; margin-top:2px;">⚙️ नियंत्रण</div>' : '');
+          return '<div id="ss-tile-' + ssEsc(sp.peerId) + '" class="ss-avatar-tile" onclick="ssOpenMemberControlSheet(kcSafeDec(\'' + kcSafeArg(sp.peerId) + '\'))">' +
+            '<span class="ss-mic-badge">' + (sp.peerId !== ssState.myPeerId ? ('<span id="ss-aud-dot-' + ssEsc(sp.peerId) + '" style="margin-right:2px;">' + (ssState.peerAudioOk[sp.peerId] ? '🟢' : '🟡') + '</span>') : '') + (sp.muted ? "🔇" : "🎙️") + '</span>' +
+            '<div class="ss-avatar-ring">' + av + '</div>' +
+            '<span class="ss-role-tag ' + roleCls + '">' + roleLabel + '</span>' +
+            '<div class="ss-tile-name">' + ssEsc(sp.name) + '</div>' +
+            tapHint +
+          '</div>';
+        }).join("")
+      : '<div style="font-size:12px; color:rgba(255,249,236,0.75);">मंच सक्रिय हो रहा है…</div>';
+
+    var listenersHTML = listeners.length
+      ? listeners.map(function(ls) {
+          return '<div class="ss-listener-chip ' + (ls.handRaised ? "hand-up" : "") + '" onclick="ssOpenMemberControlSheet(kcSafeDec(\'' + kcSafeArg(ls.peerId) + '\'))">' +
+            '<span>' + (ls.handRaised ? "✋" : "🎧") + '</span>' +
+            '<span>' + ssEsc(ls.name) + '</span>' +
+            (canMod ? '<span style="font-size:10px; color:#FDE047;">▾</span>' : '') +
+          '</div>';
+        }).join("")
+      : '<div style="font-size:12px; color:rgba(255,249,236,0.72);">श्रोता जुड़ रहे हैं — ऊपर ‘📲 निमंत्रण’ से लिंक साझा करें।</div>';
+
+    var _ssRoomHtml =
+      '<div class="ss-mandap-card" style="padding:11px 13px;">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
+          '<div>' +
+            '<div class="font-royal" style="font-size:19px; color:#FCE49C;">🪔 ' + ssEsc(room.title) + '</div>' +
+            '<div style="font-size:11.5px; color:rgba(255,249,236,0.82);">ध्वनि गति: ' + ssEsc((SS_NET_PROFILES[ssState.netMode] || SS_NET_PROFILES["3g"]).label) + '</div>' +
+          '</div>' +
+          '<div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">' +
+            '<span id="ss-bell-timer-badge" class="ss-hdr-pill" style="background:rgba(250,204,21,0.18); color:#FDE047;">' + timerText + '</span>' +
+            (canMod ? '<button type="button" class="ss-hdr-pill" onclick="ssStart3MinBellTimer()">🔔 3-मिनट</button>' : '') +
+            '<select onchange="ssChangeNetMode(this.value)" class="kc-net-select-pill">' +
+              '<option value="2g" ' + (ssState.netMode === "2g" ? "selected" : "") + '>📶 24k</option>' +
+              '<option value="3g" ' + (ssState.netMode === "3g" ? "selected" : "") + '>📶 36k</option>' +
+              '<option value="hd" ' + (ssState.netMode === "hd" ? "selected" : "") + '>📶 HD</option>' +
+            '</select>' +
+          '</div>' +
+        '</div>' +
+        hostModBar +
+      '</div>' +
+      ytBridgeHTML +
+      pinnedHTML +
+      '<div class="ss-mandap-card">' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">🎙️ काव्य-मंच (सूत्रधार, सह-सूत्रधार व वाचक • ' + speakers.length + ')</strong>' +
+          (canMod && raisedHands.length ? '<button type="button" class="ss-hdr-pill gold" onclick="ssToggleDrawer(\'hands\')">✋ ' + raisedHands.length + ' अनुरोध</button>' : '') +
+        '</div>' +
+        (canMod ? '<div style="font-size:11px; color:rgba(255,249,236,0.72); margin-top:3px;">किसी भी प्रतिभागी पर टैप कर उन्हें सह-सूत्रधार बनाएँ, मौन करें या सभा से हटाएँ।</div>' : '') +
+        '<div class="ss-stage-grid">' + speakersHTML + '</div>' +
+      '</div>' +
+      '<div class="ss-mandap-card">' +
+        '<strong style="font-size:13px; color:#FCE49C;">🎧 श्रोता-वृन्द (' + listeners.length + ')</strong>' +
+        '<div class="ss-listeners-wrap">' + listenersHTML + '</div>' +
+      '</div>';
+
+    if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(body, _ssRoomHtml);
+    else body.innerHTML = _ssRoomHtml;
+
+    renderSwarSabhaFooter();
+    if (ssState.openDrawer === "hands") updateSwarSabhaHandsListInPlace();
+  }
+
+  function updateSwarSabhaHandsListInPlace() {
+    var box = document.getElementById("ss24-hands-list");
+    if (!box) return;
+    var hands = Object.keys(ssState.participants).map(function(k) { return ssState.participants[k]; })
+      .filter(function(p) { return p && p.handRaised && p.role === "listener"; });
+    var ttl = document.getElementById("ss24-hands-title");
+    if (ttl) ttl.textContent = "✋ वाचन अनुमति कतार (" + hands.length + ")";
+    var hHtml = hands.length
+      ? hands.map(function(h) {
+          return '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap; padding:8px 10px; border-radius:11px; background:rgba(255,255,255,0.08); margin-bottom:6px;">' +
+            '<strong style="font-size:13px;">✋ ' + ssEsc(h.name) + '</strong>' +
+            '<div style="display:flex; gap:5px;">' +
+              '<button type="button" class="ss-hdr-pill gold" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(h.peerId) + '\'),\'speaker\')">🎙️ वाचक</button>' +
+              '<button type="button" class="ss-hdr-pill" style="border-color:#D8B4FE;" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(h.peerId) + '\'),\'cohost\')">👑 को-होस्ट</button>' +
+              '<button type="button" class="ss-hdr-pill danger" onclick="ssDenyHandRequest(kcSafeDec(\'' + kcSafeArg(h.peerId) + '\'))">✕</button>' +
+            '</div>' +
+          '</div>';
+        }).join("")
+      : '<div style="font-size:12.5px; color:rgba(255,249,236,0.78); padding:6px 0;">अभी किसी श्रोता ने बोलने हेतु हाथ नहीं उठाया है।</div>';
+    if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(box, hHtml);
+    else box.innerHTML = hHtml;
+  }
+
+  function updateSwarSabhaChatListInPlace() {
+    var listEl = document.getElementById("ss24-chat-list");
+    if (!listEl) {
+      if (ssState.openDrawer === "chat") renderSwarSabhaDrawer(true);
+      return;
+    }
+    listEl.innerHTML = ssState.chatMsgs.length
+      ? ssState.chatMsgs.map(function(m) {
+          return '<div class="ss-chat-msg"><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</div>';
+        }).join("")
+      : '<div style="font-size:12px; color:rgba(255,249,236,0.7); padding:6px 0;">सभा-संवाद आरम्भ करें…</div>';
+    listEl.scrollTop = listEl.scrollHeight;
+  }
+
+  function renderSwarSabhaFooter() {
+    var dock = document.getElementById("ss24-footer-dock");
+    if (!dock || !ssState.activeRoomId) return;
+    dock.style.display = "block";
+    var me = ssGetMyIdentity();
+    var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var amHostOrAdm = ssIsUserHostOfRoom(ssState.activeRoom, me) || ssIsAppAdmin();
+    var canMod = ssCanModerateRoom(ssState.activeRoom, me);
+    var handsCnt = Object.keys(ssState.participants).filter(function(k) {
+      var p = ssState.participants[k]; return p && p.handRaised && p.role === "listener";
+    }).length;
+    var unreadTxt = (ssState.unreadChatCount > 0 && ssState.openDrawer !== "chat") ? (' (' + ssState.unreadChatCount + ')') : '';
+    var hasPinned = !!(ssState.activeRoom && ssState.activeRoom.pinnedText);
+
+    var footerHtml =
+      '<div class="ss-react-row">' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'👏\',\'वाह-वाह\')">👏 वाह</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🙏\',\'नमन\')">🙏 नमन</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🌹\',\'अद्भुत\')">🌹 अद्भुत</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🪔\',\'ज्योतिर्मय\')">🪔 दीप</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'✨\',\'अति-उत्तम\')">✨ उत्तम</button>' +
+      '</div>' +
+      '<div class="ss-ctrl-row">' +
+        (amSpeaker
+          ? '<button type="button" class="ss-ctrl-btn ' + (ssState.muted ? "muted" : "active-gold") + '" onclick="ssToggleMic()">' + (ssState.muted ? "🔇 माइक बंद (खोलें)" : "🎙️ माइक चालू (म्यूट)") + '</button>'
+          : '<button type="button" class="ss-ctrl-btn ' + (ssState.handRaised ? "active-gold" : "") + '" onclick="ssToggleRaiseHand()">' + (ssState.handRaised ? "✋ अनुरोध भेजा" : "✋ बोलने की अनुमति") + '</button>') +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.speakerAudioMuted ? "muted" : "") + '" onclick="ssToggleSpeakerAudio()">' + (ssState.speakerAudioMuted ? "🔇 आवाज़ बंद" : "🔊 आवाज़ चालू") + '</button>' +
+        (canMod ? '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "hands" || handsCnt > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'hands\')">✋ कतार (' + handsCnt + ')</button>' : '') +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "chat" || ssState.unreadChatCount > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'chat\')">💬 संवाद' + unreadTxt + '</button>' +
+        (canMod ? '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "pin" || hasPinned ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'pin\')">📜 पट्ट' + (hasPinned ? ' ✓' : '') + '</button>' : '') +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "music" || ssState.tanpuraOn ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'music\')">' + (ssState.tanpuraOn ? "🪕 संगीत ON" : "🎵 संगीत") + '</button>' +
+        (amHostOrAdm ? '<button type="button" class="ss-ctrl-btn muted" onclick="ssConfirmEndSabhaDialog()">⏹️ सभा समाप्त</button>' : '') +
+      '</div>';
+
+    // CRITICAL FIX: Zero-blink DOM diff so heartbeats NEVER destroy buttons mid-tap!
+    if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(dock, footerHtml);
+    else dock.innerHTML = footerHtml;
+
+    if (ssState.openDrawer === "hands") updateSwarSabhaHandsListInPlace();
+  }
+
+  function renderSwarSabhaDrawer(forceRebuild) {
+    var drawer = document.getElementById("ss24-drawer");
+    if (!drawer) return;
+    if (!ssState.openDrawer) {
+      drawer.classList.remove("open");
+      drawer.removeAttribute("data-drawer-mode");
+      return;
+    }
+    drawer.classList.add("open");
+    var curMode = drawer.getAttribute("data-drawer-mode") || "";
+
+    if (ssState.openDrawer === "chat") {
+      if (!forceRebuild && curMode === "chat" && document.getElementById("ss24-chat-list")) {
+        updateSwarSabhaChatListInPlace();
+        return;
+      }
+      drawer.setAttribute("data-drawer-mode", "chat");
+      var listHTML = ssState.chatMsgs.length
+        ? ssState.chatMsgs.map(function(m) {
+            return '<div class="ss-chat-msg"><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</div>';
+          }).join("")
+        : '<div style="font-size:12px; color:rgba(255,249,236,0.7); padding:6px 0;">सभा-संवाद आरम्भ करें…</div>';
+      drawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:7px;">' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">💬 सजीव सभा-संवाद (' + ssState.chatMsgs.length + ')</strong>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
+        '</div>' +
+        '<div id="ss24-chat-list" style="max-height:155px; overflow-y:auto; margin-bottom:8px; padding-right:4px;">' + listHTML + '</div>' +
+        '<div style="display:flex; gap:6px;">' +
+          '<input id="ss-chat-input" type="text" placeholder="दाद या संदेश लिखें..." onkeydown="if(event.key===\'Enter\')ssSendChatMsg()" style="flex:1; padding:8px 11px; border-radius:11px; border:1.5px solid rgba(247,220,139,0.55); background:rgba(255,255,255,0.10); color:#FFF9EC; font-family:inherit; font-size:13px;" />' +
+          '<button type="button" class="ss-ctrl-btn active-gold" style="padding:8px 14px;" onclick="ssSendChatMsg()">भेजें</button>' +
+        '</div>';
+      var cl = document.getElementById("ss24-chat-list");
+      if (cl) cl.scrollTop = cl.scrollHeight;
+    } else if (ssState.openDrawer === "hands") {
+      drawer.setAttribute("data-drawer-mode", "hands");
+      drawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+          '<strong id="ss24-hands-title" style="font-size:13.5px; color:#FCE49C;">✋ वाचन अनुमति कतार</strong>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
+        '</div>' +
+        '<div id="ss24-hands-list"></div>';
+      updateSwarSabhaHandsListInPlace();
+    } else if (ssState.openDrawer === "pin") {
+      if (!forceRebuild && curMode === "pin") return;
+      drawer.setAttribute("data-drawer-mode", "pin");
+      var poems = (state && Array.isArray(state.poems)) ? state.poems : [];
+      var curPinTxt = (ssState.activeRoom && ssState.activeRoom.pinnedText) ? ssState.activeRoom.pinnedText : "";
+      drawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">📜 मंच पर काव्य-पट्ट प्रदर्शित करें</strong>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
+        '</div>' +
+        '<select id="ss-pin-poem-select" onchange="ssOnPinPoemSelected(this.value)" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:6px;">' +
+          '<option value="">— ऐप की कोई कविता चुनें —</option>' +
+          poems.slice(0, 60).map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
+        '</select>' +
+        '<div id="ss-pin-sel-info" style="font-size:11.5px; color:#86EFAC; font-weight:700; margin-bottom:6px;"></div>' +
+        '<textarea id="ss-pin-custom-text" placeholder="या गोष्ठी का विषय / चुनिंदा पंक्तियाँ यहाँ लिखें..." style="width:100%; min-height:74px; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.5); background:rgba(255,255,255,0.10); color:#FFF9EC; font-family:inherit; font-size:13px; margin-bottom:8px;">' + ssEsc(curPinTxt) + '</textarea>' +
+        '<div style="display:flex; gap:7px; flex-wrap:wrap;">' +
+          '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSavePinnedPoem()">📜 मंच पर पिन करें</button>' +
+          '<button type="button" class="ss-ctrl-btn muted" onclick="ssClearPinnedPoem(); ssToggleDrawer(\'\')">🗑️ पट्ट हटाएँ</button>' +
+        '</div>';
+    } else if (ssState.openDrawer === "music") {
+      if (!forceRebuild && curMode === "music") return;
+      drawer.setAttribute("data-drawer-mode", "music");
+      var volPct = Math.round(Number(ssState.tanpuraVol || 0.16) * 100);
+      drawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">🎵 महफ़िल बैकग्राउंड संगीत</strong>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;">' +
+          '<button type="button" class="ss-ctrl-btn ' + (ssState.tanpuraOn ? "muted" : "active-gold") + '" onclick="ssToggleBuiltinTanpura()">' + (ssState.tanpuraOn ? "⏹️ शाही तानपूरा रोकें" : "🪕 शाही तानपूरा चलाएँ (तुरंत)") + '</button>' +
+          '<button type="button" class="ss-ctrl-btn" onclick="ssPlayMp3Track()">🎶 सेव की गई MP3 चलाएँ/रोकें</button>' +
+          '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);}" /></label>' +
+        '</div>' +
+        '<div style="display:flex; align-items:center; gap:9px; font-size:12px; color:#FCE49C;">' +
+          '<span>🔊 धुन वॉल्यूम (' + volPct + '%):</span>' +
+          '<input type="range" min="0.04" max="0.40" step="0.02" value="' + Number(ssState.tanpuraVol || 0.16).toFixed(2) + '" oninput="ssSetTanpuraVol(this.value)" style="flex:1;" />' +
+        '</div>';
+    }
+  }
+
+  document.addEventListener("click", function(ev) {
+    if (!ssState.activeRoomId || !ssState.audioUnlockNeeded) return;
+    var tg = ev && ev.target ? (ev.target.tagName || "").toUpperCase() : "";
+    if (tg === "SELECT" || tg === "OPTION" || tg === "INPUT" || tg === "TEXTAREA" || tg === "LABEL") return;
+    window.ssUnlockAllRemoteAudio();
+  }, { passive: true });
+
+  setTimeout(function() {
+    ensureSwarSabhaDOM();
+    initSwarSabhaRoomsSync();
+  }, 550);
+})();
+
+(function() {
+  "use strict";
+
+  var VID_LIKE_KEY = "kc_video_likes_v1640";
+  var CMT_LIKE_KEY = "kc_comment_likes_v1640";
+  var activeReplyTargetId = "";
+
+  function vEsc(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function vToast(msg) {
+    if (typeof showToast === "function") showToast(msg);
+  }
+
+  function getMyActorId() {
+    if (typeof state !== "undefined" && state.currentUser && state.currentUser.email) {
+      return state.currentUser.email.toLowerCase().trim();
+    }
+    var g = "";
+    try {
+      g = localStorage.getItem("kc_guest_actor_id") || "";
+      if (!g) {
+        g = "guest_" + Math.random().toString(36).slice(2, 10);
+        localStorage.setItem("kc_guest_actor_id", g);
+      }
+    } catch (e) { g = "guest_local"; }
+    return g;
+  }
+
+  function getMyDisplayName() {
+    if (typeof getCurrentMemberIdentity === "function") {
+      var id = getCurrentMemberIdentity();
+      if (id && id.name) return id.name;
+    }
+    return "काव्य प्रेमी";
+  }
+
+  function formatRelTimeHi(ts) {
+    if (!ts) return "";
+    var diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+    if (diffSec < 60) return "अभी";
+    if (diffSec < 3600) return Math.floor(diffSec / 60) + " मिनट पहले";
+    if (diffSec < 86400) return Math.floor(diffSec / 3600) + " घंटे पहले";
+    try { return new Date(ts).toLocaleDateString("hi-IN", { day: "numeric", month: "short" }); } catch (e) { return ""; }
+  }
+
+  function loadJsonSet(key) {
+    try { return JSON.parse(localStorage.getItem(key) || "{}"); } catch (e) { return {}; }
+  }
+  function saveJsonSet(key, obj) {
+    try { localStorage.setItem(key, JSON.stringify(obj)); } catch (e) {}
+  }
+
+  /* =========================================================================
+     1. THREADED COMMENTS WITH LIKE & REPLY (FOR BOTH POEMS AND VIDEOS)
+     ========================================================================= */
+  window.kcToggleCommentLike = function(commentId, targetType, targetId) {
+    if (!commentId || typeof state === "undefined") return;
+    var c = (state.comments || []).find(function(x) { return x.id === commentId; });
+    if (!c) return;
+    var actor = getMyActorId();
+    var localLikes = loadJsonSet(CMT_LIKE_KEY);
+    var likedBy = Array.isArray(c.likedBy) ? c.likedBy.slice() : [];
+    var already = (likedBy.indexOf(actor) !== -1) || !!localLikes[commentId];
+
+    if (already) {
+      likedBy = likedBy.filter(function(u) { return u !== actor; });
+      delete localLikes[commentId];
+      c.likes = Math.max(0, Number(c.likes || likedBy.length) - 1);
+    } else {
+      likedBy.push(actor);
+      localLikes[commentId] = true;
+      c.likes = Math.max(likedBy.length, Number(c.likes || 0) + 1);
+    }
+    c.likedBy = likedBy;
+    saveJsonSet(CMT_LIKE_KEY, localLikes);
+    if (typeof saveLocalCache === "function") saveLocalCache();
+    if (typeof cloudSaveDoc === "function") {
+      cloudSaveDoc("comments", c.id, c);
+    }
+    if (targetType === "video") {
+      kcRenderVideoEngagementBox(targetId);
+    } else {
+      kcEnhancePoemCommentsInReader(targetId);
+    }
+  };
+
+  window.kcOpenReplyInput = function(commentId, targetType, targetId) {
+    activeReplyTargetId = (activeReplyTargetId === commentId) ? "" : commentId;
+    if (targetType === "video") {
+      kcRenderVideoEngagementBox(targetId);
+    } else {
+      kcEnhancePoemCommentsInReader(targetId);
+    }
+  };
+
+  window.kcSubmitCommentReply = function(parentId, targetType, targetId) {
+    if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+    var inp = document.getElementById("kc-reply-inp-" + parentId);
+    var txt = inp ? inp.value.trim() : "";
+    if (!txt) { vToast("कृपया प्रत्युत्तर लिखें"); return; }
+    var id = "cmt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    var item = {
+      id: id,
+      poemId: targetType === "video" ? ("vid:" + targetId) : targetId,
+      parentId: parentId,
+      author: getMyDisplayName(),
+      authorEmail: (state.currentUser && state.currentUser.email) || "",
+      text: txt,
+      likes: 0,
+      likedBy: [],
+      createdAt: Date.now()
+    };
+    state.comments.unshift(item);
+    activeReplyTargetId = "";
+    if (typeof cloudSaveDoc === "function") cloudSaveDoc("comments", id, item);
+    vToast("↩️ प्रत्युत्तर प्रकाशित हुआ ✓");
+    if (targetType === "video") {
+      kcRenderVideoEngagementBox(targetId);
+    } else {
+      kcEnhancePoemCommentsInReader(targetId);
+    }
+  };
+
+  window.kcPostRichComment = function(targetType, targetId, inputId) {
+    if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+    var inp = document.getElementById(inputId);
+    var txt = inp ? inp.value.trim() : "";
+    if (!txt) { vToast("कृपया टिप्पणी लिखें"); return; }
+    var id = "cmt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+    var item = {
+      id: id,
+      poemId: targetType === "video" ? ("vid:" + targetId) : targetId,
+      parentId: "",
+      author: getMyDisplayName(),
+      authorEmail: (state.currentUser && state.currentUser.email) || "",
+      text: txt,
+      likes: 0,
+      likedBy: [],
+      createdAt: Date.now()
+    };
+    state.comments.unshift(item);
+    if (inp) inp.value = "";
+    if (typeof cloudSaveDoc === "function") cloudSaveDoc("comments", id, item);
+    vToast("💬 टिप्पणी सहेजी गई ✓");
+    if (targetType === "video") {
+      kcRenderVideoEngagementBox(targetId);
+    } else {
+      kcEnhancePoemCommentsInReader(targetId);
+    }
+  };
+
+  window.kcDeleteRichComment = function(commentId, targetType, targetId) {
+    var delIds = (state.comments || []).filter(function(x) {
+      return x && (x.id === commentId || x.parentId === commentId);
+    }).map(function(x) { return x.id; });
+    if (delIds.indexOf(commentId) === -1) delIds.push(commentId);
+    state.comments = (state.comments || []).filter(function(x) {
+      return x && x.id !== commentId && x.parentId !== commentId;
+    });
+    if (typeof cloudDeleteDoc === "function") {
+      delIds.forEach(function(cid) { cloudDeleteDoc("comments", cid); });
+    }
+    vToast("टिप्पणी हटाई गई");
+    if (targetType === "video") {
+      kcRenderVideoEngagementBox(targetId);
+    } else {
+      kcEnhancePoemCommentsInReader(targetId);
+    }
+  };
+
+  function buildThreadedCommentsHTML(targetType, targetId, inputId) {
+    var key = targetType === "video" ? ("vid:" + targetId) : targetId;
+    var all = (state.comments || []).filter(function(c) { return c.poemId === key; });
+    var roots = all.filter(function(c) { return !c.parentId; });
+    var actor = getMyActorId();
+    var localLikes = loadJsonSet(CMT_LIKE_KEY);
+    var isAdmin = !!(state && state.adminUnlocked) || (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin());
+
+    var renderOne = function(c, isReply) {
+      var likedBy = Array.isArray(c.likedBy) ? c.likedBy : [];
+      var isLiked = (likedBy.indexOf(actor) !== -1) || !!localLikes[c.id];
+      var likeCnt = Math.max(Number(c.likes || 0), likedBy.length);
+      var canDel = isAdmin || (c.authorEmail && state.currentUser && c.authorEmail.toLowerCase() === (state.currentUser.email || "").toLowerCase());
+      var replies = isReply ? [] : all.filter(function(r) { return r.parentId === c.id; }).sort(function(a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+
+      return '<div class="kc-cmt-v1640-item">' +
+        '<div class="comment-head">' +
+          '<span class="comment-author">' + (isReply ? "↳ " : "") + vEsc(c.author || "पाठक") + '</span>' +
+          '<span class="comment-time">' + vEsc(formatRelTimeHi(c.createdAt)) + '</span>' +
+        '</div>' +
+        '<div class="comment-body">' + vEsc(c.text) + '</div>' +
+        '<div class="kc-cmt-v1640-actions">' +
+          '<button type="button" class="kc-cmt-act-btn ' + (isLiked ? "liked" : "") + '" onclick="kcToggleCommentLike(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">' +
+            (isLiked ? "❤️" : "🤍") + ' पसंद' + (likeCnt ? ' (' + likeCnt + ')' : '') +
+          '</button>' +
+          (!isReply
+            ? '<button type="button" class="kc-cmt-act-btn" onclick="kcOpenReplyInput(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">↩️ उत्तर दें' + (replies.length ? ' (' + replies.length + ')' : '') + '</button>'
+            : '') +
+          (canDel
+            ? '<button type="button" class="kc-cmt-act-btn" style="color:#DC2626;" onclick="kcDeleteRichComment(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">🗑️ हटाएँ</button>'
+            : '') +
+        '</div>' +
+        (!isReply && activeReplyTargetId === c.id
+          ? '<div class="kc-cmt-reply-box">' +
+              '<input id="kc-reply-inp-' + vEsc(c.id) + '" type="text" placeholder="@' + vEsc(c.author || "पाठक") + ' को प्रत्युत्तर लिखें..." onkeydown="if(event.key===\'Enter\')kcSubmitCommentReply(\'' + vEsc(c.id) + '\',\'' + targetType + '\',\'' + vEsc(targetId) + '\')" style="flex:1; padding:7px 10px; border-radius:10px; border:1px solid var(--gold); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:12.5px;" />' +
+              '<button type="button" class="sm-btn" style="background:var(--primary); color:#FFF9EC;" onclick="kcSubmitCommentReply(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">भेजें</button>' +
+            '</div>'
+          : '') +
+        (replies.length
+          ? '<div class="kc-cmt-replies-wrap">' + replies.map(function(r) { return renderOne(r, true); }).join("") + '</div>'
+          : '') +
+      '</div>';
+    };
+
+    return '<div style="margin-top:14px; text-align:left;">' +
+      '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">' +
+        '<strong style="color:var(--primary); font-size:14px;">💬 टिप्पणियाँ एवं प्रत्युत्तर (' + all.length + ')</strong>' +
+      '</div>' +
+      '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
+        '<input id="' + inputId + '" type="text" placeholder="अपनी दाद, भाव या टिप्पणी लिखें..." onkeydown="if(event.key===\'Enter\')kcPostRichComment(\'' + targetType + '\',\'' + vEsc(targetId) + '\',\'' + inputId + '\')" style="flex:1; padding:8px 11px; border-radius:11px; border:1.5px solid var(--border); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:13px;" />' +
+        '<button type="button" class="action-btn primary" style="padding:8px 13px; font-size:12.5px;" onclick="kcPostRichComment(\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'),\'' + inputId + '\')">भेजें</button>' +
+      '</div>' +
+      (roots.length
+        ? roots.map(function(c) { return renderOne(c, false); }).join("")
+        : '<div style="font-size:12.5px; color:var(--text-muted); padding:6px 2px;">अभी कोई टिप्पणी नहीं है — प्रथम दाद आप दें।</div>') +
+    '</div>';
+  }
+
+  function kcEnhancePoemCommentsInReader(poemId) {
+    var bodyEl = document.getElementById("reader-body");
+    if (!bodyEl || !poemId) return;
+    // Also add reading time badge if not present
+    var poem = (state.poems || []).find(function(p) { return p.id === poemId; });
+    if (poem && !document.getElementById("kc-read-time-pill")) {
+      var words = String(poem.content || "").trim().split(/\s+/).filter(Boolean).length;
+      var mins = Math.max(1, Math.round(words / 110));
+      var paper = bodyEl.querySelector(".kc-royal-paper, .reader-paper");
+      if (paper) {
+        var pill = document.createElement("div");
+        pill.id = "kc-read-time-pill";
+        pill.style.cssText = "text-align:center; font-size:11.5px; color:var(--text-muted); margin-bottom:6px;";
+        pill.textContent = "⏱️ अनुमानित पाठ-समय: " + mins + " मिनट • " + words + " शब्द";
+        paper.insertBefore(pill, paper.firstChild);
+      }
+    }
+    var oldSec = bodyEl.querySelector(".comments-section");
+    var holder = document.getElementById("kc-rich-poem-comments-holder");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.id = "kc-rich-poem-comments-holder";
+      if (oldSec && oldSec.parentNode) {
+        oldSec.style.display = "none";
+        oldSec.parentNode.insertBefore(holder, oldSec.nextSibling);
+      } else {
+        bodyEl.appendChild(holder);
+      }
+    }
+    holder.innerHTML = buildThreadedCommentsHTML("poem", poemId, "kc-rich-poem-cmt-inp");
+  }
+
+  /* =========================================================================
+     2. VIDEO VIEWS COUNTER, LIKES, SHARE & COMMENTS
+     ========================================================================= */
+  function recordVideoViewCount(videoId) {
+    if (typeof window.recordVideoViewUnified === "function") {
+      window.recordVideoViewUnified(videoId, "click");
+      return;
+    }
+    if (!videoId || typeof state === "undefined") return;
+    var v = (state.videos || []).find(function(x) { return x.id === videoId; });
+    if (!v) return;
+    v.views = Number(v.views || 0) + 1;
+    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+      db.collection(ROOT_COL).doc("videos").collection("items").doc(videoId)
+        .set({ views: firebase.firestore.FieldValue.increment(1) }, { merge: true }).catch(function() {});
+    }
+  }
+
+  window.kcToggleVideoLike = function(videoId) {
+    if (!videoId || typeof state === "undefined") return;
+    var v = (state.videos || []).find(function(x) { return x.id === videoId; });
+    if (!v) return;
+    var localV = loadJsonSet(VID_LIKE_KEY);
+    if (localV[videoId]) {
+      delete localV[videoId];
+      v.likes = Math.max(0, Number(v.likes || 1) - 1);
+    } else {
+      localV[videoId] = true;
+      v.likes = Number(v.likes || 0) + 1;
+    }
+    saveJsonSet(VID_LIKE_KEY, localV);
+    if (typeof saveLocalCache === "function") saveLocalCache();
+    if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", videoId, v);
+    kcRenderVideoEngagementBox(videoId);
+  };
+
+  window.kcShareVideoLink = function(videoId) {
+    var v = (state.videos || []).find(function(x) { return x.id === videoId; });
+    if (!v) return;
+    var txt = "🎬 " + (v.title || "काव्य चौपाल वीडियो") + "\n" + (v.url || window.location.href);
+    if (navigator.share) {
+      navigator.share({ title: v.title || "काव्य चौपाल", text: txt, url: v.url || window.location.href }).catch(function() {});
+    } else if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function() { vToast("🔗 वीडियो लिंक कॉपी हुआ ✓"); }).catch(function() {});
+    }
+  };
+
+  function kcRenderVideoEngagementBox(videoId) {
+    var modalBody = document.getElementById("video-modal-body");
+    if (!modalBody || !videoId) return;
+    var v = (state.videos || []).find(function(x) { return x.id === videoId; });
+    if (!v) return;
+    var localV = loadJsonSet(VID_LIKE_KEY);
+    var liked = !!localV[videoId];
+    var holder = document.getElementById("kc-video-eng-v1640");
+    if (!holder) {
+      holder = document.createElement("div");
+      holder.id = "kc-video-eng-v1640";
+      modalBody.appendChild(holder);
+    }
+    holder.innerHTML =
+      '<div class="kc-vid-stats-bar">' +
+        '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+          '<span class="kc-vid-card-views-pill">👁️ ' + Number(v.views || 1) + ' बार देखा गया</span>' +
+          '<span class="kc-vid-card-views-pill">❤️ ' + Number(v.likes || 0) + ' पसंद</span>' +
+        '</div>' +
+        '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+          '<button type="button" class="action-btn ' + (liked ? "gold" : "") + '" style="padding:6px 11px; font-size:12px;" onclick="kcToggleVideoLike(kcSafeDec(\'' + kcSafeArg(videoId) + '\'))">' + (liked ? "❤️ पसंद किया" : "🤍 पसंद करें") + '</button>' +
+          '<button type="button" class="action-btn" style="padding:6px 11px; font-size:12px;" onclick="kcShareVideoLink(kcSafeDec(\'' + kcSafeArg(videoId) + '\'))">🔗 साझा करें</button>' +
+        '</div>' +
+      '</div>' +
+      buildThreadedCommentsHTML("video", videoId, "kc-rich-vid-cmt-inp");
+  }
+  window.kcRenderVideoEngagementBox = kcRenderVideoEngagementBox;
+
+  function kcInjectViewsOnVideoCards() {
+    var pane = document.getElementById("manch-videos");
+    if (!pane || !Array.isArray(state.videos)) return;
+    var cards = pane.querySelectorAll(".video-card");
+    cards.forEach(function(card, idx) {
+      if (card.querySelector(".kc-vid-card-views-pill")) return;
+      var vidAttr = card.getAttribute("data-vid-id") || "";
+      var v = vidAttr ? state.videos.find(function(x) { return x && x.id === vidAttr; }) : state.videos[idx];
+      if (!v) return;
+      card.setAttribute("data-kc-imp-type", "video");
+      card.setAttribute("data-kc-imp-id", v.id);
+      var vb = card.querySelector(".video-body");
+      if (vb) {
+        var row = document.createElement("div");
+        row.style.cssText = "display:flex; gap:6px; flex-wrap:wrap; margin-top:7px;";
+        row.innerHTML =
+          '<span class="kc-vid-card-views-pill" data-kc-views-vid="' + esc(v.id) + '">👁️ ' + kcFormatViewsCompact(v.views || 0) + ' दृश्य</span>' +
+          '<span class="kc-vid-card-views-pill">❤️ ' + Number(v.likes || 0) + ' पसंद</span>';
+        vb.appendChild(row);
+      }
+    });
+  }
+
+  /* =========================================================================
+     3. SWAR-SABHA ARCHIVE (विगत स्वर-सभाएँ अभिलेखागार)
+     ========================================================================= */
+  var archivedSabhas = [];
+  function initSwarSabhaArchiveSync() {
+    /* [v25.29] Retired: Swar-Sabha v24 loads archivedRooms cleanly on-demand with 0 boot reads */
+  }
+
+  function injectSwarSabhaArchiveInLobby() {
+    if (window.__KC_SWARSABHA_PRO_V2200__) return;
+    var body = document.getElementById("ss-body");
+    if (!body || !document.getElementById("ss-create-title")) return; // only in lobby view
+    var box = document.getElementById("kc-ss-archive-section");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "kc-ss-archive-section";
+      box.className = "ss-mandap-card";
+      body.appendChild(box);
+    }
+    if (!archivedSabhas.length) {
+      box.innerHTML =
+        '<div class="font-royal" style="font-size:18px; color:#FCE49C; margin-bottom:4px;">📜 विगत स्वर-सभाएँ (अभिलेखागार)</div>' +
+        '<div style="font-size:12px; color:rgba(255,249,236,0.75);">समाप्त हुई स्वर-सभाओं का विवरण, पिन की गई कविताएँ एवं यूट्यूब रिप्ले यहाँ स्वतः सुरक्षित रहेंगे।</div>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="font-royal" style="font-size:18px; color:#FCE49C; margin-bottom:8px;">📜 विगत स्वर-सभाएँ (अभिलेखागार • ' + archivedSabhas.length + ')</div>' +
+      archivedSabhas.map(function(ar) {
+        var durMin = (ar.endedAt && ar.createdAt) ? Math.max(1, Math.round((ar.endedAt - ar.createdAt) / 60000)) : 0;
+        return '<div class="ss-archive-card">' +
+          '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px; flex-wrap:wrap;">' +
+            '<div>' +
+              '<div style="font-weight:700; color:#FFE8A3; font-size:14.5px;">🪔 ' + vEsc(ar.title || "स्वर-सभा") + '</div>' +
+              '<div style="font-size:11.5px; color:rgba(255,249,236,0.8); margin-top:2px;">सूत्रधार: ' + vEsc(ar.hostName || "काव्य चौपाल") + (durMin ? ' • अवधि: ' + durMin + ' मिनट' : '') + ' • ' + vEsc(formatRelTimeHi(ar.endedAt || ar.createdAt)) + '</div>' +
+            '</div>' +
+            (ar.youtubeId
+              ? '<a href="https://www.youtube.com/watch?v=' + vEsc(ar.youtubeId) + '" target="_blank" rel="noopener" class="ss-hdr-pill" style="text-decoration:none; background:rgba(220,38,38,0.85);">▶ पुनः सुनें</a>'
+              : '<span class="ss-role-tag">सम्पन्न</span>') +
+          '</div>' +
+          (ar.pinnedText ? '<div style="margin-top:6px; font-size:12px; color:#FCE49C; border-left:2px solid #F7DC8B; padding-left:8px;">📜 ' + vEsc(ar.pinnedTitle || "काव्य-पट्ट") + '</div>' : '') +
+        '</div>';
+      }).join("");
+  }
+
+  /* =========================================================================
+     SAFE WRAPPERS (NO CORE FUNCTIONS BROKEN)
+     ========================================================================= */
+  var _origOpenReader1640 = window.openReader;
+  if (typeof _origOpenReader1640 === "function") {
+    window.openReader = function(poemId) {
+      _origOpenReader1640.apply(this, arguments);
+      setTimeout(function() { kcEnhancePoemCommentsInReader(poemId); }, 70);
+    };
+    window.openPoemReader = window.openReader;
+  }
+
+  var _origOpenVideoPlayer = window.openVideoPlayer;
+  if (typeof _origOpenVideoPlayer === "function") {
+    window.openVideoPlayer = function(videoId) {
+      recordVideoViewCount(videoId);
+      _origOpenVideoPlayer.apply(this, arguments);
+      setTimeout(function() { kcRenderVideoEngagementBox(videoId); }, 80);
+    };
+  }
+
+  var _origRenderVideosPane = window.renderVideosPane;
+  if (typeof _origRenderVideosPane === "function") {
+    window.renderVideosPane = function() {
+      _origRenderVideosPane.apply(this, arguments);
+      setTimeout(kcInjectViewsOnVideoCards, 60);
+    };
+  }
+
+  var _origOpenSwarSabhaLobby = window.openSwarSabhaLobby;
+  if (typeof _origOpenSwarSabhaLobby === "function") {
+    window.openSwarSabhaLobby = function() {
+      _origOpenSwarSabhaLobby.apply(this, arguments);
+      setTimeout(injectSwarSabhaArchiveInLobby, 80);
+    };
+  }
+
+  setTimeout(function() {
+    kcInjectViewsOnVideoCards();
+  }, 800);
+})();

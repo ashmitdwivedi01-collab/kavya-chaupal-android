@@ -1,0 +1,3028 @@
+/* KAVYA CHAUPAL v25.85 — MODULE JS 08: KAVYA-DRISHTI COVERS, NEURO-AI, PORTRAIT RESOLVER & LITERARY READING STUDIO */
+(function() {
+  "use strict";
+
+  /* ============================================================================
+     PART 1: KAVYA-DRISHTI v14.0 — 100% FREE, UNLIMITED, ZERO-ERROR CINEMATIC
+     SEMANTIC BOOK-COVER & THUMBNAIL PAINTING ENGINE (KAVYA CHAUPAL ROYAL ARTWORK)
+     - 16 Distinct Indian Literary Worlds (Himalaya, Moonlight Romance, Monsoon
+       Umbrella, Brass Diya, Royal Bridal Crimson, Candle Virah, Patriot
+       Tricolor, Sacred Temple Ghat, Spring Forest, River Boat, Dawn Flight,
+       Nawabi Ghazal Mehfil, Village Courtyard, Cosmic Nebula, Theatre Satire,
+       Childhood Butterfly Garden)
+     - Deterministic per-poem visual DNA (unique palette, framing, silhouettes,
+       lighting, particles & embossed Devanagari title for EVERY poem!)
+     - Zero external image APIs -> NEVER shows Pollinations 45s/bee error!
+     ============================================================================ */
+
+  window.KC_COVER_CACHE = window.KC_COVER_CACHE || {};
+
+  function kcIsBrokenExternalImage(url) {
+    var u = String(url || "").trim();
+    if (!u) return true;
+    if (/pollinations\.ai/i.test(u)) return true;
+    return false;
+  }
+  window.kcIsBrokenExternalImage = kcIsBrokenExternalImage;
+
+  function kcHash32(str) {
+    var s = String(str || "kavya");
+    var h = 2166136261;
+    for (var i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return (h >>> 0);
+  }
+
+  function kcMakeRng(seed) {
+    var x = (seed >>> 0) || 1337;
+    return function() {
+      x ^= x << 13; x >>>= 0;
+      x ^= x >>> 17; x >>>= 0;
+      x ^= x << 5; x >>>= 0;
+      return (x >>> 0) / 4294967296;
+    };
+  }
+
+  var SCENE_SPECS = [
+    {
+      id: "himalaya", label: "हिमालय व पर्वत", icon: "🏔️",
+      rx: /हिमालय|पर्वत|शिखर|बर्फ़|बर्फ|कैलाश|पहाड़|चोटी|घाटी|गिरि|शैल|हिम|एवरेस्ट|बद्री|केदार/,
+      palettes: [
+        { sky: ["#0D1B3E", "#2A3E78", "#9D5B6D", "#F4A261"], fog: "#E2E8F0", accent: "#FDE68A", glow: "#FDBA74", hill1: "#1E293B", hill2: "#0F172A", snow: "#F8FAFC" },
+        { sky: ["#0A192F", "#1B3B6F", "#4A6FA5", "#E8B4B8"], fog: "#CBD5E1", accent: "#FEF08A", glow: "#F9A8D4", hill1: "#162A45", hill2: "#0B1526", snow: "#FFFFFF" },
+        { sky: ["#1B1035", "#432371", "#9C4A6E", "#FAAE7B"], fog: "#E9D5FF", accent: "#FDE047", glow: "#FDBA74", hill1: "#2A1B45", hill2: "#130C24", snow: "#FFF7ED" }
+      ]
+    },
+    {
+      id: "moonlight_romance", label: "चाँदनी व रजनी", icon: "🌙",
+      rx: /चाँद|चांद|चाँदनी|चांदनी|पूनम|पूर्णिमा|रजनी|रात|निशीथ|तारे|सितारे|महताब|आधी रात|यामिनी|निशा|शब/,
+      palettes: [
+        { sky: ["#060B24", "#12214D", "#2C3E7A", "#6A4C82"], fog: "#93C5FD", accent: "#FEF3C7", glow: "#DBEAFE", hill1: "#0F172A", hill2: "#070B19", snow: "#EFF6FF" },
+        { sky: ["#13072E", "#2E155C", "#5E2B7E", "#A44A7B"], fog: "#E9D5FF", accent: "#FDE68A", glow: "#F5D0FE", hill1: "#1D0E36", hill2: "#0C0518", snow: "#FAF5FF" },
+        { sky: ["#041C2C", "#0D3B59", "#1E607A", "#4F8A8B"], fog: "#A5F3FC", accent: "#FEF9C3", glow: "#CCFBF1", hill1: "#082433", hill2: "#04121B", snow: "#ECFEFF" }
+      ]
+    },
+    {
+      id: "monsoon_umbrella", label: "सावन व वर्षा", icon: "🌧️",
+      rx: /बारिश|वर्षा|सावन|बरसात|मेघ|बादल|बूँद|बूंद|भीग|रिमझिम|फुहार|छाता|बिजली|बदरा|मल्हार|घटा/,
+      palettes: [
+        { sky: ["#0F2027", "#203A43", "#2C5364", "#5B7C88"], fog: "#CBD5E1", accent: "#FDE047", glow: "#FBBF24", hill1: "#162A33", hill2: "#0A141A", snow: "#E0F2FE" },
+        { sky: ["#161B33", "#2D3561", "#47597E", "#7B8FA1"], fog: "#E2E8F0", accent: "#FDE68A", glow: "#FB923C", hill1: "#1A203B", hill2: "#0D1021", snow: "#F1F5F9" },
+        { sky: ["#0C2326", "#184145", "#2E6A6B", "#6BA39B"], fog: "#CCFBF1", accent: "#FEF08A", glow: "#FCD34D", hill1: "#0E2D30", hill2: "#07191B", snow: "#F0FDFA" }
+      ]
+    },
+    {
+      id: "diya_lamp", label: "दीपक व ज्योति", icon: "🪔",
+      rx: /दीप|दिया|दीपक|तिमिर|उजियास|ज्योति|लौ|प्रकाश|बाती|चिराग़|चिराग|दीवाली|रोशनी|अँधेरा|अंधेरा|तम/,
+      palettes: [
+        { sky: ["#1A050A", "#4A0D18", "#8A2418", "#D97706"], fog: "#FDE68A", accent: "#FEF08A", glow: "#F59E0B", hill1: "#2A0810", hill2: "#140408", snow: "#FFFBEB" },
+        { sky: ["#140A24", "#361547", "#7A2640", "#DC6803"], fog: "#FED7AA", accent: "#FDE047", glow: "#FB923C", hill1: "#240C2E", hill2: "#12061A", snow: "#FFF7ED" },
+        { sky: ["#1F1006", "#54280B", "#9A4A10", "#EAB308"], fog: "#FEF08A", accent: "#FEF9C3", glow: "#FBBF24", hill1: "#2E1707", hill2: "#170B03", snow: "#FFFBEB" }
+      ]
+    },
+    {
+      id: "love_bridal_crimson", label: "प्रेम व श्रृंगार", icon: "🌹",
+      rx: /प्रेम|प्रणय|प्रिय|साजन|सिंदूर|दुल्हन|फेरे|मिलन|दिल्लगी|इश्क़|इश्क|मोहब्बत|श्रृंगार|सनम|पिया|चूड़ी|कंगन|प्राण|हृदय|नेह|चाहत|प्रीत|सजनी|प्यार|दिल/,
+      palettes: [
+        { sky: ["#2A0410", "#6E0D25", "#A61C3C", "#E0635A"], fog: "#FECDD3", accent: "#FDE68A", glow: "#FDA4AF", hill1: "#450A1B", hill2: "#24040E", snow: "#FFF1F2" },
+        { sky: ["#2E071B", "#70133D", "#B22B5B", "#F08A6C"], fog: "#FBCFE8", accent: "#FEF08A", glow: "#F9A8D4", hill1: "#4A0D2A", hill2: "#220514", snow: "#FDF2F8" },
+        { sky: ["#3B0812", "#7F1D1D", "#B93829", "#F59E0B"], fog: "#FED7AA", accent: "#FEF9C3", glow: "#FDBA74", hill1: "#4C0F14", hill2: "#290609", snow: "#FFFBEB" }
+      ]
+    },
+    {
+      id: "separation_candle", label: "विरह व संवेदना", icon: "🕯️",
+      rx: /विरह|आँसू|आंसू|दर्द|तन्हा|अश्रु|विदाई|सूना|अकेला|ग़म|याद|बिछड़|सन्नाटा|खामोशी|जुदाई|पीड़ा|व्यथा|वेदना|करुण/,
+      palettes: [
+        { sky: ["#0E0B1E", "#231B45", "#43316B", "#7C5278"], fog: "#DDD6FE", accent: "#FDE68A", glow: "#FDBA74", hill1: "#191333", hill2: "#0B0818", snow: "#F5F3FF" },
+        { sky: ["#0C1622", "#1C3144", "#3B526B", "#7A6A7A"], fog: "#CBD5E1", accent: "#FEF08A", glow: "#FCD34D", hill1: "#132230", hill2: "#091018", snow: "#F8FAFC" },
+        { sky: ["#1B0E17", "#3D1D33", "#6B334E", "#A6636B"], fog: "#F5D0FE", accent: "#FDE68A", glow: "#FBBF24", hill1: "#2A1324", hill2: "#140812", snow: "#FDF4FF" }
+      ]
+    },
+    {
+      id: "patriot_tricolor", label: "देशभक्ति व शौर्य", icon: "🇮🇳",
+      rx: /भारत|देश|तिरंगा|शहीद|मातृभूमि|वतन|राष्ट्र|स्वतंत्रता|सैनिक|वीर|शौर्य|रण|सीमा|हिन्दुस्तान|हिंदुस्तान|आज़ादी|जय हिंद|स्वदेश/,
+      palettes: [
+        { sky: ["#3B1306", "#9A3412", "#EA580C", "#FACC15"], fog: "#FEF08A", accent: "#FEF9C3", glow: "#FB923C", hill1: "#14532D", hill2: "#062916", snow: "#FFFFFF" },
+        { sky: ["#1E1B4B", "#7C2D12", "#D97706", "#FDE047"], fog: "#FED7AA", accent: "#FFFFFF", glow: "#F59E0B", hill1: "#166534", hill2: "#052E16", snow: "#FFFBEB" }
+      ]
+    },
+    {
+      id: "devotion_temple", label: "भक्ति व आध्यात्म", icon: "🪷",
+      rx: /राम|कृष्ण|कान्हा|कान्ह|शिव|महादेव|प्रभु|भक्ति|मंदिर|आरती|गंगा|घाट|श्याम|राधा|वंदना|हनुमान|ईश्वर|हरि|नमन|संत|भजन|बंसी|मुरली/,
+      palettes: [
+        { sky: ["#2A0A0A", "#7C2D12", "#C2410C", "#F59E0B"], fog: "#FDE68A", accent: "#FEF08A", glow: "#FBBF24", hill1: "#431407", hill2: "#220A04", snow: "#FFFBEB" },
+        { sky: ["#130B2E", "#3B1C63", "#88315A", "#E88D4F"], fog: "#FDE68A", accent: "#FEF9C3", glow: "#FDBA74", hill1: "#2A1142", hill2: "#130721", snow: "#FFF7ED" },
+        { sky: ["#0A1A33", "#1E3A6E", "#4F468E", "#D98A3C"], fog: "#FEF3C7", accent: "#FDE047", glow: "#FBBF24", hill1: "#172554", hill2: "#0B132B", snow: "#FFFBEB" }
+      ]
+    },
+    {
+      id: "nature_spring_forest", label: "प्रकृति व वसंत", icon: "🌿",
+      rx: /प्रकृति|वसंत|फूल|उपवन|बगिया|जंगल|पेड़|कोयल|भँवरा|भंवरा|हरियाली|पुष्प|कमल|गुलाब|चमन|पतझड़|पत्ते|डाली|मधुवन|तितली/,
+      palettes: [
+        { sky: ["#07291A", "#135235", "#2D7A4E", "#D4A359"], fog: "#D1FAE5", accent: "#FEF08A", glow: "#A7F3D0", hill1: "#0B3B24", hill2: "#051F13", snow: "#ECFDF5" },
+        { sky: ["#0A2E2A", "#195E55", "#3C8E7A", "#E9C46A"], fog: "#CCFBF1", accent: "#FEF9C3", glow: "#FDE68A", hill1: "#0D4039", hill2: "#06211E", snow: "#F0FDFA" },
+        { sky: ["#233312", "#426321", "#78993B", "#F4C95D"], fog: "#ECFCCB", accent: "#FEF08A", glow: "#FDE047", hill1: "#2A4015", hill2: "#142109", snow: "#F7FEE7" }
+      ]
+    },
+    {
+      id: "river_boat_horizon", label: "सरिता, लहर व सफ़र", icon: "⛵",
+      rx: /नदी|सागर|समंदर|समुद्र|नाव|किनारा|लहर|माझी|तट|पानी|जल|सफ़र|सफर|राह|पगडंडी|चलें|चलो|पतवार|नैया|दरिया|झील|तालाब/,
+      palettes: [
+        { sky: ["#0C1E35", "#1E466E", "#7A4964", "#EA8C55"], fog: "#FED7AA", accent: "#FEF08A", glow: "#FDBA74", hill1: "#102B44", hill2: "#081726", snow: "#FFF7ED" },
+        { sky: ["#072533", "#11506B", "#267B8E", "#E0A458"], fog: "#CFFAFE", accent: "#FEF9C3", glow: "#FDE68A", hill1: "#0B3547", hill2: "#051C26", snow: "#ECFEFF" },
+        { sky: ["#1B102E", "#4A235A", "#A9324A", "#F39C12"], fog: "#FDEBD0", accent: "#FEF08A", glow: "#F5B041", hill1: "#2C163B", hill2: "#14091D", snow: "#FEF9E7" }
+      ]
+    },
+    {
+      id: "sunrise_inspiration", label: "सूर्योदय व प्रेरणा", icon: "🌅",
+      rx: /सूरज|सूर्य|भोर|सवेरा|आशा|पथ|मंज़िल|मंजिल|विश्वास|संघर्ष|उड़ान|पंख|क्षितिज|स्वप्न|सपने|प्रभात|उषा|हौसला|लक्ष्य|जीत|शिखर/,
+      palettes: [
+        { sky: ["#220B26", "#6D1D3A", "#C84B31", "#F7B733"], fog: "#FDE68A", accent: "#FEF9C3", glow: "#FBBF24", hill1: "#3B1326", hill2: "#1E0813", snow: "#FFFBEB" },
+        { sky: ["#18143B", "#4B2C69", "#B5485D", "#F6A756"], fog: "#FED7AA", accent: "#FEF08A", glow: "#FDBA74", hill1: "#291A42", hill2: "#130B21", snow: "#FFF7ED" }
+      ]
+    },
+    {
+      id: "royal_ghazal_mehfil", label: "महफ़िल व ग़ज़ल", icon: "🖋️",
+      rx: /महफ़िल|महफिल|परवाना|जाम|साक़ी|साकी|ग़ज़ल|गजल|दरबार|नज़्म|क़लम|कलम|स्याही|काग़ज़|शेर|शायरी|गीत लिखूँ|लिखूँ|काव्य|कविता/,
+      palettes: [
+        { sky: ["#24050B", "#5B1118", "#8F251E", "#C87D23"], fog: "#FDE68A", accent: "#FCE29A", glow: "#F59E0B", hill1: "#3A0910", hill2: "#1E0408", snow: "#FFFBEB" },
+        { sky: ["#1A0B24", "#46184D", "#7D244B", "#C97A3E"], fog: "#F5D0FE", accent: "#FDE68A", glow: "#FDBA74", hill1: "#2E0F36", hill2: "#16071B", snow: "#FDF4FF" }
+      ]
+    },
+    {
+      id: "mother_home_village", label: "माँ, आँगन व गाँव", icon: "🏡",
+      rx: /माँ|मां|जननी|घर|आँगन|आंगन|गाँव|गांव|बचपन|मिट्टी|खेत|पनघट|बाबुल|पिता|परिवार|चौपाल|देहरी|द्वार|चूल्हा|रोटी/,
+      palettes: [
+        { sky: ["#2A1508", "#6B3513", "#B5651D", "#F4C266"], fog: "#FDE68A", accent: "#FEF9C3", glow: "#FBBF24", hill1: "#42200A", hill2: "#210F04", snow: "#FFFBEB" },
+        { sky: ["#1E182E", "#543855", "#A65E58", "#EBB873"], fog: "#FED7AA", accent: "#FEF08A", glow: "#FDBA74", hill1: "#332236", hill2: "#1A101C", snow: "#FFF7ED" }
+      ]
+    },
+    {
+      id: "cosmos_philosophy", label: "ब्रह्मांड व दर्शन", icon: "🌌",
+      rx: /ब्रह्मांड|अनंत|समय|काल|जीवन|मृत्यु|आत्मा|सत्य|दर्शन|शून्य|मौन|नक्षत्र|सृष्टि|अंतरिक्ष|धरा|गगन|आकाश|नभ/,
+      palettes: [
+        { sky: ["#050714", "#151640", "#3B1E66", "#7A2E7A"], fog: "#C4B5FD", accent: "#FDE047", glow: "#A78BFA", hill1: "#0F102E", hill2: "#060717", snow: "#F5F3FF" },
+        { sky: ["#03121E", "#0C2D48", "#1E5470", "#4A8094"], fog: "#BAE6FD", accent: "#FEF08A", glow: "#38BDF8", hill1: "#081F30", hill2: "#030E17", snow: "#F0F9FF" }
+      ]
+    },
+    {
+      id: "satire_theatre", label: "हास्य, व्यंग्य व मंच", icon: "🎭",
+      rx: /हास्य|व्यंग्य|मुखौटा|तमाशा|दुनिया|राजनीति|नेता|कुर्सी|चुटकी|मुस्कान|हँसी|हंसी|मंच|नाटक|दिल्लगी/,
+      palettes: [
+        { sky: ["#161038", "#352175", "#7B2D7A", "#E06D3E"], fog: "#FDE68A", accent: "#FDE047", glow: "#F59E0B", hill1: "#251854", hill2: "#120B2B", snow: "#FFFBEB" },
+        { sky: ["#0F1E3D", "#1E408A", "#5B3B8C", "#D97706"], fog: "#FEF08A", accent: "#FEF9C3", glow: "#FBBF24", hill1: "#162C59", hill2: "#0A152E", snow: "#EFF6FF" }
+      ]
+    },
+    {
+      id: "childhood_butterfly", label: "बाल साहित्य व स्वप्न", icon: "🦋",
+      rx: /बच्चा|बच्चे|बच्चों|बाल|तितली|चंदा|लोरी|खिलौना|परी|नन्हे|पाठशाला|गुड़िया|कंचे|कौआ|प्यारे/,
+      palettes: [
+        { sky: ["#1B1045", "#472585", "#8E3E8C", "#F28B82"], fog: "#FBCFE8", accent: "#FEF08A", glow: "#F9A8D4", hill1: "#2D185E", hill2: "#160B33", snow: "#FFF1F2" },
+        { sky: ["#0D2A4A", "#1C5C87", "#3D94A8", "#F4C96B"], fog: "#E0F2FE", accent: "#FEF9C3", glow: "#FDE047", hill1: "#143E5C", hill2: "#092133", snow: "#F0F9FF" }
+      ]
+    }
+  ];
+
+  window.KC_SCENE_SPECS = SCENE_SPECS;
+
+  function kcExtractPoemVisualDNA(poem) {
+    var title = String((poem && poem.title) || "").trim();
+    var content = String((poem && poem.content) || "").trim();
+    var genre = String((poem && poem.genre) || "कविता").trim();
+    var mood = String((poem && poem.mood) || (typeof detectPoemMood === "function" ? detectPoemMood(content) : "प्रेरणा व दर्शन")).trim();
+
+    var bestScene = null;
+    var bestScore = -1;
+
+    SCENE_SPECS.forEach(function(sc) {
+      var score = 0;
+      var tMatches = title.match(new RegExp(sc.rx.source, "g"));
+      var cMatches = content.match(new RegExp(sc.rx.source, "g"));
+      if (tMatches) score += tMatches.length * 10;
+      if (cMatches) score += Math.min(cMatches.length * 3, 18);
+      if (score > bestScore) {
+        bestScore = score;
+        bestScene = sc;
+      }
+    });
+
+    // If no direct keyword hit, pick intelligently by mood + genre + poem hash!
+    if (bestScore <= 0) {
+      var moodMap = {
+        "प्रेम व श्रृंगार": ["love_bridal_crimson", "moonlight_romance", "royal_ghazal_mehfil"],
+        "करुणा व संवेदना": ["separation_candle", "monsoon_umbrella", "river_boat_horizon"],
+        "देशभक्ति व शौर्य": ["patriot_tricolor", "himalaya", "sunrise_inspiration"],
+        "प्रकृति व ऋतु": ["nature_spring_forest", "monsoon_umbrella", "river_boat_horizon"],
+        "प्रेरणा व दर्शन": ["sunrise_inspiration", "diya_lamp", "cosmos_philosophy"],
+        "भक्ति व आध्यात्म": ["devotion_temple", "diya_lamp", "cosmos_philosophy"],
+        "हास्य व व्यंग्य": ["satire_theatre", "royal_ghazal_mehfil"],
+        "बाल साहित्य": ["childhood_butterfly", "nature_spring_forest"]
+      };
+      var pool = moodMap[mood] || ["royal_ghazal_mehfil", "sunrise_inspiration", "moonlight_romance", "diya_lamp"];
+      if (/ग़ज़ल|गजल/.test(genre)) pool = ["royal_ghazal_mehfil", "moonlight_romance", "love_bridal_crimson"];
+      var h0 = kcHash32(title + "|" + content.slice(0, 80));
+      var pickId = pool[h0 % pool.length];
+      bestScene = SCENE_SPECS.find(function(s) { return s.id === pickId; }) || SCENE_SPECS[3];
+    }
+
+    var seed = kcHash32((poem && poem.id ? poem.id : "") + "|" + title + "|" + content.slice(0, 120));
+    var pal = bestScene.palettes[seed % bestScene.palettes.length];
+    return {
+      scene: bestScene,
+      palette: pal,
+      seed: seed,
+      mood: mood,
+      genre: genre,
+      title: title || genre,
+      poet: String((poem && poem.poet) || "काव्य चौपाल").trim()
+    };
+  }
+  window.kcExtractPoemVisualDNA = kcExtractPoemVisualDNA;
+
+  function kcDrawSoftGlow(ctx, x, y, r, color, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    var g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, color);
+    g.addColorStop(0.45, color);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function kcDrawStarfield(ctx, W, H, rng, count, color) {
+    ctx.save();
+    for (var i = 0; i < count; i++) {
+      var sx = rng() * W;
+      var sy = rng() * H * 0.62;
+      var sr = 0.7 + rng() * 2.1;
+      ctx.globalAlpha = 0.25 + rng() * 0.75;
+      ctx.fillStyle = color || "#FFFDF5";
+      ctx.beginPath();
+      ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+      if (sr > 2.2) {
+        ctx.strokeStyle = color || "#FFFDF5";
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(sx - 5, sy); ctx.lineTo(sx + 5, sy);
+        ctx.moveTo(sx, sy - 5); ctx.lineTo(sx, sy + 5);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  function kcDrawBokeh(ctx, W, H, rng, count, col1, col2) {
+    ctx.save();
+    for (var i = 0; i < count; i++) {
+      var bx = rng() * W;
+      var by = rng() * H * 0.85;
+      var br = 8 + rng() * 34;
+      ctx.globalAlpha = 0.06 + rng() * 0.16;
+      var g = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+      g.addColorStop(0, i % 2 === 0 ? col1 : col2);
+      g.addColorStop(0.75, i % 2 === 0 ? col1 : col2);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(bx, by, br, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function kcDrawSunRays(ctx, cx, cy, W, H, count, color, rng) {
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    for (var i = 0; i < count; i++) {
+      var ang = -Math.PI * 0.95 + (i / count) * Math.PI * 1.1 + (rng() - 0.5) * 0.08;
+      var spread = 0.04 + rng() * 0.05;
+      var len = Math.max(W, H) * 1.15;
+      var g = ctx.createLinearGradient(cx, cy, cx + Math.cos(ang) * len, cy + Math.sin(ang) * len);
+      g.addColorStop(0, color);
+      g.addColorStop(0.55, "rgba(255,220,140,0.06)");
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.14 + rng() * 0.12;
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang - spread) * len, cy + Math.sin(ang - spread) * len);
+      ctx.lineTo(cx + Math.cos(ang + spread) * len, cy + Math.sin(ang + spread) * len);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function kcDrawClouds(ctx, W, H, rng, color, yMin, yMax, count) {
+    ctx.save();
+    for (var i = 0; i < count; i++) {
+      var cx = rng() * W;
+      var cy = yMin + rng() * (yMax - yMin);
+      var rw = 70 + rng() * 130;
+      var rh = 18 + rng() * 28;
+      ctx.globalAlpha = 0.12 + rng() * 0.16;
+      var g = ctx.createRadialGradient(cx, cy, 4, cx, cy, rw);
+      g.addColorStop(0, color);
+      g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  function kcDrawBirds(ctx, cx, cy, count, scale, color, rng) {
+    ctx.save();
+    ctx.strokeStyle = color || "#12070B";
+    ctx.lineWidth = Math.max(1.5, 2.2 * scale);
+    ctx.lineCap = "round";
+    for (var i = 0; i < count; i++) {
+      var bx = cx + (rng() - 0.5) * 180 * scale;
+      var by = cy + (rng() - 0.5) * 80 * scale;
+      var sz = (7 + rng() * 8) * scale;
+      ctx.beginPath();
+      ctx.moveTo(bx - sz, by + sz * 0.25);
+      ctx.quadraticCurveTo(bx - sz * 0.45, by - sz * 0.45, bx, by);
+      ctx.quadraticCurveTo(bx + sz * 0.45, by - sz * 0.45, bx + sz, by + sz * 0.25);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function kcDrawMughalArch(ctx, W, H, color, goldAccent) {
+    ctx.save();
+    ctx.fillStyle = color;
+    var padX = W * 0.08;
+    var archTop = H * 0.11;
+    var archMid = H * 0.34;
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(W, 0); ctx.lineTo(W, H); ctx.lineTo(W - padX, H);
+    ctx.lineTo(W - padX, archMid);
+    ctx.bezierCurveTo(W - padX, archTop + 55, W * 0.68, archTop + 28, W * 0.5, archTop);
+    ctx.bezierCurveTo(W * 0.32, archTop + 28, padX, archTop + 55, padX, archMid);
+    ctx.lineTo(padX, H); ctx.lineTo(0, H);
+    ctx.closePath();
+    ctx.fill();
+    // Delicate inner golden trim along arch
+    ctx.strokeStyle = goldAccent || "rgba(253,230,138,0.55)";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(padX + 6, H * 0.72);
+    ctx.lineTo(padX + 6, archMid);
+    ctx.bezierCurveTo(padX + 6, archTop + 60, W * 0.33, archTop + 34, W * 0.5, archTop + 8);
+    ctx.bezierCurveTo(W * 0.67, archTop + 34, W - padX - 6, archTop + 60, W - padX - 6, archMid);
+    ctx.lineTo(W - padX - 6, H * 0.72);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function kcDrawCoupleSilhouette(ctx, cx, baseY, scale, color, rimColor) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+    ctx.scale(scale, scale);
+    // Subtle rim glow behind couple
+    kcDrawSoftGlow(ctx, 0, -90, 125, rimColor || "#FDE68A", 0.32);
+    ctx.fillStyle = color || "#0E0509";
+    // Male silhouette (left)
+    ctx.beginPath();
+    ctx.arc(-28, -148, 22, 0, Math.PI * 2); // head
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-68, 0);
+    ctx.quadraticCurveTo(-70, -95, -52, -118);
+    ctx.quadraticCurveTo(-28, -126, -6, -114);
+    ctx.quadraticCurveTo(8, -82, 4, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Female silhouette (right, leaning gracefully with flowing dupatta/saree drape)
+    ctx.beginPath();
+    ctx.arc(24, -132, 20, 0, Math.PI * 2); // head
+    ctx.fill();
+    // Hair bun
+    ctx.beginPath();
+    ctx.arc(44, -126, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(-8, 0);
+    ctx.quadraticCurveTo(-6, -85, 6, -108);
+    ctx.quadraticCurveTo(26, -116, 48, -100);
+    ctx.quadraticCurveTo(78, -58, 92, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Flowing translucent veil / dupatta
+    ctx.globalAlpha = 0.36;
+    ctx.fillStyle = rimColor || "#FDA4AF";
+    ctx.beginPath();
+    ctx.moveTo(28, -148);
+    ctx.bezierCurveTo(75, -135, 118, -75, 125, -10);
+    ctx.bezierCurveTo(90, -24, 58, -60, 42, -108);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function kcDrawUmbrellaCouple(ctx, cx, baseY, scale, color, rimColor) {
+    ctx.save();
+    ctx.translate(cx, baseY);
+    ctx.scale(scale, scale);
+    kcDrawSoftGlow(ctx, 0, -115, 130, rimColor || "#FDE047", 0.28);
+    ctx.fillStyle = color || "#0A0F18";
+    // Umbrella canopy
+    ctx.beginPath();
+    ctx.moveTo(-108, -162);
+    ctx.quadraticCurveTo(0, -245, 108, -162);
+    ctx.quadraticCurveTo(68, -176, 36, -162);
+    ctx.quadraticCurveTo(0, -176, -36, -162);
+    ctx.quadraticCurveTo(-68, -176, -108, -162);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rimColor || "#FDE68A";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(-106, -163);
+    ctx.quadraticCurveTo(0, -242, 106, -163);
+    ctx.stroke();
+    // Handle
+    ctx.strokeStyle = color || "#0A0F18";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -190); ctx.lineTo(0, -75);
+    ctx.stroke();
+    // Two cozy figures underneath
+    kcDrawCoupleSilhouette(ctx, 0, 0, 0.88, color || "#0A0F18", rimColor || "#FDE047");
+    ctx.restore();
+  }
+
+  function kcDrawGlowingDiya(ctx, cx, cy, scale) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    // Volumetric flame aura
+    kcDrawSoftGlow(ctx, 0, -58, 175, "#F59E0B", 0.36);
+    kcDrawSoftGlow(ctx, 0, -52, 85, "#FEF08A", 0.52);
+    // Brass diya base
+    var dg = ctx.createLinearGradient(-90, 0, 90, 48);
+    dg.addColorStop(0, "#78350F");
+    dg.addColorStop(0.5, "#D97706");
+    dg.addColorStop(1, "#451A03");
+    ctx.fillStyle = dg;
+    ctx.beginPath();
+    ctx.moveTo(-95, -6);
+    ctx.quadraticCurveTo(-78, 52, 0, 56);
+    ctx.quadraticCurveTo(78, 52, 95, -6);
+    ctx.quadraticCurveTo(0, 18, -95, -6);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#FDE68A";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    // Oil surface glow
+    ctx.fillStyle = "rgba(253,224,71,0.45)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 72, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Outer flame
+    var fg = ctx.createLinearGradient(0, -125, 0, -4);
+    fg.addColorStop(0, "#FFFBEB");
+    fg.addColorStop(0.35, "#FDE047");
+    fg.addColorStop(0.75, "#F97316");
+    fg.addColorStop(1, "#DC2626");
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.moveTo(0, -128);
+    ctx.bezierCurveTo(38, -74, 34, -22, 0, -4);
+    ctx.bezierCurveTo(-34, -22, -38, -74, 0, -128);
+    ctx.closePath();
+    ctx.fill();
+    // Inner white-gold core flame
+    ctx.fillStyle = "#FFFDF5";
+    ctx.beginPath();
+    ctx.moveTo(0, -90);
+    ctx.bezierCurveTo(16, -54, 14, -24, 0, -14);
+    ctx.bezierCurveTo(-14, -24, -16, -54, 0, -90);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function kcDrawMountainLayer(ctx, W, H, baseY, amp, peaks, fill, snowCol, rng) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, H);
+    var pts = [];
+    for (var i = 0; i <= peaks; i++) {
+      var px = (i / peaks) * W;
+      var py = baseY - (i % 2 === 1 ? (amp * (0.65 + rng() * 0.45)) : (amp * (0.12 + rng() * 0.25)));
+      pts.push([px, py]);
+      ctx.lineTo(px, py);
+    }
+    ctx.lineTo(W, H);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    // Snow highlight ridges on peaks
+    if (snowCol) {
+      for (var j = 1; j < pts.length - 1; j += 2) {
+        var pk = pts[j];
+        var lt = pts[j - 1];
+        var rt = pts[j + 1];
+        var g = ctx.createLinearGradient(pk[0], pk[1], pk[0], pk[1] + amp * 0.48);
+        g.addColorStop(0, snowCol);
+        g.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(pk[0], pk[1]);
+        ctx.lineTo(pk[0] + (rt[0] - pk[0]) * 0.36, pk[1] + (rt[1] - pk[1]) * 0.36);
+        ctx.lineTo(pk[0] + 6, pk[1] + amp * 0.28);
+        ctx.lineTo(pk[0] - (pk[0] - lt[0]) * 0.26, pk[1] + (lt[1] - pk[1]) * 0.26);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function kcDrawWaterReflection(ctx, W, H, waterY, sunX, glowCol, rng) {
+    ctx.save();
+    var wg = ctx.createLinearGradient(0, waterY, 0, H);
+    wg.addColorStop(0, "rgba(10, 16, 30, 0.75)");
+    wg.addColorStop(1, "rgba(5, 8, 16, 0.96)");
+    ctx.fillStyle = wg;
+    ctx.fillRect(0, waterY, W, H - waterY);
+    // Shimmering horizontal reflection bands
+    for (var i = 0; i < 42; i++) {
+      var ry = waterY + 6 + Math.pow(i / 42, 1.45) * (H - waterY - 24);
+      var rw = (18 + (1 - i / 42) * 115) * (0.6 + rng() * 0.7);
+      ctx.globalAlpha = Math.max(0.05, 0.48 * (1 - i / 42));
+      ctx.fillStyle = glowCol || "#FDE68A";
+      ctx.fillRect(sunX - rw / 2 + (rng() - 0.5) * 28, ry, rw, 2 + rng() * 2.5);
+    }
+    ctx.restore();
+  }
+
+  function kcDrawLotus(ctx, cx, cy, scale, col1, col2) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    var angles = [-0.85, -0.52, -0.22, 0, 0.22, 0.52, 0.85];
+    angles.forEach(function(a, idx) {
+      ctx.save();
+      ctx.rotate(a);
+      var g = ctx.createLinearGradient(0, -55, 0, 0);
+      g.addColorStop(0, idx === 3 ? "#FFF1F2" : col1);
+      g.addColorStop(1, col2);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-18, -22, -14, -46, 0, -58 + Math.abs(a) * 14);
+      ctx.bezierCurveTo(14, -46, 18, -22, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  function kcPaintCinematicCover(canvas, opts) {
+    if (!canvas) return "";
+    var ctx = canvas.getContext("2d");
+    var W = canvas.width;
+    var H = canvas.height;
+    var sceneId = opts.sceneId || "diya_lamp";
+    var sc = SCENE_SPECS.find(function(s) { return s.id === sceneId; }) || SCENE_SPECS[3];
+    var seed = (opts.seed >>> 0) || kcHash32((opts.title || "") + "|" + sceneId);
+    var rng = kcMakeRng(seed);
+    var pal = opts.palette || sc.palettes[seed % sc.palettes.length];
+
+    // 1. Rich Multi-Stop Atmospheric Sky Background
+    var bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, pal.sky[0]);
+    bg.addColorStop(0.38, pal.sky[1]);
+    bg.addColorStop(0.72, pal.sky[2]);
+    bg.addColorStop(1, pal.sky[3] || pal.sky[2]);
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Light source X varies per poem seed for genuine layout diversity!
+    var focusX = W * (0.28 + (seed % 5) * 0.11);
+    var focusY = H * (0.24 + ((seed >> 3) % 4) * 0.045);
+
+    // 2. Scene-Specific Multi-Layer Painterly Worlds
+    if (sceneId === "himalaya") {
+      kcDrawStarfield(ctx, W, H, rng, 55, "#FFFDF7");
+      kcDrawSoftGlow(ctx, focusX, focusY + 30, W * 0.42, pal.glow, 0.55);
+      kcDrawSunRays(ctx, focusX, focusY + 30, W, H, 10, pal.accent, rng);
+      // Glowing alpine sun/moon orb
+      ctx.fillStyle = "#FFFDF5";
+      ctx.beginPath(); ctx.arc(focusX, focusY + 30, W * 0.08, 0, Math.PI * 2); ctx.fill();
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.14, H * 0.45, 9);
+      kcDrawMountainLayer(ctx, W, H, H * 0.64, H * 0.28, 6, pal.hill1, pal.snow, rng);
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.48, H * 0.68, 7);
+      kcDrawMountainLayer(ctx, W, H, H * 0.78, H * 0.22, 5, pal.hill2, pal.snow, rng);
+      kcDrawBirds(ctx, W * 0.62, H * 0.32, 6, W / 600, "#0F172A", rng);
+      kcDrawBokeh(ctx, W, H, rng, 18, pal.snow, pal.accent);
+    } else if (sceneId === "moonlight_romance") {
+      kcDrawStarfield(ctx, W, H, rng, 90, "#EFF6FF");
+      var moonX = W * (0.34 + (seed % 3) * 0.16);
+      var moonY = H * 0.25;
+      kcDrawSoftGlow(ctx, moonX, moonY, W * 0.42, pal.glow, 0.55);
+      // Luminous Full Moon with delicate craters
+      ctx.save();
+      var mg = ctx.createRadialGradient(moonX - 15, moonY - 15, 8, moonX, moonY, W * 0.145);
+      mg.addColorStop(0, "#FFFFFF"); mg.addColorStop(0.7, "#FEF9C3"); mg.addColorStop(1, "#CBD5E1");
+      ctx.fillStyle = mg;
+      ctx.beginPath(); ctx.arc(moonX, moonY, W * 0.145, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 0.12; ctx.fillStyle = "#64748B";
+      ctx.beginPath(); ctx.arc(moonX - 18, moonY + 12, 16, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(moonX + 22, moonY - 14, 11, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.16, H * 0.42, 7);
+      kcDrawWaterReflection(ctx, W, H, H * 0.62, moonX, pal.accent, rng);
+      kcDrawCoupleSilhouette(ctx, W * 0.5, H * 0.72, W / 560, "#090614", pal.accent);
+      kcDrawBokeh(ctx, W, H, rng, 28, "#FEF08A", "#C4B5FD");
+    } else if (sceneId === "monsoon_umbrella") {
+      kcDrawClouds(ctx, W, H, rng, "#0F172A", 0, H * 0.32, 12);
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.15, H * 0.44, 8);
+      // Warm street lantern glow in background
+      var lampX = W * (seed % 2 === 0 ? 0.22 : 0.78);
+      kcDrawSoftGlow(ctx, lampX, H * 0.34, W * 0.34, pal.glow, 0.62);
+      ctx.fillStyle = "#FEF9C3";
+      ctx.beginPath(); ctx.arc(lampX, H * 0.34, 10, 0, Math.PI * 2); ctx.fill();
+      kcDrawWaterReflection(ctx, W, H, H * 0.68, lampX, pal.glow, rng);
+      kcDrawUmbrellaCouple(ctx, W * 0.52, H * 0.73, W / 580, "#0B111C", pal.accent);
+      // Dramatic diagonal rain streaks
+      ctx.save();
+      ctx.strokeStyle = "rgba(224, 242, 254, 0.38)";
+      ctx.lineWidth = 1.2;
+      for (var r = 0; r < 115; r++) {
+        var rx1 = rng() * (W + 120) - 60;
+        var ry1 = rng() * H;
+        var rLen = 18 + rng() * 34;
+        ctx.beginPath();
+        ctx.moveTo(rx1, ry1);
+        ctx.lineTo(rx1 - rLen * 0.28, ry1 + rLen);
+        ctx.stroke();
+      }
+      ctx.restore();
+      kcDrawBokeh(ctx, W, H, rng, 22, pal.glow, "#BAE6FD");
+    } else if (sceneId === "diya_lamp") {
+      kcDrawStarfield(ctx, W, H, rng, 45, "#FEF3C7");
+      kcDrawSunRays(ctx, W * 0.5, H * 0.44, W, H, 12, "#FDE68A", rng);
+      kcDrawMughalArch(ctx, W, H, "rgba(24, 5, 10, 0.52)", "rgba(253, 224, 71, 0.45)");
+      kcDrawWaterReflection(ctx, W, H, H * 0.66, W * 0.5, "#F59E0B", rng);
+      kcDrawGlowingDiya(ctx, W * 0.5, H * 0.58, W / 560);
+      // Floating golden embers
+      kcDrawBokeh(ctx, W, H, rng, 34, "#FEF08A", "#FB923C");
+    } else if (sceneId === "love_bridal_crimson") {
+      var lVar = seed % 3;
+      kcDrawSoftGlow(ctx, W * (lVar === 1 ? 0.36 : 0.5), H * 0.34, W * 0.55, pal.glow, 0.5);
+      kcDrawSunRays(ctx, W * 0.5, H * 0.30, W, H, 10, pal.accent, rng);
+      if (lVar === 0) {
+        kcDrawMughalArch(ctx, W, H, "rgba(38, 4, 14, 0.58)", "rgba(253, 230, 138, 0.62)");
+        kcDrawCoupleSilhouette(ctx, W * 0.5, H * 0.69, W / 540, "#1A030B", "#FDE68A");
+      } else if (lVar === 1) {
+        // Moonlit Crimson Terrace + Glowing Lotus Pond + Crescent Moon (distinct from couple!)
+        kcDrawStarfield(ctx, W, H, rng, 55, "#FFF1F2");
+        ctx.save();
+        ctx.fillStyle = "#FEF9C3";
+        ctx.beginPath(); ctx.arc(W * 0.68, H * 0.24, 38, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pal.sky[1];
+        ctx.beginPath(); ctx.arc(W * 0.68 + 14, H * 0.24 - 8, 34, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+        kcDrawWaterReflection(ctx, W, H, H * 0.58, W * 0.68, "#FDA4AF", rng);
+        kcDrawLotus(ctx, W * 0.5, H * 0.63, W / 480, "#FDA4AF", "#9F1239");
+        kcDrawBirds(ctx, W * 0.34, H * 0.28, 5, W / 560, "#2A0410", rng);
+      } else {
+        // Royal Golden Jharokha + Glowing Diya + Flowing Rose-Silk Curtain
+        kcDrawMughalArch(ctx, W, H, "rgba(44, 6, 18, 0.62)", "#FEF08A");
+        kcDrawGlowingDiya(ctx, W * 0.5, H * 0.55, W / 600);
+        kcDrawLotus(ctx, W * 0.28, H * 0.66, W / 740, "#F9A8D4", "#881337");
+        kcDrawLotus(ctx, W * 0.72, H * 0.66, W / 740, "#F9A8D4", "#881337");
+      }
+      // Floating glowing rose petals
+      ctx.save();
+      for (var p = 0; p < 28; p++) {
+        ctx.save();
+        ctx.translate(rng() * W, rng() * H * 0.85);
+        ctx.rotate(rng() * Math.PI * 2);
+        ctx.globalAlpha = 0.45 + rng() * 0.45;
+        ctx.fillStyle = p % 2 === 0 ? "#FB7185" : "#F43F5E";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 5 + rng() * 8, 3 + rng() * 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+      kcDrawBokeh(ctx, W, H, rng, 30, "#FDE68A", "#FDA4AF");
+    } else if (sceneId === "separation_candle") {
+      kcDrawStarfield(ctx, W, H, rng, 60, "#E9D5FF");
+      // Crescent moon in misty sky
+      var cmX = W * 0.72, cmY = H * 0.22;
+      kcDrawSoftGlow(ctx, cmX, cmY, W * 0.28, pal.fog, 0.35);
+      ctx.save();
+      ctx.fillStyle = "#FEF9C3";
+      ctx.beginPath(); ctx.arc(cmX, cmY, 34, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = pal.sky[1];
+      ctx.beginPath(); ctx.arc(cmX + 12, cmY - 8, 30, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.22, H * 0.52, 8);
+      // Glowing wax candle on windowsill
+      var canX = W * 0.34, canY = H * 0.54;
+      kcDrawSoftGlow(ctx, canX, canY - 38, 135, "#F59E0B", 0.48);
+      ctx.fillStyle = "#FEF3C7";
+      ctx.fillRect(canX - 15, canY, 30, 115);
+      ctx.fillStyle = "#FDE047";
+      ctx.beginPath();
+      ctx.moveTo(canX, canY - 56);
+      ctx.bezierCurveTo(canX + 18, canY - 26, canX + 14, canY - 2, canX, canY);
+      ctx.bezierCurveTo(canX - 14, canY - 2, canX - 18, canY - 26, canX, canY - 56);
+      ctx.fill();
+      // Rain streaks on glass + bokeh
+      ctx.strokeStyle = "rgba(226,232,240,0.22)";
+      ctx.lineWidth = 1.2;
+      for (var k = 0; k < 48; k++) {
+        var rx2 = rng() * W, ry2 = rng() * H * 0.78;
+        ctx.beginPath(); ctx.moveTo(rx2, ry2); ctx.lineTo(rx2 - 4, ry2 + 24 + rng() * 25); ctx.stroke();
+      }
+      kcDrawBokeh(ctx, W, H, rng, 20, "#FDE68A", "#DDD6FE");
+    } else if (sceneId === "patriot_tricolor") {
+      kcDrawSunRays(ctx, W * 0.5, H * 0.38, W, H, 16, "#FEF08A", rng);
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.38, W * 0.44, "#FDE047", 0.5);
+      // Flowing luminous tricolor ribbons across sky
+      var bands = ["rgba(255, 153, 51, 0.72)", "rgba(255, 255, 255, 0.78)", "rgba(19, 136, 8, 0.72)"];
+      bands.forEach(function(col, idx) {
+        ctx.save();
+        ctx.fillStyle = col;
+        var yBase = H * (0.28 + idx * 0.095);
+        ctx.beginPath();
+        ctx.moveTo(0, yBase);
+        ctx.bezierCurveTo(W * 0.35, yBase - 42, W * 0.65, yBase + 46, W, yBase - 14);
+        ctx.lineTo(W, yBase + 46);
+        ctx.bezierCurveTo(W * 0.65, yBase + 102, W * 0.35, yBase + 14, 0, yBase + 56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      });
+      // Ashoka Chakra luminous emblem
+      ctx.save();
+      ctx.strokeStyle = "#1E3A8A";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.42, 42, 0, Math.PI * 2); ctx.stroke();
+      for (var sp = 0; sp < 24; sp++) {
+        var sa = (sp / 24) * Math.PI * 2;
+        ctx.beginPath(); ctx.moveTo(W * 0.5, H * 0.42);
+        ctx.lineTo(W * 0.5 + Math.cos(sa) * 41, H * 0.42 + Math.sin(sa) * 41); ctx.stroke();
+      }
+      ctx.restore();
+      kcDrawMountainLayer(ctx, W, H, H * 0.75, H * 0.14, 4, pal.hill2, null, rng);
+      kcDrawBirds(ctx, W * 0.5, H * 0.22, 8, W / 580, "#2A0A04", rng);
+    } else if (sceneId === "devotion_temple") {
+      kcDrawSunRays(ctx, W * 0.5, H * 0.34, W, H, 14, "#FDE68A", rng);
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.34, W * 0.45, "#FBBF24", 0.58);
+      // Sacred Temple Shikhara silhouette
+      ctx.save();
+      ctx.fillStyle = pal.hill2;
+      var tx = W * 0.5, ty = H * 0.64;
+      ctx.beginPath();
+      ctx.moveTo(tx - 110, ty);
+      ctx.lineTo(tx - 88, ty - 75);
+      ctx.quadraticCurveTo(tx - 55, ty - 190, tx, ty - 250);
+      ctx.quadraticCurveTo(tx + 55, ty - 190, tx + 88, ty - 75);
+      ctx.lineTo(tx + 110, ty);
+      ctx.closePath();
+      ctx.fill();
+      // Kalash spire
+      ctx.fillStyle = "#FDE047";
+      ctx.beginPath(); ctx.arc(tx, ty - 258, 7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillRect(tx - 2, ty - 282, 4, 24);
+      // Side domes
+      [-135, 135].forEach(function(dx) {
+        ctx.fillStyle = pal.hill1;
+        ctx.beginPath();
+        ctx.moveTo(tx + dx - 45, ty);
+        ctx.quadraticCurveTo(tx + dx, ty - 125, tx + dx + 45, ty);
+        ctx.closePath();
+        ctx.fill();
+      });
+      ctx.restore();
+      kcDrawWaterReflection(ctx, W, H, H * 0.64, W * 0.5, "#FDE047", rng);
+      kcDrawLotus(ctx, W * 0.5, H * 0.69, W / 560, "#F472B6", "#9D174D");
+      kcDrawBokeh(ctx, W, H, rng, 28, "#FEF08A", "#FB923C");
+    } else if (sceneId === "nature_spring_forest") {
+      kcDrawSunRays(ctx, focusX, H * 0.18, W, H, 12, "#FEF08A", rng);
+      kcDrawSoftGlow(ctx, focusX, H * 0.24, W * 0.45, "#FDE68A", 0.52);
+      kcDrawMountainLayer(ctx, W, H, H * 0.66, H * 0.16, 5, pal.hill1, null, rng);
+      // Lush framing tree foliage silhouettes
+      ctx.save();
+      ctx.fillStyle = pal.hill2;
+      for (var t = 0; t < 18; t++) {
+        var bx = (t < 9) ? (rng() * W * 0.38) : (W - rng() * W * 0.38);
+        var by = rng() * H * 0.52;
+        ctx.globalAlpha = 0.55 + rng() * 0.35;
+        ctx.beginPath(); ctx.arc(bx, by, 28 + rng() * 44, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+      kcDrawWaterReflection(ctx, W, H, H * 0.67, focusX, "#FEF08A", rng);
+      kcDrawLotus(ctx, W * 0.32, H * 0.72, W / 650, "#F9A8D4", "#BE185D");
+      kcDrawLotus(ctx, W * 0.68, H * 0.70, W / 720, "#FDE68A", "#D97706");
+      kcDrawBokeh(ctx, W, H, rng, 34, "#FEF08A", "#A7F3D0");
+    } else if (sceneId === "river_boat_horizon") {
+      kcDrawSoftGlow(ctx, focusX, H * 0.48, W * 0.44, pal.glow, 0.62);
+      kcDrawSunRays(ctx, focusX, H * 0.48, W, H, 10, pal.accent, rng);
+      ctx.fillStyle = "#FFFDF5";
+      ctx.beginPath(); ctx.arc(focusX, H * 0.50, W * 0.105, 0, Math.PI * 2); ctx.fill();
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.12, H * 0.44, 9);
+      kcDrawMountainLayer(ctx, W, H, H * 0.57, H * 0.11, 5, pal.hill1, null, rng);
+      kcDrawWaterReflection(ctx, W, H, H * 0.57, focusX, pal.accent, rng);
+      // Silhouetted wooden boat & boatman
+      ctx.save();
+      var btx = W * 0.52, bty = H * 0.67;
+      ctx.fillStyle = "#080D16";
+      ctx.beginPath();
+      ctx.moveTo(btx - 78, bty);
+      ctx.quadraticCurveTo(btx, bty + 26, btx + 82, bty - 6);
+      ctx.quadraticCurveTo(btx + 54, bty + 18, btx - 58, bty + 16);
+      ctx.closePath();
+      ctx.fill();
+      // Boatman silhouette + oar
+      ctx.beginPath(); ctx.arc(btx - 16, bty - 32, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(btx - 28, bty); ctx.lineTo(btx - 22, bty - 24); ctx.lineTo(btx - 6, bty - 20); ctx.lineTo(btx - 4, bty); ctx.fill();
+      ctx.strokeStyle = "#080D16"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(btx - 10, bty - 18); ctx.lineTo(btx + 28, bty + 34); ctx.stroke();
+      ctx.restore();
+      kcDrawBirds(ctx, W * 0.35, H * 0.28, 7, W / 580, "#1E1B4B", rng);
+    } else if (sceneId === "sunrise_inspiration") {
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.46, W * 0.52, pal.glow, 0.65);
+      kcDrawSunRays(ctx, W * 0.5, H * 0.46, W, H, 16, "#FEF08A", rng);
+      ctx.fillStyle = "#FFFBEB";
+      ctx.beginPath(); ctx.arc(W * 0.5, H * 0.46, W * 0.125, 0, Math.PI * 2); ctx.fill();
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.14, H * 0.48, 8);
+      kcDrawMountainLayer(ctx, W, H, H * 0.68, H * 0.17, 5, pal.hill1, null, rng);
+      kcDrawMountainLayer(ctx, W, H, H * 0.78, H * 0.14, 4, pal.hill2, null, rng);
+      kcDrawBirds(ctx, W * 0.5, H * 0.30, 11, W / 520, "#2A0810", rng);
+      kcDrawBokeh(ctx, W, H, rng, 22, "#FEF08A", "#FDBA74");
+    } else if (sceneId === "royal_ghazal_mehfil") {
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.34, W * 0.48, pal.glow, 0.52);
+      kcDrawMughalArch(ctx, W, H, "rgba(24, 4, 10, 0.65)", "#FDE68A");
+      // Hanging royal fanoos lantern
+      ctx.strokeStyle = "#FDE68A"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(W * 0.5, 0); ctx.lineTo(W * 0.5, H * 0.26); ctx.stroke();
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.30, 110, "#FBBF24", 0.58);
+      ctx.fillStyle = "#FEF08A";
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5, H * 0.25); ctx.lineTo(W * 0.5 + 18, H * 0.30); ctx.lineTo(W * 0.5, H * 0.36); ctx.lineTo(W * 0.5 - 18, H * 0.30);
+      ctx.closePath(); ctx.fill();
+      // Graceful quill & inkwell silhouette in golden haze
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.58);
+      ctx.strokeStyle = "#FDE68A"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-45, 50); ctx.quadraticCurveTo(10, -20, 68, -90); ctx.stroke();
+      ctx.fillStyle = "rgba(253,230,138,0.28)";
+      ctx.beginPath();
+      ctx.moveTo(68, -90);
+      ctx.bezierCurveTo(18, -66, -16, -24, -18, 18);
+      ctx.bezierCurveTo(22, -4, 54, -44, 68, -90);
+      ctx.fill();
+      ctx.restore();
+      kcDrawBokeh(ctx, W, H, rng, 34, "#FEF08A", "#F59E0B");
+    } else if (sceneId === "mother_home_village") {
+      kcDrawSoftGlow(ctx, focusX, H * 0.38, W * 0.44, pal.glow, 0.55);
+      kcDrawSunRays(ctx, focusX, H * 0.38, W, H, 10, "#FEF08A", rng);
+      kcDrawClouds(ctx, W, H, rng, pal.fog, H * 0.14, H * 0.38, 7);
+      kcDrawMountainLayer(ctx, W, H, H * 0.66, H * 0.10, 4, pal.hill1, null, rng);
+      // Warm village home & glowing doorway silhouette
+      ctx.save();
+      ctx.fillStyle = pal.hill2;
+      var hx = W * 0.52, hy = H * 0.69;
+      ctx.fillRect(hx - 85, hy - 68, 170, 82);
+      ctx.beginPath(); ctx.moveTo(hx - 108, hy - 64); ctx.lineTo(hx, hy - 128); ctx.lineTo(hx + 108, hy - 64); ctx.closePath(); ctx.fill();
+      // Warm glowing hearth window & door
+      kcDrawSoftGlow(ctx, hx, hy - 25, 65, "#FBBF24", 0.55);
+      ctx.fillStyle = "#FEF08A";
+      ctx.fillRect(hx - 16, hy - 48, 32, 48);
+      ctx.fillRect(hx - 62, hy - 42, 22, 22);
+      ctx.fillRect(hx + 40, hy - 42, 22, 22);
+      ctx.restore();
+      kcDrawBirds(ctx, W * 0.3, H * 0.25, 6, W / 580, "#2A1508", rng);
+      kcDrawBokeh(ctx, W, H, rng, 20, "#FEF08A", "#FDBA74");
+    } else if (sceneId === "cosmos_philosophy") {
+      kcDrawStarfield(ctx, W, H, rng, 150, "#FFFFFF");
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.36, W * 0.52, pal.glow, 0.46);
+      kcDrawSoftGlow(ctx, W * 0.35, H * 0.48, W * 0.34, "#EC4899", 0.22);
+      // Sacred Cosmic Mandala Geometry
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.40);
+      ctx.strokeStyle = "rgba(253, 224, 71, 0.42)";
+      ctx.lineWidth = 1.6;
+      [62, 108, 156].forEach(function(rad) {
+        ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.stroke();
+      });
+      for (var p2 = 0; p2 < 12; p2++) {
+        ctx.rotate(Math.PI / 6);
+        ctx.beginPath(); ctx.ellipse(0, -80, 18, 48, 0, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+      kcDrawBokeh(ctx, W, H, rng, 26, "#C4B5FD", "#FDE047");
+    } else if (sceneId === "satire_theatre") {
+      // Dramatic theatre spotlights & velvet stage curtains
+      kcDrawSunRays(ctx, W * 0.2, 0, W, H, 6, "#FDE047", rng);
+      kcDrawSunRays(ctx, W * 0.8, 0, W, H, 6, "#F472B6", rng);
+      ctx.save();
+      ctx.fillStyle = "rgba(91, 17, 24, 0.72)";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.28, 0); ctx.quadraticCurveTo(W * 0.12, H * 0.38, 0, H * 0.68); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.72, 0); ctx.quadraticCurveTo(W * 0.88, H * 0.38, W, H * 0.68); ctx.closePath(); ctx.fill();
+      ctx.restore();
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.42, W * 0.38, "#FDE047", 0.36);
+      kcDrawBokeh(ctx, W, H, rng, 34, "#FEF08A", "#F9A8D4");
+    } else {
+      // childhood_butterfly — Enchanted Fairy Twilight
+      kcDrawStarfield(ctx, W, H, rng, 85, "#FEF9C3");
+      kcDrawSoftGlow(ctx, W * 0.5, H * 0.30, W * 0.44, pal.glow, 0.5);
+      // Glowing butterflies
+      for (var bf = 0; bf < 7; bf++) {
+        var bfx = W * (0.18 + rng() * 0.64);
+        var bfy = H * (0.18 + rng() * 0.46);
+        var bfs = 12 + rng() * 14;
+        ctx.save();
+        ctx.translate(bfx, bfy);
+        ctx.rotate((rng() - 0.5) * 0.8);
+        ctx.fillStyle = bf % 2 === 0 ? "#FDE047" : "#F9A8D4";
+        ctx.globalAlpha = 0.82;
+        ctx.beginPath(); ctx.ellipse(-bfs * 0.6, -bfs * 0.2, bfs, bfs * 0.65, -0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(bfs * 0.6, -bfs * 0.2, bfs, bfs * 0.65, 0.4, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+      kcDrawMountainLayer(ctx, W, H, H * 0.74, H * 0.11, 4, pal.hill1, null, rng);
+      kcDrawBokeh(ctx, W, H, rng, 30, "#FEF08A", "#FBCFE8");
+    }
+
+    // 3. Cinematic Edge Vignette + Deep Bottom Scrim (for crisp Kavya Chaupal crisp title legibility!)
+    var vig = ctx.createRadialGradient(W * 0.5, H * 0.42, W * 0.25, W * 0.5, H * 0.5, Math.max(W, H) * 0.74);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(8, 3, 8, 0.58)");
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    if (!opts.noText) {
+      var scrim = ctx.createLinearGradient(0, H * 0.48, 0, H);
+      scrim.addColorStop(0, "rgba(10, 4, 8, 0)");
+      scrim.addColorStop(0.55, "rgba(10, 4, 8, 0.74)");
+      scrim.addColorStop(1, "rgba(8, 3, 6, 0.96)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(0, H * 0.48, W, H * 0.52);
+
+      // Subtle royal inner border line
+      ctx.save();
+      ctx.strokeStyle = "rgba(253, 230, 138, 0.36)";
+      ctx.lineWidth = Math.max(1.5, W / 320);
+      ctx.strokeRect(12, 12, W - 24, H - 24);
+      ctx.restore();
+
+      // Dramatic Embossed Calligraphic Devanagari Title (Kavya Chaupal Royal Poster Style!)
+      var titleStr = String(opts.title || "").trim();
+      if (titleStr) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        var maxTW = W * 0.84;
+        var fs = Math.round(W * (titleStr.length <= 12 ? 0.095 : (titleStr.length <= 22 ? 0.078 : 0.064)));
+        var tLines = [];
+        while (fs >= Math.round(W * 0.046)) {
+          ctx.font = "700 " + fs + "px 'Yatra One', 'Rozha One', serif";
+          var words = titleStr.split(/\s+/);
+          tLines = [];
+          var cur = "";
+          words.forEach(function(w) {
+            var test = cur ? (cur + " " + w) : w;
+            if (ctx.measureText(test).width <= maxTW) cur = test;
+            else { if (cur) tLines.push(cur); cur = w; }
+          });
+          if (cur) tLines.push(cur);
+          if (tLines.length <= 2) break;
+          fs -= 3;
+        }
+        if (tLines.length > 2) tLines = [tLines[0], tLines.slice(1).join(" ").slice(0, 20) + "…"];
+
+        var lh = Math.round(fs * 1.22);
+        var baseTitleY = H * (opts.showBottomChip ? 0.76 : 0.82) - ((tLines.length - 1) * lh) / 2;
+
+        // Subtle gold ornamental line above title
+        ctx.strokeStyle = pal.accent || "#FDE68A";
+        ctx.globalAlpha = 0.72;
+        ctx.lineWidth = 2;
+        var lineY = baseTitleY - fs * 0.78;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.34, lineY); ctx.lineTo(W * 0.45, lineY);
+        ctx.moveTo(W * 0.55, lineY); ctx.lineTo(W * 0.66, lineY);
+        ctx.stroke();
+        ctx.fillStyle = pal.accent || "#FDE68A";
+        ctx.font = "700 " + Math.round(W * 0.028) + "px serif";
+        ctx.fillText("✦", W * 0.5, lineY + 1);
+
+        ctx.globalAlpha = 1;
+        ctx.font = "700 " + fs + "px 'Yatra One', 'Rozha One', serif";
+        var tg = ctx.createLinearGradient(0, baseTitleY - fs, 0, baseTitleY + lh);
+        tg.addColorStop(0, "#FFFFFF");
+        tg.addColorStop(0.55, "#FEF3C7");
+        tg.addColorStop(1, pal.accent || "#F59E0B");
+
+        tLines.forEach(function(ln, idx) {
+          var ty2 = baseTitleY + idx * lh;
+          ctx.shadowColor = "rgba(0,0,0,0.88)";
+          ctx.shadowBlur = 16;
+          ctx.shadowOffsetY = 4;
+          ctx.fillStyle = tg;
+          ctx.fillText(ln, W * 0.5, ty2);
+        });
+        ctx.restore();
+      }
+
+      // Optional micro-scene motif subtitle inside poster (skip when HTML bottom chip is shown so ZERO overlap!)
+      if (opts.subtitle && !opts.showBottomChip) {
+        ctx.save();
+        ctx.textAlign = "center";
+        ctx.font = "600 " + Math.round(W * 0.032) + "px 'Noto Sans Devanagari', sans-serif";
+        ctx.fillStyle = "rgba(254, 243, 199, 0.88)";
+        ctx.shadowColor = "rgba(0,0,0,0.8)";
+        ctx.shadowBlur = 6;
+        ctx.fillText(opts.subtitle, W * 0.5, H * 0.905);
+        ctx.restore();
+      }
+    }
+
+    try {
+      return canvas.toDataURL(opts.mime || "image/jpeg", opts.quality || 0.88);
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function kcSvgEsc(s) {
+    return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function kcBuildInstantSvgCover(dna) {
+    var pal = (dna && dna.palette) || { sky: ["#4A0E17", "#7B1620", "#2B070D", "#120306"], accent: "#F7DC8B", glow: "#FDE68A", hill1: "#2A0810", hill2: "#160408" };
+    var sk = pal.sky || ["#4A0E17", "#7B1620", "#2B070D", "#120306"];
+    var acc = pal.accent || "#F7DC8B";
+    var glw = pal.glow || "#FDE68A";
+    var h1 = pal.hill1 || sk[2] || "#1A070C";
+    var h2 = pal.hill2 || sk[3] || "#0D0306";
+    var seed = (dna && dna.seed) ? (dna.seed >>> 0) : 137;
+    var fx = 110 + (seed % 5) * 65;
+    var fy = 140 + ((seed >> 3) % 4) * 28;
+    var rawTitle = String((dna && dna.title) || "काव्य चौपाल").trim();
+    var t1 = rawTitle.slice(0, 18);
+    var t2 = rawTitle.length > 18 ? rawTitle.slice(18, 36) + (rawTitle.length > 36 ? "…" : "") : "";
+    var subTxt = ((dna && dna.scene && dna.scene.icon) ? dna.scene.icon + " " : "🪔 ") + ((dna && dna.scene && dna.scene.label) || "काव्य") + " • " + ((dna && dna.mood) || "साहित्य");
+    var svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640">' +
+      '<defs>' +
+        '<linearGradient id="g" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="' + sk[0] + '"/>' +
+          '<stop offset="40%" stop-color="' + (sk[1] || sk[0]) + '"/>' +
+          '<stop offset="76%" stop-color="' + (sk[2] || sk[1] || sk[0]) + '"/>' +
+          '<stop offset="100%" stop-color="' + (sk[3] || sk[2] || sk[0]) + '"/>' +
+        '</linearGradient>' +
+        '<radialGradient id="o" cx="50%" cy="50%" r="50%">' +
+          '<stop offset="0%" stop-color="' + glw + '" stop-opacity="0.72"/>' +
+          '<stop offset="100%" stop-color="' + glw + '" stop-opacity="0"/>' +
+        '</radialGradient>' +
+      '</defs>' +
+      '<rect width="480" height="640" fill="url(#g)"/>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="150" fill="url(#o)"/>' +
+      '<circle cx="' + fx + '" cy="' + fy + '" r="42" fill="#FFFDF5" opacity="0.88"/>' +
+      '<path d="M0 430 Q120 355 245 415 T480 390 L480 640 L0 640 Z" fill="' + h1 + '" opacity="0.82"/>' +
+      '<path d="M0 495 Q160 440 320 490 T480 465 L480 640 L0 640 Z" fill="' + h2 + '" opacity="0.92"/>' +
+      '<rect x="14" y="14" width="452" height="612" rx="22" fill="none" stroke="' + acc + '" stroke-opacity="0.58" stroke-width="2"/>' +
+      '<rect x="24" y="24" width="432" height="592" rx="16" fill="none" stroke="' + acc + '" stroke-opacity="0.28" stroke-width="1" stroke-dasharray="6 5"/>' +
+      '<text x="240" y="' + (t2 ? '456' : '476') + '" text-anchor="middle" fill="#FFFDF7" font-family="serif" font-weight="700" font-size="30">' + kcSvgEsc(t1) + '</text>' +
+      (t2 ? '<text x="240" y="496" text-anchor="middle" fill="#FFFDF7" font-family="serif" font-weight="700" font-size="28">' + kcSvgEsc(t2) + '</text>' : '') +
+      '<line x1="140" y1="518" x2="340" y2="518" stroke="' + acc + '" stroke-opacity="0.7" stroke-width="1.5"/>' +
+      '<text x="240" y="546" text-anchor="middle" fill="' + acc + '" font-family="sans-serif" font-weight="700" font-size="17">' + kcSvgEsc(subTxt.slice(0, 34)) + '</text>' +
+      '</svg>';
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+  function kcGetOrCreatePoemCover(poem, forceFresh) {
+    if (!poem) return "";
+    // Respect valid manually uploaded custom cover (ignore broken Pollinations URLs!)
+    if (!forceFresh && poem.customCover && !kcIsBrokenExternalImage(poem.customCover)) {
+      return poem.customCover;
+    }
+    if (!forceFresh && poem.bhavImage && !kcIsBrokenExternalImage(poem.bhavImage) && poem.bhavImage.indexOf("data:image/") === 0 && poem.isCustomUploadedCover) {
+      return poem.bhavImage;
+    }
+    var dna = kcExtractPoemVisualDNA(poem);
+    var cacheKey = (forceFresh ? "hd_" : "svg_") + (poem.id || "p") + "_" + dna.seed + "_" + (poem.title || "");
+    if (!forceFresh && window.KC_COVER_CACHE[cacheKey]) {
+      return window.KC_COVER_CACHE[cacheKey];
+    }
+    // v25.85 TURBO BOOT: 0.1ms instant SVG poster for home/shelves/reader (zero 480x640 canvas freeze!);
+    // full HD JPEG canvas runs ONLY on explicit forceFresh (download / share / AI studio)!
+    if (!forceFresh) {
+      var svgUrl = kcBuildInstantSvgCover(dna);
+      window.KC_COVER_CACHE[cacheKey] = svgUrl;
+      var sKeys = Object.keys(window.KC_COVER_CACHE);
+      if (sKeys.length > 220) delete window.KC_COVER_CACHE[sKeys[0]];
+      return svgUrl;
+    }
+    var cv = document.getElementById("kc-cine-offscreen-cv");
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.id = "kc-cine-offscreen-cv";
+      cv.width = 480;
+      cv.height = 640;
+      cv.style.display = "none";
+      document.body.appendChild(cv);
+    } else {
+      cv.width = 480;
+      cv.height = 640;
+    }
+    var dataUrl = kcPaintCinematicCover(cv, {
+      sceneId: dna.scene.id,
+      palette: dna.palette,
+      seed: dna.seed,
+      title: dna.title,
+      subtitle: dna.scene.icon + " " + dna.scene.label + " • " + dna.mood,
+      showBottomChip: true,
+      mime: "image/jpeg",
+      quality: 0.86
+    });
+    if (dataUrl) {
+      window.KC_COVER_CACHE[cacheKey] = dataUrl;
+      var keys = Object.keys(window.KC_COVER_CACHE);
+      if (keys.length > 220) delete window.KC_COVER_CACHE[keys[0]];
+    }
+    return dataUrl;
+  }
+  window.kcGetOrCreatePoemCover = kcGetOrCreatePoemCover;
+
+  function kcComputePoemStarBadge(p) {
+    var d = (typeof getTotalDaad === "function") ? getTotalDaad(p) : 0;
+    var v = Number((p && p.views) || 0);
+    if (d > 0) return "★ " + d;
+    var rating = (4.5 + ((kcHash32((p && p.id) || "") % 5) * 0.1)).toFixed(1);
+    return rating + " ★";
+  }
+
+  function kcCountPoemLines(content) {
+    return String(content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).length;
+  }
+
+  /* ---- 1B. RENDER ROYAL CINEMATIC HORIZONTAL CAROUSEL ("आपके लिए विशेष काव्य चित्र-पटल") ---- */
+  window.renderCinematicShowcase = function() {
+    var wrap = document.getElementById("kc-cine-carousel-wrap");
+    if (!wrap) return;
+    var pool = (typeof getChaupalSahityaPoems === "function" ? getChaupalSahityaPoems() : (state.poems || []));
+    if (!pool || !pool.length) pool = state.poems || [];
+    if (!pool.length) { wrap.innerHTML = ""; return; }
+
+    var showList = pool.slice(0, 12);
+    var _cineHtml =
+      "<div class=\"kc-cine-showcase\">" +
+        "<div class=\"kc-cine-showcase-hdr\">" +
+          "<div style=\"flex:1; min-width:180px;\">" +
+            "<h2 class=\"kc-cine-showcase-title\">🎬 आपके लिए विशेष काव्य चित्र-पटल</h2>" +
+            "<div class=\"kc-cine-showcase-sub\">हर रचना के शब्दों व भाव के अनुरूप स्वतः निर्मित अनोखे सिनेमाई कवर • 100% मुफ़्त व असीमित</div>" +
+          "</div>" +
+          "<div style=\"display:flex; align-items:center; gap:5px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"kc-rail-arrow\" title=\"बाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', -1)\">◀</button>" +
+            "<button type=\"button\" class=\"kc-rail-arrow\" title=\"दाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', 1)\">▶</button>" +
+            "<button type=\"button\" class=\"kc-cine-studio-pill\" onclick=\"openAiStudioModal('image')\">🎨 कवर स्टूडियो →</button>" +
+          "</div>" +
+        "</div>" +
+        "<div id=\"kc-cine-main-rail\" class=\"kc-cine-rail\">" +
+          showList.map(function(p) {
+            var cov = kcGetOrCreatePoemCover(p);
+            var linesCnt = kcCountPoemLines(p.content);
+            var firstWordPoet = String(p.poet || "").split(" ")[0] || p.poet;
+            return "<div class=\"kc-cine-slide\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
+              "<div class=\"kc-poster-frame\">" +
+                "<div class=\"kc-poster-top-row\">" +
+                  "<span class=\"kc-poster-genre-pill\">" + esc(p.genre || "काव्य") + "</span>" +
+                  "<span class=\"kc-poster-star-pill\">" + esc(kcComputePoemStarBadge(p)) + "</span>" +
+                "</div>" +
+                "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" />" +
+                "<div class=\"kc-poster-bottom-pill\"><span data-kc-views-pid=\"" + esc(p.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span> • " + esc(firstWordPoet) + "</div>" +
+              "</div>" +
+              "<div class=\"kc-cine-meta-title\">" + esc(p.title) + "</div>" +
+              "<div class=\"kc-cine-meta-poet\">✒️ " + esc(p.poet) + "</div>" +
+            "</div>";
+          }).join("") +
+        "</div>" +
+      "</div>";
+    window.kcSetHtmlIfChanged(wrap, _cineHtml);
+  };
+
+  /* ---- 1C. UPGRADE poemCardHTML TO ROYAL VERTICAL CINEMATIC CARDS ---- */
+  window.poemCardHTML = function(p) {
+    var liked = (state.favorites || []).indexOf(p.id) !== -1;
+    var cCnt = (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
+    var vHiddenP = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(p.poet) : false;
+    var vCntP = (typeof kcGetEffectivePoemViews === "function") ? kcGetEffectivePoemViews(p) : Number(p.views || 0);
+    var cov = kcGetOrCreatePoemCover(p);
+    var dna = kcExtractPoemVisualDNA(p);
+    var masterBar = (typeof buildPoemMasterActionsHTML === "function") ? buildPoemMasterActionsHTML(p.id) : "";
+
+    return "<article class=\"kc-cine-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
+      "<div class=\"kc-poster-frame\">" +
+        "<div class=\"kc-poster-top-row\">" +
+          "<span class=\"kc-poster-genre-pill\">" + esc(p.genre || "कविता") + "</span>" +
+          "<div style=\"display:flex; align-items:center; gap:4px;\">" +
+            "<span class=\"kc-poster-star-pill\">" + esc(kcComputePoemStarBadge(p)) + "</span>" +
+            "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
+          "</div>" +
+        "</div>" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" />" +
+        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + " • " + esc(dna.mood) + "</div>" +
+      "</div>" +
+      "<div class=\"kc-cine-card-body\">" +
+        "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
+        "<div class=\"kc-cine-card-poet\" onclick=\"event.stopPropagation(); openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</div>" +
+        (masterBar ? ("<div style=\"margin-bottom:5px;\">" + masterBar + "</div>") : "") +
+        "<div class=\"kc-cine-card-stats\">" +
+          "<span>" + (!vHiddenP ? ("👁️ " + vCntP + " पाठक") : "📖 पढ़ें") + "</span>" +
+          "<span>💬 " + cCnt + "</span>" +
+        "</div>" +
+      "</div>" +
+    "</article>";
+  };
+
+  /* ---- 1D. HOOK renderAll, openReader & renderSpotlight SO NO BROKEN POLLINATIONS IMAGE EVER SHOWS ---- */
+  var _v136RenderAll = window.renderAll;
+  if (typeof _v136RenderAll === "function") {
+    window.renderAll = function() {
+      _v136RenderAll();
+      if (!window.kcIsMediaBusy() && window.state && state.activeTab === "poems") {
+        try { window.renderCinematicShowcase(); } catch (e) {}
+      }
+    };
+  }
+
+  var _v136OpenReader = window.openReader;
+  if (typeof _v136OpenReader === "function") {
+    window.openReader = function(poemId) {
+      var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+      if (p && (!p.bhavImage || kcIsBrokenExternalImage(p.bhavImage))) {
+        p.bhavImage = kcGetOrCreatePoemCover(p);
+      }
+      _v136OpenReader(poemId);
+      // Upgrade reader image styling + add "🎨 कवर स्टूडियो में बदलें" button cleanly
+      try {
+        var rb = document.getElementById("reader-body");
+        if (rb && p) {
+          var rImg = rb.querySelector(".reader-bhav-img");
+          if (rImg) {
+            if (kcIsBrokenExternalImage(rImg.src)) rImg.src = kcGetOrCreatePoemCover(p);
+            rImg.style.aspectRatio = "3 / 4";
+            rImg.style.maxWidth = "290px";
+            rImg.style.objectFit = "cover";
+            if (!rb.querySelector(".kc-reader-cover-edit-btn")) {
+              var dlWrap = rImg.nextElementSibling;
+              if (dlWrap) {
+                dlWrap.insertAdjacentHTML("beforeend", " <button type=\"button\" class=\"sm-btn kc-reader-cover-edit-btn\" style=\"border-color:var(--gold);\" onclick=\"openCoverStudioForPoem(dec('" + arg(p.id) + "'))\">🎨 कवर बदलें / HD</button>");
+              }
+            }
+          }
+        }
+      } catch (e) {}
+    };
+  }
+
+  // Upgrade generateAutoBhavImage so newly published poems automatically get the rich cinematic cover!
+  window.generateAutoBhavImage = function(poem) {
+    return kcGetOrCreatePoemCover(poem, false);
+  };
+
+  /* ============================================================================
+     PART 2: KAVYA CHAUPAL NEURO-AI v14.0 — ULTRA-ADVANCED ZERO-KEY, ZERO-LIMIT
+     HIGH-TECH AI SUITE (ON-DEVICE GEMINI NANO + LIVE PROSODY CRITIC + RHYME/QAFIYA
+     AI + METERED COMPOSER + SAHITYA ENCYCLOPEDIA + FREE HINDI WIKIPEDIA API +
+     UNLIMITED HD CINEMATIC COVER STUDIO)
+     ============================================================================ */
+
+  var KC_AI_TAB = "qa"; // qa | image | rhyme | enhancer
+  var KC_AI_CHAT = [];
+  var KC_AI_BUSY = false;
+  var KC_AI_ART_STATE = {
+    prompt: "",
+    title: "",
+    poet: "",
+    sceneId: "auto",
+    paletteIdx: 0,
+    ratio: "portrait", // portrait (600x800) | square (1080x1080) | wide (1280x720)
+    noText: false,
+    seed: Math.floor(Math.random() * 999999),
+    targetPoemId: "",
+    lastDataUrl: ""
+  };
+  var KC_RHYME_QUERY = "";
+  var KC_ENHANCE_INPUT = "";
+  var KC_NANO_AVAILABLE = false;
+
+  // Detect modern Browser Built-in On-Device AI (Chrome Gemini Nano Prompt API — zero key!)
+  (function detectBrowserNanoAI() {
+    try {
+      if (window.ai && window.ai.languageModel && typeof window.ai.languageModel.capabilities === "function") {
+        window.ai.languageModel.capabilities().then(function(cap) {
+          if (cap && cap.available && cap.available !== "no") KC_NANO_AVAILABLE = true;
+        }).catch(function() {});
+      } else if (typeof window.LanguageModel !== "undefined" && typeof window.LanguageModel.availability === "function") {
+        window.LanguageModel.availability().then(function(av) {
+          if (av && av !== "unavailable") KC_NANO_AVAILABLE = true;
+        }).catch(function() {});
+      }
+    } catch (e) {}
+  })();
+
+  /* ---- 2A. RICH POETIC HINDI/URDU LEXICON FOR ALGORITHMIC RHYME & QAFIYA AI ---- */
+  var KC_POETIC_WORDS = (
+    "चाँदनी रागिनी यामिनी दामिनी कामिनी स्वामिनी मोहिनी सोहिनी रोहिणी वाहिनी नंदिनी बंदिनी संगिनी रंगिनी पद्मिनी भाविनी पाविनी " +
+    "संध्या वंध्या विंध्या कन्या धन्या अन्या मन्या " +
+    "उजाला निराला मतवाला रखवाला दिलवाला सँभाला हवाला ग्वाला ज्वाला माला शाला हाला काला प्याला निवाला " +
+    "दीपक नापक व्यापक पावक शावक श्रावक गायक नायक लायक सहायक विधायक विनायक " +
+    "सावन पावन भावन मनभावन उपवन आँगन जीवन नंदन चंदन वंदन क्रंदन स्पंदन बंधन मंथन चिंतन गुंजन रंजन " +
+    "प्यार यार बार हार सार तार पार द्वार करार बहार फुहार पतवार मल्हार संसार उपहार श्रृंगार विस्तार आकार प्रकार " +
+    "सपना अपना जपना तपना खपना रचना बचना सजना भजना सजना गजना " +
+    "रात बात साथ हाथ माथ नाथ गाथ पात जात प्रपात प्रभात सौगात बरसात मुलाकात " +
+    "दिल मिल खिल सिल बिल झिलमिल हिल शीतल कोमल निर्मल चंचल आँचल अंचल बादल काजल पायल घायल " +
+    "नयन शयन चयन वयन गगन मगन लगन पवन नमन चमन दमन सुमन अमन गमन " +
+    "सागर गागर नागर डागर उजागर जादूगर कारीगर रहबर हमसफ़र सफ़र डगर नगर अगर मगर लहर शहर पहर कहर " +
+    "गीत प्रीत मीत जीत रीत शीत संगीत अतीत पुनीत विनीत नवनीत मनमीत " +
+    "आस पास साँस खास घास रास वास विश्वास उजियास प्रकाश आकाश विकास अवकाश सुवास पलास " +
+    "धरा जरा भरा खरा हरा वसुंधरा अप्सरा संवरा सवेरा बसेरा अँधेरा घनेरा लुटेरा मेरा तेरा फेरा डेरा " +
+    "मन तन धन जन वन घन कन पन नमन वतन चमन रतन पतन गगन मगन लगन सगन " +
+    "नदी सदी बदी खदी लदी पदी जदी " +
+    "फूल शूल धूल कूल मूल झूल भूल अनमोल बोल डोल मोल खोल गोल कोल " +
+    "कविता सरिता ललिता वनिता सविता ममता समता क्षमता रम्यता नम्रता " +
+    "आँसू काँसू पाँसू धँसू हँसू बसूँ रहूँ कहूँ सहूँ बहूँ " +
+    "नूर हूर दूर चूर सूर मशहूर दस्तूर मज़बूर मजबूर दस्तूर सिंदूर भरपूर मंसूर " +
+    "शाम जाम नाम काम दाम राम धाम गाम तमाम सलाम कलाम पयाम आराम " +
+    "ख़्वाब जवाब गुलाब शबाब किताब हिसाब आफ़ताब महताब शराब सराब " +
+    "कहानी सुहानी दीवानी निशानी जवानी रवानी सयानी पुरानी नूरानी रूहानी तूफ़ानी " +
+    "उड़ान पहचान महान जहान आसमान अरमान सम्मान अभिमान वरदान मुस्कान तूफ़ान इंसान " +
+    "किरण चरण शरण मरण वरण तरण भरण हरण स्फुरण " +
+    "धारा तारा न्यारा प्यारा सहारा किनारा हमारा तुम्हारा इशारा नज़ारा सितारा बंजारा " +
+    "ख़ुशी हँसी बसी रसी धँसी फँसी शशि मसि ऋषि " +
+    "मंज़िल महफ़िल कातिल साहिल हासिल शामिल काबिल ग़ाफ़िल " +
+    "बूँद गूँद मूँद चाँद माँद फाँद छंद मंद बंद गंध सुगंध प्रबंध संबंध अनुबंध " +
+    "दीप समीप प्रदीप सुदीप संदीप अदीप " +
+    "प्रेम नेम क्षेम हेम " +
+    "देश वेश केश शेष अशेष विशेष संदेश उपदेश परिवेश आवेश " +
+    "हिमालय देवालय शिवालय विद्यालय पुस्तकालय कार्यालय " +
+    "शौर्य धैर्य वीर्य सूर्य आर्य कार्य " +
+    "अंबर समंदर सुंदर मंदिर चंदर अंदर बंदर " +
+    "साया पाया माया काया छाया जाया लाया भाया " +
+    "लहरें बहरें कहरें नहरें पहरें ठहरें " +
+    "यादें वादें फ़रियादें इरादें बुनियादें " +
+    "आँखें शाखें साखें पाँखें लाखें " +
+    "धूप रूप कूप सूप अनूप स्वरूप " +
+    "सत्य नित्य कृत्य नृत्य स्तुत्य " +
+    "ज्ञान ध्यान मान प्राण त्राण गान बान शान जान अरमान " +
+    "ज्योति मोती पोती सोती होती रोती धोती " +
+    "रंग संग अंग भंग तरंग उमंग पतंग अनंग मलंग पलंग " +
+    "धार पार वार हार सार तार नार कार मार द्वार " +
+    "कल पल चल जल थल फल हल बल दल मल शल नल कमल अमल विमल सरल तरल अविरल " +
+    "अश्रु वसु शिशु मधु ऋतु सेतु हेतु केतु " +
+    "सवेरे अँधेरे घनेरे बसेरे मुँडेरे लुटेरें बिखेरे " +
+    "ख्वाहिश बारिश साज़िश कोशिश गुज़ारिश नवाज़िश " +
+    "अधूरी पूरी मज़दूरी कस्तूरी सिंदूरी " +
+    "मौन कौन पौन गौण " +
+    "बहारें फुहारें सितारें किनारें पुकारें संवारें निहारें दुलारें"
+  ).split(/\s+/).filter(Boolean);
+
+  // Deduplicate lexicon + dynamically absorb words from all published poems in the app!
+  function kcGetExpandedLexicon() {
+    var set = new Set(KC_POETIC_WORDS);
+    (state.poems || []).forEach(function(p) {
+      var ws = String(p.content || "").replace(/[।|,;?!.\"'()\-—\[\]]/g, " ").split(/\s+/);
+      ws.forEach(function(w) {
+        var cw = w.trim();
+        if (cw.length >= 2 && cw.length <= 12 && /^[\u0900-\u097F]+$/.test(cw)) set.add(cw);
+      });
+    });
+    return Array.from(set);
+  }
+
+  function kcGetHindiRhymeTail(word) {
+    var w = String(word || "").trim().replace(/[^ऀ-ॿ]/g, "");
+    if (!w) return { exact: "", vowelTail: "", lastChar: "" };
+    // Extract trailing 2-3 Devanagari chars & trailing matra vowel signature
+    var matraMap = { "ा": "आ", "ि": "इ", "ी": "ई", "ु": "उ", "ू": "ऊ", "ृ": "ऋ", "े": "ए", "ै": "ऐ", "ो": "ओ", "ौ": "औ", "ं": "अं", "ँ": "अं" };
+    var clean = w.replace(/[ँं़]/g, "");
+    var exact2 = clean.slice(-2);
+    var exact3 = clean.length >= 3 ? clean.slice(-3) : exact2;
+    var lastMatra = "";
+    for (var i = clean.length - 1; i >= 0; i--) {
+      if (matraMap[clean[i]]) { lastMatra = matraMap[clean[i]]; break; }
+    }
+    if (!lastMatra) lastMatra = "अ";
+    return { exact3: exact3, exact2: exact2, lastChar: clean.slice(-1), lastMatra: lastMatra, clean: clean };
+  }
+
+  function kcFindRhymesForWord(rawWord) {
+    var target = String(rawWord || "").trim().replace(/[^ऀ-ॿ]/g, "");
+    if (!target) return { target: "", exact: [], qafiya: [] };
+    var tInfo = kcGetHindiRhymeTail(target);
+    var lex = kcGetExpandedLexicon();
+    var exact = [], qafiya = [];
+    lex.forEach(function(w) {
+      if (w === target) return;
+      var wi = kcGetHindiRhymeTail(w);
+      if (tInfo.exact3.length >= 3 && wi.exact3 === tInfo.exact3) {
+        exact.push({ word: w, score: 100 });
+      } else if (tInfo.exact2.length >= 2 && wi.exact2 === tInfo.exact2) {
+        exact.push({ word: w, score: 80 });
+      } else if (wi.lastChar === tInfo.lastChar && wi.lastMatra === tInfo.lastMatra) {
+        qafiya.push({ word: w, score: 55 });
+      }
+    });
+    exact.sort(function(a, b) { return b.score - a.score || a.word.length - b.word.length; });
+    qafiya.sort(function(a, b) { return a.word.length - b.word.length; });
+    return {
+      target: target,
+      exact: exact.slice(0, 22).map(function(x) { return x.word; }),
+      qafiya: qafiya.slice(0, 18).map(function(x) { return x.word; })
+    };
+  }
+  window.kcFindRhymesForWord = kcFindRhymesForWord;
+
+  /* ---- 2B. SAHITYA SHASTRA ENCYCLOPEDIA & METERED POEM COMPOSER ---- */
+  var KC_SAHITYA_KB = [
+    {
+      keys: /दोहा|doha/i,
+      ans: "📜 **दोहा छंद (अर्द्धसम मात्रिक • मापनीमुक्त)**\n• कुल 4 चरण (2 दल) होते हैं।\n• विषम चरण (1 व 3) = **13 मात्राएँ**, सम चरण (2 व 4) = **11 मात्राएँ** (कुल 24 मात्रा प्रति दल)।\n• **अनिवार्य नियम:** विषम चरण के आदि में जगण (`१२१`) वर्जित; सम चरण का अंत लघु (`२१` / गाल) से होता है और सम चरणों में तुक मिलती है।\n\n✨ **मानक उदाहरण:**\nरहिमन पानी राखिए, बिन पानी सब सून।\nपानी गए न ऊबरै, मोती मानुस चून।।"
+    },
+    {
+      keys: /सोरठा|soratha/i,
+      ans: "📜 **सोरठा छंद (दोहा का ठीक उल्टा • अर्द्धसम मात्रिक)**\n• विषम चरण (1 व 3) = **11 मात्राएँ**, सम चरण (2 व 4) = **13 मात्राएँ**।\n• तुक पहले और तीसरे (विषम) चरणों के अंत में मिलती है।\n\n✨ **मानक उदाहरण:**\nजो सुमिरत सिधि होइ, गननायक करिबर बदन।\nकरउ अनुग्रह सोइ, बुद्धि रासि सुभ गुन सदन।।"
+    },
+    {
+      keys: /चौपाई|chaupai/i,
+      ans: "📜 **चौपाई छंद (सम मात्रिक • 16 मात्रा)**\n• प्रत्येक चरण में **16 मात्राएँ** होती हैं (4-4 मात्रा के चार चौकल)।\n• **अनिवार्य नियम:** चरणांत में जगण (`१२१`) या तगण (`२२१`) अर्थात् `२१` वर्जित है; अंत `२२` (गागा) या `११` (लल) से शुभ माना जाता है।\n\n✨ **मानक उदाहरण:**\nजय हनुमान ज्ञान गुन सागर।\nजय कपीस तिहुँ लोक उजागर।।"
+    },
+    {
+      keys: /घनाक्षरी|कवित्त|मनहरण|kavitt|ghanakshari/i,
+      ans: "📜 **मनहरण घनाक्षरी / कवित्त (मुक्त वर्णिक • 31 वर्ण)**\n• यह **वर्णिक छंद** है—यहाँ मात्राएँ नहीं, केवल **वर्ण (अक्षर)** गिने जाते हैं (आधे व्यंजन नहीं गिने जाते)।\n• प्रत्येक चरण में **31 वर्ण** तथा **16, 15** पर यति होती है (उपयति: 8, 8, 8, 7)।\n• चरणांत **गुरु (`२`)** से होता है और चारों चरण समतुकांत होते हैं।"
+    },
+    {
+      keys: /रोला|rola/i,
+      ans: "📜 **रोला छंद (सम मात्रिक • 24 मात्रा)**\n• प्रत्येक चरण में **24 मात्राएँ** और **11, 13** पर यति होती है।\n• चरणांत में दो गुरु (`२२`) या दो लघु (`११`) श्रेष्ठ माने जाते हैं।"
+    },
+    {
+      keys: /कुण्डलिया|कुंडलिया|kundaliya/i,
+      ans: "📜 **कुण्डलिया छंद (विषम मात्रिक • 6 चरण)**\n• आरंभ के **2 दल (4 चरण) दोहा** के तथा अंतिम **4 चरण रोला** के होते हैं।\n• **विशेष पहचान:** जिस शब्द से कुण्डलिया शुरू होती है, उसी शब्द पर समाप्त होती है; और दोहे का चौथा चरण रोले के पहले चरण में दोहराया जाता है।"
+    },
+    {
+      keys: /अलंकार|अनुप्रास|यमक|श्लेष|उपमा|रूपक|उत्प्रेक्षा|मानवीकरण|alankar/i,
+      ans: "✨ **हिंदी काव्य के प्रमुख अलंकार (संक्षिप्त सार):**\n1. **अनुप्रास:** एक ही वर्ण की बार-बार आवृत्ति (जैसे: *तरनि तनूजा तट तमाल*)।\n2. **यमक:** एक शब्द एक से अधिक बार आए, पर हर बार अर्थ भिन्न हो (*कनक-कनक ते सौ गुनी*)।\n3. **श्लेष:** एक ही शब्द में अनेक अर्थ चिपके हों (*रहिमन पानी राखिए...*)।\n4. **उपमा:** सा, सी, से, सम, सरिस के साथ दो वस्तुओं की तुलना (*पीपर पात सरिस मन डोला*)।\n5. **रूपक:** उपमेय पर उपमान का अभेद आरोप (*चरण-कमल बंदौ हरिराई*)।\n6. **उत्प्रेक्षा:** मनु, मानो, जनु, जानो द्वारा संभावना (*सोहत ओढ़े पीत पट... मनौ नीलमनि सैल पर*)।\n7. **मानवीकरण:** प्रकृति/जड़ में मानवीय भावों का आरोप (*मेघ आए बड़े बन-ठन के सँवर के*)।"
+    },
+    {
+      keys: /नवरस|रस क्या|रस के भेद|श्रृंगार रस|वीर रस|करुण रस/i,
+      ans: "🎭 **काव्य के नवरस एवं उनके स्थायी भाव:**\n1. **श्रृंगार** — रति (प्रेम) • 2. **हास्य** — हास • 3. **करुण** — शोक\n4. **रौद्र** — क्रोध • 5. **वीर** — उत्साह • 6. **भयानक** — भय\n7. **वीभत्स** — जुगुप्सा • 8. **अद्भुत** — विस्मय • 9. **शांत** — निर्वेद\n*(तथा वात्सल्य — वत्सलता, और भक्ति — देव-रति भी प्रमुख रस माने जाते हैं।)*"
+    },
+    {
+      keys: /ग़ज़ल|गजल|क़ाफ़िया|काफ़िया|रदीफ़|मतला|मक़ता|बह्र|तक़्तीअ|ghazal/i,
+      ans: "🕌 **ग़ज़ल का शास्त्रीय शिल्प (उर्दू अरूज़):**\n• **मतला:** ग़ज़ल का पहला शे'र, जिसके दोनों मिसरों में क़ाफ़िया व रदीफ़ होती है।\n• **मक़ता:** अंतिम शे'र, जिसमें शायर अपना उपनाम (**तख़ल्लुस**) पिरोता है।\n• **रदीफ़:** हर शे'र के अंत में ज्यों-का-त्यों दोहराया जाने वाला शब्द/वाक्यांश।\n• **क़ाफ़िया:** रदीफ़ से ठीक पहले आने वाला समध्वनि तुकांत शब्द।\n• **बह्र व वज़्न:** हर मिसरे का उच्चारण-आधारित लघु-गुरु (`१`/`२`) प्रवाह एक ही बह्र (मापनी) पर होना अनिवार्य है।"
+    }
+  ];
+
+  function kcComposeOriginalPoem(query) {
+    var q = String(query || "");
+    var isDoha = /दोहा/i.test(q);
+    var isSher = /शेर|शे'र|ग़ज़ल|गजल/i.test(q);
+    var isDesh = /देश|भारत|तिरंगा|शहीद|वीर/i.test(q);
+    var isMaa = /माँ|मां|जननी/i.test(q);
+    var isPrem = /प्रेम|चाँद|चांदनी|रात|प्रिय|इश्क़|मोहब्बत|विरह|याद/i.test(q);
+    var isPrerna = /प्रेरणा|संघर्ष|सफलता|दीप|उजाला|आशा|जीवन|सूर्य|भोर/i.test(q);
+    var isPrakriti = /प्रकृति|सावन|बारिश|वर्षा|वसंत|फूल|नदी|हिमालय/i.test(q);
+
+    if (isDoha) {
+      if (isDesh) return "🇮🇳 **देशभक्ति दोहा (13+11 मात्रा):**\nमाटी चंदन देश की, शीश नवाएँ नित्य।\nभारत-गौरव गान ही, सबसे पावन कृत्य।।";
+      if (isMaa) return "🏡 **माँ पर दोहा (13+11 मात्रा):**\nममता की शीतल छवि, माँ है जग का सार।\nजिसके आँचल में बसे, सारा ही संसार।।";
+      if (isPrem) return "🌙 **चाँदनी व प्रेम दोहा (13+11 मात्रा):**\nचाँदनी बिखरी गगन में, मन में जागे गीत।\nनयनन में बसते सदा, साँसों के मनमीत।।";
+      return "🪔 **प्रेरणादायक दोहा (13+11 मात्रा):**\nपथ में काँटे हों भले, मन में रख विश्वास।\nछोटा-सा इक दीप भी, कर देता उजियास।।";
+    }
+    if (isSher) {
+      if (isPrem) return "🕌 **ग़ज़ल का शे'र:**\nचाँदनी रात में ख़ामोश सितारों से कहो,\nउनकी यादों के दिये आज भी जलते ही रहे।";
+      return "🕌 **जीवन-दर्शन शे'र:**\nराह मुश्किल सही, पर हौसला कम मत करना,\nआँधियों में ही चराग़ों का हुनर दिखता है।";
+    }
+    // Default: 4-line metered Muktak!
+    if (isDesh) {
+      return "🇮🇳 **स्वरचित देशभक्ति मुक्तक:**\nशिखर हिमालय भाल हमारा, गंगा पावन धार है,\nवीरों के बलिदान से रोशन, यह भारत परिवार है।\nतिरंगा लहरे गगन शिखर पर, यही हमारी शान है,\nमातृभूमि के चरणों में ही, अर्पित तन-मन-प्राण है।।";
+    }
+    if (isMaa) {
+      return "🏡 **माँ को समर्पित मुक्तक:**\nधूप घनी हो जीवन पथ पर, शीतल छाया माँ देती,\nबिन बोले ही हर पीड़ा को, पल में हर लेती माँ।\nईश्वर को देखा न किसी ने, पर इतना विश्वास मुझे,\nधरती पर भगवान का सबसे, सुंदर रूप है केवल माँ।।";
+    }
+    if (isPrakriti) {
+      return "🌿 **प्रकृति व सावन मुक्तक:**\nरिमझिम बूँदें गीत सुनाएँ, महके सोंधी माटी आज,\nनभ से उतरी चाँदनी जैसे, ओढ़े रजत सुनहरी ताज।\nकोयल कूके अमराई में, मन का उपवन खिल जाए,\nप्रकृति के इस पावन आँगन में, हर संवेदन गीत गाए।।";
+    }
+    if (isPrem) {
+      return "🌙 **चाँदनी व श्रृंगार मुक्तक:**\nचाँदनी रात के सन्नाटे में, तेरी यादें गुनगुनाती हैं,\nभीगी पलकों की देहरी पर, सपने नए सजाती हैं।\nशब्द अधूरे रह जाते हैं, जब भाव हृदय से बहते हैं,\nख़ामोशी की इस भाषा में, आँखें सब कुछ कह जाती हैं।।";
+    }
+    return "☀️ **प्रेरणादायक मुक्तक:**\nतिमिर घना हो राह कठिन हो, फिर भी कदम बढ़ाते चलो,\nअंतर्मन के दीप जलाकर, आशा के गीत सुनाते चलो।\nजो चलते हैं धैर्य संजोकर, पर्वत भी झुक जाते हैं,\nअपनी निष्ठा और लगन से, नया सवेरा लाते चलो।।";
+  }
+
+  function kcFormatLocalProsodyReport(text) {
+    if (typeof window.analyzeFullPoemOrText !== "function") return "";
+    var res = window.analyzeFullPoemOrText(text, "", "auto");
+    if (!res || !res.lineAnalyses || !res.lineAnalyses.length) return "";
+    var out = "⚖️ **काव्य चौपाल न्यूरो-शिल्प विश्लेषण (v13.60 इंजन):**\n" +
+      "• **पहचाना गया छंद / विधा:** " + res.detectedChhand + "\n" +
+      "• **मापनी / सूत्र:** " + (res.maapniFormula || "मापनी-मुक्त") + "\n" +
+      "• **पंक्ति-वार मात्रा / वर्ण:** " + res.lineAnalyses.map(function(l, i) {
+        return "पंक्ति " + (i + 1) + ": " + l.orthoMatra + " मा. (" + l.varnaCount + " वर्ण)";
+      }).join(" | ") + "\n";
+    var allIss = [].concat(res.varnikIssues || [], res.matrikIssues || [], res.maapniIssues || [], (res.tukant && res.tukant.issues) || []);
+    if (allIss.length) {
+      out += "\n🛠️ **सुधार बिंदु:**\n" + allIss.slice(0, 5).map(function(s) { return "• " + s; }).join("\n");
+    } else {
+      out += "\n✅ **निष्कर्ष:** आपकी पंक्तियाँ शिल्प व लय के मानकों पर अत्यंत सटीक एवं सुंदर हैं!";
+    }
+    return out;
+  }
+
+  function kcFetchHindiWikipedia(query) {
+    var cleanQ = String(query || "").replace(/बताइए|बताओ|क्या है|कौन हैं|के बारे में|परिचय|लिखो|लिखिए|\?|।/g, " ").trim();
+    if (!cleanQ || cleanQ.length < 2) return Promise.resolve("");
+    var url = "https://hi.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(cleanQ) + "&utf8=1&format=json&origin=*&srlimit=1";
+    return fetch(url)
+      .then(function(r) { if (!r.ok) throw new Error("wiki"); return r.json(); })
+      .then(function(d) {
+        var hit = d && d.query && d.query.search && d.query.search[0];
+        if (!hit || !hit.title) return "";
+        return fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(hit.title))
+          .then(function(r2) { return r2.ok ? r2.json() : null; })
+          .then(function(sum) {
+            if (!sum || !sum.extract) return "";
+            return "📚 **" + sum.title + "** (हिंदी विश्वकोश से प्रामाणिक जानकारी):\n\n" + sum.extract;
+          });
+      })
+      .catch(function() { return ""; });
+  }
+
+  function kcTryBrowserNanoAI(promptText) {
+    return new Promise(function(resolve) {
+      try {
+        var sys = "तुम 'काव्य चौपाल' हिंदी साहित्य मंच के अत्यंत विद्वान, विनम्र और रचनात्मक AI सहायक हो। सदैव शुद्ध, सुंदर हिंदी (देवनागरी) में सटीक व संक्षिप्त उत्तर दो।";
+        if (window.ai && window.ai.languageModel && typeof window.ai.languageModel.create === "function") {
+          window.ai.languageModel.create({ systemPrompt: sys }).then(function(sess) {
+            return sess.prompt(promptText).then(function(ans) {
+              try { if (sess.destroy) sess.destroy(); } catch (e) {}
+              resolve(String(ans || "").trim());
+            });
+          }).catch(function() { resolve(""); });
+          return;
+        }
+        if (typeof window.LanguageModel !== "undefined" && typeof window.LanguageModel.create === "function") {
+          window.LanguageModel.create({ initialPrompts: [{ role: "system", content: sys }] }).then(function(sess) {
+            return sess.prompt(promptText).then(function(ans) {
+              try { if (sess.destroy) sess.destroy(); } catch (e) {}
+              resolve(String(ans || "").trim());
+            });
+          }).catch(function() { resolve(""); });
+          return;
+        }
+      } catch (e) {}
+      resolve("");
+    });
+  }
+
+  window.openAiStudioModal = function(tab) {
+    if (tab) KC_AI_TAB = tab;
+    var m = document.getElementById("ai-modal");
+    if (m && !m.classList.contains("open")) {
+      try { pushAppView("ai"); } catch (e) {}
+    }
+    if (m) m.classList.add("open");
+    window.renderAiStudioModal();
+  };
+
+  window.openCoverStudioForPoem = function(poemId) {
+    var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+    if (p) {
+      var dna = kcExtractPoemVisualDNA(p);
+      KC_AI_ART_STATE.targetPoemId = p.id;
+      KC_AI_ART_STATE.title = p.title || "";
+      KC_AI_ART_STATE.poet = p.poet || "";
+      KC_AI_ART_STATE.prompt = (p.title || "") + " — " + String(p.content || "").split("\n").slice(0, 2).join(" ");
+      KC_AI_ART_STATE.sceneId = dna.scene.id;
+      KC_AI_ART_STATE.seed = dna.seed;
+      KC_AI_ART_STATE.ratio = "portrait";
+    }
+    window.openAiStudioModal("image");
+    setTimeout(function() { window.generateNeuroCoverInStudio(false); }, 40);
+  };
+
+  window.setAiStudioTab = function(t) {
+    KC_AI_TAB = t || "qa";
+    window.renderAiStudioModal();
+  };
+
+  window.setAiQuickQuestion = function(qTxt) {
+    var inp = document.getElementById("ai-qa-input");
+    if (inp) { inp.value = qTxt; inp.focus(); }
+  };
+
+  window.openPromptInGoogleGemini = function() {
+    var inp = document.getElementById("ai-qa-input");
+    var q = (inp ? inp.value : "").trim();
+    if (q && navigator.clipboard) {
+      navigator.clipboard.writeText(q).catch(function() {});
+      showToast("प्रश्न कॉपी हो गया — Google Gemini में पेस्ट करें ✨");
+    }
+    window.open("https://gemini.google.com/app", "_blank", "noopener,noreferrer");
+  };
+
+  window.askAiQuestionInApp = function() {
+    if (KC_AI_BUSY) return;
+    var inp = document.getElementById("ai-qa-input");
+    var q = (inp ? inp.value : "").trim();
+    if (!q) { showToast("कृपया अपना प्रश्न, शब्द या काव्य पंक्तियाँ लिखें"); return; }
+
+    KC_AI_BUSY = true;
+    KC_AI_CHAT.push({ role: "user", text: q });
+    KC_AI_CHAT.push({ role: "ai", text: "✨ न्यूरो-AI विश्लेषण कर रहा है..." });
+    if (inp) inp.value = "";
+    window.renderAiStudioModal();
+
+    var finish = function(ans) {
+      KC_AI_BUSY = false;
+      KC_AI_CHAT[KC_AI_CHAT.length - 1] = { role: "ai", text: ans };
+      window.renderAiStudioModal();
+    };
+
+    var lines = q.split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+
+    // 1. Live Prosody Analysis if user pasted 2+ lines or explicitly asks for matra/chhand check!
+    if (lines.length >= 2 || /मात्रा गिन|छंद बता|छंद जाँच|छंद जांच|बह्र बता|वज़्न/.test(q)) {
+      var poemText = lines.length >= 2 ? q : q.replace(/मात्रा गिनो|छंद बताओ|छंद जाँचो|की|का|:/g, "").trim();
+      var rep = kcFormatLocalProsodyReport(poemText);
+      if (rep) { finish(rep); return; }
+    }
+
+    // 2. Rhyme / Qafiya AI request
+    if (/तुकांत|काफ़िया|काफिया|क़ाफ़िया|rhyme/i.test(q)) {
+      var wMatch = q.replace(/के|का|की|शब्द|शब्दों|सुंदर|बताइए|बताओ|तुकांत|काफ़िया|काफिया|क़ाफ़िया|rhyme|और|दो/gi, " ").trim().split(/\s+/).filter(Boolean);
+      if (wMatch.length) {
+        var rOut = wMatch.slice(0, 3).map(function(w) {
+          var rf = kcFindRhymesForWord(w);
+          return "🔤 **“" + rf.target + "” के तुकांत / क़ाफ़िया:**\n" +
+            "• शुद्ध तुकांत: " + (rf.exact.length ? rf.exact.join(", ") : "उपलब्ध नहीं") + "\n" +
+            (rf.qafiya.length ? ("• समध्वनि क़ाफ़िया: " + rf.qafiya.slice(0, 10).join(", ")) : "");
+        }).join("\n\n");
+        finish(rOut);
+        return;
+      }
+    }
+
+    // 3. Creative Poetry Composition request
+    if (/लिखिए|लिखो|लिखवा|रचिए|रचो|बनाइए|सुनाइए/.test(q) && /दोहा|मुक्तक|कविता|गीत|ग़ज़ल|गजल|शेर|शे'र|पंक्ति|छंद/.test(q)) {
+      finish(kcComposeOriginalPoem(q));
+      return;
+    }
+
+    // 4. Sahitya Shastra Encyclopedia match
+    for (var i = 0; i < KC_SAHITYA_KB.length; i++) {
+      if (KC_SAHITYA_KB[i].keys.test(q)) {
+        finish(KC_SAHITYA_KB[i].ans);
+        return;
+      }
+    }
+
+    // 5. Try On-Device Browser Gemini Nano first -> then Free Unlimited Hindi Wikipedia API -> then helpful literary guide!
+    kcTryBrowserNanoAI(q).then(function(nanoAns) {
+      if (nanoAns) {
+        finish("⚡ **ऑन-डिवाइस न्यूरो-AI उत्तर:**\n\n" + nanoAns);
+        return;
+      }
+      kcFetchHindiWikipedia(q).then(function(wikiAns) {
+        if (wikiAns) {
+          finish(wikiAns);
+        } else {
+          finish("✨ **काव्य चौपाल न्यूरो-AI सुझाव:**\nआपके विषय “" + q + "” पर सीधे साहित्यिक उपयोग हेतु:\n• यदि आप इस विषय पर **मुक्तक/दोहा** लिखवाना चाहते हैं तो लिखें: *“" + q + " पर मुक्तक लिखिए”*\n• यदि किसी शब्द के **तुकांत/क़ाफ़िया** चाहिए तो ऊपर **🔤 तुकांत लैब** टैब खोलें\n• यदि किसी कविता की **मात्रा/छंद** जाँचनी हो तो उसकी पंक्तियाँ यहाँ पेस्ट करें!");
+        }
+      });
+    });
+  };
+
+  /* ---- 2C. UNLIMITED HD COVER STUDIO ACTIONS ---- */
+  window.generateNeuroCoverInStudio = function(newVariation) {
+    var prEl = document.getElementById("kc-art-prompt");
+    var tiEl = document.getElementById("kc-art-title");
+    var poEl = document.getElementById("kc-art-poet");
+    var scEl = document.getElementById("kc-art-scene");
+    var raEl = document.getElementById("kc-art-ratio");
+    var ntEl = document.getElementById("kc-art-notext");
+    var pmEl = document.getElementById("kc-art-poem-pick");
+
+    if (prEl) KC_AI_ART_STATE.prompt = prEl.value.trim();
+    if (tiEl) KC_AI_ART_STATE.title = tiEl.value.trim();
+    if (poEl) KC_AI_ART_STATE.poet = poEl.value.trim();
+    if (scEl) KC_AI_ART_STATE.sceneId = scEl.value;
+    if (raEl) KC_AI_ART_STATE.ratio = raEl.value;
+    if (ntEl) KC_AI_ART_STATE.noText = !!ntEl.checked;
+    if (pmEl) KC_AI_ART_STATE.targetPoemId = pmEl.value;
+
+    if (newVariation) {
+      KC_AI_ART_STATE.seed = Math.floor(Math.random() * 99999999);
+      KC_AI_ART_STATE.paletteIdx = (KC_AI_ART_STATE.paletteIdx + 1) % 3;
+    }
+
+    var probeObj = {
+      id: KC_AI_ART_STATE.targetPoemId || ("art_" + KC_AI_ART_STATE.seed),
+      title: KC_AI_ART_STATE.title || KC_AI_ART_STATE.prompt.slice(0, 28) || "काव्य चौपाल",
+      content: KC_AI_ART_STATE.prompt || KC_AI_ART_STATE.title || "चाँदनी रात में जलता दीपक",
+      poet: KC_AI_ART_STATE.poet || "काव्य चौपाल"
+    };
+    var dna = kcExtractPoemVisualDNA(probeObj);
+    var chosenSceneId = (KC_AI_ART_STATE.sceneId && KC_AI_ART_STATE.sceneId !== "auto") ? KC_AI_ART_STATE.sceneId : dna.scene.id;
+    var scSpec = SCENE_SPECS.find(function(s) { return s.id === chosenSceneId; }) || dna.scene;
+    var pal = scSpec.palettes[KC_AI_ART_STATE.paletteIdx % scSpec.palettes.length];
+
+    var dims = KC_AI_ART_STATE.ratio === "square" ? [900, 900] : (KC_AI_ART_STATE.ratio === "wide" ? [1200, 675] : [600, 800]);
+    var cv = document.getElementById("kc-art-hd-canvas");
+    if (!cv) {
+      cv = document.createElement("canvas");
+      cv.id = "kc-art-hd-canvas";
+      cv.style.display = "none";
+      document.body.appendChild(cv);
+    }
+    cv.width = dims[0];
+    cv.height = dims[1];
+
+    var url = kcPaintCinematicCover(cv, {
+      sceneId: scSpec.id,
+      palette: pal,
+      seed: KC_AI_ART_STATE.seed,
+      title: KC_AI_ART_STATE.title || KC_AI_ART_STATE.prompt.slice(0, 26),
+      subtitle: KC_AI_ART_STATE.poet ? ("✒️ " + KC_AI_ART_STATE.poet + "  •  " + scSpec.icon + " " + scSpec.label) : (scSpec.icon + " " + scSpec.label + " • काव्य चौपाल"),
+      noText: KC_AI_ART_STATE.noText,
+      showBottomChip: false,
+      mime: "image/png",
+      quality: 0.94
+    });
+
+    KC_AI_ART_STATE.lastDataUrl = url;
+    window.renderAiStudioModal();
+    showToast("अद्भुत सिनेमाई चित्र तैयार (" + scSpec.icon + " " + scSpec.label + ") ✓");
+  };
+
+  window.onStudioPickPoem = function(poemId) {
+    KC_AI_ART_STATE.targetPoemId = poemId || "";
+    var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+    if (p) {
+      var dna = kcExtractPoemVisualDNA(p);
+      KC_AI_ART_STATE.title = p.title || "";
+      KC_AI_ART_STATE.poet = p.poet || "";
+      KC_AI_ART_STATE.prompt = (p.title || "") + " — " + String(p.content || "").split("\n").slice(0, 2).join(" ");
+      KC_AI_ART_STATE.sceneId = dna.scene.id;
+      KC_AI_ART_STATE.seed = dna.seed;
+      window.generateNeuroCoverInStudio(false);
+    }
+  };
+
+  window.kcDownloadAiStudioCoverNow = function() {
+    var dUrl = KC_AI_ART_STATE.lastDataUrl || "";
+    if (!dUrl) { showToast("पहले कवर चित्र बनाएँ"); return; }
+    if (typeof window.kcDownloadImageDataUrl === "function") {
+      window.kcDownloadImageDataUrl(dUrl, "kavya-chaupal-cover-" + Date.now() + ".png", KC_AI_ART_STATE.title || "काव्य चौपाल कवर", KC_AI_ART_STATE.poet || "काव्य चौपाल");
+    } else {
+      var a = document.createElement("a"); a.href = dUrl; a.download = "kavya-chaupal-cover.png"; a.click();
+    }
+  };
+  window.kcShareAiStudioCoverNow = function() {
+    var dUrl = KC_AI_ART_STATE.lastDataUrl || "";
+    if (!dUrl) { showToast("पहले कवर चित्र बनाएँ"); return; }
+    var appLnk = (typeof window.kcGetAppShareUrl === "function") ? window.kcGetAppShareUrl() : "https://kavya-chaupal.web.app";
+    if (typeof window.kcShareImageCardWithText === "function") {
+      window.kcShareImageCardWithText(dUrl, "kavya-chaupal-cover-" + Date.now() + ".jpg", KC_AI_ART_STATE.title || "काव्य चौपाल सिनेमाई कवर", "🪔 काव्य चौपाल ऐप पर पढ़ें व जुड़ें:\n" + appLnk);
+    }
+  };
+
+  window.applyStudioCoverToSelectedPoem = function() {
+    var pid = KC_AI_ART_STATE.targetPoemId;
+    if (!pid) { showToast("कृपया ऊपर किसी रचना को चुनें"); return; }
+    var p = (state.poems || []).find(function(x) { return x.id === pid; });
+    if (!p || !KC_AI_ART_STATE.lastDataUrl) return;
+    // Compress slightly to JPEG for fast Firestore persistence
+    var tmp = document.getElementById("kc-art-hd-canvas");
+    var savedUrl = tmp ? tmp.toDataURL("image/jpeg", 0.82) : KC_AI_ART_STATE.lastDataUrl;
+    var persistCover = function(finalUrl) {
+      p.customCover = finalUrl;
+      p.bhavImage = finalUrl;
+      p.isCustomUploadedCover = true;
+      cloudSaveDoc("poems", p.id, p).then(function() {
+        renderAll();
+        showToast("“" + p.title + "” का नया सिनेमाई कवर सहेजा गया ✓");
+      });
+    };
+    if (typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+      var covBlob = window.kcDataUrlToBlob(savedUrl);
+      if (covBlob) {
+        window.kcUploadToFreeMediaVault(covBlob, "kavya_chaupal/covers", p.id + ".jpg")
+          .then(function(r) { persistCover((r && r.url) ? r.url : savedUrl); })
+          .catch(function() { persistCover(savedUrl); });
+        return;
+      }
+    }
+    persistCover(savedUrl);
+  };
+
+  window.runRhymeLabSearch = function() {
+    var inp = document.getElementById("kc-rhyme-input");
+    KC_RHYME_QUERY = (inp ? inp.value : "").trim();
+    window.renderAiStudioModal();
+  };
+
+  window.runPoemEnhancerAI = function() {
+    var inp = document.getElementById("kc-enhance-input");
+    KC_ENHANCE_INPUT = (inp ? inp.value : "").trim();
+    if (!KC_ENHANCE_INPUT) { showToast("कृपया समीक्षा हेतु अपनी रचना की पंक्तियाँ लिखें"); return; }
+    window.renderAiStudioModal();
+  };
+
+  function kcBuildTitleSuggestions(text, dna) {
+    var lines = String(text || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+    var first3 = (lines[0] || "").replace(/[।|,;?!.\"'()]/g, "").split(/\s+/).slice(0, 4).join(" ");
+    var map = {
+      himalaya: ["हिमालय का शंखनाद", "बर्फ़ीले शिखर का गीत", "उत्तुंग पर्वत-गान"],
+      moonlight_romance: ["चाँदनी की बाहों में", "रजनीगंधा के स्वर", "आधी रात का गीत"],
+      monsoon_umbrella: ["सावन की पहली बूँद", "भीगी शाम के गीत", "मेघों का संदेश"],
+      diya_lamp: ["एक अकेला दीप", "तिमिर के पार उजियास", "आशा की ज्योति"],
+      love_bridal_crimson: ["हृदय की पाती", "प्रणय के अनुबंध", "साँझ की देहरी पर"],
+      separation_candle: ["अनकही पीड़ा", "विरह की मोमबत्ती", "ख़ामोशी के स्वर"],
+      patriot_tricolor: ["मातृभूमि को नमन", "शौर्य-गाथा तिरंगे की", "वतन के प्रहरी"],
+      devotion_temple: ["भक्ति-सरिता", "पावन वंदना", "घाट की आरती"],
+      nature_spring_forest: ["वसंत का आगमन", "उपवन के राग", "प्रकृति का श्रृंगार"],
+      river_boat_horizon: ["समय की पगडंडी", "लहरों के पार", "जीवन की नैया"],
+      sunrise_inspiration: ["नए सवेरे की ओर", "पंख हौसले के", "क्षितिज के पार"],
+      royal_ghazal_mehfil: ["महफ़िल-ए-सुख़न", "क़लम की ज़ुबानी", "एक नज़्म तुम्हारे नाम"],
+      mother_home_village: ["माँ का आँचल", "गाँव की मिट्टी", "आँगन की यादें"],
+      cosmos_philosophy: ["अनंत की यात्रा", "मौन का दर्शन", "काल-प्रवाह"],
+      satire_theatre: ["मुस्कानों का मंच", "समय का तमाशा", "चुटकी व्यंग्य की"],
+      childhood_butterfly: ["तितलियों का देश", "नन्हे सपने", "बचपन की दुनिया"]
+    };
+    var list = (map[dna.scene.id] || ["भावों की सरिता", "काव्य-पुष्प", "संवेदना के स्वर"]).slice();
+    if (first3 && first3.length >= 4) list.unshift(first3);
+    return list.slice(0, 4);
+  }
+
+  /* ---- 2D. RENDER UPGRADED ZERO-KEY NEURO-AI v14.0 MODAL ---- */
+  window.renderAiStudioModal = function() {
+    var body = document.getElementById("ai-studio-body");
+    if (!body) return;
+
+    var heroHtml =
+      "<div class=\"kc-ai-hero-strip\">" +
+        "<div>" +
+          "<div class=\"font-royal\" style=\"font-size:17.5px; color:#FFE9A6;\">✨ काव्य चौपाल न्यूरो-AI v14.0</div>" +
+          "<div style=\"font-size:11.5px; color:rgba(255,249,236,0.9);\">100% मुफ़्त • असीमित • बिना किसी API Key या 45-सेकंड सीमा के</div>" +
+        "</div>" +
+        "<span class=\"kc-ai-badge-live\">● " + (KC_NANO_AVAILABLE ? "काव्य चौपाल न्यूरो-AI इंजन सक्रिय" : "हाईटेक लोकल + विश्वकोश AI सक्रिय") + "</span>" +
+      "</div>";
+
+    var tabsHtml =
+      "<div class=\"admin-tabs\" style=\"justify-content:flex-start;\">" +
+        "<button type=\"button\" class=\"admin-tab-btn " + (KC_AI_TAB === "qa" ? "active" : "") + "\" onclick=\"setAiStudioTab('qa')\">💬 न्यूरो-AI चैट</button>" +
+        "<button type=\"button\" class=\"admin-tab-btn " + (KC_AI_TAB === "image" ? "active" : "") + "\" onclick=\"setAiStudioTab('image')\">🎨 सिनेमाई कवर स्टूडियो</button>" +
+        "<button type=\"button\" class=\"admin-tab-btn " + (KC_AI_TAB === "rhyme" ? "active" : "") + "\" onclick=\"setAiStudioTab('rhyme')\">🔤 तुकांत व क़ाफ़िया</button>" +
+        "<button type=\"button\" class=\"admin-tab-btn " + (KC_AI_TAB === "enhancer" ? "active" : "") + "\" onclick=\"setAiStudioTab('enhancer')\">✍️ काव्य-संशोधक</button>" +
+      "</div>";
+
+    if (KC_AI_TAB === "qa") {
+      var msgsHtml = KC_AI_CHAT.length
+        ? KC_AI_CHAT.map(function(m) {
+            var isU = m.role === "user";
+            var fmtTxt = esc(m.text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+            return "<div style=\"margin-bottom:9px; padding:11px 13px; border-radius:14px; border:1px solid var(--border); background:" + (isU ? "var(--gold-soft)" : "var(--bg-elevated)") + "; text-align:left;\">" +
+              "<div style=\"font-size:11.5px; font-weight:700; color:var(--primary); margin-bottom:4px;\">" + (isU ? "👤 आपका प्रश्न" : "✨ काव्य चौपाल न्यूरो-AI") + "</div>" +
+              "<div class=\"font-literary\" style=\"font-size:14px; line-height:1.72; white-space:pre-line; color:var(--text);\">" + fmtTxt + "</div>" +
+            "</div>";
+          }).join("")
+        : "<div class=\"empty-box\" style=\"padding:16px;\">✨ **कुछ भी पूछें—तुरंत व असीमित उत्तर पाएँ:**<br/>• किसी कविता की पंक्तियाँ पेस्ट करें → लाइव छंद/मात्रा विश्लेषण<br/>• किसी भी शब्द के **तुकांत / क़ाफ़िया** पूछें<br/>• किसी विषय पर **दोहा, मुक्तक या शे'र** रचवाएँ<br/>• रस, अलंकार, छंद, ग़ज़ल या किसी महान कवि का परिचय जानें!</div>";
+
+      body.innerHTML = heroHtml + tabsHtml +
+        "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;\">" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"setAiQuickQuestion('दोहा छंद के नियम बताइए')\">📜 दोहा नियम</button>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"setAiQuickQuestion('चाँदनी रात पर सुंदर मुक्तक लिखिए')\">✍️ मुक्तक रचवाएँ</button>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"setAiQuickQuestion('चाँदनी और उजाला के तुकांत शब्द बताइए')\">🔤 तुकांत खोजें</button>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"setAiQuickQuestion('प्रमुख अलंकार उदाहरण सहित बताइए')\">✨ अलंकार ज्ञान</button>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"setAiQuickQuestion('महादेवी वर्मा का साहित्यिक परिचय')\">📚 कवि परिचय</button>" +
+        "</div>" +
+        "<div style=\"max-height:270px; overflow-y:auto; margin-bottom:11px;\">" + msgsHtml + "</div>" +
+        "<div class=\"form-box\" style=\"margin-bottom:0;\">" +
+          "<div class=\"field\" style=\"margin-bottom:8px;\"><label>अपना प्रश्न, विषय या काव्य-पंक्तियाँ लिखें</label><textarea id=\"ai-qa-input\" style=\"min-height:70px;\" placeholder=\"जैसे: ‘सावन पर दोहा लिखिए’ या ‘सपना के तुकांत बताओ’ या अपनी 2-4 पंक्तियाँ पेस्ट करें...\"></textarea></div>" +
+          "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1;\" onclick=\"askAiQuestionInApp()\">⚡ तुरंत उत्तर पाएँ (असीमित)</button>" +
+            "<button type=\"button\" class=\"action-btn gold\" onclick=\"closeModal('ai-modal'); openMahaShabdakoshModal()\">📖 महा-शब्दकोश</button>" +
+          "</div>" +
+        "</div>";
+      return;
+    }
+
+    if (KC_AI_TAB === "image") {
+      var poemOpts = "<option value=\"\">— स्वतंत्र नया चित्र बनाएँ (या नीचे से कोई रचना चुनें) —</option>" +
+        (state.poems || []).map(function(pm) {
+          return "<option value=\"" + esc(pm.id) + "\" " + (KC_AI_ART_STATE.targetPoemId === pm.id ? "selected" : "") + ">" + esc(pm.title) + " — " + esc(pm.poet) + "</option>";
+        }).join("");
+
+      var sceneOpts = "<option value=\"auto\" " + (KC_AI_ART_STATE.sceneId === "auto" ? "selected" : "") + ">✨ स्वतः AI भाव-पहचान (शब्दों से दृश्य चयन)</option>" +
+        SCENE_SPECS.map(function(sc) {
+          return "<option value=\"" + sc.id + "\" " + (KC_AI_ART_STATE.sceneId === sc.id ? "selected" : "") + ">" + sc.icon + " " + esc(sc.label) + "</option>";
+        }).join("");
+
+      body.innerHTML = heroHtml + tabsHtml +
+        "<div class=\"form-box\">" +
+          "<div class=\"field\"><label>📚 किसी प्रकाशित रचना का कवर चुनें (वैकल्पिक)</label>" +
+            "<select id=\"kc-art-poem-pick\" onchange=\"onStudioPickPoem(this.value)\">" + poemOpts + "</select>" +
+          "</div>" +
+          "<div class=\"two-fields\">" +
+            "<div class=\"field\"><label>कवर पर शीर्षक</label><input id=\"kc-art-title\" value=\"" + esc(KC_AI_ART_STATE.title) + "\" placeholder=\"जैसे: चाँदनी रात के गीत\" /></div>" +
+            "<div class=\"field\"><label>कवि / उप-शीर्षक</label><input id=\"kc-art-poet\" value=\"" + esc(KC_AI_ART_STATE.poet) + "\" placeholder=\"रचनाकार का नाम\" /></div>" +
+          "</div>" +
+          "<div class=\"field\"><label>चित्र का भाव / पंक्तियाँ (जितने अधिक भाव शब्द, उतना सटीक दृश्य!)</label>" +
+            "<textarea id=\"kc-art-prompt\" style=\"min-height:66px;\" placeholder=\"जैसे: चाँदनी रात में नदी किनारे नाव, या बारिश में छाते के नीचे प्रेमी युगल, या हिमालय के शिखर पर सूर्योदय...\">" + esc(KC_AI_ART_STATE.prompt) + "</textarea>" +
+          "</div>" +
+          "<div class=\"two-fields\">" +
+            "<div class=\"field\"><label>दृश्य-लोक (16 सिनेमाई विश्व)</label><select id=\"kc-art-scene\">" + sceneOpts + "</select></div>" +
+            "<div class=\"field\"><label>आकार (Aspect Ratio)</label><select id=\"kc-art-ratio\">" +
+              "<option value=\"portrait\" " + (KC_AI_ART_STATE.ratio === "portrait" ? "selected" : "") + ">📱 3:4 सिनेमाई कवर (काव्य चौपाल शाही स्टाइल)</option>" +
+              "<option value=\"square\" " + (KC_AI_ART_STATE.ratio === "square" ? "selected" : "") + ">🖼️ 1:1 शाही वर्गाकार (FB / Insta)</option>" +
+              "<option value=\"wide\" " + (KC_AI_ART_STATE.ratio === "wide" ? "selected" : "") + ">🎬 16:9 वाइड बैनर (YouTube)</option>" +
+            "</select></div>" +
+          "</div>" +
+          "<label style=\"display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; margin-bottom:10px; cursor:pointer;\">" +
+            "<input type=\"checkbox\" id=\"kc-art-notext\" " + (KC_AI_ART_STATE.noText ? "checked" : "") + " style=\"width:auto;\" /> केवल शुद्ध कलाचित्र बनाएँ (ऊपर कोई अक्षर न लिखें)" +
+          "</label>" +
+          "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1;\" onclick=\"generateNeuroCoverInStudio(false)\">🎨 सिनेमाई कवर बनाएँ</button>" +
+            "<button type=\"button\" class=\"action-btn gold\" onclick=\"generateNeuroCoverInStudio(true)\">🔄 नया रूपांतरण</button>" +
+          "</div>" +
+        "</div>" +
+        (KC_AI_ART_STATE.lastDataUrl
+          ? ("<div style=\"text-align:center;\">" +
+              "<img src=\"" + KC_AI_ART_STATE.lastDataUrl + "\" class=\"studio-preview-img\" style=\"max-width:" + (KC_AI_ART_STATE.ratio === "wide" ? "100%" : "300px") + ";\" alt=\"सिनेमाई कवर\" />" +
+              "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\">" +
+                "<button type=\"button\" class=\"action-btn gold\" onclick=\"kcDownloadAiStudioCoverNow()\">⬇️ HD गैलरी में सेव</button>" +
+                "<button type=\"button\" class=\"action-btn\" style=\"border-color:var(--gold);\" onclick=\"kcShareAiStudioCoverNow()\">📲 कवर शेयर करें</button>" +
+                (KC_AI_ART_STATE.targetPoemId ? "<button type=\"button\" class=\"action-btn primary\" onclick=\"applyStudioCoverToSelectedPoem()\">📌 इस रचना का कवर सेव करें</button>" : "") +
+              "</div>" +
+            "</div>")
+          : "<div class=\"empty-box\">ऊपर भाव लिखें या कोई रचना चुनें — <strong>1 सेकंड में 100% मुफ़्त व असीमित</strong> सिनेमाई कवर तैयार हो जाएगा!</div>");
+      return;
+    }
+
+    if (KC_AI_TAB === "rhyme") {
+      var rf = KC_RHYME_QUERY ? kcFindRhymesForWord(KC_RHYME_QUERY) : null;
+      var matraHint = "";
+      if (rf && rf.target && typeof window.analyzeHindiLineOrthographic === "function") {
+        var ma = window.analyzeHindiLineOrthographic(rf.target);
+        if (ma) matraHint = " • मात्रा भार: " + (typeof ma.total === "number" ? ma.total : (ma.totalMatra || 0)) + " (" + ma.tokens.map(function(t) { return t.weight; }).join("").replace(/1/g, "१").replace(/2/g, "२") + ")";
+      }
+      body.innerHTML = heroHtml + tabsHtml +
+        "<div class=\"form-box\">" +
+          "<div class=\"field\"><label>कोई भी हिंदी / उर्दू शब्द लिखें जिसके तुकांत या क़ाफ़िया चाहिए</label>" +
+            "<div style=\"display:flex; gap:8px;\">" +
+              "<input id=\"kc-rhyme-input\" value=\"" + esc(KC_RHYME_QUERY) + "\" placeholder=\"जैसे: चाँदनी, सफ़र, दीपक, सपना, सावन, प्यार...\" onkeydown=\"if(event.key==='Enter') runRhymeLabSearch()\" />" +
+              "<button type=\"button\" class=\"action-btn primary\" onclick=\"runRhymeLabSearch()\">🔍 खोजें</button>" +
+            "</div>" +
+          "</div>" +
+          "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+            ["चाँदनी", "दीपक", "सावन", "सपना", "प्यार", "उजाला", "कहानी", "उड़ान"].map(function(w) {
+              return "<button type=\"button\" class=\"sm-btn\" onclick=\"(function(e){if(e){e.value=kcSafeDec('" + kcSafeArg(w) + "');runRhymeLabSearch();}})(document.getElementById('kc-rhyme-input'))\">" + esc(w) + "</button>";
+            }).join("") +
+          "</div>" +
+        "</div>" +
+        (rf && rf.target
+          ? ("<div class=\"form-box\">" +
+              "<div style=\"font-weight:800; color:var(--primary); margin-bottom:8px;\">🎯 शब्द: “" + esc(rf.target) + "”" + esc(matraHint) + "</div>" +
+              "<div style=\"font-size:12px; font-weight:700; color:var(--gold); margin-bottom:6px;\">✨ शुद्ध तुकांत शब्द (" + rf.exact.length + ")</div>" +
+              "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px;\">" +
+                (rf.exact.length
+                  ? rf.exact.map(function(w) { return "<span class=\"kc-rhyme-chip\" onclick=\"kcCopyTextUniversal(kcSafeDec('" + kcSafeArg(w || "") + "'), 'कॉपी हुआ: ' + kcSafeDec('" + kcSafeArg(w || "") + "'))\">" + esc(w) + "</span>"; }).join("")
+                  : "<span style=\"font-size:12.5px; color:var(--text-muted);\">सटीक तुकांत नहीं मिला—नीचे समध्वनि क़ाफ़िया देखें।</span>") +
+              "</div>" +
+              "<div style=\"font-size:12px; font-weight:700; color:var(--gold); margin-bottom:6px;\">🕌 समध्वनि क़ाफ़िया सुझाव (" + rf.qafiya.length + ")</div>" +
+              "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+                (rf.qafiya.length
+                  ? rf.qafiya.map(function(w) { return "<span class=\"kc-rhyme-chip\" onclick=\"kcCopyTextUniversal(kcSafeDec('" + kcSafeArg(w || "") + "'), 'कॉपी हुआ: ' + kcSafeDec('" + kcSafeArg(w || "") + "'))\">" + esc(w) + "</span>"; }).join("")
+                  : "<span style=\"font-size:12.5px; color:var(--text-muted);\">कोई अतिरिक्त क़ाफ़िया सुझाव नहीं।</span>") +
+              "</div>" +
+            "</div>")
+          : "<div class=\"empty-box\">किसी भी शब्द पर क्लिक करें या अपना शब्द लिखकर तुरंत तुकांत व क़ाफ़िया पाएँ।</div>");
+      return;
+    }
+
+    // Tab 4: Poem Enhancer & Title/Mood AI
+    var enhHtml = "";
+    if (KC_ENHANCE_INPUT) {
+      var probeP = { id: "enh_" + kcHash32(KC_ENHANCE_INPUT), title: "", content: KC_ENHANCE_INPUT, poet: "रचनाकार" };
+      var dnaE = kcExtractPoemVisualDNA(probeP);
+      var titles = kcBuildTitleSuggestions(KC_ENHANCE_INPUT, dnaE);
+      var covE = kcGetOrCreatePoemCover(Object.assign({}, probeP, { title: titles[0] }), true);
+      var prosRep = kcFormatLocalProsodyReport(KC_ENHANCE_INPUT);
+      enhHtml =
+        "<div class=\"form-box\">" +
+          "<div style=\"display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start;\">" +
+            "<img src=\"" + covE + "\" style=\"width:128px; aspect-ratio:3/4; object-fit:cover; border-radius:14px; border:1.5px solid var(--gold); flex-shrink:0;\" />" +
+            "<div style=\"flex:1; min-width:190px;\">" +
+              "<div style=\"font-weight:800; color:var(--primary); margin-bottom:5px;\">" + dnaE.scene.icon + " पहचाना गया भाव-लोक: " + esc(dnaE.scene.label) + " (" + esc(dnaE.mood) + ")</div>" +
+              "<div style=\"font-size:12px; font-weight:700; color:var(--gold); margin-bottom:5px;\">✨ आकर्षक शीर्षक सुझाव:</div>" +
+              "<div style=\"display:flex; gap:5px; flex-wrap:wrap; margin-bottom:8px;\">" +
+                titles.map(function(t) { return "<span class=\"kc-rhyme-chip\" style=\"font-size:12px;\" onclick=\"kcCopyTextUniversal(kcSafeDec('" + kcSafeArg(t || "") + "'), 'शीर्षक कॉपी: ' + kcSafeDec('" + kcSafeArg(t || "") + "'))\">" + esc(t) + "</span>"; }).join("") +
+              "</div>" +
+            "</div>" +
+          "</div>" +
+          (prosRep ? ("<div class=\"font-literary\" style=\"margin-top:10px; padding-top:10px; border-top:1px dashed var(--border); font-size:13.5px; line-height:1.7; white-space:pre-line;\">" + esc(prosRep).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>") + "</div>") : "") +
+        "</div>";
+    }
+    body.innerHTML = heroHtml + tabsHtml +
+      "<div class=\"form-box\">" +
+        "<div class=\"field\"><label>अपनी कविता / गीत / दोहा / ग़ज़ल यहाँ पेस्ट करें</label>" +
+          "<textarea id=\"kc-enhance-input\" style=\"min-height:95px;\" placeholder=\"यहाँ अपनी रचना की पंक्तियाँ लिखें या पेस्ट करें...\">" + esc(KC_ENHANCE_INPUT) + "</textarea>" +
+        "</div>" +
+        "<button type=\"button\" class=\"action-btn primary\" style=\"width:100%;\" onclick=\"runPoemEnhancerAI()\">✨ संपूर्ण भाव, शीर्षक, शिल्प व कवर विश्लेषण करें</button>" +
+      "</div>" + enhHtml;
+  };
+
+  // Auto-clean any broken legacy pollinations URLs in cached state on boot & render showcase!
+  try {
+    if (Array.isArray(state.poems)) {
+      state.poems.forEach(function(p) {
+        if (p && kcIsBrokenExternalImage(p.bhavImage)) p.bhavImage = "";
+        if (p && kcIsBrokenExternalImage(p.customCover)) p.customCover = "";
+      });
+    }
+  // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
+  } catch (e) {}
+
+  window.KC_ART_ENGINE_V14 = true;
+  window.KC_NEXTGEN_AI_V14 = true;
+})();
+
+(function() {
+  "use strict";
+
+  /* ---------------- 1. UNIVERSAL REAL PORTRAIT PHOTO RESOLVER & SYNC ---------------- */
+  window.kcIsAppLogoOrEmpty = function(src) {
+    var s = String(src || "").trim();
+    if (!s) return true;
+    if (typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(s)) return true;
+    if (typeof kcIsBrokenExternalImage === "function" && kcIsBrokenExternalImage(s)) return true;
+    var appLogo = String((state.settings && state.settings.logo) || "").trim();
+    var defLogo = String((typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) || "").trim();
+    if (appLogo && s === appLogo) return true;
+    if (defLogo && s === defLogo) return true;
+    if (s === "./icon-512.png" || s === "icon-512.png" || /\/icon-512\.png(?:\?|$)/i.test(s)) return true;
+    if (s.indexOf("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAMAAADDpiTIAAABBmlDQ1BJQ0") === 0) return true;
+    if (appLogo && s.length === appLogo.length && s === appLogo) return true;
+    return false;
+  };
+
+  window.kcResolveBestMemberPhoto = function(poetObj, adminObj, email) {
+    var em = String(email || (poetObj && poetObj.ownerEmail) || (adminObj && adminObj.ownerEmail) || "").toLowerCase().trim();
+    var pt = poetObj || (em && typeof getPoetByEmail === "function" ? getPoetByEmail(em) : null);
+    var adm = adminObj || (pt && typeof getLinkedAdminForPoet === "function" ? getLinkedAdminForPoet(pt) : null) || (em && typeof getAdminByEmail === "function" ? getAdminByEmail(em, pt && pt.name) : null);
+    if (!pt && adm && typeof getLinkedPoetForAdmin === "function") pt = getLinkedPoetForAdmin(adm);
+
+    // 1. Prefer real portrait from poet or linked admin (ignoring app-logo placeholders!)
+    if (pt && !kcIsAppLogoOrEmpty(pt.photo)) return pt.photo;
+    if (adm && !kcIsAppLogoOrEmpty(adm.photo)) return adm.photo;
+
+    // 2. Check all admins/poets by normalized name match
+    var nmKey = (typeof normalizePersonMatchKey === "function")
+      ? normalizePersonMatchKey((pt && pt.name) || (adm && adm.name) || "")
+      : "";
+    if (nmKey) {
+      var admHit = (state.admins || []).find(function(a) {
+        return !kcIsAppLogoOrEmpty(a.photo) && normalizePersonMatchKey(a.name) === nmKey;
+      });
+      if (admHit) return admHit.photo;
+      var ptHit = (state.poets || []).find(function(p) {
+        return !kcIsAppLogoOrEmpty(p.photo) && normalizePersonMatchKey(p.name) === nmKey;
+      });
+      if (ptHit) return ptHit.photo;
+    }
+
+    // 3. Check socialUsers directory
+    if (em) {
+      var su = (state.socialUsers || []).find(function(u) {
+        return (u.email || "").toLowerCase().trim() === em && !kcIsAppLogoOrEmpty(u.photo);
+      });
+      if (su) return su.photo;
+    }
+
+    // STRICT: NEVER fall back to Google/Gmail email photoURL! Clean monogram shows if no portrait uploaded.
+    return "";
+  };
+
+  // Strengthen bidirectional poet <-> admin <-> socialUsers photo/email reconciliation!
+  var _prevReconcile = window.reconcileAllPoetAdminLinks;
+  window.reconcileAllPoetAdminLinks = function() {
+    if (typeof _prevReconcile === "function") {
+      try { _prevReconcile(); } catch (e) {}
+    }
+    (state.admins || []).forEach(function(a) {
+      var pt = (typeof getLinkedPoetForAdmin === "function") ? getLinkedPoetForAdmin(a) : null;
+      if (!pt) return;
+      var bestPhoto = (!kcIsAppLogoOrEmpty(pt.photo) ? pt.photo : (!kcIsAppLogoOrEmpty(a.photo) ? a.photo : ""));
+      if (bestPhoto) {
+        if (kcIsAppLogoOrEmpty(pt.photo)) pt.photo = bestPhoto;
+        if (kcIsAppLogoOrEmpty(a.photo)) a.photo = bestPhoto;
+      }
+      if (pt.ownerEmail && !a.ownerEmail) a.ownerEmail = pt.ownerEmail;
+      if (a.ownerEmail && !pt.ownerEmail) pt.ownerEmail = a.ownerEmail;
+      if (!a.linkedPoetId && pt.id && pt.id.indexOf("auto_") !== 0) a.linkedPoetId = pt.id;
+    });
+  };
+
+  window.syncMyProfilePhotoEverywhere = function() {
+    if (!state.currentUser || !state.currentUser.email) return;
+    var em = state.currentUser.email.toLowerCase().trim();
+    window.reconcileAllPoetAdminLinks();
+    var pt = (typeof getPoetByEmail === "function") ? getPoetByEmail(em, state.currentUser.displayName) : null;
+    var adm = (typeof getAdminByEmail === "function") ? getAdminByEmail(em, (pt && pt.name) || state.currentUser.displayName) : null;
+    if (!adm && pt && typeof getLinkedAdminForPoet === "function") adm = getLinkedAdminForPoet(pt);
+    if (!pt && adm && typeof getLinkedPoetForAdmin === "function") pt = getLinkedPoetForAdmin(adm);
+
+    var bestPhoto = kcResolveBestMemberPhoto(pt, adm, em);
+    var saves = [];
+    if (pt && pt.id && pt.id.indexOf("auto_") !== 0) {
+      if (bestPhoto) pt.photo = bestPhoto;
+      pt.ownerEmail = em;
+      saves.push(cloudSaveDoc("poets", pt.id, pt));
+    }
+    if (adm && adm.id) {
+      if (bestPhoto) adm.photo = bestPhoto;
+      adm.ownerEmail = em;
+      if (pt && pt.id && pt.id.indexOf("auto_") !== 0) adm.linkedPoetId = pt.id;
+      saves.push(cloudSaveDoc("admins", adm.id, adm));
+    }
+    if (typeof sendMemberPresenceHeartbeat === "function") sendMemberPresenceHeartbeat(false);
+    Promise.all(saves).then(function() {
+      renderAll();
+      showToast("आपकी प्रोफ़ाइल व कवि चित्र सभी जगह सिंक हो गए ✓");
+    });
+  };
+
+  /* ---------------- 2. GUARANTEED CINEMATIC BHAV-CHITRA IN POEM READER (NEVER DISAPPEARS!) ---------------- */
+  var _v14OpenReader = window.openReader;
+  if (typeof _v14OpenReader === "function") {
+    window.openReader = function(poemId) {
+      var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+      var coverUrl = "";
+      if (p) {
+        coverUrl = kcGetOrCreatePoemCover(p);
+        // Ensure original openReader ALWAYS sees a valid non-empty image
+        if (!p.isCustomUploadedCover) {
+          p.bhavImage = coverUrl;
+        }
+      }
+      _v14OpenReader(poemId);
+
+      // Post-render guarantee: force cinematic cover src + clean 3:4 framing + action buttons!
+      try {
+        var rb = document.getElementById("reader-body");
+        if (rb && p && coverUrl) {
+          var rImg = rb.querySelector(".reader-bhav-img");
+          if (rImg) {
+            rImg.src = coverUrl;
+            rImg.style.aspectRatio = "3 / 4";
+            rImg.style.maxWidth = "270px";
+            rImg.style.width = "100%";
+            rImg.style.objectFit = "cover";
+            rImg.style.display = "block";
+            rImg.style.borderRadius = "18px";
+            rImg.onerror = function() { this.src = kcGetOrCreatePoemCover(p, true); };
+            var dlA = rImg.parentNode ? rImg.parentNode.querySelector("a[download]") : null;
+            if (dlA) {
+              dlA.href = coverUrl;
+              dlA.textContent = "⬇️ सिनेमाई कवर डाउनलोड";
+            }
+          } else {
+            var txtEl = document.getElementById("reader-poem-text");
+            if (txtEl) {
+              txtEl.insertAdjacentHTML("beforebegin",
+                "<div>" +
+                  "<img class=\"reader-bhav-img\" style=\"aspect-ratio:3/4; max-width:270px; width:100%; object-fit:cover; border-radius:18px; display:block;\" src=\"" + coverUrl + "\" alt=\"सिनेमाई भाव चित्र\" />" +
+                  "<div style=\"margin-bottom:10px; display:flex; gap:7px; justify-content:center; flex-wrap:wrap;\">" +
+                    "<button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ सिनेमाई कवर सेव</button>" +
+                    "<button type=\"button\" class=\"sm-btn kc-reader-cover-edit-btn\" style=\"border-color:var(--gold);\" onclick=\"openCoverStudioForPoem(dec('" + arg(p.id) + "'))\">🎨 कवर बदलें / HD</button>" +
+                  "</div>" +
+                "</div>");
+            }
+          }
+        }
+      } catch (e) {}
+    };
+  }
+
+  /* ---------------- 3. COMPACT PROGRESSIVE-DISCLOSURE TOP ACCOUNT STRIP (ZERO CROWDING) ---------------- */
+  var _kcTopAccExpanded = false;
+  window.toggleTopAccountDrawer = function() {
+    _kcTopAccExpanded = !_kcTopAccExpanded;
+    window.renderTopAccountBar();
+  };
+
+  window.renderTopAccountBar = function() {
+    // Keep active call banner visible immediately if a call is active/incoming
+    if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
+    // Hide the redundant separate presence card above the account bar (now neatly folded inside!)
+    var pBar = document.getElementById("global-active-presence-bar");
+    if (pBar) { pBar.style.display = "none"; pBar.innerHTML = ""; }
+
+    var bar = document.getElementById("top-account-bar");
+    if (!bar) return;
+
+    if (!state.currentUser || !state.currentUser.email) {
+      window.kcSetHtmlIfChanged(bar,
+        "<div class=\"kc-compact-acc-row\">" +
+          "<div class=\"top-account-left\">" +
+            "<div class=\"top-account-av\">🔐</div>" +
+            "<div style=\"min-width:0;\">" +
+              "<div class=\"top-account-title\">सदस्य एवं रचनाकार खाता</div>" +
+              "<div class=\"top-account-sub\">रचना पोस्ट व कॉर्नर हेतु लॉगिन करें</div>" +
+            "</div>" +
+          "</div>" +
+          "<div style=\"display:flex; gap:6px; flex-shrink:0;\">" +
+            "<button class=\"action-btn gold\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"signInWithGoogle('poet')\">🔐 लॉगिन</button>" +
+          "</div>" +
+        "</div>");
+      return;
+    }
+
+    window.reconcileAllPoetAdminLinks();
+    var em = state.currentUser.email.toLowerCase().trim();
+    var prof = (typeof getPoetByEmail === "function" ? getPoetByEmail(em, state.currentUser.displayName) : null)
+      || (typeof getPendingPoetByEmail === "function" ? getPendingPoetByEmail(em) : null);
+    var adm = (typeof getAdminByEmail === "function") ? getAdminByEmail(em, (prof && prof.name) || state.currentUser.displayName) : null;
+    var dispName = (prof && prof.name) || (adm && adm.name) || state.currentUser.displayName || em.split("@")[0];
+    var bestPhoto = kcResolveBestMemberPhoto(prof, adm, em);
+    var av = bestPhoto ? ("<img src=\"" + bestPhoto + "\">") : esc(initials(dispName));
+
+    var activeList = (typeof getCurrentlyActiveMembers === "function") ? getCurrentlyActiveMembers(em) : [];
+    var activeChip = activeList.length
+      ? ("<span style=\"display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(34,197,94,0.16); border:1px solid #22C55E; color:#15803D; font-size:11px; font-weight:700;\">🟢 " + activeList.length + " ऑनलाइन</span>")
+      : "<span style=\"font-size:11px; color:var(--text-muted);\">🔵 आप सक्रिय हैं</span>";
+
+    var drawerHtml = "";
+    if (_kcTopAccExpanded) {
+      var activeMembersHtml = activeList.length
+        ? ("<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" + activeList.map(function(m) {
+            return "<span style=\"display:inline-flex; align-items:center; gap:5px; padding:3px 9px; border-radius:999px; background:var(--bg); border:1px solid var(--border); font-size:11.5px;\">" +
+              "<span style=\"width:7px; height:7px; border-radius:50%; background:#2563EB; display:inline-block;\"></span>" +
+              "<strong style=\"cursor:pointer;\" onclick=\"openDirectChatWithPerson(dec('" + arg(m.email) + "'), dec('" + arg(m.name) + "'))\">" + esc(m.name) + "</strong>" +
+              "<button type=\"button\" class=\"sm-btn\" style=\"padding:1px 6px; font-size:10.5px;\" onclick=\"startDirectCallWithPerson('audio', dec('" + arg(m.email) + "'), dec('" + arg(m.name) + "'))\">🎙️</button>" +
+              "<button type=\"button\" class=\"sm-btn\" style=\"padding:1px 6px; font-size:10.5px;\" onclick=\"startDirectCallWithPerson('video', dec('" + arg(m.email) + "'), dec('" + arg(m.name) + "'))\">🎥</button>" +
+            "</span>";
+          }).join("") + "</div>")
+        : "<div style=\"font-size:11.5px; color:var(--text-muted);\">🔵 अभी आपके अतिरिक्त अन्य कोई सदस्य ऑनलाइन नहीं है। <button type=\"button\" class=\"sm-btn\" style=\"padding:2px 8px; font-size:11px;\" onclick=\"sendMemberPresenceHeartbeat(false); renderTopAccountBar()\">↻ रिफ्रेश</button></div>";
+
+      drawerHtml =
+        "<div class=\"kc-compact-acc-drawer\">" +
+          activeMembersHtml +
+          "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+            "<button class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"enableDevicePushNotifications()\">🔔 फ़ोन अलर्ट</button>" +
+            "<button class=\"sm-btn\" onclick=\"openMyCorner()\">🏛️ मेरा कॉर्नर</button>" +
+            "<button class=\"sm-btn\" onclick=\"openSubmitModal('poem')\">✍️ रचना लिखें</button>" +
+            "<button class=\"sm-btn\" onclick=\"syncMyProfilePhotoEverywhere()\">🔄 चित्र सिंक</button>" +
+            "<button class=\"sm-btn del\" onclick=\"signOutAccount()\">लॉगआउट</button>" +
+          "</div>" +
+        "</div>";
+    }
+
+    var _topBarHtml =
+      "<div class=\"kc-compact-acc-row\">" +
+        "<div class=\"top-account-left\" style=\"cursor:pointer;\" onclick=\"openMyCorner()\">" +
+          "<div class=\"top-account-av\">" + av + "</div>" +
+          "<div style=\"min-width:0;\">" +
+            "<div class=\"top-account-title\" style=\"white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(dispName) + "</div>" +
+            "<div id=\"kc-top-online-chip\" class=\"top-account-sub\" style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\">" + activeChip + "</div>" +
+          "</div>" +
+        "</div>" +
+        "<div style=\"display:flex; align-items:center; gap:5px; flex-shrink:0;\">" +
+          "<button type=\"button\" class=\"action-btn gold\" style=\"padding:6px 10px; font-size:11.5px; border-radius:11px;\" onclick=\"openSubmitModal('poem')\">✍️ लिखें</button>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); border-radius:11px; padding:6px 9px;\" onclick=\"toggleTopAccountDrawer()\">" + (_kcTopAccExpanded ? "▴" : "▾") + "</button>" +
+        "</div>" +
+      "</div>" + drawerHtml;
+    window.kcSetHtmlIfChanged(bar, _topBarHtml);
+  };
+
+  /* ---------------- 4. UPGRADE MY CORNER (REAL PORTRAIT + SYNC + 2x2 ZERO-CLIP TABS + 2-COL POEM GRID) ---------------- */
+  var _origRenderMyCorner = window.renderMyCorner;
+  if (typeof _origRenderMyCorner === "function") {
+    window.renderMyCorner = function() {
+      window.reconcileAllPoetAdminLinks();
+      _origRenderMyCorner();
+      var box = document.getElementById("my-corner-body");
+      if (!box || !state.currentUser || !state.currentUser.email) return;
+
+      var em = state.currentUser.email.toLowerCase().trim();
+      var pt = (typeof getPoetByEmail === "function") ? getPoetByEmail(em, state.currentUser.displayName) : null;
+      var adm = (typeof getAdminByEmail === "function") ? getAdminByEmail(em, (pt && pt.name) || state.currentUser.displayName) : null;
+      var bestPhoto = kcResolveBestMemberPhoto(pt, adm, em);
+
+      // 1. Force real portrait photo into .corner-hero .avatar-lg!
+      var avEl = box.querySelector(".corner-hero .avatar-lg");
+      if (avEl && bestPhoto) {
+        avEl.innerHTML = "<img src=\"" + bestPhoto + "\" alt=\"कवि चित्र\" />";
+      }
+
+      // 2. Add compact Photo Sync verification bar inside .corner-hero
+      var hero = box.querySelector(".corner-hero");
+      if (hero && !hero.querySelector(".kc-photo-sync-strip")) {
+        hero.insertAdjacentHTML("beforeend",
+          "<div class=\"kc-photo-sync-strip\">" +
+            "<span>" + (bestPhoto ? "✅ आपका कवि चित्र सभी जगह सिंक है" : "📷 अपना कवि चित्र जोड़ें व सिंक करें") + "</span>" +
+            "<div style=\"display:flex; gap:6px;\">" +
+              "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"openSubmitModal('poet')\">🖼️ चित्र बदलें</button>" +
+              "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"syncMyProfilePhotoEverywhere()\">🔄 सिंक करें</button>" +
+            "</div>" +
+          "</div>");
+      }
+
+      // 3. Replace the clipped horizontal `.admin-tabs` bar with a crystal-clear 2x2 / 4-col grid!
+      var oldTabs = box.querySelector(".admin-tabs");
+      if (oldTabs) {
+        var myNetPt = { id: pt ? pt.id : "", name: (pt && pt.name) || state.currentUser.displayName || "", ownerEmail: em };
+        var fCnt = (typeof getFollowersForPoet === "function") ? getFollowersForPoet(myNetPt).length : 0;
+        var mCnt = (state.messages || []).filter(function(m) { return (m.senderEmail || "").toLowerCase() === em; }).length;
+        var gridTabs = document.createElement("div");
+        gridTabs.className = "kc-corner-tabs-grid";
+        gridTabs.innerHTML =
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "poems" ? "active" : "") + "\" onclick=\"setCornerSubTab('poems')\">📜 मेरी रचनाएँ</button>" +
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "network" ? "active" : "") + "\" onclick=\"setCornerSubTab('network')\">🤝 फ़ॉलो (" + fCnt + ")</button>" +
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "bio" ? "active" : "") + "\" onclick=\"setCornerSubTab('bio')\">👤 मेरा विवरण</button>" +
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "messages" ? "active" : "") + "\" onclick=\"setCornerSubTab('messages')\">✉️ संवाद (" + mCnt + ")</button>";
+        oldTabs.parentNode.replaceChild(gridTabs, oldTabs);
+      }
+
+      // 4. Tag My Corner's published poems grid with `.kc-poems-grid` so it shows neat 2-col cinema covers!
+      if (state.cornerSubTab === "poems") {
+        box.querySelectorAll(".cards-grid.two-col").forEach(function(g) {
+          if (g.querySelector(".kc-cine-card")) g.classList.add("kc-poems-grid");
+        });
+      }
+    };
+  }
+
+  /* ---------------- 5. ROYAL ADMIN MANDAL: नाम + चित्र पट्टी ACCORDION (ZERO DUPLICATE IDs, 100% OPENABLE!) ---------------- */
+  var _kcOpenAdminId = "";
+  var _kcAdminSearchVal = "";
+
+  window.toggleAdminStripAccordion = function(admId) {
+    _kcOpenAdminId = (_kcOpenAdminId === admId) ? "" : admId;
+    window.renderAdminsInAboutTab();
+    window.renderAdminsDirectory();
+  };
+
+  window.onAdminAccordionSearch = function(val) {
+    _kcAdminSearchVal = String(val || "");
+    window.renderAdminsInAboutTab();
+    window.renderAdminsDirectory();
+    var inp = document.getElementById("kc-about-admin-search") || document.getElementById("admin-search");
+    if (inp) {
+      inp.focus();
+      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+    }
+  };
+
+  function kcBuildAdminStripCardHTML(a) {
+    var lPt = (typeof getLinkedPoetForAdmin === "function") ? getLinkedPoetForAdmin(a) : null;
+    var photoSrc = kcResolveBestMemberPhoto(lPt, a, a.ownerEmail || (lPt && lPt.ownerEmail) || "");
+    var isActAdm = (typeof isPersonCurrentlyActive === "function") && (isPersonCurrentlyActive(a) || (lPt && isPersonCurrentlyActive(lPt)));
+    var isOpen = (_kcOpenAdminId === a.id);
+    var cityTxt = a.city || (lPt && lPt.city) || "";
+    var targetEmail = (typeof resolveTargetEmailForPerson === "function")
+      ? resolveTargetEmailForPerson(a.ownerEmail || (lPt && lPt.ownerEmail) || "", a.name)
+      : (a.ownerEmail || "");
+    var poemsCnt = (state.poems || []).filter(function(p) { return (p.poet || "").trim() === (a.name || "").trim(); }).length;
+
+    var expandedHtml = "";
+    if (isOpen) {
+      var roleTxt = a.role || (lPt && lPt.special) || "";
+      var bioTxt = a.bio || (lPt && lPt.bio) || "";
+      var genresTxt = (lPt && lPt.mainGenres) || a.mainGenres || "";
+      var eduTxt = (lPt && lPt.education) || a.education || "";
+      var pubTxt = (lPt && lPt.publications) || a.publications || "";
+      var awdTxt = (lPt && lPt.awards) || a.awards || "";
+      var quoteTxt = (lPt && lPt.quote) || a.quote || "";
+
+      expandedHtml =
+        "<div class=\"kc-admin-strip-body\">" +
+          (quoteTxt ? ("<div style=\"padding:9px 12px; border-radius:12px; background:var(--gold-soft); border-left:3px solid var(--gold); font-family:'Noto Serif Devanagari', serif; font-size:13.5px; font-style:italic; margin-bottom:10px; white-space:pre-line;\">“" + esc(quoteTxt) + "”</div>") : "") +
+          (roleTxt ? ("<div style=\"margin-bottom:7px; font-size:13px;\"><strong style=\"color:var(--primary);\">🎯 दायित्व:</strong> " + esc(roleTxt) + "</div>") : "") +
+          (bioTxt ? ("<div class=\"font-literary\" style=\"margin-bottom:8px; font-size:13.5px; line-height:1.68; white-space:pre-line;\">" + esc(bioTxt) + "</div>") : "") +
+          (genresTxt ? ("<div style=\"margin-bottom:6px; font-size:12.5px;\"><strong style=\"color:var(--gold);\">✍️ मुख्य विधाएँ:</strong> " + esc(genresTxt) + "</div>") : "") +
+          (eduTxt ? ("<div style=\"margin-bottom:6px; font-size:12.5px;\"><strong style=\"color:var(--gold);\">🎓 शिक्षा:</strong> " + esc(eduTxt) + "</div>") : "") +
+          (pubTxt ? ("<div style=\"margin-bottom:6px; font-size:12.5px;\"><strong style=\"color:var(--gold);\">📚 प्रकाशन:</strong> " + esc(pubTxt) + "</div>") : "") +
+          (awdTxt ? ("<div style=\"margin-bottom:8px; font-size:12.5px;\"><strong style=\"color:var(--gold);\">🏆 सम्मान:</strong> " + esc(awdTxt) + "</div>") : "") +
+          "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; padding-top:9px; border-top:1px dashed var(--border);\">" +
+            "<button type=\"button\" class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"openPoetProfile(dec('" + arg(a.name) + "'))\">📜 पूर्ण प्रोफ़ाइल व रचनाएँ (" + poemsCnt + ")</button>" +
+            (targetEmail ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 11px; font-size:12px;\" onclick=\"openDirectChatWithPerson(dec('" + arg(targetEmail) + "'), dec('" + arg(a.name) + "'))\">💬 चैट</button>") : "") +
+            (targetEmail ? ("<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"startDirectCallWithPerson('audio', dec('" + arg(targetEmail) + "'), dec('" + arg(a.name) + "'))\">🎙️ कॉल</button>") : "") +
+          "</div>" +
+        "</div>";
+    }
+
+    return "<div class=\"kc-admin-strip-card " + (isOpen ? "is-open" : "") + "\">" +
+      "<div class=\"kc-admin-strip-head\" onclick=\"toggleAdminStripAccordion(dec('" + arg(a.id) + "'))\">" +
+        "<div class=\"kc-admin-strip-av\">" +
+          (photoSrc ? ("<img src=\"" + photoSrc + "\" alt=\"" + esc(a.name) + "\" />") : esc(initials(a.name))) +
+          (isActAdm ? "<span title=\"सक्रिय\" style=\"position:absolute; right:1px; bottom:1px; width:11px; height:11px; border-radius:50%; background:#2563EB; border:2px solid #fff;\"></span>" : "") +
+        "</div>" +
+        "<div class=\"kc-admin-strip-meta\">" +
+          "<div class=\"kc-admin-strip-name\">" +
+            "<span>" + esc(a.name) + "</span>" +
+            ((typeof activeBlueDotHTML === "function") ? activeBlueDotHTML(isActAdm, "सक्रिय") : "") +
+          "</div>" +
+          "<div class=\"kc-admin-strip-desig\">👑 " + esc(a.designation || "प्रबन्धकीय सदस्य") + "</div>" +
+          (cityTxt ? ("<div class=\"kc-admin-strip-city\">📍 " + esc(cityTxt) + "</div>") : "") +
+        "</div>" +
+        "<div class=\"kc-admin-strip-chev\" title=\"परिचय खोलें / बंद करें\">▾</div>" +
+      "</div>" +
+      expandedHtml +
+    "</div>";
+  }
+
+  window.renderAdminsInAboutTab = function() {
+    var host = document.getElementById("about-admins-section");
+    if (!host) return;
+    window.reconcileAllPoetAdminLinks();
+    var q = _kcAdminSearchVal.trim().toLowerCase();
+    var list = (state.admins || []).filter(function(a) {
+      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1;
+    });
+
+    host.innerHTML =
+      "<div class=\"about-card\" id=\"about-admins-card\">" +
+        "<div class=\"section-head\" style=\"margin-top:0;\">" +
+          "<h3 class=\"section-title\">👑 प्रबन्धकीय एवं एडमिन मण्डल</h3>" +
+          "<span class=\"section-hint\">" + list.length + " सदस्य • नाम पर क्लिक करें</span>" +
+        "</div>" +
+        "<div class=\"search-box\" style=\"margin-bottom:11px;\">" +
+          "<span class=\"search-icon\">🔍</span>" +
+          "<input id=\"kc-about-admin-search\" value=\"" + esc(_kcAdminSearchVal) + "\" type=\"text\" placeholder=\"एडमिन का नाम, पद या शहर खोजें...\" oninput=\"onAdminAccordionSearch(this.value)\" />" +
+        "</div>" +
+        "<div class=\"kc-admin-strip-list\">" +
+          (list.length ? list.map(kcBuildAdminStripCardHTML).join("") : "<div class=\"empty-box\">कोई एडमिन सदस्य नहीं मिला।</div>") +
+        "</div>" +
+      "</div>";
+  };
+
+  window.renderAdminsDirectory = function() {
+    var grid = document.getElementById("admins-dir-grid");
+    if (!grid) return;
+    window.reconcileAllPoetAdminLinks();
+    var qEl = document.getElementById("admin-search");
+    var q = ((qEl ? qEl.value : "") || _kcAdminSearchVal).trim().toLowerCase();
+    var list = (state.admins || []).filter(function(a) {
+      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1;
+    });
+    var cntEl = document.getElementById("admins-dir-count");
+    if (cntEl) cntEl.textContent = list.length + " सदस्य • नाम पर क्लिक करें";
+    grid.className = "kc-admin-strip-list";
+    grid.innerHTML = list.length ? list.map(kcBuildAdminStripCardHTML).join("") : "<div class=\"empty-box\">कोई एडमिन सदस्य नहीं मिला।</div>";
+  };
+
+  window.openAdminDetail = function(id) {
+    _kcOpenAdminId = id;
+    window.renderAdminsInAboutTab();
+    window.renderAdminsDirectory();
+  };
+
+  /* ---------------- 6. HOME GATEWAY EXPANDER & POET DIRECTORY REAL PHOTO GUARANTEE ---------------- */
+  window.toggleGatewayExtraTiles = function() {
+    var tiles = document.querySelectorAll(".kc-extra-tile");
+    var btn = document.getElementById("kc-gateway-more-btn");
+    if (!tiles.length) return;
+    var showing = (tiles[0].style.display !== "none");
+    tiles.forEach(function(el) { el.style.display = showing ? "none" : "block"; });
+    if (btn) btn.textContent = showing ? "सभी 12 देखें ▾" : "संक्षिप्त करें ▴";
+  };
+
+  // Ensure Poets Directory & Kavya Kosh Poets ALWAYS use reconciled real portraits!
+  var _v14RenderPoetsDir = window.renderPoetsDirectory;
+  if (typeof _v14RenderPoetsDir === "function") {
+    window.renderPoetsDirectory = function() {
+      window.reconcileAllPoetAdminLinks();
+      _v14RenderPoetsDir();
+    };
+  }
+  var _v14RenderKosh = window.renderKavyaKoshTab;
+  if (typeof _v14RenderKosh === "function") {
+    window.renderKavyaKoshTab = function() {
+      window.reconcileAllPoetAdminLinks();
+      _v14RenderKosh();
+    };
+  }
+
+  // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
+
+  window.KC_UI_POLISH_V141 = true;
+})();
+
+(function() {
+  "use strict";
+
+  var READER_PREF_KEY = "kc_reader_prefs_v142";
+  var kcReaderPrefs = { paper: "parchment", font: "tiro", align: "auto" };
+  try {
+    var savedRp = JSON.parse(localStorage.getItem(READER_PREF_KEY) || "null");
+    if (savedRp && typeof savedRp === "object") {
+      kcReaderPrefs = Object.assign(kcReaderPrefs, savedRp);
+    }
+  } catch (e) {}
+
+  function saveReaderPrefs() {
+    try { localStorage.setItem(READER_PREF_KEY, JSON.stringify(kcReaderPrefs)); } catch (e) {}
+  }
+
+  function kcIsPoemInSahitya(poemId) {
+    return Array.isArray(state.chaupalSahityaIds) && state.chaupalSahityaIds.indexOf(poemId) !== -1;
+  }
+
+  function kcCheckAdminPerm() {
+    if (typeof isMainOrMasterAdmin === "function" && isMainOrMasterAdmin()) {
+      state.adminUnlocked = true;
+      return true;
+    }
+    return !!state.adminUnlocked;
+  }
+
+  /* ---------------- 1. ROCK-SOLID toggleChaupalSahityaPoem (WORKS EVERYWHERE & SYNCS ALL VIEWS) ---------------- */
+  window.toggleChaupalSahityaPoem = function(poemId) {
+    if (!kcCheckAdminPerm()) {
+      showToast("चौपाल साहित्य में रचना चुनने या हटाने का अधिकार केवल एडमिन को है 🔒");
+      return;
+    }
+    if (!Array.isArray(state.chaupalSahityaIds)) state.chaupalSahityaIds = [];
+    var idx = state.chaupalSahityaIds.indexOf(poemId);
+    var pObj = (state.poems || []).find(function(x) { return x.id === poemId; });
+    var pTitle = pObj ? ("“" + pObj.title + "” ") : "रचना ";
+    if (idx !== -1) {
+      state.chaupalSahityaIds.splice(idx, 1);
+      showToast(pTitle + "‘चौपाल साहित्य’ से हटाई गई");
+    } else {
+      state.chaupalSahityaIds.unshift(poemId);
+      showToast("✦ " + pTitle + "‘चौपाल साहित्य’ में सम्मिलित की गई ✓");
+    }
+    state.settings.chaupalSahityaIds = state.chaupalSahityaIds.slice();
+    saveLocalCache();
+    cloudSaveDoc("settings", "settings", { chaupalSahityaIds: state.chaupalSahityaIds });
+
+    // Instantly refresh ALL relevant surfaces across the entire app!
+    try { if (typeof renderSpotlight === "function") renderSpotlight(true); } catch (e) {}
+    try { if (typeof renderCinematicShowcase === "function") renderCinematicShowcase(); } catch (e) {}
+    try { if (typeof renderPoemsGrid === "function") renderPoemsGrid(); } catch (e) {}
+    try { if (typeof renderKavyaKoshTab === "function") renderKavyaKoshTab(); } catch (e) {}
+    try { if (typeof renderChaupalSahityaCorner === "function") renderChaupalSahityaCorner(); } catch (e) {}
+    try { if (typeof renderFavorites === "function") renderFavorites(); } catch (e) {}
+    try { if (state.activeTab === "corner" && typeof renderMyCorner === "function") renderMyCorner(); } catch (e) {}
+    try { if (state.activeTab === "poets" && state.activePoetName && typeof openPoetProfile === "function") openPoetProfile(state.activePoetName); } catch (e) {}
+    try {
+      var am = document.getElementById("admin-modal");
+      if (am && am.classList.contains("open") && typeof renderAdminStudio === "function") renderAdminStudio();
+    } catch (e) {}
+    try {
+      var rm = document.getElementById("reader-modal");
+      if (rm && rm.classList.contains("open") && state.currentReaderPoemId === poemId) {
+        kcRefreshReaderAdminStrip(poemId);
+      }
+    } catch (e) {}
+  };
+
+  /* ---------------- 2. RESTORE ‘+ चौपाल साहित्य / ✓ चयनित’ BUTTON ON EVERY POEM CARD FOR ADMINS ---------------- */
+  window.buildPoemMasterActionsHTML = function(poemId) {
+    if (!kcCheckAdminPerm()) return "";
+    var inSahitya = kcIsPoemInSahitya(poemId);
+    return "<span class=\"kc-master-quick-bar\" onclick=\"event.stopPropagation()\">" +
+      "<button type=\"button\" class=\"kc-master-chip " + (inSahitya ? "sahitya-on" : "sahitya-add") + "\" title=\"" + (inSahitya ? "चौपाल साहित्य से हटाएँ" : "चौपाल साहित्य में सम्मिलित करें") + "\" onclick=\"event.stopPropagation(); toggleChaupalSahityaPoem(dec('" + arg(poemId) + "'))\">" +
+        (inSahitya ? "✦ चौपाल साहित्य ✓" : "📖 + चौपाल साहित्य") +
+      "</button>" +
+      "<button type=\"button\" class=\"kc-master-chip\" title=\"रचना संपादित करें\" onclick=\"event.stopPropagation(); openAdminStudio(); state.adminUnlocked=true; editPoem(dec('" + arg(poemId) + "'))\">✏️</button>" +
+      "<button type=\"button\" class=\"kc-master-chip del\" title=\"रचना हटाएँ\" onclick=\"event.stopPropagation(); deletePoem(dec('" + arg(poemId) + "'))\">🗑️</button>" +
+    "</span>";
+  };
+
+  /* ---------------- 3. ENHANCED CINEMATIC POEM CARD WITH LITERARY TEASER + ADMIN CURATION BAR ---------------- */
+  window.poemCardHTML = function(p) {
+    var liked = (state.favorites || []).indexOf(p.id) !== -1;
+    var cCnt = (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
+    var dCnt = (typeof getTotalDaad === "function") ? getTotalDaad(p) : 0;
+    var vHiddenP = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(p.poet) : false;
+    var vCntP = (typeof kcGetEffectivePoemViews === "function") ? kcGetEffectivePoemViews(p) : Number(p.views || 0);
+    var cov = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p) : "";
+    var dna = (typeof kcExtractPoemVisualDNA === "function") ? kcExtractPoemVisualDNA(p) : { scene: { icon: "🪔", label: "काव्य" }, mood: p.mood || "" };
+    var masterBar = window.buildPoemMasterActionsHTML(p.id);
+    var inSahitya = kcIsPoemInSahitya(p.id);
+    var teaserLines = String(p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 2).join("\n");
+
+    return "<article class=\"kc-cine-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
+      "<div class=\"kc-poster-frame\">" +
+        "<div class=\"kc-poster-top-row\">" +
+          "<span class=\"kc-poster-genre-pill\">" + (inSahitya ? "✦ " : "") + esc(p.genre || "कविता") + "</span>" +
+          "<div style=\"display:flex; align-items:center; gap:4px;\">" +
+            "<span class=\"kc-poster-star-pill\">" + esc(typeof kcComputePoemStarBadge === "function" ? kcComputePoemStarBadge(p) : ("★ " + dCnt)) + "</span>" +
+            "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
+          "</div>" +
+        "</div>" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" />" +
+        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + " • " + esc(dna.mood) + "</div>" +
+      "</div>" +
+      "<div class=\"kc-cine-card-body\">" +
+        "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
+        "<div class=\"kc-cine-card-poet\" onclick=\"event.stopPropagation(); openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</div>" +
+        (teaserLines ? ("<p class=\"kc-card-excerpt-teaser\">" + esc(teaserLines) + "</p>") : "") +
+        (masterBar ? ("<div style=\"margin-bottom:6px;\">" + masterBar + "</div>") : "") +
+        "<div class=\"kc-cine-card-stats\">" +
+          "<span>" + (!vHiddenP ? ("<span data-kc-views-pid=\"" + esc(p.id) + "\">👁️ " + kcFormatViewsCompact(vCntP) + "</span>") : "📖 पढ़ें") + (dCnt > 0 ? (" • 👏 " + dCnt) : "") + "</span>" +
+          "<span>💬 " + cCnt + "</span>" +
+        "</div>" +
+      "</div>" +
+    "</article>";
+  };
+
+  /* ---------------- 4. UPGRADE CHAUPAL SAHITYA CORNER (AUTO-ADMIN + SEARCHABLE PICKER + CINEMATIC GRID) ---------------- */
+  var _kcSahityaPickerSearch = "";
+  window.onSahityaPickerSearch = function(val) {
+    _kcSahityaPickerSearch = String(val || "");
+    window.renderChaupalSahityaCorner();
+    var inp = document.getElementById("kc-sahitya-picker-q");
+    if (inp) {
+      inp.focus();
+      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+    }
+  };
+
+  window.renderChaupalSahityaCorner = function() {
+    var box = document.getElementById("chaupal-sahitya-body");
+    if (!box) return;
+    var ids = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
+    var curated = ids.map(function(id) {
+      return (state.poems || []).find(function(p) { return p.id === id; });
+    }).filter(Boolean);
+    var isAdm = kcCheckAdminPerm();
+
+    var headerHtml =
+      "<div class=\"corner-hero\">" +
+        "<div style=\"font-size:12px; letter-spacing:1.4px; color:#F7DC8B; margin-bottom:4px;\">✦ संपादकीय चयन एवं मुख्य पृष्ठ फ़्लैश कोष</div>" +
+        "<h2 class=\"font-royal\" style=\"font-size:26px; margin:0 0 6px; color:#F7DC8B;\">📖 चौपाल साहित्य कॉर्नर</h2>" +
+        "<div style=\"font-size:13px; color:rgba(255,248,234,0.9); line-height:1.55;\">" +
+          (isAdm
+            ? "एडमिन मोड सक्रिय: आप किसी भी प्रकाशित रचना को सीधे कार्ड से या नीचे सूची से 1 क्लिक में ‘चौपाल साहित्य’ में सम्मिलित या पृथक कर सकते हैं।"
+            : "यहाँ एडमिन मण्डल द्वारा चयनित श्रेष्ठ रचनाएँ संकलित हैं, जो मुख्य पृष्ठ (Home) पर विशेष रूप से प्रदर्शित होती हैं।") +
+        "</div>" +
+        "<div class=\"corner-stats-grid\">" +
+          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + curated.length + "</div><div class=\"corner-stat-lbl\">चयनित रचनाएँ</div></div>" +
+          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (state.poems ? state.poems.length : 0) + "</div><div class=\"corner-stat-lbl\">कुल रचनाएँ</div></div>" +
+          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (isAdm ? "एडमिन ✓" : "पाठक") + "</div><div class=\"corner-stat-lbl\">चयन अधिकार</div></div>" +
+        "</div>" +
+        (!isAdm ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"openAdminStudio()\">👑 एडमिन लॉगिन से चयन करें</button>") : "") +
+      "</div>";
+
+    var curatedHtml =
+      "<div class=\"section-head\"><h3 class=\"section-title\">✦ चौपाल साहित्य की चयनित रचनाएँ (" + curated.length + ")</h3><span class=\"section-hint\">Home पर प्रदर्शित</span></div>" +
+      (curated.length
+        ? ("<div class=\"cards-grid two-col kc-poems-grid\">" + curated.map(window.poemCardHTML).join("") + "</div>")
+        : "<div class=\"empty-box\">अभी चौपाल साहित्य में कोई रचना चयनित नहीं है।</div>");
+
+    var pickerHtml = "";
+    if (isAdm) {
+      var q = _kcSahityaPickerSearch.trim().toLowerCase();
+      var allFiltered = (state.poems || []).filter(function(p) {
+        return !q || ((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "")).toLowerCase().indexOf(q) !== -1;
+      });
+      pickerHtml =
+        "<div class=\"form-box\" style=\"margin-top:16px;\">" +
+          "<div class=\"section-head\" style=\"margin-top:0;\"><h3 class=\"section-title\">👑 सभी प्रकाशित रचनाओं से चयन (" + allFiltered.length + ")</h3><span class=\"section-hint\">1 क्लिक में जोड़ें / हटाएँ</span></div>" +
+          "<div class=\"search-box\" style=\"margin-bottom:10px;\">" +
+            "<span class=\"search-icon\">🔍</span>" +
+            "<input id=\"kc-sahitya-picker-q\" value=\"" + esc(_kcSahityaPickerSearch) + "\" type=\"text\" placeholder=\"रचना, कवि या विधा खोजें...\" oninput=\"onSahityaPickerSearch(this.value)\" />" +
+          "</div>" +
+          allFiltered.map(function(p) {
+            var isPicked = kcIsPoemInSahitya(p.id);
+            return "<div class=\"admin-list-item\">" +
+              "<div class=\"admin-item-info\">" +
+                "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span>" + (isPicked ? " <span class=\"mini-badge\" style=\"background:#15803D; color:#fff;\">✦ चयनित</span>" : "") + "</div>" +
+                "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 80)) + "</div>" +
+              "</div>" +
+              "<div class=\"admin-item-btns\">" +
+                "<button type=\"button\" class=\"" + (isPicked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "'))\">" + (isPicked ? "✕ चौपाल साहित्य से हटाएँ" : "📖 + चौपाल साहित्य में सम्मिलित करें") + "</button>" +
+              "</div>" +
+            "</div>";
+          }).join("") +
+        "</div>";
+    }
+
+    box.innerHTML = headerHtml + curatedHtml + pickerHtml;
+  };
+
+  /* ---------------- 5. WORLD-CLASS HINDI LITERARY TYPESETTING ENGINE FOR PUBLISHED POEMS ---------------- */
+  function kcNormalizeHindiLinePunct(line) {
+    return String(line || "")
+      .replace(/\s+([।,?!;:])/g, "$1")
+      .replace(/\|{2}/g, "।।")
+      .replace(/\|/g, "।")
+      .replace(/\.{2,}/g, "…")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  function kcEstimateReadingMinutes(content) {
+    var words = String(content || "").trim().split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 110));
+  }
+
+  function kcIsProseGenre(genre, content) {
+    if (/गद्यकाव्य|गद्य\s*काव्य|गद्यगीत|गद्य\s*गीत|कहानी|लघुकथा|लेख|निबंध|निबन्ध|संस्मरण|यात्रा|जीवनी|समीक्षा|व्यंग्य|एकांकी|नाटक/.test(String(genre || ""))) return true;
+    var lines = String(content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+    if (!lines.length) return false;
+    var avgLen = lines.reduce(function(s, l) { return s + l.length; }, 0) / lines.length;
+    return avgLen > 125;
+  }
+
+  function kcWrapWordsForTapHTML(lineText) {
+    var s = String(lineText || "");
+    if (!s) return "";
+    return s.split(/([\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+(?:['’\u093C][\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+)*)/g).map(function(tok, idx) {
+      if (idx % 2 === 1 && tok.length >= 2) {
+        return "<span class=\"kc-tap-w\">" + esc(tok) + "</span>";
+      }
+      return esc(tok);
+    }).join("");
+  }
+
+  function kcFormatPoemTypographyHTML(poem) {
+    var raw = String((poem && poem.content) || "").replace(/\r\n/g, "\n").trim();
+    var genre = String((poem && poem.genre) || "कविता").trim();
+    if (!raw) return "<div class=\"kc-stanza-block\">—</div>";
+
+    var isProse = kcIsProseGenre(genre, raw);
+    var isGhazal = /ग़ज़ल|गजल|शायरी/.test(genre);
+    var isCoupletClass = /दोहा|सोरठा|चौपाई|कुण्डलिया|कुंडलिया|छंद|सवैया|मुक्तक/.test(genre);
+
+    // 1. Prose formatting (Book Page Paragraphs with Drop-Cap!)
+    if (isProse) {
+      var paras = raw.split(/\n+/).map(kcNormalizeHindiLinePunct).filter(Boolean);
+      return paras.map(function(pa) {
+        return "<p class=\"kc-prose-para\">" + kcWrapWordsForTapHTML(pa) + "</p>";
+      }).join("");
+    }
+
+    // Split into explicit stanzas (blank-line separated)
+    var rawStanzas = raw.split(/\n\s*\n/).map(function(blk) {
+      return blk.split("\n").map(kcNormalizeHindiLinePunct).filter(Boolean);
+    }).filter(function(arr) { return arr.length > 0; });
+
+    // If user didn't add blank lines in a Ghazal or Doha collection, smartly pair into couplets!
+    if (rawStanzas.length === 1) {
+      var allL = rawStanzas[0];
+      if (isGhazal && allL.length >= 4 && allL.length % 2 === 0) {
+        rawStanzas = [];
+        for (var i = 0; i < allL.length; i += 2) rawStanzas.push(allL.slice(i, i + 2));
+      } else if (/दोहा|सोरठा/.test(genre) && allL.length >= 4 && allL.length % 2 === 0) {
+        rawStanzas = [];
+        for (var j = 0; j < allL.length; j += 2) rawStanzas.push(allL.slice(j, j + 2));
+      } else if (/मुक्तक/.test(genre) && allL.length >= 8 && allL.length % 4 === 0) {
+        rawStanzas = [];
+        for (var k = 0; k < allL.length; k += 4) rawStanzas.push(allL.slice(k, k + 4));
+      }
+    }
+
+    var sepHtml = "<div class=\"kc-stanza-sep\">✦ &nbsp; ❖ &nbsp; ✦</div>";
+
+    // 2. Ghazal — Diwan-style Sher Couplet Framing
+    if (isGhazal) {
+      return rawStanzas.map(function(st, idx) {
+        var tag = (idx === 0 && rawStanzas.length > 1) ? "<div class=\"kc-verse-num\">✦ मतला ✦</div>" :
+          ((idx === rawStanzas.length - 1 && rawStanzas.length >= 3) ? "<div class=\"kc-verse-num\">✦ मक़ता ✦</div>" : "");
+        return "<div class=\"kc-sher-block\">" +
+          tag +
+          st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
+        "</div>";
+      }).join("");
+    }
+
+    // 3. Doha / Chhand / Muktak — Classical Ornamental Couplet Cards
+    if (isCoupletClass) {
+      var multi = rawStanzas.length > 1;
+      return rawStanzas.map(function(st, idx) {
+        var numTag = multi ? ("<div class=\"kc-verse-num\">॥ " + (idx + 1) + " ॥</div>") : "";
+        return "<div class=\"kc-doha-block\">" +
+          numTag +
+          st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
+        "</div>";
+      }).join("");
+    }
+
+    // 4. Geet / Navgeet / Kavita — Highlighted Opening Mukhda + Graceful Stanzas with Golden Separators
+    return rawStanzas.map(function(st, idx) {
+      var isMukhda = (idx === 0 && rawStanzas.length >= 2 && st.length <= 4 && /गीत|नवगीत/.test(genre));
+      var cls = isMukhda ? "kc-mukhda-block" : "kc-stanza-block";
+      return "<div class=\"" + cls + "\">" +
+        st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
+      "</div>";
+    }).join(sepHtml);
+  }
+
+  function kcApplyReaderPrefsToDOM(poem) {
+    var paper = document.getElementById("kc-royal-reader-paper");
+    var bodyEl = document.getElementById("reader-poem-text");
+    if (paper) {
+      paper.className = "kc-royal-paper paper-" + (kcReaderPrefs.paper || "parchment");
+    }
+    if (bodyEl) {
+      var isProse = poem ? kcIsProseGenre(poem.genre, poem.content) : false;
+      var effectiveAlign = (kcReaderPrefs.align === "auto") ? (isProse ? "justify" : "center") : kcReaderPrefs.align;
+      bodyEl.className = "kc-typeset-body font-" + (kcReaderPrefs.font || "tiro") + " align-" + effectiveAlign;
+      bodyEl.style.fontSize = (state.readerFontSize || 19) + "px";
+    }
+    document.querySelectorAll("[data-rs-paper]").forEach(function(b) {
+      b.classList.toggle("active", b.getAttribute("data-rs-paper") === kcReaderPrefs.paper);
+    });
+    document.querySelectorAll("[data-rs-font]").forEach(function(b) {
+      b.classList.toggle("active", b.getAttribute("data-rs-font") === kcReaderPrefs.font);
+    });
+    document.querySelectorAll("[data-rs-align]").forEach(function(b) {
+      b.classList.toggle("active", b.getAttribute("data-rs-align") === kcReaderPrefs.align);
+    });
+  }
+
+  window.setReaderPaperStyle = function(paperMode) {
+    kcReaderPrefs.paper = paperMode;
+    saveReaderPrefs();
+    var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
+    kcApplyReaderPrefsToDOM(p);
+  };
+  window.setReaderFontStyle = function(fontMode) {
+    kcReaderPrefs.font = fontMode;
+    saveReaderPrefs();
+    var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
+    kcApplyReaderPrefsToDOM(p);
+  };
+  window.setReaderAlignStyle = function(alignMode) {
+    kcReaderPrefs.align = alignMode;
+    saveReaderPrefs();
+    var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
+    kcApplyReaderPrefsToDOM(p);
+  };
+
+  function kcRefreshReaderAdminStrip(poemId) {
+    var strip = document.getElementById("kc-reader-admin-strip");
+    if (!strip) return;
+    if (!kcCheckAdminPerm()) { strip.style.display = "none"; return; }
+    var inSahitya = kcIsPoemInSahitya(poemId);
+    strip.style.display = "flex";
+    strip.innerHTML =
+      "<span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 एडमिन नियंत्रण:</span>" +
+      "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+        "<button type=\"button\" class=\"" + (inSahitya ? "sm-btn del" : "btn-approve") + "\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(poemId) + "'))\">" +
+          (inSahitya ? "✦ चौपाल साहित्य में चयनित (हटाएँ)" : "📖 + चौपाल साहित्य में सम्मिलित करें") +
+        "</button>" +
+        "<button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('reader-modal'); openAdminStudio(); state.adminUnlocked=true; editPoem(dec('" + arg(poemId) + "'))\">✏️ संपादित</button>" +
+        "<button type=\"button\" class=\"sm-btn del\" onclick=\"closeModal('reader-modal'); deletePoem(dec('" + arg(poemId) + "'))\">🗑️ हटाएँ</button>" +
+      "</div>";
+  }
+
+  /* ---------------- 6. UPGRADE openReader WITH ROYAL TYPESETTING, READING STUDIO & ADMIN CURATION ---------------- */
+  var _v141OpenReader = window.openReader;
+  if (typeof _v141OpenReader === "function") {
+    window.openReader = function(poemId) {
+      var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+      if (!p) return;
+
+      // Call base openReader so view count, teleprompter, comments, daad, glossary, & chhand tools all stay 100% intact!
+      _v141OpenReader(poemId);
+
+      try {
+        var rb = document.getElementById("reader-body");
+        if (!rb) return;
+        var paperOld = rb.querySelector(".reader-paper");
+        if (!paperOld) return;
+
+        var coverUrl = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p) : (p.bhavImage || "");
+        var dna = (typeof kcExtractPoemVisualDNA === "function") ? kcExtractPoemVisualDNA(p) : { scene: { icon: "🪔", label: "काव्य" }, mood: p.mood || "" };
+        var mins = kcEstimateReadingMinutes(p.content);
+        var lineCnt = String(p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).length;
+        var vHiddenP = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(p.poet) : false;
+
+        // Preserve any glossary card appended by v12.48+
+        var glossaryEl = rb.querySelector("#kc-reader-glossary-card");
+        var glossaryHtml = glossaryEl ? glossaryEl.outerHTML : "";
+
+        // 1. Insert Admin Curation Strip right above Reading Studio Bar
+        var adminStripHtml = kcCheckAdminPerm() ? "<div id=\"kc-reader-admin-strip\" class=\"kc-reader-admin-strip\"></div>" : "";
+
+        // 2. Build Compact Reading Studio Bar (Paper Mood + Font + Alignment + Font Size)
+        var studioBarHtml =
+          "<div class=\"kc-reader-studio-bar\">" +
+            "<div class=\"kc-reader-studio-row\">" +
+              "<div class=\"kc-rs-group\">" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"parchment\" onclick=\"setReaderPaperStyle('parchment')\">📜 पर्चमेंट</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"white\" onclick=\"setReaderPaperStyle('white')\">🤍 श्वेत</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"sepia\" onclick=\"setReaderPaperStyle('sepia')\">🌅 क्रीम</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"night\" onclick=\"setReaderPaperStyle('night')\">🌙 रात्रि</button>" +
+              "</div>" +
+              "<div class=\"kc-rs-group\">" +
+                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(-2)\">अ-</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(2)\">अ+</button>" +
+              "</div>" +
+            "</div>" +
+            "<div class=\"kc-reader-studio-row\">" +
+              "<div class=\"kc-rs-group\">" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">साहित्यिक</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"sahitya\" onclick=\"setReaderFontStyle('sahitya')\">ग्रंथ</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"modern\" onclick=\"setReaderFontStyle('modern')\">आधुनिक</button>" +
+              "</div>" +
+              "<div class=\"kc-rs-group\">" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"auto\" onclick=\"setReaderAlignStyle('auto')\">✨ स्वतः</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"center\" onclick=\"setReaderAlignStyle('center')\">केंद्रित</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"justify\" onclick=\"setReaderAlignStyle('justify')\">समरेखित</button>" +
+              "</div>" +
+            "</div>" +
+          "</div>";
+
+        // 3. Build Collapsible Cinematic Cover Preview (keeps cover always accessible while letting poem typography shine immediately!)
+        var coverAccHtml = coverUrl
+          ? ("<details class=\"kc-reader-cover-accordion\">" +
+              "<summary class=\"kc-reader-cover-summary\">" +
+                "<img class=\"kc-reader-cover-mini-thumb\" src=\"" + coverUrl + "\" alt=\"कवर\" />" +
+                "<div style=\"flex:1; min-width:0;\">" +
+                  "<div style=\"font-size:12px; font-weight:800; color:var(--primary);\">🎨 सिनेमाई भाव-कवर (" + dna.scene.icon + " " + esc(dna.scene.label) + ")</div>" +
+                  "<div style=\"font-size:11px; color:var(--text-muted);\">पूर्ण आकार देखने, बदलने व डाउनलोड हेतु स्पर्श करें ▾</div>" +
+                "</div>" +
+              "</summary>" +
+              "<div class=\"kc-reader-cover-full-wrap\">" +
+                "<img class=\"reader-bhav-img\" style=\"aspect-ratio:3/4; max-width:250px; width:100%; object-fit:cover; border-radius:16px; margin:0 auto 10px;\" src=\"" + coverUrl + "\" alt=\"सिनेमाई भाव चित्र\" />" +
+                "<div style=\"display:flex; gap:7px; justify-content:center; flex-wrap:wrap;\">" +
+                  "<button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ गैलरी में सेव</button>" +
+                  "<button type=\"button\" class=\"sm-btn\" onclick=\"kcSharePoemCoverById(dec('" + arg(p.id) + "'))\">📲 शेयर</button>" +
+                  "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"openCoverStudioForPoem(dec('" + arg(p.id) + "'))\">🎨 नया कवर / HD</button>" +
+                "</div>" +
+              "</div>" +
+            "</details>")
+          : "";
+
+        // 4. Replace old .reader-paper with Exquisite Royal Book-Page Typeset Paper
+        var newPaperWrap = document.createElement("div");
+        newPaperWrap.innerHTML =
+          adminStripHtml +
+          studioBarHtml +
+          "<div id=\"kc-royal-reader-paper\" class=\"kc-royal-paper paper-" + (kcReaderPrefs.paper || "parchment") + "\">" +
+            "<div class=\"kc-paper-ornament-top\">❖ ✦ 🪔 ✦ ❖</div>" +
+            "<div style=\"display:flex; justify-content:center; gap:6px; flex-wrap:wrap;\">" +
+              "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
+              (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
+              "<span class=\"mood-tag\">⏱️ ~" + mins + " मिनट • " + lineCnt + " पंक्तियाँ</span>" +
+              (!vHiddenP ? ("<span id=\"reader-views-badge\" class=\"mood-tag\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span>") : "") +
+            "</div>" +
+            "<h2 class=\"kc-paper-title\">" + esc(p.title) + "</h2>" +
+            "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;\">" +
+              "<button class=\"reader-poet-btn\" style=\"margin-bottom:0;\" onclick=\"openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</button>" +
+              (typeof buildFollowActionBtnHTML === "function" ? buildFollowActionBtnHTML(p.poet, "", "padding:5px 12px; font-size:12px; border-radius:99px;") : "") +
+            "</div>" +
+            "<div class=\"kc-paper-divider\"><span></span>❖<span></span></div>" +
+            coverAccHtml +
+            "<div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ जानें</div>" +
+            "<div id=\"reader-poem-text\" class=\"kc-typeset-body\">" + kcFormatPoemTypographyHTML(p) + "</div>" +
+            glossaryHtml +
+            "<div class=\"kc-paper-colophon\">" +
+              "<span>📜 <strong>काव्य चौपाल</strong> • मौलिक साहित्य प्रकाशन</span>" +
+              "<span>✒️ " + esc(p.poet) + "</span>" +
+            "</div>" +
+          "</div>";
+
+        paperOld.parentNode.replaceChild(newPaperWrap, paperOld);
+        kcApplyReaderPrefsToDOM(p);
+        var tapBody = document.getElementById("reader-poem-text");
+        if (tapBody && !tapBody._kcTapBound2579) {
+          tapBody._kcTapBound2579 = true;
+          tapBody.addEventListener("click", function(ev) {
+            var sp = ev && ev.target && ev.target.closest ? ev.target.closest(".kc-tap-w") : null;
+            if (!sp) return;
+            ev.stopPropagation();
+            if (typeof window.kcShowWordMeaningPopover === "function") {
+              window.kcShowWordMeaningPopover(sp.textContent || "", sp);
+            }
+          });
+
+        }
+        if (kcCheckAdminPerm()) kcRefreshReaderAdminStrip(p.id);
+      } catch (e) {}
+    };
+  }
+
+  // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
+
+  window.KC_TYPOGRAPHY_AND_CURATION_V142 = true;
+})();
