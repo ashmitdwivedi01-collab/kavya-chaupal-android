@@ -1,7 +1,7 @@
-/* KAVYA CHAUPAL v25.93 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
+/* KAVYA CHAUPAL v25.94 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
 
 /* ==========================================================================
-   KAVYA CHAUPAL v25.93 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
+   KAVYA CHAUPAL v25.94 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
    Uses 100% Real Theme Tokens (--bg, --bg-elevated, --gold, --primary, --text)
    ========================================================================== */
 
@@ -521,7 +521,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 .kc-menu-tile:active { transform: scale(0.96); }
 .kc-menu-tile-ic { font-size: 18px; flex-shrink: 0; }
 
-/* === v25.93 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
+/* === v25.94 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
 .kc-story-bday-dot {
   position: absolute;
   bottom: -3px;
@@ -606,4 +606,17 @@ header.app-header, header.app-header.kc-native-appbar {
   z-index: 5 !important;
   pointer-events: auto !important;
   cursor: pointer !important;
+}
+
+
+/* v25.94 Visual & Aesthetic Refinement */
+.poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card {
+  border-color: rgba(204, 132, 12, 0.36);
+  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.09);
+}
+.section-title {
+  letter-spacing: 0.2px;
+}
+.kc-royal-paper {
+  box-shadow: 0 18px 42px rgba(58, 12, 16, 0.16), inset 0 0 46px rgba(204, 132, 12, 0.11);
 }
