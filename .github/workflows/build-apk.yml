@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_09_V25_85
+# KC_BUILD_2026_12_09_V25_86
 name: Build Kavya Chaupal APK
 
 on:
@@ -104,9 +104,9 @@ jobs:
             try:
                 _h_src = open("www/index.html", "r", encoding="utf-8").read()
                 _mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', _h_src)
-                _app_v = _mv.group(1) if _mv else "25.85"
+                _app_v = _mv.group(1) if _mv else "25.86"
                 _v_nums = re.findall(r'\d+', _app_v)
-                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2585
+                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2586
                 gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {_v_code}', gtxt, count=1)
                 gtxt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{_app_v}"', gtxt, count=1)
                 print(f"Synced Android versionCode={_v_code}, versionName={_app_v}")
@@ -211,8 +211,8 @@ jobs:
           # D2) Inject Horizontal-Only Orientation Bridge + Zero-White-Screen Warm Background into MainActivity.java
           main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
           if os.path.exists(main_act):
-            _dyn_apk_epoch = 1799300000000
-            _dyn_native_rev = 2585
+            _dyn_apk_epoch = 1799400000000
+            _dyn_native_rev = 2586
             try:
                 _h_dyn = open("www/index.html", "r", encoding="utf-8").read()
                 _m_ep_d = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', _h_dyn)
@@ -916,7 +916,7 @@ jobs:
                 "                                            conn.setInstanceFollowRedirects(false);",
                 "                                            conn.setConnectTimeout(20000);",
                 "                                            conn.setReadTimeout(60000);",
-                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.85\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.86\");",
                 "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
                 "                                            code = conn.getResponseCode();",
                 "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
@@ -1148,7 +1148,7 @@ jobs:
                 "                                            conn.setConnectTimeout(15000);",
                 "                                            conn.setReadTimeout(35000);",
                 "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
-                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-OTA/25.85\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-OTA/25.86\");",
                 "                                            code = conn.getResponseCode();",
                 "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
                 "                                                String loc = conn.getHeaderField(\"Location\");",
@@ -1697,7 +1697,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.85-APK
+          name: KavyaChaupal-v25.86-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
@@ -1712,9 +1712,9 @@ jobs:
           m_ver = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', s)
           m_ep = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', s)
           m_nr = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', s)
-          app_ver = m_ver.group(1) if m_ver else "25.85"
-          build_ep = int(m_ep.group(1)) if m_ep else 1799300000000
-          native_rev = int(m_nr.group(1)) if m_nr else 2585
+          app_ver = m_ver.group(1) if m_ver else "25.86"
+          build_ep = int(m_ep.group(1)) if m_ep else 1799400000000
+          native_rev = int(m_nr.group(1)) if m_nr else 2586
           repo = os.environ.get("GITHUB_REPO", "ashmitdwivedi01-collab/kavya-chaupal-android")
           import subprocess
           subprocess.check_call(["python3", "scripts/bundle-single-html.py", "--ota", "ota-bundle.html"])
