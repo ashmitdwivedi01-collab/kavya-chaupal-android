@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_09_V25_79
+# KC_BUILD_2026_12_09_V25_85
 name: Build Kavya Chaupal APK
 
 on:
@@ -104,9 +104,9 @@ jobs:
             try:
                 _h_src = open("www/index.html", "r", encoding="utf-8").read()
                 _mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', _h_src)
-                _app_v = _mv.group(1) if _mv else "25.79"
+                _app_v = _mv.group(1) if _mv else "25.85"
                 _v_nums = re.findall(r'\d+', _app_v)
-                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2563
+                _v_code = int(_v_nums[0]) * 100 + (int(_v_nums[1]) if len(_v_nums) > 1 else 0) if _v_nums else 2585
                 gtxt = re.sub(r'versionCode\s+\d+', f'versionCode {_v_code}', gtxt, count=1)
                 gtxt = re.sub(r'versionName\s+"[^"]*"', f'versionName "{_app_v}"', gtxt, count=1)
                 print(f"Synced Android versionCode={_v_code}, versionName={_app_v}")
@@ -211,8 +211,8 @@ jobs:
           # D2) Inject Horizontal-Only Orientation Bridge + Zero-White-Screen Warm Background into MainActivity.java
           main_act = "android/app/src/main/java/com/kavyachaupal/app/MainActivity.java"
           if os.path.exists(main_act):
-            _dyn_apk_epoch = 1798700000000
-            _dyn_native_rev = 2563
+            _dyn_apk_epoch = 1799300000000
+            _dyn_native_rev = 2585
             try:
                 _h_dyn = open("www/index.html", "r", encoding="utf-8").read()
                 _m_ep_d = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', _h_dyn)
@@ -916,7 +916,7 @@ jobs:
                 "                                            conn.setInstanceFollowRedirects(false);",
                 "                                            conn.setConnectTimeout(20000);",
                 "                                            conn.setReadTimeout(60000);",
-                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.79\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-Updater/25.85\");",
                 "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
                 "                                            code = conn.getResponseCode();",
                 "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
@@ -1037,7 +1037,9 @@ jobs:
                 "                                        byte[] htmlBytes = baos.toByteArray();",
                 "                                        if (htmlBytes.length < 300000) throw new Exception(\"file_too_small\");",
                 "                                        String headCheck = new String(htmlBytes, 0, Math.min(htmlBytes.length, 4096), \"UTF-8\");",
-                "                                        if (!headCheck.contains(\"<!DOCTYPE html>\")) throw new Exception(\"invalid_html\");",
+                "                                        int tailStart = Math.max(0, htmlBytes.length - 4096);",
+                "                                        String tailCheck = new String(htmlBytes, tailStart, htmlBytes.length - tailStart, \"UTF-8\");",
+                "                                        if (!headCheck.contains(\"<!DOCTYPE html>\") || !headCheck.contains(\"KC_BUILD_EPOCH\") || !tailCheck.toLowerCase().contains(\"</html>\")) throw new Exception(\"invalid_or_truncated_html\");",
                 "                                        final File liveDir = new File(getFilesDir(), \"kc_live_www\");",
                 "                                        if (!liveDir.exists()) liveDir.mkdirs();",
                 "                                        tmpFile = new File(liveDir, \"index.html.tmp\");",
@@ -1088,6 +1090,128 @@ jobs:
                 "                                                } catch (Throwable ignored) {}",
                 "                                            }",
                 "                                        });",
+                "                                    } finally {",
+                "                                        if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
+                "                                        if (is != null) { try { is.close(); } catch (Throwable ignored) {} }",
+                "                                        if (!renamedOk && tmpFile != null && tmpFile.exists()) { try { tmpFile.delete(); } catch (Throwable ignored) {} }",
+                "                                        kcOtaDownloading = false;",
+                "                                        if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }",
+                "                                    }",
+                "                                }",
+                "                            }).start();",
+                "                            return \"STARTED\";",
+                "                        } catch (Throwable ex) {",
+                "                            kcOtaDownloading = false;",
+                "                            return \"ERR:\" + ex.getMessage();",
+                "                        }",
+                "                    }",
+                "",
+                "                    @JavascriptInterface",
+                "                    public void applyStagedLiveNow() {",
+                "                        runOnUiThread(new Runnable() {",
+                "                            @Override",
+                "                            public void run() {",
+                "                                try {",
+                "                                    File liveDir = new File(getFilesDir(), \"kc_live_www\");",
+                "                                    File liveIdx = new File(liveDir, \"index.html\");",
+                "                                    if (kcIsLiveHtmlValid(liveIdx)) {",
+                "                                        kcLivePathApplied = true;",
+                "                                        getBridge().setServerBasePath(liveDir.getAbsolutePath());",
+                "                                    }",
+                "                                } catch (Throwable ignored) {}",
+                "                            }",
+                "                        });",
+                "                    }",
+                "",
+                "                    @JavascriptInterface",
+                "                    public String stageUpdateSilently(final String downloadUrl, final String epochStr, final String verStr) {",
+                "                        try {",
+                "                            final long newEp = Long.parseLong(epochStr);",
+                "                            if (downloadUrl == null || !downloadUrl.startsWith(\"https://\")) return \"ERR:bad_url\";",
+                "                            if (kcOtaDownloading) return \"BUSY\";",
+                "                            kcOtaDownloading = true;",
+                "                            new Thread(new Runnable() {",
+                "                                @Override",
+                "                                public void run() {",
+                "                                    HttpURLConnection conn = null;",
+                "                                    InputStream is = null;",
+                "                                    FileOutputStream fos = null;",
+                "                                    File tmpFile = null;",
+                "                                    boolean renamedOk = false;",
+                "                                    try {",
+                "                                        String curOtaUrl = downloadUrl;",
+                "                                        int code = 0;",
+                "                                        for (int hop = 0; hop < 7; hop++) {",
+                "                                            URL u = new URL(curOtaUrl);",
+                "                                            conn = (HttpURLConnection) u.openConnection();",
+                "                                            conn.setInstanceFollowRedirects(false);",
+                "                                            conn.setConnectTimeout(15000);",
+                "                                            conn.setReadTimeout(35000);",
+                "                                            conn.setRequestProperty(\"Cache-Control\", \"no-cache\");",
+                "                                            conn.setRequestProperty(\"User-Agent\", \"KavyaChaupal-Android-OTA/25.85\");",
+                "                                            code = conn.getResponseCode();",
+                "                                            if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {",
+                "                                                String loc = conn.getHeaderField(\"Location\");",
+                "                                                conn.disconnect(); conn = null;",
+                "                                                if (loc == null || loc.length() == 0) throw new Exception(\"redirect_missing\");",
+                "                                                curOtaUrl = new URL(u, loc).toString();",
+                "                                                continue;",
+                "                                            }",
+                "                                            break;",
+                "                                        }",
+                "                                        if (code < 200 || code >= 300) throw new Exception(\"HTTP \" + code);",
+                "                                        is = conn.getInputStream();",
+                "                                        java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();",
+                "                                        byte[] buf = new byte[16384];",
+                "                                        int n;",
+                "                                        while ((n = is.read(buf)) != -1) baos.write(buf, 0, n);",
+                "                                        byte[] htmlBytes = baos.toByteArray();",
+                "                                        if (htmlBytes.length < 300000) throw new Exception(\"file_too_small\");",
+                "                                        String headCheck = new String(htmlBytes, 0, Math.min(htmlBytes.length, 4096), \"UTF-8\");",
+                "                                        int tailStart = Math.max(0, htmlBytes.length - 4096);",
+                "                                        String tailCheck = new String(htmlBytes, tailStart, htmlBytes.length - tailStart, \"UTF-8\");",
+                "                                        if (!headCheck.contains(\"<!DOCTYPE html>\") || !headCheck.contains(\"KC_BUILD_EPOCH\") || !tailCheck.toLowerCase().contains(\"</html>\")) throw new Exception(\"invalid_or_truncated_html\");",
+                "                                        File liveDir = new File(getFilesDir(), \"kc_live_www\");",
+                "                                        if (!liveDir.exists()) liveDir.mkdirs();",
+                "                                        tmpFile = new File(liveDir, \"index.html.tmp\");",
+                "                                        File finalFile = new File(liveDir, \"index.html\");",
+                "                                        fos = new FileOutputStream(tmpFile);",
+                "                                        fos.write(htmlBytes);",
+                "                                        fos.flush();",
+                "                                        fos.close(); fos = null;",
+                "                                        if (finalFile.exists()) finalFile.delete();",
+                "                                        if (!tmpFile.renameTo(finalFile)) throw new Exception(\"rename_failed\");",
+                "                                        renamedOk = true;",
+                "                                        String[] staticAssets = new String[]{\"manifest.json\", \"icon-512.png\", \"vendor/firebase-app-compat.js\", \"vendor/firebase-firestore-compat.js\", \"vendor/firebase-auth-compat.js\", \"vendor/firebase-storage-compat.js\", \"vendor/firebase-messaging-compat.js\"};",
+                "                                        for (String assetName : staticAssets) {",
+                "                                            File dstAsset = new File(liveDir, assetName);",
+                "                                            if (dstAsset.getParentFile() != null && !dstAsset.getParentFile().exists()) dstAsset.getParentFile().mkdirs();",
+                "                                            if (!dstAsset.exists() || dstAsset.length() == 0) {",
+                "                                                InputStream ais = null; FileOutputStream aos = null;",
+                "                                                try {",
+                "                                                    ais = getAssets().open(\"public/\" + assetName);",
+                "                                                    aos = new FileOutputStream(dstAsset);",
+                "                                                    byte[] ab = new byte[8192]; int ar;",
+                "                                                    while ((ar = ais.read(ab)) != -1) aos.write(ab, 0, ar);",
+                "                                                    aos.flush();",
+                "                                                } catch (Throwable ignoredAsset) {} finally {",
+                "                                                    if (aos != null) { try { aos.close(); } catch (Throwable ignored2) {} }",
+                "                                                    if (ais != null) { try { ais.close(); } catch (Throwable ignored2) {} }",
+                "                                                }",
+                "                                            }",
+                "                                        }",
+                "                                        SharedPreferences sp = getSharedPreferences(\"kc_live_updater\", MODE_PRIVATE);",
+                "                                        sp.edit().putLong(\"live_epoch\", newEp).putString(\"live_ver\", verStr != null ? verStr : \"\").apply();",
+                "                                        final String safeV = (verStr != null ? verStr : \"\").replace(\"'\", \"\");",
+                "                                        runOnUiThread(new Runnable() {",
+                "                                            @Override",
+                "                                            public void run() {",
+                "                                                try {",
+                "                                                    getBridge().getWebView().evaluateJavascript(\"if(window.__kcOnNativeOtaStaged)window.__kcOnNativeOtaStaged('\" + safeV + \"','\" + newEp + \"');\", null);",
+                "                                                } catch (Throwable ignored) {}",
+                "                                            }",
+                "                                        });",
+                "                                    } catch (Throwable ignoredSilent) {",
                 "                                    } finally {",
                 "                                        if (fos != null) { try { fos.close(); } catch (Throwable ignored) {} }",
                 "                                        if (is != null) { try { is.close(); } catch (Throwable ignored) {} }",
@@ -1364,15 +1488,41 @@ jobs:
                 "                    long savedEp = spBoot.getLong(\"live_epoch\", 0L);",
                 "                    File liveDirBoot = new File(getFilesDir(), \"kc_live_www\");",
                 "                    File liveIdx = new File(liveDirBoot, \"index.html\");",
-                "                    if (savedEp > KC_APK_BUILD_EPOCH && liveIdx.exists() && liveIdx.length() > 300000) {",
+                "                    if (savedEp > KC_APK_BUILD_EPOCH && kcIsLiveHtmlValid(liveIdx)) {",
                 "                        getBridge().setServerBasePath(liveDirBoot.getAbsolutePath());",
-                "                    } else if (savedEp > 0L && savedEp <= KC_APK_BUILD_EPOCH) {",
+                "                    } else if (savedEp > 0L) {",
                 "                        if (liveIdx.exists()) liveIdx.delete();",
                 "                        spBoot.edit().clear().apply();",
                 "                    }",
                 "                } catch (Throwable ignored) {}",
                 "            }",
                 "            try { getBridge().getWebView().postDelayed(() -> kcFetchNativeFcmTokenAsync(), 1500L); } catch (Throwable ignored) {}",
+                "        }",
+                "    }",
+                "",
+                "    private boolean kcIsLiveHtmlValid(File f) {",
+                "        if (f == null || !f.exists()) return false;",
+                "        long len = f.length();",
+                "        if (len < 300000L) return false;",
+                "        java.io.RandomAccessFile raf = null;",
+                "        try {",
+                "            raf = new java.io.RandomAccessFile(f, \"r\");",
+                "            int headLen = (int) Math.min(4096L, len);",
+                "            byte[] headBuf = new byte[headLen];",
+                "            raf.seek(0L);",
+                "            raf.readFully(headBuf);",
+                "            String head = new String(headBuf, \"UTF-8\");",
+                "            if (!head.contains(\"<!DOCTYPE html>\") || !head.contains(\"KC_BUILD_EPOCH\")) return false;",
+                "            int tailLen = (int) Math.min(4096L, len);",
+                "            byte[] tailBuf = new byte[tailLen];",
+                "            raf.seek(Math.max(0L, len - tailLen));",
+                "            raf.readFully(tailBuf);",
+                "            String tail = new String(tailBuf, \"UTF-8\").toLowerCase();",
+                "            return tail.contains(\"</html>\");",
+                "        } catch (Throwable ex) {",
+                "            return false;",
+                "        } finally {",
+                "            if (raf != null) { try { raf.close(); } catch (Throwable ignored) {} }",
                 "        }",
                 "    }",
                 "}"
@@ -1487,13 +1637,18 @@ jobs:
                             pf.write(jtxt)
                         print("Patched FirebaseAuthenticationPlugin.load() with zero-crash guard!")
 
-          # H) Install official 512x512 Kavya Chaupal PNG icon
-          with open("www/index.html", "r", encoding="utf-8") as f:
-            html_txt = f.read()
-
-          m = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]{1000,})', html_txt)
-          if m:
-            raw_png = base64.b64decode(m.group(1))
+          # H) Install official 512x512 Kavya Chaupal PNG icon (Modular-Safe: reads www/icon-512.png first!)
+          raw_png = None
+          if os.path.exists("www/icon-512.png") and os.path.getsize("www/icon-512.png") > 1000:
+            with open("www/icon-512.png", "rb") as pf:
+              raw_png = pf.read()
+          else:
+            with open("www/index.html", "r", encoding="utf-8") as f:
+              html_txt = f.read()
+            m = re.search(r'data:image/png;base64,([A-Za-z0-9+/=]{1000,})', html_txt)
+            if m:
+              raw_png = base64.b64decode(m.group(1))
+          if raw_png:
             if raw_png[:8] != b'\x89PNG\r\n\x1a\n':
                 try:
                     from PIL import Image
@@ -1542,7 +1697,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v25.79-APK
+          name: KavyaChaupal-v25.85-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
@@ -1557,29 +1712,35 @@ jobs:
           m_ver = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', s)
           m_ep = re.search(r'KC_BUILD_EPOCH\s*=\s*(\d+)', s)
           m_nr = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', s)
-          app_ver = m_ver.group(1) if m_ver else "25.79"
-          build_ep = int(m_ep.group(1)) if m_ep else 1798700000000
-          native_rev = int(m_nr.group(1)) if m_nr else 2563
+          app_ver = m_ver.group(1) if m_ver else "25.85"
+          build_ep = int(m_ep.group(1)) if m_ep else 1799300000000
+          native_rev = int(m_nr.group(1)) if m_nr else 2585
           repo = os.environ.get("GITHUB_REPO", "ashmitdwivedi01-collab/kavya-chaupal-android")
+          import subprocess
+          subprocess.check_call(["python3", "scripts/bundle-single-html.py", "--ota", "ota-bundle.html"])
+          ota_size = os.path.getsize("ota-bundle.html") if os.path.exists("ota-bundle.html") else 0
           manifest = {
               "appVersion": app_ver,
               "buildEpoch": build_ep,
               "nativeRev": native_rev,
               "apkUrl": f"https://github.com/{repo}/releases/download/latest-apk/KavyaChaupal-latest.apk",
+              "otaUrl": f"https://github.com/{repo}/releases/download/latest-apk/ota-bundle.html",
+              "otaSize": ota_size,
               "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
           }
           with open("update-manifest.json", "w", encoding="utf-8") as mf:
               json.dump(manifest, mf, indent=2, ensure_ascii=False)
           with open("release_meta.env", "w", encoding="utf-8") as ef:
               ef.write(f"APP_VER={app_ver}\nNATIVE_REV={native_rev}\n")
-          print("Generated update-manifest.json:", manifest)
+          print("Generated update-manifest.json (Hybrid OTA + APK):", manifest)
           MANPY
           source release_meta.env
           if gh release view latest-apk >/dev/null 2>&1; then
-            gh release upload latest-apk KavyaChaupal-latest.apk update-manifest.json --clobber
-            gh release edit latest-apk --title "काव्य चौपाल v${APP_VER} (इन-ऐप ऑटो अपडेट)" --notes "स्वचालित इन-ऐप अपडेट पैकेज • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+            gh release upload latest-apk KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --clobber
+            gh release edit latest-apk --title "काव्य चौपाल v${APP_VER} (हाइब्रिड ऑटो अपडेट)" --notes "स्वचालित हाइब्रिड अपडेट (छोटे सुधार = सीधे लाइव OTA • बड़े सुधार = इन-ऐप APK इंस्टॉल) • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
           else
-            gh release create latest-apk KavyaChaupal-latest.apk update-manifest.json --title "काव्य चौपाल v${APP_VER} (इन-ऐप ऑटो अपडेट)" --notes "स्वचालित इन-ऐप अपडेट पैकेज • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+            gh release create latest-apk KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --title "काव्य चौपाल v${APP_VER} (हाइब्रिड ऑटो अपडेट)" --notes "स्वचालित हाइब्रिड अपडेट (छोटे सुधार = सीधे लाइव OTA • बड़े सुधार = इन-ऐप APK इंस्टॉल) • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
           fi
-          echo "=== Step 10B: Refreshing Cloudflare Edge APK Manifest Cache for Instant App Delivery ==="
+          echo "=== Step 10B: Refreshing Cloudflare Edge Manifest & Live OTA Bundle Cache ==="
           curl -fsSL "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/apk-manifest?fresh=1" || true
+          curl -fsSL "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/ota-bundle?fresh=1" -o /dev/null || true
