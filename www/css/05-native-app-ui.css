@@ -1,7 +1,7 @@
-/* KAVYA CHAUPAL v25.88 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
+/* KAVYA CHAUPAL v25.90 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
 
 /* ==========================================================================
-   KAVYA CHAUPAL v25.88 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
+   KAVYA CHAUPAL v25.90 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
    Uses 100% Real Theme Tokens (--bg, --bg-elevated, --gold, --primary, --text)
    ========================================================================== */
 
@@ -521,7 +521,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 .kc-menu-tile:active { transform: scale(0.96); }
 .kc-menu-tile-ic { font-size: 18px; flex-shrink: 0; }
 
-/* === v25.88 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
+/* === v25.90 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
 .kc-story-bday-dot {
   position: absolute;
   bottom: -3px;
@@ -553,4 +553,25 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 }
 .kc-cine-card, .poem-card, .person-card, .kcs16-vid-card, .ebook-card {
   contain: layout style;
+}
+
+
+#hdr-logo-wrap, #kc-hdr-logo-img {
+  display: grid !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  min-width: 42px;
+  min-height: 42px;
+}
+#kc-hdr-logo-img {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 50% !important;
+}
+.kc-native-hdr-actions .icon-btn,
+.kc-native-hdr-actions .kc-hdr-avatar-btn {
+  opacity: 1 !important;
+  visibility: visible !important;
+  pointer-events: auto !important;
 }
