@@ -1,10 +1,10 @@
-/* KAVYA CHAUPAL v25.87 — MODULE JS 14: ROYAL NATIVE MOBILE APP UI CONTROLLER
+/* KAVYA CHAUPAL v25.88 — MODULE JS 14: ROYAL NATIVE MOBILE APP UI CONTROLLER
    Zero subtree MutationObserver • Proper openReader/openPoetProfile/openAdminDetail Hooks
    Live Today's Birthday Story Badge • Android Hardware Back & Filter Sync */
 (function() {
   "use strict";
-  if (window.__KC_NATIVE_UI_V2587__) return;
-  window.__KC_NATIVE_UI_V2587__ = true;
+  if (window.__KC_NATIVE_UI_V2588__) return;
+  window.__KC_NATIVE_UI_V2588__ = true;
 
   function syncActiveTabAttr() {
     var tab = (window.state && state.activeTab) ? state.activeTab : "poems";
@@ -225,26 +225,26 @@
     syncModalOpenClass();
 
     var flt = document.getElementById("home-filter-drawer");
-    if (flt && !flt.__kcV2587ToggleBound) {
-      flt.__kcV2587ToggleBound = true;
+    if (flt && !flt.__kcV2588ToggleBound) {
+      flt.__kcV2588ToggleBound = true;
       flt.addEventListener("toggle", function() {
         var b = document.getElementById("kc-inline-filter-btn");
         if (b) b.classList.toggle("is-open", flt.open);
       });
     }
 
-    if (typeof window.openModal === "function" && !window.openModal.__kcV2587Hooked) {
+    if (typeof window.openModal === "function" && !window.openModal.__kcV2588Hooked) {
       var origOM = window.openModal;
       var wrappedOM = function() {
         var r = origOM.apply(this, arguments);
         syncModalOpenClass();
         return r;
       };
-      wrappedOM.__kcV2587Hooked = true;
+      wrappedOM.__kcV2588Hooked = true;
       window.openModal = wrappedOM;
     }
 
-    if (typeof window.closeModal === "function" && !window.closeModal.__kcV2587Hooked) {
+    if (typeof window.closeModal === "function" && !window.closeModal.__kcV2588Hooked) {
       var origCM = window.closeModal;
       var wrappedCM = function(id, fromPop) {
         if (id === "kc-daily-special-sheet") { window.kcCloseDailySpecialSheet(); return; }
@@ -253,11 +253,11 @@
         syncModalOpenClass();
         return r;
       };
-      wrappedCM.__kcV2587Hooked = true;
+      wrappedCM.__kcV2588Hooked = true;
       window.closeModal = wrappedCM;
     }
 
-    if (typeof window.switchTab === "function" && !window.switchTab.__kcV2587Hooked) {
+    if (typeof window.switchTab === "function" && !window.switchTab.__kcV2588Hooked) {
       var origSw = window.switchTab;
       var wrappedSw = function() {
         autoCloseDailySheetIfOpen();
@@ -265,64 +265,64 @@
         syncActiveTabAttr();
         return r;
       };
-      wrappedSw.__kcV2587Hooked = true;
+      wrappedSw.__kcV2588Hooked = true;
       window.switchTab = wrappedSw;
     }
 
-    if (typeof window.openReader === "function" && !window.openReader.__kcV2587Hooked) {
+    if (typeof window.openReader === "function" && !window.openReader.__kcV2588Hooked) {
       var origOR = window.openReader;
       var wrappedOR = function() {
         autoCloseDailySheetIfOpen();
         return origOR.apply(this, arguments);
       };
-      wrappedOR.__kcV2587Hooked = true;
+      wrappedOR.__kcV2588Hooked = true;
       window.openReader = wrappedOR;
       window.openPoemReader = wrappedOR;
     }
 
-    if (typeof window.openPoetProfile === "function" && !window.openPoetProfile.__kcV2587Hooked) {
+    if (typeof window.openPoetProfile === "function" && !window.openPoetProfile.__kcV2588Hooked) {
       var origOPP = window.openPoetProfile;
       var wrappedOPP = function() {
         autoCloseDailySheetIfOpen();
         return origOPP.apply(this, arguments);
       };
-      wrappedOPP.__kcV2587Hooked = true;
+      wrappedOPP.__kcV2588Hooked = true;
       window.openPoetProfile = wrappedOPP;
     }
 
-    if (typeof window.openAdminDetail === "function" && !window.openAdminDetail.__kcV2587Hooked) {
+    if (typeof window.openAdminDetail === "function" && !window.openAdminDetail.__kcV2588Hooked) {
       var origOAD = window.openAdminDetail;
       var wrappedOAD = function() {
         autoCloseDailySheetIfOpen();
         return origOAD.apply(this, arguments);
       };
-      wrappedOAD.__kcV2587Hooked = true;
+      wrappedOAD.__kcV2588Hooked = true;
       window.openAdminDetail = wrappedOAD;
     }
 
-    if (typeof window.renderDailyJayantiCorner === "function" && !window.renderDailyJayantiCorner.__kcV2587Hooked) {
+    if (typeof window.renderDailyJayantiCorner === "function" && !window.renderDailyJayantiCorner.__kcV2588Hooked) {
       var origDJ = window.renderDailyJayantiCorner;
       var wrappedDJ = function() {
         var r = origDJ.apply(this, arguments);
         syncBirthdayStoryBadge();
         return r;
       };
-      wrappedDJ.__kcV2587Hooked = true;
+      wrappedDJ.__kcV2588Hooked = true;
       window.renderDailyJayantiCorner = wrappedDJ;
     }
 
-    if (typeof window.renderTopAccountBar === "function" && !window.renderTopAccountBar.__kcV2587Hooked) {
+    if (typeof window.renderTopAccountBar === "function" && !window.renderTopAccountBar.__kcV2588Hooked) {
       var origAcc = window.renderTopAccountBar;
       var wrappedAcc = function() {
         var r = origAcc.apply(this, arguments);
         syncLoggedInStateAndHeaderAvatar();
         return r;
       };
-      wrappedAcc.__kcV2587Hooked = true;
+      wrappedAcc.__kcV2588Hooked = true;
       window.renderTopAccountBar = wrappedAcc;
     }
 
-    if (typeof window.setManchSub === "function" && !window.setManchSub.__kcV2587Hooked) {
+    if (typeof window.setManchSub === "function" && !window.setManchSub.__kcV2588Hooked) {
       var origMS = window.setManchSub;
       var wrappedMS = function(sub) {
         var r = origMS.apply(this, arguments);
@@ -331,7 +331,7 @@
         });
         return r;
       };
-      wrappedMS.__kcV2587Hooked = true;
+      wrappedMS.__kcV2588Hooked = true;
       window.setManchSub = wrappedMS;
     }
   }

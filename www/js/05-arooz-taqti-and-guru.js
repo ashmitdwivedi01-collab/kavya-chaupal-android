@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.87 — MODULE JS 05: URDU AROOZ TAQTI PRO (185 BAHARS, 1371 LEXICON) & KAVYA-GURU SUITE */
+/* KAVYA CHAUPAL v25.88 — MODULE JS 05: URDU AROOZ TAQTI PRO (185 BAHARS, 1371 LEXICON) & KAVYA-GURU SUITE */
 (function() {
   "use strict";
   if (window.__KC_AROOZ_TAQTI_V2541__) return;
@@ -106,7 +106,7 @@
     if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly();
   };
 
-  /* ---------------- 1. DEVANAGARI AROOZ MULTI-PATH SYLLABIFIER (v25.87 PRECISION) ---------------- */
+  /* ---------------- 1. DEVANAGARI AROOZ MULTI-PATH SYLLABIFIER (v25.88 PRECISION) ---------------- */
   var INDEP_SHORT = { "अ":1,"इ":1,"उ":1,"ऋ":1 };
   var INDEP_LONG  = { "आ":1,"ई":1,"ऊ":1,"ए":1,"ऐ":1,"ओ":1,"औ":1 };
   var OPEN_LONG_INDEP = { "आ":1,"ई":1,"ऊ":1,"ए":1,"ओ":1 };
@@ -212,7 +212,7 @@
       });
     }
 
-    // 2) Exact Rule-Based Devanagari Arooz Syllabifier (v25.87)
+    // 2) Exact Rule-Based Devanagari Arooz Syllabifier (v25.88)
     var isSoftHindi = SOFT_HINDI_H_RE.test(w);
     var isPart = !!(PARTICLE_WORDS[w] || PARTICLE_WORDS[wNoNuq]);
     var units = [];
@@ -401,7 +401,7 @@
     return { words: words, variants: variants };
   }
 
-  /* ---------------- 2. MULTI-PATH WORD-LEVEL DP TAQTI MATCHER (v25.87 PRECISION) ---------------- */
+  /* ---------------- 2. MULTI-PATH WORD-LEVEL DP TAQTI MATCHER (v25.88 PRECISION) ---------------- */
   function getBaharAltRuknsV2580(bahar) {
     var bid = String((bahar && bahar.id) || "");
     var rukns = (bahar && Array.isArray(bahar.rukns)) ? bahar.rukns.slice() : [];
@@ -913,7 +913,7 @@
     var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
     var no1 = !!u1[io1].nasal, no2 = !!u2[io2].nasal;
     if (vo1 !== vo2) {
-      // [v25.87] Classical Open-Ravi Exemption (अलिफ़/ई/ऊ/आँ रवी):
+      // [v25.88] Classical Open-Ravi Exemption (अलिफ़/ई/ऊ/आँ रवी):
       // When the final long vowel itself is the Harf-e-Ravi (ko === 0, e.g. हुआ/दवा/दुआ/माजरा/ख़ुदा/फ़िज़ा, ज़िंदगी/बेख़ुदी)
       // OR nasal 'आँ' open-ravi (जहाँ/इम्तिहाँ/आसमाँ), AND BOTH preceding vowels are SHORT (अ/इ/उ — लघु भार 1),
       // it is 100% valid classical Qafiya; while नदी(अ)–वादी(आ), पूरा(ऊ)–गिरा(इ), कहानी(आ)–बनी(अ), चुनते(उ)–बनते(अ) remain STRICTLY REJECTED!
@@ -1196,7 +1196,7 @@
       if (normQ && !seenQ[normQ]) seenQ[normQ] = q.lineNo;
     });
 
-    // [v25.87] Strict Ghazal vs. Hindi Couplet / Chatushpadi / Muktak Rhyme Authenticator
+    // [v25.88] Strict Ghazal vs. Hindi Couplet / Chatushpadi / Muktak Rhyme Authenticator
     var pairEndMatch = function(aIdx, bIdx) {
       var wa = wordRows[aIdx] || [];
       var wb = wordRows[bIdx] || [];
