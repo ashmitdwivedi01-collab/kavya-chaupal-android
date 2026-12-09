@@ -1,5 +1,5 @@
-/* KAVYA CHAUPAL v25.87 — MODULE CSS 04: AROOZ 185 BAHAR, KAVYA-GURU, MAHA-SHABDAKOSH & 12 SOURCES */
-/* [v25.87] Kavya Chaupal Arooz Taqti Pro, 182 Bahar Kosh & Ironclad Tukant CSS (Zero-Blur 60fps) */
+/* KAVYA CHAUPAL v25.88 — MODULE CSS 04: AROOZ 185 BAHAR, KAVYA-GURU, MAHA-SHABDAKOSH & 12 SOURCES */
+/* [v25.88] Kavya Chaupal Arooz Taqti Pro, 182 Bahar Kosh & Ironclad Tukant CSS (Zero-Blur 60fps) */
 .kc-arooz-taqti-box {
   background: var(--bg-elevated);
   border: 1.5px solid var(--gold);
@@ -190,7 +190,7 @@
 }
 [data-theme="night"] .kc-tukant-dosh-pill { color: #FCA5A5; }
 
-/* [v25.87] Kavya-Guru Arooz Suite — Live Typing Rukn-Bar, Auto-Fixer, Qafiya Factory, Audio Beat & Cloud Lexicon */
+/* [v25.88] Kavya-Guru Arooz Suite — Live Typing Rukn-Bar, Auto-Fixer, Qafiya Factory, Audio Beat & Cloud Lexicon */
 .kc-live-rukn-strip {
   background: linear-gradient(135deg, var(--bg) 0%, var(--gold-soft) 100%);
   border: 1.5px solid var(--gold);
@@ -338,7 +338,7 @@
   font-weight: 700;
 }
 
-/* [v25.87] Maha-Shabdakosh Pro & Reader Auto-Glossary CSS (Zero-Blur 60fps) */
+/* [v25.88] Maha-Shabdakosh Pro & Reader Auto-Glossary CSS (Zero-Blur 60fps) */
 .kc-dict-hero {
   background: linear-gradient(140deg, #5B1118 0%, #8A470B 60%, #380910 100%);
   color: #FFF9EC;
@@ -483,7 +483,7 @@
   margin-top: 2px;
 }
 
-/* [v25.87] Separated Hindi vs Urdu Prosody Pillar Switch & 12-Source Scholarly Compendium */
+/* [v25.88] Separated Hindi vs Urdu Prosody Pillar Switch & 12-Source Scholarly Compendium */
 .kc-pillar-bar-2554 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

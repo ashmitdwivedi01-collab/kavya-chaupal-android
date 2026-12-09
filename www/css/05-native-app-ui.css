@@ -1,7 +1,7 @@
-/* KAVYA CHAUPAL v25.87 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
+/* KAVYA CHAUPAL v25.88 — MODULE CSS 05: ROYAL NATIVE MOBILE APP UI SYSTEM */
 
 /* ==========================================================================
-   KAVYA CHAUPAL v25.87 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
+   KAVYA CHAUPAL v25.88 — VERIFIED ROYAL NATIVE MOBILE APP DESIGN SYSTEM
    Uses 100% Real Theme Tokens (--bg, --bg-elevated, --gold, --primary, --text)
    ========================================================================== */
 
@@ -521,7 +521,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 .kc-menu-tile:active { transform: scale(0.96); }
 .kc-menu-tile-ic { font-size: 18px; flex-shrink: 0; }
 
-/* === v25.87 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
+/* === v25.88 ZERO-STUTTER 60FPS SCROLL, BIRTHDAY STORY BADGE & COMPACT HERO === */
 .kc-story-bday-dot {
   position: absolute;
   bottom: -3px;
