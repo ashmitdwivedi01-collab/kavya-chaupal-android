@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.85 — MODULE CSS 03: STUDIO PRO (10 FRAMES), VIDEOS, TELEMETRY, HOF & VIDHA SHELVES */
+/* KAVYA CHAUPAL v25.86 — MODULE CSS 03: STUDIO PRO (10 FRAMES), VIDEOS, TELEMETRY, HOF & VIDHA SHELVES */
 /* ---------------- SECTION 03: IDEAL SUITE (VIDEO LIKES & THREADED COMMENTS) ---------------- */
 /* ================= v16.40 — आदर्श ऐप पूर्णता (Swar-Sabha Archive, Video Views/Likes, Threaded Comment Likes & Replies) ================= */
 .kc-cmt-v1640-item {
@@ -1155,7 +1155,7 @@ body.kc-studio-fs-active .kcs18-shell {
   display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 8px;
 }
 
-/* [v25.85] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
+/* [v25.86] Video Gallery Filter Chips + Facebook Reel Player + Card Admin/Save Bar */
 .kcs16-chip-row {
   display: flex;
   flex-wrap: wrap;
