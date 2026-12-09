@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.86 — MODULE JS 06: HINDI-URDU MAHA-SHABDAKOSH & TAP-ANY-WORD MEANING POPOVER */
+/* KAVYA CHAUPAL v25.87 — MODULE JS 06: HINDI-URDU MAHA-SHABDAKOSH & TAP-ANY-WORD MEANING POPOVER */
 (function() {
   "use strict";
   if (window.__KC_MAHA_SHABDAKOSH_V2543__) return;
@@ -942,7 +942,7 @@
     var existing = document.getElementById("kc-reader-glossary-panel");
     if (existing) existing.remove();
 
-    // [v25.86] ZERO auto-load! Collapsed dropdown option only — computes hard words ONLY if user chooses to open it!
+    // [v25.87] ZERO auto-load! Collapsed dropdown option only — computes hard words ONLY if user chooses to open it!
     var panel = document.createElement("details");
     panel.id = "kc-reader-glossary-panel";
     panel.className = "kc-folder-card";

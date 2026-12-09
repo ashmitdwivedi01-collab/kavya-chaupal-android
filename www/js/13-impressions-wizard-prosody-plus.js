@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.86 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
+/* KAVYA CHAUPAL v25.87 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
 (function() {
   "use strict";
   if (window.__KC_EYE_IMPRESSIONS_V2510__) return;
@@ -335,7 +335,7 @@
 
     var sel = document.getElementById("matra-target-select");
     if (sel) {
-      // [v25.86] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
+      // [v25.87] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
       if (!sel._kcAllOptgroups2555 || sel.querySelectorAll("optgroup").length > sel._kcAllOptgroups2555.length) {
         var snap = [];
         var curOgs = sel.querySelectorAll("optgroup");
