@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 09: SWAR-SABHA PRO AUDIO MANDAP, DIARY, VOICE RECITATION & THREADED COMMENTS */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 09: SWAR-SABHA PRO AUDIO MANDAP, DIARY, VOICE RECITATION & THREADED COMMENTS */
 (function() {
   "use strict";
 
@@ -882,7 +882,7 @@
       ssState.localRawStream = raw;
       // Passive read-only VAD on existing track WITHOUT cloning (preserves Android hardware AEC!)
       try {
-        // v25.94 FIX: Keep Android hardware AEC pure by skipping WebAudio VAD on native Android WebView
+        // v26.05 FIX: Keep Android hardware AEC pure by skipping WebAudio VAD on native Android WebView
         var AC = (!window.KCAndroidAudio) ? (window.AudioContext || window.webkitAudioContext) : null;
         if (AC && raw.getAudioTracks().length) {
           if (!ssState.vadAudioCtx) ssState.vadAudioCtx = new AC();
@@ -1688,6 +1688,7 @@
               '</div>' +
               '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
                 '<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' + (ssIsUserHostOfRoom(r, me) ? "👑 मंच खोलें" : "🎧 जुड़ें") + '</button>' +
+                '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.5); border-color:#86EFAC;" onclick="ssShareSpaceLink(kcSafeDec(\'' + kcSafeArg(r.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(r.hostName || '') + '\'), false, kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">📲 शेयर</button>' +
                 (isOwnerOrAdm ? '<button type="button" class="ss-hdr-pill danger" onclick="ssForceEndRoomFromLobby(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">⏹️ समाप्त</button>' : '') +
               '</div>' +
             '</div>' +
@@ -2248,14 +2249,6 @@
       }
       return;
     }
-    if (!canMod) {
-      if (p.name && typeof window.openPoetProfile === "function") {
-        ssToggleMinimize();
-        window.openPoetProfile(p.name);
-      }
-      return;
-    }
-
     ssCloseActionSheet();
     var ov = document.createElement("div");
     ov.id = "ss-action-sheet-ov";
@@ -2267,7 +2260,7 @@
     var isTargetListener = !isTargetHost && !isTargetCo && !isTargetSpeaker;
 
     var btns = "";
-    if (!isTargetHost) {
+    if (canMod && !isTargetHost) {
       if (isTargetListener) {
         btns += '<button type="button" class="ss-sheet-btn gold" onclick="ssSetParticipantRole(kcSafeDec(\'' + kcSafeArg(p.peerId) + '\'),\'speaker\')">🎙️ मंच पर बुलाएँ (काव्य-वाचक बनाएँ)</button>';
       }
@@ -2285,6 +2278,7 @@
     if (p.name && typeof window.openPoetProfile === "function") {
       btns += '<button type="button" class="ss-sheet-btn" onclick="ssCloseActionSheet(); ssToggleMinimize(); openPoetProfile(kcSafeDec(\'' + kcSafeArg(p.name || '') + '\'))">👤 कवि प्रोफ़ाइल देखें</button>';
     }
+    btns += '<button type="button" class="ss-sheet-btn danger" onclick="ssCloseActionSheet(); if(typeof kcOpenUgcReportModal===\'function\')kcOpenUgcReportModal(\'swarsabha_user\', kcSafeDec(\'' + kcSafeArg(p.peerId || '') + '\'), kcSafeDec(\'' + kcSafeArg((ssState.activeRoom && ssState.activeRoom.title) || 'स्वर-सभा') + '\'), kcSafeDec(\'' + kcSafeArg(p.name || '') + '\'))">🚩 इस सदस्य की रिपोर्ट / ब्लॉक करें</button>';
     btns += '<button type="button" class="ss-sheet-btn" style="justify-content:center; opacity:0.8;" onclick="ssCloseActionSheet()">रद्द करें</button>';
 
     ov.innerHTML =
@@ -2318,14 +2312,23 @@
     }
   };
 
-  window.ssShareSpaceLink = function(title, hostName, isReplay) {
-    var appUrl = (typeof window.kcGetAppShareUrl === "function") ? window.kcGetAppShareUrl() : "https://kavya-chaupal.web.app";
+  window.ssShareSpaceLink = function(title, hostName, isReplay, roomId) {
+    var rid = String(roomId || ssState.activeRoomId || (ssState.activeRoom && ssState.activeRoom.id) || "").trim();
     var t = title || (ssState.activeRoom && ssState.activeRoom.title) || "काव्य चौपाल स्वर-सभा";
     var h = hostName || (ssState.activeRoom && ssState.activeRoom.hostName) || "काव्य चौपाल";
+    var appUrl = (typeof window.kcBuildDeepLink === "function")
+      ? window.kcBuildDeepLink("swarsabha", rid, { t: t, sub: h, m: isReplay ? "replay" : "live" })
+      : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open?type=swarsabha";
     var msg = isReplay
-      ? ("🎧 *काव्य चौपाल स्वर-सभा रिप्ले*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nपूरी रिकॉर्डिंग सुनने व डाउनलोड करने के लिए ऐप खोलें:\n" + appUrl)
-      : ("🔴 *सजीव स्वर-सभा चल रही है!*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nअभी लाइव जुड़ने व काव्य-पाठ सुनने के लिए काव्य चौपाल ऐप खोलें:\n" + appUrl);
-    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+      ? ("🎧 *काव्य चौपाल स्वर-सभा रिप्ले*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nसीधे ऐप में रिकॉर्डिंग सुनने (या ऐप इंस्टॉल करने) के लिए क्लिक करें:\n" + appUrl)
+      : ("🔴 *सजीव स्वर-सभा चल रही है!*\n🪔 " + t + "\nसूत्रधार: " + h + "\n\nसीधे लाइव स्वर-सभा में जुड़ने (या ऐप इंस्टॉल करने) के लिए क्लिक करें:\n" + appUrl);
+    if (navigator.share) {
+      navigator.share({ title: t + " — काव्य चौपाल स्वर-सभा", text: msg, url: appUrl }).catch(function() {
+        window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+      });
+    } else {
+      window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+    }
   };
 
   window.ssConfirmEndSabhaDialog = function() {
@@ -2819,13 +2822,16 @@
       if (ssState.openDrawer === "chat") renderSwarSabhaDrawer(true);
       return;
     }
-    listEl.innerHTML = ssState.chatMsgs.length
-      ? ssState.chatMsgs.map(function(m) {
-          return '<div class="ss-chat-msg"><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</div>';
+    var _blkSs1 = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+    var _visSs1 = ssState.chatMsgs.filter(function(m) { return !!m && (!_blkSs1.length || _blkSs1.indexOf(String(m.from || "").trim()) === -1); });
+    listEl.innerHTML = _visSs1.length
+      ? _visSs1.map(function(m) {
+          return '<div class="ss-chat-msg" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><span><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</span><button type="button" style="background:none;border:none;color:#FCA5A5;font-size:11px;cursor:pointer;flex-shrink:0;padding:0 3px;" title="रिपोर्ट" onclick="if(typeof kcOpenUgcReportModal===\'function\')kcOpenUgcReportModal(\'swarsabha_chat\', kcSafeDec(\'' + kcSafeArg(m.id || '') + '\'), kcSafeDec(\'' + kcSafeArg((m.text || '').slice(0, 60)) + '\'), kcSafeDec(\'' + kcSafeArg(m.from || '') + '\'))">🚩</button></div>';
         }).join("")
       : '<div style="font-size:12px; color:rgba(255,249,236,0.7); padding:6px 0;">सभा-संवाद आरम्भ करें…</div>';
     listEl.scrollTop = listEl.scrollHeight;
   }
+  window.kcRefreshSwarSabhaChatAfterBlock = updateSwarSabhaChatListInPlace;
 
   function renderSwarSabhaFooter() {
     var dock = document.getElementById("ss24-footer-dock");
@@ -2885,9 +2891,11 @@
         return;
       }
       drawer.setAttribute("data-drawer-mode", "chat");
-      var listHTML = ssState.chatMsgs.length
-        ? ssState.chatMsgs.map(function(m) {
-            return '<div class="ss-chat-msg"><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</div>';
+      var _blkSs2 = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+      var _visSs2 = ssState.chatMsgs.filter(function(m) { return !!m && (!_blkSs2.length || _blkSs2.indexOf(String(m.from || "").trim()) === -1); });
+      var listHTML = _visSs2.length
+        ? _visSs2.map(function(m) {
+            return '<div class="ss-chat-msg" style="display:flex;justify-content:space-between;align-items:flex-start;gap:6px;"><span><strong style="color:#FCE49C;">' + ssEsc(m.from) + ':</strong> ' + ssEsc(m.text) + '</span><button type="button" style="background:none;border:none;color:#FCA5A5;font-size:11px;cursor:pointer;flex-shrink:0;padding:0 3px;" title="रिपोर्ट" onclick="if(typeof kcOpenUgcReportModal===\'function\')kcOpenUgcReportModal(\'swarsabha_chat\', kcSafeDec(\'' + kcSafeArg(m.id || '') + '\'), kcSafeDec(\'' + kcSafeArg((m.text || '').slice(0, 60)) + '\'), kcSafeDec(\'' + kcSafeArg(m.from || '') + '\'))">🚩</button></div>';
           }).join("")
         : '<div style="font-size:12px; color:rgba(255,249,236,0.7); padding:6px 0;">सभा-संवाद आरम्भ करें…</div>';
       drawer.innerHTML =
@@ -3144,7 +3152,8 @@
 
   function buildThreadedCommentsHTML(targetType, targetId, inputId) {
     var key = targetType === "video" ? ("vid:" + targetId) : targetId;
-    var all = (state.comments || []).filter(function(c) { return c.poemId === key; });
+    var _blk09 = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+    var all = (state.comments || []).filter(function(c) { return c && c.poemId === key && (!_blk09.length || _blk09.indexOf(String(c.author || c.authorName || "").trim()) === -1); });
     var roots = all.filter(function(c) { return !c.parentId; });
     var actor = getMyActorId();
     var localLikes = loadJsonSet(CMT_LIKE_KEY);
@@ -3170,6 +3179,7 @@
           (!isReply
             ? '<button type="button" class="kc-cmt-act-btn" onclick="kcOpenReplyInput(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">↩️ उत्तर दें' + (replies.length ? ' (' + replies.length + ')' : '') + '</button>'
             : '') +
+          '<button type="button" class="kc-cmt-act-btn" style="color:#D9264E;" onclick="if(typeof kcOpenUgcReportModal===\'function\')kcOpenUgcReportModal(\'comment\', kcSafeDec(\'' + kcSafeArg(c.id || '') + '\'), kcSafeDec(\'' + kcSafeArg((c.text || '').slice(0, 60)) + '\'), kcSafeDec(\'' + kcSafeArg(c.author || c.authorName || '') + '\'))">🚩 रिपोर्ट</button>' +
           (canDel
             ? '<button type="button" class="kc-cmt-act-btn" style="color:#DC2626;" onclick="kcDeleteRichComment(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">🗑️ हटाएँ</button>'
             : '') +
@@ -3271,11 +3281,16 @@
   window.kcShareVideoLink = function(videoId) {
     var v = (state.videos || []).find(function(x) { return x.id === videoId; });
     if (!v) return;
-    var txt = "🎬 " + (v.title || "काव्य चौपाल वीडियो") + "\n" + (v.url || window.location.href);
+    var deepUrl = (typeof window.kcBuildDeepLink === "function")
+      ? window.kcBuildDeepLink("video", v.id, { t: v.title || "काव्य चौपाल वीडियो", sub: v.lowerThirdPoet || v.category || "" })
+      : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open?type=video&id=" + encodeURIComponent(v.id || "");
+    var txt = "🎬 *" + (v.title || "काव्य चौपाल प्रस्तुति") + "*\n🪔 काव्य चौपाल ऐप में सीधे देखने (या इंस्टॉल करने) के लिए क्लिक करें:\n" + deepUrl;
     if (navigator.share) {
-      navigator.share({ title: v.title || "काव्य चौपाल", text: txt, url: v.url || window.location.href }).catch(function() {});
-    } else if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(txt).then(function() { vToast("🔗 वीडियो लिंक कॉपी हुआ ✓"); }).catch(function() {});
+      navigator.share({ title: (v.title || "काव्य चौपाल") + " — काव्य चौपाल", text: txt, url: deepUrl }).catch(function() {
+        window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+      });
+    } else {
+      window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
     }
   };
 
@@ -3301,6 +3316,7 @@
         '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
           '<button type="button" class="action-btn ' + (liked ? "gold" : "") + '" style="padding:6px 11px; font-size:12px;" onclick="kcToggleVideoLike(kcSafeDec(\'' + kcSafeArg(videoId) + '\'))">' + (liked ? "❤️ पसंद किया" : "🤍 पसंद करें") + '</button>' +
           '<button type="button" class="action-btn" style="padding:6px 11px; font-size:12px;" onclick="kcShareVideoLink(kcSafeDec(\'' + kcSafeArg(videoId) + '\'))">🔗 साझा करें</button>' +
+          '<button type=\"button\" class=\"action-btn\" style=\"padding:6px 10px; font-size:12px; color:#D9264E; border-color:rgba(217,38,78,0.4);\" onclick=\"if(typeof kcOpenUgcReportModal===\'function\')kcOpenUgcReportModal(\'video\', kcSafeDec(\'' + kcSafeArg(videoId) + '\'), kcSafeDec(\'' + kcSafeArg(v.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(v.lowerThirdPoet || v.poet || v.author || '') + '\'))\">🚩 रिपोर्ट</button>' +
         '</div>' +
       '</div>' +
       buildThreadedCommentsHTML("video", videoId, "kc-rich-vid-cmt-inp");

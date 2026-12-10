@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE CSS 01: CORE THEME, LAYOUT, READER, ADMIN & FOLDERS */
+/* KAVYA CHAUPAL v26.05 — MODULE CSS 01: CORE THEME, LAYOUT, READER, ADMIN & FOLDERS */
 /* ---------------- SECTION 01: CORE DESIGN TOKENS, THEMES, LAYOUT & BASE COMPONENTS ---------------- */
 :root {
       --bg: #FBF5E8;
@@ -150,7 +150,7 @@
       background: radial-gradient(circle, rgba(247, 217, 126, 0.26), rgba(91, 17, 24, 0.72));
       border: 2.5px solid rgba(243, 212, 126, 0.78);
       box-shadow: 0 0 42px rgba(243, 212, 126, 0.35), inset 0 0 20px rgba(243, 212, 126, 0.2);
-      animation: pulseGlow 2.6s ease-in-out infinite;
+      animation: none;
       overflow: hidden;
       padding: 6px;
     }
@@ -171,7 +171,7 @@
       background: linear-gradient(180deg, #FFF7DC 0%, #F4D27B 55%, #C89027 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      filter: drop-shadow(0 6px 20px rgba(0, 0, 0, 0.45));
+      text-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
     }
     .splash-ornament { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 14px auto 16px; color: #F3D47E; }
     .splash-ornament span { height: 1.5px; width: 58px; background: linear-gradient(90deg, transparent, #F3D47E, transparent); }
@@ -190,7 +190,7 @@
     }
     .splash-btn:active { transform: scale(0.96); }
     .splash-progress { width: 140px; height: 3px; margin: 22px auto 0; border-radius: 99px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-    .splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #F3D47E, #FFF2C2); animation: loadBar 2.05s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .splash-progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, #F3D47E, #FFF2C2); animation: loadBar 0.58s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
 
     @keyframes spinSlow { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes spinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
@@ -3759,7 +3759,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 }
 /* [v21.00] Removed content-visibility:auto to prevent Android WebView white-tile flashes */
 
-/* [v25.94] Royal Folder-inside-Folder, Compact Dropdown Hubs & First-Launch Wizard (Zero-Blur 60fps) */
+/* [v26.05] Royal Folder-inside-Folder, Compact Dropdown Hubs & First-Launch Wizard (Zero-Blur 60fps) */
 .kc-folder-card {
   background: var(--bg-elevated);
   border: 1.5px solid var(--border);
@@ -3934,7 +3934,7 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
   font-size: 12.5px;
 }
 
-/* [v25.94] Instant Tap-Any-Word Meaning Popover & Collapsed Reader Glossary */
+/* [v26.05] Instant Tap-Any-Word Meaning Popover & Collapsed Reader Glossary */
 .kc-tap-w {
   cursor: pointer;
   border-radius: 5px;
@@ -4045,4 +4045,17 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 .jayanti-card .jayanti-quote {
   white-space: pre-line;
   line-height: 1.72;
+}
+
+/* [v26.05] Android 15/16 Edge-to-Edge Safe-Area Support (Google Play API 35+) */
+.app-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(var(--header-height, 64px) + env(safe-area-inset-top, 0px)) !important;
+}
+.bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: calc(var(--nav-height, 70px) + env(safe-area-inset-bottom, 0px)) !important;
+}
+.app-main {
+  padding-bottom: calc(var(--nav-height, 70px) + env(safe-area-inset-bottom, 0px) + 28px);
 }

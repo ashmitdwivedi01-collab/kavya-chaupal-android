@@ -1,0 +1,49 @@
+=== काव्य चौपाल v26.05 — 100% लाइफटाइम फ्री (₹0, बिना कार्ड, बिना Blaze प्लान) कॉल व नोटिफिकेशन सेटअप ===
+
+कोई क्रेडिट कार्ड नहीं, कोई Firebase Blaze प्लान नहीं, कोई लैपटॉप कमांड/कोडिंग नहीं!
+आप केवल अपने ब्राउज़र से 3 मिनट में 100% मुफ़्त पुश सर्वर (Cloudflare Workers — 1,00,000 पुश/दिन जीवनभर फ्री) चालू कर सकते हैं:
+
+चरण 1: Firebase की मुफ़्त Service Account Key डाउनलोड करें (Spark Free Plan पर ही मिलती है)
+  1. ब्राउज़र में https://console.firebase.google.com खोलें और अपना 'kavya-chaupal' प्रोजेक्ट खोलें।
+  2. बाईं ओर ऊपर सेटिंग्स (⚙️) → Project settings → ऊपर 'Service accounts' टैब पर क्लिक करें।
+  3. नीचे नीला बटन 'Generate new private key' → 'Generate key' दबाएँ।
+  4. एक .json फ़ाइल डाउनलोड हो जाएगी। उसे Notepad में खोलकर पूरा टेक्स्ट (शुरू से अंत तक) कॉपी कर लें।
+
+चरण 2: Cloudflare पर लाइफटाइम फ्री पुश सर्वर बनाएँ (बिना क्रेडिट कार्ड)
+  1. https://dash.cloudflare.com खोलकर मुफ़्त अकाउंट बनाएँ (केवल ईमेल से)।
+  2. बाईं ओर 'Compute (Workers)' → 'Workers & Pages' → 'Create' → 'Create Worker' चुनें।
+  3. नाम लिखें: kavya-chaupal-push → 'Deploy' दबाएँ।
+  4. अब 'Edit code' दबाएँ → बाईं ओर लिखा पुराना छोटा कोड पूरा हटा दें → इस फ़ोल्डर की 'worker.js' फ़ाइल का पूरा कोड पेस्ट करें → ऊपर दाएँ 'Deploy' दबाएँ।
+  5. वापस Worker पेज पर 'Settings' → 'Variables and Secrets' → '+ Add' दबाएँ:
+     • Type: Secret
+     • Variable name: FIREBASE_SA_JSON
+     • Value: चरण 1 में कॉपी किया गया .json फ़ाइल का पूरा टेक्स्ट पेस्ट करें → 'Deploy' दबाएँ।
+  6. ऊपर दिख रहा अपना Worker URL कॉपी करें (जैसे: https://kavya-chaupal-push.yourname.workers.dev)।
+
+चरण 3: काव्य चौपाल ऐप में URL सेव करें (एक बार में सभी यूज़र्स पर लागू!)
+  1. नया v26.05 APK इंस्टॉल करके ऐप खोलें।
+  2. ऊपर 👑 एडमिन स्टूडियो → 'सेटिंग्स' टैब खोलें।
+  3. '🚀 लाइफटाइम फ्री पुश सर्वर URL' बॉक्स में अपना Cloudflare Worker URL पेस्ट करें और 'सेटिंग्स सहेजें' दबाएँ।
+  4. वहीं नीचे '🧪 फ्री पुश सर्वर टेस्ट करें' बटन दबाएँ — तुरंत आपके फ़ोन पर असली WhatsApp जैसी कॉल घंटी बज उठेगी!
+
+अब ऐप पूरी तरह बंद रहने पर भी किसी को कॉल, चैट या लाइव स्वर-सभा शुरू करने पर सीधे उनके फ़ोन पर घंटी व नोटिफिकेशन जाएगा — ₹0 जीवनभर!
+
+
+================================================================================
+v26.05 — स्मार्ट डीप-लिंक एवं Google Play Store सेटअप (100% निःशुल्क)
+================================================================================
+1. नया worker.js (v26.05) अपने Cloudflare Worker (kavya-chaupal-push) में
+   पेस्ट करके 'Deploy' दबाएँ।
+2. Deploy होते ही ये सभी लिंक तुरंत लाइव हो जाएँगे:
+   - स्मार्ट डीप-लिंक:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open
+   - Android App Links: https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/.well-known/assetlinks.json
+   - गोपनीयता नीति:     https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy
+   - सेवा की शर्तें:     https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms
+   - खाता हटाने का पेज:  https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/delete-account
+3. जब आपका ऐप Google Play Store पर लाइव हो जाए, तो Cloudflare Worker Settings →
+   Variables में केवल ये दो वैरिएबल जोड़ दें:
+   - PLAY_STORE_LIVE = 1
+   - PLAY_APP_SIGNING_SHA256 = (Play Console → App Integrity से कॉपी किया SHA-256)
+   बस! हर शेयर किया लिंक जिनके फ़ोन में ऐप है उनका ऐप सीधे उसी कविता/स्वर-सभा
+   पर खोलेगा और जिनके पास ऐप नहीं है उन्हें Play Store इंस्टॉल पेज पर ले जाएगा।
+================================================================================

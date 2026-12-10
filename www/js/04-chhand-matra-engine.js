@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 04: HINDI CHHAND, MATRA, 12 GHANAKSHARI, DIRECT EDIT, RIDDLES, JAYANTI & v13.60 ENGINE */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 04: HINDI CHHAND, MATRA, 12 GHANAKSHARI, DIRECT EDIT, RIDDLES, JAYANTI & v13.60 ENGINE */
 /* ============================================================================
    KAVYA CHAUPAL v12.44 —
    1. ZERO-ERROR PROSODY ENGINE (DP 11->2 + MATRA-PATAN ' + TASKEEN + ALIF-VASL + PADANTA GURU)
@@ -63,7 +63,9 @@
       var qPoem = ((document.getElementById("kosh-poem-search") || { value: "" }).value || "").toLowerCase().trim();
       var selG = gSel ? gSel.value : "सभी";
       var selP = pSel ? pSel.value : "सभी";
+      var _blkKk = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
       var allPoems = (state.poems || []).filter(function(p) {
+        if (_blkKk.length && p && p.poet && _blkKk.indexOf(String(p.poet).trim()) !== -1) return false;
         if (selG && selG !== "सभी" && p.genre !== selG) return false;
         if (selP && selP !== "सभी" && p.poet !== selP) return false;
         if (qPoem && (p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(qPoem) === -1) return false;
@@ -81,7 +83,9 @@
     var ptCnt = document.getElementById("kosh-poets-count");
     if (ptGrid) {
       var qPoet = ((document.getElementById("kosh-poet-search") || { value: "" }).value || "").toLowerCase().trim();
+      var _blkKkPt = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
       var poetsList = getAllPoetObjects().filter(function(pt) {
+        if (_blkKkPt.length && pt && pt.name && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
         if (!qPoet) return true;
         return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
       });
@@ -2294,7 +2298,7 @@
     };
   }
 
-  /* [v25.94] Eliminated duplicate mid-parse renderPoemsGrid/renderKavyaKoshTab (single unified boot pass runs after s36!) */
+  /* [v26.05] Eliminated duplicate mid-parse renderPoemsGrid/renderKavyaKoshTab (single unified boot pass runs after s36!) */
 })();
 
 /* ============================================================================
@@ -2618,13 +2622,13 @@
   var SEP_LINE_46 = /^[\s\-–—=_*~•✦❖।॥\.]+$/;
   var META_PREFIX_46 = /^(?:[-–—~©•*]|कवि\s*[:：\-—]|कवयित्री\s*[:：\-—]|रचनाकार\s*[:：\-—]|लेखक\s*[:：\-—]|शायर\s*[:：\-—]|प्रस्तुति\s*[:：\-—]|साभार\s*[:：\-—]|द्वारा\s*[:：\-—]|शीर्षक\s*[:：\-—]|विषय\s*[:：\-—]|विधा\s*[:：\-—]|छंद\s*[:：\-—]|बह्र\s*[:：\-—]|मापनी\s*[:：\-—])/;
   var STANZA_LABEL_46 = /^[\(\[\{✦❖*]*\s*(?:मुखड़ा|स्थाई|अंतरा(?:\s*[0-9०-९]+)?|मतला|मक़्ता|शेर(?:\s*[0-9०-९]+)?|दोहा|सोरठा|चौपाई|रोला|कवित्त|घनाक्षरी|सवैया|ग़ज़ल|गीत|नवगीत|गीतिका|मुक्तक|क़ता|हाइकु|तांका|कुण्डलिया|छप्पय|स्वरचित|अज्ञात)\s*[\)\]\}:：\-—।!]*$/;
-  var EMOJI_EDGE_46 = /^[\s\uD800-\uDBFF\uDC00-\uDFFF\u2600-\u27BF•*—–\-~©]|[\uD800-\uDBFF\uDC00-\uDFFF\u2600-\u27BF©]\s*$/;
-  var STRIP_DECOR_46 = /[\uD800-\uDBFF\uDC00-\uDFFF\u2600-\u27BF•*—–\-~©।॥\(\)\[\]]+/g;
+  var EMOJI_EDGE_46 = /^[\s\uD800-\uDBFF\uDC00-\uDFFF\u2602-\u27BF•*—–\-~©]|[\uD800-\uDBFF\uDC00-\uDFFF\u2602-\u27BF©]\s*$/;
+  var STRIP_DECOR_46 = /[\uD800-\uDBFF\uDC00-\uDFFF\u2602-\u27BF•*—–\-~©।॥\(\)\[\]]+/g;
 
   function cleanWords46(line) {
     return String(line || "").trim()
       .replace(/(?:^|\s)l{1,2}(?=\s|$)/g, " ")
-      .replace(/[\uD800-\uDBFF\uDC00-\uDFFF\u2600-\u27BF।॥,;:!?"“”‘’'~⌄ˇ()\[\]\-—\.]+/g, " ")
+      .replace(/[\uD800-\uDBFF\uDC00-\uDFFF\u2602-\u27BF।॥,;:!?"“”‘’'~⌄ˇ()\[\]\-—\.]+/g, " ")
       .split(/\s+/).map(function(w) { return w.trim(); }).filter(Boolean);
   }
 
@@ -5070,7 +5074,7 @@
     var list = window.getTodaySahityakarBirthdays();
     if (!list.length) return;
     var cur = list[((jayantiIndex % list.length) + list.length) % list.length] || list[0];
-    var appUrl = (typeof window.kcGetAppShareUrl === "function") ? window.kcGetAppShareUrl() : "https://kavya-chaupal.web.app";
+    var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";
     var txt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *") +
       cur.name + "*\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\n📱 सीधे काव्य चौपाल ऐप पर जुड़ें:\n" + appUrl;
     window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
@@ -5308,7 +5312,7 @@
     return html;
   };
 
-  /* [v25.94] Eliminated duplicate mid-parse renderPoemsGrid/renderPoetsDirectory (single unified boot pass runs after s36!) */
+  /* [v26.05] Eliminated duplicate mid-parse renderPoemsGrid/renderPoetsDirectory (single unified boot pass runs after s36!) */
 })();
 
 /* ============================================================================
@@ -5929,7 +5933,7 @@
         wordEndTokenIdxs.push(i);
       }
     }
-    // [v25.94] Parse explicit internal comma/slash yati positions (ignore trailing comma at end of line)
+    // [v26.05] Parse explicit internal comma/slash yati positions (ignore trailing comma at end of line)
     var trimmedL = String(line || "").trim();
     var hasPurnaViramEnd = /[।॥|!?]$/.test(trimmedL);
     var bodyForComma = trimmedL.replace(/[,،;\/।॥|!?\s]+$/g, "");
@@ -6003,7 +6007,7 @@
     };
   }
 
-  // [v25.94] Rola & Sam-Matrik 2-2 Pair (AABB) Rhyme Evaluator (accepts AABB as 100% pure, AAAA as optional!)
+  // [v26.05] Rola & Sam-Matrik 2-2 Pair (AABB) Rhyme Evaluator (accepts AABB as 100% pure, AAAA as optional!)
   function analyzeRolaPairRhyme135(lines, idxs, labelPrefix) {
     if (!idxs || idxs.length < 2) return { radeef: "", qafiyas: [], issues: [], scheme: "एकल पंक्ति" };
     if (idxs.length === 4) {
@@ -6033,7 +6037,7 @@
     return { radeef: fRad, qafiyas: pairQ, issues: pairI, scheme: "द्वि-द्वि चरण समतुकांत (AABB)" };
   }
 
-  // [v25.94] Deep Kundal Word / Ordered Word-Group Loop Checker (1 to 4 consecutive start words == end words!)
+  // [v26.05] Deep Kundal Word / Ordered Word-Group Loop Checker (1 to 4 consecutive start words == end words!)
   function normKundalTok135(w) {
     return String(w || "").normalize("NFC").replace(/़/g, "").replace(/[ँं]/g, "ं").replace(/['’‘"“”`()\[\]{}।॥|,.;:!?—–-]/g, "").trim();
   }
@@ -6674,7 +6678,7 @@
 
       var isValidSum = (sumMode >= 30 && sumMode <= 33) && (oMode >= 15 && oMode <= 17) && (eMode >= 14 && eMode <= 17);
       var varnaBeatsMatra = (vCharanMad + 0.25 < mCharanMad) || (vLineMad + 0.25 < mLineMad);
-      // [v25.94] NEVER merge 2 complete rhyming purna-viram lines (e.g. 26-matra Vishnupad/Gitika with comma yati!) into a 30-varna Ghanakshari!
+      // [v26.05] NEVER merge 2 complete rhyming purna-viram lines (e.g. 26-matra Vishnupad/Gitika with comma yati!) into a 30-varna Ghanakshari!
       var fullMModeChk = modalVal135(ms), fullMMadChk = madAround135(ms, fullMModeChk);
       var looksLikeCompleteMatrikLines = (fullMMadChk <= 0.15 && (
         (n === 2 && linesRhyme135(la[0].line, la[1].line)) ||
@@ -7737,7 +7741,7 @@
     if (!hit && (isUrduForced || isMaapniForced || isGeetikaVidha || la.length >= 3 || !!onlyId)) {
       hit = findBestMaapni135(la, { onlyId: onlyId, allowSoft: true, maxSoft: isUrduForced ? 3 : 1, allowAllGuru: isUrduForced || !!onlyId, allowUrduVasl: isUrduForced, preferPron: isUrduForced, isUrdu: isUrduForced, minRatio: onlyId ? 0.0 : (isUrduForced || isMaapniForced || isGeetikaVidha ? 0.50 : 0.65) });
     }
-    // [v25.94] STRICT TARGET LOCK: If user explicitly selected a target meter in dropdown (`onlyId`), NEVER drop to another chhand!
+    // [v26.05] STRICT TARGET LOCK: If user explicitly selected a target meter in dropdown (`onlyId`), NEVER drop to another chhand!
     if (!hit && onlyId) {
       var allMForce = Array.isArray(window.KC_UNIVERSAL_MAAPNI_METERS) ? window.KC_UNIVERSAL_MAAPNI_METERS : [];
       var fMeter = allMForce.find(function(x) { return x && x.id === onlyId; });
@@ -7950,7 +7954,7 @@
       }
       isRolaOrPairRhyme = true;
     } else if (expM === 23) {
-      // [v25.94] STRICT निश्चल छंद check: 16+7 यति + चरणांत २१ अनिवार्य!
+      // [v26.05] STRICT निश्चल छंद check: 16+7 यति + चरणांत २१ अनिवार्य!
       var y16N = countStrictYati(16), c21N = countEnd("21");
       if (intent.targetId === "m_nishchal" || (y16N >= Math.ceil(en * 0.5) && c21N >= Math.ceil(en * 0.5))) {
         chName = "निश्चल छंद (मापनी-मुक्त सम मात्रिक • 23 मात्रा • 16+7 यति)";

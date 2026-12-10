@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 10: LIVE VISITOR TICKER, HALL OF FAME, HONOR BADGES & GENRE HORIZONTAL SHELVES */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 10: LIVE VISITOR TICKER, HALL OF FAME, HONOR BADGES & GENRE HORIZONTAL SHELVES */
 (function() {
   if (window.__KC_TELEMETRY_V1650__) return;
   window.__KC_TELEMETRY_V1650__ = true;
@@ -792,10 +792,11 @@
     }
     if (!window.state) return null;
 
-    var poems = state.poems || [];
-    var poets = state.poets || [];
-    var comments = state.comments || [];
-    var socialUsers = state.socialUsers || [];
+    var _blkHof = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+    var poems = (state.poems || []).filter(function(p) { return !!p && (!_blkHof.length || _blkHof.indexOf(String(p.poet || "").trim()) === -1); });
+    var poets = (state.poets || []).filter(function(pt) { return !!pt && (!_blkHof.length || _blkHof.indexOf(String(pt.name || "").trim()) === -1); });
+    var comments = (state.comments || []).filter(function(c) { return !!c && (!_blkHof.length || _blkHof.indexOf(String(c.author || c.authorName || "").trim()) === -1); });
+    var socialUsers = (state.socialUsers || []).filter(function(u) { return !!u && (!_blkHof.length || (_blkHof.indexOf(String(u.name || "").trim()) === -1 && _blkHof.indexOf(String(u.email || "").trim()) === -1)); });
 
     // 1. Top Poems (by views + daad*3 + comments*4)
     var topPoems = poems.map(function(p) {
@@ -1263,6 +1264,46 @@
   // Curated 100% Verified, Dignified, Atmospheric Literary & Indian-Heritage Photography (v25.11)
   var REAL_VISUAL_THEMES = [
     {
+      id: "patriotism_himalaya",
+      label: "राष्ट्रभक्ति एवं हिमालय शौर्य",
+      rx: /हिमालय|भारत|तिरंगा|शहीद|सैनिक|सरहद|वतन|देशभक्ति|हिंदुस्तान|स्वाधीनता|क्रांति|शौर्य|रण|वीर/,
+      photos: [
+        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=720&h=960&q=84"
+      ]
+    },
+    {
+      id: "virah_rain_window",
+      label: "विरह, स्मृति एवं वर्षा",
+      rx: /विरह|बिछड़|आँसू|अश्क|तन्हा|अकेला|इंतज़ार|प्रतीक्षा|याद|स्मृति|बारिश|बरसात|सावन|भीग|दरवाज़|खिड़की|दर्द|पीड़ा|जुदाई/,
+      photos: [
+        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=720&h=960&q=84"
+      ]
+    },
+    {
+      id: "rural_village_kisan",
+      label: "ग्रामीण जीवन एवं माटी की सौंध",
+      rx: /गाँव|किसान|खेत|खलिहान|माटी|मिट्टी|पगडंडी|चौपाल|बैल|हल|फसल|अलाव|आँगन|चूल्हा|खपरैल/,
+      photos: [
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1523741543316-beb7fc7023d8?auto=format&fit=crop&w=720&h=960&q=84"
+      ]
+    },
+    {
+      id: "literary_mehfil_pen",
+      label: "काव्य-साधना, गीत एवं लेखनी",
+      rx: /गीत|ग़ज़ल|कविता|छंद|दोहा|कलम|लेखनी|कागज़|स्याही|किताब|पुस्तक|अक्षर|शब्द|काव्य|मनमीत|सुर|संगीत/,
+      photos: [
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=720&h=960&q=84",
+        "https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=720&h=960&q=84"
+      ]
+    },
+
+    {
       id: "devotion_ghat",
       label: "दीप, ज्योति एवं भक्ति",
       rx: /दीया|दिया|दिये|दिए|दीप|दीपक|उजाल|रोशनी|चिराग|बाती|ज्योति|राम|कृष्ण|शिव|ईश्वर|प्रभु|भगवान|मंदिर|आरती|भक्ति|पूजा|घाट|गंगा|तीर्थ|शंख|हनुमान|राधा|मीरा/,
@@ -1591,6 +1632,8 @@
       ? getChaupalSahityaPoems()
       : (state.poems || []);
     if (!sourcePool || !sourcePool.length) sourcePool = state.poems || [];
+    var _blk10 = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+    if (_blk10.length) sourcePool = sourcePool.filter(function(p) { return !(p && p.poet && _blk10.indexOf(String(p.poet).trim()) !== -1); });
 
     var filtered = sourcePool.filter(function(p) {
       if (state.selectedGenre !== "सभी" && p.genre !== state.selectedGenre) return false;

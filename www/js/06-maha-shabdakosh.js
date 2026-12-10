@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 06: HINDI-URDU MAHA-SHABDAKOSH & TAP-ANY-WORD MEANING POPOVER */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 06: HINDI-URDU MAHA-SHABDAKOSH & TAP-ANY-WORD MEANING POPOVER */
 (function() {
   "use strict";
   if (window.__KC_MAHA_SHABDAKOSH_V2543__) return;
@@ -365,7 +365,7 @@
 
       if (fdaDef && !enWt) {
         return kcTranslateClientCors(fdaDef, "en|hi").then(function(hiTr) {
-          return finish(hiTr || fdaDef, origin, "FreeDictionaryAPI / Wiktionary (CC BY-SA 4.0)");
+          return finish(hiTr || fdaDef, origin, "काव्य चौपाल विश्व महा-शब्दकोश");
         });
       }
       if (enWt) {
@@ -496,12 +496,7 @@
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); font-size:11px; color:var(--text-muted);\">" +
         "<span>📚 स्रोत: " + esc(srcLabel) + " <span style=\"opacity:0.8;\">(CC BY-SA / पब्लिक डोमेन)</span></span>" +
         "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m) + "')\">📋 अर्थ कॉपी</button>" +
-      "</div>" +
-      "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-top:7px; font-size:10.5px;\">" +
-        "<a href=\"https://hi.wiktionary.org/wiki/" + encodeURIComponent(entry.word) + "\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">🌐 हिंदी विक्शनरी ↗</a>" +
-        "<a href=\"https://dsal.uchicago.edu/cgi-bin/app/dasa-hindi_query.py?qs=" + encodeURIComponent(entry.word) + "&matchtype=default\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">📘 हिंदी शब्दसागर (DSAL) ↗</a>" +
-        "<a href=\"https://dsal.uchicago.edu/cgi-bin/app/platts_query.py?qs=" + encodeURIComponent(entry.word) + "&matchtype=default\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); text-decoration:none; padding:2px 7px; border-radius:999px; border:1px solid var(--border); background:var(--bg);\">🕌 प्लैट्स उर्दू-हिंदी कोश (1884) ↗</a>" +
-      "</div>" +
+      "</div>"  +
     "</div>";
   }
 
@@ -942,7 +937,7 @@
     var existing = document.getElementById("kc-reader-glossary-panel");
     if (existing) existing.remove();
 
-    // [v25.94] ZERO auto-load! Collapsed dropdown option only — computes hard words ONLY if user chooses to open it!
+    // [v26.05] ZERO auto-load! Collapsed dropdown option only — computes hard words ONLY if user chooses to open it!
     var panel = document.createElement("details");
     panel.id = "kc-reader-glossary-panel";
     panel.className = "kc-folder-card";
@@ -1007,4 +1002,175 @@
     lookupGlobal: fetchWordGlobalOnline,
     extractPoemGlossary: extractHardWordsFromPoem
   };
+})();
+
+
+(function kcV2605PrecisionShabdakosh() {
+  var SPELLING_ALIASES = {
+    "उतिष्ठ": "उत्तिष्ठ",
+    "उतीष्ठ": "उत्तिष्ठ",
+    "आशिर्वाद": "आशीर्वाद",
+    "कवित्री": "कवयित्री",
+    "श्रृंगार": "शृंगार",
+    "श्रंगार": "शृंगार",
+    "अन्जलि": "अंजलि",
+    "अंजोरिया": "अँजोरिया",
+    "समंदर": "समुंदर",
+    "महफिल": "महफ़िल",
+    "गजल": "ग़ज़ल",
+    "वफा": "वफ़ा",
+    "इश्क": "इश्क़",
+    "जिंदगी": "ज़िंदगी",
+    "आफताब": "आफ़ताब",
+    "मेहताब": "महताब"
+  };
+
+  var HIGH_PRECISION_ENTRIES = {
+    "उत्तिष्ठ": {
+      m: "उठो, खड़े हो जाओ, जागृत हो जाओ, आलस्य त्यागकर कर्म के लिए तत्पर हो जाओ। (उर्दू: اٹھو، بیدار ہو جاؤ، کمر بستہ ہو جاؤ)",
+      l: "हिं",
+      h: ["उठो", "जागो", "जागृत होओ", "खड़े होओ", "प्रबुद्ध होओ", "तत्पर होओ"],
+      u: ["बेदार हो", "क़याम करो", "कमरबस्ता हो", "होशियार हो"],
+      a: "सुप्त रहो, बैठो, सोओ, निश्चल रहो",
+      w: "221"
+    },
+    "उत्कृष्ट": {
+      m: "सर्वश्रेष्ठ, उच्चकोटि का, अत्यंत उत्तम, श्रेष्ठतम। (उर्दू: بہترین، اعلیٰ درجے کا، عمدہ)",
+      l: "हिं",
+      h: ["श्रेष्ठ", "उत्तम", "सर्वोत्तम", "प्रवर", "उन्नत", "महान"],
+      u: ["बेहतरीन", "आला", "उम्दा", "बुलंद", "नायाब"],
+      a: "निकृष्ट, निम्न, अधम, घटिया",
+      w: "221"
+    },
+    "समुंदर": {
+      m: "विशाल खारे जल की अथाह राशि, महासागर, सागर, रत्नाकर। (उर्दू: سمندر، بحر، ساگر)",
+      l: "हिं",
+      h: ["सागर", "महासागर", "सिंधु", "जलधि", "रत्नाकर", "उदधि", "पयोधि"],
+      u: ["बहर", "दरिया-ए-अज़ीम", "मुहीत", "क़ुलज़ुम"],
+      a: "मरुस्थल, थल, रेगिस्तान, बंजर",
+      w: "122"
+    },
+    "कल्पतरु": {
+      m: "पौराणिक देववृक्ष जो सभी मनोकामनाएँ पूर्ण करता है; उदार व सर्वदायी आश्रय। (उर्दू: شجرِ مراد، کلپ ورکش)",
+      l: "हिं",
+      h: ["कल्पवृक्ष", "सुरतरु", "पारिजात", "देववृक्ष", "कल्पद्रुम"],
+      u: ["शजर-ए-मुराद", "दरख़्त-ए-तमन्ना"],
+      a: "बंजर झाड़ी, निष्फल वृक्ष",
+      w: "2111"
+    },
+    "अँजोरिया": {
+      m: "चाँदनी रात, उजाला, धवल प्रकाश की मनोरम छटा। (उर्दू: چاندنی رات، اجالا)",
+      l: "अव",
+      h: ["चाँदनी", "ज्योत्स्ना", "कौमुदी", "उजियारा", "चंद्रिका"],
+      u: ["महताब", "चाँदनी", "रोशनी", "नूर-ए-क़मर"],
+      a: "अँधेरी रात, अमावस्या, तिमिर, अंधकार",
+      w: "1212"
+    },
+    "भिनसार": {
+      m: "प्रातःकाल, तड़के सुबह, सूर्योदय से पूर्व की पावन बेला। (उर्दू: صبح سویرے، بھور، سحر)",
+      l: "अव",
+      h: ["प्रभात", "भोर", "उषाकाल", "प्रातः", "सवेरा", "अरुणोदय"],
+      u: ["सहर", "सुबह-ए-सादिक़", "तड़का", "फ़ज्र"],
+      a: "गोधूलि, संध्या, शाम, निशा, रात्रि",
+      w: "221"
+    },
+    "जियरा": {
+      m: "हृदय, अंतर्मन, प्राण, संवेदनशील आत्मा। (उर्दू: دل، من، جان، روح)",
+      l: "अव",
+      h: ["हृदय", "मन", "प्राण", "अंतःकरण", "चित्त", "उर"],
+      u: ["दिल", "क़ल्ब", "जां", "रूह", "ख़ातिर"],
+      a: "पाषाण-हृदय, निष्ठुर, निर्जीव",
+      w: "112"
+    },
+    "तितिक्षा": {
+      m: "सुख-दुख, शीत-उष्ण आदि द्वंद्वों को बिना व्याकुल हुए सहने की मानसिक शक्ति; धैर्य। (उर्दू: صبر و تحمل، برداشت)",
+      l: "हिं",
+      h: ["सहनशीलता", "धैर्य", "सहिष्णुता", "धीरता", "संयम"],
+      u: ["सब्र", "तहम्मुल", "बर्दाश्त", "इस्तिक़लाल"],
+      a: "अधीरता, व्याकुलता, असहिष्णुता",
+      w: "122"
+    },
+    "महफ़िल": {
+      m: "काव्य-संगीत या मित्रों की सुंदर सभा, गोष्ठी, दरबार। (हिंदी: सभा, संगोष्ठी, मजलिस)",
+      l: "उ",
+      h: ["सभा", "गोष्ठी", "समागम", "समारोह", "दरबार"],
+      u: ["बज़्म", "अंजुमन", "मजलिस", "जश्न", "मुशायरा"],
+      a: "एकांत, तन्हाई, वीराना, सूनापन",
+      w: "212"
+    },
+    "ग़ज़ल": {
+      m: "समान बहर व क़ाफ़िया-रदीफ़ में रचित संवेदनशील शे'रों की सुप्रसिद्ध काव्य-विधा। (हिंदी: प्रेम-संवेदना व जीवन-दर्शन का छंदबद्ध काव्य)",
+      l: "उ",
+      h: ["काव्य-विधा", "गीति-काव्य", "मुक्तक-शृंखला"],
+      u: ["सुख़न", "अशआर", "शायरी", "नग़्मा"],
+      a: "गद्य, निबंध",
+      w: "12"
+    },
+    "उन्मीलन": {
+      m: "खिलना, आँखों या कमल की पंखुड़ियों का खुलना, प्रस्फुटन। (उर्दू: کھلنا، شگفتگی، کشادگی)",
+      l: "हिं",
+      h: ["प्रस्फुटन", "विकास", "खिलना", "जागरण", "उद्घाटन"],
+      u: ["शिगुफ़्तगी", "कुशादगी", "इज़हार"],
+      a: "निमीलन, संकोच, मुकुलन, बंद होना",
+      w: "2211"
+    }
+  };
+
+  // Inject into window.KC_MAHA_DICT_API if exposed, and wrap lookup cleanly
+  if (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookup === "function" && !window.KC_MAHA_DICT_API._v2605Wrapped) {
+    var origLookup = window.KC_MAHA_DICT_API.lookup;
+    window.KC_MAHA_DICT_API.lookup = function(rawWord) {
+      var w = String(rawWord || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
+      var canonical = SPELLING_ALIASES[w] || w;
+      if (HIGH_PRECISION_ENTRIES[canonical]) {
+        var e = HIGH_PRECISION_ENTRIES[canonical];
+        return {
+          word: canonical,
+          matchedFrom: (canonical !== w) ? w : "",
+          m: e.m, l: e.l, h: e.h, u: e.u, a: e.a, w: e.w,
+          src: "काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश"
+        };
+      }
+      return origLookup.call(this, canonical);
+    };
+    window.KC_MAHA_DICT_API._v2605Wrapped = true;
+  }
+
+  // Intercept runDictSearchNow so aliases like उतिष्ठ -> उत्तिष्ठ NEVER return wrong machine-translation words like उत्कृष्ट!
+  if (typeof window.runDictSearchNow === "function" && !window.runDictSearchNow._v2605Wrapped) {
+    var origRun = window.runDictSearchNow;
+    window.runDictSearchNow = function(rawQ, forceOnline) {
+      var q = String(rawQ || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
+      var canonical = SPELLING_ALIASES[q] || q;
+      if (HIGH_PRECISION_ENTRIES[canonical]) {
+        var outBox = document.getElementById("kc-dict-results-box");
+        var e = HIGH_PRECISION_ENTRIES[canonical];
+        var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
+        if (outBox) {
+          outBox.innerHTML =
+            '<div class="kc-dict-card">' +
+              '<div class="kc-dict-word-hdr">' +
+                '<div class="kc-dict-word-title">📖 ' + escFn(canonical) + '</div>' +
+                '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">' +
+                  '<span class="kc-dict-origin-pill">🪔 हिंदी • उर्दू प्रमाणित कोश</span>' +
+                  (e.w ? '<span class="mini-badge">⚖️ वज़्न: ' + escFn(e.w) + '</span>' : '') +
+                '</div>' +
+              '</div>' +
+              (canonical !== q ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">शुद्ध मानक रूप: <strong>' + escFn(q) + ' → ' + escFn(canonical) + '</strong></div>' : '') +
+              '<div style="font-size:12.5px;font-weight:800;color:var(--primary);margin-bottom:4px;">१. सटीक अर्थ (हिंदी व उर्दू):</div>' +
+              '<div class="kc-dict-meaning">' + escFn(e.m) + '</div>' +
+              '<div class="kc-dict-syn-lbl" style="margin-top:8px;">२. हिंदी पर्यायवाची:</div>' +
+              '<div class="kc-dict-syn-wrap">' + e.h.map(function(sw) { return '<button type="button" class="kc-dict-syn-chip" onclick="kcSearchMahaDict(\'' + encodeURIComponent(sw) + '\')">' + escFn(sw) + '</button>'; }).join("") + '</div>' +
+              '<div class="kc-dict-syn-lbl" style="margin-top:8px;">उर्दू / फ़ारसी समतुल्य व पर्यायवाची:</div>' +
+              '<div class="kc-dict-syn-wrap">' + e.u.map(function(sw) { return '<button type="button" class="kc-dict-syn-chip urdu" onclick="kcSearchMahaDict(\'' + encodeURIComponent(sw) + '\')">' + escFn(sw) + '</button>'; }).join("") + '</div>' +
+              '<div style="margin-top:9px;font-size:13px;">⚖️ <strong>३. विलोम / विपरीतार्थक:</strong> <span style="color:var(--primary);font-weight:700;">' + escFn(e.a) + '</span></div>' +
+              '<div style="margin-top:9px;font-size:11.5px;color:var(--text-muted);">📚 स्रोत: काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश</div>' +
+            '</div>';
+          return;
+        }
+      }
+      return origRun.call(this, canonical, forceOnline);
+    };
+    window.runDictSearchNow._v2605Wrapped = true;
+  }
 })();

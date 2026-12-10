@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
 /* ============================================================================
    KAVYA CHAUPAL — PHONE NOTIFICATION, BACKGROUND CALL ALERT & FCM PUSH ENGINE
    (Modular Add-on: Keeps the perfected WebRTC Calling Engine 100% Untouched)
@@ -131,7 +131,7 @@
     } catch (e) {}
   };
 
-  /* 4. WhatsApp-style OS Heads-Up Notification for Incoming Calls */
+  /* 4. Native OS Heads-Up Notification for Incoming Calls */
   window.showIncomingCallSystemNotification = function(callDoc) {
     if (!callDoc) return;
     var _nRoom = callDoc.id || callDoc.roomId || "";
@@ -1021,12 +1021,12 @@
         var tries = attempt || 0;
         if (window.pdfjsLib) {
           if (window.pdfjsLib.GlobalWorkerOptions) {
-            window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+            window.pdfjsLib.GlobalWorkerOptions.workerSrc = (window.KC_PLAY_STORE_BUILD || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) ? "./vendor/pdf.worker.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
           }
           onReady();
           return;
         }
-        if (tries === 4 && !document.getElementById("kc-pdfjs-fallback-script")) {
+        if (tries === 4 && !window.KC_PLAY_STORE_BUILD && !document.getElementById("kc-pdfjs-fallback-script")) {
           try {
             var scPdf = document.createElement("script");
             scPdf.id = "kc-pdfjs-fallback-script";
@@ -1208,5 +1208,5 @@
   /* ---------------- 6. ZERO-BARRIER PHONE RING & NOTIFICATION DISPATCH ---------------- */
   /* [v25.32] Duplicate showIncomingCallOverlay chime/notification wrapper retired cleanly */
 
-  /* [v25.94] Single-pass boot: tab-about renders lazily when opened or via unified boot pass */
+  /* [v26.05] Single-pass boot: tab-about renders lazily when opened or via unified boot pass */
 })();

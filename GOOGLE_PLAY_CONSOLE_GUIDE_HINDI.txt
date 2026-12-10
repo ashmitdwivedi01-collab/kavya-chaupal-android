@@ -1,0 +1,74 @@
+================================================================================
+काव्य चौपाल (v26.05) — Google Play Store 100% फाइनल पब्लिशिंग गाइड (Android 16 / API 36)
+================================================================================
+यह संस्करण Google Play Store (2026–2027) के हर तकनीकी व नीति मानक के 100% अनुरूप है:
+• Target SDK & Compile SDK: API 36 (Android 16) • minSdk: 23
+• AGP 8.9.1 + Gradle 8.11.1 + JDK 21 + 16 KB Page-Size ELF Alignment
+• Play Store .aab में 0% प्रतिबंधित कोड (न APK इंस्टॉलर, न रिमोट OTA, न बैटरी छूट, न पोर्ट्रेट लॉक!)
+• Edge-to-Edge WindowInsetsCompat + HTTPS-Only NetworkSecurityConfig
+• सभी 4 अनिवार्य कानूनी वेब पेज + स्मार्ट Android App Links + UGC रिपोर्ट/ब्लॉक + इन-ऐप खाता विलोपन
+
+--------------------------------------------------------------------------------
+चरण 1: Cloudflare Worker (worker_v26_05.js) डिप्लॉय करें
+--------------------------------------------------------------------------------
+Cloudflare Dashboard → Workers → kavya-chaupal-push में worker_v26_05.js पेस्ट
+करके 'Deploy' दबाएँ। इसके बाद ये सभी URL तुरंत लाइव हो जाएँगे (ईमेल: ashmitdwivedi01@gmail.com):
+  • Privacy Policy URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy
+  • Delete Account URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/delete-account
+  • Child Safety (CSAE):  https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/child-safety
+  • Terms of Service:     https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms
+  • Android App Links:    https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/.well-known/assetlinks.json
+  • Smart Deep-Link Hub:  https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open
+
+--------------------------------------------------------------------------------
+चरण 2: Windows लैपटॉप पर 1 बार अपना Play Store Release Keystore बनाएँ (2 मिनट)
+--------------------------------------------------------------------------------
+Windows में PowerShell खोलें और ये 2 कमांड चलाएँ:
+
+1) Keystore फ़ाइल बनाएँ (पासवर्ड याद रखें और फ़ाइल को Google Drive/USB में सुरक्षित रखें!):
+   keytool -genkeypair -v -keystore kavya-play-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias kavyachaupal
+
+2) Keystore को Base64 टेक्स्ट में बदलकर क्लिपबोर्ड पर कॉपी करें:
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("kavya-play-release.jks")) | Set-Clipboard
+
+3) GitHub रिपॉजिटरी → Settings → Secrets and variables → Actions → New repository secret
+   में ये 4 Secrets जोड़ दें:
+   - KEYSTORE_BASE64   → क्लिपबोर्ड से Base64 पेस्ट करें
+   - KEYSTORE_PASSWORD → जो पासवर्ड आपने ऊपर डाला
+   - KEY_ALIAS         → kavyachaupal
+   - KEY_PASSWORD      → वही पासवर्ड
+
+--------------------------------------------------------------------------------
+चरण 3: GitHub Actions चलाएँ और Signed Play Store .aab डाउनलोड करें
+--------------------------------------------------------------------------------
+• Actions पूरा होते ही "KavyaChaupal-v26.05-PlayStore-AAB" में सीधे Play Console पर
+  अपलोड करने योग्य Signed `app-release.aab` मिल जाएगा।
+• साथ ही "KavyaChaupal-v26.05-APK" में सीधे फ़ोन में इंस्टॉल करने वाला APK भी रहेगा।
+
+--------------------------------------------------------------------------------
+चरण 4: Google Play Console में भरने योग्य तैयार जानकारी
+--------------------------------------------------------------------------------
+1) App Content → Privacy Policy / Delete Account / Child Safety:
+   ऊपर चरण 1 के चारों लाइव लिंक भरें।
+2) App Access (रिव्यूअर के लिए डेमो लॉगिन):
+   Play Console → App Content → App Access में एक टेस्ट ईमेल व पासवर्ड अवश्य दें ताकि
+   Google रिव्यूअर लॉगिन करके कविता पोस्ट, स्वर-सभा व रिपोर्ट बटन की जाँच कर सकें।
+3) Permissions Declaration (USE_FULL_SCREEN_INTENT):
+   "Kavya Chaupal provides real-time peer-to-peer audio and video calling between
+    Hindi literary community members. USE_FULL_SCREEN_INTENT is strictly used for
+    ringing incoming call alerts on the lockscreen (IncomingCallActivity)."
+4) Play Store पर लाइव होने के बाद स्मार्ट डीप-लिंक चालू करना:
+   Cloudflare Worker → Settings → Variables में ये 2 वैरिएबल जोड़ें:
+   - PLAY_STORE_LIVE = 1
+   - PLAY_APP_SIGNING_SHA256 = (Play Console → App Integrity → App signing key SHA-256)
+   बस! शेयर किए गए हर लिंक पर ऐप वाले सीधे उसी रचना/स्वर-सभा पर और बिना ऐप वाले
+   सीधे Google Play Store इंस्टॉल पेज पर पहुँचेंगे।
+
+5) Google Play पर 1-टैप Google Login व App Links चलाने हेतु अनिवार्य SHA-1/SHA-256 चरण:
+   पहली बार .aab अपलोड करने के बाद Play Console → Setup → App integrity →
+   App signing में "App signing key certificate" का SHA-1 व SHA-256 कॉपी करें:
+   • Firebase Console → Project Settings → Your Apps (com.kavyachaupal.app) में
+     Upload Key का SHA-1 और Play App Signing का SHA-1 दोनों जोड़ें, फिर ताज़ा
+     google-services.json डाउनलोड करके GitHub रिपॉजिटरी में अपडेट कर दें।
+   • Cloudflare Worker Variables में PLAY_APP_SIGNING_SHA256 जोड़ दें।
+================================================================================

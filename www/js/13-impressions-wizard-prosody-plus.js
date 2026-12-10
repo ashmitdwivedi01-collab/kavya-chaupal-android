@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v25.94 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
+/* KAVYA CHAUPAL v26.05 — MODULE JS 13: VIEW IMPRESSIONS, FIRST-LAUNCH ALERT WIZARD, HINDI/URDU PILLARS & 12 SCHOLAR SOURCES */
 (function() {
   "use strict";
   if (window.__KC_EYE_IMPRESSIONS_V2510__) return;
@@ -111,8 +111,9 @@
       ? window.kcGetNativeCallSetupStatus()
       : { nativeBridge: isNative, postNotifications: ("Notification" in window && Notification.permission === "granted"), fullScreenIntent: true, batteryUnrestricted: true, sdkInt: 0, manufacturer: "" };
     var needPost = !st.postNotifications;
-    var needBat = !!(st.nativeBridge && !st.batteryUnrestricted);
-    var needFsi = !!(st.nativeBridge && st.sdkInt >= 34 && !st.fullScreenIntent);
+    var _isPlayMode = !!(window.KC_PLAY_STORE_BUILD || st.playStoreBuild);
+    var needBat = !!(!_isPlayMode && st.nativeBridge && !st.batteryUnrestricted);
+    var needFsi = !!(!_isPlayMode && st.nativeBridge && st.sdkInt >= 34 && !st.fullScreenIntent);
     var allReady = !needPost && !needBat && !needFsi;
     return { st: st, needPost: needPost, needBat: needBat, needFsi: needFsi, allReady: allReady };
   }
@@ -149,10 +150,12 @@
         "<span style=\"font-weight:800; color:" + (st.postNotifications ? "#15803D" : "#B45309") + ";\">" + (st.postNotifications ? "✅ चालू" : "⏳ बाकी") + "</span>" +
       "</div>" +
       (st.nativeBridge ? (
+        (!(window.KC_PLAY_STORE_BUILD || st.playStoreBuild) ? (
         "<div class=\"kc-wiz-row " + (st.batteryUnrestricted ? "ok" : "") + "\">" +
           "<span>🔋 <strong>बंद फ़ोन में तुरंत कॉल घंटी (बैटरी छूट)</strong></span>" +
           "<span style=\"font-weight:800; color:" + (st.batteryUnrestricted ? "#15803D" : "#B45309") + ";\">" + (st.batteryUnrestricted ? "✅ चालू" : "⏳ बाकी") + "</span>" +
-        "</div>" +
+        "</div>"
+        ) : "") +
         (st.sdkInt >= 34 ? (
           "<div class=\"kc-wiz-row " + (st.fullScreenIntent ? "ok" : "") + "\">" +
             "<span>📞 <strong>लॉकस्क्रीन पर फुल-स्क्रीन कॉल</strong></span>" +
@@ -185,7 +188,7 @@
       if (markDone) {
         localStorage.setItem(WIZ_DONE_KEY, "1");
       } else {
-        localStorage.setItem(WIZ_SNOOZE_KEY, String(Date.now() + 259400000));
+        localStorage.setItem(WIZ_SNOOZE_KEY, String(Date.now() + 259200000));
       }
     } catch (e) {}
   };
@@ -335,7 +338,7 @@
 
     var sel = document.getElementById("matra-target-select");
     if (sel) {
-      // [v25.94] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
+      // [v26.05] Snapshot ALL optgroups once; physically detach/reattach for 100% Android WebView native spinner compatibility!
       if (!sel._kcAllOptgroups2555 || sel.querySelectorAll("optgroup").length > sel._kcAllOptgroups2555.length) {
         var snap = [];
         var curOgs = sel.querySelectorAll("optgroup");
