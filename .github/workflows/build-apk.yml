@@ -1892,9 +1892,10 @@ jobs:
             "android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java",
             "android/app/build.gradle"
           ]
+          os.makedirs("/tmp/kc_direct_bak", exist_ok=True)
           for p in bk_pairs:
             if os.path.exists(p):
-              shutil.copyfile(p, p + ".direct_bak")
+              shutil.copyfile(p, "/tmp/kc_direct_bak/" + p.replace("/", "__"))
 
           # 1. Sanitize www/index.html for Google Play Store (ZERO .apk URL, ZERO early OTA document.write, Play-Store About copy!)
           idx_p = "www/index.html"
@@ -2100,10 +2101,12 @@ jobs:
           fi
           cd ..
           for f in www/index.html www/js/01-core-app.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/build.gradle; do
-            if [ -f "${f}.direct_bak" ]; then
-              mv "${f}.direct_bak" "${f}"
+            _bak="/tmp/kc_direct_bak/${f//\/__}"
+            if [ -f "$_bak" ]; then
+              mv "$_bak" "${f}"
             fi
           done
+          rm -rf /tmp/kc_direct_bak
           rm -f android/app/play-release.keystore
 
       - name: 9C. Upload Google Play Store App Bundle (.aab)
