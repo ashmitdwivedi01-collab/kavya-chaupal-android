@@ -195,7 +195,11 @@
     var now = Date.now();
     var lastHitTs = 0;
     try { lastHitTs = Number(localStorage.getItem("kc_last_visit_hit_ts") || 0); } catch (e) {}
-    if (lastHitTs && (now - lastHitTs) < 1800000) {
+    if (lastHitTs && (now - lastHitTs) < 60000) {
+      tele.dailyMap[todayKey] = Math.max(1, Number(tele.dailyMap[todayKey] || 0));
+      tele.todayVisits = tele.dailyMap[todayKey];
+      tele.totalVisits = Math.max(Number(tele.totalVisits || 0), tele.todayVisits);
+      saveTeleCache();
       renderLiveVisitorTicker(false);
       return;
     }

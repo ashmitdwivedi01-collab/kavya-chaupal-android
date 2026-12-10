@@ -2108,24 +2108,20 @@ var DIYA_SVG = "<svg width=\"48\" height=\"48\" viewBox=\"0 0 64 64\" fill=\"non
 
 var _kcLastBrandLogoRendered = "__unset__";
 function renderBrandLogo() {
-  var logo = (state.settings.logo || "").trim();
+  var rawLogo = (state && state.settings && state.settings.logo || "").trim();
+  var logo = rawLogo || window.KC_LOGO_FALLBACK_DATA_URL || "./icon-512.png";
+  var fb = window.KC_LOGO_FALLBACK_DATA_URL || "./icon-512.png";
   if (_kcLastBrandLogoRendered === logo) return;
   _kcLastBrandLogoRendered = logo;
   var splashEl = document.getElementById("splash-logo-wrap");
   var hdrEl = document.getElementById("hdr-logo-wrap");
   var aboutEl = document.getElementById("about-logo-wrap");
   var favLink = document.getElementById("favicon-link");
-  if (logo) {
-    var logoFbAttr = " onerror=\"if(window.KC_LOGO_FALLBACK_DATA_URL&&this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;\"";
-    if (splashEl) splashEl.innerHTML = "<img src=\"" + esc(logo) + "\" alt=\"काव्य चौपाल लोगो\"" + logoFbAttr + ">";
-    if (hdrEl) hdrEl.innerHTML = "<img src=\"" + esc(logo) + "\" alt=\"लोगो\"" + logoFbAttr + ">";
-    if (aboutEl) aboutEl.innerHTML = "<img src=\"" + esc(logo) + "\" alt=\"काव्य चौपाल लोगो\"" + logoFbAttr + ">";
-    if (favLink) favLink.href = logo;
-  } else {
-    if (splashEl) splashEl.innerHTML = DIYA_SVG;
-    if (hdrEl) hdrEl.textContent = "का";
-    if (aboutEl) aboutEl.innerHTML = DIYA_SVG;
-  }
+  var logoFbAttr = " onerror=\"if(!this._kcFbDone){this._kcFbDone=1;this.src='" + String(fb).replace(/'/g, "\\'") + "';}\"";
+  if (splashEl) splashEl.innerHTML = "<img src=\"" + esc(logo) + "\" alt=\"काव्य चौपाल लोगो\"" + logoFbAttr + " style=\"width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;\">";
+  if (hdrEl) hdrEl.innerHTML = "<img id=\"kc-hdr-logo-img\" src=\"" + esc(logo) + "\" alt=\"काव्य चौपाल लोगो\"" + logoFbAttr + " style=\"width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;\">";
+  if (aboutEl) aboutEl.innerHTML = "<img src=\"" + esc(logo) + "\" alt=\"काव्य चौपाल लोगो\"" + logoFbAttr + " style=\"width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;\">";
+  if (favLink) favLink.href = logo;
 }
 
 function extractYouTubeId(url) {
@@ -4218,7 +4214,7 @@ function renderAll() {
   var abTag = document.getElementById("about-tagline");
   if (abTag) abTag.textContent = state.settings.tagline || "";
   var abDesc = document.getElementById("about-desc");
-  if (abDesc) abDesc.textContent = state.settings.aboutText || "";
+  if (abDesc) abDesc.textContent = (state.settings && state.settings.aboutText) || (DEFAULT_SETTINGS && DEFAULT_SETTINGS.aboutText) || "";
 
   var favBadge = document.getElementById("hdr-fav-badge");
   if (favBadge) {

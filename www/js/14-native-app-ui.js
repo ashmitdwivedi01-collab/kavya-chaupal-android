@@ -718,3 +718,80 @@
     window.renderAdminStudio._kcUgcHooked = true;
   }
 })();
+
+
+(function kcV100MasterQualityPolish() {
+  if (window.__KC_V100_MASTER_POLISH__) return;
+  window.__KC_V100_MASTER_POLISH__ = true;
+
+  function applyMasterLogoLock() {
+    var logo = window.KC_LOGO_FALLBACK_DATA_URL || "./icon-512.png";
+    if (!logo) return;
+    ["splash-logo-wrap", "hdr-logo-wrap", "about-logo-wrap"].forEach(function(id) {
+      var wrap = document.getElementById(id);
+      if (!wrap) return;
+      var img = wrap.querySelector("img");
+      if (!img) {
+        img = document.createElement("img");
+        if (id === "hdr-logo-wrap") img.id = "kc-hdr-logo-img";
+        img.alt = "काव्य चौपाल लोगो";
+        img.style.cssText = "width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;";
+        wrap.innerHTML = "";
+        wrap.appendChild(img);
+      }
+      if (!img.getAttribute("src") || (img.complete && img.naturalWidth === 0)) {
+        img.src = logo;
+      }
+    });
+    var fav = document.getElementById("favicon-link");
+    if (fav && (!fav.href || fav.href.indexOf("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAgAAAAIA") === 0)) {
+      fav.href = logo;
+    }
+  }
+
+  function applyAboutHierarchyPolish() {
+    var aboutTab = document.getElementById("tab-about");
+    if (!aboutTab) return;
+    var followPanel = document.getElementById("kc-about-follow-panel");
+    var adminsSec = document.getElementById("about-admins-section");
+    if (followPanel && adminsSec && adminsSec.parentNode === followPanel.parentNode) {
+      // Ensure Admins / Management Mandal appears right after About intro & before personal follow network
+      if (followPanel.compareDocumentPosition(adminsSec) & Node.DOCUMENT_POSITION_FOLLOWING) {
+        followPanel.parentNode.insertBefore(adminsSec, followPanel);
+      }
+    }
+    var abDesc = document.getElementById("about-desc");
+    if (abDesc && !String(abDesc.textContent || "").trim()) {
+      abDesc.textContent = "काव्य चौपाल हिंदी साहित्य, छंद, गीत, ग़ज़ल और संवेदनशील अभिव्यक्ति को समर्पित एक सशक्त डिजिटल साहित्यिक मंच है।";
+    }
+  }
+
+  function applyStudioFramingGuard() {
+    var stg = document.getElementById("kcs18-stage");
+    if (!stg) return;
+    var rail = stg.querySelector(".kcs18-rail");
+    if (rail) {
+      rail.style.zIndex = "12";
+      rail.style.right = "8px";
+    }
+    var bot = stg.querySelector(".kcs18-hud-bottom");
+    if (bot) {
+      bot.style.zIndex = "12";
+    }
+  }
+
+  function runAllMasterGuards() {
+    try { applyMasterLogoLock(); } catch (e) {}
+    try { applyAboutHierarchyPolish(); } catch (e) {}
+    try { applyStudioFramingGuard(); } catch (e) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runAllMasterGuards);
+  } else {
+    runAllMasterGuards();
+  }
+  setTimeout(runAllMasterGuards, 300);
+  setTimeout(runAllMasterGuards, 1200);
+  window.addEventListener("kc-app-ready", runAllMasterGuards);
+})();

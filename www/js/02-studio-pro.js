@@ -1143,7 +1143,7 @@
           { video: true, audio: false }
         ]
       : [
-          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 720 : 1080 }, height: { ideal: isSd ? 1280 : 1920 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 720 : 1280 }, height: { ideal: isSd ? 960 : 720 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
           { video: { facingMode: { ideal: facing }, width: { ideal: 720 }, height: { ideal: 1280 }, frameRate: { ideal: 30 } }, audio: audCfg },
           { video: { facingMode: { ideal: facing } }, audio: audCfg },
           { video: { facingMode: facing }, audio: true },
