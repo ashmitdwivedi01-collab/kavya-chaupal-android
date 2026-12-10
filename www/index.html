@@ -88,7 +88,7 @@
         <span class="brand-sync-pip" id="sync-dot" title="लाइव क्लाउड स्थिति"></span>
         <div class="kc-appbar-brand-txt">
           <span class="kc-appbar-title font-royal" id="hdr-title">काव्य चौपाल</span>
-          <span class="kc-appbar-sub" id="sync-label">साहित्य दरबार</span>
+          <span class="kc-appbar-sub" id="sync-label" style="display:none;"></span>
         </div>
       </div>
       <div class="header-actions kc-native-hdr-actions">
@@ -537,9 +537,9 @@
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="action-btn gold" style="padding:8px 13px; font-size:12.5px;" onclick="kcShareEntityLink('app','','काव्य चौपाल — साहित्य का शाही उत्सव','हिंदी कविता, स्वर-सभा, छंद-मात्रा गणक व स्टूडियो')">📲 काव्य चौपाल ऐप शेयर करें</button>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy" target="_blank" rel="noopener">📜 गोपनीयता नीति</a>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms" target="_blank" rel="noopener">⚖️ सेवा की शर्तें</a>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/child-safety" target="_blank" rel="noopener">👶 बाल सुरक्षा नीति</a>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppLegalModal('privacy')">📜 गोपनीयता नीति</button>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppLegalModal('terms')">⚖️ सेवा की शर्तें</button>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppLegalModal('child_safety')">👶 बाल सुरक्षा नीति</button>
           <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="if(typeof kcOpenBlockedUsersModal==='function')kcOpenBlockedUsersModal()">🚫 ब्लॉक सूची</button>
           <button type="button" class="action-btn danger" style="padding:8px 13px; font-size:12.5px;" onclick="if(typeof kcRequestInAppAccountDeletion==='function')kcRequestInAppAccountDeletion()">🗑️ मेरा खाता स्थायी रूप से हटाएँ</button>
         </div>

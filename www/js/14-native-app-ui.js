@@ -795,3 +795,101 @@
   setTimeout(runAllMasterGuards, 1200);
   window.addEventListener("kc-app-ready", runAllMasterGuards);
 })();
+
+
+(function kcV100CompleteExperiencePolish() {
+  if (window.__KC_V100_COMPLETE_POLISH__) return;
+  window.__KC_V100_COMPLETE_POLISH__ = true;
+
+  function hideHeaderSubNoise() {
+    var lbl = document.getElementById("sync-label");
+    if (lbl) {
+      lbl.textContent = "";
+      lbl.style.display = "none";
+    }
+  }
+
+  function cleanAboutTabFocus() {
+    // Hide personal follower/following network panel inside About tab so About stays dedicated to Kavya Chaupal & Admins
+    var followPanel = document.getElementById("kc-about-follow-panel");
+    if (followPanel) {
+      followPanel.style.display = "none";
+      followPanel.innerHTML = "";
+    }
+    var aboutTab = document.getElementById("tab-about");
+    if (aboutTab) {
+      var adminsSec = document.getElementById("about-admins-section");
+      var socialCard = aboutTab.querySelector("#social-links-grid");
+      if (adminsSec && socialCard && adminsSec.parentNode === socialCard.parentNode) {
+        if (socialCard.compareDocumentPosition(adminsSec) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          socialCard.parentNode.insertBefore(adminsSec, socialCard);
+        }
+      }
+    }
+  }
+
+  window.kcOpenInAppLegalModal = function(kind) {
+    var titles = {
+      privacy: "📜 गोपनीयता नीति — काव्य चौपाल",
+      terms: "⚖️ सेवा की शर्तें — काव्य चौपाल",
+      child_safety: "👶 बाल सुरक्षा नीति — काव्य चौपाल"
+    };
+    var bodies = {
+      privacy: "काव्य चौपाल साहित्यिक परिवार आपकी गोपनीयता का सम्मान करता है। आपका नाम, ईमेल व प्रोफ़ाइल चित्र केवल आपके साहित्यिक परिचय, रचना प्रकाशन और सामुदायिक संवाद के लिए सुरक्षित रूप से सहेजे जाते हैं। व्यक्तिगत डेटा किसी तृतीय-पक्ष को बेचा नहीं जाता।",
+      terms: "काव्य चौपाल पर सभी सदस्य मौलिक, सभ्य एवं गरिमामय साहित्यिक रचनाएँ व टिप्पणियाँ साझा करें। किसी भी अनुचित, अपमानजनक या कॉपीराइट उल्लंघन करने वाली सामग्री की सूचना रिपोर्ट विकल्प से दें; व्यवस्थापक मंडल द्वारा उस पर समुचित कार्रवाई की जाती है।",
+      child_safety: "काव्य चौपाल एक स्वच्छ एवं परिवार-अनुकूल साहित्यिक मंच है। बाल शोषण, दुर्व्यवहार या किसी भी प्रकार की असुरक्षित सामग्री के प्रति शून्य सहिष्णुता (Zero Tolerance) की नीति लागू है। किसी भी संदिग्ध गतिविधि की तुरंत रिपोर्ट करें।"
+    };
+    if (typeof window.openInfoModal === "function") {
+      window.openInfoModal(titles[kind] || "काव्य चौपाल नीति", bodies[kind] || bodies.privacy);
+      return;
+    }
+    var ov = document.getElementById("info-modal");
+    var tEl = document.getElementById("info-modal-title");
+    var bEl = document.getElementById("info-modal-body");
+    if (ov && tEl && bEl) {
+      tEl.textContent = titles[kind] || "काव्य चौपाल नीति";
+      bEl.innerHTML = "<div class=\"about-card\"><p>" + (bodies[kind] || bodies.privacy) + "</p></div>";
+      ov.classList.add("open");
+    }
+  };
+
+  window.kcToggleLiveTpEditor = function() {
+    var box = document.getElementById("kc-tp-live-editor");
+    var ta = document.getElementById("kc-tp-live-textarea");
+    if (!box || !ta) return;
+    var opening = (box.style.display === "none" || !box.style.display);
+    box.style.display = opening ? "block" : "none";
+    if (opening && window.chaupalStudioState) {
+      ta.value = window.chaupalStudioState.teleprompterText || "";
+      ta.focus();
+    }
+  };
+
+  window.kcApplyLiveTpEdit = function() {
+    var box = document.getElementById("kc-tp-live-editor");
+    var ta = document.getElementById("kc-tp-live-textarea");
+    var sc = document.getElementById("kcs18-tp-scroll");
+    if (!ta) return;
+    var val = String(ta.value || "");
+    if (window.chaupalStudioState) {
+      window.chaupalStudioState.teleprompterText = val;
+    }
+    if (sc) sc.textContent = val;
+    if (box) box.style.display = "none";
+    if (typeof showToast === "function") showToast("टेलीप्रॉम्प्टर अद्यतन हो गया ✓");
+  };
+
+  function runV27Polish() {
+    try { hideHeaderSubNoise(); } catch (e) {}
+    try { cleanAboutTabFocus(); } catch (e) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", runV27Polish);
+  } else {
+    runV27Polish();
+  }
+  setTimeout(runV27Polish, 350);
+  setTimeout(runV27Polish, 1200);
+  window.addEventListener("kc-app-ready", runV27Polish);
+})();
