@@ -10142,7 +10142,20 @@ function editPoem(id) {
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
-function deletePoem(id) { if (!confirm("हटाएं?")) return; state.poems = state.poems.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("poems", id).then(function() { renderAll(); renderAdminStudio(); }); }
+function deletePoem(id) {
+  var _p = (state.poems || []).find(function(x) { return x && x.id === id; });
+  var _t = _p && _p.title ? ("“" + _p.title + "”") : "इस रचना";
+  window.kcConfirmAction("🗑️ रचना हटाएँ", "क्या आप " + _t + " को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
+    state.poems = (state.poems || []).filter(function(x) { return x && x.id !== id; });
+    renderAll();
+    if (typeof renderKavyaKoshTab === "function") try { renderKavyaKoshTab(); } catch (e) {}
+    if (typeof renderAdminStudio === "function" && document.getElementById("admin-modal") && document.getElementById("admin-modal").classList.contains("open")) renderAdminStudio();
+    cloudDeleteDoc("poems", id).then(function() {
+      if (typeof showToast === "function") showToast("🗑️ रचना स्थायी रूप से हटाई गई ✓");
+      renderAll();
+    }).catch(function() { if (typeof showToast === "function") showToast("⚠️ क्लाउड से हटाने में त्रुटि"); });
+  });
+}
 
 function syncPoetToLinkedAdmin(poetObj) {
   if (!poetObj) return;
@@ -10241,7 +10254,12 @@ function editPoet(id) {
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
-function deletePoet(id) { if (!confirm("हटाएं?")) return; state.poets = state.poets.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("poets", id).then(function() { renderAll(); renderAdminStudio(); }); }
+function deletePoet(id) {
+  window.kcConfirmAction("🗑️ कवि प्रोफ़ाइल हटाएँ", "क्या आप इस कवि प्रोफ़ाइल को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
+    state.poets = (state.poets || []).filter(function(x) { return x && x.id !== id; });
+    cloudDeleteDoc("poets", id).then(function() { renderAll(); renderAdminStudio(); if (typeof showToast === "function") showToast("🗑️ कवि प्रोफ़ाइल हटाई गई ✓"); });
+  });
+}
 
 function saveAdminMemberForm() {
   if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
@@ -10278,7 +10296,12 @@ function editAdminMember(id) {
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
-function deleteAdminMember(id) { if (!confirm("हटाएं?")) return; state.admins = state.admins.filter(function(x) { return x.id !== id; }); cloudDeleteDoc("admins", id).then(function() { renderAll(); renderAdminStudio(); }); }
+function deleteAdminMember(id) {
+  window.kcConfirmAction("🗑️ एडमिन सदस्य हटाएँ", "क्या आप इस सदस्य को एडमिन मण्डल से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
+    state.admins = (state.admins || []).filter(function(x) { return x && x.id !== id; });
+    cloudDeleteDoc("admins", id).then(function() { renderAll(); renderAdminStudio(); if (typeof showToast === "function") showToast("🗑️ एडमिन सदस्य हटाया गया ✓"); });
+  });
+}
 
 function saveEventForm() {
   if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
@@ -10306,9 +10329,10 @@ function editEvent(id) {
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
 function deleteEvent(id) {
-  if (!confirm("क्या आप इस कार्यक्रम को हटाना चाहते हैं?")) return;
+  window.kcConfirmAction("🗑️ कार्यक्रम हटाएँ", "क्या आप इस कार्यक्रम को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
   state.events = state.events.filter(function(x) { return x.id !== id; });
   cloudDeleteDoc("events", id).then(function() { renderAll(); renderAdminStudio(); showToast("कार्यक्रम हटाया गया"); });
+  });
 }
 
 function kcCaptureThumbFromVideoFile(fileBlob) {
@@ -10470,7 +10494,9 @@ function editVideo(id) {
 }
 
 function deleteVideo(id) {
-  if (!confirm("क्या आप इस वीडियो को स्थायी रूप से हटाना चाहते हैं?")) return;
+  var _v = (state.videos || []).find(function(x) { return x && x.id === id; });
+  var _vt = _v && _v.title ? ("“" + _v.title + "”") : "इस वीडियो";
+  window.kcConfirmAction("🗑️ वीडियो हटाएँ", "क्या आप " + _vt + " को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
   state.videos = state.videos.filter(function(x) { return x.id !== id; });
   if (typeof window.deleteVideoBlobFromDB === "function") { try { window.deleteVideoBlobFromDB(id); } catch (e) {} }
   if (window.db && typeof ROOT_COL !== "undefined") {
@@ -10487,6 +10513,7 @@ function deleteVideo(id) {
     var am = document.getElementById("admin-modal");
     if (am && am.classList.contains("open")) renderAdminStudio();
     showToast("🗑️ वीडियो हटाया गया");
+  });
   });
 }
 
@@ -10613,7 +10640,7 @@ function editEbook(id) {
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
 function deleteEbook(id) {
-  if (!confirm("क्या आप इस पुस्तक को लाइब्रेरी से हटाना चाहते हैं?")) return;
+  window.kcConfirmAction("🗑️ ई-पुस्तक हटाएँ", "क्या आप इस पुस्तक को लाइब्रेरी से स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
   state.ebooks = state.ebooks.filter(function(x) { return x.id !== id; });
   if (window.db && typeof ROOT_COL !== "undefined") {
     try {
@@ -10623,6 +10650,7 @@ function deleteEbook(id) {
     } catch (e) {}
   }
   cloudDeleteDoc("ebooks", id).then(function() { renderAll(); renderAdminStudio(); showToast("🗑️ पुस्तक हटाई गई"); });
+  });
 }
 
 function syncConferenceConfigFromSettings() {

@@ -521,7 +521,27 @@
       if (typeof window.isCurrentUserAdmin === "function" && window.isCurrentUserAdmin()) return true;
       if (typeof window.isMainOrMasterAdmin === "function" && window.isMainOrMasterAdmin()) return true;
       if (window.state && (state.adminUnlocked || state.isAdmin)) return true;
+      if (window.state && state.currentUser && state.currentUser.isAdmin) return true;
+      var em = "";
+      if (window.state && state.currentUser && state.currentUser.email) em = String(state.currentUser.email).toLowerCase().trim();
+      else if (window.firebase && firebase.auth && firebase.auth().currentUser && firebase.auth().currentUser.email) em = String(firebase.auth().currentUser.email).toLowerCase().trim();
+      if (em) {
+        if (typeof window.isVerifiedAdminEmail === "function" && window.isVerifiedAdminEmail(em)) return true;
+        if (typeof MASTER_UNRESTRICTED_ADMIN_EMAIL !== "undefined" && em === String(MASTER_UNRESTRICTED_ADMIN_EMAIL).toLowerCase().trim()) return true;
+        if (window.state && state.settings && state.settings.adminEmail && em === String(state.settings.adminEmail).toLowerCase().trim()) return true;
+        if (window.state && Array.isArray(state.admins) && state.admins.some(function(a) {
+          return a && ((a.ownerEmail && String(a.ownerEmail).toLowerCase().trim() === em) || (a.email && String(a.email).toLowerCase().trim() === em));
+        })) return true;
+      }
     } catch (e) {}
+    return false;
+  }
+
+  function ssCanDeleteArchive(ar, me) {
+    if (ssIsAppAdmin()) return true;
+    if (!ar || !me) return false;
+    if (ssIsUserHostOfRoom(ar, me)) return true;
+    if (ar.hostEmail && me.email && String(ar.hostEmail).toLowerCase().trim() === String(me.email).toLowerCase().trim()) return true;
     return false;
   }
 
@@ -1701,7 +1721,7 @@
           var durTxt = ar.audioDurationSec
             ? ssFmtSec(ar.audioDurationSec)
             : (ar.endedAt && ar.createdAt ? Math.max(1, Math.round((ar.endedAt - ar.createdAt) / 60000)) + " मिनट" : "");
-          var canDel = ssIsUserHostOfRoom(ar, me) || canAdminEnd;
+          var canDel = ssCanDeleteArchive(ar, me) || canAdminEnd;
           var hasRec = !!(ar.hasRecording || ar.audioUrl || ar.audioChunkCount > 0 || ssState.replayUrlsById[ar.id]);
           var activeAudioUrl = ssState.replayUrlsById[ar.id] || "";
           return '<div class="ss-archive-card">' +
@@ -2454,15 +2474,54 @@
   };
 
   window.ssDeleteArchivedSabha = function(roomId) {
-    if (!db || !roomId) return;
+    if (!roomId) return;
+    var me = ssGetMyIdentity();
     var ar = ssState.archivedRooms.find(function(x) { return x && x.id === roomId; });
-    if (ar && !ssIsUserHostOfRoom(ar, ssGetMyIdentity()) && !ssIsAppAdmin()) return;
-    deleteSsRecFromDB(roomId);
-    if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
-    delete ssState.replayUrlsById[roomId];
-    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).delete().then(function() {
-      ssToast("🗑️ विगत स्वर-सभा हटा दी गई");
-    }).catch(function() {});
+    if (ar && !ssCanDeleteArchive(ar, me)) {
+      ssToast("⚠️ केवल इस सभा के सूत्रधार या एडमिन ही रिकॉर्डिंग हटा सकते हैं");
+      return;
+    }
+    var titleTxt = (ar && ar.title) ? ("“" + ar.title + "”") : "इस स्वर-सभा रिकॉर्डिंग";
+    var performDelete = function() {
+      ssState.archivedRooms = (ssState.archivedRooms || []).filter(function(x) { return x && x.id !== roomId; });
+      if (ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === roomId) {
+        ssState.lastEndedReplay = null;
+      }
+      if (ssState.replayUrlsById[roomId]) {
+        try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {}
+        delete ssState.replayUrlsById[roomId];
+      }
+      deleteSsRecFromDB(roomId);
+      renderSwarSabhaLobby();
+
+      if (db && typeof ROOT_COL !== "undefined") {
+        var tasks = [];
+        tasks.push(db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).delete());
+        try {
+          tasks.push(
+            db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(roomId).get().then(function(snap) {
+              if (snap && !snap.empty) {
+                return Promise.all(snap.docs.map(function(d) { return d.ref.delete().catch(function() {}); }));
+              }
+            }).catch(function() {})
+          );
+        } catch (ec) {}
+        Promise.all(tasks).then(function() {
+          ssToast("🗑️ स्वर-सभा रिकॉर्डिंग स्थायी रूप से हटा दी गई ✓");
+          renderSwarSabhaLobby();
+        }).catch(function(err) {
+          ssToast("⚠️ क्लाउड से हटाने में समस्या: " + ((err && err.message) || "कृपया पुनः प्रयास करें"));
+        });
+      } else {
+        ssToast("🗑️ स्वर-सभा रिकॉर्डिंग हटा दी गई ✓");
+      }
+    };
+
+    if (typeof window.kcConfirmAction === "function") {
+      window.kcConfirmAction("🗑️ स्वर-सभा रिकॉर्डिंग हटाएँ", "क्या आप " + titleTxt + " को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", performDelete);
+    } else {
+      performDelete();
+    }
   };
 
   // ==================== 7. TIMER, PINNED POEM, CHAT, NET MODE & LEAVE ====================

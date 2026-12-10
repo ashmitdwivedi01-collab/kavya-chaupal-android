@@ -221,6 +221,8 @@
           if (foundAdm) return true;
         }
       }
+      if (owner.email && typeof window.isVerifiedAdminEmail === "function" && window.isVerifiedAdminEmail(owner.email)) return true;
+      if (window.state && state.currentUser && state.currentUser.isAdmin) return true;
       if (typeof isAdmin === "function" && isAdmin()) return true;
     } catch (e) {}
     return false;
@@ -882,7 +884,7 @@
   window.kcs16DeleteCloudMusicTrack = function(trackId) {
     var cleanId = window.kcSafeDec(trackId || "");
     if (!cleanId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
-    if (!confirm("क्या आप इस आधिकारिक धुन को हटाना चाहते हैं?")) return;
+    if (typeof window.kcConfirmAction === "function" && !window.__kcBypassMusCfm) { window.kcConfirmAction("🗑️ धुन हटाएँ", "क्या आप इस आधिकारिक धुन को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() { window.__kcBypassMusCfm = true; try { window.kcs16DeleteCloudMusicTrack(encId); } finally { window.__kcBypassMusCfm = false; } }); return; }
     if (activeMusicTrackId === cleanId) stopAmbientMusic();
     db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete().then(function() {
       studioCloudMusic = (studioCloudMusic || []).filter(function(x) { return x && x.id !== cleanId; });
@@ -3909,21 +3911,30 @@
 
   window.kcs16DeleteVideo = function(encId) {
     var id = window.kcSafeDec(encId || "");
+    if (!id) return;
     if (typeof window.deleteVideo === "function") {
-      closeVideoModal();
+      if (typeof closeVideoModal === "function") closeVideoModal();
       window.deleteVideo(id);
       return;
     }
-    if (!confirm("क्या आप इस वीडियो को हटाना चाहते हैं?")) return;
-    if (typeof state !== "undefined" && Array.isArray(state.videos)) {
-      state.videos = state.videos.filter(function(x) { return x && x.id !== id; });
+    var _v = (window.state && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === id; }) : null;
+    var _msg = "क्या आप " + (_v && _v.title ? ("“" + _v.title + "”") : "इस वीडियो") + " को स्थायी रूप से हटाना चाहते हैं?";
+    var doDel = function() {
+      if (typeof state !== "undefined" && Array.isArray(state.videos)) {
+        state.videos = state.videos.filter(function(x) { return x && x.id !== id; });
+      }
+      deleteVideoBlobFromDB(id);
+      if (typeof cloudDeleteDoc === "function") cloudDeleteDoc("videos", id);
+      if (typeof closeVideoModal === "function") closeVideoModal();
+      renderVideosPane();
+      if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+      toast("🗑️ वीडियो स्थायी रूप से हटाया गया ✓");
+    };
+    if (typeof window.kcConfirmAction === "function") {
+      window.kcConfirmAction("🗑️ वीडियो हटाएँ", _msg, "🗑️ हाँ, हटाएँ", doDel);
+    } else {
+      doDel();
     }
-    deleteVideoBlobFromDB(id);
-    if (typeof cloudDeleteDoc === "function") cloudDeleteDoc("videos", id);
-    closeVideoModal();
-    renderVideosPane();
-    if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
-    toast("🗑️ वीडियो हटाया गया");
   };
 
   window.kcCopyVideoLink = function(encId) {
@@ -4359,9 +4370,7 @@
     if (!poemId || !window.state || !Array.isArray(state.poems)) return;
     var p = state.poems.find(function(x) { return x && x.id === poemId; });
     if (!p) return;
-    var txt = (p.title ? ("✦ " + p.title + " ✦
-
-") : "") + (p.content || "");
+    var txt = (p.title ? ("✦ " + p.title + " ✦\n\n") : "") + (p.content || "");
     var ta = document.getElementById("kcs18-tp-edit-area");
     if (ta) ta.value = txt;
     if (window.chaupalStudioState) {

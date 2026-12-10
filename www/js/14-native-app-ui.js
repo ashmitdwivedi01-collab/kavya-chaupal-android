@@ -88,18 +88,113 @@
   window.kcRenderAboutFollowPanel = function() { /* Retired from About tab — lives exclusively in My Corner */ };
 
   window.kcQuickFocusSearch = function() {
-    if (window.state && state.activeTab !== "poems" && typeof window.switchTab === "function") {
-      window.switchTab("poems");
+    var old = document.getElementById("kc-global-search-modal");
+    if (old) {
+      var exInp = document.getElementById("kc-global-search-input");
+      if (exInp) exInp.focus();
+      return;
     }
-    setTimeout(function() {
-      var inp = document.getElementById("poem-search") || document.getElementById("search-input") || document.querySelector(".search-box input");
-      if (inp) {
-        inp.scrollIntoView({ behavior: "smooth", block: "center" });
-        inp.focus();
-      } else if (typeof window.showToast === "function") {
-        window.showToast("🔍 खोज बॉक्स तैयार है");
+    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"]/g, ""); };
+    var argFn = typeof arg === "function" ? arg : function(s) { return encodeURIComponent(String(s || "")); };
+
+    var ov = document.createElement("div");
+    ov.id = "kc-global-search-modal";
+    ov.className = "modal-overlay open";
+    ov.style.zIndex = "999995";
+    ov.addEventListener("click", function(ev) { if (ev.target === ov) ov.remove(); });
+    ov.innerHTML =
+      "<div class=\"modal-sheet\" style=\"max-width:640px;\">" +
+        "<div class=\"modal-head\">" +
+          "<h3 class=\"modal-title\">🔍 काव्य चौपाल महा-खोज</h3>" +
+          "<button type=\"button\" class=\"close-btn\" data-kc-gs-close=\"1\">✕</button>" +
+        "</div>" +
+        "<div class=\"modal-body\" style=\"text-align:left;\">" +
+          "<div class=\"search-box\" style=\"margin-bottom:10px;\">" +
+            "<span class=\"search-icon\">🔍</span>" +
+            "<input id=\"kc-global-search-input\" type=\"text\" placeholder=\"कविता, पंक्ति, कवि, विधा, वीडियो या पुस्तक खोजें…\" autocomplete=\"off\" />" +
+          "</div>" +
+          "<div id=\"kc-global-search-results\" style=\"max-height:58vh; overflow-y:auto;\"></div>" +
+        "</div>" +
+      "</div>";
+    ov.querySelector("[data-kc-gs-close]").addEventListener("click", function() { ov.remove(); });
+    document.body.appendChild(ov);
+
+    var inp = document.getElementById("kc-global-search-input");
+    var resBox = document.getElementById("kc-global-search-results");
+
+    var runSearch = function() {
+      var q = String((inp && inp.value) || "").trim().toLowerCase();
+      var poems = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+      var poets = (window.state && Array.isArray(state.poets)) ? state.poets : [];
+      var vids = (window.state && Array.isArray(state.videos)) ? state.videos : [];
+      var books = (window.state && Array.isArray(state.ebooks)) ? state.ebooks : [];
+
+      if (!q) {
+        var topP = poems.slice(0, 6);
+        resBox.innerHTML =
+          "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:7px;\">✨ लोकप्रिय रचनाएँ (शीर्षक या शब्द लिखकर खोजें)</div>" +
+          topP.map(function(p) {
+            return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:7px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openReader(dec('" + argFn(p.id) + "'))\">" +
+              "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📜 " + escFn(p.title || "रचना") + "</div><div class=\"admin-item-sub\">✒️ " + escFn(p.poet || "") + " • " + escFn(p.genre || "कविता") + "</div></div>" +
+            "</div>";
+          }).join("");
+        return;
       }
-    }, 60);
+
+      var mPoems = poems.filter(function(p) {
+        return p && ((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || "")).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 15);
+      var mPoets = poets.filter(function(pt) {
+        return pt && ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 8);
+      var mVids = vids.filter(function(v) {
+        return v && ((v.title || "") + " " + (v.lowerThirdPoet || "") + " " + (v.category || "")).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 6);
+      var mBooks = books.filter(function(b) {
+        return b && ((b.title || "") + " " + (b.author || "")).toLowerCase().indexOf(q) !== -1;
+      }).slice(0, 5);
+
+      var html = "";
+      if (mPoets.length) {
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:4px 0 6px;\">✒️ कवि (" + mPoets.length + ")</div>";
+        html += mPoets.map(function(pt) {
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPoetProfile(dec('" + argFn(pt.name) + "'))\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">✒️ " + escFn(pt.name) + "</div><div class=\"admin-item-sub\">" + escFn(pt.city || "काव्य चौपाल परिवार") + "</div></div>" +
+          "</div>";
+        }).join("");
+      }
+      if (mPoems.length) {
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📜 रचनाएँ (" + mPoems.length + ")</div>";
+        html += mPoems.map(function(p) {
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openReader(dec('" + argFn(p.id) + "'))\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📜 " + escFn(p.title || "रचना") + "</div><div class=\"admin-item-sub\">✒️ " + escFn(p.poet || "") + " • " + escFn(p.genre || "कविता") + "</div></div>" +
+          "</div>";
+        }).join("");
+      }
+      if (mVids.length) {
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">🎬 वीडियो (" + mVids.length + ")</div>";
+        html += mVids.map(function(v) {
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openVideoPlayer(dec('" + argFn(v.id) + "'))\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">🎬 " + escFn(v.title || "वीडियो") + "</div><div class=\"admin-item-sub\">" + escFn(v.lowerThirdPoet || v.category || "") + "</div></div>" +
+          "</div>";
+        }).join("");
+      }
+      if (mBooks.length) {
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📚 ई-पुस्तकें (" + mBooks.length + ")</div>";
+        html += mBooks.map(function(b) {
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPdfViewer(dec('" + argFn(b.id) + "'))\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📚 " + escFn(b.title || "ई-पुस्तक") + "</div><div class=\"admin-item-sub\">" + escFn(b.author || "") + "</div></div>" +
+          "</div>";
+        }).join("");
+      }
+      resBox.innerHTML = html || "<div class=\"empty-box\" style=\"padding:16px;\">“" + escFn(q) + "” के लिए कोई परिणाम नहीं मिला।</div>";
+    };
+
+    if (inp) {
+      inp.addEventListener("input", runSearch);
+      runSearch();
+      setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60);
+    }
   };
 
   window.kcToggleHomeFilterDrawer = function() {
@@ -538,8 +633,7 @@
       return;
     }
     var em = String(cu.email).trim().toLowerCase();
-    if (!confirm("⚠️ क्या आप सचमुच अपना काव्य चौपाल खाता (" + em + ") और व्यक्तिगत डेटा स्थायी रूप से हटाना चाहते हैं?\n\nयह क्रिया वापस नहीं की जा सकती।")) return;
-    if (!confirm("अंतिम पुष्टि: खाता स्थायी रूप से हटाएँ?")) return;
+    if (!window.__kcAccDelConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("⚠️ खाता स्थायी रूप से हटाएँ", "क्या आप सचमुच अपना काव्य चौपाल खाता (" + em + ") और व्यक्तिगत डेटा स्थायी रूप से हटाना चाहते हैं?\n\nयह क्रिया वापस नहीं की जा सकती।", "🗑️ स्थायी रूप से हटाएँ", function() { window.__kcAccDelConfirmed = true; try { window.kcRequestInAppAccountDeletion(); } finally { window.__kcAccDelConfirmed = false; } }); return; }
 
     var tasks = [];
     try {
@@ -754,7 +848,7 @@
 })();
 
 
-/* ==================== v1.0.0 COMPLETE IN-APP LEGAL & POLICY READER (NO EXTERNAL REDIRECT!) ==================== */
+/* ==================== v1.0.0 COMPLETE IN-APP LEGAL & POLICY READER (ZERO EXTERNAL REDIRECT) ==================== */
 window.kcOpenInAppPolicyModal = function(kind) {
   var old = document.getElementById("kc-inapp-policy-modal");
   if (old) old.remove();
@@ -766,36 +860,36 @@ window.kcOpenInAppPolicyModal = function(kind) {
   };
   var bodyMap = {
     privacy:
-      '<p style="font-size:12px;color:var(--text-muted);margin-top:0;">अंतिम अद्यतन: दिसम्बर 2026 • पैकेज: <strong>com.kavyachaupal.app</strong> • काव्य चौपाल (लखनऊ, उत्तर प्रदेश, भारत)</p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">1. हम कौन-सी जानकारी एकत्र करते हैं</h4>' +
-      '<ul style="padding-left:18px;line-height:1.68;font-size:13.5px;">' +
-        '<li><strong>खाता जानकारी:</strong> Google साइन-इन या ईमेल लॉगिन पर आपका नाम, ईमेल और प्रोफ़ाइल चित्र केवल आपके कवि परिचय और रचना प्रकाशन हेतु सहेजा जाता है।</li>' +
-        '<li><strong>रचनात्मक सामग्री (UGC):</strong> आपके द्वारा प्रकाशित कविताएँ, टिप्पणियाँ, स्वर-सभा संवाद, चैट व स्टूडियो वीडियो।</li>' +
-        '<li><strong>सूचना टोकन (FCM):</strong> केवल नई रचना, टिप्पणी, स्वर-सभा व इनकमिंग कॉल की सूचना हेतु सुरक्षित टोकन।</li>' +
-      '</ul>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">2. कैमरा, माइक्रोफ़ोन व स्टोरेज अनुमतियाँ</h4>' +
-      '<ul style="padding-left:18px;line-height:1.68;font-size:13.5px;">' +
-        '<li><strong>कैमरा व माइक:</strong> केवल तब उपयोग होता है जब आप स्वयं <em>चौपाल स्टूडियो</em>, <em>स्वर-सभा</em> या <em>कॉल</em> शुरू करते हैं। पृष्ठभूमि में कोई गुप्त रिकॉर्डिंग नहीं होती।</li>' +
-        '<li><strong>मीडिया सेव:</strong> केवल तब जब आप स्वयं भाव-कार्ड, वीडियो या ऑडियो अपने फ़ोन की गैलरी में सहेजते हैं।</li>' +
-      '</ul>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">3. डेटा सुरक्षा एवं खाता हटाने का अधिकार</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">हम आपका डेटा किसी भी विज्ञापनदाता या तृतीय-पक्ष को कभी नहीं बेचते। संपूर्ण डेटा HTTPS एन्क्रिप्शन के साथ सुरक्षित रहता है। आप किसी भी समय <strong>परिचय → मेरा खाता स्थायी रूप से हटाएँ</strong> बटन से अपना खाता व डेटा हटा सकते हैं।</p>' +
-      '<p style="font-size:13px;margin-top:10px;"><strong>संपर्क सूत्र:</strong> ' + supportEmail + ' (प्रबंधक: राहुल द्विवेदी 'स्मित', काव्य चौपाल)</p>',
+      "<p style=\"font-size:12px;color:var(--text-muted);margin-top:0;\">अंतिम अद्यतन: दिसम्बर 2026 • पैकेज: <strong>com.kavyachaupal.app</strong> • काव्य चौपाल (लखनऊ, उत्तर प्रदेश, भारत)</p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">1. हम कौन-सी जानकारी एकत्र करते हैं</h4>" +
+      "<ul style=\"padding-left:18px;line-height:1.68;font-size:13.5px;\">" +
+        "<li><strong>खाता जानकारी:</strong> Google साइन-इन या ईमेल लॉगिन पर आपका नाम, ईमेल और प्रोफ़ाइल चित्र केवल आपके कवि परिचय और रचना प्रकाशन हेतु सहेजा जाता है।</li>" +
+        "<li><strong>रचनात्मक सामग्री (UGC):</strong> आपके द्वारा प्रकाशित कविताएँ, टिप्पणियाँ, स्वर-सभा संवाद, चैट व स्टूडियो वीडियो।</li>" +
+        "<li><strong>सूचना टोकन (FCM):</strong> केवल नई रचना, टिप्पणी, स्वर-सभा व इनकमिंग कॉल की सूचना हेतु सुरक्षित टोकन।</li>" +
+      "</ul>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">2. कैमरा, माइक्रोफ़ोन व स्टोरेज अनुमतियाँ</h4>" +
+      "<ul style=\"padding-left:18px;line-height:1.68;font-size:13.5px;\">" +
+        "<li><strong>कैमरा व माइक:</strong> केवल तब उपयोग होता है जब आप स्वयं <em>चौपाल स्टूडियो</em>, <em>स्वर-सभा</em> या <em>कॉल</em> शुरू करते हैं। पृष्ठभूमि में कोई गुप्त रिकॉर्डिंग नहीं होती।</li>" +
+        "<li><strong>मीडिया सेव:</strong> केवल तब जब आप स्वयं भाव-कार्ड, वीडियो या ऑडियो अपने फ़ोन की गैलरी में सहेजते हैं।</li>" +
+      "</ul>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">3. डेटा सुरक्षा एवं खाता हटाने का अधिकार</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">हम आपका डेटा किसी भी विज्ञापनदाता या तृतीय-पक्ष को कभी नहीं बेचते। संपूर्ण डेटा HTTPS एन्क्रिप्शन के साथ सुरक्षित रहता है। आप किसी भी समय <strong>परिचय → मेरा खाता स्थायी रूप से हटाएँ</strong> बटन से अपना खाता व डेटा हटा सकते हैं।</p>" +
+      "<p style=\"font-size:13px;margin-top:10px;\"><strong>संपर्क सूत्र:</strong> " + supportEmail + " (प्रबंधक: राहुल द्विवेदी ‘स्मित’, काव्य चौपाल)</p>",
     terms:
-      '<p style="font-size:12px;color:var(--text-muted);margin-top:0;">काव्य चौपाल साहित्य परिवार • सामुदायिक मर्यादा व प्रकाशन शर्तें</p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">1. मौलिक रचना एवं कॉपीराइट</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">सदस्य केवल अपनी स्वरचित रचनाएँ या उचित श्रेय के साथ सार्वजनिक साहित्यिक सामग्री ही साझा करें। किसी अन्य लेखक की रचना बिना अनुमति अपने नाम से प्रकाशित करना वर्जित है।</p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">2. गरिमामय व्यवहार (Zero Tolerance)</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">अभद्र भाषा, गाली-गलौज, उत्पीड़न, स्पैम, नफ़रत फैलाने वाली सामग्री या अनुचित चित्र/वीडियो पर पूर्ण प्रतिबंध है।</p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">3. रिपोर्टिंग एवं 24 घंटे में कार्रवाई</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">प्रत्येक रचना, टिप्पणी व सदस्य प्रोफ़ाइल पर <strong>🚩 रिपोर्ट करें</strong> और <strong>🚫 ब्लॉक करें</strong> की सुविधा उपलब्ध है। एडमिन मण्डल 24 घंटे के भीतर जांच कर अनुचित सामग्री हटाता है।</p>',
+      "<p style=\"font-size:12px;color:var(--text-muted);margin-top:0;\">काव्य चौपाल साहित्य परिवार • सामुदायिक मर्यादा व प्रकाशन शर्तें</p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">1. मौलिक रचना एवं कॉपीराइट</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">सदस्य केवल अपनी स्वरचित रचनाएँ या उचित श्रेय के साथ सार्वजनिक साहित्यिक सामग्री ही साझा करें। किसी अन्य लेखक की रचना बिना अनुमति अपने नाम से प्रकाशित करना वर्जित है।</p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">2. गरिमामय व्यवहार (Zero Tolerance)</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">अभद्र भाषा, गाली-गलौज, उत्पीड़न, स्पैम, नफ़रत फैलाने वाली सामग्री या अनुचित चित्र/वीडियो पर पूर्ण प्रतिबंध है।</p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">3. रिपोर्टिंग एवं 24 घंटे में कार्रवाई</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">प्रत्येक रचना, टिप्पणी व सदस्य प्रोफ़ाइल पर <strong>🚩 रिपोर्ट करें</strong> और <strong>🚫 ब्लॉक करें</strong> की सुविधा उपलब्ध है। एडमिन मण्डल 24 घंटे के भीतर जांच कर अनुचित सामग्री हटाता है।</p>",
     child_safety:
-      '<p style="font-size:12px;color:var(--text-muted);margin-top:0;">Google Play Child Safety Standards • पैकेज: <strong>com.kavyachaupal.app</strong></p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">1. बाल शोषण व दुर्व्यवहार (CSAE / CSAM) पर शून्य सहिष्णुता</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">काव्य चौपाल एक स्वच्छ, परिवार-अनुकूल हिंदी साहित्यिक मंच है। हमारे ऐप पर किसी भी प्रकार के बाल यौन शोषण, दुर्व्यवहार (CSAE), बाल अश्लील सामग्री (CSAM), ग्रूमिंग या नाबालिगों को हानि पहुँचाने वाली किसी भी गतिविधि पर <strong>कठोर एवं पूर्ण प्रतिबंध</strong> है।</p>' +
-      '<h4 style="color:var(--primary);margin:12px 0 5px;">2. त्वरित रिपोर्टिंग एवं कानूनी कार्यवाही</h4>' +
-      '<p style="font-size:13.5px;line-height:1.68;">बाल सुरक्षा उल्लंघन की किसी भी सूचना पर सामग्री तत्काल हटाई जाती है, दोषी खाता स्थायी रूप से प्रतिबंधित किया जाता है और कानून के अनुसार भारतीय साइबर अपराध पोर्टल (cybercrime.gov.in) व NCMEC को सूचित किया जाता है।</p>' +
-      '<p style="font-size:13px;margin-top:10px;"><strong>बाल सुरक्षा संपर्क अधिकारी:</strong> ' + supportEmail + ' (राहुल द्विवेदी 'स्मित', काव्य चौपाल, लखनऊ)</p>'
+      "<p style=\"font-size:12px;color:var(--text-muted);margin-top:0;\">Google Play Child Safety Standards • पैकेज: <strong>com.kavyachaupal.app</strong></p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">1. बाल शोषण व दुर्व्यवहार (CSAE / CSAM) पर शून्य सहिष्णुता</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">काव्य चौपाल एक स्वच्छ, परिवार-अनुकूल हिंदी साहित्यिक मंच है। हमारे ऐप पर किसी भी प्रकार के बाल यौन शोषण, दुर्व्यवहार (CSAE), बाल अश्लील सामग्री (CSAM), ग्रूमिंग या नाबालिगों को हानि पहुँचाने वाली किसी भी गतिविधि पर <strong>कठोर एवं पूर्ण प्रतिबंध</strong> है।</p>" +
+      "<h4 style=\"color:var(--primary);margin:12px 0 5px;\">2. त्वरित रिपोर्टिंग एवं कानूनी कार्यवाही</h4>" +
+      "<p style=\"font-size:13.5px;line-height:1.68;\">बाल सुरक्षा उल्लंघन की किसी भी सूचना पर सामग्री तत्काल हटाई जाती है, दोषी खाता स्थायी रूप से प्रतिबंधित किया जाता है और कानून के अनुसार भारतीय साइबर अपराध पोर्टल (cybercrime.gov.in) व NCMEC को सूचित किया जाता है।</p>" +
+      "<p style=\"font-size:13px;margin-top:10px;\"><strong>बाल सुरक्षा संपर्क अधिकारी:</strong> " + supportEmail + " (राहुल द्विवेदी ‘स्मित’, काव्य चौपाल, लखनऊ)</p>"
   };
 
   var ov = document.createElement("div");
@@ -804,17 +898,20 @@ window.kcOpenInAppPolicyModal = function(kind) {
   ov.style.zIndex = "999996";
   ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
   ov.innerHTML =
-    '<div class="modal-sheet" style="max-width:640px;">' +
-      '<div class="modal-head">' +
-        '<h3 class="modal-title">' + (titleMap[kind] || titleMap.privacy) + '</h3>' +
-        '<button type="button" class="close-btn" onclick="document.getElementById('kc-inapp-policy-modal').remove()">✕</button>' +
-      '</div>' +
-      '<div class="modal-body" style="text-align:left;">' +
+    "<div class=\"modal-sheet\" style=\"max-width:640px;\">" +
+      "<div class=\"modal-head\">" +
+        "<h3 class=\"modal-title\">" + (titleMap[kind] || titleMap.privacy) + "</h3>" +
+        "<button type=\"button\" class=\"close-btn\" data-kc-close-pol=\"1\">✕</button>" +
+      "</div>" +
+      "<div class=\"modal-body\" style=\"text-align:left;\">" +
         (bodyMap[kind] || bodyMap.privacy) +
-        '<div style="margin-top:16px; padding-top:12px; border-top:1px dashed var(--border); display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">' +
-          '<button type="button" class="action-btn gold" onclick="document.getElementById('kc-inapp-policy-modal').remove()">✅ समझ लिया / बंद करें</button>' +
-        '</div>' +
-      '</div>' +
-    '</div>';
+        "<div style=\"margin-top:16px; padding-top:12px; border-top:1px dashed var(--border); display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;\">" +
+          "<button type=\"button\" class=\"action-btn gold\" data-kc-close-pol=\"1\">✅ समझ लिया / बंद करें</button>" +
+        "</div>" +
+      "</div>" +
+    "</div>";
+  ov.querySelectorAll("[data-kc-close-pol]").forEach(function(btn) {
+    btn.addEventListener("click", function() { ov.remove(); });
+  });
   document.body.appendChild(ov);
 };

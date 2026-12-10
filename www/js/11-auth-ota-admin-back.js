@@ -3351,7 +3351,8 @@
   if (window.__KC_BACK_PHOTO_SHIELD_V1685__) return;
   window.__KC_BACK_PHOTO_SHIELD_V1685__ = true;
 
-  var _tabStack = [];
+  var _kcPageStack = [];
+  var _kcRestoringBack = false;
   var _lastExitTapTs = 0;
   var _lastBackRunTs = 0;
 
@@ -3369,35 +3370,123 @@
     }
   }
 
-  // Track tab navigation stack whenever switchTab runs
-  var _origSwitchTab85 = window.switchTab;
-  if (typeof _origSwitchTab85 === "function") {
-    window.switchTab = function(tabName, fromPop) {
-      var prevTab = (window.state && state.activeTab) ? state.activeTab : "poems";
-      if (!fromPop && prevTab && tabName && prevTab !== tabName) {
-        if (_tabStack[_tabStack.length - 1] !== prevTab) {
-          _tabStack.push(prevTab);
-          if (_tabStack.length > 20) _tabStack.shift();
-        }
-      }
-      // Inside native Android app, avoid mutating browser history to prevent popstate/back conflicts
-      return _origSwitchTab85.call(this, tabName, isCapNative() ? true : fromPop);
+  function kcCaptureCurrentPageSnap() {
+    var st = window.state || {};
+    return {
+      tab: st.activeTab || "poems",
+      manchView: st.manchView || "hub",
+      manchSub: st.manchSub || "events",
+      poetName: st.activePoetName || "",
+      koshSub: st.koshSubTab || "poems"
     };
   }
 
-  // Inside native Android app, neutralize buggy history.pushState/history.back loops that freeze back navigation
-  if (isCapNative()) {
-    window.pushAppView = function() {};
-    window.syncBackAfterUiClose = function() {};
+  function kcSnapsEqual(a, b) {
+    if (!a || !b) return false;
+    return a.tab === b.tab &&
+      (a.tab !== "manch" || (a.manchView === b.manchView && (a.manchView === "hub" || a.manchSub === b.manchSub))) &&
+      (a.tab !== "poets" || a.poetName === b.poetName) &&
+      (a.tab !== "kosh" || a.koshSub === b.koshSub);
   }
 
-  // Unified, z-index-aware back action covering EVERY sheet, overlay, modal, sub-view, and tab
+  function kcPushPageSnapshot(snap) {
+    if (_kcRestoringBack || !snap || !snap.tab) return;
+    var top = _kcPageStack.length ? _kcPageStack[_kcPageStack.length - 1] : null;
+    if (top && kcSnapsEqual(top, snap)) return;
+    _kcPageStack.push(snap);
+    if (_kcPageStack.length > 30) _kcPageStack.shift();
+  }
+
+  var _origSwitchTab85 = window.switchTab;
+  if (typeof _origSwitchTab85 === "function") {
+    window.switchTab = function(tabName, fromPop) {
+      var prevSnap = kcCaptureCurrentPageSnap();
+      var res = _origSwitchTab85.call(this, tabName, isCapNative() ? true : fromPop);
+      if (!fromPop && !_kcRestoringBack) {
+        var nextSnap = kcCaptureCurrentPageSnap();
+        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
+      }
+      return res;
+    };
+  }
+
+  var _origSetManchSub85 = window.setManchSub;
+  if (typeof _origSetManchSub85 === "function") {
+    window.setManchSub = function(sub) {
+      var prevSnap = kcCaptureCurrentPageSnap();
+      var res = _origSetManchSub85.apply(this, arguments);
+      if (!_kcRestoringBack) {
+        var nextSnap = kcCaptureCurrentPageSnap();
+        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
+      }
+      return res;
+    };
+  }
+
+  var _origOpenPoet85 = window.openPoetProfile;
+  if (typeof _origOpenPoet85 === "function") {
+    window.openPoetProfile = function() {
+      var prevSnap = kcCaptureCurrentPageSnap();
+      var res = _origOpenPoet85.apply(this, arguments);
+      if (!_kcRestoringBack) {
+        var nextSnap = kcCaptureCurrentPageSnap();
+        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
+      }
+      return res;
+    };
+  }
+
+  var _origKoshSub85 = window.setKoshSubTab;
+  if (typeof _origKoshSub85 === "function") {
+    window.setKoshSubTab = function() {
+      var prevSnap = kcCaptureCurrentPageSnap();
+      var res = _origKoshSub85.apply(this, arguments);
+      if (!_kcRestoringBack) {
+        var nextSnap = kcCaptureCurrentPageSnap();
+        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
+      }
+      return res;
+    };
+  }
+
+  function kcRestorePageSnapshot(snap) {
+    if (!snap || !snap.tab) return;
+    _kcRestoringBack = true;
+    try {
+      if (snap.tab === "manch") {
+        window.__kcOpeningManchDirectSub = (snap.manchView === "detail");
+        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("manch", true);
+        window.__kcOpeningManchDirectSub = false;
+        if (snap.manchView === "detail" && typeof _origSetManchSub85 === "function") {
+          _origSetManchSub85(snap.manchSub || "studio");
+        } else if (typeof window.kcCloseManchSection === "function") {
+          window.kcCloseManchSection();
+        }
+      } else if (snap.tab === "poets") {
+        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("poets", true);
+        if (snap.poetName && typeof _origOpenPoet85 === "function") {
+          _origOpenPoet85(snap.poetName);
+        } else if (typeof window.closePoetDetail === "function") {
+          window.closePoetDetail(true);
+        }
+      } else if (snap.tab === "kosh") {
+        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("kosh", true);
+        if (snap.koshSub && typeof _origKoshSub85 === "function") {
+          _origKoshSub85(snap.koshSub);
+        }
+      } else {
+        if (typeof _origSwitchTab85 === "function") _origSwitchTab85(snap.tab, true);
+      }
+    } finally {
+      _kcRestoringBack = false;
+    }
+  }
+
   window.kcPerformUnifiedBack = function() {
     var now = Date.now();
-    if (now - _lastBackRunTs < 180) return; // debounce duplicate native/popstate trigger
+    if (now - _lastBackRunTs < 180) return;
     _lastBackRunTs = now;
 
-    // 0. Studio In-Stage Live Drawer or Fullscreen Mode -> close/exit cleanly first!
     if (window.chaupalStudioState && chaupalStudioState.liveStageDrawer && typeof window.kcs16Action === "function") {
       try { window.kcs16Action("liveDrawer", ""); return; } catch (e) {}
     }
@@ -3411,23 +3500,31 @@
       window.kcExitAllStudioOverlaysAndChrome(false);
     }
 
-    // 0a. High-priority full-screen sheets (APK Update modals & HD Save/Share sheet) -> close cleanly first
-    var safetyOv = document.getElementById("kc-play-safety-modal");
-    if (safetyOv) { safetyOv.remove(); return; }
-    var autoApkOv = document.getElementById("kc-auto-apk-modal-2554");
-    if (autoApkOv) { autoApkOv.remove(); return; }
-    var apkUpdOv = document.getElementById("kc-apk-upd-modal");
-    if (apkUpdOv) { apkUpdOv.remove(); return; }
-    var wmpOv = document.getElementById("kc-word-meaning-popover");
-    if (wmpOv) { if (typeof window.kcCloseWordMeaningPopover === "function") window.kcCloseWordMeaningPopover(); else wmpOv.remove(); return; }
-    var hdSaveOv = document.getElementById("kc-hd-save-sheet");
-    if (hdSaveOv) { hdSaveOv.remove(); return; }
+    var topDynamicIds = [
+      "kc-inapp-confirm-modal",
+      "kc-global-search-modal",
+      "kc-inapp-policy-modal",
+      "kc-play-safety-modal",
+      "kc-auto-apk-modal-2554",
+      "kc-apk-upd-modal",
+      "kc-word-meaning-popover",
+      "kc-hd-save-sheet",
+      "kc-ss-hub-overlay",
+      "ss-action-sheet-ov",
+      "kc-inapp-auth-sheet"
+    ];
+    for (var ti = 0; ti < topDynamicIds.length; ti++) {
+      var dEl = document.getElementById(topDynamicIds[ti]);
+      if (dEl) {
+        if (topDynamicIds[ti] === "kc-word-meaning-popover" && typeof window.kcCloseWordMeaningPopover === "function") {
+          window.kcCloseWordMeaningPopover();
+        } else {
+          dEl.remove();
+        }
+        return;
+      }
+    }
 
-    // 0b. Screen Share Hub popup -> close cleanly first
-    var ssHubOv = document.getElementById("kc-ss-hub-overlay");
-    if (ssHubOv) { ssHubOv.remove(); return; }
-
-    // 0c. Fullscreen active call stage -> close open drawer first, else minimize call cleanly
     var callOv = document.getElementById("kc-persistent-call-overlay");
     if (callOv && callOv.classList.contains("open") && !callOv.classList.contains("minimized")) {
       if (window.chaupalSocialState && (chaupalSocialState.isInviteDrawerOpen || chaupalSocialState.isChatDrawerOpen || chaupalSocialState.isStageDrawerOpen)) {
@@ -3442,13 +3539,6 @@
       }
     }
 
-    // 1. In-app login sheet or Swar-Sabha member action sheet
-    var ssActSheet = document.getElementById("ss-action-sheet-ov");
-    if (ssActSheet) { ssActSheet.remove(); return; }
-    var authSheet = document.getElementById("kc-inapp-auth-sheet");
-    if (authSheet) { authSheet.remove(); return; }
-
-    // 2. Splash screen (if manually replayed)
     var splash = document.getElementById("splash-screen");
     if (splash && !splash.classList.contains("hide")) {
       if (typeof window.dismissSplash === "function") window.dismissSplash(true);
@@ -3456,7 +3546,6 @@
       return;
     }
 
-    // 3. Swar-Sabha v24.00 fullscreen overlay / inner drawer
     var ssOv = document.getElementById("kc-ss24-overlay") || document.getElementById("kc-swarsabha-overlay");
     if (ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized")) {
       var ssDr = document.getElementById("ss24-drawer") || document.getElementById("ss-drawer");
@@ -3465,7 +3554,6 @@
         else ssDr.classList.remove("open");
         return;
       }
-      // If inside a live room: minimize cleanly; if in Lobby: close cleanly!
       if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.ssToggleMinimize === "function") {
         try { window.ssToggleMinimize(); return; } catch (e) {}
       }
@@ -3476,7 +3564,6 @@
       return;
     }
 
-    // 4. Open modals — pick the HIGHEST z-index open modal first (never closes modal underneath!)
     var openModals = Array.prototype.slice.call(document.querySelectorAll(".modal-overlay.open"));
     if (openModals.length) {
       openModals.sort(function(a, b) {
@@ -3502,7 +3589,6 @@
       return;
     }
 
-    // 5. Home filter drawer (<details open>)
     var fltDrawer = document.getElementById("home-filter-drawer");
     if (fltDrawer && fltDrawer.hasAttribute("open")) {
       fltDrawer.removeAttribute("open");
@@ -3511,62 +3597,37 @@
       return;
     }
 
-    // 6. Poet detail sub-view
+    var curSnap = kcCaptureCurrentPageSnap();
+    while (_kcPageStack.length) {
+      var prevSnap = _kcPageStack.pop();
+      if (!kcSnapsEqual(prevSnap, curSnap)) {
+        kcRestorePageSnapshot(prevSnap);
+        return;
+      }
+    }
+
+    if (window.state && state.activeTab === "manch" && state.manchView === "detail" && typeof window.kcCloseManchSection === "function") {
+      kcRestorePageSnapshot({ tab: "manch", manchView: "hub" });
+      return;
+    }
     var poetDet = document.getElementById("poet-detail-view");
     if (window.state && state.activeTab === "poets" && (state.activePoetName || isVisibleEl(poetDet))) {
       if (typeof window.closePoetDetail === "function") window.closePoetDetail(true);
-      else if (poetDet) {
-        poetDet.style.display = "none";
-        var pl = document.getElementById("poets-list-view");
-        if (pl) pl.style.display = "block";
-        state.activePoetName = null;
-      }
       return;
     }
-
-    // 7. Admin detail sub-view
-    var admDet = document.getElementById("admin-detail-view");
-    if (window.state && state.activeTab === "admins" && (state.activeAdminId || isVisibleEl(admDet))) {
-      if (typeof window.closeAdminDetail === "function") window.closeAdminDetail(true);
-      else if (admDet) {
-        admDet.style.display = "none";
-        var al = document.getElementById("admins-list-view");
-        if (al) al.style.display = "block";
-        state.activeAdminId = null;
-      }
-      return;
-    }
-
-    // 8. Manch Studio sub-pane -> return to Manch Events
-    if (window.state && state.activeTab === "manch" && state.manchSub && state.manchSub !== "events") {
-      if (typeof window.setManchSub === "function") {
-        window.setManchSub("events");
-        return;
-      }
-    }
-
-    // 9. Navigate back through visited tab stack, or return to Home ("poems")
     if (window.state && state.activeTab && state.activeTab !== "poems") {
-      var prev = _tabStack.pop();
-      while (prev === state.activeTab && _tabStack.length) {
-        prev = _tabStack.pop();
-      }
-      var targetTab = prev || "poems";
-      if (typeof window.switchTab === "function") {
-        window.switchTab(targetTab, true);
-        return;
-      }
+      kcRestorePageSnapshot({ tab: "poems" });
+      return;
     }
 
-    // 10. On Home tab: double-tap Back within 2 seconds to exit app cleanly
-    if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
-      if (now - _lastExitTapTs < 2000) {
+    if (now - _lastExitTapTs < 2500) {
+      if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
         try { window.Capacitor.Plugins.App.exitApp(); } catch (e) {}
-      } else {
-        _lastExitTapTs = now;
-        if (typeof window.showToast === "function") {
-          window.showToast("बाहर निकलने के लिए एक बार और बैक दबाएँ");
-        }
+      }
+    } else {
+      _lastExitTapTs = now;
+      if (typeof window.showToast === "function") {
+        window.showToast("बाहर निकलने के लिए एक बार और बैक दबाएँ");
       }
     }
   };

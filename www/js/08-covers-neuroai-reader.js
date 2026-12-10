@@ -229,12 +229,15 @@
 
     var seed = kcHash32((poem && poem.id ? poem.id : "") + "|" + title + "|" + content.slice(0, 120));
     var pal = bestScene.palettes[seed % bestScene.palettes.length];
+    var _rawC = content.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l.length >= 4; });
+    var _curLines = (typeof pickCuratedLines === "function") ? pickCuratedLines(content, 2) : _rawC.slice(0, 2);
     return {
       scene: bestScene,
       palette: pal,
       seed: seed,
       mood: mood,
       genre: genre,
+      lines: Array.isArray(_curLines) && _curLines.length ? _curLines.slice(0, 2) : _rawC.slice(0, 2),
       title: title || genre,
       poet: String((poem && poem.poet) || "काव्य चौपाल").trim()
     };
@@ -1069,6 +1072,107 @@
   function kcSvgEsc(s) {
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  function kcBuildSceneArtSvgMarkup(sceneId, acc, glw, sk) {
+    var s = String(sceneId || "");
+    if (s === "love_bridal_crimson" || s === "moonlight_romance" || s === "royal_ghazal_mehfil") {
+      // Romantic Crescent Moon, Twinkling Starfield & Stylized Crimson Rose Blossom
+      return (
+        '<circle cx="240" cy="186" r="56" fill="' + glw + '" opacity="0.22"/>' +
+        '<path d="M254 142 A42 42 0 1 0 254 224 A32 32 0 1 1 254 142 Z" fill="' + glw + '" opacity="0.95"/>' +
+        '<circle cx="152" cy="158" r="2.6" fill="#FFF8DC" opacity="0.9"/>' +
+        '<circle cx="326" cy="148" r="3" fill="#FFF8DC" opacity="0.88"/>' +
+        '<circle cx="308" cy="212" r="2.2" fill="#FFE4E6" opacity="0.82"/>' +
+        '<circle cx="174" cy="220" r="2.2" fill="#FFE4E6" opacity="0.8"/>' +
+        '<path d="M210 245 Q240 222 270 245 Q256 266 240 264 Q224 266 210 245 Z" fill="#E11D48" opacity="0.82"/>' +
+        '<path d="M222 246 Q240 232 258 246 Q240 258 222 246 Z" fill="#FDA4AF" opacity="0.9"/>'
+      );
+    }
+    if (s === "himalaya" || s === "sunrise_inspiration") {
+      // Majestic Himalayan Peaks & Golden Rising Sun Rays
+      return (
+        '<circle cx="240" cy="198" r="46" fill="' + glw + '" opacity="0.9"/>' +
+        '<circle cx="240" cy="198" r="76" fill="' + glw + '" opacity="0.18"/>' +
+        '<polygon points="74,264 176,158 264,264" fill="' + (sk[2] || "#2D1018") + '" opacity="0.88"/>' +
+        '<polygon points="184,264 294,142 406,264" fill="' + (sk[3] || "#16070D") + '" opacity="0.92"/>' +
+        '<polygon points="294,142 272,174 292,168 314,174" fill="#FFFDF7" opacity="0.85"/>' +
+        '<polygon points="176,158 158,184 176,178 194,184" fill="#FFFDF7" opacity="0.72"/>'
+      );
+    }
+    if (s === "river_boat_horizon" || s === "nature_spring_forest") {
+      // Shimmering River Waves, Sailboat Silhouette & Flying Birds
+      return (
+        '<circle cx="240" cy="176" r="36" fill="' + glw + '" opacity="0.88"/>' +
+        '<path d="M138 148 Q148 138 158 148 Q168 138 178 148" fill="none" stroke="#FFF8DC" stroke-width="2" opacity="0.8"/>' +
+        '<path d="M302 156 Q310 148 318 156 Q326 148 334 156" fill="none" stroke="#FFF8DC" stroke-width="1.8" opacity="0.75"/>' +
+        '<path d="M196 226 L284 226 L268 242 L212 242 Z" fill="' + acc + '" opacity="0.9"/>' +
+        '<path d="M238 176 L238 224 L274 218 Z" fill="#FFFDF7" opacity="0.88"/>' +
+        '<path d="M88 250 Q140 238 192 250 T296 250 T392 250" fill="none" stroke="' + glw + '" stroke-width="2.4" opacity="0.75"/>' +
+        '<path d="M112 264 Q164 254 216 264 T320 264 T376 264" fill="none" stroke="#FFF8E7" stroke-width="1.5" opacity="0.48"/>'
+      );
+    }
+    if (s === "monsoon_umbrella" || s === "separation_candle") {
+      // Monsoon Clouds, Gentle Silver Rain & Classic Umbrella Silhouette
+      return (
+        '<path d="M150 176 Q150 152 178 152 Q192 132 224 138 Q252 126 278 146 Q312 146 318 176 Z" fill="#E2E8F0" opacity="0.28"/>' +
+        '<line x1="176" y1="186" x2="164" y2="216" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="214" y1="182" x2="202" y2="212" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="266" y1="184" x2="254" y2="214" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="302" y1="188" x2="290" y2="218" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<path d="M188 232 A52 40 0 0 1 292 232 Z" fill="' + acc + '" opacity="0.9"/>' +
+        '<path d="M240 232 L240 264 Q240 272 230 272" fill="none" stroke="#FFF8DC" stroke-width="3" stroke-linecap="round"/>'
+      );
+    }
+    if (s === "patriot_tricolor") {
+      // Dignified Flowing Tricolor Waves & Radiant Sunburst
+      return (
+        '<path d="M88 182 Q164 156 240 182 T392 182 L392 204 Q316 230 240 204 T88 204 Z" fill="#FF9933" opacity="0.92"/>' +
+        '<path d="M88 204 Q164 178 240 204 T392 204 L392 226 Q316 252 240 226 T88 226 Z" fill="#FFFFFF" opacity="0.94"/>' +
+        '<path d="M88 226 Q164 200 240 226 T392 226 L392 248 Q316 274 240 248 T88 248 Z" fill="#138808" opacity="0.92"/>' +
+        '<circle cx="240" cy="215" r="14" fill="none" stroke="#1D4ED8" stroke-width="2.4"/>' +
+        '<circle cx="240" cy="215" r="3" fill="#1D4ED8"/>'
+      );
+    }
+    if (s === "childhood_butterfly") {
+      // Joyful Butterflies & Soft Sunlit Clouds
+      return (
+        '<circle cx="240" cy="188" r="48" fill="' + glw + '" opacity="0.22"/>' +
+        '<ellipse cx="212" cy="182" rx="30" ry="20" transform="rotate(-24 212 182)" fill="#F472B6" opacity="0.9"/>' +
+        '<ellipse cx="268" cy="182" rx="30" ry="20" transform="rotate(24 268 182)" fill="#FBBF24" opacity="0.9"/>' +
+        '<ellipse cx="218" cy="212" rx="22" ry="15" transform="rotate(20 218 212)" fill="#38BDF8" opacity="0.88"/>' +
+        '<ellipse cx="262" cy="212" rx="22" ry="15" transform="rotate(-20 262 212)" fill="#34D399" opacity="0.88"/>' +
+        '<rect x="237" y="168" width="6" height="58" rx="3" fill="#FFFDF7"/>'
+      );
+    }
+    if (s === "devotion_temple" || s === "diya_lamp") {
+      // Sacred Blooming Golden Lotus (Uplifting & Auspicious — NEVER a mourning diya!)
+      return (
+        '<circle cx="240" cy="196" r="56" fill="' + glw + '" opacity="0.2"/>' +
+        '<path d="M240 144 Q264 192 240 236 Q216 192 240 144 Z" fill="' + glw + '" opacity="0.95"/>' +
+        '<path d="M240 236 Q192 214 184 168 Q222 184 240 236 Z" fill="' + acc + '" opacity="0.88"/>' +
+        '<path d="M240 236 Q288 214 296 168 Q258 184 240 236 Z" fill="' + acc + '" opacity="0.88"/>' +
+        '<path d="M240 238 Q166 238 152 204 Q198 206 240 238 Z" fill="#FDE68A" opacity="0.72"/>' +
+        '<path d="M240 238 Q314 238 328 204 Q282 206 240 238 Z" fill="#FDE68A" opacity="0.72"/>'
+      );
+    }
+    if (s === "cosmos_philosophy") {
+      // Celestial Starry Orbit & Golden Nebula
+      return (
+        '<circle cx="240" cy="196" r="40" fill="' + glw + '" opacity="0.26"/>' +
+        '<ellipse cx="240" cy="196" rx="88" ry="26" transform="rotate(-18 240 196)" fill="none" stroke="' + acc + '" stroke-width="2" opacity="0.82"/>' +
+        '<ellipse cx="240" cy="196" rx="76" ry="22" transform="rotate(22 240 196)" fill="none" stroke="#FFF8DC" stroke-width="1.3" opacity="0.55"/>' +
+        '<circle cx="240" cy="196" r="18" fill="' + glw + '" opacity="0.92"/>' +
+        '<circle cx="158" cy="166" r="3" fill="#FFFDF7"/><circle cx="322" cy="158" r="2.6" fill="#FDE047"/><circle cx="310" cy="238" r="2.4" fill="#FFFDF7"/>'
+      );
+    }
+    // Default Literary Masterpiece: Golden Feather Quill & Open Royal Manuscript Book
+    return (
+      '<path d="M150 238 Q195 220 240 238 Q285 220 330 238 L330 256 Q285 240 240 256 Q195 240 150 256 Z" fill="' + acc + '" opacity="0.86"/>' +
+      '<path d="M160 226 Q200 210 240 228 Q280 210 320 226" fill="none" stroke="#FFFDF7" stroke-width="2" opacity="0.85"/>' +
+      '<path d="M242 228 C258 186 286 154 316 138 C294 176 276 206 248 228 Z" fill="' + glw + '" opacity="0.94"/>' +
+      '<line x1="240" y1="232" x2="312" y2="142" stroke="#FFFDF7" stroke-width="1.8" opacity="0.85"/>'
+    );
+  }
+
   function kcBuildInstantSvgCover(dna) {
     var pal = (dna && dna.palette) || { sky: ["#4A0E17", "#7B1620", "#2B070D", "#120306"], accent: "#F7DC8B", glow: "#FDE68A", hill1: "#2A0810", hill2: "#160408" };
     var sk = pal.sky || ["#4A0E17", "#7B1620", "#2B070D", "#120306"];
@@ -1077,13 +1181,15 @@
     var rawTitle = String((dna && dna.title) || "काव्य चौपाल").trim();
     var rawPoet = String((dna && dna.poet) || "काव्य चौपाल").trim();
     var rawLines = Array.isArray(dna && dna.lines) ? dna.lines.filter(Boolean).slice(0, 2) : [];
-    var l1 = rawLines[0] ? String(rawLines[0]).slice(0, 34) : "शब्द जहाँ संवाद बनें, भाव जहाँ उत्सव हों";
+    var l1 = rawLines[0] ? String(rawLines[0]).slice(0, 34) : "";
     var l2 = rawLines[1] ? String(rawLines[1]).slice(0, 34) : "";
     var t1 = rawTitle.slice(0, 20);
     var t2 = rawTitle.length > 20 ? rawTitle.slice(20, 40) + (rawTitle.length > 40 ? "…" : "") : "";
-    var sceneLbl = ((dna && dna.scene && dna.scene.icon) ? dna.scene.icon + " " : "🪔 ") + String((dna && dna.scene && dna.scene.label) || "भाव-चित्र").slice(0, 22);
+    var sceneId = (dna && dna.scene && dna.scene.id) || "royal_ghazal_mehfil";
+    var sceneLbl = ((dna && dna.scene && dna.scene.icon) ? dna.scene.icon + " " : "✦ ") + String((dna && dna.scene && dna.scene.label) || "काव्य सौंदर्य").slice(0, 22);
     var escX = function(s) { return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); };
     var pInit = rawPoet.charAt(0) || "क";
+    var artMarkup = kcBuildSceneArtSvgMarkup(sceneId, acc, glw, sk);
 
     var svg =
       '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640">' +
@@ -1093,40 +1199,27 @@
           '<stop offset="48%" stop-color="' + (sk[1] || sk[0]) + '"/>' +
           '<stop offset="100%" stop-color="' + (sk[3] || sk[2] || "#16050A") + '"/>' +
         '</linearGradient>' +
-        '<radialGradient id="halo" cx="50%" cy="32%" r="48%">' +
-          '<stop offset="0%" stop-color="' + glw + '" stop-opacity="0.52"/>' +
+        '<radialGradient id="halo" cx="50%" cy="30%" r="48%">' +
+          '<stop offset="0%" stop-color="' + glw + '" stop-opacity="0.46"/>' +
           '<stop offset="65%" stop-color="' + acc + '" stop-opacity="0.14"/>' +
           '<stop offset="100%" stop-color="#000" stop-opacity="0"/>' +
         '</radialGradient>' +
-        '<pattern id="pencil" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">' +
-          '<line x1="0" y1="0" x2="0" y2="8" stroke="#FFF8E7" stroke-opacity="0.06" stroke-width="1"/>' +
-        '</pattern>' +
       '</defs>' +
       '<rect width="480" height="640" fill="url(#bg)"/>' +
-      '<rect width="480" height="640" fill="url(#pencil)"/>' +
       '<rect width="480" height="640" fill="url(#halo)"/>' +
-      // Royal Indian Jharokha Arch + Colored Pencil Sketch Framing
-      '<path d="M44 590 L44 175 Q44 92 240 62 Q436 92 436 175 L436 590 Z" fill="rgba(16,5,10,0.28)" stroke="' + acc + '" stroke-width="2.2" stroke-opacity="0.72"/>' +
-      '<path d="M58 576 L58 184 Q58 110 240 82 Q422 110 422 184 L422 576 Z" fill="none" stroke="' + acc + '" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.45"/>' +
-      // Artistic Quill & Glowing Diya Emblem in Center-Upper Canvas
-      '<ellipse cx="240" cy="235" rx="92" ry="64" fill="' + glw + '" fill-opacity="0.16"/>' +
-      '<path d="M210 246 Q240 278 270 246 Q240 258 210 246 Z" fill="' + acc + '" opacity="0.92"/>' +
-      '<path d="M240 198 Q254 222 240 244 Q226 222 240 198 Z" fill="#FFF7D6" opacity="0.95"/>' +
-      // Top Brand Crest
-      '<text x="240" y="44" text-anchor="middle" fill="' + acc + '" font-family="Noto Sans Devanagari,sans-serif" font-size="14" font-weight="700" letter-spacing="1.2">🪔 काव्य चौपाल • सजीव भाव-चित्र</text>' +
-      // Poem Title (Auto-wrapped, zero clipping)
-      '<text x="240" y="' + (t2 ? 326 : 344) + '" text-anchor="middle" fill="#FFFDF7" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="30" font-weight="700">' + escX(t1) + '</text>' +
-      (t2 ? '<text x="240" y="364" text-anchor="middle" fill="#FFFDF7" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="27" font-weight="700">' + escX(t2) + '</text>' : '') +
-      // Scene Pill (clean width, zero clipping)
-      '<rect x="112" y="384" width="256" height="30" rx="15" fill="rgba(16,5,9,0.72)" stroke="' + acc + '" stroke-width="1.1"/>' +
-      '<text x="240" y="404" text-anchor="middle" fill="#FFE8A3" font-family="Noto Sans Devanagari,sans-serif" font-size="13" font-weight="700">' + escX(sceneLbl) + '</text>' +
-      // Curated Poem Lines right on the artwork
-      '<text x="240" y="454" text-anchor="middle" fill="#FFF8E8" font-family="Noto Serif Devanagari,serif" font-size="16" font-style="italic">“' + escX(l1) + '”</text>' +
-      (l2 ? '<text x="240" y="482" text-anchor="middle" fill="#FDECC8" font-family="Noto Serif Devanagari,serif" font-size="15.5" font-style="italic">' + escX(l2) + '</text>' : '') +
-      // Bottom Poet Mini Portrait Crest + Name Bar
-      '<rect x="74" y="514" width="332" height="54" rx="27" fill="rgba(16,5,9,0.78)" stroke="' + acc + '" stroke-width="1.4"/>' +
-      '<circle cx="104" cy="541" r="20" fill="#7B1620" stroke="' + acc + '" stroke-width="1.8"/>' +
-      '<text x="104" y="547" text-anchor="middle" fill="#FFE8A3" font-family="Yatra One,serif" font-size="18" font-weight="700">' + escX(pInit) + '</text>' +
+      '<path d="M40 596 L40 162 Q40 84 240 56 Q440 84 440 162 L440 596 Z" fill="rgba(16,5,10,0.26)" stroke="' + acc + '" stroke-width="2" stroke-opacity="0.72"/>' +
+      '<path d="M54 582 L54 170 Q54 102 240 76 Q426 102 426 170 L426 582 Z" fill="none" stroke="' + acc + '" stroke-width="1" stroke-dasharray="4 4" stroke-opacity="0.42"/>' +
+      artMarkup +
+      '<text x="240" y="42" text-anchor="middle" fill="' + acc + '" font-family="Noto Sans Devanagari,sans-serif" font-size="13.5" font-weight="700" letter-spacing="1">✦ काव्य चौपाल • भाव-चित्र ✦</text>' +
+      '<text x="240" y="' + (t2 ? 324 : 342) + '" text-anchor="middle" fill="#FFFDF7" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="29" font-weight="700">' + escX(t1) + '</text>' +
+      (t2 ? '<text x="240" y="362" text-anchor="middle" fill="#FFFDF7" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="26" font-weight="700">' + escX(t2) + '</text>' : '') +
+      '<rect x="112" y="382" width="256" height="28" rx="14" fill="rgba(16,5,9,0.72)" stroke="' + acc + '" stroke-width="1.1"/>' +
+      '<text x="240" y="401" text-anchor="middle" fill="#FFE8A3" font-family="Noto Sans Devanagari,sans-serif" font-size="12.5" font-weight="700">' + escX(sceneLbl) + '</text>' +
+      (l1 ? '<text x="240" y="446" text-anchor="middle" fill="#FFF7E4" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="16">' + escX(l1) + '</text>' : '') +
+      (l2 ? '<text x="240" y="474" text-anchor="middle" fill="#FCE8B2" font-family="Yatra One,Noto Serif Devanagari,serif" font-size="16">' + escX(l2) + '</text>' : '') +
+      '<rect x="86" y="514" width="308" height="52" rx="26" fill="rgba(18,5,10,0.82)" stroke="' + acc + '" stroke-width="1.4"/>' +
+      '<circle cx="116" cy="540" r="19" fill="' + (sk[1] || "#7B1620") + '" stroke="' + acc + '" stroke-width="1.8"/>' +
+      '<text x="116" y="546" text-anchor="middle" fill="#FFE8A3" font-family="Yatra One,serif" font-size="17" font-weight="700">' + escX(pInit) + '</text>' +
       '<text x="255" y="546" text-anchor="middle" fill="#FFE8A3" font-family="Noto Sans Devanagari,sans-serif" font-size="15.5" font-weight="700">✒️ ' + escX(rawPoet.slice(0, 24)) + '</text>' +
       '</svg>';
     return "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(svg);
@@ -2785,19 +2878,11 @@
     }).join("");
   }
 
-  function kcBuildBalancedStanzaInnerHTML(stLines) {
-    var lens = stLines.map(function(l) { return String(l || "").trim().length; });
-    var maxLen = Math.max.apply(null, lens.concat([1]));
+  function kcBuildBalancedStanzaInnerHTML(stLines, groupKey) {
     var inner = stLines.map(function(ln) {
-      var trimL = String(ln || "").trim();
-      var words = trimL.split(/\s+/).filter(Boolean).length;
-      // Justify lines that are close to stanza rhythm (>= 58% of stanza width & >= 2 words) so left & right edges align cleanly!
-      var cls = (words >= 2 && trimL.length >= Math.max(8, Math.round(maxLen * 0.58)))
-        ? "kc-verse-line kc-line-eq"
-        : "kc-verse-line kc-line-short";
-      return "<span class=\"" + cls + "\">" + kcWrapWordsForTapHTML(ln) + "</span>";
+      return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>";
     }).join("");
-    return "<div class=\"kc-balanced-stanza-inner\">" + inner + "</div>";
+    return "<div class=\"kc-balanced-stanza-inner\" data-kc-stgrp=\"" + esc(groupKey || "std") + "\">" + inner + "</div>";
   }
 
   function kcFormatPoemTypographyHTML(poem) {
@@ -2807,6 +2892,7 @@
 
     var isProse = kcIsProseGenre(genre, raw);
     var isGhazal = /ग़ज़ल|गजल|शायरी/.test(genre);
+    var isGeet = /गीत|नवगीत/.test(genre);
     var isCoupletClass = /दोहा|सोरठा|चौपाई|कुण्डलिया|कुंडलिया|छंद|सवैया|मुक्तक/.test(genre);
 
     if (isProse) {
@@ -2837,7 +2923,7 @@
       return rawStanzas.map(function(st, idx) {
         var tag = (idx === 0 && rawStanzas.length > 1) ? "<div class=\"kc-verse-num\">✦ मतला ✦</div>" :
           ((idx === rawStanzas.length - 1 && rawStanzas.length >= 3) ? "<div class=\"kc-verse-num\">✦ मक़ता ✦</div>" : "");
-        return "<div class=\"kc-sher-block\">" + tag + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
+        return "<div class=\"kc-sher-block\">" + tag + kcBuildBalancedStanzaInnerHTML(st, "gh_" + idx) + "</div>";
       }).join("");
     }
 
@@ -2845,15 +2931,140 @@
       var multi = rawStanzas.length > 1;
       return rawStanzas.map(function(st, idx) {
         var numTag = multi ? ("<div class=\"kc-verse-num\">॥ " + (idx + 1) + " ॥</div>") : "";
-        return "<div class=\"kc-doha-block\">" + numTag + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
+        return "<div class=\"kc-doha-block\">" + numTag + kcBuildBalancedStanzaInnerHTML(st, "cp_" + idx) + "</div>";
       }).join("");
     }
 
+    if (isGeet && rawStanzas.length >= 2) {
+      // Geet-Aware Grouping: Mukhda + matching Purak lines share harmonious width; Antara lines align cleanly in their own centered block!
+      var mukhdaMaxChars = Math.max.apply(null, rawStanzas[0].map(function(l) { return l.length; }).concat([1]));
+      return rawStanzas.map(function(st, idx) {
+        var isMukhda = (idx === 0 && st.length <= 4);
+        var cls = isMukhda ? "kc-mukhda-block" : "kc-stanza-block";
+        var grpKey = isMukhda ? "geet_mukhda" : ("geet_antara_" + idx);
+        // Check if last line of an Antara is a Purak line matching Mukhda scale
+        if (!isMukhda && st.length >= 3) {
+          var lastLen = st[st.length - 1].length;
+          var bodyMax = Math.max.apply(null, st.slice(0, -1).map(function(l) { return l.length; }).concat([1]));
+          if (Math.abs(lastLen - mukhdaMaxChars) < Math.abs(lastLen - bodyMax) && lastLen > bodyMax * 1.18) {
+            return "<div class=\"" + cls + "\">" +
+              kcBuildBalancedStanzaInnerHTML(st.slice(0, -1), "geet_ant_body_" + idx) +
+              "<div style=\"margin-top:4px;\">" + kcBuildBalancedStanzaInnerHTML([st[st.length - 1]], "geet_mukhda") + "</div>" +
+            "</div>";
+          }
+        }
+        return "<div class=\"" + cls + "\">" + kcBuildBalancedStanzaInnerHTML(st, grpKey) + "</div>";
+      }).join(sepHtml);
+    }
+
     return rawStanzas.map(function(st, idx) {
-      var isMukhda = (idx === 0 && rawStanzas.length >= 2 && st.length <= 4 && /गीत|नवगीत/.test(genre));
-      var cls = isMukhda ? "kc-mukhda-block" : "kc-stanza-block";
-      return "<div class=\"" + cls + "\">" + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
+      return "<div class=\"kc-stanza-block\">" + kcBuildBalancedStanzaInnerHTML(st, "st_" + idx) + "</div>";
     }).join(sepHtml);
+  }
+
+  function kcAutoFitPoemTypography(poem) {
+    var paper = document.getElementById("kc-royal-reader-paper");
+    var bodyEl = document.getElementById("reader-poem-text");
+    if (!paper || !bodyEl) return;
+    if (poem && kcIsProseGenre(poem.genre, poem.content)) return;
+
+    var lineEls = Array.prototype.slice.call(bodyEl.querySelectorAll(".kc-verse-line"));
+    if (!lineEls.length) return;
+
+    // 1. Reset any previous spacing/wrap adjustments
+    lineEls.forEach(function(el) {
+      el.style.wordSpacing = "0px";
+      el.classList.remove("kc-line-short", "kc-line-wrap-ok");
+    });
+
+    // 2. Measure available width inside stanza card & auto-fit font-size so the LONGEST line fits on ONE line!
+    var availW = Math.max(220, (paper.clientWidth || 320) - 56);
+    var desiredSize = Number((window.state && state.readerFontSize) || 19);
+    var fitSize = Math.max(12, Math.min(28, desiredSize));
+    bodyEl.style.fontSize = fitSize + "px";
+
+    var getMaxLineScrollW = function() {
+      var mx = 0;
+      for (var i = 0; i < lineEls.length; i++) {
+        var w = lineEls[i].scrollWidth || lineEls[i].getBoundingClientRect().width || 0;
+        if (w > mx) mx = w;
+      }
+      return mx;
+    };
+
+    var curMaxW = getMaxLineScrollW();
+    if (curMaxW > availW) {
+      // Scale down smoothly to fit the longest line on 1 single line (minimum readable 11.5px)
+      var ratio = (availW - 4) / curMaxW;
+      fitSize = Math.max(11.5, Math.floor(fitSize * ratio * 2) / 2);
+      bodyEl.style.fontSize = fitSize + "px";
+      curMaxW = getMaxLineScrollW();
+      while (curMaxW > availW && fitSize > 11.5) {
+        fitSize = Math.max(11.5, fitSize - 0.5);
+        bodyEl.style.fontSize = fitSize + "px";
+        curMaxW = getMaxLineScrollW();
+      }
+    }
+    // Safety valve ONLY for extraordinarily long prose-like lines (>80 chars) that still overflow at 11.5px
+    lineEls.forEach(function(el) {
+      if ((el.scrollWidth || 0) > availW + 2) {
+        el.classList.add("kc-line-wrap-ok");
+      }
+    });
+
+    // 3. Natural Longest-Line-Anchored Alignment (ONLY in 'balanced' mode):
+    //    Longest line keeps 0px extra spacing; sibling lines within 72%..99% width align cleanly with capped subtle word-spacing!
+    var rawAl = kcReaderPrefs.align || "balanced";
+    if (rawAl !== "balanced" && rawAl !== "auto") return;
+
+    var blocks = Array.prototype.slice.call(bodyEl.querySelectorAll(".kc-balanced-stanza-inner"));
+    // Group Mukhda + Purak blocks together if they share data-kc-stgrp="geet_mukhda"
+    var groupsMap = {};
+    blocks.forEach(function(blk, bi) {
+      var gk = blk.getAttribute("data-kc-stgrp") || ("b_" + bi);
+      if (!groupsMap[gk]) groupsMap[gk] = [];
+      groupsMap[gk].push(blk);
+    });
+
+    Object.keys(groupsMap).forEach(function(gk) {
+      var blkArr = groupsMap[gk];
+      var grpLines = [];
+      blkArr.forEach(function(blk) {
+        var ls = Array.prototype.slice.call(blk.querySelectorAll(".kc-verse-line:not(.kc-line-wrap-ok)"));
+        grpLines = grpLines.concat(ls);
+      });
+      if (!grpLines.length) return;
+      var naturalWidths = grpLines.map(function(el) {
+        return el.scrollWidth || el.getBoundingClientRect().width || 0;
+      });
+      var maxW = Math.max.apply(null, naturalWidths.concat([0]));
+      if (maxW <= 0) return;
+
+      grpLines.forEach(function(el, idx) {
+        var w = naturalWidths[idx];
+        var diff = maxW - w;
+        if (diff <= 1.5) {
+          // Longest line: keep 100% natural — NEVER stretch!
+          el.style.wordSpacing = "0px";
+          return;
+        }
+        var words = String(el.textContent || "").trim().split(/\s+/).filter(Boolean).length;
+        if (words >= 2 && w >= maxW * 0.72) {
+          // Gentle, tasteful alignment to longest line (capped at 7.5px per gap so words NEVER scatter!)
+          var perGap = diff / (words - 1);
+          if (perGap <= 7.5) {
+            el.style.wordSpacing = perGap.toFixed(2) + "px";
+          } else {
+            el.style.wordSpacing = "0px";
+            el.classList.add("kc-line-short");
+          }
+        } else {
+          // Much shorter line (e.g. short refrain) -> natural spacing, gracefully centered!
+          el.style.wordSpacing = "0px";
+          el.classList.add("kc-line-short");
+        }
+      });
+    });
   }
 
   function kcApplyReaderPrefsToDOM(poem) {
@@ -2869,6 +3080,10 @@
       var effectiveAlign = (rawAl === "auto" || rawAl === "balanced") ? (isProse ? "justify" : "balanced") : rawAl;
       bodyEl.className = "kc-typeset-body font-" + effFont + " align-" + effectiveAlign;
       bodyEl.style.fontSize = (state.readerFontSize || 19) + "px";
+      if (!isProse) {
+        requestAnimationFrame(function() { kcAutoFitPoemTypography(poem); });
+        setTimeout(function() { kcAutoFitPoemTypography(poem); }, 180);
+      }
     }
     document.querySelectorAll("[data-rs-paper]").forEach(function(b) {
       b.classList.toggle("active", b.getAttribute("data-rs-paper") === kcReaderPrefs.paper);

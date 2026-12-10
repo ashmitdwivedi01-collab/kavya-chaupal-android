@@ -256,7 +256,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       if (typeof showToast === "function") showToast("✅ Firestore पहले से हल्का और साफ़ है (0 अनावश्यक ऑटो-कवर) ✓");
       return;
     }
-    if (!confirm(targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)")) return;
+    if (!window.__kcPurgeConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("🧹 क्लाउड स्टोरेज सफ़ाई", targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)", "✅ हाँ, साफ़ करें", function() { window.__kcPurgeConfirmed = true; try { window.kcPurgeHeavyAutoCoversFromCloud(); } finally { window.__kcPurgeConfirmed = false; } }); return; }
     if (typeof showToast === "function") showToast("🧹 " + targets.length + " रचनाओं का क्लाउड स्टोरेज हल्का किया जा रहा है…");
     var totalChars = 0;
     var done = 0;
@@ -526,3 +526,45 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     }
   };
 })();
+
+
+/* ==================== v1.0.0 ROCK-SOLID IN-APP CONFIRM MODAL (WORKS 100% ON ANDROID WEBVIEW) ==================== */
+window.kcConfirmAction = function(title, message, confirmLabel, onConfirm) {
+  var old = document.getElementById("kc-inapp-confirm-modal");
+  if (old) old.remove();
+  var escFn = function(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  };
+  var ov = document.createElement("div");
+  ov.id = "kc-inapp-confirm-modal";
+  ov.className = "modal-overlay open";
+  ov.style.zIndex = "999998";
+  ov.innerHTML =
+    "<div class=\"modal-sheet\" style=\"max-width:420px;\">" +
+      "<div class=\"modal-head\">" +
+        "<h3 class=\"modal-title\">" + escFn(title || "पुष्टि करें") + "</h3>" +
+        "<button type=\"button\" class=\"close-btn\" data-kc-cfm-no=\"1\">✕</button>" +
+      "</div>" +
+      "<div class=\"modal-body\" style=\"text-align:left;\">" +
+        "<div style=\"font-size:14px; line-height:1.68; color:var(--text); white-space:pre-line; margin-bottom:16px;\">" + escFn(message || "क्या आप यह कार्य करना चाहते हैं?") + "</div>" +
+        "<div style=\"display:flex; gap:9px; justify-content:flex-end; flex-wrap:wrap;\">" +
+          "<button type=\"button\" class=\"action-btn\" style=\"padding:9px 15px;\" data-kc-cfm-no=\"1\">रद्द करें</button>" +
+          "<button type=\"button\" class=\"action-btn danger\" style=\"padding:9px 16px; background:#DC2626; color:#FFF; border-color:#FCA5A5;\" data-kc-cfm-yes=\"1\">" + escFn(confirmLabel || "🗑️ हाँ, हटाएँ") + "</button>" +
+        "</div>" +
+      "</div>" +
+    "</div>";
+  ov.addEventListener("click", function(ev) { if (ev.target === ov) ov.remove(); });
+  ov.querySelectorAll("[data-kc-cfm-no]").forEach(function(b) {
+    b.addEventListener("click", function() { ov.remove(); });
+  });
+  var yesBtn = ov.querySelector("[data-kc-cfm-yes]");
+  if (yesBtn) {
+    yesBtn.addEventListener("click", function() {
+      ov.remove();
+      try { if (typeof onConfirm === "function") onConfirm(); } catch (e) {}
+    });
+  }
+  document.body.appendChild(ov);
+};

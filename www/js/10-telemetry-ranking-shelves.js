@@ -1757,13 +1757,16 @@
     };
   }
 
-  var _origRenderKosh1670 = window.renderKavyaKoshTab;
-  if (typeof _origRenderKosh1670 === "function") {
-    window.renderKavyaKoshTab = function() {
-      _origRenderKosh1670.apply(this, arguments);
-      setTimeout(enhancePosterFramesWithRealVisuals, 60);
-    };
-  }
+  ["renderKavyaKoshTab", "renderAntakshariPane", "renderManchHub", "renderMyCorner", "openPoetProfile", "renderPoetDetail"].forEach(function(fnNm) {
+    var orig = window[fnNm];
+    if (typeof orig === "function") {
+      window[fnNm] = function() {
+        var r = orig.apply(this, arguments);
+        setTimeout(enhancePosterFramesWithRealVisuals, 55);
+        return r;
+      };
+    }
+  });
 
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
 })();
