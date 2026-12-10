@@ -149,6 +149,8 @@
           if (!params.encodings || !params.encodings.length) params.encodings = [{}];
           if (sender.track.kind === "audio") {
             params.encodings[0].maxBitrate = maxAud;
+            params.encodings[0].priority = "high";
+            params.encodings[0].networkPriority = "high";
           } else if (sender.track.kind === "video") {
             params.encodings[0].maxBitrate = maxVid;
             params.encodings[0].maxFramerate = maxFps;
@@ -178,7 +180,7 @@
       var cState = pc.connectionState || "";
       var iState = pc.iceConnectionState || "";
       var isHealthy = (cState === "connected" || iState === "connected" || iState === "completed");
-      var isBroken = (cState === "failed" || cState === "disconnected" || iState === "failed" || iState === "disconnected");
+      var isBroken = (cState === "failed" || iState === "failed");
 
       // Sync any missing incoming receiver tracks without churn
       var rStream = cs.remoteStreams && cs.remoteStreams[peerEm];
@@ -235,7 +237,7 @@
           var hasNoLiveVidTrack = !(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled; }));
           if (expectVideo && (hasZeroFrames || hasNoLiveVidTrack)) {
             if (!meta._zeroFrameSince) meta._zeroFrameSince = now;
-            if ((now - meta._zeroFrameSince > 5500) && (now - (meta._lastVidKickAt || 0) > 9000)) {
+            if ((now - meta._zeroFrameSince > 10500) && (now - (meta._lastVidKickAt || 0) > 18000) && !(rStream && rStream.getVideoTracks().some(function(t){return t.readyState==="live" && !t.muted;}))) {
               meta._lastVidKickAt = now;
               if (typeof window.attachAllLocalTracksToPeer === "function") window.attachAllLocalTracksToPeer(pc, peerEm);
               if (typeof window.attachMediaStreamsToStage === "function") window.attachMediaStreamsToStage();
@@ -250,8 +252,8 @@
 
       // Recover broken or stalled peer cleanly (rate-limited to avoid signaling storms)
       var lastRec = _lastRecoverTsByPeer[peerEm] || 0;
-      var stalled = (iState === "new" || iState === "checking" || cState === "connecting") && (now - Number(meta.createdAt || now) > 6000);
-      if ((isBroken || stalled) && (now - lastRec > 4500) && Number(meta.iceRetryCount || 0) < 10) {
+      var stalled = (iState === "new" || iState === "checking" || cState === "connecting") && (now - Number(meta.createdAt || now) > 9000);
+      if ((isBroken || stalled) && (now - lastRec > 7500) && Number(meta.iceRetryCount || 0) < 10) {
         _lastRecoverTsByPeer[peerEm] = now;
         if (typeof window.kcRecoverPeerConnection === "function") {
           try { window.kcRecoverPeerConnection(roomId, peerEm); } catch (e) {}

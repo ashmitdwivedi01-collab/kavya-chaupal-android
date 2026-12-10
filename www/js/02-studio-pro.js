@@ -258,7 +258,7 @@
         autoOrient: false,
         facingMode: "user",
         mirrorFront: true,
-        fitMode: "balanced",
+        fitMode: "fill",
         cleanFocus: false,
         liveStageDrawer: "",
         userZoom: 1.0,
@@ -435,7 +435,7 @@
     if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") {
       return Promise.reject(new Error("Firestore unavailable"));
     }
-    if (blob.size > 26 * 1024 * 1024) {
+    if (blob.size > 35 * 1024 * 1024) {
       return Promise.reject(new Error("फ़ाइल 26 MB से बड़ी है — फ़ोन में सेव कर YouTube पर अपलोड करें"));
     }
     setUploadBanner("☁️ सभी फ़ोन के लिए वीडियो क्लाउड सिंक शुरू…", 8);
@@ -1030,26 +1030,14 @@
     var st = ensureStudioState();
     var vEl = document.getElementById("kcs18-live-video");
     var tile = vEl ? vEl.parentNode : null;
-    var stage = document.getElementById("kcs18-stage");
     if (!vEl) return;
 
     var mir = (st.facingMode === "user" && st.mirrorFront) ? -1 : 1;
     var zUser = Math.max(1.0, Math.min(2.2, Number(st.userZoom || 1.0)));
-    var vw = vEl.videoWidth || st.camNaturalW || 0;
-    var vh = vEl.videoHeight || st.camNaturalH || 0;
-    var isSolo = (st.layoutMode === "solo" && Object.keys(st.guestPeers || {}).length === 0);
-    var isVert = (st.orientation !== "horizontal");
-
-    // ANTI-ZOOM GUARD: If Android camera HAL returns landscape (vw > vh) while in 9:16 vertical mode,
-    // pure object-fit:cover causes ~2.4x face crop-zoom! Use balanced uncropped view unless user explicitly chose fill.
-    var mode = st.fitMode || "balanced";
-    var sensorIsLandscapeInVert = (isVert && vw > 0 && vh > 0 && (vw / vh) > 1.18);
-    var useContain = isSolo && (mode === "wide" || (mode === "balanced" && sensorIsLandscapeInVert));
-    var baseScale = (isSolo && mode === "balanced" && sensorIsLandscapeInVert) ? 1.14 : 1.0;
-
-    if (tile) tile.classList.toggle("smart-wide-framed", useContain);
-    vEl.style.objectFit = useContain ? "contain" : "cover";
-    vEl.style.transform = "scaleX(" + mir + ") scale(" + (baseScale * zUser).toFixed(2) + ") translateZ(0)";
+    // ALWAYS fill full-screen vertical (9:16) or horizontal (16:9) cleanly edge-to-edge (ZERO horizontal letterbox bars!)
+    if (tile) tile.classList.remove("smart-wide-framed");
+    vEl.style.objectFit = "cover";
+    vEl.style.transform = "scaleX(" + mir + ") scale(" + zUser.toFixed(2) + ") translateZ(0)";
     vEl.style.filter = getActiveFilterCss();
   }
 
@@ -1133,21 +1121,29 @@
     var isSd = (st.qualityMode === "sd");
     var isHd = (st.qualityMode === "hd");
     var facing = st.facingMode || "user";
-    var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: { ideal: 48000 }, channelCount: { ideal: 1 } };
 
-    // TRUE PORTRAIT & LANDSCAPE HD SENSOR CONSTRAINTS (Zero accidental crop-zoom, crisp HD sharpness!)
-    var tgtW = isHoriz ? (isHd ? 1280 : (isSd ? 854 : 1024)) : (isHd ? 720 : (isSd ? 480 : 600));
-    var tgtH = isHoriz ? (isHd ? 720 : (isSd ? 480 : 576)) : (isHd ? 1280 : (isSd ? 854 : 1066));
-    var tgtAr = isHoriz ? (16 / 9) : (9 / 16);
-
-    var attempts = [
-      { video: { facingMode: { ideal: facing }, width: { ideal: tgtW }, height: { ideal: tgtH }, aspectRatio: { ideal: tgtAr }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
-      { video: { facingMode: { ideal: facing }, width: { ideal: isHoriz ? 1280 : 720 }, height: { ideal: isHoriz ? 720 : 1280 }, frameRate: { ideal: 30 } }, audio: audCfg },
-      { video: { facingMode: { ideal: facing } }, audio: audCfg },
-      { video: { facingMode: facing }, audio: true },
-      { video: true, audio: true },
-      { video: true, audio: false }
-    ];
+    // TRUE PORTRAIT FULL-SCREEN WITHOUT ZOOM:
+    // - Vertical: Ask native 9:16 portrait first; if Android Camera HAL ignores portrait and returns 16:9 landscape (1280x720),
+    //   immediately switch sensor to full uncropped 4:3 HD (1280x960 / 960x720) — giving wide un-zoomed FOV + crisp HD full-screen 9:16!
+    var attempts = isHoriz
+      ? [
+          { video: { facingMode: { ideal: facing }, width: { ideal: isHd ? 1280 : (isSd ? 854 : 1280) }, height: { ideal: isHd ? 720 : (isSd ? 480 : 720) }, aspectRatio: { ideal: 16 / 9 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: audCfg },
+          { video: { facingMode: facing }, audio: true },
+          { video: true, audio: true },
+          { video: true, audio: false }
+        ]
+      : [
+          // 1st choice: Uncropped full-sensor 4:3 / portrait high-res so front camera NEVER digital-zooms into 16:9 crop!
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 640 : 960 }, height: { ideal: isSd ? 854 : 1280 }, aspectRatio: { ideal: 3 / 4 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: isSd ? 720 : 1280 }, height: { ideal: isSd ? 540 : 960 }, aspectRatio: { ideal: 4 / 3 }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: audCfg },
+          { video: { facingMode: { ideal: facing } }, audio: audCfg },
+          { video: { facingMode: facing }, audio: true },
+          { video: true, audio: true },
+          { video: true, audio: false }
+        ];
 
     if (hostCamStream) {
       try { hostCamStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
@@ -1157,7 +1153,7 @@
     var tryIdx = 0;
     var runAttempt = function() {
       var curC = attempts[tryIdx];
-      var tMs = (tryIdx < 2) ? 2000 : 3200;
+      var tMs = (tryIdx < 2) ? 2000 : 3000;
       return getUserMediaWithTimeout(curC, tMs).catch(function(err) {
         if (err && err.name === "NotAllowedError") throw err;
         tryIdx += 1;
@@ -1174,6 +1170,27 @@
       st.isCameraReady = true;
       var vt = stream.getVideoTracks()[0];
       var s = (vt && vt.getSettings) ? vt.getSettings() : {};
+      // Anti-Zoom Guard: If Android HAL still gave cropped 16:9 (vw/vh > 1.50) in vertical mode, nudge to uncropped 4:3 HD (960x720)!
+      if (!isHoriz && vt && s.width && s.height && (s.width / s.height) > 1.50 && typeof vt.applyConstraints === "function") {
+        vt.applyConstraints({ width: { ideal: 960, max: 1280 }, height: { ideal: 720, max: 960 }, aspectRatio: { ideal: 4 / 3 }, frameRate: { ideal: 30 } }).then(function() {
+          var s2 = vt.getSettings ? vt.getSettings() : {};
+          if (s2.width && s2.height) {
+            st.camNaturalW = s2.width; st.camNaturalH = s2.height;
+            st.camResLabel = s2.width + "×" + s2.height + (s2.frameRate ? (" • " + Math.round(s2.frameRate) + "fps") : "");
+            applyVideoElementVisuals();
+            syncStageHudInPlace();
+          }
+        }).catch(function() {});
+      }
+      // Also enforce minimum optical zoom (zoom=1.0) on devices supporting camera zoom capability
+      try {
+        if (vt && vt.getCapabilities && vt.applyConstraints) {
+          var caps = vt.getCapabilities();
+          if (caps && caps.zoom && typeof caps.zoom.min === "number") {
+            vt.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }).catch(function() {});
+          }
+        }
+      } catch (eZoom) {}
       st.camNaturalW = s.width || 0;
       st.camNaturalH = s.height || 0;
       st.camResLabel = (s.width && s.height)
@@ -1303,8 +1320,8 @@
         var stream = getActiveBroadcastOutputStream();
         if (!stream || !stream.getVideoTracks().length) { toast("कैमरा स्ट्रीम उपलब्ध नहीं है"); return; }
         var mime = pickFastHardwareMime();
-        var bps = (st.qualityMode === "sd") ? 2200000 : ((st.qualityMode === "hd") ? 4800000 : 3200000);
-        var aBps = 160000;
+        var bps = (st.qualityMode === "sd") ? 2800000 : ((st.qualityMode === "hd") ? 6000000 : 4200000);
+        var aBps = (st.qualityMode === "sd") ? 128000 : 192000;
         var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: aBps };
         if (mime) opts.mimeType = mime;
 
@@ -1441,10 +1458,11 @@
       if (typeof renderVideosPane === "function") renderVideosPane();
       toast("✅ वीडियो लोकल सेव हुआ — क्लाउड अपलोड शुरू…");
       return uploadVideoToCloudMultiLayer(recId, blob).then(function(res) {
-        if (res && res.mode === "storage" && res.url) {
-          vObj.url = res.url;
-          vObj.cloudMode = "storage";
-          toast("☁️ वीडियो क्लाउड पर प्रकाशित — अब सभी फ़ोन पर चलेगा ✨");
+        if (res && res.url && String(res.url).indexOf("http") === 0) {
+          vObj.url = String(res.url).trim();
+          vObj.cloudMode = res.mode || "storage";
+          vObj.hasLocalBlob = true;
+          toast("☁️ HD वीडियो क्लाउड पर प्रकाशित — अब सभी फ़ोन पर बिना एरर चलेगा ✨");
         } else if (res && (res.mode === "firestore_chunks" || res.mode === "chunks")) {
           vObj.cloudMode = "firestore_chunks";
           vObj.chunkCount = res.totalChunks || res.chunkCount || 0;
@@ -1880,7 +1898,7 @@
 
     if (!mgTimerInt) {
       drawFrame();
-      mgTimerInt = setInterval(drawFrame, 33); // Silky 24fps, zero rAF competition!
+      mgTimerInt = setInterval(drawFrame, 33); // Silky 30fps hardware blit
     }
 
     if (gIds.length > 0) syncMultiGuestAudioSources();
