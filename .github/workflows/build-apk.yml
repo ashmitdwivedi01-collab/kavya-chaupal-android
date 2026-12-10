@@ -1895,7 +1895,7 @@ jobs:
           ]
           for p in bk_pairs:
             if os.path.exists(p):
-              shutil.copyfile(p, p + ".direct_bak")
+              os.makedirs(os.path.dirname("/tmp/kc_direct_bak/"+p),exist_ok=True);shutil.copyfile(p,"/tmp/kc_direct_bak/"+p)
 
           # 1. Sanitize www/index.html for Google Play Store (ZERO .apk URL, ZERO early OTA document.write, Play-Store About copy!)
           idx_p = "www/index.html"
@@ -2101,8 +2101,8 @@ jobs:
           fi
           cd ..
           for f in www/index.html www/js/01-core-app.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/build.gradle; do
-            if [ -f "${f}.direct_bak" ]; then
-              mv "${f}.direct_bak" "${f}"
+            if [ -f "/tmp/kc_direct_bak/${f}" ]; then
+              mv "/tmp/kc_direct_bak/${f}" "${f}"
             fi
           done
           rm -f android/app/play-release.keystore
