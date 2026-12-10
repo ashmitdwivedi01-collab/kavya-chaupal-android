@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Kavya Chaupal v26.05 — Modular-to-Single-File HTML & Live OTA Bundler
+Kavya Chaupal v1.0.0 — Modular-to-Single-File HTML & Live OTA Bundler
 Usage:
   python3 scripts/bundle-single-html.py                  -> dist/index_standalone.html (with embedded icon)
   python3 scripts/bundle-single-html.py --ota out.html   -> out.html (lightweight live OTA bundle using local ./icon-512.png & ./vendor/)

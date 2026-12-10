@@ -9,9 +9,10 @@
 
   <!-- Single Source of Truth for App Version, APK Build Epoch & Native Revision -->
   <script id="kc-app-manifest-meta">
-    window.KC_APP_VERSION = "26.05";
-    window.KC_BUILD_EPOCH = 1801300000000;
-    window.KC_REQUIRED_NATIVE_REV = 2605;
+    window.KC_APP_VERSION = "1.0.0";
+    window.KC_ANDROID_VERSION_CODE = 1;
+    window.KC_BUILD_EPOCH = 1801400000000;
+    window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
   </script>
@@ -28,11 +29,11 @@
   <meta name="apple-mobile-web-app-title" content="काव्य चौपाल" />
 
   <!-- Modular Feature Stylesheets (Strict Cascade Order • Zero-Blur 60fps) -->
-  <link rel="stylesheet" href="./css/01-core-theme-layout.css?v=26.05" />
-  <link rel="stylesheet" href="./css/02-social-rtc-swarsabha.css?v=26.05" />
-  <link rel="stylesheet" href="./css/03-studio-media-shelves.css?v=26.05" />
-  <link rel="stylesheet" href="./css/04-prosody-shabdakosh.css?v=26.05" />
-  <link rel="stylesheet" href="./css/05-native-app-ui.css?v=26.05" />
+  <link rel="stylesheet" href="./css/01-core-theme-layout.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/02-social-rtc-swarsabha.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/03-studio-media-shelves.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/04-prosody-shabdakosh.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/05-native-app-ui.css?v=1.0.0" />
 </head>
 <body>
 
@@ -50,7 +51,7 @@
       <div class="splash-progress"><div class="splash-progress-bar" id="splash-bar"></div></div>
     </div>
   </div>
-  <script id="kc-instant-splash-guard-v2605">
+  <script id="kc-instant-splash-guard-v100">
   (function(){
     try {
       var sp = document.getElementById("splash-screen");
@@ -123,7 +124,7 @@
       <div id="global-live-broadcast-banner"></div>
       <div id="kc-swarsabha-live-banner"></div>
       <div id="kc-home-push-banner"></div>
-      <!-- v26.05 Native App Circular Story Rings Bar (1-Swipe Access to Live, Daily Specials & Tools) -->
+      <!-- v1.0.0 Native App Circular Story Rings Bar (1-Swipe Access to Live, Daily Specials & Tools) -->
       <div class="kc-native-story-bar" id="kc-native-story-bar" aria-label="त्वरित साहित्यिक स्टोरीज़">
         <button type="button" class="kc-story-item is-live" onclick="openSwarSabhaLobby()">
           <span class="kc-story-ring"><span class="kc-story-core">🪔</span><span class="kc-story-live-dot">LIVE</span></span>
@@ -481,7 +482,7 @@
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v26.05</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.0</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -496,7 +497,7 @@
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v26.05</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.0</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -652,7 +653,7 @@
   </div>
 
   <!-- ================= VIDEO PLAYER MODAL ================= -->
-  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v26.05) ================= -->
+  <!-- ================= PUBLIC & ADMIN VIDEO ADD / EDIT MODAL (v1.0.0) ================= -->
   <div class="modal-overlay" id="video-editor-modal" style="z-index:480;" onclick="closeModalOnBg(event, 'video-editor-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -736,7 +737,7 @@
     </div>
   </div>
 
-    <!-- ================= FIRST-LAUNCH ONE-TAP NOTIFICATION & CALL ALERT WIZARD (v26.05) ================= -->
+    <!-- ================= FIRST-LAUNCH ONE-TAP NOTIFICATION & CALL ALERT WIZARD (v1.0.0) ================= -->
   <div class="modal-overlay" id="kc-notif-wizard-modal" style="z-index:510;" onclick="closeModalOnBg(event, 'kc-notif-wizard-modal')">
     <div class="modal-sheet" style="max-width:480px;">
       <div class="modal-head">
@@ -763,7 +764,7 @@
     </div>
   </div>
 
-  <!-- ================= ADMIN CHHAND / BAHAR EDITOR MODAL (v26.05) ================= -->
+  <!-- ================= ADMIN CHHAND / BAHAR EDITOR MODAL (v1.0.0) ================= -->
   <div class="modal-overlay" id="chhand-admin-editor-modal" style="z-index:485;" onclick="closeModalOnBg(event, 'chhand-admin-editor-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -777,7 +778,7 @@
     </div>
   </div>
 
-  <!-- ================= ADMIN DAILY RIDDLE & SAHITYAKAR EDITOR MODAL (v26.05) ================= -->
+  <!-- ================= ADMIN DAILY RIDDLE & SAHITYAKAR EDITOR MODAL (v1.0.0) ================= -->
   <div class="modal-overlay" id="kc-daily-admin-modal" style="z-index:486;" onclick="closeModalOnBg(event, 'kc-daily-admin-modal')">
     <div class="modal-sheet">
       <div class="modal-head">
@@ -806,13 +807,13 @@
 
   <!-- [v23.00] Zero-White-Screen Early OTA Boot Check (runs while Royal Maroon Splash is visible!) -->
   
-  <!-- v26.05 Floating Compose Action Button (Native Mobile App FAB) -->
+  <!-- v1.0.0 Floating Compose Action Button (Native Mobile App FAB) -->
   <button type="button" id="kc-native-fab" class="kc-native-fab" onclick="openSubmitModal('poem')" title="नई रचना लिखें / पोस्ट करें" aria-label="रचना लिखें">
     <span class="kc-fab-ic">✍️</span>
     <span class="kc-fab-txt">लिखें</span>
   </button>
 
-  <!-- v26.05 Native Profile & Quick-Settings Bottom Sheet (Uses App's Real .modal-overlay / .modal-head / .close-btn) -->
+  <!-- v1.0.0 Native Profile & Quick-Settings Bottom Sheet (Uses App's Real .modal-overlay / .modal-head / .close-btn) -->
   <div class="modal-overlay" id="kc-native-menu-sheet" style="z-index:210;" onclick="if(event.target===this) kcCloseNativeMenuSheet()">
     <div class="modal-sheet kc-native-sheet-card" style="max-width:520px;">
       <div class="kc-sheet-grabber"></div>
@@ -824,7 +825,7 @@
     </div>
   </div>
 
-  <!-- v26.05 Native Daily Special Bottom Sheet (Jayanti / Riddle / Hall of Fame from Story Rings) -->
+  <!-- v1.0.0 Native Daily Special Bottom Sheet (Jayanti / Riddle / Hall of Fame from Story Rings) -->
   <div class="modal-overlay" id="kc-daily-special-sheet" style="z-index:195;" onclick="if(event.target===this) kcCloseDailySpecialSheet()">
     <div class="modal-sheet kc-native-sheet-card" style="max-width:600px;">
       <div class="kc-sheet-grabber"></div>
@@ -838,11 +839,11 @@
 
 
   <!-- Zero-White-Screen Early OTA Boot Guard -->
-  <script id="kc-early-ota-boot-v2605">
+  <script id="kc-early-ota-boot-v100">
 (function() {
     try {
       if (window.KC_PLAY_STORE_BUILD) return;
-      var CUR_EPOCH = 1801300000000;
+      var CUR_EPOCH = 1801400000000;
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
       if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
@@ -874,26 +875,26 @@
   <script src="./vendor/firebase-app-compat.js"></script>
   <script src="./vendor/firebase-firestore-compat.js"></script>
   <script src="./vendor/firebase-auth-compat.js"></script>
-  <script id="kc-fb-cdn-fallback-v2605">if(!window.firebase){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.firestore){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.auth){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"><\/scr'+'ipt>');}</script>
+  <script id="kc-fb-cdn-fallback-v100">if(!window.firebase){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.firestore){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.auth){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"><\/scr'+'ipt>');}</script>
   <script defer src="./vendor/firebase-storage-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js';document.head.appendChild(s);"></script>
   <script defer src="./vendor/firebase-messaging-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js';document.head.appendChild(s);"></script>
   <script defer src="./vendor/pdf.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';document.head.appendChild(s);"></script>
 
   <!-- Modular Feature Scripts (V8 Parallel Background Compile + Strict Sequential Execution via defer) -->
-  <script defer src="./js/00-boot-guards-helpers.js?v=26.05"></script>
-  <script defer src="./js/01-core-app.js?v=26.05"></script>
-  <script defer src="./js/02-studio-pro.js?v=26.05"></script>
-  <script defer src="./js/03-push-pdf-master.js?v=26.05"></script>
-  <script defer src="./js/04-chhand-matra-engine.js?v=26.05"></script>
-  <script defer src="./js/05-arooz-taqti-and-guru.js?v=26.05"></script>
-  <script defer src="./js/06-maha-shabdakosh.js?v=26.05"></script>
-  <script defer src="./js/07-sahitya-vidha-guide.js?v=26.05"></script>
-  <script defer src="./js/08-covers-neuroai-reader.js?v=26.05"></script>
-  <script defer src="./js/09-swarsabha-and-engagement.js?v=26.05"></script>
-  <script defer src="./js/10-telemetry-ranking-shelves.js?v=26.05"></script>
-  <script defer src="./js/11-auth-ota-admin-back.js?v=26.05"></script>
-  <script defer src="./js/12-rtc-calling-screenshare.js?v=26.05"></script>
-  <script defer src="./js/13-impressions-wizard-prosody-plus.js?v=26.05"></script>
-  <script defer src="./js/14-native-app-ui.js?v=26.05"></script>
+  <script defer src="./js/00-boot-guards-helpers.js?v=1.0.0"></script>
+  <script defer src="./js/01-core-app.js?v=1.0.0"></script>
+  <script defer src="./js/02-studio-pro.js?v=1.0.0"></script>
+  <script defer src="./js/03-push-pdf-master.js?v=1.0.0"></script>
+  <script defer src="./js/04-chhand-matra-engine.js?v=1.0.0"></script>
+  <script defer src="./js/05-arooz-taqti-and-guru.js?v=1.0.0"></script>
+  <script defer src="./js/06-maha-shabdakosh.js?v=1.0.0"></script>
+  <script defer src="./js/07-sahitya-vidha-guide.js?v=1.0.0"></script>
+  <script defer src="./js/08-covers-neuroai-reader.js?v=1.0.0"></script>
+  <script defer src="./js/09-swarsabha-and-engagement.js?v=1.0.0"></script>
+  <script defer src="./js/10-telemetry-ranking-shelves.js?v=1.0.0"></script>
+  <script defer src="./js/11-auth-ota-admin-back.js?v=1.0.0"></script>
+  <script defer src="./js/12-rtc-calling-screenshare.js?v=1.0.0"></script>
+  <script defer src="./js/13-impressions-wizard-prosody-plus.js?v=1.0.0"></script>
+  <script defer src="./js/14-native-app-ui.js?v=1.0.0"></script>
 </body>
 </html>

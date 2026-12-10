@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v26.05 — MODULE JS 01: CORE APP, FIREBASE SYNC, POEMS, POETS, ADMINS, CORNER, EVENTS, EBOOKS & VIDEOS */
+/* KAVYA CHAUPAL v1.0.0 — MODULE JS 01: CORE APP, FIREBASE SYNC, POEMS, POETS, ADMINS, CORNER, EVENTS, EBOOKS & VIDEOS */
 window.addEventListener("error", function() {
   try {
     var sp = document.getElementById("splash-screen");
@@ -2240,7 +2240,7 @@ function isViewsHiddenForPoetName(poetName) {
 }
 
 /* ============================================================================
-   KAVYA CHAUPAL v26.05 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
+   KAVYA CHAUPAL v1.0.0 — REAL-TIME ATOMIC VIEWS & IMPRESSIONS ENGINE
    - Uses atomic batched FieldValue.increment(delta) — zero lost views!
    - Counts EVERY viewport eye-impression (IntersectionObserver) + Spotlight + Click/Daad/Fav
    - Updates DOM view badges in-place (0ms, 60fps, zero flicker)
@@ -14036,7 +14036,7 @@ window.addEventListener("beforeunload", function() {
       '<div class="field"><label>1. कला शैली चुनें (जीवंत स्केच / सिनेमैटिक)</label>' +
       '<div class="theme-cards-row">' +
       themes.map(function(t) {
-        return '<button type="button" class="theme-opt ' + (state.bhavTheme === t.id ? "active" : "") + '" onclick="state.bhavTheme='' + t.id + ''; renderBhavStudio();">' + t.name + '</button>';
+        return '<button type="button" class="theme-opt ' + (state.bhavTheme === t.id ? "active" : "") + '" onclick="state.bhavTheme=\'' + t.id + '\'; renderBhavStudio();">' + t.name + '</button>';
       }).join("") +
       '</div></div>' +
       '<div class="field"><label>2. कार्ड पर दर्शित काव्य पंक्तियाँ</label>' +

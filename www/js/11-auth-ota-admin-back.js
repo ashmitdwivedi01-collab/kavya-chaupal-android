@@ -1,11 +1,11 @@
-/* KAVYA CHAUPAL v26.05 — MODULE JS 11: UNIFIED AUTH/OTA/APK UPDATER, ADMIN DESIGNATION BARS, BACK SHIELD & 60FPS RENDER COORDINATOR */
+/* KAVYA CHAUPAL v1.0.0 — MODULE JS 11: UNIFIED AUTH/OTA/APK UPDATER, ADMIN DESIGNATION BARS, BACK SHIELD & 60FPS RENDER COORDINATOR */
 (function() {
   if (window.__KC_UNIFIED_V1682__) return;
   window.__KC_UNIFIED_V1682__ = true;
 
-  window.KC_APP_VERSION = window.KC_APP_VERSION || "26.05";
-  window.KC_BUILD_EPOCH = window.KC_BUILD_EPOCH || 1801300000000;
-  window.KC_REQUIRED_NATIVE_REV = window.KC_REQUIRED_NATIVE_REV || 2605;
+  window.KC_APP_VERSION = window.KC_APP_VERSION || "1.0.0";
+  window.KC_BUILD_EPOCH = window.KC_BUILD_EPOCH || 1801400000000;
+  window.KC_REQUIRED_NATIVE_REV = window.KC_REQUIRED_NATIVE_REV || 100;
   window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
 
   var OFFICIAL_LOGO_URI = (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) ? DEFAULT_SETTINGS.logo : "";
@@ -123,7 +123,7 @@
   try { localStorage.removeItem("kc_inapp_user_session"); } catch (e) {}
 
   // ==================== 1. COMPLETE MULTI-STAGE EMAIL -> PROFILE & PHOTO SYNC ====================
-  var FOUNDER_EMAILS = ["ashmitdwivedi01@gmail.com", "ashmitdwivedi01@gmail.com"];
+  var FOUNDER_EMAILS = ["ashmitdwivedi01@gmail.com"];
 
   function isFounderAliasEmail(em) {
     var norm = normEm(em);
@@ -207,7 +207,7 @@
       }
     }
 
-    // 3. Founder / Primary Admin email alias (links ashmitdwivedi01@gmail.com & ashmitdwivedi01@gmail.com to Founder poet profile)
+    // 3. Founder / Primary Admin email alias (links ashmitdwivedi01@gmail.com to Founder poet profile)
     if (isFounderAliasEmail(em)) {
       var fPt = findFounderPoetRecord();
       if (fPt) return fPt;

@@ -1,4 +1,4 @@
-// KC_BUILD_2026_12_09_V26_05
+// KC_BUILD_2026_12_10_V1_0_0_PLAYSTORE_READY
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
 const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=45e3,EDGE_TTL=45;
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
@@ -230,7 +230,7 @@ function parseEnWt(wt){
   return defs.length?{enMeaning:defs.join("; "),origin:orig,syns,source:"काव्य चौपाल विश्व शब्दकोश"}:null;
 }
 async function getWt(host,t,allowSearch=false){
-  const hdr={"User-Agent":"KavyaChaupalDict/26.05"};
+  const hdr={"User-Agent":"KavyaChaupalDict/1.0.0"};
   const grab=async(title)=>{
     const r=await fTo(`https://${host}/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&redirects=1&titles=${encodeURIComponent(title)}`,{headers:hdr},4200);
     if(!r.ok)return"";const d=await r.json().catch(()=>null),pg=d&&d.query&&d.query.pages;if(!pg)return"";
@@ -245,7 +245,7 @@ async function getWt(host,t,allowSearch=false){
   return wt;
 }
 async function getHiWiki(t){
-  const r=await fTo(`https://hi.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&titles=${encodeURIComponent(t)}`,{headers:{"User-Agent":"KavyaChaupalDict/26.05"}},4200);
+  const r=await fTo(`https://hi.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&titles=${encodeURIComponent(t)}`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},4200);
   if(!r.ok)return"";const d=await r.json().catch(()=>null),pg=d&&d.query&&d.query.pages;if(!pg)return"";
   for(const k of Object.keys(pg)){
     if(k==="-1")continue;const ex=pg[k]&&pg[k].extract?String(pg[k].extract).trim():"";
@@ -269,7 +269,7 @@ async function trGTX(txt,sl="en",tl="hi"){
 const stemHiUr=w=>{const s=String(w||"").trim();if(s.length<4)return"";for(const sf of["इयों","ियाँ","यों","याँ","ाओं","ाएँ","ओं","ें","कर","ता","ती","ते","ना","नी","ने"]){if(s.endsWith(sf)&&s.length-sf.length>=2)return s.slice(0,-sf.length);}return"";};
 async function getFreeDictApi(lang,w){
   try{
-    const r=await fTo(`https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(w)}`,{headers:{"User-Agent":"KavyaChaupalDict/26.05"}},3800);
+    const r=await fTo(`https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(w)}`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3800);
     if(!r.ok)return null;const d=await r.json().catch(()=>null);if(!d||!Array.isArray(d.entries)||!d.entries.length)return null;
     const defs=[],syns=[];
     for(const e of d.entries){for(const s of(e.senses||[])){if(s&&s.definition&&defs.length<3)defs.push(String(s.definition).trim());for(const sy of(s.synonyms||[]))if(sy&&syns.length<10)syns.push(String(sy).trim());}}
@@ -283,7 +283,7 @@ async function handleOtaBundle(req,ctx){
   const repo="ashmitdwivedi01-collab/kavya-chaupal-android";
   let html="";
   try{
-    const r=await fTo(`https://github.com/${repo}/releases/download/latest-apk/ota-bundle.html?t=${Date.now()}`,{redirect:"follow",headers:{"User-Agent":"KavyaChaupal-OTA/26.05"}},18000);
+    const r=await fTo(`https://github.com/${repo}/releases/download/latest-apk/ota-bundle.html?t=${Date.now()}`,{redirect:"follow",headers:{"User-Agent":"KavyaChaupal-OTA/1.0.0"}},18000);
     if(r.ok)html=await r.text();
   }catch(e){}
   if(!html||html.length<300000||!html.includes("<!DOCTYPE html>")||!html.includes("KC_BUILD_EPOCH")||!html.toLowerCase().includes("</html>"))return jr({ok:false,error:"ota_bundle_invalid_or_unavailable"},502);
@@ -297,12 +297,12 @@ async function handleApkManifest(req,ctx){
   if(!fresh&&ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=60, s-maxage=60","X-KC-Upd-Cache":"HIT-EDGE"})});}
   const repo="ashmitdwivedi01-collab/kavya-chaupal-android";let data=null;
   try{
-    const r=await fTo(`https://github.com/${repo}/releases/download/latest-apk/update-manifest.json?t=${Date.now()}`,{redirect:"follow",headers:{"User-Agent":"KavyaChaupal-Updater/26.05"}},6500);
+    const r=await fTo(`https://github.com/${repo}/releases/download/latest-apk/update-manifest.json?t=${Date.now()}`,{redirect:"follow",headers:{"User-Agent":"KavyaChaupal-Updater/1.0.0"}},6500);
     if(r.ok)data=await r.json().catch(()=>null);
   }catch(e){}
   if(!data){
     try{
-      const r2=await fTo(`https://api.github.com/repos/${repo}/releases/tags/latest-apk`,{headers:{"User-Agent":"KavyaChaupal-Updater/26.05","Accept":"application/vnd.github+json"}},6500);
+      const r2=await fTo(`https://api.github.com/repos/${repo}/releases/tags/latest-apk`,{headers:{"User-Agent":"KavyaChaupal-Updater/1.0.0","Accept":"application/vnd.github+json"}},6500);
       if(r2.ok){
         const rel=await r2.json().catch(()=>null);
         const mv=rel&&rel.name?rel.name.match(/v?(\d+\.\d+)/):null;
@@ -376,7 +376,7 @@ async function lookupDict(req,env,ctx){
   return rp;
 }
 
-// ================= v26.05 SMART DEEP-LINK GATEWAY, ANDROID APP LINKS & GOOGLE PLAY LEGAL PAGES =================
+// ================= v1.0.0 SMART DEEP-LINK GATEWAY, ANDROID APP LINKS & GOOGLE PLAY LEGAL PAGES =================
 const KC_PKG = "com.kavyachaupal.app";
 const KC_DEBUG_SHA256 = "FD:47:26:6E:D2:0E:3C:64:15:37:38:9E:45:19:F0:29:82:00:77:57:ED:3F:60:E1:A1:6F:4C:71:0B:47:14:1D";
 const KC_APK_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -414,7 +414,7 @@ function handleAssetLinks(env) {
 
 async function handleAppIcon(req, ctx) {
   try {
-    const r = await fTo(KC_ICON_RAW_URL, { headers: { "User-Agent": "KavyaChaupal-Edge/26.05" } }, 7000);
+    const r = await fTo(KC_ICON_RAW_URL, { headers: { "User-Agent": "KavyaChaupal-Edge/1.0.0" } }, 7000);
     if (r.ok) {
       return new Response(r.body, {
         status: 200,
@@ -716,7 +716,7 @@ export default{
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
-        return jr({ok:true,service:"kavya-chaupal-free-push-v26-05",edgeCatalog:true,r2MediaVault:Boolean(env&&env.KC_MEDIA_BUCKET),configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-0",edgeCatalog:true,r2MediaVault:Boolean(env&&env.KC_MEDIA_BUCKET),configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

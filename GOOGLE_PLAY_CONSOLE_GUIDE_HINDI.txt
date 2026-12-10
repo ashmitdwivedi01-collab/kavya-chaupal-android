@@ -1,5 +1,5 @@
 ================================================================================
-काव्य चौपाल (v26.05) — Google Play Store 100% फाइनल पब्लिशिंग गाइड (Android 16 / API 36)
+काव्य चौपाल (v1.0.0) — Google Play Store 100% फाइनल पब्लिशिंग गाइड (Android 16 / API 36)
 ================================================================================
 यह संस्करण Google Play Store (2026–2027) के हर तकनीकी व नीति मानक के 100% अनुरूप है:
 • Target SDK & Compile SDK: API 36 (Android 16) • minSdk: 23
@@ -9,9 +9,9 @@
 • सभी 4 अनिवार्य कानूनी वेब पेज + स्मार्ट Android App Links + UGC रिपोर्ट/ब्लॉक + इन-ऐप खाता विलोपन
 
 --------------------------------------------------------------------------------
-चरण 1: Cloudflare Worker (worker_v26_05.js) डिप्लॉय करें
+चरण 1: Cloudflare Worker (worker_v1_0_0.js) डिप्लॉय करें
 --------------------------------------------------------------------------------
-Cloudflare Dashboard → Workers → kavya-chaupal-push में worker_v26_05.js पेस्ट
+Cloudflare Dashboard → Workers → kavya-chaupal-push में worker_v1_0_0.js पेस्ट
 करके 'Deploy' दबाएँ। इसके बाद ये सभी URL तुरंत लाइव हो जाएँगे (ईमेल: ashmitdwivedi01@gmail.com):
   • Privacy Policy URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy
   • Delete Account URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/delete-account
@@ -41,9 +41,9 @@ Windows में PowerShell खोलें और ये 2 कमांड च
 --------------------------------------------------------------------------------
 चरण 3: GitHub Actions चलाएँ और Signed Play Store .aab डाउनलोड करें
 --------------------------------------------------------------------------------
-• Actions पूरा होते ही "KavyaChaupal-v26.05-PlayStore-AAB" में सीधे Play Console पर
+• Actions पूरा होते ही "KavyaChaupal-v1.0.0-PlayStore-AAB" में सीधे Play Console पर
   अपलोड करने योग्य Signed `app-release.aab` मिल जाएगा।
-• साथ ही "KavyaChaupal-v26.05-APK" में सीधे फ़ोन में इंस्टॉल करने वाला APK भी रहेगा।
+• साथ ही "KavyaChaupal-v1.0.0-APK" में सीधे फ़ोन में इंस्टॉल करने वाला APK भी रहेगा।
 
 --------------------------------------------------------------------------------
 चरण 4: Google Play Console में भरने योग्य तैयार जानकारी

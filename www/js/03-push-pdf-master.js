@@ -1,4 +1,4 @@
-/* KAVYA CHAUPAL v26.05 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
+/* KAVYA CHAUPAL v1.0.0 — MODULE JS 03: PUSH/CALL ALERTS, PDF BOOK-FLIP & MASTER CONTROLS */
 /* ============================================================================
    KAVYA CHAUPAL — PHONE NOTIFICATION, BACKGROUND CALL ALERT & FCM PUSH ENGINE
    (Modular Add-on: Keeps the perfected WebRTC Calling Engine 100% Untouched)
