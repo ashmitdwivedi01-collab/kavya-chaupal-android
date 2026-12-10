@@ -2557,7 +2557,7 @@
   "use strict";
 
   var READER_PREF_KEY = "kc_reader_prefs_v142";
-  var kcReaderPrefs = { paper: "parchment", font: "tiro", align: "auto" };
+  var kcReaderPrefs = { paper: "parchment", font: "yatra", align: "balanced" };
   try {
     var savedRp = JSON.parse(localStorage.getItem(READER_PREF_KEY) || "null");
     if (savedRp && typeof savedRp === "object") {
@@ -2785,6 +2785,21 @@
     }).join("");
   }
 
+  function kcBuildBalancedStanzaInnerHTML(stLines) {
+    var lens = stLines.map(function(l) { return String(l || "").trim().length; });
+    var maxLen = Math.max.apply(null, lens.concat([1]));
+    var inner = stLines.map(function(ln) {
+      var trimL = String(ln || "").trim();
+      var words = trimL.split(/\s+/).filter(Boolean).length;
+      // Justify lines that are close to stanza rhythm (>= 58% of stanza width & >= 2 words) so left & right edges align cleanly!
+      var cls = (words >= 2 && trimL.length >= Math.max(8, Math.round(maxLen * 0.58)))
+        ? "kc-verse-line kc-line-eq"
+        : "kc-verse-line kc-line-short";
+      return "<span class=\"" + cls + "\">" + kcWrapWordsForTapHTML(ln) + "</span>";
+    }).join("");
+    return "<div class=\"kc-balanced-stanza-inner\">" + inner + "</div>";
+  }
+
   function kcFormatPoemTypographyHTML(poem) {
     var raw = String((poem && poem.content) || "").replace(/\r\n/g, "\n").trim();
     var genre = String((poem && poem.genre) || "कविता").trim();
@@ -2794,7 +2809,6 @@
     var isGhazal = /ग़ज़ल|गजल|शायरी/.test(genre);
     var isCoupletClass = /दोहा|सोरठा|चौपाई|कुण्डलिया|कुंडलिया|छंद|सवैया|मुक्तक/.test(genre);
 
-    // 1. Prose formatting (Book Page Paragraphs with Drop-Cap!)
     if (isProse) {
       var paras = raw.split(/\n+/).map(kcNormalizeHindiLinePunct).filter(Boolean);
       return paras.map(function(pa) {
@@ -2802,20 +2816,15 @@
       }).join("");
     }
 
-    // Split into explicit stanzas (blank-line separated)
     var rawStanzas = raw.split(/\n\s*\n/).map(function(blk) {
       return blk.split("\n").map(kcNormalizeHindiLinePunct).filter(Boolean);
     }).filter(function(arr) { return arr.length > 0; });
 
-    // If user didn't add blank lines in a Ghazal or Doha collection, smartly pair into couplets!
     if (rawStanzas.length === 1) {
       var allL = rawStanzas[0];
-      if (isGhazal && allL.length >= 4 && allL.length % 2 === 0) {
+      if ((isGhazal || /दोहा|सोरठा/.test(genre)) && allL.length >= 4 && allL.length % 2 === 0) {
         rawStanzas = [];
         for (var i = 0; i < allL.length; i += 2) rawStanzas.push(allL.slice(i, i + 2));
-      } else if (/दोहा|सोरठा/.test(genre) && allL.length >= 4 && allL.length % 2 === 0) {
-        rawStanzas = [];
-        for (var j = 0; j < allL.length; j += 2) rawStanzas.push(allL.slice(j, j + 2));
       } else if (/मुक्तक/.test(genre) && allL.length >= 8 && allL.length % 4 === 0) {
         rawStanzas = [];
         for (var k = 0; k < allL.length; k += 4) rawStanzas.push(allL.slice(k, k + 4));
@@ -2824,37 +2833,26 @@
 
     var sepHtml = "<div class=\"kc-stanza-sep\">✦ &nbsp; ❖ &nbsp; ✦</div>";
 
-    // 2. Ghazal — Diwan-style Sher Couplet Framing
     if (isGhazal) {
       return rawStanzas.map(function(st, idx) {
         var tag = (idx === 0 && rawStanzas.length > 1) ? "<div class=\"kc-verse-num\">✦ मतला ✦</div>" :
           ((idx === rawStanzas.length - 1 && rawStanzas.length >= 3) ? "<div class=\"kc-verse-num\">✦ मक़ता ✦</div>" : "");
-        return "<div class=\"kc-sher-block\">" +
-          tag +
-          st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
-        "</div>";
+        return "<div class=\"kc-sher-block\">" + tag + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
       }).join("");
     }
 
-    // 3. Doha / Chhand / Muktak — Classical Ornamental Couplet Cards
     if (isCoupletClass) {
       var multi = rawStanzas.length > 1;
       return rawStanzas.map(function(st, idx) {
         var numTag = multi ? ("<div class=\"kc-verse-num\">॥ " + (idx + 1) + " ॥</div>") : "";
-        return "<div class=\"kc-doha-block\">" +
-          numTag +
-          st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
-        "</div>";
+        return "<div class=\"kc-doha-block\">" + numTag + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
       }).join("");
     }
 
-    // 4. Geet / Navgeet / Kavita — Highlighted Opening Mukhda + Graceful Stanzas with Golden Separators
     return rawStanzas.map(function(st, idx) {
       var isMukhda = (idx === 0 && rawStanzas.length >= 2 && st.length <= 4 && /गीत|नवगीत/.test(genre));
       var cls = isMukhda ? "kc-mukhda-block" : "kc-stanza-block";
-      return "<div class=\"" + cls + "\">" +
-        st.map(function(ln) { return "<span class=\"kc-verse-line\">" + kcWrapWordsForTapHTML(ln) + "</span>"; }).join("") +
-      "</div>";
+      return "<div class=\"" + cls + "\">" + kcBuildBalancedStanzaInnerHTML(st) + "</div>";
     }).join(sepHtml);
   }
 
@@ -2866,8 +2864,10 @@
     }
     if (bodyEl) {
       var isProse = poem ? kcIsProseGenre(poem.genre, poem.content) : false;
-      var effectiveAlign = (kcReaderPrefs.align === "auto") ? (isProse ? "justify" : "center") : kcReaderPrefs.align;
-      bodyEl.className = "kc-typeset-body font-" + (kcReaderPrefs.font || "tiro") + " align-" + effectiveAlign;
+      var effFont = (kcReaderPrefs.userPickedFont ? kcReaderPrefs.font : ((poem && poem.fontStyle) || kcReaderPrefs.font || "yatra"));
+      var rawAl = kcReaderPrefs.align || "balanced";
+      var effectiveAlign = (rawAl === "auto" || rawAl === "balanced") ? (isProse ? "justify" : "balanced") : rawAl;
+      bodyEl.className = "kc-typeset-body font-" + effFont + " align-" + effectiveAlign;
       bodyEl.style.fontSize = (state.readerFontSize || 19) + "px";
     }
     document.querySelectorAll("[data-rs-paper]").forEach(function(b) {
@@ -2888,7 +2888,7 @@
     kcApplyReaderPrefsToDOM(p);
   };
   window.setReaderFontStyle = function(fontMode) {
-    kcReaderPrefs.font = fontMode;
+    kcReaderPrefs.font = fontMode; kcReaderPrefs.userPickedFont = true;
     saveReaderPrefs();
     var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
     kcApplyReaderPrefsToDOM(p);
@@ -2963,14 +2963,16 @@
             "</div>" +
             "<div class=\"kc-reader-studio-row\">" +
               "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">साहित्यिक</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"yatra\" onclick=\"setReaderFontStyle('yatra')\">✨ यात्रा वन</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">तिरो</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"sahitya\" onclick=\"setReaderFontStyle('sahitya')\">ग्रंथ</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"rozha\" onclick=\"setReaderFontStyle('rozha')\">रोज़ा</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"modern\" onclick=\"setReaderFontStyle('modern')\">आधुनिक</button>" +
               "</div>" +
               "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"auto\" onclick=\"setReaderAlignStyle('auto')\">✨ स्वतः</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"balanced\" onclick=\"setReaderAlignStyle('balanced')\">✨ समरेखित छंद</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"center\" onclick=\"setReaderAlignStyle('center')\">केंद्रित</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"justify\" onclick=\"setReaderAlignStyle('justify')\">समरेखित</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"left\" onclick=\"setReaderAlignStyle('left')\">बायाँ</button>" +
               "</div>" +
             "</div>" +
           "</div>";

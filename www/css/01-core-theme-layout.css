@@ -4059,3 +4059,96 @@ button, a, .person-card, .poem-card, .nav-btn, .kc-cine-slide,
 .app-main {
   padding-bottom: calc(var(--nav-height, 70px) + env(safe-area-inset-bottom, 0px) + 28px);
 }
+
+
+/* ==================== v1.0.0 ROYAL HINDI POETRY FONTS & EQUAL LEFT-RIGHT STANZA ALIGNMENT ==================== */
+.kc-typeset-body.font-yatra {
+  font-family: 'Yatra One', 'Tiro Devanagari Hindi', serif !important;
+  line-height: 1.98;
+  letter-spacing: 0.018em;
+}
+.kc-typeset-body.font-rozha {
+  font-family: 'Rozha One', 'Tiro Devanagari Hindi', serif !important;
+  line-height: 1.96;
+  letter-spacing: 0.015em;
+}
+.kc-typeset-body.font-tiro {
+  font-family: 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif !important;
+}
+.kc-typeset-body.font-sahitya {
+  font-family: 'Sahitya', 'Noto Serif Devanagari', serif !important;
+}
+.kc-typeset-body.font-modern {
+  font-family: 'Noto Sans Devanagari', sans-serif !important;
+}
+
+/* Equal Left-Right Balanced Stanza Alignment (हर पंक्ति एक ही बाएँ किनारे से शुरू और दाएँ किनारे पर समरेखित समाप्त!) */
+.kc-typeset-body.align-balanced {
+  text-align: center;
+}
+.kc-typeset-body.align-balanced .kc-stanza-block,
+.kc-typeset-body.align-balanced .kc-mukhda-block,
+.kc-typeset-body.align-balanced .kc-sher-block,
+.kc-typeset-body.align-balanced .kc-doha-block {
+  display: block;
+  text-align: center;
+}
+.kc-balanced-stanza-inner {
+  display: inline-block;
+  width: fit-content;
+  max-width: 100%;
+  min-width: min(86%, 290px);
+  text-align: left;
+  margin: 0 auto;
+}
+.kc-typeset-body.align-balanced .kc-verse-line.kc-line-eq {
+  display: block;
+  width: 100%;
+  text-align: justify;
+  text-align-last: justify;
+  text-justify: inter-word;
+}
+.kc-typeset-body.align-balanced .kc-verse-line.kc-line-short {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.kc-typeset-body.align-center .kc-balanced-stanza-inner {
+  display: block;
+  width: 100%;
+  text-align: center;
+}
+.kc-typeset-body.align-center .kc-verse-line {
+  text-align: center !important;
+  text-align-last: center !important;
+}
+.kc-typeset-body.align-left .kc-balanced-stanza-inner {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.kc-typeset-body.align-left .kc-verse-line {
+  text-align: left !important;
+  text-align-last: left !important;
+}
+.kc-typeset-body.align-justify .kc-balanced-stanza-inner {
+  display: block;
+  width: 100%;
+}
+.kc-typeset-body.align-justify .kc-verse-line {
+  text-align: justify;
+  text-align-last: justify;
+}
+
+/* Spotlight & Bhav Quote Royal Styling */
+.spotlight-quote {
+  font-family: 'Yatra One', 'Tiro Devanagari Hindi', serif !important;
+  font-size: 18px !important;
+  line-height: 1.92 !important;
+  letter-spacing: 0.02em;
+}
+.spotlight-line-chip {
+  display: block;
+  text-align: center;
+  padding: 2px 0;
+}

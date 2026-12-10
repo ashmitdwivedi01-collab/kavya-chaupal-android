@@ -1566,13 +1566,8 @@
       var bLvl = (isHostTile && typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
       if (isHostTile && bLvl >= 20 && st.activeFilter !== "classic_bw") {
         try {
-          ctx.globalAlpha = Math.min(0.24, (bLvl / 100) * 0.22);
-          ctx.globalCompositeOperation = "screen";
-          ctx.filter = "blur(2.5px) brightness(1.06)";
-          if (mirrorX) ctx.drawImage(vidEl, sx, sy, sw, sh, 0, 0, w, h);
-          else ctx.drawImage(vidEl, sx, sy, sw, sh, x, y, w, h);
-          ctx.globalCompositeOperation = "source-over";
-          ctx.globalAlpha = 1.0;
+          ctx.fillStyle = "rgba(255, 245, 232, " + Math.min(0.10, (bLvl / 100) * 0.09).toFixed(3) + ")";
+          ctx.fillRect(x, y, w, h);
         } catch (eb) {}
       }
       try { ctx.filter = "none"; } catch (ef2) {}
@@ -3010,12 +3005,13 @@
               "</div>" +
               "<div id=\"kcs18-tp-box\" class=\"" + (st.showTeleprompter ? "open" : "") + "\" style=\"right:12px;\">" +
                 "<div class=\"kcs18-tp-head\">" +
-                  "<span>🔒 आपका सीक्रेट टेलीप्रॉम्प्टर</span>" +
+                  "<span>🔒 सीक्रेट टेलीप्रॉम्प्टर</span>" +
                   "<div style=\"display:flex; gap:4px;\">" +
                     "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
                     "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 1.4) + "x</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('toggleTp')\">✕</button>" +
                   "</div>" +
                 "</div>" +
@@ -3170,7 +3166,7 @@
                 "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 1.4) + "x</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
-                "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpReset')\">↺</button>" +
+                "<button type=\"button\" id=\"kcs18-tp-edit-btn\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button><button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpReset')\">↺</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('toggleTp')\">✕</button>" +
               "</div>" +
             "</div>" +
@@ -4252,34 +4248,44 @@
 })();
 
 (function kcV2605StudioRingLightBeautyAndVideoEng() {
+  var _camSwitchLock = false;
+
   function syncRealRingLightOverlay() {
     var st = window.chaupalStudioState || {};
     var on = !!st.ringLight;
     var mode = st.ringLightMode || "daylight";
-    var ov = document.getElementById("kc-real-ring-light-ov");
-    if (!on) {
-      if (ov) ov.remove();
-      try { applyVideoElementVisuals(); } catch (e) {}
+    // Remove any legacy fullscreen-blocking fixed overlay
+    var legacyOv = document.getElementById("kc-real-ring-light-ov");
+    if (legacyOv) legacyOv.remove();
+
+    var stage = document.getElementById("kcs18-stage");
+    var glow = document.getElementById("kc-stage-ring-glow");
+    if (!on || !stage) {
+      if (glow) glow.remove();
+      if (typeof window.kcApplyStudioVisuals === "function") window.kcApplyStudioVisuals();
       return;
     }
-    if (!ov) {
-      ov = document.createElement("div");
-      ov.id = "kc-real-ring-light-ov";
-      ov.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:4;box-sizing:border-box;border-radius:inherit;";
+    if (!glow || glow.parentNode !== stage) {
+      if (glow) glow.remove();
+      glow = document.createElement("div");
+      glow.id = "kc-stage-ring-glow";
+      stage.appendChild(glow);
     }
-    var stg = document.getElementById("kcs18-stage") || document.getElementById("kcs18-guest-stage");
-    if (stg && ov.parentNode !== stg) {
-      stg.appendChild(ov);
-    }
+    // Gentle in-stage luminous fill (z-index: 4 -> ABOVE video, BELOW frame & all buttons -> ZERO cutoff, ZERO freeze!)
     var colors = {
-      daylight: { border: "rgba(255,252,240,0.92)", glow: "rgba(255,248,220,0.42)" },
-      warm:     { border: "rgba(255,224,150,0.92)", glow: "rgba(255,204,110,0.42)" },
-      rose:     { border: "rgba(255,205,225,0.92)", glow: "rgba(255,175,205,0.40)" }
+      daylight: { edge: "rgba(255,255,255,0.48)", wash: "rgba(255,255,255,0.06)" },
+      warm:     { edge: "rgba(255,226,162,0.52)", wash: "rgba(255,232,185,0.08)" },
+      rose:     { edge: "rgba(255,196,220,0.48)", wash: "rgba(255,214,230,0.07)" }
     };
     var c = colors[mode] || colors.daylight;
-    ov.style.border = "5px solid " + c.border;
-    ov.style.boxShadow = "inset 0 0 24px " + c.glow;
-    try { applyVideoElementVisuals(); } catch (e) {}
+    glow.style.boxShadow = "inset 0 0 26px 8px " + c.edge;
+    glow.style.background = "radial-gradient(circle at 50% 42%, " + c.wash + " 0%, transparent 68%)";
+
+    // Update rail button state in-place without rebuilding stage DOM!
+    var vEl = document.getElementById("kcs18-live-video");
+    if (vEl && typeof window.kcApplyStudioVisuals === "function") {
+      window.kcApplyStudioVisuals();
+    }
   }
 
   window.kcCycleRingLightV2605 = function() {
@@ -4288,20 +4294,96 @@
     if (!st.ringLight) {
       st.ringLight = true;
       st.ringLightMode = "daylight";
-      if (typeof showToast === "function") showToast("☀️ रिंग लाइट चालू: डेलाइट व्हाइट (चेहरा चमक उठेगा)");
+      if (typeof showToast === "function") showToast("☀️ रिंग लाइट: डेलाइट (सॉफ़्ट ग्लो)");
     } else if (st.ringLightMode === "daylight") {
       st.ringLightMode = "warm";
-      if (typeof showToast === "function") showToast("🕯️ रिंग लाइट: वार्म गोल्डन ग्लो");
+      if (typeof showToast === "function") showToast("🕯️ रिंग लाइट: वार्म गोल्डन");
     } else if (st.ringLightMode === "warm") {
       st.ringLightMode = "rose";
-      if (typeof showToast === "function") showToast("🌸 रिंग लाइट: सॉफ्ट रोज़ ग्लो");
+      if (typeof showToast === "function") showToast("🌸 रिंग लाइट: सॉफ्ट रोज़");
     } else {
       st.ringLight = false;
-      if (typeof showToast === "function") showToast("रिंग लाइट बंद की गई");
+      if (typeof showToast === "function") showToast("रिंग लाइट बंद");
     }
     var stg = document.getElementById("kcs18-stage");
     if (stg) stg.classList.toggle("ring-light-on", !!st.ringLight);
+    document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleRingLight']").forEach(function(b) {
+      b.classList.toggle("active", !!st.ringLight);
+    });
     syncRealRingLightOverlay();
+  };
+
+  // In-Fullscreen Teleprompter Editor + Quick Poem Loader (NO need to exit Fullscreen!)
+  window.kcToggleStudioTpEditor = function(forceOpen) {
+    var st = window.chaupalStudioState;
+    var box = document.getElementById("kcs18-tp-box");
+    var sc = document.getElementById("kcs18-tp-scroll");
+    if (!st || !box || !sc) return;
+    var existing = document.getElementById("kcs18-tp-editor-wrap");
+    var openNow = (typeof forceOpen === "boolean") ? forceOpen : !existing;
+    if (!openNow) {
+      if (existing) existing.remove();
+      sc.style.display = "block";
+      return;
+    }
+    if (st.tpScrolling && typeof window.kcs16Action === "function") {
+      window.kcs16Action("tpPlay");
+    }
+    sc.style.display = "none";
+    if (!existing) {
+      existing = document.createElement("div");
+      existing.id = "kcs18-tp-editor-wrap";
+      var poems = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+      var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"]/g, ""); };
+      var opts = '<option value="">📜 सहेजी हुई रचना लोड करें (वैकल्पिक)…</option>' +
+        poems.slice(0, 60).map(function(p) {
+          return '<option value="' + escFn(p.id) + '">' + escFn((p.title || "रचना") + (p.poet ? (" — " + p.poet) : "")) + '</option>';
+        }).join("");
+      existing.innerHTML =
+        (poems.length ? '<select id="kcs18-tp-poem-sel" onchange="kcLoadPoemIntoTpEditor(this.value)">' + opts + '</select>' : '') +
+        '<textarea id="kcs18-tp-edit-area" placeholder="यहाँ अपनी कविता या पाठ लिखें / पेस्ट करें…"></textarea>' +
+        '<div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">' +
+          '<button type="button" class="kcs18-tp-btn" onclick="kcToggleStudioTpEditor(false)">रद्द करें</button>' +
+          '<button type="button" class="kcs18-tp-btn on" onclick="kcSaveStudioTpEditor()">✅ सहेजें व पढ़े</button>' +
+        '</div>';
+      box.appendChild(existing);
+    }
+    var ta = document.getElementById("kcs18-tp-edit-area");
+    if (ta) {
+      ta.value = st.teleprompterText || "";
+      setTimeout(function() { try { ta.focus(); } catch (e) {} }, 40);
+    }
+  };
+
+  window.kcLoadPoemIntoTpEditor = function(poemId) {
+    if (!poemId || !window.state || !Array.isArray(state.poems)) return;
+    var p = state.poems.find(function(x) { return x && x.id === poemId; });
+    if (!p) return;
+    var txt = (p.title ? ("✦ " + p.title + " ✦
+
+") : "") + (p.content || "");
+    var ta = document.getElementById("kcs18-tp-edit-area");
+    if (ta) ta.value = txt;
+    if (window.chaupalStudioState) {
+      window.chaupalStudioState.teleprompterText = txt;
+    }
+  };
+
+  window.kcSaveStudioTpEditor = function() {
+    var st = window.chaupalStudioState;
+    var ta = document.getElementById("kcs18-tp-edit-area");
+    var sc = document.getElementById("kcs18-tp-scroll");
+    if (st && ta) {
+      st.teleprompterText = ta.value;
+      if (sc) {
+        sc.textContent = st.teleprompterText || "";
+        sc.scrollTop = 0;
+      }
+      var dockTa = document.querySelector("#kcs18-dock-body textarea");
+      if (dockTa && st.dockTab === "tp") dockTa.value = st.teleprompterText;
+    }
+    window.kcToggleStudioTpEditor(false);
+    if (typeof showToast === "function") showToast("✅ टेलीप्रॉम्प्टर पाठ अपडेट हो गया");
   };
 
   window.kcSetBeautyLevelV2605 = function(val) {
@@ -4312,36 +4394,34 @@
     if (lbl) lbl.textContent = st.beautyLevel + "%";
     if (typeof window.kcApplyStudioVisuals === "function") {
       window.kcApplyStudioVisuals();
-    } else {
-      var vEl = document.getElementById("kcs18-live-video");
-      if (vEl) {
-        var br = (1 + (st.beautyLevel / 100) * 0.08).toFixed(2);
-        var sa = (1 + (st.beautyLevel / 100) * 0.06).toFixed(2);
-        vEl.style.filter = (st.beautyLevel > 0 ? ("brightness(" + br + ") contrast(1.04) saturate(" + sa + ")") : "none");
-      }
     }
   };
 
-  // Hook kcs16Action cleanly so toggling Ring Light updates full-screen overlay + dock label
+  // Hook kcs16Action cleanly: ZERO DOM rebuild on Ring Light & safe anti-freeze debounce on switchCam!
   if (typeof window.kcs16Action === "function" && !window.kcs16Action._kc2605RingHooked) {
     var origAct = window.kcs16Action;
     var wrappedAct = function(act, arg1) {
       if (act === "toggleRingLight") {
         window.kcCycleRingLightV2605();
-        try {
-          var st = window.chaupalStudioState;
-          if (st && st.dockTab === "look" && typeof renderStudioPane === "function" && !st.isRecording && !st.isLiveOnApp) {
-            renderStudioPane();
-          }
-        } catch (e) {}
         return;
+      }
+      if (act === "switchCam") {
+        if (_camSwitchLock) {
+          if (typeof showToast === "function") showToast("⏳ कैमरा बदल रहा है…");
+          return;
+        }
+        _camSwitchLock = true;
+        setTimeout(function() { _camSwitchLock = false; }, 1600);
       }
       var r = origAct.apply(this, arguments);
       if (act === "stopCam" || act === "switchMode") {
         if (window.chaupalStudioState && !window.chaupalStudioState.isCameraReady) {
-          var ov = document.getElementById("kc-real-ring-light-ov");
-          if (ov) ov.remove();
+          var glow = document.getElementById("kc-stage-ring-glow");
+          if (glow) glow.remove();
         }
+      }
+      if (act === "toggleFs") {
+        setTimeout(syncRealRingLightOverlay, 120);
       }
       return r;
     };

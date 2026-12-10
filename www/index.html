@@ -88,7 +88,7 @@
         <span class="brand-sync-pip" id="sync-dot" title="लाइव क्लाउड स्थिति"></span>
         <div class="kc-appbar-brand-txt">
           <span class="kc-appbar-title font-royal" id="hdr-title">काव्य चौपाल</span>
-          <span class="kc-appbar-sub" id="sync-label">साहित्य दरबार</span>
+          <span class="sr-only-label" id="sync-label"></span>
         </div>
       </div>
       <div class="header-actions kc-native-hdr-actions">
@@ -415,38 +415,62 @@
 
     <!-- TAB 3: MANCH HUB (कार्यक्रम • वीडियो • प्रतियोगिता • पुस्तक लाइब्रेरी • मात्रा • अंताक्षरी) -->
     <section id="tab-manch" class="tab-view">
-      <div class="kc-dropdown-hub-bar">
-        <div class="kc-dropdown-hub-row">
-          <span style="font-size:12.5px; font-weight:800; color:var(--primary);">🎭 मंच प्रकोष्ठ:</span>
-          <select id="kc-manch-hub-select" class="kc-dropdown-hub-select" onchange="setManchSub(this.value)">
-            <optgroup label="📁 लेखन एवं साहित्यिक उपकरण">
-              <option value="matra">⚖️ छंद, मापनी व अरूज़ गणक</option>
-              <option value="ebooks">📚 ई-पुस्तक लाइब्रेरी</option>
-              <option value="antakshari">🔤 काव्य अंताक्षरी</option>
-            </optgroup>
-            <optgroup label="📁 स्टूडियो एवं प्रसारण">
-              <option value="studio">🎙️ चौपाल स्टूडियो (रिकॉर्डिंग व लाइव)</option>
-              <option value="videos">🎬 लाइव व वीडियो गैलरी</option>
-            </optgroup>
-            <optgroup label="📁 कार्यक्रम एवं प्रतियोगिता">
-              <option value="events" selected>📅 आगामी कार्यक्रम व गोष्ठी</option>
-              <option value="competition">🏆 स्वरचित काव्यपाठ प्रतियोगिता</option>
-            </optgroup>
-          </select>
+      <div id="kc-manch-hub-home">
+        <div class="kc-manch-hub-hero">
+          <div style="font-size:11.5px; letter-spacing:1.4px; color:#FCE49C; font-weight:700; margin-bottom:3px;">❖ काव्य चौपाल का भव्य रचनात्मक प्रकोष्ठ ❖</div>
+          <h2 class="font-royal" style="margin:0; font-size:26px; color:#FFF7DC;">🎭 चौपाल मंच एवं स्टूडियो</h2>
+          <div style="font-size:12.5px; color:rgba(255,248,234,0.88); margin-top:4px;">अपना मनचाहा प्रकोष्ठ चुनें — हर प्रकोष्ठ पूर्ण स्क्रीन पर भव्यता के साथ खुलता है।</div>
         </div>
-        <div class="kc-manch-app-grid" id="kc-manch-app-grid">
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="matra" onclick="setManchSub('matra')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#0F766E,#14B8A6);">⚖️</span><span class="kc-mt-lb">अरूज़ व छंद</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="studio" onclick="setManchSub('studio')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#991B1B,#DC2626);">🎙️</span><span class="kc-mt-lb">स्टूडियो</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="videos" onclick="setManchSub('videos')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#B45309,#F59E0B);">🎬</span><span class="kc-mt-lb">वीडियो</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn active" data-sub="events" onclick="setManchSub('events')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#7B1620,#C6922C);">📅</span><span class="kc-mt-lb">कार्यक्रम</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="competition" onclick="setManchSub('competition')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#92400E,#D97706);">🏆</span><span class="kc-mt-lb">प्रतियोगिता</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="ebooks" onclick="setManchSub('ebooks')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6);">📚</span><span class="kc-mt-lb">ई-पुस्तकें</span></button>
-          <button type="button" class="kc-manch-tile hub-tab-btn" data-sub="antakshari" onclick="setManchSub('antakshari')"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#6D28D9,#8B5CF6);">🔤</span><span class="kc-mt-lb">अंताक्षरी</span></button>
-          <button type="button" class="kc-manch-tile" onclick="openMahaShabdakoshModal()"><span class="kc-mt-ic" style="background:linear-gradient(135deg,#047857,#10B981);">📖</span><span class="kc-mt-lb">शब्दकोश</span></button>
+        <div class="kc-manch-grand-grid" id="kc-manch-app-grid">
+          <button type="button" class="kc-manch-grand-card is-featured" data-sub="studio" onclick="kcOpenManchSection('studio')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#991B1B,#DC2626);">🎙️</span>
+            <span class="kc-mgc-title font-royal">चौपाल स्टूडियो प्रो</span>
+            <span class="kc-mgc-desc">HD वीडियो रिकॉर्डिंग, 10 शाही फ़्रेम, टेलीप्रॉम्प्टर व लाइव मंच</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="matra" onclick="kcOpenManchSection('matra')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#0F766E,#14B8A6);">⚖️</span>
+            <span class="kc-mgc-title font-royal">अरूज़ व छंद गणक</span>
+            <span class="kc-mgc-desc">मात्रा, बहर, तक्तीअ, तुकांत व सटीक विधा विश्लेषण</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="videos" onclick="kcOpenManchSection('videos')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#B45309,#F59E0B);">🎬</span>
+            <span class="kc-mgc-title font-royal">वीडियो एवं लाइव</span>
+            <span class="kc-mgc-desc">सजीव कवि सम्मेलन, प्रस्तुतियाँ व काव्य रील्स</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="events" onclick="kcOpenManchSection('events')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#7B1620,#C6922C);">📅</span>
+            <span class="kc-mgc-title font-royal">आगामी कार्यक्रम</span>
+            <span class="kc-mgc-desc">काव्य गोष्ठी, कार्यशाला व लाइव आयोजन सूची</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="competition" onclick="kcOpenManchSection('competition')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#92400E,#D97706);">🏆</span>
+            <span class="kc-mgc-title font-royal">काव्य प्रतियोगिता</span>
+            <span class="kc-mgc-desc">स्वरचित काव्यपाठ प्रतियोगिता, नियम व विजेता</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="ebooks" onclick="kcOpenManchSection('ebooks')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#1D4ED8,#3B82F6);">📚</span>
+            <span class="kc-mgc-title font-royal">ई-पुस्तक लाइब्रेरी</span>
+            <span class="kc-mgc-desc">साहित्यिक PDF ग्रंथ व सजीव पेज-फ़्लिप पाठक</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" data-sub="antakshari" onclick="kcOpenManchSection('antakshari')">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#6D28D9,#8B5CF6);">🔤</span>
+            <span class="kc-mgc-title font-royal">काव्य अंताक्षरी</span>
+            <span class="kc-mgc-desc">अक्षर चुनें और उस अक्षर की श्रेष्ठ रचनाएँ पढ़ें</span>
+          </button>
+          <button type="button" class="kc-manch-grand-card" onclick="openMahaShabdakoshModal()">
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#047857,#10B981);">📖</span>
+            <span class="kc-mgc-title font-royal">महा-शब्दकोश</span>
+            <span class="kc-mgc-desc">हिंदी-उर्दू अर्थ, पर्यायवाची, विलोम व अरूज़ वज़न</span>
+          </button>
         </div>
       </div>
 
-      <div id="manch-events" class="manch-pane"></div>
+      <div id="kc-manch-detail-bar" class="kc-manch-detail-bar" style="display:none;">
+        <button type="button" class="kc-manch-back-btn" onclick="kcCloseManchSection()">← मंच पर वापस</button>
+        <div id="kc-manch-detail-title" class="font-royal kc-manch-detail-title">🎭 चौपाल मंच</div>
+      </div>
+
+      <div id="manch-events" class="manch-pane" style="display:none;"></div>
       <div id="manch-videos" class="manch-pane" style="display:none;"></div>
       <div id="manch-competition" class="manch-pane" style="display:none;"></div>
       <div id="manch-ebooks" class="manch-pane" style="display:none;"></div>
@@ -481,43 +505,17 @@
     <!-- TAB 5: ABOUT (काव्य चौपाल परिचय) -->
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
-        <div class="about-logo-circle" id="about-logo-wrap"></div>
+        <div class="about-logo-circle" id="about-logo-wrap"><img src="./icon-512.png" onerror="if(window.KC_LOGO_FALLBACK_DATA_URL&amp;&amp;this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;" alt="काव्य चौपाल लोगो" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" /></div>
         <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.0</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-          <button class="action-btn gold" onclick="openMyCorner()">🏛️ मेरा कॉर्नर</button>
-          <button class="action-btn" style="background:rgba(255,255,255,0.12); color:#FFF7E6; border-color:rgba(243,212,126,0.45);" onclick="replaySplash()">✨ भव्य ओपनिंग देखें</button>
+          <button type="button" class="action-btn gold" onclick="kcShareEntityLink('app','','काव्य चौपाल — साहित्य का शाही उत्सव','हिंदी कविता, स्वर-सभा, छंद-मात्रा गणक व स्टूडियो')">📲 ऐप साझा करें</button>
+          <button type="button" class="action-btn" style="background:rgba(255,255,255,0.12); color:#FFF7E6; border-color:rgba(243,212,126,0.45);" onclick="replaySplash()">✨ भव्य ओपनिंग देखें</button>
         </div>
       </div>
 
-      
-      <div class="about-card" id="kc-about-follow-panel" style="display:none;"></div>
-      <div class="about-card" id="kc-about-update-card" style="border:1.5px solid var(--gold); background:linear-gradient(155deg, var(--bg-elevated), rgba(204,132,12,0.08));">
-        <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं लाइव अपडेट</h3>
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
-          <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.0</strong>
-          </div>
-          <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
-        </div>
-        <div id="kc-about-upd-status" style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
-          छोटे सुधार (डिज़ाइन, छंद/अरूज़ व फ़ीचर अपडेट) सीधे ऐप के अंदर स्वतः लागू हो जाते हैं, तथा बड़े Android सिस्टम सुधारों पर यहीं से 1 क्लिक में ऐप अपडेट व इंस्टॉल करने का विकल्प मिलता है।
-        </div>
-        <div id="kc-about-apk-prog-wrap" style="display:none; margin-bottom:10px; padding:9px 11px; border-radius:12px; background:var(--bg); border:1px solid var(--gold);">
-          <div id="kc-about-apk-prog-txt" style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:5px;">⏳ अपडेट डाउनलोड हो रहा है…</div>
-          <div style="height:8px; border-radius:999px; background:rgba(198,146,44,0.22); overflow:hidden;">
-            <div id="kc-about-apk-prog-bar" style="height:100%; width:4%; background:linear-gradient(90deg,#C6922C,#16A34A); transition:width 0.2s ease;"></div>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" id="kc-about-check-btn" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;" onclick="kcCheckAppUpdateFromAbout()">🔍 अपडेट जाँचें</button>
-          <button type="button" id="kc-about-apply-btn" class="action-btn primary" style="display:none; padding:8px 14px; font-size:12.5px;" onclick="kcApplyPendingOtaUpdate()">⬇️ अभी अपडेट करें</button>
-          <button type="button" id="kc-about-broadcast-upd-btn" class="action-btn" style="display:none; padding:8px 13px; font-size:12px; border-color:var(--gold);" onclick="kcBroadcastUpdatePushToAll()">📢 सभी को अपडेट सूचना भेजें</button>
-        </div>
-      </div>
-
-<div class="about-card">
+      <div class="about-card">
         <h3 class="section-title" style="margin-bottom:4px;">📜 काव्य चौपाल का परिचय</h3>
         <p id="about-desc"></p>
       </div>
@@ -531,17 +529,40 @@
       </div>
 
       <div class="about-card" id="kc-play-compliance-card" style="border:1.5px solid var(--gold);">
-        <h3 class="section-title" style="margin-bottom:6px;">🛡️ गोपनीयता, सुरक्षा एवं खाता नियंत्रण</h3>
+        <h3 class="section-title" style="margin-bottom:6px;">🛡️ गोपनीयता नीति, शर्तें एवं सुरक्षा केंद्र</h3>
         <div style="font-size:12.5px; color:var(--text-muted); line-height:1.55; margin-bottom:10px;">
-          काव्य चौपाल एक सुरक्षित, स्वच्छ एवं परिवार-अनुकूल साहित्यिक मंच है। आप यहाँ से गोपनीयता नीति पढ़ सकते हैं, ऐप साझा कर सकते हैं, या अपना खाता स्थायी रूप से हटा सकते हैं।
+          काव्य चौपाल एक सुरक्षित, स्वच्छ एवं परिवार-अनुकूल साहित्यिक मंच है। सभी नीतियाँ, सेवा की शर्तें व बाल सुरक्षा मानक सीधे ऐप के भीतर उपलब्ध हैं।
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          <button type="button" class="action-btn gold" style="padding:8px 13px; font-size:12.5px;" onclick="kcShareEntityLink('app','','काव्य चौपाल — साहित्य का शाही उत्सव','हिंदी कविता, स्वर-सभा, छंद-मात्रा गणक व स्टूडियो')">📲 काव्य चौपाल ऐप शेयर करें</button>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy" target="_blank" rel="noopener">📜 गोपनीयता नीति</a>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms" target="_blank" rel="noopener">⚖️ सेवा की शर्तें</a>
-          <a class="action-btn" style="padding:8px 13px; font-size:12.5px;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/child-safety" target="_blank" rel="noopener">👶 बाल सुरक्षा नीति</a>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppPolicyModal('privacy')">📜 गोपनीयता नीति</button>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppPolicyModal('terms')">⚖️ सेवा की शर्तें</button>
+          <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="kcOpenInAppPolicyModal('child_safety')">👶 बाल सुरक्षा नीति</button>
           <button type="button" class="action-btn" style="padding:8px 13px; font-size:12.5px;" onclick="if(typeof kcOpenBlockedUsersModal==='function')kcOpenBlockedUsersModal()">🚫 ब्लॉक सूची</button>
           <button type="button" class="action-btn danger" style="padding:8px 13px; font-size:12.5px;" onclick="if(typeof kcRequestInAppAccountDeletion==='function')kcRequestInAppAccountDeletion()">🗑️ मेरा खाता स्थायी रूप से हटाएँ</button>
+        </div>
+      </div>
+
+      <div class="about-card" id="kc-about-update-card" style="border:1.5px solid var(--gold); background:linear-gradient(155deg, var(--bg-elevated), rgba(204,132,12,0.08));">
+        <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं अपडेट जानकारी</h3>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
+          <div style="font-size:13.5px; color:var(--text);">
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.0</strong>
+          </div>
+          <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
+        </div>
+        <div id="kc-about-upd-status" style="font-size:12.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.5;">
+          काव्य चौपाल का नवीनतम संस्करण सक्रिय है। नए सुधार व सुरक्षा अपडेट समय-समय पर उपलब्ध कराए जाते हैं।
+        </div>
+        <div id="kc-about-apk-prog-wrap" style="display:none; margin-bottom:10px; padding:9px 11px; border-radius:12px; background:var(--bg); border:1px solid var(--gold);">
+          <div id="kc-about-apk-prog-txt" style="font-size:12px; font-weight:700; color:var(--primary); margin-bottom:5px;">⏳ अपडेट डाउनलोड हो रहा है…</div>
+          <div style="height:8px; border-radius:999px; background:rgba(198,146,44,0.22); overflow:hidden;">
+            <div id="kc-about-apk-prog-bar" style="height:100%; width:4%; background:linear-gradient(90deg,#C6922C,#16A34A); transition:width 0.2s ease;"></div>
+          </div>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" id="kc-about-check-btn" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;" onclick="kcCheckAppUpdateFromAbout()">🔍 अपडेट जाँचें</button>
+          <button type="button" id="kc-about-apply-btn" class="action-btn primary" style="display:none; padding:8px 14px; font-size:12.5px;" onclick="kcApplyPendingOtaUpdate()">⬇️ अभी अपडेट करें</button>
+          <button type="button" id="kc-about-broadcast-upd-btn" class="action-btn" style="display:none; padding:8px 13px; font-size:12px; border-color:var(--gold);" onclick="kcBroadcastUpdatePushToAll()">📢 सभी को अपडेट सूचना भेजें</button>
         </div>
       </div>
     </section>

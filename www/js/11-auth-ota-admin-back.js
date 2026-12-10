@@ -3107,7 +3107,7 @@
 
   function kcBuildAdminMemberCardHTML(a) {
     var lPt = window.getLinkedPoetForAdmin(a);
-    var photoSrc = window.kcResolveBestMemberPhoto(lPt, a, a.ownerEmail || (lPt && lPt.ownerEmail) || "");
+    var photoSrc = window.kcResolveBestMemberPhoto(lPt, a, a.ownerEmail || (lPt && lPt.ownerEmail) || "") || (a.photo && String(a.photo).indexOf("icon-512") === -1 ? a.photo : "") || (lPt && lPt.photo && String(lPt.photo).indexOf("icon-512") === -1 ? lPt.photo : "");
     var isActAdm = (typeof isPersonCurrentlyActive === "function") && (isPersonCurrentlyActive(a) || (lPt && isPersonCurrentlyActive(lPt)));
     var isOpen = (_openAdminMemberId === a.id);
     var cityTxt = a.city || (lPt && lPt.city) || "";
@@ -3142,8 +3142,7 @@
             (adminRoleTxt ? ("<div style=\"font-size:12.5px; margin-bottom:4px; line-height:1.5;\"><strong>🎯 कार्यक्षेत्र / दायित्व:</strong> " + kcEsc(adminRoleTxt) + "</div>") : "") +
             (adminBioTxt ? ("<div class=\"font-literary\" style=\"font-size:13px; line-height:1.6; white-space:pre-line;\">" + kcEsc(adminBioTxt) + "</div>") : "") +
           "</div>" +
-          "<div class=\"kc-poet-link-box\">" +
-            "<div style=\"font-size:11.5px; font-weight:800; color:var(--gold); margin-bottom:5px;\">✒️ संबद्ध कवि प्रोफ़ाइल विवरण</div>" +
+          
             (poetQuote ? ("<div style=\"padding:7px 10px; border-radius:10px; background:var(--gold-soft); border-left:3px solid var(--gold); font-family:'Noto Serif Devanagari', serif; font-size:13px; font-style:italic; margin-bottom:7px; white-space:pre-line;\">“" + kcEsc(poetQuote) + "”</div>") : "") +
             (poetGenres ? ("<div style=\"font-size:12.5px; margin-bottom:4px;\"><strong>✍️ मुख्य विधाएँ:</strong> " + kcEsc(poetGenres) + "</div>") : "") +
             (poetEdu ? ("<div style=\"font-size:12.5px; margin-bottom:4px;\"><strong>🎓 शिक्षा:</strong> " + kcEsc(poetEdu) + "</div>") : "") +
@@ -3235,7 +3234,7 @@
       // Mini preview avatars in the bar header
       var miniAvsHtml = "<div class=\"kc-desig-mini-avs\">" + g.members.slice(0, 3).map(function(m) {
         var lPt = window.getLinkedPoetForAdmin(m);
-        var ph = window.kcResolveBestMemberPhoto(lPt, m, m.ownerEmail || (lPt && lPt.ownerEmail) || "");
+        var ph = window.kcResolveBestMemberPhoto(lPt, m, m.ownerEmail || (lPt && lPt.ownerEmail) || "") || (m.photo && String(m.photo).indexOf("icon-512") === -1 ? m.photo : "") || (lPt && lPt.photo && String(lPt.photo).indexOf("icon-512") === -1 ? lPt.photo : "");
         return "<div class=\"kc-desig-mini-av\">" + (ph ? ("<img src=\"" + ph + "\" alt=\"\" />") : kcEsc(kcInit(m.name))) + "</div>";
       }).join("") + "</div>";
 

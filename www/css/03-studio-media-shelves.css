@@ -1412,3 +1412,56 @@ body.kc-studio-fs-active .kcs18-shell {
   overflow: hidden !important;
   text-overflow: ellipsis !important;
 }
+
+
+/* ==================== v1.0.0 SAFE IN-STAGE RING LIGHT & IN-FULLSCREEN TP EDITOR ==================== */
+#kcs18-stage.ring-light-on {
+  box-shadow: 0 14px 36px rgba(28, 4, 8, 0.42) !important;
+}
+#kc-stage-ring-glow {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: inherit;
+  transition: box-shadow 0.18s ease, background 0.18s ease;
+}
+#kcs18-stage .kcs18-frame-layer { z-index: 5 !important; }
+#kcs18-stage .kcs18-hud-top { z-index: 12 !important; }
+#kcs18-stage .kcs18-rail { z-index: 13 !important; }
+#kcs18-stage .kcs18-hud-bottom { z-index: 13 !important; }
+#kcs18-stage #kcs18-tp-box { z-index: 14 !important; }
+#kcs18-stage #kcs18-live-drawer { z-index: 16 !important; }
+#kcs18-tp-editor-wrap {
+  padding: 8px 9px 10px;
+  background: rgba(16, 4, 8, 0.96);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#kcs18-tp-edit-area {
+  width: 100%;
+  min-height: 112px;
+  max-height: 190px;
+  border-radius: 10px;
+  border: 1.5px solid #F7DC8B;
+  background: rgba(255, 251, 240, 0.96);
+  color: #24100A;
+  font-family: 'Noto Serif Devanagari', sans-serif;
+  font-size: 14px;
+  line-height: 1.65;
+  padding: 8px 10px;
+  resize: vertical;
+  outline: none;
+}
+#kcs18-tp-poem-sel {
+  width: 100%;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid #F7DC8B;
+  background: #2C0B12;
+  color: #FFF7DC;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+}

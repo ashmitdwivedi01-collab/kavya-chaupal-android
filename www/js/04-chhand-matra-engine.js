@@ -2972,10 +2972,63 @@
       return { vidha: "छंद (छप्पय)", tukant: { scheme: "छप्पय तुक-विधान (रोला 1-2, 3-4 तथा उल्लाला 5-6)", radeef: [c1.radeef, c2.radeef, c3.radeef].filter(Boolean).join(" / ") || "सीधा तुकांत", qafiyas: c1.qafiyas.concat(c2.qafiyas, c3.qafiyas), issues: c1.issues.concat(c2.issues, c3.issues), isChecked: true, isOptional: false } };
     }
 
-    // 5. STRUCTURAL GEET DETECTION (गीत / नवगीत):
-    //    (a) Mukhda (1 or 2 lines) repeats later in poem, OR
-    //    (b) Multi-stanza poem (≥3 stanzas or ≥6 lines) with antara internal rhymes (AABB / ABCB / AABA) + पूरक पंक्ति rhyming with Tek!
-    var mukhdaIdxs = (stanzaLineIdxs.length >= 2 && stanzaLineIdxs[0].length <= 2) ? stanzaLineIdxs[0] : [0, 1];
+    // 4B. STRICT STRUCTURAL DOHA / MUKTAK / GHAZAL GUARD BEFORE GEET!
+    // Never misclassify Doha as Ghazal/Geet, Muktak as Geet, or Ghazal as Geet!
+    var _avgLineMatras46 = 0;
+    try {
+      if (typeof analyzeLineOrthographicV46 === "function") {
+        var _mVals = lines.map(function(ln) { return Number((analyzeLineOrthographicV46(ln) || {}).total || 0); });
+        _avgLineMatras46 = _mVals.reduce(function(a, b) { return a + b; }, 0) / Math.max(1, _mVals.length);
+        // Structural Doha guard (2 lines of ~22-26 matras with comma pause, OR 4 lines of ~13/11/13/11)
+        if (isGenericExplicit && n === 2 && _mVals[0] >= 22 && _mVals[0] <= 26 && _mVals[1] >= 22 && _mVals[1] <= 26 && lines[0].indexOf(",") !== -1 && lines[1].indexOf(",") !== -1 && linesRhyme46(wlines[0], wlines[1], false)) {
+          var _drAuto = checkGroupTukant46(wlines, [0, 1], false, "दोहा दल 1-2", false);
+          return { vidha: "छंद (दोहा • 13+11 अर्द्धसम मात्रिक)", tukant: { scheme: "दोहा तुक-विधान (सम चरणांत 2 व 4 तुकांत • AA)", radeef: _drAuto.radeef || "सीधा तुकांत", qafiyas: _drAuto.qafiyas, issues: _drAuto.issues, isChecked: true, isOptional: false } };
+        }
+        if (isGenericExplicit && n === 4 && _mVals[0] >= 12 && _mVals[0] <= 14 && _mVals[1] >= 10 && _mVals[1] <= 12 && _mVals[2] >= 12 && _mVals[2] <= 14 && _mVals[3] >= 10 && _mVals[3] <= 12 && linesRhyme46(wlines[1], wlines[3], false) && !linesRhyme46(wlines[0], wlines[1], false)) {
+          var _drAuto4 = checkGroupTukant46(wlines, [1, 3], false, "दोहा सम चरण (2 व 4)", false);
+          return { vidha: "छंद (दोहा • 4 चरण 13-11-13-11)", tukant: { scheme: "दोहा तुक-विधान (चरण 2 व 4 तुकांत • ABCB)", radeef: _drAuto4.radeef || "सीधा तुकांत", qafiyas: _drAuto4.qafiyas, issues: _drAuto4.issues, isChecked: true, isOptional: false } };
+        }
+      }
+    } catch (eDohaGuard) {}
+
+    // Multi-Muktak Collection guard (8, 12, 16... lines grouped in independent 4-line AABA stanzas -> NEVER Geet!)
+    if (stanzaLineIdxs.length >= 2 && stanzaLineIdxs.every(function(st) { return st.length === 4; }) && explicitNorm !== "गीत" && explicitNorm !== "नवगीत" && tgt !== "v_geet") {
+      var allIndepMuktak = stanzaLineIdxs.every(function(st) {
+        return linesRhyme46(wlines[st[0]], wlines[st[1]], false) &&
+               linesRhyme46(wlines[st[0]], wlines[st[3]], false) &&
+               !linesRhyme46(wlines[st[0]], wlines[st[2]], false);
+      });
+      var differentMuktakRhymes = !linesRhyme46(wlines[stanzaLineIdxs[0][0]], wlines[stanzaLineIdxs[1][0]], false);
+      if (allIndepMuktak && differentMuktakRhymes) {
+        var mAllQ = [], mAllIss = [];
+        stanzaLineIdxs.forEach(function(st, idxM) {
+          var mRes = checkGroupTukant46(wlines, [st[0], st[1], st[3]], false, "मुक्तक " + (idxM + 1) + " (AABA)", false);
+          mAllQ = mAllQ.concat(mRes.qafiyas);
+          mAllIss = mAllIss.concat(mRes.issues);
+        });
+        return {
+          vidha: "मुक्तक संग्रह (" + stanzaLineIdxs.length + " स्वतंत्र मुक्तक • AABA)",
+          tukant: { scheme: "प्रत्येक मुक्तक में पंक्ति 1, 2 व 4 समतुकांत; पंक्ति 3 अतुकांत (AABA)", radeef: "स्वतंत्र मुक्तक तुकांत", qafiyas: mAllQ.slice(0, 12), issues: mAllIss, isChecked: true, isOptional: false }
+        };
+      }
+    }
+
+    // Pure Ghazal structural detection BEFORE Geet: even lines >= 6 (or >= 4 explicit Ghazal) with AA BA CA DA...
+    var _isPureGhazalStruct = false;
+    if (n >= 6 && n % 2 === 0 && linesRhyme46(wlines[0], wlines[1], true)) {
+      var _ghEvenHits = 0, _ghOddNonHits = 0, _ghTotalCouplets = Math.floor(n / 2) - 1;
+      for (var _gi = 2; _gi + 1 < n; _gi += 2) {
+        if (linesRhyme46(wlines[0], wlines[_gi + 1], true)) _ghEvenHits++;
+        if (!linesRhyme46(wlines[0], wlines[_gi], true)) _ghOddNonHits++;
+      }
+      if (_ghTotalCouplets >= 2 && _ghEvenHits >= Math.ceil(_ghTotalCouplets * 0.75) && _ghOddNonHits >= Math.ceil(_ghTotalCouplets * 0.75)) {
+        _isPureGhazalStruct = true;
+      }
+    }
+
+    // 5. STRUCTURAL GEET DETECTION (गीत / नवगीत) — STRICT!
+    //    ONLY triggers if NOT a pure Ghazal, NOT a single 4-line Muktak, and genuinely has Tek repeat OR Mukhda + Antara with internal rhyme!
+    var mukhdaIdxs = (stanzaLineIdxs.length >= 2 && stanzaLineIdxs[0].length <= 4) ? stanzaLineIdxs[0] : [0, 1];
     var tekIdx = mukhdaIdxs[mukhdaIdxs.length - 1];
     var mukhdaNormSet = new Set(mukhdaIdxs.map(function(i) { return normLineForRepeat46(lines[i]); }));
     var hasTekRepeat = false;
@@ -2983,17 +3036,21 @@
       if (mukhdaNormSet.has(normLineForRepeat46(lines[ri]))) { hasTekRepeat = true; break; }
     }
     var hasAntaraAndPurak = false;
-    if (stanzaLineIdxs.length >= 2) {
+    if (!_isPureGhazalStruct && n >= 6 && stanzaLineIdxs.length >= 2) {
       var nonMukhdaStanzas = stanzaLineIdxs.slice(1);
       var has4LineOr3LineAntara = nonMukhdaStanzas.some(function(st) { return st.length >= 3; });
+      var hasInternalAntaraRhyme = nonMukhdaStanzas.some(function(st) {
+        if (st.length < 3) return false;
+        return linesRhyme46(wlines[st[0]], wlines[st[1]], false) && !linesRhyme46(wlines[st[0]], wlines[tekIdx], false);
+      });
       var hasPurakMatch = nonMukhdaStanzas.some(function(st) {
         var lastL = st[st.length - 1];
         return !mukhdaNormSet.has(normLineForRepeat46(lines[lastL])) && linesRhyme46(wlines[tekIdx], wlines[lastL], false);
       });
-      if (has4LineOr3LineAntara && hasPurakMatch) hasAntaraAndPurak = true;
+      if (has4LineOr3LineAntara && hasInternalAntaraRhyme && hasPurakMatch) hasAntaraAndPurak = true;
     }
 
-    var isGeetStruct = (tgt === "v_geet" || explicitNorm === "गीत" || explicitNorm === "नवगीत" || hasTekRepeat || hasAntaraAndPurak);
+    var isGeetStruct = !_isPureGhazalStruct && n >= 5 && (tgt === "v_geet" || explicitNorm === "गीत" || explicitNorm === "नवगीत" || hasTekRepeat || hasAntaraAndPurak);
     if (isGeetStruct && (stanzaLineIdxs.length >= 2 || hasTekRepeat)) {
       var geetIssues = [], geetQ = [], tekRad = "";
       if (mukhdaIdxs.length >= 2) {
@@ -3002,16 +3059,12 @@
       } else {
         geetQ.push({ lineNo: tekIdx + 1, word: wlines[tekIdx][wlines[tekIdx].length - 1] || "" });
       }
-
       var antaraNum = 0;
       for (var si = 1; si < stanzaLineIdxs.length; si++) {
         var st = stanzaLineIdxs[si];
-        // Check if this stanza is an exact Tek repetition -> skip error checks!
         var isExactTekStanza = st.every(function(li) { return mukhdaNormSet.has(normLineForRepeat46(lines[li])); });
         if (isExactTekStanza) continue;
-
         if (st.length === 2) {
-          // Could be a 2-line पूरक (Complement) block whose 2nd line rhymes with Tek!
           var secondRhymesTek = linesRhyme46(wlines[tekIdx], wlines[st[1]], false);
           var pairRhymesSelf = linesRhyme46(wlines[st[0]], wlines[st[1]], false);
           if (secondRhymesTek && !pairRhymesSelf) {
@@ -3025,7 +3078,6 @@
         } else if (st.length === 4) {
           antaraNum++;
           var lbl = "अंतरा " + antaraNum;
-          // Geet 4-line antara valid patterns: AABB (2-2), ABCB (2-4), AABA (1-2-4), ABAB (1-3, 2-4), or AAAA
           var r01 = linesRhyme46(wlines[st[0]], wlines[st[1]], false);
           var r23 = linesRhyme46(wlines[st[2]], wlines[st[3]], false);
           var r13 = linesRhyme46(wlines[st[1]], wlines[st[3]], false);
@@ -3069,7 +3121,7 @@
       return {
         vidha: vidhaLabel,
         tukant: {
-          scheme: "गीत तुक-विधान (मुखड़ा/टेक + अंतरे [2-2 या 1-2-4 या 2-4] + पूरक पंक्ति टेक से संबद्ध)",
+          scheme: "गीत तुक-विधान (मुखड़ा/टेक + अंतरे + पूरक पंक्ति टेक से संबद्ध)",
           radeef: tekRad || "टेक-आधारित गीत तुकांत",
           qafiyas: geetQ.slice(0, 12),
           issues: geetIssues,
@@ -3132,7 +3184,7 @@
     }
 
     // Check Ghazal / Geetika Vidha (AA BA CA DA...)
-    var ghPatternMatch = (n >= 4 && linesRhyme46(wlines[0], wlines[1], isUrduGh) && linesRhyme46(wlines[0], wlines[3], isUrduGh) && !linesRhyme46(wlines[0], wlines[2], isUrduGh));
+    var ghPatternMatch = _isPureGhazalStruct || (n >= 6 && linesRhyme46(wlines[0], wlines[1], isUrduGh) && linesRhyme46(wlines[0], wlines[3], isUrduGh) && !linesRhyme46(wlines[0], wlines[2], isUrduGh));
     if (isUrduGh || isGeetikaV || ghPatternMatch) {
       var gIdxs = [0, 1];
       for (var gi = 3; gi < n; gi += 2) gIdxs.push(gi);

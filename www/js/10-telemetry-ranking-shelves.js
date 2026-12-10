@@ -195,7 +195,7 @@
     var now = Date.now();
     var lastHitTs = 0;
     try { lastHitTs = Number(localStorage.getItem("kc_last_visit_hit_ts") || 0); } catch (e) {}
-    if (lastHitTs && (now - lastHitTs) < 60000) {
+    if (lastHitTs && (now - lastHitTs) < 30000) {
       tele.dailyMap[todayKey] = Math.max(1, Number(tele.dailyMap[todayKey] || 0));
       tele.todayVisits = tele.dailyMap[todayKey];
       tele.totalVisits = Math.max(Number(tele.totalVisits || 0), tele.todayVisits);
@@ -212,6 +212,9 @@
     tele.todayVisits = tele.dailyMap[todayKey];
     saveTeleCache();
     renderLiveVisitorTicker(true);
+    try {
+      kcLogActivity("visit", "ऐप विज़िट: " + (actor.name || "अतिथि पाठक"), (actor.email ? (actor.email + " • ") : "") + dev + " • दिनांक: " + todayKey);
+    } catch (eLogV) {}
 
     if (window.db && window.ROOT_COL && window.firebase && firebase.firestore && firebase.firestore.FieldValue) {
       var inc = firebase.firestore.FieldValue.increment(1);
@@ -272,15 +275,33 @@
     }).catch(function() {});
   };
 
+  window.kcRefreshLiveTelemetryFromCloud = function(showDoneToast) {
+    if (!window.db || !window.ROOT_COL) return;
+    var rootRef = db.collection(ROOT_COL);
+    var dayKeys = [];
+    for (var di = 0; di < 14; di++) dayKeys.push(getTodayKey(-di));
+    var dayPromises = dayKeys.map(function(dk) {
+      return rootRef.doc("analytics_daily").collection("days").doc(dk).get().then(function(ds) {
+        return ds.exists ? Object.assign({ id: dk }, ds.data() || {}) : null;
+      }).catch(function() { return null; });
+    });
+    Promise.all([
+      rootRef.doc("analytics_stats").get().then(function(s) { return s.exists ? (s.data() || {}) : null; }).catch(function() { return null; })
+    ].concat(dayPromises)).then(function(resArr) {
+      var statsDoc = resArr[0];
+      var dailyRows = resArr.slice(1).filter(Boolean);
+      window.kcApplyEdgeTelemetryData(statsDoc, dailyRows);
+      if (typeof window.kcLoadAdminTelemetryLogsNow === "function") window.kcLoadAdminTelemetryLogsNow(true);
+      if (showDoneToast && typeof showToast === "function") showToast("🔄 लाइव विजिट्स व 7-दिवसीय आंकड़े ताज़ा किए गए ✓");
+    }).catch(function() {});
+  };
+
   function initTelemetryCloudSync() {
     setTimeout(function() {
-      if (window.__KC_EDGE_CATALOG_STATUS__ === "edge_live") return;
-      if (!window.db || !window.ROOT_COL) return;
-      var rootRef = db.collection(ROOT_COL);
-      rootRef.doc("analytics_stats").get().then(function(snap) {
-        if (snap.exists) window.kcApplyEdgeTelemetryData(snap.data() || {}, null);
-      }).catch(function() {});
-    }, 3500);
+      if (typeof window.kcRefreshLiveTelemetryFromCloud === "function") {
+        window.kcRefreshLiveTelemetryFromCloud(false);
+      }
+    }, 2400);
   }
 
   // Prominent Flashing Top Visitor Counter Bar
@@ -656,7 +677,7 @@
     }
 
     return "<div class=\"form-box\" style=\"padding:12px;\">" +
-      "<h4 class=\"section-title\" style=\"margin-bottom:10px;\">📊 लाइव निगरानी एवं एनालिटिक्स केंद्र</h4>" +
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px;\"><h4 class=\"section-title\" style=\"margin:0;\">📊 लाइव निगरानी एवं एनालिटिक्स केंद्र</h4><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"kcRefreshLiveTelemetryFromCloud(true)\">🔄 अभी ताज़ा करें</button></div>" +
       "<div class=\"kc-mon-kpi-grid\">" +
         "<div class=\"kc-mon-kpi\"><div class=\"kc-mon-kpi-num\">" + totalHits.toLocaleString("hi-IN") + "</div><div class=\"kc-mon-kpi-lbl\">🪔 कुल विजिट्स</div></div>" +
         "<div class=\"kc-mon-kpi\"><div class=\"kc-mon-kpi-num\">" + todayHits.toLocaleString("hi-IN") + "</div><div class=\"kc-mon-kpi-lbl\">📅 आज के विजिट्स</div></div>" +
@@ -703,6 +724,7 @@
       }
 
       if (state.adminTab === "monitor") {
+        if (!window._kcMonOpenedRefreshAt || (Date.now() - window._kcMonOpenedRefreshAt) > 15000) { window._kcMonOpenedRefreshAt = Date.now(); if (typeof window.kcRefreshLiveTelemetryFromCloud === "function") window.kcRefreshLiveTelemetryFromCloud(false); }
         var navAnchor = body.querySelector(".kc-dropdown-hub-bar") || tabsBar;
         var wrapper = document.createElement("div");
         wrapper.innerHTML = buildAdminMonitorHTML();

@@ -826,19 +826,19 @@ function updateSyncUI() {
   var dot = document.getElementById("sync-dot");
   var label = document.getElementById("sync-label");
   var btn = document.getElementById("hdr-brand-btn");
-  var statusTxt = "साहित्य दरबार";
+  var statusTxt = "लोकल मोड";
   if (cloudStatus === "live") {
     if (dot) dot.classList.remove("offline");
-    statusTxt = "साहित्य दरबार";
+    statusTxt = "लाइव क्लाउड";
   } else if (cloudStatus === "rule_error") {
     if (dot) dot.classList.add("offline");
-    statusTxt = "साहित्य दरबार";
+    statusTxt = "Rules अपडेट करें";
   } else {
     if (dot) dot.classList.add("offline");
-    statusTxt = "साहित्य दरबार";
+    statusTxt = "लोकल मोड";
   }
   if (label) label.textContent = statusTxt;
-  if (dot) dot.title = "काव्य चौपाल • " + statusTxt;
+  if (dot) dot.title = statusTxt;
   if (btn) btn.title = (state.settings.appName || "काव्य चौपाल") + " • " + statusTxt;
 }
 
@@ -3167,6 +3167,9 @@ function renderTopAccountBar() {
 }
 
 function switchTab(tabName, fromPop) {
+  if (tabName === "manch" && !window.__kcOpeningManchDirectSub) {
+    if (typeof window.kcCloseManchSection === "function") window.kcCloseManchSection();
+  }
   if (tabName !== "manch" && typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
     window.kcExitAllStudioOverlaysAndChrome(true);
   }
@@ -3242,12 +3245,50 @@ function openManchSub(sub) {
   setManchSub(state.manchSub);
 }
 
+var KC_MANCH_TITLES = {
+  studio: "🎙️ चौपाल स्टूडियो प्रो",
+  matra: "⚖️ अरूज़ व छंद गणक",
+  videos: "🎬 वीडियो एवं लाइव मंच",
+  events: "📅 आगामी साहित्यिक कार्यक्रम",
+  competition: "🏆 स्वरचित काव्यपाठ प्रतियोगिता",
+  ebooks: "📚 ई-पुस्तक लाइब्रेरी",
+  antakshari: "🔤 काव्य अंताक्षरी"
+};
+
+window.kcCloseManchSection = function() {
+  state.manchView = "hub";
+  if (typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
+    window.kcExitAllStudioOverlaysAndChrome(true);
+  }
+  if (typeof window.kcEnsureLiveRelaySync === "function") {
+    window.kcEnsureLiveRelaySync(false);
+  }
+  var hub = document.getElementById("kc-manch-hub-home");
+  var bar = document.getElementById("kc-manch-detail-bar");
+  if (hub) hub.style.display = "block";
+  if (bar) bar.style.display = "none";
+  document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
+window.kcOpenManchSection = function(sub) {
+  setManchSub(sub || "studio");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+};
+
 function setManchSub(sub) {
   state.manchSub = sub || "events";
-  var _msel = document.getElementById("kc-manch-hub-select"); if (_msel && _msel.value !== state.manchSub) _msel.value = state.manchSub;
+  state.manchView = "detail";
   if (typeof window.kcEnsureLiveRelaySync === "function") {
     window.kcEnsureLiveRelaySync(state.manchSub === "videos" || state.manchSub === "studio");
   }
+  var hub = document.getElementById("kc-manch-hub-home");
+  var bar = document.getElementById("kc-manch-detail-bar");
+  var ttl = document.getElementById("kc-manch-detail-title");
+  if (hub) hub.style.display = "none";
+  if (bar) bar.style.display = "flex";
+  if (ttl) ttl.textContent = KC_MANCH_TITLES[state.manchSub] || "🎭 चौपाल मंच";
+
   var tabManch = document.getElementById("tab-manch");
   if (tabManch && state.manchSub === "studio" && !document.getElementById("manch-studio")) {
     var studioDiv = document.createElement("div");
@@ -3270,7 +3311,6 @@ function setManchSub(sub) {
       }
     }
   }
-  document.querySelectorAll(".hub-tab-btn").forEach(function(b) { b.classList.toggle("active", b.dataset.sub === state.manchSub); });
   document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
   var target = document.getElementById("manch-" + state.manchSub);
   if (target) target.style.display = "block";
@@ -9806,6 +9846,7 @@ function renderAdminStudio() {
         "</div>" +
         "<div class=\"field\"><label>रचना का मुख्य भाव (स्वतः भाव-चित्र हेतु)</label><select id=\"f-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + (ep && ep.mood === m.id ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
         "<div style=\"margin:6px 0 9px; padding:8px 11px; border-radius:11px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary);\">⚠️ विशेष निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ। कविता बॉक्स में केवल कविता लिखें, शब्दार्थ नीचे अलग बॉक्स में दें।</div>" +
+        "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (शाही काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","👑 रोज़ा शाही"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
         "<div class=\"field\"><label>संपूर्ण रचना *</label><textarea id=\"f-poem-content\" style=\"min-height:130px;\" placeholder=\"यहाँ केवल कविता लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(ep ? ep.content : "") + "</textarea></div>" +
         "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"f-poem-glossary\" style=\"min-height:68px;\" placeholder=\"जैसे: ललाट = मस्तक • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दकोश बॉक्स में दिखेगा)\">" + esc(ep ? (ep.glossary || "") : "") + "</textarea></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
@@ -10075,6 +10116,7 @@ function savePoemForm() {
     poet: poet,
     genre: genre,
     mood: mood,
+    fontStyle: ((document.getElementById("f-poem-font") || { value: "" }).value || (ex && ex.fontStyle) || "yatra"),
     bhavImage: autoImg || (ex && ex.bhavImage) || "",
     content: content,
     glossary: ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim(),
@@ -11002,6 +11044,7 @@ function renderSubmitModal() {
           "<div class=\"two-fields\">" +
             "<div class=\"field\"><label>विधा चुनें (काव्य एवं गद्य ड्रॉप-डाउन) *</label><select id=\"sub-poem-genre\">" + genres.map(function(g) { return "<option value=\"" + esc(g) + "\" " + ((editingOwnObj && editingOwnObj.genre === g) ? "selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +
             "<div class=\"field\"><label>मुख्य भाव चुनें (स्वतः भाव चित्र हेतु) *</label><select id=\"sub-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + ((editingOwnObj && editingOwnObj.mood === m.id) ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
+            "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली चुनें</label><select id=\"sub-poem-font\">" + [["yatra","✨ यात्रा वन (शाही काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","👑 रोज़ा शाही"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (editingOwnObj && editingOwnObj.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
           "</div>" +
           "<div style=\"margin:6px 0 10px; padding:9px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary); line-height:1.55;\">⚠️ महत्वपूर्ण निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ।<br/><span style=\"font-weight:500; font-size:11.5px; color:var(--text-muted);\">कविता बॉक्स में केवल रचना की पंक्तियाँ लिखें — कठिन शब्दों के अर्थ नीचे दिए अलग बॉक्स में लिखें ताकि छंद व मात्रा-गणना त्रुटिहीन रहे।</span></div>" +
           "<div class=\"field\"><label>संपूर्ण रचना (केवल कविता की पंक्तियाँ) *</label><textarea id=\"sub-poem-content\" style=\"min-height:135px;\" placeholder=\"अपनी कविता, गीत, ग़ज़ल, दोहा, कहानी या लेख यहाँ लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(editingOwnObj ? editingOwnObj.content : "") + "</textarea></div>" +
@@ -11133,6 +11176,7 @@ function submitPublicPoem() {
     poet: poetObj.name,
     genre: genre,
     mood: mood,
+    fontStyle: ((document.getElementById("sub-poem-font") || { value: "yatra" }).value || "yatra"),
     bhavImage: autoImg,
     content: content,
     ownerEmail: userEmail,
@@ -11348,6 +11392,7 @@ function approvePendingPoem(id) {
     poet: p.poet,
     genre: p.genre || "कविता",
     mood: p.mood || detectPoemMood(p.content),
+    fontStyle: p.fontStyle || (exPub && exPub.fontStyle) || "yatra",
     bhavImage: autoImg,
     content: p.content,
     ownerEmail: p.ownerEmail || (exPub && exPub.ownerEmail) || "",

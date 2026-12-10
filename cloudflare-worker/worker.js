@@ -79,7 +79,7 @@ async function handleCatalog(part,req,env,ctx){
         listPlain(p,tk,"kavya_chaupal_data/poets/items",10,300,fe).catch(()=>[]),
         listPlain(p,tk,"kavya_chaupal_data/admins/items",2,150,fe).catch(()=>[]),
         getDoc(p,tk,"kavya_chaupal_data/analytics_stats").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",1,30,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",5,300,fe).catch(()=>[]),
         listPlain(p,tk,"kavya_chaupal_data/custom_riddles/items",1,120,fe).catch(()=>[]),
         listPlain(p,tk,"kavya_chaupal_data/custom_sahityakars/items",1,120,fe).catch(()=>[])
       ]);

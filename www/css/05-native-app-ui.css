@@ -663,3 +663,178 @@ body {
   box-shadow: inset 0 0 0 18px rgba(255, 255, 255, 0.96), inset 0 0 58px 18px rgba(255, 246, 220, 0.85), 0 0 36px rgba(255, 248, 225, 0.72) !important;
   border-color: #FFFFFF !important;
 }
+
+
+/* ==================== v1.0.0 MASTER UI POLISH: HEADER, GRAND MANCH HUB, IN-APP POLICIES ==================== */
+header.kc-native-appbar {
+  height: 60px !important;
+}
+header.kc-native-appbar .brand-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+}
+header.kc-native-appbar .brand-seal {
+  width: 41px !important;
+  height: 41px !important;
+  flex-shrink: 0 !important;
+}
+header.kc-native-appbar .kc-appbar-brand-txt {
+  display: flex !important;
+  align-items: center !important;
+  flex-direction: row !important;
+  overflow: visible !important;
+  min-width: 0 !important;
+}
+header.kc-native-appbar .kc-appbar-title {
+  font-size: 20px !important;
+  line-height: 1.15 !important;
+  color: #FFF6D6 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.35px !important;
+  white-space: nowrap !important;
+  overflow: visible !important;
+  text-overflow: clip !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42) !important;
+}
+header.kc-native-appbar #sync-label {
+  display: none !important;
+}
+@media (max-width: 420px) {
+  header.kc-native-appbar .brand-seal { width: 37px !important; height: 37px !important; }
+  header.kc-native-appbar .brand-sync-pip { left: 27px !important; width: 10px !important; height: 10px !important; }
+  header.kc-native-appbar .kc-appbar-title { font-size: 18px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions { gap: 4px !important; }
+  header.kc-native-appbar .kc-hdr-pill-btn { width: 32px !important; height: 32px !important; font-size: 14px !important; border-radius: 10px !important; }
+  header.kc-native-appbar .kc-hdr-avatar-btn { width: 33px !important; height: 33px !important; }
+}
+
+/* Grand Royal Manch Hub Cards */
+.kc-manch-hub-hero {
+  background: radial-gradient(circle at 88% 14%, rgba(252, 226, 154, 0.28), transparent 48%),
+              linear-gradient(145deg, #68101A 0%, #8E490A 56%, #3D0810 100%);
+  border: 2px solid #F3D47E;
+  border-radius: 22px;
+  padding: 16px 16px 15px;
+  margin-bottom: 14px;
+  box-shadow: var(--shadow-strong);
+  text-align: center;
+}
+.kc-manch-grand-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 11px;
+  margin-bottom: 16px;
+}
+@media (min-width: 640px) {
+  .kc-manch-grand-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.kc-manch-grand-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  gap: 7px;
+  padding: 16px 11px 14px;
+  border-radius: 20px;
+  border: 1.5px solid var(--border);
+  background: linear-gradient(175deg, var(--bg-elevated) 0%, var(--bg-soft) 100%);
+  color: var(--text);
+  font-family: inherit;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.kc-manch-grand-card.is-featured {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  text-align: left;
+  padding: 16px 15px;
+  gap: 14px;
+  border: 2px solid var(--gold);
+  background: linear-gradient(135deg, #5F1018 0%, #8A470B 60%, #3E0910 100%);
+  color: #FFF9EC;
+  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.24);
+}
+@media (min-width: 640px) {
+  .kc-manch-grand-card.is-featured { grid-column: span 2; }
+}
+.kc-manch-grand-card.is-featured .kc-mgc-title { color: #FFE8A3 !important; font-size: 20px; }
+.kc-manch-grand-card.is-featured .kc-mgc-desc { color: rgba(255, 248, 234, 0.9) !important; }
+.kc-manch-grand-card:active { transform: scale(0.96); }
+.kc-manch-grand-card:hover { border-color: var(--gold); box-shadow: var(--shadow-strong); }
+.kc-mgc-ic {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 25px;
+  color: #FFFDF8;
+  border: 1.5px solid rgba(255, 236, 179, 0.7);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  flex-shrink: 0;
+}
+.kc-mgc-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--primary);
+  line-height: 1.2;
+  display: block;
+}
+.kc-mgc-desc {
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: var(--text-muted);
+  display: block;
+}
+.kc-manch-detail-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #5F1018 0%, #8A470B 100%);
+  border: 1.5px solid #F3D47E;
+  color: #FFF9EC;
+  box-shadow: var(--shadow);
+}
+.kc-manch-back-btn {
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid #FFE599;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.kc-manch-back-btn:active { transform: scale(0.95); }
+.kc-manch-detail-title {
+  font-size: 18px;
+  color: #FFE8A3;
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Safe Toast Placement (NEVER blocks bottom Studio buttons!) */
+#toast {
+  top: 66px !important;
+  bottom: auto !important;
+  pointer-events: none !important;
+}
+body.kc-studio-fs-active #toast {
+  top: 56px !important;
+  font-size: 12px !important;
+  padding: 6px 13px !important;
+}
