@@ -3353,6 +3353,7 @@
 
   var _kcPageStack = [];
   var _kcRestoringBack = false;
+  var _kcNavTxnDepth = 0;
   var _lastExitTapTs = 0;
   var _lastBackRunTs = 0;
 
@@ -3372,21 +3373,27 @@
 
   function kcCaptureCurrentPageSnap() {
     var st = window.state || {};
+    var tab = st.activeTab || "poems";
     return {
-      tab: st.activeTab || "poems",
-      manchView: st.manchView || "hub",
-      manchSub: st.manchSub || "events",
-      poetName: st.activePoetName || "",
-      koshSub: st.koshSubTab || "poems"
+      tab: tab,
+      manchView: (tab === "manch") ? (st.manchView || "hub") : "hub",
+      manchSub: (tab === "manch" && st.manchView === "detail") ? (st.manchSub || "studio") : "",
+      poetName: (tab === "poets") ? String(st.activePoetName || "") : "",
+      adminId: (tab === "admins") ? String(st.activeAdminId || "") : "",
+      koshSub: (tab === "kosh") ? (st.koshSubTab || "poems") : "",
+      cornerSub: (tab === "corner") ? (st.cornerSubTab || "poems") : ""
     };
   }
 
   function kcSnapsEqual(a, b) {
     if (!a || !b) return false;
     return a.tab === b.tab &&
-      (a.tab !== "manch" || (a.manchView === b.manchView && (a.manchView === "hub" || a.manchSub === b.manchSub))) &&
-      (a.tab !== "poets" || a.poetName === b.poetName) &&
-      (a.tab !== "kosh" || a.koshSub === b.koshSub);
+      a.manchView === b.manchView &&
+      a.manchSub === b.manchSub &&
+      a.poetName === b.poetName &&
+      a.adminId === b.adminId &&
+      a.koshSub === b.koshSub &&
+      a.cornerSub === b.cornerSub;
   }
 
   function kcPushPageSnapshot(snap) {
@@ -3394,89 +3401,102 @@
     var top = _kcPageStack.length ? _kcPageStack[_kcPageStack.length - 1] : null;
     if (top && kcSnapsEqual(top, snap)) return;
     _kcPageStack.push(snap);
-    if (_kcPageStack.length > 30) _kcPageStack.shift();
+    if (_kcPageStack.length > 40) _kcPageStack.shift();
   }
 
-  var _origSwitchTab85 = window.switchTab;
-  if (typeof _origSwitchTab85 === "function") {
-    window.switchTab = function(tabName, fromPop) {
-      var prevSnap = kcCaptureCurrentPageSnap();
-      var res = _origSwitchTab85.call(this, tabName, isCapNative() ? true : fromPop);
-      if (!fromPop && !_kcRestoringBack) {
-        var nextSnap = kcCaptureCurrentPageSnap();
-        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
+  var _rawNav = {};
+  function kcWrapAtomicNav(fnName, skipIfArgIdxTrue) {
+    var orig = window[fnName];
+    if (typeof orig !== "function") return;
+    _rawNav[fnName] = orig;
+    window[fnName] = function() {
+      var skipPush = (typeof skipIfArgIdxTrue === "number" && !!arguments[skipIfArgIdxTrue]);
+      if (_kcRestoringBack || skipPush) {
+        return orig.apply(this, arguments);
       }
-      return res;
+      var isOuter = (_kcNavTxnDepth === 0);
+      var prevSnap = isOuter ? kcCaptureCurrentPageSnap() : null;
+      _kcNavTxnDepth += 1;
+      try {
+        var args = arguments;
+        if (fnName === "switchTab" && isCapNative()) {
+          args = [arguments[0], true];
+        }
+        return orig.apply(this, args);
+      } finally {
+        _kcNavTxnDepth -= 1;
+        if (isOuter && prevSnap) {
+          var nextSnap = kcCaptureCurrentPageSnap();
+          if (!kcSnapsEqual(prevSnap, nextSnap)) {
+            kcPushPageSnapshot(prevSnap);
+          }
+        }
+      }
     };
   }
 
-  var _origSetManchSub85 = window.setManchSub;
-  if (typeof _origSetManchSub85 === "function") {
-    window.setManchSub = function(sub) {
-      var prevSnap = kcCaptureCurrentPageSnap();
-      var res = _origSetManchSub85.apply(this, arguments);
-      if (!_kcRestoringBack) {
-        var nextSnap = kcCaptureCurrentPageSnap();
-        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
-      }
-      return res;
-    };
-  }
-
-  var _origOpenPoet85 = window.openPoetProfile;
-  if (typeof _origOpenPoet85 === "function") {
-    window.openPoetProfile = function() {
-      var prevSnap = kcCaptureCurrentPageSnap();
-      var res = _origOpenPoet85.apply(this, arguments);
-      if (!_kcRestoringBack) {
-        var nextSnap = kcCaptureCurrentPageSnap();
-        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
-      }
-      return res;
-    };
-  }
-
-  var _origKoshSub85 = window.setKoshSubTab;
-  if (typeof _origKoshSub85 === "function") {
-    window.setKoshSubTab = function() {
-      var prevSnap = kcCaptureCurrentPageSnap();
-      var res = _origKoshSub85.apply(this, arguments);
-      if (!_kcRestoringBack) {
-        var nextSnap = kcCaptureCurrentPageSnap();
-        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
-      }
-      return res;
-    };
-  }
+  kcWrapAtomicNav("switchTab", 1);
+  kcWrapAtomicNav("openManchSub");
+  kcWrapAtomicNav("kcOpenManchSection");
+  kcWrapAtomicNav("kcCloseManchSection");
+  kcWrapAtomicNav("setManchSub");
+  kcWrapAtomicNav("openPoetProfile");
+  kcWrapAtomicNav("closePoetDetail", 0);
+  kcWrapAtomicNav("openAdminDetail");
+  kcWrapAtomicNav("closeAdminDetail", 0);
+  kcWrapAtomicNav("setKoshSubTab");
+  kcWrapAtomicNav("openMyCorner");
+  kcWrapAtomicNav("setCornerSubTab");
+  kcWrapAtomicNav("openChaupalSahityaCorner");
 
   function kcRestorePageSnapshot(snap) {
     if (!snap || !snap.tab) return;
     _kcRestoringBack = true;
     try {
+      var rawSwitch = _rawNav.switchTab || window.switchTab;
       if (snap.tab === "manch") {
         window.__kcOpeningManchDirectSub = (snap.manchView === "detail");
-        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("manch", true);
+        window.__kcPreserveManchSub = snap.manchSub || "";
+        if (typeof rawSwitch === "function") rawSwitch("manch", true);
         window.__kcOpeningManchDirectSub = false;
-        if (snap.manchView === "detail" && typeof _origSetManchSub85 === "function") {
-          _origSetManchSub85(snap.manchSub || "studio");
-        } else if (typeof window.kcCloseManchSection === "function") {
-          window.kcCloseManchSection();
+        window.__kcPreserveManchSub = "";
+        if (snap.manchView === "detail" && snap.manchSub) {
+          if (typeof (_rawNav.setManchSub || window.setManchSub) === "function") {
+            (_rawNav.setManchSub || window.setManchSub)(snap.manchSub);
+          }
+        } else if (typeof (_rawNav.kcCloseManchSection || window.kcCloseManchSection) === "function") {
+          (_rawNav.kcCloseManchSection || window.kcCloseManchSection)();
         }
       } else if (snap.tab === "poets") {
-        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("poets", true);
-        if (snap.poetName && typeof _origOpenPoet85 === "function") {
-          _origOpenPoet85(snap.poetName);
-        } else if (typeof window.closePoetDetail === "function") {
-          window.closePoetDetail(true);
+        if (snap.poetName) {
+          if (typeof (_rawNav.openPoetProfile || window.openPoetProfile) === "function") {
+            (_rawNav.openPoetProfile || window.openPoetProfile)(snap.poetName);
+          }
+        } else {
+          if (typeof rawSwitch === "function") rawSwitch("poets", true);
+          if (typeof (_rawNav.closePoetDetail || window.closePoetDetail) === "function") {
+            (_rawNav.closePoetDetail || window.closePoetDetail)(true);
+          }
+        }
+      } else if (snap.tab === "admins") {
+        if (typeof rawSwitch === "function") rawSwitch("admins", true);
+        if (snap.adminId && typeof (_rawNav.openAdminDetail || window.openAdminDetail) === "function") {
+          (_rawNav.openAdminDetail || window.openAdminDetail)(snap.adminId);
+        } else if (typeof (_rawNav.closeAdminDetail || window.closeAdminDetail) === "function") {
+          (_rawNav.closeAdminDetail || window.closeAdminDetail)(true);
         }
       } else if (snap.tab === "kosh") {
-        if (typeof _origSwitchTab85 === "function") _origSwitchTab85("kosh", true);
-        if (snap.koshSub && typeof _origKoshSub85 === "function") {
-          _origKoshSub85(snap.koshSub);
+        if (typeof rawSwitch === "function") rawSwitch("kosh", true);
+        if (snap.koshSub && typeof (_rawNav.setKoshSubTab || window.setKoshSubTab) === "function") {
+          (_rawNav.setKoshSubTab || window.setKoshSubTab)(snap.koshSub);
         }
+      } else if (snap.tab === "corner") {
+        if (snap.cornerSub && window.state) state.cornerSubTab = snap.cornerSub;
+        if (typeof rawSwitch === "function") rawSwitch("corner", true);
       } else {
-        if (typeof _origSwitchTab85 === "function") _origSwitchTab85(snap.tab, true);
+        if (typeof rawSwitch === "function") rawSwitch(snap.tab, true);
       }
+      if (typeof window.syncActiveTabAttr === "function") { try { window.syncActiveTabAttr(); } catch (e) {} }
     } finally {
       _kcRestoringBack = false;
     }
@@ -3606,17 +3626,22 @@
       }
     }
 
-    if (window.state && state.activeTab === "manch" && state.manchView === "detail" && typeof window.kcCloseManchSection === "function") {
-      kcRestorePageSnapshot({ tab: "manch", manchView: "hub" });
+    if (window.state && state.activeTab === "manch" && state.manchView === "detail") {
+      kcRestorePageSnapshot({ tab: "manch", manchView: "hub", manchSub: "", poetName: "", adminId: "", koshSub: "", cornerSub: "" });
       return;
     }
     var poetDet = document.getElementById("poet-detail-view");
     if (window.state && state.activeTab === "poets" && (state.activePoetName || isVisibleEl(poetDet))) {
-      if (typeof window.closePoetDetail === "function") window.closePoetDetail(true);
+      kcRestorePageSnapshot({ tab: "poets", manchView: "hub", manchSub: "", poetName: "", adminId: "", koshSub: "", cornerSub: "" });
+      return;
+    }
+    var admDet = document.getElementById("admin-detail-view");
+    if (window.state && state.activeTab === "admins" && (state.activeAdminId || isVisibleEl(admDet))) {
+      kcRestorePageSnapshot({ tab: "admins", manchView: "hub", manchSub: "", poetName: "", adminId: "", koshSub: "", cornerSub: "" });
       return;
     }
     if (window.state && state.activeTab && state.activeTab !== "poems") {
-      kcRestorePageSnapshot({ tab: "poems" });
+      kcRestorePageSnapshot({ tab: "poems", manchView: "hub", manchSub: "", poetName: "", adminId: "", koshSub: "", cornerSub: "" });
       return;
     }
 
@@ -3848,10 +3873,7 @@
             : ("<span style=\"width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:11px;font-weight:800;border:1.5px solid #FDE047;\">" + escSimple(String(p.poet || "क").charAt(0)) + "</span>");
           cap.innerHTML =
             "<div class=\"kc-reader-real-cover-title\">" + escSimple(p.title || "") + "</div>" +
-            (_cLines.length ? ("<div class=\"kc-reader-real-cover-quote\">" + _cLines.map(function(ln, li) {
-              var cleanLn = String(ln || "").replace(/\s*\/\s*/g, " ").trim().slice(0, 44);
-              return "<span class=\"kc-reader-cover-vline\">" + (li === 0 ? "“" : "") + escSimple(cleanLn) + (li === _cLines.length - 1 ? "”" : "") + "</span>";
-            }).join("") + "</div>") : "") +
+            (_cLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:12px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 6px #000;margin:4px 0 6px;\">“" + escSimple(_cLines.join(" / ").slice(0, 68)) + "”</div>") : "") +
             "<div style=\"display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:rgba(16,5,9,0.84);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:11px;font-weight:800;\">" + _ptAvHtml + "<span>" + escSimple(p.poet || "काव्य चौपाल") + "</span></div>";
           box.appendChild(scrim);
           box.appendChild(cap);

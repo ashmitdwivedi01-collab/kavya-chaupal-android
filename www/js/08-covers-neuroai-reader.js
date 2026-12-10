@@ -1073,28 +1073,103 @@
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function kcBuildSceneArtSvgMarkup(sceneId, acc, glw, sk) {
-    // Dignified Royal Literary Filigree Crest (minimal geometric mandala + subtle starlight — zero cartoonish art)
     var s = String(sceneId || "");
-    var isMoon = (s === "love_bridal_crimson" || s === "moonlight_romance" || s === "royal_ghazal_mehfil" || s === "night_stars");
-    var isSun = (s === "himalaya" || s === "sunrise_inspiration" || s === "morning_dawn" || s === "patriot_flag");
-    var centerCrest = isMoon
-      ? ('<path d="M248 158 A28 28 0 1 0 248 214 A22 22 0 1 1 248 158 Z" fill="' + glw + '" opacity="0.88"/>')
-      : (isSun
-        ? ('<circle cx="240" cy="186" r="22" fill="none" stroke="' + glw + '" stroke-width="2" opacity="0.9"/>' +
-           '<circle cx="240" cy="186" r="10" fill="' + glw + '" opacity="0.72"/>')
-        : ('<polygon points="240,162 254,186 240,210 226,186" fill="none" stroke="' + glw + '" stroke-width="2" opacity="0.88"/>' +
-           '<polygon points="240,173 247,186 240,199 233,186" fill="' + glw + '" opacity="0.65"/>'));
+    if (s === "love_bridal_crimson" || s === "moonlight_romance" || s === "royal_ghazal_mehfil") {
+      // Romantic Crescent Moon, Twinkling Starfield & Stylized Crimson Rose Blossom
+      return (
+        '<circle cx="240" cy="186" r="56" fill="' + glw + '" opacity="0.22"/>' +
+        '<path d="M254 142 A42 42 0 1 0 254 224 A32 32 0 1 1 254 142 Z" fill="' + glw + '" opacity="0.95"/>' +
+        '<circle cx="152" cy="158" r="2.6" fill="#FFF8DC" opacity="0.9"/>' +
+        '<circle cx="326" cy="148" r="3" fill="#FFF8DC" opacity="0.88"/>' +
+        '<circle cx="308" cy="212" r="2.2" fill="#FFE4E6" opacity="0.82"/>' +
+        '<circle cx="174" cy="220" r="2.2" fill="#FFE4E6" opacity="0.8"/>' +
+        '<path d="M210 245 Q240 222 270 245 Q256 266 240 264 Q224 266 210 245 Z" fill="#E11D48" opacity="0.82"/>' +
+        '<path d="M222 246 Q240 232 258 246 Q240 258 222 246 Z" fill="#FDA4AF" opacity="0.9"/>'
+      );
+    }
+    if (s === "himalaya" || s === "sunrise_inspiration") {
+      // Majestic Himalayan Peaks & Golden Rising Sun Rays
+      return (
+        '<circle cx="240" cy="198" r="46" fill="' + glw + '" opacity="0.9"/>' +
+        '<circle cx="240" cy="198" r="76" fill="' + glw + '" opacity="0.18"/>' +
+        '<polygon points="74,264 176,158 264,264" fill="' + (sk[2] || "#2D1018") + '" opacity="0.88"/>' +
+        '<polygon points="184,264 294,142 406,264" fill="' + (sk[3] || "#16070D") + '" opacity="0.92"/>' +
+        '<polygon points="294,142 272,174 292,168 314,174" fill="#FFFDF7" opacity="0.85"/>' +
+        '<polygon points="176,158 158,184 176,178 194,184" fill="#FFFDF7" opacity="0.72"/>'
+      );
+    }
+    if (s === "river_boat_horizon" || s === "nature_spring_forest") {
+      // Shimmering River Waves, Sailboat Silhouette & Flying Birds
+      return (
+        '<circle cx="240" cy="176" r="36" fill="' + glw + '" opacity="0.88"/>' +
+        '<path d="M138 148 Q148 138 158 148 Q168 138 178 148" fill="none" stroke="#FFF8DC" stroke-width="2" opacity="0.8"/>' +
+        '<path d="M302 156 Q310 148 318 156 Q326 148 334 156" fill="none" stroke="#FFF8DC" stroke-width="1.8" opacity="0.75"/>' +
+        '<path d="M196 226 L284 226 L268 242 L212 242 Z" fill="' + acc + '" opacity="0.9"/>' +
+        '<path d="M238 176 L238 224 L274 218 Z" fill="#FFFDF7" opacity="0.88"/>' +
+        '<path d="M88 250 Q140 238 192 250 T296 250 T392 250" fill="none" stroke="' + glw + '" stroke-width="2.4" opacity="0.75"/>' +
+        '<path d="M112 264 Q164 254 216 264 T320 264 T376 264" fill="none" stroke="#FFF8E7" stroke-width="1.5" opacity="0.48"/>'
+      );
+    }
+    if (s === "monsoon_umbrella" || s === "separation_candle") {
+      // Monsoon Clouds, Gentle Silver Rain & Classic Umbrella Silhouette
+      return (
+        '<path d="M150 176 Q150 152 178 152 Q192 132 224 138 Q252 126 278 146 Q312 146 318 176 Z" fill="#E2E8F0" opacity="0.28"/>' +
+        '<line x1="176" y1="186" x2="164" y2="216" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="214" y1="182" x2="202" y2="212" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="266" y1="184" x2="254" y2="214" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<line x1="302" y1="188" x2="290" y2="218" stroke="#BAE6FD" stroke-width="2" opacity="0.7"/>' +
+        '<path d="M188 232 A52 40 0 0 1 292 232 Z" fill="' + acc + '" opacity="0.9"/>' +
+        '<path d="M240 232 L240 264 Q240 272 230 272" fill="none" stroke="#FFF8DC" stroke-width="3" stroke-linecap="round"/>'
+      );
+    }
+    if (s === "patriot_tricolor") {
+      // Dignified Flowing Tricolor Waves & Radiant Sunburst
+      return (
+        '<path d="M88 182 Q164 156 240 182 T392 182 L392 204 Q316 230 240 204 T88 204 Z" fill="#FF9933" opacity="0.92"/>' +
+        '<path d="M88 204 Q164 178 240 204 T392 204 L392 226 Q316 252 240 226 T88 226 Z" fill="#FFFFFF" opacity="0.94"/>' +
+        '<path d="M88 226 Q164 200 240 226 T392 226 L392 248 Q316 274 240 248 T88 248 Z" fill="#138808" opacity="0.92"/>' +
+        '<circle cx="240" cy="215" r="14" fill="none" stroke="#1D4ED8" stroke-width="2.4"/>' +
+        '<circle cx="240" cy="215" r="3" fill="#1D4ED8"/>'
+      );
+    }
+    if (s === "childhood_butterfly") {
+      // Joyful Butterflies & Soft Sunlit Clouds
+      return (
+        '<circle cx="240" cy="188" r="48" fill="' + glw + '" opacity="0.22"/>' +
+        '<ellipse cx="212" cy="182" rx="30" ry="20" transform="rotate(-24 212 182)" fill="#F472B6" opacity="0.9"/>' +
+        '<ellipse cx="268" cy="182" rx="30" ry="20" transform="rotate(24 268 182)" fill="#FBBF24" opacity="0.9"/>' +
+        '<ellipse cx="218" cy="212" rx="22" ry="15" transform="rotate(20 218 212)" fill="#38BDF8" opacity="0.88"/>' +
+        '<ellipse cx="262" cy="212" rx="22" ry="15" transform="rotate(-20 262 212)" fill="#34D399" opacity="0.88"/>' +
+        '<rect x="237" y="168" width="6" height="58" rx="3" fill="#FFFDF7"/>'
+      );
+    }
+    if (s === "devotion_temple" || s === "diya_lamp") {
+      // Sacred Blooming Golden Lotus (Uplifting & Auspicious — NEVER a mourning diya!)
+      return (
+        '<circle cx="240" cy="196" r="56" fill="' + glw + '" opacity="0.2"/>' +
+        '<path d="M240 144 Q264 192 240 236 Q216 192 240 144 Z" fill="' + glw + '" opacity="0.95"/>' +
+        '<path d="M240 236 Q192 214 184 168 Q222 184 240 236 Z" fill="' + acc + '" opacity="0.88"/>' +
+        '<path d="M240 236 Q288 214 296 168 Q258 184 240 236 Z" fill="' + acc + '" opacity="0.88"/>' +
+        '<path d="M240 238 Q166 238 152 204 Q198 206 240 238 Z" fill="#FDE68A" opacity="0.72"/>' +
+        '<path d="M240 238 Q314 238 328 204 Q282 206 240 238 Z" fill="#FDE68A" opacity="0.72"/>'
+      );
+    }
+    if (s === "cosmos_philosophy") {
+      // Celestial Starry Orbit & Golden Nebula
+      return (
+        '<circle cx="240" cy="196" r="40" fill="' + glw + '" opacity="0.26"/>' +
+        '<ellipse cx="240" cy="196" rx="88" ry="26" transform="rotate(-18 240 196)" fill="none" stroke="' + acc + '" stroke-width="2" opacity="0.82"/>' +
+        '<ellipse cx="240" cy="196" rx="76" ry="22" transform="rotate(22 240 196)" fill="none" stroke="#FFF8DC" stroke-width="1.3" opacity="0.55"/>' +
+        '<circle cx="240" cy="196" r="18" fill="' + glw + '" opacity="0.92"/>' +
+        '<circle cx="158" cy="166" r="3" fill="#FFFDF7"/><circle cx="322" cy="158" r="2.6" fill="#FDE047"/><circle cx="310" cy="238" r="2.4" fill="#FFFDF7"/>'
+      );
+    }
+    // Default Literary Masterpiece: Golden Feather Quill & Open Royal Manuscript Book
     return (
-      '<g opacity="0.92">' +
-        '<circle cx="240" cy="186" r="66" fill="' + glw + '" opacity="0.09"/>' +
-        '<circle cx="240" cy="186" r="52" fill="none" stroke="' + acc + '" stroke-width="1.2" stroke-dasharray="3 5" opacity="0.58"/>' +
-        '<circle cx="240" cy="186" r="38" fill="none" stroke="' + acc + '" stroke-width="1.4" opacity="0.78"/>' +
-        '<line x1="126" y1="186" x2="182" y2="186" stroke="' + acc + '" stroke-width="1.1" opacity="0.55"/>' +
-        '<line x1="298" y1="186" x2="354" y2="186" stroke="' + acc + '" stroke-width="1.1" opacity="0.55"/>' +
-        '<circle cx="122" cy="186" r="2.5" fill="' + glw + '" opacity="0.75"/>' +
-        '<circle cx="358" cy="186" r="2.5" fill="' + glw + '" opacity="0.75"/>' +
-        centerCrest +
-      '</g>'
+      '<path d="M150 238 Q195 220 240 238 Q285 220 330 238 L330 256 Q285 240 240 256 Q195 240 150 256 Z" fill="' + acc + '" opacity="0.86"/>' +
+      '<path d="M160 226 Q200 210 240 228 Q280 210 320 226" fill="none" stroke="#FFFDF7" stroke-width="2" opacity="0.85"/>' +
+      '<path d="M242 228 C258 186 286 154 316 138 C294 176 276 206 248 228 Z" fill="' + glw + '" opacity="0.94"/>' +
+      '<line x1="240" y1="232" x2="312" y2="142" stroke="#FFFDF7" stroke-width="1.8" opacity="0.85"/>'
     );
   }
 
@@ -2394,13 +2469,13 @@
       var oldTabs = box.querySelector(".admin-tabs");
       if (oldTabs) {
         var myNetPt = { id: pt ? pt.id : "", name: (pt && pt.name) || state.currentUser.displayName || "", ownerEmail: em };
-        var fCnt = (typeof getFollowersForPoet === "function") ? getFollowersForPoet(myNetPt).length : 0; var fgCnt = (typeof getFollowingForPoet === "function") ? getFollowingForPoet(myNetPt).length : 0;
+        var fCnt = (typeof getFollowersForPoet === "function") ? getFollowersForPoet(myNetPt).length : 0;
         var mCnt = (state.messages || []).filter(function(m) { return (m.senderEmail || "").toLowerCase() === em; }).length;
         var gridTabs = document.createElement("div");
         gridTabs.className = "kc-corner-tabs-grid";
         gridTabs.innerHTML =
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "poems" ? "active" : "") + "\" onclick=\"setCornerSubTab('poems')\">📜 मेरी रचनाएँ</button>" +
-          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "network" ? "active" : "") + "\" onclick=\"setCornerSubTab('network')\">🤝 फ़ॉलो (" + fCnt + "/" + fgCnt + ")</button>" +
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "network" ? "active" : "") + "\" onclick=\"setCornerSubTab('network')\">🤝 फ़ॉलो (" + fCnt + ")</button>" +
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "bio" ? "active" : "") + "\" onclick=\"setCornerSubTab('bio')\">👤 मेरा विवरण</button>" +
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "messages" ? "active" : "") + "\" onclick=\"setCornerSubTab('messages')\">✉️ संवाद (" + mCnt + ")</button>";
         oldTabs.parentNode.replaceChild(gridTabs, oldTabs);
@@ -2575,7 +2650,7 @@
   "use strict";
 
   var READER_PREF_KEY = "kc_reader_prefs_v142";
-  var kcReaderPrefs = { paper: "parchment", font: "yatra", align: "balanced" };
+  var kcReaderPrefs = { paper: "parchment", font: "yatra", align: "diwan" };
   try {
     var savedRp = JSON.parse(localStorage.getItem(READER_PREF_KEY) || "null");
     if (savedRp && typeof savedRp === "object") {
@@ -2793,14 +2868,17 @@
   }
 
   function kcWrapWordsForTapHTML(lineText) {
-    var s = String(lineText || "");
-    if (!s) return "";
-    return s.split(/([\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+(?:['’\u093C][\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+)*)/g).map(function(tok, idx) {
-      if (idx % 2 === 1 && tok.length >= 2) {
-        return "<span class=\"kc-tap-w\">" + esc(tok) + "</span>";
-      }
-      return esc(tok);
-    }).join("");
+    var tokens = String(lineText || "").trim().split(/\s+/).filter(Boolean);
+    if (!tokens.length) return "";
+    return tokens.map(function(wordTok) {
+      var inner = wordTok.split(/([\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+(?:['’\u093C][\u0900-\u0963\u0970-\u097F\u0600-\u06FFa-zA-Z]+)*)/g).map(function(tok, idx) {
+        if (idx % 2 === 1 && tok.length >= 2) {
+          return "<span class=\"kc-tap-w\">" + esc(tok) + "</span>";
+        }
+        return esc(tok);
+      }).join("");
+      return "<span class=\"kc-w-tok\">" + inner + "</span>";
+    }).join(" ");
   }
 
   function kcBuildBalancedStanzaInnerHTML(stLines, groupKey) {
@@ -2887,6 +2965,11 @@
     }).join(sepHtml);
   }
 
+  function kcIsStrictDiwanGenre(genre) {
+    var g = String(genre || "");
+    return /ग़ज़ल|गजल|शायरी|मुक्तक|छंद|दोहा|सोरठा|चौपाई|कुण्डलिया|कुंडलिया|सवैया|कवित्त|रुबाई|बरवै|रोला|गीतिका|हरिगीतिका|मत्तगयंद/.test(g);
+  }
+
   function kcAutoFitPoemTypography(poem) {
     var paper = document.getElementById("kc-royal-reader-paper");
     var bodyEl = document.getElementById("reader-poem-text");
@@ -2895,17 +2978,20 @@
 
     var lineEls = Array.prototype.slice.call(bodyEl.querySelectorAll(".kc-verse-line"));
     if (!lineEls.length) return;
+    var blocks = Array.prototype.slice.call(bodyEl.querySelectorAll(".kc-balanced-stanza-inner"));
 
-    // 1. Reset any previous spacing/wrap adjustments
+    // 1. Clean reset of measurements & width locks
+    blocks.forEach(function(blk) { blk.style.width = ""; });
     lineEls.forEach(function(el) {
       el.style.wordSpacing = "0px";
-      el.classList.remove("kc-line-short", "kc-line-wrap-ok");
+      el.classList.remove("kc-line-short", "kc-line-wrap-ok", "kc-diwan-flush");
     });
 
-    // 2. Measure available width inside stanza card & auto-fit font-size so the LONGEST line fits on ONE line!
-    var availW = Math.max(220, (paper.clientWidth || 320) - 56);
+    // 2. Measure available reading width & auto-fit longest line to 1 single line (respecting manual अ+/अ- override!)
+    var availW = Math.max(220, (paper.clientWidth || 320) - 52);
+    var userLocked = !!(kcReaderPrefs && kcReaderPrefs.userFontOverride);
     var desiredSize = Number((window.state && state.readerFontSize) || 19);
-    var fitSize = Math.max(12, Math.min(28, desiredSize));
+    var fitSize = Math.max(12, Math.min(30, desiredSize));
     bodyEl.style.fontSize = fitSize + "px";
 
     var getMaxLineScrollW = function() {
@@ -2918,8 +3004,7 @@
     };
 
     var curMaxW = getMaxLineScrollW();
-    if (curMaxW > availW) {
-      // Scale down smoothly to fit the longest line on 1 single line (minimum readable 11.5px)
+    if (!userLocked && curMaxW > availW) {
       var ratio = (availW - 4) / curMaxW;
       fitSize = Math.max(11.5, Math.floor(fitSize * ratio * 2) / 2);
       bodyEl.style.fontSize = fitSize + "px";
@@ -2930,79 +3015,87 @@
         curMaxW = getMaxLineScrollW();
       }
     }
-    // Safety valve ONLY for extraordinarily long prose-like lines (>80 chars) that still overflow at 11.5px
+
+    document.querySelectorAll(".kc-qf-size-pill").forEach(function(sp) {
+      sp.textContent = Math.round(fitSize) + "px";
+    });
+
     lineEls.forEach(function(el) {
       if ((el.scrollWidth || 0) > availW + 2) {
         el.classList.add("kc-line-wrap-ok");
       }
     });
 
-    // 3. Natural Longest-Line-Anchored Alignment (ONLY in 'balanced' mode):
-    //    Longest line keeps 0px extra spacing; sibling lines within 72%..99% width align cleanly with capped subtle word-spacing!
-    var rawAl = kcReaderPrefs.align || "balanced";
-    var isEdgeJustify = (rawAl === "edgejustify");
-    if (rawAl !== "balanced" && rawAl !== "auto" && !isEdgeJustify) return;
+    var rawAl = kcReaderPrefs.align || "diwan";
+    if (rawAl === "center" || rawAl === "left") return;
 
-    var blocks = Array.prototype.slice.call(bodyEl.querySelectorAll(".kc-balanced-stanza-inner"));
-    // Group Mukhda + Purak blocks together if they share data-kc-stgrp="geet_mukhda"
-    var groupsMap = {};
-    blocks.forEach(function(blk, bi) {
-      var gk = blk.getAttribute("data-kc-stgrp") || ("b_" + bi);
-      if (!groupsMap[gk]) groupsMap[gk] = [];
-      groupsMap[gk].push(blk);
-    });
+    var genre = String((poem && poem.genre) || "");
+    var isStrictDiwan = kcIsStrictDiwanGenre(genre);
+    var isGeet = /गीत|नवगीत/.test(genre);
 
-    Object.keys(groupsMap).forEach(function(gk) {
-      var blkArr = groupsMap[gk];
-      var grpLines = [];
-      blkArr.forEach(function(blk) {
-        var ls = Array.prototype.slice.call(blk.querySelectorAll(".kc-verse-line:not(.kc-line-wrap-ok)"));
-        grpLines = grpLines.concat(ls);
+    // 3. DIWAN-E-GHAZAL / MUKTAK / CHHAND PIXEL-PERFECT FLUSH LEFT-TO-RIGHT MODE
+    if (rawAl === "diwan" || rawAl === "auto" || rawAl === "balanced") {
+      var allWidths = lineEls.map(function(el) {
+        return el.classList.contains("kc-line-wrap-ok") ? 0 : (el.scrollWidth || el.getBoundingClientRect().width || 0);
       });
-      if (!grpLines.length) return;
-      var naturalWidths = grpLines.map(function(el) {
-        return el.scrollWidth || el.getBoundingClientRect().width || 0;
-      });
-      var maxW = Math.max.apply(null, naturalWidths.concat([0]));
-      if (maxW <= 0) return;
+      var globalMaxW = Math.min(availW, Math.max.apply(null, allWidths.concat([0])));
+      if (globalMaxW <= 0) return;
 
-      var edgeTargetW = isEdgeJustify ? Math.min(availW - 4, Math.max(maxW, Math.round(availW * 0.90))) : maxW;
-      grpLines.forEach(function(el, idx) {
-        var w = naturalWidths[idx];
-        var diff = (isEdgeJustify ? edgeTargetW : maxW) - w;
-        var words = String(el.textContent || "").trim().split(/\s+/).filter(Boolean).length;
-        if (isEdgeJustify) {
-          if (words >= 2 && diff > 1) {
-            var perGapEdge = diff / (words - 1);
-            if (perGapEdge <= 26) {
-              el.style.wordSpacing = perGapEdge.toFixed(2) + "px";
+      if (isStrictDiwan || (!isGeet && rawAl === "diwan")) {
+        // Lock EVERY stanza to the EXACT pixel width of the poem's longest line!
+        blocks.forEach(function(blk) {
+          blk.style.width = Math.ceil(globalMaxW) + "px";
+          var bLines = Array.prototype.slice.call(blk.querySelectorAll(".kc-verse-line"));
+          bLines.forEach(function(el) {
+            if (el.classList.contains("kc-line-wrap-ok")) return;
+            var w = el.scrollWidth || el.getBoundingClientRect().width || 0;
+            var tokCount = el.querySelectorAll(".kc-w-tok").length;
+            if (tokCount >= 2 && w >= globalMaxW * 0.46) {
+              el.classList.add("kc-diwan-flush");
             } else {
-              el.style.wordSpacing = "0px";
               el.classList.add("kc-line-short");
             }
+          });
+        });
+        return;
+      }
+
+      // 4. SMART GEET / NAVGEET TIERED FLUSH ALIGNMENT:
+      //    Mukhda + Purak lines align flush to Mukhda's longest line;
+      //    Antara stanzas align flush to Antara's longest line (centered cleanly as their own tier)!
+      var groupsMap = {};
+      blocks.forEach(function(blk, bi) {
+        var gk = blk.getAttribute("data-kc-stgrp") || (isGeet ? (bi === 0 ? "geet_mukhda" : "geet_antara") : "poem_main");
+        if (!groupsMap[gk]) groupsMap[gk] = [];
+        groupsMap[gk].push(blk);
+      });
+
+      Object.keys(groupsMap).forEach(function(gk) {
+        var blkArr = groupsMap[gk];
+        var tierLines = [];
+        blkArr.forEach(function(blk) {
+          tierLines = tierLines.concat(Array.prototype.slice.call(blk.querySelectorAll(".kc-verse-line:not(.kc-line-wrap-ok)")));
+        });
+        if (!tierLines.length) return;
+        var tierWidths = tierLines.map(function(el) { return el.scrollWidth || el.getBoundingClientRect().width || 0; });
+        var tierMaxW = Math.min(availW, Math.max.apply(null, tierWidths.concat([0])));
+        if (tierMaxW <= 0) return;
+
+        blkArr.forEach(function(blk) {
+          blk.style.width = Math.ceil(tierMaxW) + "px";
+        });
+
+        tierLines.forEach(function(el, idx) {
+          var w = tierWidths[idx];
+          var tokCount = el.querySelectorAll(".kc-w-tok").length;
+          if (tokCount >= 2 && w >= tierMaxW * 0.56) {
+            el.classList.add("kc-diwan-flush");
           } else {
-            el.style.wordSpacing = "0px";
-          }
-          return;
-        }
-        if (diff <= 1.5) {
-          el.style.wordSpacing = "0px";
-          return;
-        }
-        if (words >= 2 && w >= maxW * 0.72) {
-          var perGap = diff / (words - 1);
-          if (perGap <= 7.5) {
-            el.style.wordSpacing = perGap.toFixed(2) + "px";
-          } else {
-            el.style.wordSpacing = "0px";
             el.classList.add("kc-line-short");
           }
-        } else {
-          el.style.wordSpacing = "0px";
-          el.classList.add("kc-line-short");
-        }
+        });
       });
-    });
+    }
   }
 
   function kcApplyReaderPrefsToDOM(poem) {
@@ -3013,14 +3106,18 @@
     }
     if (bodyEl) {
       var isProse = poem ? kcIsProseGenre(poem.genre, poem.content) : false;
-      var _isGhazalP = !!(poem && /ग़ज़ल|गजल|ghazal|शेर/i.test(String(poem.genre || ""))); var effFont = (kcReaderPrefs.userPickedFont ? kcReaderPrefs.font : ((poem && poem.fontStyle) || (_isGhazalP ? "karma" : (kcReaderPrefs.font || "yatra"))));
-      var rawAl = kcReaderPrefs.align || "balanced";
-      var effectiveAlign = (rawAl === "auto" || rawAl === "balanced") ? (isProse ? "justify" : "balanced") : rawAl;
+      var effFont = (kcReaderPrefs.userPickedFont ? kcReaderPrefs.font : ((poem && poem.fontStyle) || kcReaderPrefs.font || "tiro"));
+      var rawAl = kcReaderPrefs.align || "diwan";
+      var effectiveAlign = (rawAl === "auto" || rawAl === "balanced") ? (isProse ? "justify" : "diwan") : rawAl;
       bodyEl.className = "kc-typeset-body font-" + effFont + " align-" + effectiveAlign;
       bodyEl.style.fontSize = (state.readerFontSize || 19) + "px";
       if (!isProse) {
         requestAnimationFrame(function() { kcAutoFitPoemTypography(poem); });
         setTimeout(function() { kcAutoFitPoemTypography(poem); }, 180);
+      } else {
+        document.querySelectorAll(".kc-qf-size-pill").forEach(function(sp) {
+          sp.textContent = Math.round(state.readerFontSize || 19) + "px";
+        });
       }
     }
     document.querySelectorAll("[data-rs-paper]").forEach(function(b) {
@@ -3030,21 +3127,33 @@
       b.classList.toggle("active", b.getAttribute("data-rs-font") === kcReaderPrefs.font);
     });
     document.querySelectorAll("[data-rs-align]").forEach(function(b) {
-      b.classList.toggle("active", b.getAttribute("data-rs-align") === kcReaderPrefs.align);
+      var aVal = b.getAttribute("data-rs-align");
+      b.classList.toggle("active", aVal === (kcReaderPrefs.align === "balanced" ? "diwan" : kcReaderPrefs.align));
     });
   }
 
+  window.adjustReaderFont = function(delta) {
+    var bodyEl = document.getElementById("reader-poem-text");
+    var curPx = bodyEl ? parseFloat(window.getComputedStyle(bodyEl).fontSize || state.readerFontSize || 18) : (state.readerFontSize || 18);
+    if (!curPx || isNaN(curPx)) curPx = Number(state.readerFontSize || 18);
+    var nextPx = Math.max(12, Math.min(30, Math.round((curPx + Number(delta || 0)) * 2) / 2));
+    state.readerFontSize = nextPx;
+    kcReaderPrefs.userFontOverride = true;
+    var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
+    kcApplyReaderPrefsToDOM(p);
+    if (typeof showToast === "function") showToast("अक्षर आकार: " + Math.round(nextPx) + "px");
+  };
+
+  window.resetReaderFont = function() {
+    state.readerFontSize = 19;
+    kcReaderPrefs.userFontOverride = false;
+    var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
+    kcApplyReaderPrefsToDOM(p);
+    if (typeof showToast === "function") showToast("✨ अक्षर आकार स्वतः फ़िट (ऑटो) हुआ");
+  };
+
   window.setReaderPaperStyle = function(paperMode) {
     kcReaderPrefs.paper = paperMode;
-    if (paperMode === "diwan") {
-      kcReaderPrefs.font = "karma";
-      kcReaderPrefs.userPickedFont = true;
-      kcReaderPrefs.align = "edgejustify";
-    } else if (paperMode === "agnipath") {
-      kcReaderPrefs.font = "gotu";
-      kcReaderPrefs.userPickedFont = true;
-      kcReaderPrefs.align = "center";
-    }
     saveReaderPrefs();
     var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
     kcApplyReaderPrefsToDOM(p);
@@ -3057,6 +3166,7 @@
   };
   window.setReaderAlignStyle = function(alignMode) {
     kcReaderPrefs.align = alignMode;
+    kcReaderPrefs.userFontOverride = false;
     saveReaderPrefs();
     var p = (state.poems || []).find(function(x) { return x.id === state.currentReaderPoemId; });
     kcApplyReaderPrefsToDOM(p);
@@ -3085,6 +3195,7 @@
     window.openReader = function(poemId) {
       var p = (state.poems || []).find(function(x) { return x.id === poemId; });
       if (!p) return;
+      kcReaderPrefs.userFontOverride = false;
 
       // Call base openReader so view count, teleprompter, comments, daad, glossary, & chhand tools all stay 100% intact!
       _v141OpenReader(poemId);
@@ -3114,32 +3225,27 @@
             "<div class=\"kc-reader-studio-row\">" +
               "<div class=\"kc-rs-group\">" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"parchment\" onclick=\"setReaderPaperStyle('parchment')\">📜 पर्चमेंट</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"diwan\" onclick=\"setReaderPaperStyle('diwan')\">✒️ दीवान-ए-ग़ज़ल</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"agnipath\" onclick=\"setReaderPaperStyle('agnipath')\">🔥 अग्निपथ</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"white\" onclick=\"setReaderPaperStyle('white')\">🤍 श्वेत</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"sepia\" onclick=\"setReaderPaperStyle('sepia')\">🌅 क्रीम</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"night\" onclick=\"setReaderPaperStyle('night')\">🌙 रात्रि</button>" +
               "</div>" +
               "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(-2)\">अ-</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(2)\">अ+</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(-1.5)\">अ-</button>" +
+                "<span class=\"kc-qf-size-pill\" style=\"min-width:34px;font-size:11px;\">19px</span>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(1.5)\">अ+</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" title=\"ऑटो फ़िट\" onclick=\"resetReaderFont()\">↺</button>" +
               "</div>" +
             "</div>" +
             "<div class=\"kc-reader-studio-row\">" +
               "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"karma\" onclick=\"setReaderFontStyle('karma')\">✨ दीवान (कर्मा)</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"eczar\" onclick=\"setReaderFontStyle('eczar')\">एक्ज़ार</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"gotu\" onclick=\"setReaderFontStyle('gotu')\">गोटू</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"kalam\" onclick=\"setReaderFontStyle('kalam')\">कलम</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"yatra\" onclick=\"setReaderFontStyle('yatra')\">यात्रा</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"yatra\" onclick=\"setReaderFontStyle('yatra')\">✨ यात्रा वन</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">तिरो</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"sahitya\" onclick=\"setReaderFontStyle('sahitya')\">ग्रंथ</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"rozha\" onclick=\"setReaderFontStyle('rozha')\">रोज़ा</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"modern\" onclick=\"setReaderFontStyle('modern')\">आधुनिक</button>" +
               "</div>" +
               "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"edgejustify\" onclick=\"setReaderAlignStyle('edgejustify')\">📜 दीवान-समरेखित</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"balanced\" onclick=\"setReaderAlignStyle('balanced')\">✨ समरेखित छंद</button>" +
+                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"diwan\" onclick=\"setReaderAlignStyle('diwan')\">📜 दीवान (बराबर)</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"center\" onclick=\"setReaderAlignStyle('center')\">केंद्रित</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"left\" onclick=\"setReaderAlignStyle('left')\">बायाँ</button>" +
               "</div>" +
@@ -3187,7 +3293,7 @@
             "</div>" +
             "<div class=\"kc-paper-divider\"><span></span>❖<span></span></div>" +
             coverAccHtml +
-            "<div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ जानें</div>" +
+            "<div class=\"kc-reader-quick-font-bar\"><span style=\"font-size:11.5px;font-weight:800;color:var(--primary);\">फ़ॉन्ट:</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(-1.5)\">अ−</button><span class=\"kc-qf-size-pill\">19px</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(1.5)\">अ+</button><button type=\"button\" class=\"kc-qf-btn\" style=\"font-size:11px;padding:0 9px;\" onclick=\"resetReaderFont()\">↺ ऑटो</button></div><div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ जानें</div>" +
             "<div id=\"reader-poem-text\" class=\"kc-typeset-body\">" + kcFormatPoemTypographyHTML(p) + "</div>" +
             glossaryHtml +
             "<div class=\"kc-paper-colophon\">" +

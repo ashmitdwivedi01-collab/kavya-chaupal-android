@@ -5172,11 +5172,25 @@
       ? ("<div class=\"jayanti-bday-avatar\"><img src=\"" + esc(cur.photo) + "\" alt=\"" + esc(cur.name) + "\" /></div>")
       : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
 
-    var themeRowHtml = jayantiCardDataUrl && !cur.isTributeDeath
-      ? ("<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin:8px 0 10px;\">" +
-          "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (curTh === "royal_velvet" ? "background:#FEF08A;color:#2B070C;font-weight:900;" : "") + "\" onclick=\"kcSetBdayCardTheme('royal_velvet')\">👑 शाही मख़मल</button>" +
-          "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (curTh === "swarna_diya" ? "background:#FEF08A;color:#2B070C;font-weight:900;" : "") + "\" onclick=\"kcSetBdayCardTheme('swarna_diya')\">🪔 स्वर्ण पांडुलिपि</button>" +
-          "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (curTh === "chandni_mehfil" ? "background:#FEF08A;color:#2B070C;font-weight:900;" : "") + "\" onclick=\"kcSetBdayCardTheme('chandni_mehfil')\">🌙 चाँदनी महफ़िल</button>" +
+    var BDAY_STYLE_CHIPS = [
+      { id: "royal_velvet", lbl: "👑 शाही मख़मल" },
+      { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
+      { id: "chandni_mehfil", lbl: "🌙 चाँदनी महफ़िल" },
+      { id: "morpankhi_raj", lbl: "🦚 मोरपंखी राजसी" },
+      { id: "gulabi_vasant", lbl: "🌸 गुलाबी वसंत" },
+      { id: "kesariya_utsav", lbl: "🌅 केसरिया उत्सव" },
+      { id: "shwet_sangmarmar", lbl: "🏛️ संगमरमर भव्य" },
+      { id: "kashi_ganga", lbl: "✨ काशी स्वर्ण" }
+    ];
+    var themeRowHtml = !cur.isTributeDeath
+      ? ("<div style=\"margin:8px 0 10px;\">" +
+          "<div style=\"font-size:11px; color:#FDE68A; font-weight:700; margin-bottom:5px;\">🎨 पोस्टर स्टाइल चुनें (8 भव्य डिज़ाइन):</div>" +
+          "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
+            BDAY_STYLE_CHIPS.map(function(tc) {
+              var isOn = (curTh === tc.id);
+              return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#2B070C;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
+            }).join("") +
+          "</div>" +
         "</div>")
       : "";
 
