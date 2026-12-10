@@ -826,19 +826,19 @@ function updateSyncUI() {
   var dot = document.getElementById("sync-dot");
   var label = document.getElementById("sync-label");
   var btn = document.getElementById("hdr-brand-btn");
-  var statusTxt = "लोकल मोड";
+  var statusTxt = "साहित्य दरबार";
   if (cloudStatus === "live") {
     if (dot) dot.classList.remove("offline");
-    statusTxt = "लाइव क्लाउड";
+    statusTxt = "साहित्य दरबार";
   } else if (cloudStatus === "rule_error") {
     if (dot) dot.classList.add("offline");
-    statusTxt = "Rules अपडेट करें";
+    statusTxt = "साहित्य दरबार";
   } else {
     if (dot) dot.classList.add("offline");
-    statusTxt = "लोकल मोड";
+    statusTxt = "साहित्य दरबार";
   }
   if (label) label.textContent = statusTxt;
-  if (dot) dot.title = statusTxt;
+  if (dot) dot.title = "काव्य चौपाल • " + statusTxt;
   if (btn) btn.title = (state.settings.appName || "काव्य चौपाल") + " • " + statusTxt;
 }
 

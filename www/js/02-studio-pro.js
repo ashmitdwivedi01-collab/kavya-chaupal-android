@@ -4259,23 +4259,27 @@
     var ov = document.getElementById("kc-real-ring-light-ov");
     if (!on) {
       if (ov) ov.remove();
-      if (typeof window.kcApplyStudioVisuals === "function") window.kcApplyStudioVisuals();
+      try { applyVideoElementVisuals(); } catch (e) {}
       return;
     }
     if (!ov) {
       ov = document.createElement("div");
       ov.id = "kc-real-ring-light-ov";
-      ov.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:99995;transition:box-shadow 0.22s ease;";
-      document.body.appendChild(ov);
+      ov.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:4;box-sizing:border-box;border-radius:inherit;";
+    }
+    var stg = document.getElementById("kcs18-stage") || document.getElementById("kcs18-guest-stage");
+    if (stg && ov.parentNode !== stg) {
+      stg.appendChild(ov);
     }
     var colors = {
-      daylight: { border: "rgba(255,255,255,0.97)", glow: "rgba(255,255,255,0.72)" },
-      warm:     { border: "rgba(255,235,190,0.97)", glow: "rgba(255,214,135,0.70)" },
-      rose:     { border: "rgba(255,222,235,0.97)", glow: "rgba(255,182,208,0.66)" }
+      daylight: { border: "rgba(255,252,240,0.92)", glow: "rgba(255,248,220,0.42)" },
+      warm:     { border: "rgba(255,224,150,0.92)", glow: "rgba(255,204,110,0.42)" },
+      rose:     { border: "rgba(255,205,225,0.92)", glow: "rgba(255,175,205,0.40)" }
     };
     var c = colors[mode] || colors.daylight;
-    ov.style.boxShadow = "inset 0 0 0 28px " + c.border + ", inset 0 0 76px 28px " + c.glow;
-    if (typeof window.kcApplyStudioVisuals === "function") window.kcApplyStudioVisuals();
+    ov.style.border = "5px solid " + c.border;
+    ov.style.boxShadow = "inset 0 0 24px " + c.glow;
+    try { applyVideoElementVisuals(); } catch (e) {}
   }
 
   window.kcCycleRingLightV2605 = function() {
