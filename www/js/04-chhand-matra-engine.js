@@ -5173,21 +5173,19 @@
       : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "logo_shahi_darbar", lbl: "👑 शाही लोगो-दरबार" },
-      { id: "swarna_kamal_utsav", lbl: "🪔 स्वर्ण कमल-उत्सव" },
-      { id: "suryodaya_gaurav", lbl: "🌅 सूर्योदय गौरव" },
-      { id: "pushpa_vandan", lbl: "🌺 पुष्प-तोरण वंदन" },
-      { id: "kavya_sandhya", lbl: "✨ काव्य-संध्या" },
-      { id: "rajasi_pandulipi", lbl: "📜 राजसी पांडुलिपि" }
+      { id: "royal_velvet", lbl: "👑 शाही लोगो-दरबार" },
+      { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
+      { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
+      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
+      { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
+      { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];
-    var _legacyMap04 = { royal_velvet: "logo_shahi_darbar", swarna_diya: "swarna_kamal_utsav", chandni_mehfil: "kavya_sandhya", morpankhi_raj: "suryodaya_gaurav", gulabi_vasant: "pushpa_vandan", kesariya_utsav: "suryodaya_gaurav", shwet_sangmarmar: "rajasi_pandulipi", kashi_ganga: "kavya_sandhya" };
-    var _activeTh04 = _legacyMap04[curTh] || curTh || "logo_shahi_darbar";
     var themeRowHtml = !cur.isTributeDeath
       ? ("<div style=\"margin:8px 0 10px;\">" +
-          "<div style=\"font-size:11px; color:#FDE68A; font-weight:700; margin-bottom:5px;\">🎨 जन्मदिन पोस्टर डिज़ाइन चुनें (6 अद्वितीय कलात्मक शैलियाँ):</div>" +
+          "<div style=\"font-size:11px; color:#FDE68A; font-weight:700; margin-bottom:5px;\">🎨 पोस्टर स्टाइल चुनें (6 लोगो-थीम राजसी डिज़ाइन):</div>" +
           "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
             BDAY_STYLE_CHIPS.map(function(tc) {
-              var isOn = (_activeTh04 === tc.id);
+              var isOn = (curTh === tc.id);
               return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#2B070C;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
             }).join("") +
           "</div>" +

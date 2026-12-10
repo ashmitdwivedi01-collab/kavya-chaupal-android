@@ -155,36 +155,26 @@ async function sendFcm(p,tk,msg){
 async function resolveFb(req){
   const raw=(new URL(req.url).searchParams.get("url")||"").trim();
   if(!raw||!/^https?:\/\/(?:[a-z0-9-]+\.)?(?:facebook\.com|fb\.watch|fb\.com)\//i.test(raw))return jr({ok:false,error:"invalid_facebook_url"},400);
-  let resolvedUrl=raw,thumb="",title="",mp4Url="";
-  const unescFb=(u)=>String(u||"").replace(/\\u0025/g,"%").replace(/\\\//g,"/").replace(/&amp;/g,"&").trim();
+  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
+  let resolvedUrl=raw,thumb="",title="",directUrl="";
   try{
-    const r=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"en-US,en;q=0.9,hi;q=0.8"}},6500);
-    if(r&&r.url&&/^https?:\/\//i.test(r.url)&&!/\/login/i.test(r.url))resolvedUrl=r.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
+    const r=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.7"}},4500);
+    if(r&&r.url&&/^https?:\/\//i.test(r.url))resolvedUrl=r.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
     const h=await r.text().catch(()=>"");
     if(h){
       const mc=h.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)||h.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
-      if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=unescFb(mc[1]);
-      // Extract numeric video_id if resolvedUrl is still a share/short URL
-      if(/\/share\/|fb\.watch/i.test(resolvedUrl)){
-        const mVid=h.match(/"video_id"\s*:\s*"(\d{6,})"/i)||h.match(/\/videos\/(\d{6,})/i)||h.match(/\/reel\/(\d{6,})/i);
-        if(mVid&&mVid[1])resolvedUrl=(/\/reel\/|\/share\/r\//i.test(raw)?"https://www.facebook.com/reel/":"https://www.facebook.com/watch/?v=")+mVid[1];
-      }
+      if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=mc[1].replace(/&amp;/g,"&");
       const mi=h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-      if(mi&&mi[1])thumb=unescFb(mi[1]);
+      if(mi&&mi[1])thumb=mi[1].replace(/&amp;/g,"&");
       const mt=h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
-      if(mt&&mt[1])title=unescFb(mt[1]);
-      // Extract direct public playable MP4 stream when publicly exposed in HTML
-      const mMp4=h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::url)?["'][^>]+content=["'](https?:[^"']+\.mp4[^"']*)["']/i);
-      if(mMp4&&mMp4[1]){
-        const cand=unescFb(mMp4[1]);
-        if(/^https?:\/\//i.test(cand))mp4Url=cand;
-      }
+      if(mt&&mt[1])title=mt[1].replace(/&amp;/g,"&").trim();
+      const mv=h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["'](https?:[^"']+)["']/i);
+      if(mv&&mv[1]){directUrl=mv[1].replace(/\\u0025/g,"%").replace(/\\\//g,"/").replace(/&amp;/g,"&");}
     }
   }catch(e){}
-  // Normalize mobile/web watch & reel URL cleanly
-  resolvedUrl=resolvedUrl.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
-  const isReel=/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw);
-  return jr({ok:true,rawUrl:raw,resolvedUrl,mp4Url,thumb,title,isReel},200,{"Cache-Control":"public, max-age=1800"});
+  const resp=jr({ok:true,rawUrl:raw,resolvedUrl,directUrl,thumb,title,isReel:/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw)},200,{"Cache-Control":"public, max-age=1800"});
+  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
+  return resp;
 }
 async function uploadR2(req,env){
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"r2_not_bound"},501);if(!req.body)return jr({ok:false,error:"empty_body"},400);

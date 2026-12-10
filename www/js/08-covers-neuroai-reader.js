@@ -1075,16 +1075,12 @@
   function kcBuildSceneArtSvgMarkup(sceneId, acc, glw, sk) {
     var s = String(sceneId || "");
     if (s === "love_bridal_crimson" || s === "moonlight_romance" || s === "royal_ghazal_mehfil") {
-      // Romantic Crescent Moon, Twinkling Starfield & Stylized Crimson Rose Blossom
+      // Dignified Royal Golden Mandala Crest & Literary Quill Filigree (Zero Cartoon)
       return (
-        '<circle cx="240" cy="186" r="56" fill="' + glw + '" opacity="0.22"/>' +
-        '<path d="M254 142 A42 42 0 1 0 254 224 A32 32 0 1 1 254 142 Z" fill="' + glw + '" opacity="0.95"/>' +
-        '<circle cx="152" cy="158" r="2.6" fill="#FFF8DC" opacity="0.9"/>' +
-        '<circle cx="326" cy="148" r="3" fill="#FFF8DC" opacity="0.88"/>' +
-        '<circle cx="308" cy="212" r="2.2" fill="#FFE4E6" opacity="0.82"/>' +
-        '<circle cx="174" cy="220" r="2.2" fill="#FFE4E6" opacity="0.8"/>' +
-        '<path d="M210 245 Q240 222 270 245 Q256 266 240 264 Q224 266 210 245 Z" fill="#E11D48" opacity="0.82"/>' +
-        '<path d="M222 246 Q240 232 258 246 Q240 258 222 246 Z" fill="#FDA4AF" opacity="0.9"/>'
+        '<circle cx="240" cy="196" r="64" fill="none" stroke="' + acc + '" stroke-width="1.5" stroke-dasharray="4 6" opacity="0.55"/>' +
+        '<circle cx="240" cy="196" r="46" fill="' + glw + '" opacity="0.14" stroke="' + glw + '" stroke-width="1.8"/>' +
+        '<path d="M240 158 L249 187 L278 196 L249 205 L240 234 L231 205 L202 196 L231 187 Z" fill="' + glw + '" opacity="0.85"/>' +
+        '<circle cx="240" cy="196" r="8" fill="#FFFDF7" opacity="0.95"/>'
       );
     }
     if (s === "himalaya" || s === "sunrise_inspiration") {
@@ -2470,12 +2466,13 @@
       if (oldTabs) {
         var myNetPt = { id: pt ? pt.id : "", name: (pt && pt.name) || state.currentUser.displayName || "", ownerEmail: em };
         var fCnt = (typeof getFollowersForPoet === "function") ? getFollowersForPoet(myNetPt).length : 0;
+        var ingCnt = (typeof getFollowingForPoet === "function") ? getFollowingForPoet(myNetPt).length : 0;
         var mCnt = (state.messages || []).filter(function(m) { return (m.senderEmail || "").toLowerCase() === em; }).length;
         var gridTabs = document.createElement("div");
         gridTabs.className = "kc-corner-tabs-grid";
         gridTabs.innerHTML =
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "poems" ? "active" : "") + "\" onclick=\"setCornerSubTab('poems')\">📜 मेरी रचनाएँ</button>" +
-          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "network" ? "active" : "") + "\" onclick=\"setCornerSubTab('network')\">🤝 फ़ॉलो (" + fCnt + ")</button>" +
+          "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "network" ? "active" : "") + "\" onclick=\"setCornerSubTab('network')\">🤝 फ़ॉलो (" + fCnt + "/" + ingCnt + ")</button>" +
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "bio" ? "active" : "") + "\" onclick=\"setCornerSubTab('bio')\">👤 मेरा विवरण</button>" +
           "<button type=\"button\" class=\"kc-corner-tab-pill " + (state.cornerSubTab === "messages" ? "active" : "") + "\" onclick=\"setCornerSubTab('messages')\">✉️ संवाद (" + mCnt + ")</button>";
         oldTabs.parentNode.replaceChild(gridTabs, oldTabs);

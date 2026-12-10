@@ -3665,6 +3665,162 @@ function kcWrapTextLines(ctx, text, maxW, maxLines) {
   return out;
 }
 
+
+function kcHarmonizePortraitToBackdrop(portraitImg, targetSize, bgHexInner, bgHexOuter) {
+  try {
+    var sz = targetSize || 340;
+    var oc = document.createElement("canvas");
+    oc.width = sz;
+    oc.height = sz;
+    var octx = oc.getContext("2d");
+
+    // Draw face-centered portrait first
+    var iw = portraitImg.naturalWidth || sz;
+    var ih = portraitImg.naturalHeight || sz;
+    var side = Math.min(iw, ih);
+    var sx = (iw - side) / 2;
+    var sy = Math.max(0, (ih - side) * 0.20);
+    octx.drawImage(portraitImg, sx, sy, side, side, 0, 0, sz, sz);
+
+    // Attempt pixel-level perimeter flood-fill background chroma replacement (protects face/body!)
+    var imgData = null;
+    try { imgData = octx.getImageData(0, 0, sz, sz); } catch (eCors) { imgData = null; }
+
+    var parseHex = function(hx) {
+      var h = String(hx || "#5B1118").replace("#", "");
+      if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+      var n = parseInt(h, 16) || 0x5B1118;
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    };
+    var cIn = parseHex(bgHexInner);
+    var cOut = parseHex(bgHexOuter);
+
+    if (imgData && imgData.data) {
+      var d = imgData.data;
+      // Sample perimeter background swatches (top-left, top-right, left-mid, right-mid)
+      var samples = [];
+      var pts = [
+        [8, 8], [sz - 9, 8], [8, Math.floor(sz * 0.25)], [sz - 9, Math.floor(sz * 0.25)],
+        [Math.floor(sz * 0.16), 8], [Math.floor(sz * 0.84), 8],
+        [8, Math.floor(sz * 0.50)], [sz - 9, Math.floor(sz * 0.50)]
+      ];
+      for (var pi = 0; pi < pts.length; pi++) {
+        var idx0 = (pts[pi][1] * sz + pts[pi][0]) * 4;
+        samples.push([d[idx0], d[idx0 + 1], d[idx0 + 2]]);
+      }
+
+      // Compute tightest dominant cluster among perimeter samples (ignores outlier corners)
+      var bestCluster = samples[0], bestCount = 0;
+      for (var a = 0; a < samples.length; a++) {
+        var cnt = 0;
+        for (var b = 0; b < samples.length; b++) {
+          var dr = samples[a][0] - samples[b][0];
+          var dg = samples[a][1] - samples[b][1];
+          var db = samples[a][2] - samples[b][2];
+          if ((dr * dr + dg * dg + db * db) < 4200) cnt++;
+        }
+        if (cnt > bestCount) { bestCount = cnt; bestCluster = samples[a]; }
+      }
+
+      // Protect human skin tones so warm beige backgrounds never eat face/neck
+      var isLikelySkin = function(r, g, b) {
+        return r > 95 && g > 45 && b > 25 && r > g && r > b && (r - Math.min(g, b)) > 16 && Math.abs(r - g) > 10;
+      };
+
+      // Flood-fill ONLY from outer edges inward so interior clothing is NEVER touched!
+      var visited = new Uint8Array(sz * sz);
+      var bgMask = new Float32Array(sz * sz); // 0 = subject, 1 = full background
+      var q = new Int32Array(sz * sz);
+      var qh = 0, qt = 0;
+
+      var pushSeed = function(x, y) {
+        var p = y * sz + x;
+        if (visited[p]) return;
+        visited[p] = 1;
+        q[qt++] = p;
+      };
+      for (var x = 0; x < sz; x += 2) { pushSeed(x, 0); pushSeed(x, 1); }
+      for (var y = 0; y < Math.floor(sz * 0.84); y += 2) { pushSeed(0, y); pushSeed(sz - 1, y); }
+
+      var br0 = bestCluster[0], bg0 = bestCluster[1], bb0 = bestCluster[2];
+      // Higher tolerance for vivid blue/green/cyan studio backdrops (like bright blue curtains!)
+      var isVividStudioBg = (bb0 > br0 + 28 && bb0 > 90) || (bg0 > br0 + 28 && bg0 > 90);
+      var hardTolSq = isVividStudioBg ? 11500 : 5200;
+      var softTolSq = isVividStudioBg ? 18500 : 8800;
+
+      var cx = sz * 0.5, cy = sz * 0.44;
+      while (qh < qt) {
+        var p = q[qh++];
+        var px = p % sz;
+        var py = (p - px) / sz;
+        var off = p * 4;
+        var r = d[off], g = d[off + 1], b = d[off + 2];
+
+        // Protect central face oval strictly!
+        var fx = (px - cx) / (sz * 0.22);
+        var fy = (py - cy) / (sz * 0.27);
+        if ((fx * fx + fy * fy) < 1.0 && isLikelySkin(r, g, b)) continue;
+
+        var dr = r - br0, dg = g - bg0, db = b - bb0;
+        var distSq = dr * dr + dg * dg + db * db;
+        // Also match darker/lighter shades of the same blue/green curtain!
+        var isBlueShade = isVividStudioBg && (bb0 > br0 + 28) && (b > r + 24) && (b > 65);
+        var isGreenShade = isVividStudioBg && (bg0 > br0 + 28) && (g > r + 24) && (g > 65);
+
+        if (distSq <= hardTolSq || isBlueShade || isGreenShade) {
+          bgMask[p] = 1.0;
+          if (px > 0 && !visited[p - 1]) { visited[p - 1] = 1; q[qt++] = p - 1; }
+          if (px + 1 < sz && !visited[p + 1]) { visited[p + 1] = 1; q[qt++] = p + 1; }
+          if (py > 0 && !visited[p - sz]) { visited[p - sz] = 1; q[qt++] = p - sz; }
+          if (py + 1 < sz && !visited[p + sz]) { visited[p + sz] = 1; q[qt++] = p + sz; }
+        } else if (distSq <= softTolSq && !isLikelySkin(r, g, b)) {
+          bgMask[p] = Math.max(0.25, 1.0 - (distSq - hardTolSq) / (softTolSq - hardTolSq));
+        }
+      }
+
+      // 1-pass soft feather on bgMask edges for natural anti-aliased hair/shoulder edge
+      var smoothMask = new Float32Array(sz * sz);
+      for (var yy = 1; yy < sz - 1; yy++) {
+        for (var xx = 1; xx < sz - 1; xx++) {
+          var idx = yy * sz + xx;
+          var avg = (bgMask[idx] * 4 + bgMask[idx - 1] + bgMask[idx + 1] + bgMask[idx - sz] + bgMask[idx + sz]) / 8;
+          smoothMask[idx] = avg;
+        }
+      }
+
+      // Blend detected background seamlessly into harmonious Kavya Chaupal radial studio glow
+      for (var y2 = 0; y2 < sz; y2++) {
+        for (var x2 = 0; x2 < sz; x2++) {
+          var p2 = y2 * sz + x2;
+          var m = smoothMask[p2];
+          if (m <= 0.02) continue;
+          var dx = (x2 - sz * 0.5) / (sz * 0.5);
+          var dy = (y2 - sz * 0.42) / (sz * 0.5);
+          var radT = Math.min(1, Math.sqrt(dx * dx + dy * dy));
+          var tr = cIn[0] + (cOut[0] - cIn[0]) * radT;
+          var tg = cIn[1] + (cOut[1] - cIn[1]) * radT;
+          var tb = cIn[2] + (cOut[2] - cIn[2]) * radT;
+          var o2 = p2 * 4;
+          d[o2]     = Math.round(d[o2]     * (1 - m) + tr * m);
+          d[o2 + 1] = Math.round(d[o2 + 1] * (1 - m) + tg * m);
+          d[o2 + 2] = Math.round(d[o2 + 2] * (1 - m) + tb * m);
+        }
+      }
+      octx.putImageData(imgData, 0, 0);
+    }
+
+    // Soft radial vignette halo around outer 12% so portrait integrates effortlessly into the poster
+    var vig = octx.createRadialGradient(sz / 2, sz * 0.46, sz * 0.36, sz / 2, sz / 2, sz * 0.52);
+    vig.addColorStop(0, "rgba(0,0,0,0)");
+    vig.addColorStop(1, "rgba(" + cOut[0] + "," + cOut[1] + "," + cOut[2] + ",0.65)");
+    octx.fillStyle = vig;
+    octx.fillRect(0, 0, sz, sz);
+    return oc;
+  } catch (e) {
+    return null;
+  }
+}
+
 function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var canvas = document.getElementById("bday-canvas");
   if (!canvas || !person) return "";
@@ -3674,521 +3830,422 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var ctx = canvas.getContext("2d");
 
   var isDeath = !!person.isTributeDeath;
-  var th = isDeath ? "serenity" : (themeId || window.kcBdayCardTheme || "logo_shahi_darbar");
-  // Map legacy theme keys gracefully so cached prefs never break
-  var legacyMap = {
-    royal_velvet: "logo_shahi_darbar",
-    swarna_diya: "swarna_kamal_utsav",
-    chandni_mehfil: "kavya_sandhya",
-    morpankhi_raj: "suryodaya_gaurav",
-    gulabi_vasant: "pushpa_vandan",
-    kesariya_utsav: "suryodaya_gaurav",
-    shwet_sangmarmar: "rajasi_pandulipi",
-    kashi_ganga: "kavya_sandhya"
+  var th = isDeath ? "serenity" : (themeId || window.kcBdayCardTheme || "royal_velvet");
+
+  // Palette definitions — 100% Harmonized with Kavya Chaupal Official Logo (Royal Maroon, Warm Amber-Gold & Ivory Parchment)
+  var PAL = {
+    royal_velvet: {
+      bg0: "#7B1620", bg1: "#4C0B13", bg2: "#210509",
+      gold1: "#FFF5D1", gold2: "#F3CE74", gold3: "#C68616",
+      textMain: "#FFFDF7", textSub: "#FCE49C", quoteBg: "rgba(33, 5, 9, 0.58)",
+      quoteText: "#FFFDF7", pillBg1: "#F8DC88", pillBg2: "#CC840C", pillText: "#2B070C",
+      mandala: "rgba(247, 220, 139, 0.12)", bokeh: "rgba(247, 220, 139, 0.22)",
+      portBgIn: "#8C3D12", portBgOut: "#3A080F", styleTag: "arch"
+    },
+    swarna_diya: {
+      bg0: "#FFFDF7", bg1: "#F8EBD0", bg2: "#E7CA8E",
+      gold1: "#7B1620", gold2: "#B8730B", gold3: "#5B1118",
+      textMain: "#4A0B12", textSub: "#8C4A08", quoteBg: "rgba(255, 253, 247, 0.86)",
+      quoteText: "#2B0C08", pillBg1: "#7B1620", pillBg2: "#5B1118", pillText: "#FCE49C",
+      mandala: "rgba(123, 22, 32, 0.08)", bokeh: "rgba(204, 132, 12, 0.14)",
+      portBgIn: "#F7E6C4", portBgOut: "#C99A49", styleTag: "manuscript"
+    },
+    kesariya_utsav: {
+      bg0: "#9E4F0B", bg1: "#6B1718", bg2: "#2E070D",
+      gold1: "#FFF7DC", gold2: "#F6D47A", gold3: "#CC840C",
+      textMain: "#FFFDF7", textSub: "#FFE6A3", quoteBg: "rgba(42, 8, 12, 0.58)",
+      quoteText: "#FFFBEB", pillBg1: "#F6DA86", pillBg2: "#C68414", pillText: "#2E070D",
+      mandala: "rgba(252, 226, 154, 0.13)", bokeh: "rgba(246, 218, 134, 0.24)",
+      portBgIn: "#A65A12", portBgOut: "#4A0E15", styleTag: "arch"
+    },
+    chandan_kashi: {
+      bg0: "#FCF6E8", bg1: "#F2E2BE", bg2: "#DFC186",
+      gold1: "#6B111C", gold2: "#A8640B", gold3: "#4A0B12",
+      textMain: "#3D0910", textSub: "#7B3F09", quoteBg: "rgba(255, 252, 244, 0.88)",
+      quoteText: "#271710", pillBg1: "#6B111C", pillBg2: "#8E4B0A", pillText: "#FFF4CC",
+      mandala: "rgba(142, 75, 10, 0.09)", bokeh: "rgba(198, 146, 44, 0.14)",
+      portBgIn: "#F5E4C2", portBgOut: "#B88435", styleTag: "minimal"
+    },
+    sindoori_shringaar: {
+      bg0: "#8A1B24", bg1: "#5B1118", bg2: "#2B060B",
+      gold1: "#FFF3C4", gold2: "#E8B954", gold3: "#B4690E",
+      textMain: "#FFF9EC", textSub: "#FCE29A", quoteBg: "rgba(38, 6, 11, 0.60)",
+      quoteText: "#FFF9EC", pillBg1: "#F7DC8B", pillBg2: "#B8730B", pillText: "#2B060B",
+      mandala: "rgba(247, 220, 139, 0.11)", bokeh: "rgba(232, 185, 84, 0.22)",
+      portBgIn: "#922C1C", portBgOut: "#3D0910", styleTag: "floral"
+    },
+    sanjh_mehfil: {
+      bg0: "#4A1216", bg1: "#2A090E", bg2: "#140407",
+      gold1: "#FFF4CC", gold2: "#E5B74C", gold3: "#A8660C",
+      textMain: "#FFFDF7", textSub: "#F7DC8B", quoteBg: "rgba(24, 6, 9, 0.64)",
+      quoteText: "#FFF9EC", pillBg1: "#F6DA86", pillBg2: "#C68414", pillText: "#210508",
+      mandala: "rgba(229, 183, 76, 0.12)", bokeh: "rgba(246, 218, 134, 0.20)",
+      portBgIn: "#66201A", portBgOut: "#1D0609", styleTag: "stars"
+    },
+    serenity: {
+      bg0: "#3E1C2A", bg1: "#230E18", bg2: "#11060C",
+      gold1: "#FFF4DD", gold2: "#DFB870", gold3: "#A67C37",
+      textMain: "#FFFDF7", textSub: "#F5DEB3", quoteBg: "rgba(20, 8, 14, 0.60)",
+      quoteText: "#FFFDF7", pillBg1: "#F5DEB3", pillBg2: "#B88A44", pillText: "#1E0B12",
+      mandala: "rgba(245, 222, 179, 0.10)", bokeh: "rgba(245, 222, 179, 0.16)",
+      portBgIn: "#4F2636", portBgOut: "#1C0B12", styleTag: "stars"
+    }
+  }[th] || null;
+  if (!PAL) PAL = {
+    bg0: "#7B1620", bg1: "#4C0B13", bg2: "#210509",
+    gold1: "#FFF5D1", gold2: "#F3CE74", gold3: "#C68616",
+    textMain: "#FFFDF7", textSub: "#FCE49C", quoteBg: "rgba(33, 5, 9, 0.58)",
+    quoteText: "#FFFDF7", pillBg1: "#F8DC88", pillBg2: "#CC840C", pillText: "#2B070C",
+    mandala: "rgba(247, 220, 139, 0.12)", bokeh: "rgba(247, 220, 139, 0.22)",
+    portBgIn: "#8C3D12", portBgOut: "#3A080F", styleTag: "arch"
   };
-  if (legacyMap[th]) th = legacyMap[th];
 
-  var brandTitle = (state && state.settings && state.settings.title) || "काव्य चौपाल";
-  var personName = String(person.name || "साहित्यकार").trim();
-  var personCity = String(person.city || person.sub || "").replace(/काव्य चौपाल परिवार\s*[•·-]*\s*/g, "").trim();
-  var todayBadge = "";
-  try {
-    todayBadge = new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "long" });
-  } catch (e) { todayBadge = "विशेष दिवस"; }
-  var blessingMain = isDeath ? "विनम्र भावांजलि एवं कोटि-कोटि नमन" : "जन्मदिन की अनंत मंगलकामनाएँ";
-  var blessingWarm = isDeath
-    ? "आपकी कालजयी शब्द-साधना सदैव हिंदी साहित्य को आलोकित करती रहेगी।"
-    : "ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु और यशस्वी काव्य-साधना प्रदान करें।";
-  var poemLines = kcWrapTextLines(ctx, String(person.line || "").trim(), 740, 4);
-  var cleanUrlDisp = (typeof window.kcGetAppShareUrl === "function" ? window.kcGetAppShareUrl() : "kavya-chaupal-push.ashmitdwivedi01.workers.dev/open").replace(/^https?:\/\//i, "");
+  // 1. Rich Multi-Stop Velvet / Parchment Radial Backdrop
+  var bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.30, 60, W * 0.5, H * 0.45, 920);
+  bgGrad.addColorStop(0, PAL.bg0);
+  bgGrad.addColorStop(0.58, PAL.bg1);
+  bgGrad.addColorStop(1, PAL.bg2);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
 
-  // Helper: Draw seamless vignette-blended living poet portrait (NO harsh rigid frame!)
-  function drawBlendedPortrait(cx, cy, r, bgColorHex, auraColorRgba, isSketch) {
-    // Warm golden aura halo behind portrait
-    var aura = ctx.createRadialGradient(cx, cy, r * 0.45, cx, cy, r * 1.48);
-    aura.addColorStop(0, auraColorRgba || "rgba(247, 220, 139, 0.42)");
-    aura.addColorStop(0.65, "rgba(217, 119, 6, 0.12)");
-    aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = aura;
+  // Subtle Royal Sunburst Rays behind portrait
+  ctx.save();
+  ctx.translate(W / 2, 435);
+  for (var ray = 0; ray < 24; ray++) {
+    ctx.rotate((Math.PI * 2) / 24);
+    ctx.fillStyle = PAL.mandala;
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 1.48, 0, Math.PI * 2);
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-16, -420);
+    ctx.lineTo(16, -420);
+    ctx.closePath();
     ctx.fill();
+  }
+  ctx.restore();
 
-    if (portraitImg && portraitImg.naturalWidth) {
-      var off = document.createElement("canvas");
-      off.width = Math.round(r * 2);
-      off.height = Math.round(r * 2);
-      var oc = off.getContext("2d");
-      var iw = portraitImg.naturalWidth, ih = portraitImg.naturalHeight;
-      var sc = Math.max(off.width / iw, off.height / ih);
-      var dw = iw * sc, dh = ih * sc;
-      oc.save();
-      if (isSketch) oc.filter = "grayscale(100%) contrast(1.18) brightness(1.06)";
-      oc.drawImage(portraitImg, (off.width - dw) / 2, (off.height - dh) * 0.18, dw, dh);
-      oc.restore();
-      // Soft feathered edge blend so portrait melts organically into composition!
-      oc.globalCompositeOperation = "destination-in";
-      var mask = oc.createRadialGradient(r, r, r * 0.66, r, r, r);
-      mask.addColorStop(0, "rgba(0,0,0,1)");
-      mask.addColorStop(0.84, "rgba(0,0,0,0.92)");
-      mask.addColorStop(1, "rgba(0,0,0,0)");
-      oc.fillStyle = mask;
-      oc.fillRect(0, 0, off.width, off.height);
-      ctx.drawImage(off, cx - r, cy - r);
-    } else {
-      var fbG = ctx.createRadialGradient(cx, cy - r * 0.2, 20, cx, cy, r);
-      fbG.addColorStop(0, "#D97706");
-      fbG.addColorStop(1, "#5B1118");
-      ctx.fillStyle = fbG;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r * 0.86, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#FFF7DC";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.font = "700 " + Math.round(r * 0.72) + "px 'Yatra One', serif";
-      ctx.fillText(personName.charAt(0) || "क", cx, cy + 6);
-    }
+  // 2. Intricate 24-Petal Sacred Lotus Mandala Watermark behind Portrait
+  ctx.save();
+  ctx.translate(W / 2, 435);
+  ctx.strokeStyle = PAL.mandala;
+  ctx.lineWidth = 2.2;
+  [175, 225, 275].forEach(function(rad) {
+    ctx.beginPath();
+    ctx.arc(0, 0, rad, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  for (var pet = 0; pet < 24; pet++) {
+    var ang = (pet * Math.PI * 2) / 24;
+    ctx.save();
+    ctx.rotate(ang);
+    ctx.beginPath();
+    ctx.moveTo(0, -175);
+    ctx.quadraticCurveTo(26, -235, 0, -285);
+    ctx.quadraticCurveTo(-26, -235, 0, -175);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+
+  // 3. Soft Festive Bokeh Light Orbs & Twinkling Golden Stars
+  var seedStr = String(person.name || "kavya");
+  var seed = 137;
+  for (var si = 0; si < seedStr.length; si++) seed = ((seed * 31) + seedStr.charCodeAt(si)) % 9973;
+  var rand = function() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+  for (var bi = 0; bi < 26; bi++) {
+    var bx = 70 + rand() * (W - 140);
+    var by = 80 + rand() * (H - 160);
+    var br = 6 + rand() * 24;
+    var bGr = ctx.createRadialGradient(bx, by, 1, bx, by, br);
+    bGr.addColorStop(0, PAL.bokeh);
+    bGr.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = bGr;
+    ctx.beginPath();
+    ctx.arc(bx, by, br, 0, Math.PI * 2);
+    ctx.fill();
   }
 
-  // Helper: Draw top-center official Kavya Chaupal logo + crest
-  function drawTopLogoCrest(yCenter, textColor, subColor) {
-    if (logoImg && logoImg.naturalWidth) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(W / 2, yCenter, 44, 0, Math.PI * 2);
-      ctx.clip();
-      ctx.drawImage(logoImg, W / 2 - 44, yCenter - 44, 88, 88);
-      ctx.restore();
-      ctx.strokeStyle = "#E5B95C";
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(W / 2, yCenter, 45, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
-    ctx.fillStyle = textColor;
-    ctx.font = "700 40px 'Yatra One', serif";
-    ctx.fillText(brandTitle, W / 2, yCenter + 88);
-    if (subColor) {
-      ctx.fillStyle = subColor;
-      ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-      ctx.fillText("✦ " + todayBadge + " • साहित्यिक उत्सव ✦", W / 2, yCenter + 118);
-    }
-  }
+  // 4. Metallic Gold Gradient + Triple Ornate Royal Arch Frame + 4 Corner Filigree Medallions
+  var goldGrad = ctx.createLinearGradient(0, 0, W, H);
+  goldGrad.addColorStop(0, PAL.gold1);
+  goldGrad.addColorStop(0.45, PAL.gold2);
+  goldGrad.addColorStop(0.75, PAL.gold3);
+  goldGrad.addColorStop(1, PAL.gold1);
 
-  // Helper: Draw bottom-center Poet Name (bold highlighted without cheap color bar!) + footer
-  function drawBottomPoetSignature(yName, nameColor, cityColor, footColor) {
-    ctx.textAlign = "center";
-    ctx.textBaseline = "alphabetic";
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 8;
+  kcDrawRoundRect(ctx, 28, 28, W - 56, H - 56, 36);
+  ctx.stroke();
+
+  ctx.lineWidth = 2.2;
+  kcDrawRoundRect(ctx, 48, 48, W - 96, H - 96, 26);
+  ctx.stroke();
+
+  // Ornate Mughal/Rajputana Corner Filigree in all 4 corners
+  var corners = [[52, 52, 1, 1], [W - 52, 52, -1, 1], [52, H - 52, 1, -1], [W - 52, H - 52, -1, -1]];
+  corners.forEach(function(c) {
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,0.32)";
-    ctx.shadowBlur = 12;
-    ctx.fillStyle = nameColor;
-    var nSz = personName.length > 22 ? 48 : 56;
-    ctx.font = "700 " + nSz + "px 'Yatra One', 'Rozha One', serif";
-    ctx.fillText(personName, W / 2, yName);
-    ctx.restore();
-    if (personCity) {
-      ctx.fillStyle = cityColor;
-      ctx.font = "600 24px 'Noto Sans Devanagari', sans-serif";
-      ctx.fillText(personCity.slice(0, 48), W / 2, yName + 40);
-    }
-    ctx.fillStyle = footColor;
-    ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ • काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 46);
-  }
-
-  // Helper: Draw clean balanced poetic lines inside a region
-  function drawPoeticVerse(cx, yTop, maxW, maxH, textColor, alignMode) {
-    ctx.textAlign = alignMode || "center";
-    ctx.fillStyle = textColor;
-    var qSz = 31;
-    ctx.font = "600 " + qSz + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
-    var lines = kcWrapTextLines(ctx, String(person.line || "").trim(), maxW, 4);
-    if (lines.length >= 4) {
-      qSz = 27;
-      ctx.font = "600 " + qSz + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
-      lines = kcWrapTextLines(ctx, String(person.line || "").trim(), maxW, 4);
-    }
-    var step = qSz + 18;
-    var totH = lines.length * step;
-    var startY = yTop + Math.max(0, (maxH - totH) / 2) + qSz * 0.8;
-    lines.forEach(function(ln, idx) {
-      ctx.fillText(ln, cx, startY + idx * step);
-    });
-  }
-
-  // =========================================================================
-  // DESIGN 1: 👑 शाही लोगो-दरबार (Split Editorial — Kavya Chaupal Logo Navy + Saffron-Amber + Ivory)
-  // =========================================================================
-  if (th === "logo_shahi_darbar") {
-    var g1 = ctx.createLinearGradient(0, 0, W, H);
-    g1.addColorStop(0, "#0A142F");   // Authentic Logo Deep Royal Navy
-    g1.addColorStop(0.52, "#3E1119"); // Heritage Maroon transition
-    g1.addColorStop(1, "#7A3408");    // Authentic Logo Warm Saffron-Amber
-    ctx.fillStyle = g1;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle warm golden diagonal architectural light shaft
-    ctx.save();
-    var beam = ctx.createLinearGradient(0, 0, W, H * 0.8);
-    beam.addColorStop(0, "rgba(247, 220, 139, 0.14)");
-    beam.addColorStop(0.5, "rgba(217, 119, 6, 0.08)");
-    beam.addColorStop(1, "rgba(247, 220, 139, 0)");
-    ctx.fillStyle = beam;
+    ctx.translate(c[0], c[1]);
+    ctx.scale(c[2], c[3]);
+    ctx.strokeStyle = goldGrad;
+    ctx.fillStyle = PAL.gold2;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(W * 0.65, 0); ctx.lineTo(W, H * 0.65); ctx.lineTo(W * 0.25, H); ctx.closePath();
+    ctx.moveTo(0, 62);
+    ctx.quadraticCurveTo(0, 0, 62, 0);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(14, 46);
+    ctx.quadraticCurveTo(14, 14, 46, 14);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(24, 24, 5.5, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
+  });
 
-    // Clean fine gold outer hairline
-    ctx.strokeStyle = "rgba(247, 220, 139, 0.65)";
-    ctx.lineWidth = 3;
-    kcDrawRoundRect(ctx, 26, 26, W - 52, H - 52, 24);
-    ctx.stroke();
-
-    // Top-center Logo Crest
-    drawTopLogoCrest(86, "#FCE6A4", "#F3D47E");
-
-    // Asymmetric Editorial Split: Left Bold Greeting Column | Right Large Blended Portrait
-    drawBlendedPortrait(W * 0.71, 475, 225, "#3E1119", "rgba(247, 220, 139, 0.45)", isDeath);
-
-    // Left vertical gold accent bar + heartfelt greeting
-    var vBar = ctx.createLinearGradient(0, 290, 0, 640);
-    vBar.addColorStop(0, "#FCE6A4"); vBar.addColorStop(1, "#D97706");
-    ctx.fillStyle = vBar;
-    ctx.fillRect(72, 308, 6, 320);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#F59E0B";
-    ctx.font = "700 26px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("शुभ जन्मोत्सव", 98, 344);
-
-    ctx.fillStyle = "#FFFDF7";
-    ctx.font = "700 54px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 98, 418);
-    ctx.fillStyle = "#FCE6A4";
-    ctx.fillText("हार्दिक", 98, 482);
-    ctx.fillStyle = "#FFFDF7";
-    ctx.fillText("शुभकामनाएँ", 98, 546);
-
-    ctx.fillStyle = "rgba(255, 248, 232, 0.88)";
-    ctx.font = "500 22px 'Noto Serif Devanagari', serif";
-    var wL = kcWrapTextLines(ctx, blessingWarm, 370, 3);
-    wL.forEach(function(wl, i) { ctx.fillText(wl, 98, 594 + i * 32); });
-
-    // Lower Elevated Translucent Ivory-Gold Poetry Plaque
-    ctx.fillStyle = "rgba(255, 249, 236, 0.10)";
-    kcDrawRoundRect(ctx, 72, 748, W - 144, 305, 24);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(247, 220, 139, 0.55)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = "#F7DC8B";
-    ctx.font = "700 72px Georgia, serif";
-    ctx.textAlign = "left";
-    ctx.fillText("“", 96, 816);
-    ctx.textAlign = "right";
-    ctx.fillText("”", W - 96, 1038);
-
-    drawPoeticVerse(W / 2, 774, W - 230, 250, "#FFFDF7", "center");
-    drawBottomPoetSignature(1158, "#FCE6A4", "#F5D08A", "rgba(255, 244, 214, 0.78)");
-
-  // =========================================================================
-  // DESIGN 2: 🪔 स्वर्ण कमल-उत्सव (Half-Ivory Literary Arch + Deep Logo Amber-Maroon Velvet Base)
-  // =========================================================================
-  } else if (th === "swarna_kamal_utsav") {
-    // Upper Antique Ivory Canvas (from Logo parchment)
-    var ivG = ctx.createLinearGradient(0, 0, 0, 690);
-    ivG.addColorStop(0, "#FFFDF7");
-    ivG.addColorStop(1, "#F5E4BE");
-    ctx.fillStyle = ivG;
-    ctx.fillRect(0, 0, W, 690);
-
-    // Lower Deep Logo Maroon-Amber Velvet Stage with Curved Grand Arch Divider
-    var velG = ctx.createLinearGradient(0, 620, W, H);
-    velG.addColorStop(0, "#6E131B");
-    velG.addColorStop(0.55, "#4E0B14");
-    velG.addColorStop(1, "#9A4A08");
-    ctx.fillStyle = velG;
-    ctx.beginPath();
-    ctx.moveTo(0, 675);
-    ctx.quadraticCurveTo(W / 2, 575, W, 675);
-    ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
-    ctx.fill();
-
-    // Double golden curve accent along the arch seam
-    ctx.strokeStyle = "#D97706";
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.moveTo(0, 675);
-    ctx.quadraticCurveTo(W / 2, 575, W, 675);
-    ctx.stroke();
-
-    // Subtle Lotus Petal Geometric Watermark on Ivory top
-    ctx.save();
-    ctx.translate(W / 2, 410);
-    ctx.strokeStyle = "rgba(198, 112, 8, 0.16)";
-    ctx.lineWidth = 2;
-    for (var lp = 0; lp < 16; lp++) {
-      ctx.rotate(Math.PI / 8);
-      ctx.beginPath();
-      ctx.moveTo(0, -140); ctx.quadraticCurveTo(36, -240, 0, -295); ctx.quadraticCurveTo(-36, -240, 0, -140);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    drawTopLogoCrest(82, "#6B111B", "#A6530A");
-    drawBlendedPortrait(W / 2, 425, 200, "#FAF0D6", "rgba(217, 119, 6, 0.30)", isDeath);
-
-    // Warm Celebratory Title in Gold inside Lower Velvet Arch
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#FCE6A4";
-    ctx.font = "700 44px 'Yatra One', serif";
-    ctx.fillText(blessingMain, W / 2, 718);
-
-    ctx.fillStyle = "rgba(255, 245, 224, 0.88)";
-    ctx.font = "500 23px 'Noto Serif Devanagari', serif";
-    ctx.fillText(blessingWarm.slice(0, 66), W / 2, 764);
-
-    // Thin Gold Divider
-    var r2 = ctx.createLinearGradient(220, 0, W - 220, 0);
-    r2.addColorStop(0, "rgba(247,220,139,0)"); r2.addColorStop(0.5, "#F7DC8B"); r2.addColorStop(1, "rgba(247,220,139,0)");
-    ctx.strokeStyle = r2; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(220, 792); ctx.lineTo(W - 220, 792); ctx.stroke();
-
-    drawPoeticVerse(W / 2, 816, W - 180, 235, "#FFFDF7", "center");
-    drawBottomPoetSignature(1162, "#FDE68A", "#F7DC8B", "rgba(255, 246, 224, 0.8)");
-
-  // =========================================================================
-  // DESIGN 3: 🌅 सूर्योदय गौरव (Clean Luxury Saffron-Cream Magazine Poster)
-  // =========================================================================
-  } else if (th === "suryodaya_gaurav") {
-    var sunG = ctx.createRadialGradient(W / 2, 340, 40, W / 2, 420, 980);
-    sunG.addColorStop(0, "#FFFDF8");
-    sunG.addColorStop(0.45, "#FBEAD0");
-    sunG.addColorStop(0.82, "#E8B768");
-    sunG.addColorStop(1, "#C06D0A");
-    ctx.fillStyle = sunG;
-    ctx.fillRect(0, 0, W, H);
-
-    // Delicate Sunburst Halo behind top-center portrait
-    ctx.save();
-    ctx.translate(W / 2, 430);
-    for (var sr = 0; sr < 36; sr++) {
-      ctx.rotate(Math.PI / 18);
-      ctx.fillStyle = (sr % 2 === 0) ? "rgba(204, 112, 8, 0.08)" : "rgba(255, 255, 255, 0.16)";
-      ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-10, -520); ctx.lineTo(10, -520); ctx.closePath(); ctx.fill();
-    }
-    ctx.restore();
-
-    drawTopLogoCrest(84, "#5B1118", "#92400E");
-    drawBlendedPortrait(W / 2, 425, 210, "#FBEAD0", "rgba(217, 119, 6, 0.34)", isDeath);
-
-    // Bold Crimson-Saffron Calligraphic Wish (NO background bar!)
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#7B1620";
-    ctx.font = "700 48px 'Yatra One', serif";
-    ctx.fillText(blessingMain, W / 2, 698);
-
-    // Crisp Floating Paper Card with Deep Amber Side Accent
-    ctx.fillStyle = "rgba(255, 253, 247, 0.90)";
-    kcDrawRoundRect(ctx, 84, 738, W - 168, 305, 22);
-    ctx.fill();
-    ctx.fillStyle = "#C06D0A";
-    kcDrawRoundRect(ctx, 84, 738, 12, 305, 6);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(180, 83, 9, 0.35)";
-    ctx.lineWidth = 2;
-    kcDrawRoundRect(ctx, 84, 738, W - 168, 305, 22);
-    ctx.stroke();
-
-    drawPoeticVerse(W / 2, 762, W - 240, 258, "#3B0A10", "center");
-    drawBottomPoetSignature(1158, "#4A0B12", "#7C2D12", "#3B0A10");
-
-  // =========================================================================
-  // DESIGN 4: 🌺 पुष्प-तोरण वंदन (Festive Indian Toran Garland + Diagonal Saffron-Maroon Ribbon)
-  // =========================================================================
-  } else if (th === "pushpa_vandan") {
-    var festG = ctx.createLinearGradient(0, 0, W, H);
-    festG.addColorStop(0, "#FFF9ED");
-    festG.addColorStop(0.55, "#F6E2BE");
-    festG.addColorStop(1, "#ECC584");
-    ctx.fillStyle = festG;
-    ctx.fillRect(0, 0, W, H);
-
-    // Royal Maroon Diagonal Satin Sweep across bottom-left
-    ctx.fillStyle = "#5B1118";
-    ctx.beginPath();
-    ctx.moveTo(0, 740); ctx.lineTo(W, 645); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#E5B95C";
-    ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.moveTo(0, 740); ctx.lineTo(W, 645); ctx.stroke();
-
-    // Hand-painted Festive Marigold & Mango-Leaf Toran Garland along top edge!
-    for (var tx = 45; tx < W; tx += 72) {
-      var sag = Math.sin((tx / W) * Math.PI) * 34;
-      // Green mango leaves
-      ctx.fillStyle = "#166534";
-      ctx.beginPath(); ctx.ellipse(tx - 14, 24 + sag, 9, 24, -0.35, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(tx + 14, 24 + sag, 9, 24, 0.35, 0, Math.PI * 2); ctx.fill();
-      // Saffron marigold blossom
-      ctx.fillStyle = (Math.floor(tx / 72) % 2 === 0) ? "#EA580C" : "#F59E0B";
-      ctx.beginPath(); ctx.arc(tx, 26 + sag, 17, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#FEF08A";
-      ctx.beginPath(); ctx.arc(tx, 26 + sag, 6, 0, Math.PI * 2); ctx.fill();
-    }
-
-    drawTopLogoCrest(132, "#6B111B", "#9A3412");
-
-    // Left Seamless Portrait + Right Festive Wish Typography
-    drawBlendedPortrait(288, 480, 195, "#F6E2BE", "rgba(234, 88, 12, 0.28)", isDeath);
-
-    ctx.textAlign = "left";
-    ctx.fillStyle = "#9A3412";
-    ctx.font = "700 25px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("✨ विशेष उत्सव दिवस ✨", 520, 385);
-
-    ctx.fillStyle = "#5B1118";
-    ctx.font = "700 50px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 520, 452);
-    ctx.fillStyle = "#B45309";
-    ctx.fillText("मंगलकामनाएँ!", 520, 514);
-
-    ctx.fillStyle = "#451A03";
-    ctx.font = "500 22px 'Noto Serif Devanagari', serif";
-    var fW = kcWrapTextLines(ctx, blessingWarm, 480, 3);
-    fW.forEach(function(fl, i) { ctx.fillText(fl, 520, 566 + i * 32); });
-
-    // Luminous Verse inside Deep Maroon Bottom Stage
-    drawPoeticVerse(W / 2, 746, W - 160, 285, "#FFFDF7", "center");
-    drawBottomPoetSignature(1162, "#FCE6A4", "#F7DC8B", "rgba(255, 248, 232, 0.80)");
-
-  // =========================================================================
-  // DESIGN 5: ✨ काव्य-संध्या (Authentic Logo Deep Royal Navy & Champagne Gold Spotlight)
-  // =========================================================================
-  } else if (th === "kavya_sandhya" || th === "serenity") {
-    var navG = ctx.createRadialGradient(W / 2, 340, 50, W / 2, 520, 960);
-    if (isDeath) {
-      navG.addColorStop(0, "#2B1E3E"); navG.addColorStop(0.55, "#150F24"); navG.addColorStop(1, "#080610");
-    } else {
-      navG.addColorStop(0, "#192B57"); // Logo Rich Indigo-Navy
-      navG.addColorStop(0.52, "#0B1633"); // Logo Deep Navy
-      navG.addColorStop(1, "#040917");
-    }
-    ctx.fillStyle = navG;
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle Golden Starfield & Soft Warm Amber Corner Glow
-    var ambGlow = ctx.createRadialGradient(W * 0.85, H * 0.85, 20, W * 0.85, H * 0.85, 520);
-    ambGlow.addColorStop(0, "rgba(217, 119, 6, 0.24)");
-    ambGlow.addColorStop(1, "rgba(217, 119, 6, 0)");
-    ctx.fillStyle = ambGlow;
-    ctx.fillRect(0, 0, W, H);
-
-    var pts = [[120,170],[210,130],[880,150],[960,210],[140,420],[940,390],[180,680],[910,640],[260,290],[820,270]];
-    ctx.fillStyle = "rgba(252, 230, 164, 0.65)";
-    pts.forEach(function(pt, i) {
-      ctx.beginPath(); ctx.arc(pt[0], pt[1], (i % 3 === 0) ? 4 : 2.5, 0, Math.PI * 2); ctx.fill();
-    });
-
-    // Architectural Mughal Arch in Fine Champagne Gold
-    ctx.strokeStyle = "rgba(229, 185, 92, 0.52)";
+  // 4B. Theme-Specific Grand Architectural Accent (Mughal Arch / Floral Garland / Star Constellation)
+  ctx.save();
+  ctx.strokeStyle = goldGrad;
+  if (PAL.styleTag === "arch" || PAL.styleTag === "peacock") {
     ctx.lineWidth = 2.6;
+    ctx.globalAlpha = 0.55;
     ctx.beginPath();
-    ctx.moveTo(58, H - 58); ctx.lineTo(58, 250);
-    ctx.quadraticCurveTo(58, 92, W / 2, 42);
-    ctx.quadraticCurveTo(W - 58, 92, W - 58, 250);
-    ctx.lineTo(W - 58, H - 58); ctx.closePath();
+    ctx.moveTo(86, H - 96);
+    ctx.lineTo(86, 250);
+    ctx.quadraticCurveTo(86, 132, W / 2, 72);
+    ctx.quadraticCurveTo(W - 86, 132, W - 86, 250);
+    ctx.lineTo(W - 86, H - 96);
     ctx.stroke();
-
-    drawTopLogoCrest(104, "#FCE6A4", "#E5B95C");
-    drawBlendedPortrait(W / 2, 435, 208, "#0B1633", "rgba(247, 220, 139, 0.38)", isDeath);
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#F7DC8B";
-    ctx.font = "700 44px 'Yatra One', serif";
-    ctx.fillText(blessingMain, W / 2, 702);
-
-    ctx.fillStyle = "rgba(226, 232, 240, 0.88)";
-    ctx.font = "500 22px 'Noto Serif Devanagari', serif";
-    ctx.fillText(blessingWarm.slice(0, 66), W / 2, 746);
-
-    // Minimalist Gold-Rule Verse Stage
-    ctx.strokeStyle = "rgba(247, 220, 139, 0.48)";
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(140, 782); ctx.lineTo(W - 140, 782); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(140, 1058); ctx.lineTo(W - 140, 1058); ctx.stroke();
-
-    drawPoeticVerse(W / 2, 796, W - 210, 248, "#FFFDF7", "center");
-    drawBottomPoetSignature(1158, "#FCE6A4", "#CBD5E1", "rgba(226, 232, 240, 0.72)");
-
-  // =========================================================================
-  // DESIGN 6: 📜 राजसी पांडुलिपि (Vintage Heritage Scroll with Ornate Copper-Gold Rollers)
-  // =========================================================================
-  } else {
-    // Deep Maroon-Walnut Desk Surface
-    ctx.fillStyle = "#320A10";
-    ctx.fillRect(0, 0, W, H);
-
-    // Rolled Heritage Ivory Parchment Scroll Sheet
-    var scrG = ctx.createLinearGradient(0, 80, 0, H - 80);
-    scrG.addColorStop(0, "#EBD5A7");
-    scrG.addColorStop(0.08, "#FFFBF0");
-    scrG.addColorStop(0.92, "#FCF3DC");
-    scrG.addColorStop(1, "#E5CA94");
-    ctx.fillStyle = scrG;
-    kcDrawRoundRect(ctx, 56, 78, W - 112, H - 156, 12);
-    ctx.fill();
-
-    // Ornate Copper-Gold Wooden Scroll Rollers Top & Bottom
-    var drawRoller = function(ry) {
-      var rg = ctx.createLinearGradient(0, ry - 22, 0, ry + 22);
-      rg.addColorStop(0, "#7C2D12"); rg.addColorStop(0.45, "#F5C451"); rg.addColorStop(1, "#451A03");
-      ctx.fillStyle = rg;
-      kcDrawRoundRect(ctx, 24, ry - 22, W - 48, 44, 22);
+  } else if (PAL.styleTag === "floral") {
+    ctx.fillStyle = PAL.gold2;
+    ctx.globalAlpha = 0.34;
+    for (var fi = 0; fi < 14; fi++) {
+      var fx = 110 + fi * 66;
+      ctx.beginPath();
+      ctx.ellipse(fx, 68 + (fi % 2) * 10, 14, 6, (fi % 2 ? 0.5 : -0.5), 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = "#FCE6A4";
-      ctx.beginPath(); ctx.arc(38, ry, 14, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(W - 38, ry, 14, 0, Math.PI * 2); ctx.fill();
-    };
-    drawRoller(78);
-    drawRoller(H - 78);
-
-    // Classic Double Vermilion-Gold Manuscript Rules
-    ctx.strokeStyle = "rgba(123, 22, 32, 0.35)";
-    ctx.lineWidth = 2.2;
-    kcDrawRoundRect(ctx, 84, 122, W - 168, H - 244, 8);
+    }
+  } else if (PAL.styleTag === "stars") {
+    ctx.fillStyle = PAL.gold1;
+    ctx.globalAlpha = 0.6;
+    [[140,160],[220,120],[860,130],[940,185],[130,360],[950,340],[165,640],[915,660]].forEach(function(pt) {
+      ctx.beginPath();
+      ctx.arc(pt[0], pt[1], 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    });
+  } else if (PAL.styleTag === "minimal") {
+    ctx.lineWidth = 1.6;
+    ctx.globalAlpha = 0.45;
+    kcDrawRoundRect(ctx, 64, 64, W - 128, H - 128, 18);
     ctx.stroke();
+  }
+  ctx.restore();
 
-    drawTopLogoCrest(174, "#6B111B", "#9A3412");
-    drawBlendedPortrait(W / 2, 474, 188, "#FFFBF0", "rgba(180, 83, 9, 0.26)", isDeath);
-
-    ctx.textAlign = "center";
-    ctx.fillStyle = "#7B1620";
-    ctx.font = "700 44px 'Yatra One', serif";
-    ctx.fillText(blessingMain, W / 2, 718);
-
-    ctx.fillStyle = "#7C2D12";
-    ctx.font = "600 22px 'Noto Serif Devanagari', serif";
-    ctx.fillText(blessingWarm.slice(0, 66), W / 2, 760);
-
-    drawPoeticVerse(W / 2, 788, W - 240, 240, "#241008", "center");
-    drawBottomPoetSignature(1120, "#5B1118", "#92400E", "#7C2D12");
+  // 5. Top Brand Crest (Kavya Chaupal Official Logo + Royal Title + Ribbon Pill)
+  ctx.textAlign = "center";
+  if (logoImg) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(W / 2, 108, 42, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.drawImage(logoImg, W / 2 - 42, 66, 84, 84);
+    ctx.restore();
+    ctx.strokeStyle = goldGrad;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(W / 2, 108, 43, 0, Math.PI * 2);
+    ctx.stroke();
   }
 
+  ctx.fillStyle = goldGrad;
+  ctx.font = "700 44px 'Yatra One', serif";
+  ctx.fillText((state.settings && state.settings.appName) || "काव्य चौपाल", W / 2, 194);
+
+  var pillLabel = isDeath
+    ? "🕯️ भावपूर्ण श्रद्धांजलि एवं सादर नमन 🕯️"
+    : (person.isTodaySpecial
+        ? (person.isMember ? "🎂 जन्मदिन की अनंत मंगलकामनाएँ 🎂" : "🪔 कालजयी साहित्यकार जयंती विशेष 🪔")
+        : "❖ हिंदी साहित्य के अमर हस्ताक्षर ❖");
+  ctx.font = "700 25px 'Noto Sans Devanagari', sans-serif";
+  var pillW = Math.min(820, Math.max(460, ctx.measureText(pillLabel).width + 76));
+  var pillX = (W - pillW) / 2;
+  var pillG = ctx.createLinearGradient(pillX, 214, pillX + pillW, 266);
+  pillG.addColorStop(0, PAL.pillBg1);
+  pillG.addColorStop(1, PAL.pillBg2);
+  ctx.fillStyle = pillG;
+  kcDrawRoundRect(ctx, pillX, 214, pillW, 52, 26);
+  ctx.fill();
+  ctx.fillStyle = PAL.pillText;
+  ctx.fillText(pillLabel, W / 2, 249);
+
+  // 6. Hero Circular Portrait Photo inside Double Glowing Golden Floral Halo (cy = 435, r = 128)
+  var pcx = W / 2, pcy = 435, pr = 126;
+  var aura = ctx.createRadialGradient(pcx, pcy, pr * 0.7, pcx, pcy, pr + 46);
+  aura.addColorStop(0, "rgba(253, 224, 71, 0.45)");
+  aura.addColorStop(1, "rgba(253, 224, 71, 0)");
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pr + 46, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Pearl-dotted golden wreath ring
+  ctx.fillStyle = PAL.gold1;
+  for (var pd = 0; pd < 28; pd++) {
+    var pa = (pd * Math.PI * 2) / 28;
+    ctx.beginPath();
+    ctx.arc(pcx + Math.cos(pa) * (pr + 16), pcy + Math.sin(pa) * (pr + 16), 3.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Portrait Clip & Smart Face-Centered Cover Crop
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pr, 0, Math.PI * 2);
+  ctx.clip();
+  if (portraitImg && portraitImg.naturalWidth > 0 && portraitImg.naturalHeight > 0) {
+    var harmonized = kcHarmonizePortraitToBackdrop(portraitImg, pr * 2, PAL.portBgIn || PAL.bg0, PAL.portBgOut || PAL.bg2);
+    if (harmonized) {
+      ctx.drawImage(harmonized, pcx - pr, pcy - pr, pr * 2, pr * 2);
+    } else {
+      var iw = portraitImg.naturalWidth, ih = portraitImg.naturalHeight;
+      var side = Math.min(iw, ih);
+      var sx = (iw - side) / 2;
+      var sy = Math.max(0, (ih - side) * 0.22);
+      ctx.drawImage(portraitImg, sx, sy, side, side, pcx - pr, pcy - pr, pr * 2, pr * 2);
+    }
+  } else {
+    var mBg = ctx.createRadialGradient(pcx, pcy - 20, 12, pcx, pcy, pr);
+    mBg.addColorStop(0, PAL.bg0);
+    mBg.addColorStop(1, PAL.bg2);
+    ctx.fillStyle = mBg;
+    ctx.fillRect(pcx - pr, pcy - pr, pr * 2, pr * 2);
+    ctx.fillStyle = PAL.gold1;
+    ctx.font = "700 84px 'Yatra One', serif";
+    var initTxt = (typeof initials === "function") ? initials(person.name || "का") : String(person.name || "का").slice(0, 2);
+    ctx.fillText(initTxt, pcx, pcy + 28);
+  }
+  ctx.restore();
+
+  // Metallic Gold Ring Border around Portrait
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 8;
+  ctx.beginPath();
+  ctx.arc(pcx, pcy, pr + 2, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Floating Date Badge overlapping bottom of portrait ring
+  var nowObj = new Date();
+  var hiMNames = ["जनवरी","फ़रवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितम्बर","अक्टूबर","नवम्बर","दिसम्बर"];
+  var dateBadgeTxt = person.isTodaySpecial
+    ? ("✨ " + nowObj.getDate() + " " + hiMNames[nowObj.getMonth()] + " • विशेष दिवस ✨")
+    : ("✨ साहित्यकार विशेष स्मरण ✨");
+  ctx.font = "700 21px 'Noto Sans Devanagari', sans-serif";
+  var dbW = Math.min(480, ctx.measureText(dateBadgeTxt).width + 48);
+  ctx.fillStyle = PAL.bg2;
+  kcDrawRoundRect(ctx, (W - dbW) / 2, pcy + pr - 18, dbW, 40, 20);
+  ctx.fill();
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.fillStyle = PAL.gold1;
+  ctx.fillText(dateBadgeTxt, W / 2, pcy + pr + 9);
+
+  // 7. Poet Name (Auto-fit font size — ZERO clipping!) + Wrapped Subtitle
+  var nameStr = String(person.name || "").trim();
+  var nameFs = nameStr.length > 26 ? 44 : (nameStr.length > 18 ? 50 : 58);
+  ctx.save();
+  ctx.shadowColor = "rgba(0, 0, 0, 0.45)";
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = PAL.textMain;
+  ctx.font = "700 " + nameFs + "px 'Yatra One', serif";
+  ctx.fillText(nameStr, W / 2, 650);
+  ctx.restore();
+
+  ctx.fillStyle = PAL.textSub;
+  ctx.font = "600 24px 'Noto Sans Devanagari', sans-serif";
+  var cleanSub = String(person.sub || "").replace(/\s+/g, " ").trim();
+  var subLines = kcWrapTextLines(ctx, cleanSub, 880, 2);
+  subLines.forEach(function(sl, si2) {
+    ctx.fillText(sl, W / 2, 696 + si2 * 34);
+  });
+
+  // Ornamental Golden Divider
+  var divY = subLines.length > 1 ? 764 : 744;
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(140, divY); ctx.lineTo(W / 2 - 58, divY);
+  ctx.moveTo(W / 2 + 58, divY); ctx.lineTo(W - 140, divY);
+  ctx.stroke();
+  ctx.font = "28px serif";
+  ctx.fillText(isDeath ? "🕯️" : "🪔", W / 2, divY + 10);
+
+  // 8. Frosted Royal Quote Parchment Panel with Best 2–4 Lines (Zero Clipping!)
+  var qBoxY = divY + 34;
+  var qBoxH = 326;
+  ctx.fillStyle = PAL.quoteBg;
+  kcDrawRoundRect(ctx, 82, qBoxY, W - 164, qBoxH, 28);
+  ctx.fill();
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  ctx.save();
+  ctx.fillStyle = PAL.gold2;
+  ctx.globalAlpha = 0.55;
+  ctx.font = "700 72px serif";
+  ctx.textAlign = "left";
+  ctx.fillText("❝", 108, qBoxY + 66);
+  ctx.textAlign = "right";
+  ctx.fillText("❞", W - 108, qBoxY + qBoxH - 14);
+  ctx.restore();
+
+  ctx.textAlign = "center";
+  ctx.fillStyle = PAL.quoteText;
+  var qFontSize = 35;
+  ctx.font = "600 " + qFontSize + "px 'Noto Serif Devanagari', serif";
+  var qLines = kcWrapTextLines(ctx, person.line || "", 790, 4);
+  if (qLines.length >= 4) {
+    qFontSize = 31;
+    ctx.font = "600 " + qFontSize + "px 'Noto Serif Devanagari', serif";
+    qLines = kcWrapTextLines(ctx, person.line || "", 800, 4);
+  }
+  var lineStep = qFontSize + 24;
+  var totalTextH = qLines.length * lineStep;
+  var qStartY = qBoxY + (qBoxH - totalTextH) / 2 + qFontSize * 0.78;
+  qLines.forEach(function(ql, qi) {
+    ctx.fillText(ql, W / 2, qStartY + qi * lineStep);
+  });
+
+  // 9. Royal Footer Strip + App Invitation & Link
+  var footLineY = H - 188;
+  ctx.strokeStyle = goldGrad;
+  ctx.lineWidth = 2.2;
+  ctx.beginPath();
+  ctx.moveTo(160, footLineY);
+  ctx.lineTo(W - 160, footLineY);
+  ctx.stroke();
+
+  ctx.fillStyle = PAL.gold1;
+  ctx.font = "700 29px 'Noto Sans Devanagari', sans-serif";
+  ctx.fillText(
+    isDeath ? "विनम्र श्रद्धांजलि — काव्य चौपाल साहित्य परिवार" : "सादर मंगलकामनाएँ — काव्य चौपाल साहित्य परिवार",
+    W / 2, H - 134
+  );
+
+  ctx.fillStyle = PAL.textSub;
+  ctx.font = "600 21px 'Noto Sans Devanagari', sans-serif";
+  var cleanUrlDisp = window.kcGetAppShareUrl().replace(/^https?:\/\//i, "");
+  ctx.fillText("📱 काव्य चौपाल ऐप से जुड़ें • " + cleanUrlDisp, W / 2, H - 86);
+
   try {
-    return canvas.toDataURL("image/jpeg", 0.93);
+    return canvas.toDataURL("image/jpeg", 0.90);
   } catch (e) {
     return "";
   }
 }
 
-window.kcBdayCardTheme = window.kcBdayCardTheme || "logo_shahi_darbar";
+window.kcBdayCardTheme = window.kcBdayCardTheme || "royal_velvet";
 
 window.generateBirthdayTributeCardAsync = function(person, themeId) {
   if (!person) return Promise.resolve("");
@@ -4655,11 +4712,7 @@ function renderSpotlight(shouldFlash) {
   });
   var feat = pool[state.spotlightIdx % pool.length] || pool[0];
   var linesArr = pickCuratedLines(feat.content, spotlightLineMode);
-  var _spRealVis = (typeof window.kcGetRealVisualForPoem === "function") ? window.kcGetRealVisualForPoem(feat) : null;
-  var _spFallbackSvg = (typeof window.kcGetOrCreatePoemCover === "function") ? window.kcGetOrCreatePoemCover(feat, false) : (feat.bhavImage || "");
-  var _spCustomOk = (feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0) ? feat.customCover : "";
-  var imgUrl = _spCustomOk || (_spRealVis && _spRealVis.url) || _spFallbackSvg;
-  var _spIsPhoto = !!(_spCustomOk || (_spRealVis && _spRealVis.url));
+  var imgUrl = (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false) : (feat.customCover || feat.bhavImage || ""));
   var spotHidden = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(feat.poet) : false;
   wrap.innerHTML =
     "<div class=\"spotlight-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(feat.id) + "\">" +
@@ -4677,17 +4730,7 @@ function renderSpotlight(shouldFlash) {
         "</div>" +
       "</div>" +
       "<div class=\"spotlight-body-grid " + (imgUrl ? "has-img" : "") + "\">" +
-        (imgUrl ? (_spIsPhoto
-          ? ("<div class=\"kc-reader-real-cover-box spotlight-bhav-thumb\" data-kc-spot-pid=\"" + esc(feat.id) + "\" style=\"cursor:pointer;\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
-              "<img class=\"reader-bhav-img\" src=\"" + esc(imgUrl) + "\" alt=\"भाव चित्र\" referrerpolicy=\"no-referrer\" onerror=\"this.onerror=null; this.src='" + esc(_spFallbackSvg) + "';\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
-              "<div class=\"kc-reader-real-cover-scrim\"></div>" +
-              "<div class=\"kc-reader-real-cover-caption\">" +
-                "<div class=\"kc-reader-real-cover-title\" style=\"font-size:16px;\">" + esc(feat.title) + "</div>" +
-                "<div class=\"kc-reader-real-cover-chip\">✒️ " + esc(feat.poet) + "</div>" +
-              "</div>" +
-            "</div>")
-          : ("<img class=\"spotlight-bhav-thumb\" data-kc-spot-pid=\"" + esc(feat.id) + "\" src=\"" + imgUrl + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" />"))
-        : "") +
+        (imgUrl ? ("<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + imgUrl + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" />") : "") +
         "<div style=\"flex:1; min-width:0;\">" +
           "<div class=\"font-royal\" style=\"font-size:21px; color:#FCE49C; margin-bottom:8px;\">" + esc(feat.title) + "</div>" +
           "<div id=\"spotlight-flash-box\" class=\"spotlight-quote-box " + (shouldFlash ? "flash-anim" : "") + "\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
@@ -5028,7 +5071,7 @@ function renderPoetDetail(poetName) {
                 "</div>" +
                 "<span class=\"mini-badge\">" + (isExp ? "विस्तृत पाठ" : "संक्षिप्त झलक") + "</span>" +
               "</div>" +
-              (p.bhavImage ? ("<img class=\"poem-bhav-banner\" src=\"" + p.bhavImage + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(p.id) + "'))\" style=\"cursor:pointer;\" />") : "") +
+              "<img class=\"poem-bhav-banner\" data-kc-poem-id=\"" + esc(p.id) + "\" src=\"" + (p.bhavImage || "") + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(p.id) + "'))\" style=\"cursor:pointer;\" />" +
               "<h3 class=\"poem-card-title\" style=\"cursor:pointer;\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" + esc(p.title) + "</h3>" +
               "<div style=\"font-family:'Noto Serif Devanagari',serif; font-size:14.5px; line-height:1.82; white-space:pre-line; background:var(--bg); padding:11px 12px; border-radius:12px; border:1px solid var(--border); margin:8px 0 10px;\">" +
                 esc(isExp ? p.content : briefTxt) +
@@ -5074,6 +5117,11 @@ function setCornerSubTab(st) {
   state.cornerSubTab = st;
   renderMyCorner();
 }
+window.openCornerFollowList = function(mode) {
+  state.cornerNetworkMode = (mode === "following") ? "following" : "followers";
+  state.cornerSubTab = "network";
+  renderMyCorner();
+};
 
 function renderMyCorner() {
   var box = document.getElementById("my-corner-body");
@@ -5201,8 +5249,15 @@ function renderMyCorner() {
       return "<div class=\"person-card\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\">" + pAv + "</div><div class=\"person-info\"><div class=\"person-name\">" + esc(pt.name) + "</div><div class=\"person-meta\">📍 " + esc(pt.city || "भारत") + "</div><div style=\"margin-top:6px;\">" + buildFollowActionBtnHTML(pt.name, pt.id, "padding:5px 11px; font-size:12px; border-radius:99px;") + "</div></div></div>";
     }).join("") + "</div>") : "";
 
-    subHtml = "<h3 class=\"section-title\">👥 मुझे फ़ॉलो करने वाले कवि/सदस्य (" + myFollowersList.length + ")</h3>" + followersCards +
-      "<h3 class=\"section-title\">✨ जिन्हें मैं फ़ॉलो कर रहा हूँ (" + myFollowingList.length + ")</h3>" + followingCards +
+    var _netMode = (state.cornerNetworkMode === "following") ? "following" : "followers";
+    var _netToggleBar =
+      "<div style=\"display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-bottom:13px;\">" +
+        "<button type=\"button\" class=\"kc-corner-tab-pill " + (_netMode === "followers" ? "active" : "") + "\" onclick=\"openCornerFollowList('followers')\">👥 फ़ॉलोअर्स (" + myFollowersList.length + ")</button>" +
+        "<button type=\"button\" class=\"kc-corner-tab-pill " + (_netMode === "following" ? "active" : "") + "\" onclick=\"openCornerFollowList('following')\">✨ फ़ॉलोइंग (" + myFollowingList.length + ")</button>" +
+      "</div>";
+    subHtml = _netToggleBar + (_netMode === "following"
+      ? ("<h3 class=\"section-title\">✨ जिन्हें मैं फ़ॉलो कर रहा हूँ (" + myFollowingList.length + ")</h3>" + followingCards)
+      : ("<h3 class=\"section-title\">👥 मुझे फ़ॉलो करने वाले कवि/सदस्य (" + myFollowersList.length + ")</h3>" + followersCards)) +
       discoverHtml;
   } else {
     subHtml =
@@ -5240,8 +5295,8 @@ function renderMyCorner() {
       "</div>" +
       "<div class=\"corner-stats-grid\" style=\"grid-template-columns:repeat(4, 1fr);\">" +
         "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'poems\')\"><div class=\"corner-stat-num\">" + myPublishedPoems.length + "</div><div class=\"corner-stat-lbl\">रचनाएँ</div></div>" +
-        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'network\')\"><div class=\"corner-stat-num\">" + myFollowersList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोअर्स</div></div>" +
-        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'network\')\"><div class=\"corner-stat-num\">" + myFollowingList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोइंग</div></div>" +
+        "<div class=\"corner-stat-box\" style=\"cursor:pointer;" + (state.cornerSubTab === "network" && (state.cornerNetworkMode || "followers") === "followers" ? "border-color:#FEF08A;background:rgba(254,240,138,0.18);" : "") + "\" onclick=\"openCornerFollowList(\'followers\')\"><div class=\"corner-stat-num\">" + myFollowersList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोअर्स</div></div>" +
+        "<div class=\"corner-stat-box\" style=\"cursor:pointer;" + (state.cornerSubTab === "network" && state.cornerNetworkMode === "following" ? "border-color:#FEF08A;background:rgba(254,240,138,0.18);" : "") + "\" onclick=\"openCornerFollowList(\'following\')\"><div class=\"corner-stat-num\">" + myFollowingList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोइंग</div></div>" +
         "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'messages\')\"><div class=\"corner-stat-num\">" + myMessages.length + "</div><div class=\"corner-stat-lbl\">संवाद</div></div>" +
       "</div>" +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
@@ -5876,14 +5931,7 @@ function getPersistedActiveCallRoomId(myEmail) {
 /* ---------------- 1. KC-RTC NEXUS FAST MULTI-STUN + TURN HYBRID ICE CONFIG ---------------- */
 function getRtcIceConfig() {
   var servers = [
-    {
-      urls: [
-        "stun:stun.l.google.com:19302",
-        "stun:stun1.l.google.com:19302",
-        "stun:stun2.l.google.com:19302",
-        "stun:stun.cloudflare.com:3478"
-      ]
-    },
+    { urls: ["stun:stun.l.google.com:19302", "stun:stun1.l.google.com:19302", "stun:stun.cloudflare.com:3478"] },
     {
       urls: [
         "turn:openrelay.metered.ca:80",
@@ -5893,14 +5941,6 @@ function getRtcIceConfig() {
       ],
       username: "openrelayproject",
       credential: "openrelayproject"
-    },
-    {
-      urls: [
-        "turn:global.relay.metered.ca:80",
-        "turn:global.relay.metered.ca:443?transport=tcp"
-      ],
-      username: "e8dd65b92f6215c2604c33d0",
-      credential: "k+lL42w2sH8V8w8w"
     }
   ];
   var forceRelay = false;
@@ -5917,7 +5957,7 @@ function getRtcIceConfig() {
   } catch (e) {}
   return {
     iceServers: servers,
-    iceCandidatePoolSize: 8,
+    iceCandidatePoolSize: 4,
     bundlePolicy: "max-bundle",
     rtcpMuxPolicy: "require",
     iceTransportPolicy: forceRelay ? "relay" : "all"
@@ -7485,13 +7525,13 @@ function kcQueueOutgoingIceCandidate(roomId, peerEm, candJson) {
     docPatch[fieldName] = mapPatch;
     pairRef.set(docPatch, { merge: true }).catch(function() {});
   };
-  if ((m.outCandSeq || 0) < 12) {
+  if ((m.outCandSeq || 0) < 2) {
     if (m.candFlushTimer) { clearTimeout(m.candFlushTimer); m.candFlushTimer = null; }
     flushNow();
     return;
   }
   if (m.candFlushTimer) return;
-  m.candFlushTimer = setTimeout(flushNow, 20);
+  m.candFlushTimer = setTimeout(flushNow, 35);
 }
 
 /* Serialized Offer creation per peer so concurrent triggers never race or drop tracks */
@@ -7638,7 +7678,7 @@ function createOrGetPerfectPeer(roomId, peerEmail, peerName, remoteSessionId, fo
     if (!ok) {
       kcRequestOrSendPairOffer(roomId, peerEm, true, false);
     }
-  }, 7500);
+  }, 4500);
 
   pc.ontrack = function(event) {
     var streamToUse = (event.streams && event.streams[0]) || null;
@@ -7666,13 +7706,6 @@ function createOrGetPerfectPeer(roomId, peerEmail, peerName, remoteSessionId, fo
     if (chaupalSocialState.activeCallSession) chaupalSocialState.activeCallSession.status = "connected";
     stopOutgoingRingbackSynth();
     attachMediaStreamsToStage();
-    try {
-      var _pk = (typeof safeConfPeerKey === "function") ? safeConfPeerKey(peerEm) : "";
-      var _aEl = _pk ? document.getElementById("remote-rtc-audio-" + _pk) : null;
-      var _vEl = _pk ? document.getElementById("remote-rtc-video-" + _pk) : null;
-      if (_aEl) { if (_aEl.srcObject !== rStream) _aEl.srcObject = rStream; _aEl.muted = false; _aEl.volume = 1; _aEl.play().catch(function(){}); }
-      if (_vEl) { if (_vEl.srcObject !== rStream) _vEl.srcObject = rStream; _vEl.play().catch(function(){}); }
-    } catch (eImm) {}
     syncPersistentCallStageDOM();
   };
 
@@ -7701,7 +7734,7 @@ function createOrGetPerfectPeer(roomId, peerEmail, peerName, remoteSessionId, fo
         if (pc.iceConnectionState === "disconnected" || pc.iceConnectionState === "failed") {
           kcRecoverPeerConnection(roomId, peerEm);
         }
-      }, 5500);
+      }, 2500);
     }
     syncPersistentCallStageDOM();
   };
@@ -7841,7 +7874,7 @@ function kcRecoverPeerConnection(roomId, peerEm) {
   mObj.iceRetryCount += 1;
   mObj.lastAttemptAt = Date.now();
 
-  if ((pc.iceConnectionState === "failed" || pc.connectionState === "failed") && (mObj.iceRetryCount === 4 || mObj.iceRetryCount === 8)) {
+  if (mObj.iceRetryCount === 2 || mObj.iceRetryCount === 5 || mObj.iceRetryCount === 8) {
     var savedName = mObj.name;
     var savedSid = mObj.remoteSessionId;
     var wasOfferer = mObj.isOfferer;

@@ -1290,139 +1290,121 @@
   // Curated 100% Verified, Dignified, Atmospheric Literary & Indian-Heritage Photography (v25.11)
   var REAL_VISUAL_THEMES = [
     {
+      id: "shri_ram_ayodhya",
+      label: "श्री राम, अयोध्या एवं मर्यादा",
+      rx: /श्री\s*राम|सियाराम|सीताराम|रघुवर|रघुनंदन|अयोध्या|सरयू|रामायण|रामराज्य|राम\b|दशरथ|जानकी|वनवास|धनुष|हनुमान|बजरंग|अवध/,
+      photos: [
+        "https://images.unsplash.com/photo-1609947017136-9daf32a5eb16?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "shri_krishna_radha",
+      label: "श्री कृष्ण, राधा एवं मुरली",
+      rx: /कृष्ण|कान्हा|कन्हैया|श्याम|मोहन|मुरली|बाँसुरी|बांसुरी|राधा|वृंदावन|गोकुल|गोपी|माधव|गोपाल|मीरा|मोरपंख/,
+      photos: [
+        "https://images.unsplash.com/photo-1582510003544-4d00b7f74220?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "shiv_mahadev_kashi",
+      label: "महादेव, काशी एवं आध्यात्म",
+      rx: /शिव|महादेव|भोलेनाथ|शंकर|कैलाश|काशी|बनारस|डमरू|त्रिशूल|गंगा|आरती|घाट|तीर्थ|शंख|मंदिर|भक्ति|प्रभु|ईश्वर|भगवान/,
+      photos: [
+        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "pari_meadow_beauty",
+      label: "अप्सरा, सौंदर्य एवं हरियाली",
+      rx: /परी|अप्सरा|घास|चरागाह|छील|नूर|रूप|हसीना|सुंदरी|खूबसूरत|अल्हड़|गोरी|युवती|लड़की|बाला|कोमल|दुपट्टा|चुनरी|पनघट|हरियाली|धान|बगिया/,
+      photos: [
+        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1595959183082-7b570b7e08e2?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "rural_village_kisan",
+      label: "गाँव, खेत एवं माटी की सौंध",
+      rx: /गाँव|गांव|गँवई|किसान|खेत|खलिहान|माटी|मिट्टी|पगडंडी|चौपाल|बैल|हल|फसल|अलाव|आँगन|चूल्हा|खपरैल|अमराई|पीपल|नीम|कुआँ/,
+      photos: [
+        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1523741543316-beb7fc7023d8?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1464226184884-fa280b87c399?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "diya_deepotsav",
+      label: "दीपक, उजाला एवं दीपोत्सव",
+      rx: /दीया|दिया|दिये|दिए|दीप|दीपक|उजाल|रोशनी|चिराग|बाती|ज्योति|दीवाली|दीपावली|लौ|प्रकाश/,
+      photos: [
+        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
       id: "patriotism_himalaya",
       label: "राष्ट्रभक्ति एवं हिमालय शौर्य",
-      rx: /हिमालय|भारत|तिरंगा|शहीद|सैनिक|सरहद|वतन|देशभक्ति|हिंदुस्तान|स्वाधीनता|क्रांति|शौर्य|रण|वीर/,
+      rx: /हिमालय|भारत|तिरंगा|शहीद|सैनिक|सरहद|वतन|देशभक्ति|हिंदुस्तान|स्वाधीनता|आज़ादी|क्रांति|शौर्य|रण|वीर|जवान|मातृभूमि/,
       photos: [
-        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=720&h=960&q=84"
+        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "mother_love",
+      label: "मातृत्व, माँ शारदे एवं ममता",
+      rx: /माँ|माता|ममता|जननी|आँचल|लोरी|गोद|मैया|अम्मा|शारदे|सरस्वती|वीणा/,
+      photos: [
+        "https://images.unsplash.com/photo-1531983412531-1f49a365ffed?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
       id: "virah_rain_window",
       label: "विरह, स्मृति एवं वर्षा",
-      rx: /विरह|बिछड़|आँसू|अश्क|तन्हा|अकेला|इंतज़ार|प्रतीक्षा|याद|स्मृति|बारिश|बरसात|सावन|भीग|दरवाज़|खिड़की|दर्द|पीड़ा|जुदाई/,
+      rx: /विरह|बिछड़|आँसू|अश्क|तन्हा|अकेला|इंतज़ार|प्रतीक्षा|याद|स्मृति|बारिश|बरसात|सावन|मेघ|बादल|भीग|दरवाज़|खिड़की|दर्द|पीड़ा|जुदाई|उदासी/,
       photos: [
-        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1501594907352-04cda38ebc29?auto=format&fit=crop&w=720&h=960&q=84"
-      ]
-    },
-    {
-      id: "rural_village_kisan",
-      label: "ग्रामीण जीवन एवं माटी की सौंध",
-      rx: /गाँव|किसान|खेत|खलिहान|माटी|मिट्टी|पगडंडी|चौपाल|बैल|हल|फसल|अलाव|आँगन|चूल्हा|खपरैल/,
-      photos: [
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1523741543316-beb7fc7023d8?auto=format&fit=crop&w=720&h=960&q=84"
-      ]
-    },
-    {
-      id: "literary_mehfil_pen",
-      label: "काव्य-साधना, गीत एवं लेखनी",
-      rx: /गीत|ग़ज़ल|कविता|छंद|दोहा|कलम|लेखनी|कागज़|स्याही|किताब|पुस्तक|अक्षर|शब्द|काव्य|मनमीत|सुर|संगीत/,
-      photos: [
-        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=720&h=960&q=84",
-        "https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=720&h=960&q=84"
-      ]
-    },
-
-    {
-      id: "devotion_ghat",
-      label: "दीप, ज्योति एवं भक्ति",
-      rx: /दीया|दिया|दिये|दिए|दीप|दीपक|उजाल|रोशनी|चिराग|बाती|ज्योति|राम|कृष्ण|शिव|ईश्वर|प्रभु|भगवान|मंदिर|आरती|भक्ति|पूजा|घाट|गंगा|तीर्थ|शंख|हनुमान|राधा|मीरा/,
-      photos: [
-        "https://images.unsplash.com/photo-1561361513-2d000a50f0dc?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1514222134-b57cbb8ce073?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "city_delhi_society",
-      label: "नगर, समाज एवं यथार्थ",
-      rx: /दिल्ली|शहर|महानगर|संसद|सड़क|बस्ती|गरीब|साजिश|राजनीति|सत्ता|भीड़|बाज़ार|सन्नाटा|शोर|मधुशाला|महफ़िल|ज़माना|दुनिया|महल|व्यंग्य/,
-      photos: [
-        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "autumn_nature",
-      label: "प्रकृति, ऋतु एवं प्रभात",
-      rx: /शरद|वसंत|ऋतु|प्रकृति|फूल|बाग|उपवन|पवन|हवा|कोयल|नदी|झरना|सवेरा|भोर|सूर्य|सूरज|किरण|हिमालय|पर्वत|पहाड़|सुबह|मौसम|चाँदनी/,
-      photos: [
-        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "mother_love",
-      label: "मातृत्व एवं ममता",
-      rx: /माँ|माता|ममता|जननी|आँचल|लोरी|गोद|मैया|अम्मा/,
-      photos: [
-        "https://images.unsplash.com/photo-1531983412531-1f49a365ffed?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1501999635878-71cb5379c2d8?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
       id: "romantic_couple",
       label: "प्रणय एवं मिलन",
-      rx: /प्रेम|प्रिय|प्रणय|प्यार|इश्क़|इश्क|मोहब्बत|साजन|सजना|प्रियतम|दिल|हृदय|मिलन|चूड़ी|बिंदिया|सिंदूर|चाहत|प्राण/,
+      rx: /प्रेम|प्रणय|प्यार|इश्क़|इश्क|मोहब्बत|साजन|सजना|प्रियतम|दिल|हृदय|मिलन|चूड़ी|बिंदिया|सिंदूर|चाहत|महबूब/,
       photos: [
-        "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1529634806980-85c3dd6d34ac?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1516589178581-6cd7833ae3b2?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1529634806980-85c3dd6d34ac?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
-      id: "virah_solitude",
-      label: "संवेदना एवं प्रतीक्षा",
-      rx: /विरह|जुदाई|तन्हा|अकेला|आँसू|दर्द|वेदना|पीड़ा|इंतज़ार|प्रतीक्षा|याद|सूना|खामोशी|मौन|बिछड़|टूट|अधूरा/,
+      id: "river_nature_dawn",
+      label: "प्रकृति, नदी, ऋतु एवं प्रभात",
+      rx: /नदी|सरिता|झरना|लहर|शरद|वसंत|ऋतु|प्रकृति|फूल|बाग|उपवन|पवन|हवा|कोयल|सवेरा|भोर|सूर्य|सूरज|किरण|पर्वत|पहाड़|सुबह|मौसम|धूप/,
       photos: [
-        "https://images.unsplash.com/photo-1499209974431-9dddcece7f88?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "patriot_india",
-      label: "राष्ट्रभक्ति एवं शौर्य",
-      rx: /देश|भारत|तिरंगा|वतन|शहीद|सैनिक|सीमा|सरहद|शौर्य|वीर|आज़ादी|स्वाधीन|हिंदुस्तान|मातृभूमि|रण|जवान/,
-      photos: [
-        "https://images.unsplash.com/photo-1532375810709-75b1da00537c?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "farmer_village",
-      label: "गाँव, किसान एवं माटी",
-      rx: /किसान|खेत|फसल|गाँव|गँवई|माटी|मिट्टी|हल|खलिहान|चूल्हा|चौपाल|पगडंडी|बैल|धूल|आँगन/,
-      photos: [
-        "https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
       id: "woman_dignity",
       label: "नारी शक्ति एवं गरिमा",
-      rx: /नारी|स्त्री|बेटी|औरत|बहन|दुर्गा|शक्ति|स्वाभिमान|लड़की|वधू|सखी/,
+      rx: /नारी|स्त्री|बेटी|औरत|बहन|दुर्गा|शक्ति|स्वाभिमान|वधू|सखी/,
       photos: [
-        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=600&h=800&q=82"
-      ]
-    },
-    {
-      id: "monsoon_rain",
-      label: "वर्षा एवं सावन",
-      rx: /बारिश|बरसात|सावन|मेघ|बादल|बूँद|बूंद|भीग|रिमझिम|झड़ी|छतरी|मोर/,
-      photos: [
-        "https://images.unsplash.com/photo-1515694346937-94d85e41e6f0?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1501999635878-71cb5379c2d8?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1583391733956-6c78276477e2?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1610030469983-98e550d6193c?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
@@ -1430,17 +1412,27 @@
       label: "बालपन एवं मुस्कान",
       rx: /बचपन|बाल|बच्चा|बच्चे|खिलौना|तितली|पतंग|स्कूल|पाठशाला|कागज़ की नाव|चंदा मामा|मुस्कान/,
       photos: [
-        "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1503454537195-1dcabb73ffb9?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1488521787991-ed7bbaae773c?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
-      id: "poet_writing",
-      label: "काव्य-साधना एवं लेखनी",
-      rx: /कलम|लेखनी|कागज़|स्याही|शब्द|कवि|कविता|ग़ज़ल|शेर|पुस्तक|किताब|पन्ने|डायरी|छंद|गीत|दोहा/,
+      id: "city_delhi_society",
+      label: "नगर, समाज एवं यथार्थ",
+      rx: /दिल्ली|शहर|महानगर|संसद|सड़क|बस्ती|गरीब|साजिश|राजनीति|सत्ता|भीड़|बाज़ार|सन्नाटा|शोर|मधुशाला|महफ़िल|ज़माना|दुनिया|महल|व्यंग्य/,
       photos: [
-        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1524492412937-b28074a5d7da?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=720&h=960&q=85"
+      ]
+    },
+    {
+      id: "literary_mehfil_pen",
+      label: "काव्य-साधना, गीत एवं लेखनी",
+      rx: /गीत|ग़ज़ल|कविता|छंद|दोहा|कलम|लेखनी|कागज़|स्याही|किताब|पुस्तक|अक्षर|शब्द|काव्य|सुर|संगीत/,
+      photos: [
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1471107340929-a87cd0f5b5f3?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
@@ -1448,9 +1440,9 @@
       label: "जीवन-पथ एवं संघर्ष",
       rx: /पथ|राह|रास्ता|मंज़िल|सफ़र|मुसाफ़िर|संघर्ष|विश्वास|हिम्मत|उड़ान|शिखर|लक्ष्य|समय|जीवन/,
       photos: [
-        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1469474968028-56623f02e42e?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1470071459604-3b5ec3a7fe05?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     },
     {
@@ -1458,8 +1450,8 @@
       label: "रात्रि, चाँद एवं साँझ",
       rx: /चाँद|चांद|रात|रात्रि|तारे|सितारे|साँझ|शाम|प्रहर|अँधेरा|तिमिर|सपना|स्वप्न/,
       photos: [
-        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=600&h=800&q=82",
-        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=600&h=800&q=82"
+        "https://images.unsplash.com/photo-1507400492013-162706c8c05e?auto=format&fit=crop&w=720&h=960&q=85",
+        "https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=720&h=960&q=85"
       ]
     }
   ];
@@ -1508,8 +1500,9 @@
       var sc = 0;
       var tm = title.match(new RegExp(th.rx.source, "g"));
       var cm = content.match(new RegExp(th.rx.source, "g"));
-      if (tm) sc += tm.length * 16;
-      if (cm) sc += Math.min(cm.length * 3, 18);
+      var subjBoost = (th.id === "shri_ram_ayodhya" || th.id === "shri_krishna_radha" || th.id === "shiv_mahadev_kashi" || th.id === "pari_meadow_beauty" || th.id === "rural_village_kisan") ? 1.45 : 1;
+      if (tm) sc += tm.length * 22 * subjBoost;
+      if (cm) sc += Math.min(cm.length * 4, 24) * subjBoost;
       if (sc > bestScore) {
         bestScore = sc;
         best = th;
@@ -1519,15 +1512,15 @@
     if (!best) {
       var fallbackByMood = {
         "प्रेम व श्रृंगार": "romantic_couple",
-        "करुणा व संवेदना": "virah_solitude",
-        "देशभक्ति व शौर्य": "patriot_india",
-        "प्रकृति व ऋतु": "autumn_nature",
+        "करुणा व संवेदना": "virah_rain_window",
+        "देशभक्ति व शौर्य": "patriotism_himalaya",
+        "प्रकृति व ऋतु": "river_nature_dawn",
         "प्रेरणा व दर्शन": "traveler_journey",
-        "भक्ति व आध्यात्म": "devotion_ghat",
+        "भक्ति व आध्यात्म": "shiv_mahadev_kashi",
         "हास्य व व्यंग्य": "city_delhi_society",
         "बाल साहित्य": "childhood_joy"
       };
-      var fId = fallbackByMood[mood] || "poet_writing";
+      var fId = fallbackByMood[mood] || "literary_mehfil_pen";
       best = REAL_VISUAL_THEMES.find(function(x) { return x.id === fId; }) || REAL_VISUAL_THEMES[11];
     }
 
@@ -1600,6 +1593,24 @@
       frame.appendChild(img);
       frame.appendChild(scrim);
       frame.appendChild(overlay);
+    });
+
+    // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!
+    document.querySelectorAll("img.poem-bhav-banner[data-kc-poem-id], img.spotlight-bhav-thumb[data-kc-poem-id]").forEach(function(imEl) {
+      if (imEl.getAttribute("data-realvis") === "1") return;
+      var pid = imEl.getAttribute("data-kc-poem-id") || "";
+      var pm = byId[pid];
+      if (!pm || pm.customCover || pm.isCustomUploadedCover) return;
+      var vis2 = matchRealVisualForPoem(pm);
+      if (!vis2 || !vis2.url) return;
+      imEl.setAttribute("data-realvis", "1");
+      imEl.referrerPolicy = "no-referrer";
+      imEl.style.objectFit = "cover";
+      if (vis2.pos) imEl.style.objectPosition = vis2.pos;
+      if (vis2.filter) imEl.style.filter = vis2.filter;
+      var origFallback = imEl.getAttribute("src") || "";
+      imEl.onerror = function() { if (origFallback && this.src !== origFallback) this.src = origFallback; };
+      imEl.src = vis2.url;
     });
   }
 
@@ -1768,6 +1779,5 @@
     }
   });
 
-  setTimeout(function() { try { if (typeof window.renderSpotlight === "function" && window.state && state.activeTab === "poems") window.renderSpotlight(false); } catch (e) {} }, 120);
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
 })();
