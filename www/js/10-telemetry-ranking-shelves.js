@@ -71,8 +71,62 @@
     return "💻 डेस्कटॉप";
   }
 
+  function kcGetPersistentGuestId() {
+    var gid = "";
+    try {
+      gid = localStorage.getItem("kc_guest_device_id_v1") || "";
+      if (!gid) {
+        gid = "KC-G" + Math.random().toString(36).slice(2, 7).toUpperCase();
+        localStorage.setItem("kc_guest_device_id_v1", gid);
+      }
+    } catch (e) { gid = "KC-G" + String(Date.now()).slice(-5); }
+    return gid;
+  }
+  window.kcGetPersistentGuestId = kcGetPersistentGuestId;
+
+  function kcGetModerationBlockedKeys() {
+    var arr = [];
+    try {
+      var loc = JSON.parse(localStorage.getItem("kc_admin_mod_blocklist_v1") || "[]");
+      if (Array.isArray(loc)) arr = arr.concat(loc);
+    } catch (e) {}
+    try {
+      var cloudArr = (window.state && state.settings && Array.isArray(state.settings.moderationBlockedKeys)) ? state.settings.moderationBlockedKeys : [];
+      if (cloudArr.length) arr = arr.concat(cloudArr);
+    } catch (e) {}
+    return arr;
+  }
+
+  window.kcIsCurrentUserModeratedBlocked = function() {
+    var list = kcGetModerationBlockedKeys();
+    if (!list.length) return false;
+    var em = (window.state && state.currentUser && state.currentUser.email || "").toLowerCase().trim();
+    var gid = kcGetPersistentGuestId();
+    return (em && list.indexOf(em) !== -1) || (gid && list.indexOf(gid) !== -1);
+  };
+
+  window.kcAdminToggleBlockActor = function(encKey, encLabel) {
+    var key = (typeof window.kcSafeDec === "function") ? window.kcSafeDec(encKey) : String(encKey || "");
+    var lbl = (typeof window.kcSafeDec === "function") ? window.kcSafeDec(encLabel) : String(encLabel || key);
+    if (!key) return;
+    var list = kcGetModerationBlockedKeys();
+    var exists = list.indexOf(key) !== -1;
+    var next = exists ? list.filter(function(x) { return x !== key; }) : list.concat([key]);
+    next = next.filter(function(x, i, a) { return x && a.indexOf(x) === i; });
+    try { localStorage.setItem("kc_admin_mod_blocklist_v1", JSON.stringify(next)); } catch (e) {}
+    if (window.state && state.settings) state.settings.moderationBlockedKeys = next;
+    if (typeof window.cloudSaveSettings === "function" && window.state && state.settings) {
+      try { window.cloudSaveSettings(state.settings); } catch (e) {}
+    } else if (window.db && window.ROOT_COL) {
+      db.collection(ROOT_COL).doc("settings").set({ moderationBlockedKeys: next }, { merge: true }).catch(function() {});
+    }
+    if (typeof showToast === "function") showToast(exists ? ("✅ प्रतिबंध हटाया गया: " + lbl) : ("🚫 प्रतिबंधित किया गया: " + lbl));
+    if (typeof renderAdminStudio === "function") renderAdminStudio();
+  };
+
   function getCurrentActorInfo() {
     var em = (window.state && state.currentUser && state.currentUser.email || "").toLowerCase().trim();
+    var gid = kcGetPersistentGuestId();
     var nm = "";
     if (em && window.state) {
       var pt = (state.poets || []).find(function(x) { return (x.ownerEmail || "").toLowerCase().trim() === em; });
@@ -80,7 +134,7 @@
       else if (state.currentUser.displayName) nm = state.currentUser.displayName;
       else nm = em.split("@")[0];
     }
-    return { name: nm || "अतिथि पाठक", email: em };
+    return { name: nm || ("अतिथि पाठक [" + gid + "]"), email: em, guestId: gid };
   }
 
   // Exact Hindi Relative Last-Seen Formatter
@@ -158,11 +212,15 @@
 
   // Real-time Activity Logger
   var _lastLogDedup = {};
-  function kcLogActivity(type, title, detail) {
+  function kcLogActivity(type, title, detail, overrideEmail, overrideName) {
     var actor = getCurrentActorInfo();
-    var key = type + "|" + title + "|" + actor.email;
+    var effEmail = String(overrideEmail || actor.email || "").toLowerCase().trim();
+    var effName = String(overrideName || actor.name || "अतिथि पाठक").trim();
+    var effGid = actor.guestId || kcGetPersistentGuestId();
+    var key = type + "|" + title + "|" + detail + "|" + (effEmail || effGid);
     var now = Date.now();
-    if (_lastLogDedup[key] && (now - _lastLogDedup[key]) < 4000) return;
+    var dedupWindow = (type === "visit") ? 45000 : 12000;
+    if (_lastLogDedup[key] && (now - _lastLogDedup[key]) < dedupWindow) return;
     _lastLogDedup[key] = now;
 
     var id = "act_" + now + "_" + Math.floor(Math.random() * 9999);
@@ -171,9 +229,10 @@
       type: type || "info",
       title: String(title || ""),
       detail: String(detail || ""),
-      actorName: actor.name,
-      actorEmail: actor.email,
-      device: getDeviceLabel(),
+      actorName: effName,
+      actorEmail: effEmail,
+      guestId: effGid,
+      device: getDeviceLabel() + " (" + (window.innerWidth || 0) + "×" + (window.innerHeight || 0) + ")",
       tab: (window.state && state.activeTab) || "poems",
       createdAt: now
     };
@@ -483,7 +542,7 @@
           } else if (section === "poets") {
             kcLogActivity("profile", "प्रोफ़ाइल सहेजी/अपडेट: " + (data.name || "सदस्य"), "शहर: " + (data.city || "—"));
           } else if (section === "comments") {
-            kcLogActivity("comment", "नई टिप्पणी: " + (data.author || "सदस्य"), String(data.text || "").slice(0, 70));
+            kcLogActivity("comment", "नई टिप्पणी: " + (data.authorName || data.author || "सदस्य"), String(data.text || "").slice(0, 70), data.authorEmail || "", data.authorName || data.author || "");
           } else if (section === "social_call_requests") {
             kcLogActivity("call", "कॉल गतिविधि (" + (data.mode || "call") + ")", (data.fromName || "") + " → " + (data.toName || "ग्रुप"));
           }
@@ -670,7 +729,17 @@
                   "<span style=\"font-size:11px; color:var(--text-muted);\">" + escH(kcFormatFullDateTime(lg.createdAt)) + "</span>" +
                 "</div>" +
                 "<div style=\"font-size:12px; color:var(--text); margin-top:2px;\">" + escH(lg.detail || "") + "</div>" +
-                "<div style=\"font-size:11px; color:var(--text-muted); margin-top:2px;\">👤 " + escH(lg.actorName || "अतिथि") + (lg.actorEmail ? (" (" + escH(lg.actorEmail) + ")") : "") + " • " + escH(lg.device || "") + "</div>" +
+                (function() {
+                  var modKey = (lg.actorEmail || lg.guestId || "").trim();
+                  var modBlk = modKey ? (kcGetModerationBlockedKeys().indexOf(modKey) !== -1) : false;
+                  var idTag = lg.actorEmail
+                    ? (" (" + escH(lg.actorEmail) + ")")
+                    : (lg.guestId ? (" • ID: " + escH(lg.guestId)) : " • बिना लॉगिन अतिथि");
+                  var blkBtn = modKey
+                    ? (" <button type=\"button\" class=\"sm-btn " + (modBlk ? "" : "del") + "\" style=\"padding:2px 7px; font-size:10.5px; margin-left:4px;\" onclick=\"kcAdminToggleBlockActor('" + kcSafeArg(modKey) + "', '" + kcSafeArg(lg.actorName || modKey) + "')\">" + (modBlk ? "✅ अनब्लॉक" : "🚫 ब्लॉक") + "</button>")
+                    : "";
+                  return "<div style=\"font-size:11px; color:var(--text-muted); margin-top:3px; display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;\"><span>👤 " + escH(lg.actorName || "अतिथि पाठक") + idTag + " • " + escH(lg.device || "") + "</span>" + blkBtn + "</div>";
+                })() +
               "</div>";
             }).join("")
           : "<div class=\"empty-box\">अभी इस श्रेणी में कोई गतिविधि लॉग दर्ज नहीं है।</div>");

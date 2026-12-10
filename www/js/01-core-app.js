@@ -4503,7 +4503,27 @@ function renderSpotlight(shouldFlash) {
         "</div>" +
       "</div>" +
       "<div class=\"spotlight-body-grid " + (imgUrl ? "has-img" : "") + "\">" +
-        (imgUrl ? ("<img class=\"spotlight-bhav-thumb\" src=\"" + imgUrl + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" />") : "") +
+        (function() {
+          var _realV = (typeof window.kcGetRealVisualForPoem === "function") ? window.kcGetRealVisualForPoem(feat) : null;
+          var _hasReal = !!(feat.customCover || (_realV && _realV.url));
+          var _pUrl = feat.customCover || (_realV && _realV.url) || imgUrl || "";
+          if (!_pUrl) return "";
+          var _spLines = String(feat.content || "").split(/\r?\n/).map(function(s){ return s.trim(); }).filter(Boolean).slice(0, 2);
+          if (_hasReal && !feat.customCover) {
+            return "<div class=\"kc-spotlight-poster-frame\" data-kc-spot-pid=\"" + esc(feat.id) + "\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
+              "<img class=\"kc-spot-photo-img\" src=\"" + esc(_pUrl) + "\" alt=\"" + esc(feat.title) + "\" referrerpolicy=\"no-referrer\" " +
+              (_realV && _realV.filter ? ("style=\"filter:" + esc(_realV.filter) + ";object-position:" + esc(_realV.pos || "center 22%") + ";\" ") : "") +
+              "onerror=\"this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb;\" data-fb=\"" + esc(imgUrl) + "\" />" +
+              "<div class=\"kc-spotlight-poster-scrim\"></div>" +
+              "<div class=\"kc-spotlight-poster-cap\">" +
+                "<div class=\"kc-spotlight-poster-ttl\">" + esc(feat.title) + "</div>" +
+                (_spLines.length ? ("<div class=\"kc-spotlight-poster-lines\">" + _spLines.map(function(ln){ return "<span class=\"kc-spotlight-poster-ln\">" + esc(ln.slice(0, 38)) + "</span>"; }).join("") + "</div>") : "") +
+                "<span class=\"kc-spotlight-poster-poet\">✒️ " + esc(feat.poet || "काव्य चौपाल") + "</span>" +
+              "</div>" +
+            "</div>";
+          }
+          return "<img class=\"spotlight-bhav-thumb\" src=\"" + _pUrl + "\" alt=\"भाव चित्र\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" />";
+        })() +
         "<div style=\"flex:1; min-width:0;\">" +
           "<div class=\"font-royal\" style=\"font-size:21px; color:#FCE49C; margin-bottom:8px;\">" + esc(feat.title) + "</div>" +
           "<div id=\"spotlight-flash-box\" class=\"spotlight-quote-box " + (shouldFlash ? "flash-anim" : "") + "\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
@@ -4890,6 +4910,11 @@ function setCornerSubTab(st) {
   state.cornerSubTab = st;
   renderMyCorner();
 }
+window.setCornerNetworkView = function(viewMode) {
+  state.cornerNetworkView = (viewMode === "following") ? "following" : "followers";
+  state.cornerSubTab = "network";
+  renderMyCorner();
+};
 
 function renderMyCorner() {
   var box = document.getElementById("my-corner-body");
@@ -5017,8 +5042,16 @@ function renderMyCorner() {
       return "<div class=\"person-card\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\">" + pAv + "</div><div class=\"person-info\"><div class=\"person-name\">" + esc(pt.name) + "</div><div class=\"person-meta\">📍 " + esc(pt.city || "भारत") + "</div><div style=\"margin-top:6px;\">" + buildFollowActionBtnHTML(pt.name, pt.id, "padding:5px 11px; font-size:12px; border-radius:99px;") + "</div></div></div>";
     }).join("") + "</div>") : "";
 
-    subHtml = "<h3 class=\"section-title\">👥 मुझे फ़ॉलो करने वाले कवि/सदस्य (" + myFollowersList.length + ")</h3>" + followersCards +
-      "<h3 class=\"section-title\">✨ जिन्हें मैं फ़ॉलो कर रहा हूँ (" + myFollowingList.length + ")</h3>" + followingCards +
+    var activeNetView = (state.cornerNetworkView === "following") ? "following" : "followers";
+    var netToggleHtml =
+      "<div class=\"kc-net-toggle-bar\">" +
+        "<button type=\"button\" class=\"kc-net-toggle-btn " + (activeNetView === "followers" ? "active" : "") + "\" onclick=\"setCornerNetworkView('followers')\">👥 फ़ॉलोअर्स (" + myFollowersList.length + ")</button>" +
+        "<button type=\"button\" class=\"kc-net-toggle-btn " + (activeNetView === "following" ? "active" : "") + "\" onclick=\"setCornerNetworkView('following')\">✨ फ़ॉलोइंग (" + myFollowingList.length + ")</button>" +
+      "</div>";
+    subHtml = netToggleHtml +
+      (activeNetView === "following"
+        ? ("<h3 class=\"section-title\">✨ जिन्हें मैं फ़ॉलो कर रहा हूँ (" + myFollowingList.length + ")</h3>" + followingCards)
+        : ("<h3 class=\"section-title\">👥 मुझे फ़ॉलो करने वाले कवि/सदस्य (" + myFollowersList.length + ")</h3>" + followersCards)) +
       discoverHtml;
   } else {
     subHtml =
@@ -5056,8 +5089,8 @@ function renderMyCorner() {
       "</div>" +
       "<div class=\"corner-stats-grid\" style=\"grid-template-columns:repeat(4, 1fr);\">" +
         "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'poems\')\"><div class=\"corner-stat-num\">" + myPublishedPoems.length + "</div><div class=\"corner-stat-lbl\">रचनाएँ</div></div>" +
-        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'network\')\"><div class=\"corner-stat-num\">" + myFollowersList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोअर्स</div></div>" +
-        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'network\')\"><div class=\"corner-stat-num\">" + myFollowingList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोइंग</div></div>" +
+        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerNetworkView(\'followers\')\"><div class=\"corner-stat-num\">" + myFollowersList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोअर्स</div></div>" +
+        "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerNetworkView(\'following\')\"><div class=\"corner-stat-num\">" + myFollowingList.length + "</div><div class=\"corner-stat-lbl\">फ़ॉलोइंग</div></div>" +
         "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'messages\')\"><div class=\"corner-stat-num\">" + myMessages.length + "</div><div class=\"corner-stat-lbl\">संवाद</div></div>" +
       "</div>" +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
@@ -9496,6 +9529,16 @@ function openReader(poemId) {
 
 function postPoemComment(poemId) {
   if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+  if (!state.currentUser || !state.currentUser.email) {
+    if (typeof showToast === "function") showToast("🔐 टिप्पणी करने के लिए कृपया अपने खाते से लॉगिन करें");
+    if (typeof window.openInAppLoginSheet === "function") window.openInAppLoginSheet("comment");
+    else if (typeof signInWithGoogle === "function") signInWithGoogle("poet");
+    return;
+  }
+  if (typeof window.kcIsCurrentUserModeratedBlocked === "function" && window.kcIsCurrentUserModeratedBlocked()) {
+    if (typeof showToast === "function") showToast("🚫 आपकी टिप्पणी सुविधा प्रबंधन द्वारा प्रतिबंधित है");
+    return;
+  }
   var p = state.poems.find(function(x) { return x.id === poemId; });
   if (!p) return;
   var authorName = ((document.getElementById("cmt-author-in") || { value: "" }).value || "").trim();

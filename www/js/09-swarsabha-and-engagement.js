@@ -3136,6 +3136,17 @@
 
   window.kcSubmitCommentReply = function(parentId, targetType, targetId) {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+    if (!window.state || !state.currentUser || !state.currentUser.email) {
+      vToast("🔐 टिप्पणी या प्रत्युत्तर के लिए कृपया अपने खाते से लॉगिन करें");
+      if (typeof window.openInAppLoginSheet === "function") window.openInAppLoginSheet("comment");
+      else if (typeof window.signInWithGoogle === "function") window.signInWithGoogle("poet");
+      return;
+    }
+    if (typeof window.kcIsCurrentUserModeratedBlocked === "function" && window.kcIsCurrentUserModeratedBlocked()) {
+      vToast("🚫 आपकी टिप्पणी सुविधा प्रबंधन द्वारा प्रतिबंधित है");
+      return;
+    }
+
     var inp = document.getElementById("kc-reply-inp-" + parentId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया प्रत्युत्तर लिखें"); return; }
@@ -3164,6 +3175,17 @@
 
   window.kcPostRichComment = function(targetType, targetId, inputId) {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
+    if (!window.state || !state.currentUser || !state.currentUser.email) {
+      vToast("🔐 टिप्पणी या प्रत्युत्तर के लिए कृपया अपने खाते से लॉगिन करें");
+      if (typeof window.openInAppLoginSheet === "function") window.openInAppLoginSheet("comment");
+      else if (typeof window.signInWithGoogle === "function") window.signInWithGoogle("poet");
+      return;
+    }
+    if (typeof window.kcIsCurrentUserModeratedBlocked === "function" && window.kcIsCurrentUserModeratedBlocked()) {
+      vToast("🚫 आपकी टिप्पणी सुविधा प्रबंधन द्वारा प्रतिबंधित है");
+      return;
+    }
+
     var inp = document.getElementById(inputId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया टिप्पणी लिखें"); return; }
