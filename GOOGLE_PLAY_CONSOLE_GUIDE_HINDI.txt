@@ -12,7 +12,7 @@
 चरण 1: Cloudflare Worker (worker_v26_05.js) डिप्लॉय करें
 --------------------------------------------------------------------------------
 Cloudflare Dashboard → Workers → kavya-chaupal-push में worker_v26_05.js पेस्ट
-करके 'Deploy' दबाएँ। इसके बाद ये सभी URL तुरंत लाइव हो जाएँगे (ईमेल: rahuldwivedismit@gmail.com):
+करके 'Deploy' दबाएँ। इसके बाद ये सभी URL तुरंत लाइव हो जाएँगे (ईमेल: ashmitdwivedi01@gmail.com):
   • Privacy Policy URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy
   • Delete Account URL:   https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/delete-account
   • Child Safety (CSAE):  https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/child-safety

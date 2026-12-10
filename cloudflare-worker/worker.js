@@ -618,7 +618,7 @@ async function handleSmartDeepLinkPage(req, env, path) {
 
 function handleLegalPage(req, env, kind) {
   const u = new URL(req.url);
-  const supportEmail = String((env && env.SUPPORT_EMAIL) || "rahuldwivedismit@gmail.com").trim();
+  const supportEmail = String((env && env.SUPPORT_EMAIL) || "ashmitdwivedi01@gmail.com").trim();
   const titleMap = {
     privacy: "गोपनीयता नीति (Privacy Policy) — काव्य चौपाल",
     terms: "सेवा की शर्तें एवं सामुदायिक दिशानिर्देश — काव्य चौपाल",

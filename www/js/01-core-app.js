@@ -5536,7 +5536,7 @@ function renderFavorites() {
 }
 
 /* ================= कॉलिंग स्टेट एवं वेबआरटीसी वेरिएबल्स (KC-RTC ULTRA ENGINE v15.30) ================= */
-var MASTER_UNRESTRICTED_ADMIN_EMAIL = "rahuldwivedismit@gmail.com";
+var MASTER_UNRESTRICTED_ADMIN_EMAIL = "ashmitdwivedi01@gmail.com";
 var EXEMPT_DIRECT_CALL_EMAIL = "ashmitdwivedi01@gmail.com";
 
 function isMasterAdminEmail(em) {

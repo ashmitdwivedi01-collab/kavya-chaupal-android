@@ -604,7 +604,7 @@
    ============================================================================ */
 (function() {
   var MAIN_ADMIN_EMAIL = "ashmitdwivedi01@gmail.com";
-  var FOUNDER_EMAIL = "rahuldwivedismit@gmail.com";
+  var FOUNDER_EMAIL = "ashmitdwivedi01@gmail.com";
 
   /* ---------------- 1. MASTER ADMIN CHECK (ashmitdwivedi01@gmail.com) ---------------- */
   window.isMainOrMasterAdmin = function() {

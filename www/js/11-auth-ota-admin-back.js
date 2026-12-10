@@ -123,7 +123,7 @@
   try { localStorage.removeItem("kc_inapp_user_session"); } catch (e) {}
 
   // ==================== 1. COMPLETE MULTI-STAGE EMAIL -> PROFILE & PHOTO SYNC ====================
-  var FOUNDER_EMAILS = ["ashmitdwivedi01@gmail.com", "rahuldwivedismit@gmail.com"];
+  var FOUNDER_EMAILS = ["ashmitdwivedi01@gmail.com", "ashmitdwivedi01@gmail.com"];
 
   function isFounderAliasEmail(em) {
     var norm = normEm(em);
@@ -207,7 +207,7 @@
       }
     }
 
-    // 3. Founder / Primary Admin email alias (links ashmitdwivedi01@gmail.com & rahuldwivedismit@gmail.com to Founder poet profile)
+    // 3. Founder / Primary Admin email alias (links ashmitdwivedi01@gmail.com & ashmitdwivedi01@gmail.com to Founder poet profile)
     if (isFounderAliasEmail(em)) {
       var fPt = findFounderPoetRecord();
       if (fPt) return fPt;
