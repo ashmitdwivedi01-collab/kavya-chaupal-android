@@ -1,4 +1,4 @@
-काव्य चौपाल v1.0 — मॉड्यूलर रॉयल नेटिव ऐप + हाइब्रिड ऑटो-अपडेटर (NativeRev 2605)
+काव्य चौपाल v26.05 — मॉड्यूलर रॉयल नेटिव ऐप + हाइब्रिड ऑटो-अपडेटर (NativeRev 2605)
 ====================================================================================
 1. www/ पूरा फ़ोल्डर (index.html + css/ + js/ + manifest.json + icon-512.png) -> GitHub के www/ फ़ोल्डर में अपलोड करें
 2. .github/workflows/build-apk.yml + scripts/bundle-single-html.py + package.json -> GitHub में अपलोड कर Commit & Push करें
