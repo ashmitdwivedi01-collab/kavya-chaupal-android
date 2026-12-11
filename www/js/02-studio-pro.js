@@ -2728,6 +2728,87 @@
     }
   };
 
+
+  function kcIsPoemOwnedByMe(p) {
+    if (!p || !window.state || !state.currentUser || !state.currentUser.email) return false;
+    var myEm = String(state.currentUser.email || "").toLowerCase().trim();
+    var pEm = String(p.ownerEmail || p.email || p.authorEmail || "").toLowerCase().trim();
+    if (myEm && pEm && myEm === pEm) return true;
+    var myPt = (typeof getPoetByEmail === "function") ? getPoetByEmail(myEm) : null;
+    var myNm = String((myPt && myPt.name) || state.currentUser.displayName || "").trim().toLowerCase();
+    var pNm = String(p.poet || "").trim().toLowerCase();
+    return !!(myNm && pNm && myNm === pNm);
+  }
+
+  function kcBuildStudioPoemOptionsHtml(poemsArr, queryStr, onlyMine, selectedId, placeholderText, clearValue) {
+    var list = Array.isArray(poemsArr) ? poemsArr.filter(function(p) { return p && p.id; }) : [];
+    var q = String(queryStr || "").trim().toLowerCase();
+    // Detect duplicate titles so poems with same title show first-line preview for easy distinction!
+    var titleCounts = {};
+    list.forEach(function(p) {
+      var tk = String(p.title || "रचना").trim();
+      titleCounts[tk] = (titleCounts[tk] || 0) + 1;
+    });
+    if (onlyMine) {
+      list = list.filter(kcIsPoemOwnedByMe);
+    }
+    if (q) {
+      list = list.filter(function(p) {
+        var hay = (String(p.title || "") + " " + String(p.poet || "") + " " + String(p.genre || "") + " " + String(p.content || "").slice(0, 90)).toLowerCase();
+        return hay.indexOf(q) !== -1;
+      });
+    }
+    var myItems = [];
+    var otherItems = [];
+    list.forEach(function(p) {
+      if (kcIsPoemOwnedByMe(p)) myItems.push(p);
+      else otherItems.push(p);
+    });
+    var fmtOpt = function(p) {
+      var ttl = String(p.title || "रचना").trim();
+      var poet = String(p.poet || "").trim();
+      var extra = "";
+      if (titleCounts[ttl] > 1) {
+        var fl = String(p.content || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean)[0] || "";
+        if (fl) extra = " (“" + fl.slice(0, 22) + "…”)";
+      }
+      var lbl = ttl + extra + (poet ? (" — " + poet) : "");
+      var selAttr = (selectedId && selectedId === p.id) ? " selected" : "";
+      return "<option value=\"" + safeEsc(p.id) + "\"" + selAttr + ">" + safeEsc(lbl) + "</option>";
+    };
+    var headOpt = "<option value=\"" + safeEsc(clearValue || "") + "\"" + (!selectedId ? " selected" : "") + ">" + safeEsc(placeholderText || ("— रचना चुनें (कुल " + list.length + ") —")) + "</option>";
+    if (!list.length) {
+      return headOpt + "<option value=\"\" disabled>कोई मिलान रचना नहीं मिली</option>";
+    }
+    if (myItems.length && otherItems.length) {
+      return headOpt +
+        "<optgroup label=\"⭐ मेरी रचनाएँ (" + myItems.length + ")\">" + myItems.map(fmtOpt).join("") + "</optgroup>" +
+        "<optgroup label=\"📜 समस्त काव्य कोष (" + otherItems.length + ")\">" + otherItems.map(fmtOpt).join("") + "</optgroup>";
+    }
+    return headOpt + list.map(fmtOpt).join("");
+  }
+
+  window.kcFilterStudioTpPoems = function(queryVal, toggleMine) {
+    var st = ensureStudioState();
+    if (typeof queryVal === "string") st.tpPoemSearch = queryVal;
+    if (toggleMine === true) st.tpOnlyMyPoems = !st.tpOnlyMyPoems;
+    var allP = (typeof state !== "undefined" && Array.isArray(state.poems)) ? state.poems : [];
+    var q = st.tpPoemSearch || "";
+    var mine = !!st.tpOnlyMyPoems;
+    var tpSel = document.getElementById("kcs18-dock-tp-sel");
+    if (tpSel) tpSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, "", "— रचना चुनें (सभी " + allP.length + ") —", "");
+    var stgSel = document.getElementById("kcs18-dock-stage-sel");
+    if (stgSel) stgSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, st.stagePoemVisible ? st.stagePoemId : "", "✕ मंच से रचना हटाएँ (कुछ न दिखाएँ)", "__CLEAR__");
+    var gSel = document.getElementById("kcs18-guest-tp-sel");
+    if (gSel) gSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, "", "— रचना चुनें (सभी " + allP.length + ") —", "");
+    var fsSel = document.getElementById("kcs18-tp-poem-sel");
+    if (fsSel) fsSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, "", "📜 सहेजी हुई रचना लोड करें (सभी " + allP.length + ")…", "");
+    document.querySelectorAll(".kc-tp-mine-btn").forEach(function(b) {
+      b.classList.toggle("active", mine);
+      b.textContent = mine ? "⭐ केवल मेरी रचनाएँ: ON" : "⭐ मेरी रचनाएँ छाँटें";
+    });
+  };
+
   function buildDockBodyHTML() {
     var st = ensureStudioState();
     var tab = st.dockTab || "look";
@@ -2866,12 +2947,16 @@
       return "" +
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📜 सीक्रेट टेलीप्रॉम्प्टर, मंच कविता कार्ड व नाम-पट्टी</div>" +
         (poemsList.length
-          ? "<div class=\"two-fields\" style=\"margin-bottom:8px;\">" +
-              "<div class=\"field\" style=\"margin:0;\"><label>टेलीप्रॉम्प्टर में कविता लोड करें</label><select onchange=\"kcs16LoadPoemTo('tp', this.value)\"><option value=\"\">— रचना चुनें —</option>" +
-                poemsList.slice(0, 40).map(function(p) { return "<option value=\"" + safeEsc(p.id) + "\">" + safeEsc(p.title || "रचना") + "</option>"; }).join("") +
+          ? "<div style=\"display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:7px;\">" +
+              "<input type=\"search\" value=\"" + safeEsc(st.tpPoemSearch || "") + "\" placeholder=\"🔍 रचना या कवि का नाम खोजें (कुल " + poemsList.length + ")…\" oninput=\"kcFilterStudioTpPoems(this.value, false)\" style=\"flex:1; min-width:155px; padding:7px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text); font-family:inherit; font-size:12.5px;\" />" +
+              "<button type=\"button\" class=\"kcs18-chip kc-tp-mine-btn " + (st.tpOnlyMyPoems ? "active" : "") + "\" onclick=\"kcFilterStudioTpPoems(null, true)\">" + (st.tpOnlyMyPoems ? "⭐ केवल मेरी रचनाएँ: ON" : "⭐ मेरी रचनाएँ छाँटें") + "</button>" +
+            "</div>" +
+            "<div class=\"two-fields\" style=\"margin-bottom:8px;\">" +
+              "<div class=\"field\" style=\"margin:0;\"><label>टेलीप्रॉम्प्टर में कविता लोड करें (" + poemsList.length + ")</label><select id=\"kcs18-dock-tp-sel\" onchange=\"kcs16LoadPoemTo('tp', this.value)\">" +
+                kcBuildStudioPoemOptionsHtml(poemsList, st.tpPoemSearch || "", !!st.tpOnlyMyPoems, "", "— रचना चुनें (सभी " + poemsList.length + ") —", "") +
               "</select></div>" +
-              "<div class=\"field\" style=\"margin:0;\"><label>मंच स्क्रीन पर कविता कार्ड</label><select onchange=\"kcs16LoadPoemTo('stage', this.value)\"><option value=\"__CLEAR__\" " + (!st.stagePoemVisible ? "selected" : "") + ">✕ मंच से रचना हटाएँ (कुछ न दिखाएँ)</option>" +
-                poemsList.slice(0, 40).map(function(p) { return "<option value=\"" + safeEsc(p.id) + "\" " + (st.stagePoemVisible && st.stagePoemId === p.id ? "selected" : "") + ">" + safeEsc(p.title || "रचना") + "</option>"; }).join("") +
+              "<div class=\"field\" style=\"margin:0;\"><label>मंच स्क्रीन पर कविता कार्ड</label><select id=\"kcs18-dock-stage-sel\" onchange=\"kcs16LoadPoemTo('stage', this.value)\">" +
+                kcBuildStudioPoemOptionsHtml(poemsList, st.tpPoemSearch || "", !!st.tpOnlyMyPoems, st.stagePoemVisible ? st.stagePoemId : "", "✕ मंच से रचना हटाएँ (कुछ न दिखाएँ)", "__CLEAR__") +
               "</select></div>" +
             "</div>"
           : "") +
@@ -3019,9 +3104,14 @@
               ? "<div class=\"kcs18-panel\">" +
                   "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🟢 " + safeEsc(st.guestJoinStatus || ("लाइव मंच सक्रिय • रूम " + st.joinedAsGuestRoom)) + "</div>" +
                   (gPoemsList.length
-                    ? "<div class=\"field\" style=\"margin-bottom:8px;\"><label>📜 अपने टेलीप्रॉम्प्टर में रचना लोड करें (केवल आपको दिखेगी)</label><select onchange=\"kcs16LoadPoemTo('tp', this.value)\"><option value=\"\">— रचना चुनें —</option>" +
-                        gPoemsList.slice(0, 35).map(function(p) { return "<option value=\"" + safeEsc(p.id) + "\">" + safeEsc(p.title || "रचना") + "</option>"; }).join("") +
-                      "</select></div>"
+                    ? "<div class=\"field\" style=\"margin-bottom:8px;\"><label>📜 अपने टेलीप्रॉम्प्टर में रचना लोड करें (कुल " + gPoemsList.length + " — केवल आपको दिखेगी)</label>" +
+                        "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:6px;\">" +
+                          "<input type=\"search\" value=\"" + safeEsc(st.tpPoemSearch || "") + "\" placeholder=\"🔍 रचना या कवि खोजें…\" oninput=\"kcFilterStudioTpPoems(this.value, false)\" style=\"flex:1; min-width:140px; padding:7px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text); font-family:inherit; font-size:12.5px;\" />" +
+                          "<button type=\"button\" class=\"kcs18-chip kc-tp-mine-btn " + (st.tpOnlyMyPoems ? "active" : "") + "\" onclick=\"kcFilterStudioTpPoems(null, true)\">" + (st.tpOnlyMyPoems ? "⭐ मेरी: ON" : "⭐ मेरी रचनाएँ") + "</button>" +
+                        "</div>" +
+                        "<select id=\"kcs18-guest-tp-sel\" onchange=\"kcs16LoadPoemTo('tp', this.value)\">" +
+                          kcBuildStudioPoemOptionsHtml(gPoemsList, st.tpPoemSearch || "", !!st.tpOnlyMyPoems, "", "— रचना चुनें (सभी " + gPoemsList.length + ") —", "") +
+                        "</select></div>"
                     : "") +
                   (meta.isLiveOnApp
                     ? "<div style=\"margin-top:6px;\"><div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:4px;\">💬 सजीव दर्शक संवाद</div><div id=\"kcs18-host-chat-list\" class=\"kcs16-viewer-chat-box\"></div></div>"
@@ -4381,12 +4471,19 @@
       existing.id = "kcs18-tp-editor-wrap";
       var poems = (window.state && Array.isArray(state.poems)) ? state.poems : [];
       var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"]/g, ""); };
-      var opts = '<option value="">📜 सहेजी हुई रचना लोड करें (वैकल्पिक)…</option>' +
-        poems.slice(0, 60).map(function(p) {
-          return '<option value="' + escFn(p.id) + '">' + escFn((p.title || "रचना") + (p.poet ? (" — " + p.poet) : "")) + '</option>';
-        }).join("");
+      var _fsMine = !!(st && st.tpOnlyMyPoems);
+      var _fsQ = (st && st.tpPoemSearch) || "";
+      var opts = (typeof kcBuildStudioPoemOptionsHtml === "function")
+        ? kcBuildStudioPoemOptionsHtml(poems, _fsQ, _fsMine, "", "📜 सहेजी हुई रचना लोड करें (सभी " + poems.length + ")…", "")
+        : ('<option value="">📜 सहेजी हुई रचना लोड करें (सभी ' + poems.length + ')…</option>' + poems.map(function(p) { return '<option value="' + escFn(p.id) + '">' + escFn((p.title || "रचना") + (p.poet ? (" — " + p.poet) : "")) + '</option>'; }).join(""));
       existing.innerHTML =
-        (poems.length ? '<select id="kcs18-tp-poem-sel" onchange="kcLoadPoemIntoTpEditor(this.value)">' + opts + '</select>' : '') +
+        (poems.length
+          ? '<div style="display:flex; gap:5px; align-items:center;">' +
+              '<input type="search" value="' + escFn(_fsQ) + '" placeholder="🔍 रचना/कवि खोजें (कुल ' + poems.length + ')…" oninput="kcFilterStudioTpPoems(this.value, false)" style="flex:1; min-width:110px; padding:5px 8px; border-radius:8px; border:1px solid #F7DC8B; background:#FFFDF7; color:#24100A; font-family:inherit; font-size:12px;" />' +
+              '<button type="button" class="kcs18-tp-btn kc-tp-mine-btn ' + (_fsMine ? 'on' : '') + '" onclick="kcFilterStudioTpPoems(null, true)">' + (_fsMine ? '⭐ मेरी: ON' : '⭐ मेरी') + '</button>' +
+            '</div>' +
+            '<select id="kcs18-tp-poem-sel" onchange="kcLoadPoemIntoTpEditor(this.value)">' + opts + '</select>'
+          : '') +
         '<textarea id="kcs18-tp-edit-area" placeholder="यहाँ अपनी कविता या पाठ लिखें / पेस्ट करें…"></textarea>' +
         '<div style="display:flex; gap:6px; justify-content:flex-end; flex-wrap:wrap;">' +
           '<button type="button" class="kcs18-tp-btn" onclick="kcToggleStudioTpEditor(false)">रद्द करें</button>' +

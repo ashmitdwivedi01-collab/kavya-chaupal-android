@@ -838,3 +838,105 @@ body.kc-studio-fs-active #toast {
   font-size: 12px !important;
   padding: 6px 13px !important;
 }
+
+
+/* ==================== v1.0.0 GRAND NON-OVERLAPPING ROYAL APP HEADER (ALL SCREEN WIDTHS) ==================== */
+header.app-header.kc-native-appbar {
+  height: 60px !important;
+  overflow: hidden !important;
+}
+header.kc-native-appbar .header-inner {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  padding: 0 8px !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  max-width: 100% !important;
+}
+header.kc-native-appbar .brand-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 7px !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  padding-right: 4px !important;
+}
+header.kc-native-appbar #hdr-logo-wrap,
+header.kc-native-appbar .brand-seal {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  flex-shrink: 0 !important;
+}
+header.kc-native-appbar .brand-sync-pip {
+  left: 27px !important;
+  right: auto !important;
+  bottom: 0 !important;
+  width: 10px !important;
+  height: 10px !important;
+}
+header.kc-native-appbar .kc-appbar-brand-txt {
+  display: flex !important;
+  align-items: center !important;
+  flex: 1 1 0 !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+}
+header.kc-native-appbar .kc-appbar-title {
+  display: block !important;
+  font-family: 'Yatra One', 'Rozha One', serif !important;
+  font-size: clamp(14.5px, 4.15vw, 20px) !important;
+  line-height: 1.18 !important;
+  letter-spacing: 0.25px !important;
+  background: linear-gradient(180deg, #FFFDF5 0%, #FFE69C 65%, #E8B94A 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 1.5px 4px rgba(34, 4, 8, 0.58)) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  max-width: 100% !important;
+}
+header.kc-native-appbar .kc-native-hdr-actions {
+  display: flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+  flex-wrap: nowrap !important;
+}
+header.kc-native-appbar .kc-native-hdr-actions .icon-btn,
+header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  border-radius: 10px !important;
+  font-size: 14.5px !important;
+  flex-shrink: 0 !important;
+}
+header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
+  width: 33px !important;
+  height: 33px !important;
+  min-width: 33px !important;
+  flex-shrink: 0 !important;
+}
+@media (max-width: 385px) {
+  header.kc-native-appbar .header-inner { padding: 0 7px !important; gap: 4px !important; }
+  header.kc-native-appbar #hdr-logo-wrap,
+  header.kc-native-appbar .brand-seal { width: 35px !important; height: 35px !important; min-width: 35px !important; min-height: 35px !important; }
+  header.kc-native-appbar .brand-sync-pip { left: 25px !important; width: 9px !important; height: 9px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions { gap: 3px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions .icon-btn,
+  header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn { width: 30px !important; height: 30px !important; min-width: 30px !important; font-size: 13.5px !important; border-radius: 9px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn { width: 31px !important; height: 31px !important; min-width: 31px !important; }
+}
+@media (min-width: 440px) {
+  header.kc-native-appbar #hdr-logo-wrap,
+  header.kc-native-appbar .brand-seal { width: 42px !important; height: 42px !important; min-width: 42px !important; min-height: 42px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions { gap: 6px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions .icon-btn,
+  header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn { width: 35px !important; height: 35px !important; min-width: 35px !important; font-size: 15.5px !important; }
+  header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn { width: 36px !important; height: 36px !important; min-width: 36px !important; }
+}

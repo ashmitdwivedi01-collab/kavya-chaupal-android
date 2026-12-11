@@ -1204,7 +1204,10 @@
     window._kcModalVidIsVertical = false;
     window.kcExitModalVideoFullscreen = function() {
       var stg = document.querySelector(".kc-vid-fs-active");
-      if (stg) stg.classList.remove("kc-vid-fs-active");
+      if (stg) stg.classList.remove("kc-vid-fs-active", "kc-fs-portrait-iframe");
+      var vm = document.getElementById("video-modal");
+      if (vm) vm.classList.remove("kc-modal-has-vid-fs");
+      document.body.classList.remove("kc-vid-fs-open");
       var eb = document.getElementById("kc-vid-fs-exit-btn");
       if (eb) eb.remove();
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {}); } catch (e) {}
@@ -1218,14 +1221,17 @@
         window.kcExitModalVideoFullscreen();
         return;
       }
-      // Match screen orientation STRICTLY to the video's true natural orientation (NEVER force vertical into landscape!)
       var isVert = !!window._kcModalVidIsVertical;
       var vChild = stg.querySelector("video");
       if (vChild && vChild.videoWidth > 0 && vChild.videoHeight > 0) {
         isVert = vChild.videoHeight > vChild.videoWidth;
         window._kcModalVidIsVertical = isVert;
       }
+      var vm = document.getElementById("video-modal");
+      if (vm) vm.classList.add("kc-modal-has-vid-fs");
+      document.body.classList.add("kc-vid-fs-open");
       stg.classList.add("kc-vid-fs-active");
+      stg.classList.toggle("kc-fs-portrait-iframe", !!(isVert && !vChild));
       var mode = isVert ? "portrait" : "landscape";
       try { if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode(mode); } catch (e) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(mode).catch(function() {}); } catch (e) {}
@@ -1342,6 +1348,8 @@
         pushAppView("video");
       }
     } catch (e) {}
+    modal.classList.remove("kc-modal-has-vid-fs");
+    document.body.classList.remove("kc-vid-fs-open");
     modal.classList.add("open");
     if (typeof window.kcRenderVideoEngagementBox === "function") window.kcRenderVideoEngagementBox(v.id);
     else renderFallbackVideoEngagement(v);
