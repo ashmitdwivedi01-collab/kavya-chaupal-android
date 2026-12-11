@@ -271,7 +271,7 @@
         showGrid: false,
         showLowerThird: true,
         lowerThirdStyle: "royal",
-        activeFilter: "studio_hd", beautyLevel: 35, ringLightMode: "daylight", nightMode: false, torchOn: false,
+        activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
         countdownSec: 3,
         qualityMode: "hd",
 
@@ -1016,62 +1016,14 @@
     var f = STUDIO_FILTERS.find(function(x) { return x.id === st.activeFilter; }) || STUDIO_FILTERS[0];
     var parts = [];
     if (f && f.css && f.css !== "none") parts.push(f.css);
-    var bLvl = (typeof st.beautyLevel === "number") ? st.beautyLevel : 35;
+    var bLvl = (typeof st.beautyLevel === "number") ? st.beautyLevel : 70;
     if (bLvl > 0 && st.activeFilter !== "classic_bw") {
-      var br = (1 + (bLvl / 100) * 0.06).toFixed(2);
-      var sa = (1 + (bLvl / 100) * 0.05).toFixed(2);
+      var br = (1 + (bLvl / 100) * 0.08).toFixed(2);
+      var sa = (1 + (bLvl / 100) * 0.06).toFixed(2);
       parts.push("brightness(" + br + ") saturate(" + sa + ")");
     }
-    if (st.nightMode) {
-      // Pro Low-Light Night Clarity: strong shadow lift + crisp contrast without muddy haze
-      parts.push("brightness(1.36) contrast(1.14) saturate(1.08)");
-    } else if (st.ringLight) {
-      parts.push("brightness(1.12) contrast(1.04)");
-    }
+    if (st.ringLight) parts.push("brightness(1.10) contrast(1.03)");
     return parts.length ? parts.join(" ") : "none";
-  }
-
-  function kcApplyCameraHardwareBoost(track) {
-    try {
-      var st = ensureStudioState();
-      var vt = track || ((hostCamStream && hostCamStream.getVideoTracks) ? hostCamStream.getVideoTracks()[0] : null);
-      if (!vt || vt.readyState !== "live" || typeof vt.applyConstraints !== "function") return;
-      var caps = (typeof vt.getCapabilities === "function") ? (vt.getCapabilities() || {}) : {};
-      var adv = {};
-
-      // Continuous Autofocus, Auto-Exposure & Auto White Balance for crisp HD quality
-      if (Array.isArray(caps.focusMode) && caps.focusMode.indexOf("continuous") !== -1) adv.focusMode = "continuous";
-      if (Array.isArray(caps.exposureMode) && caps.exposureMode.indexOf("continuous") !== -1) adv.exposureMode = "continuous";
-      if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.indexOf("continuous") !== -1) adv.whiteBalanceMode = "continuous";
-
-      // Widest optical FOV (anti-zoom) when userZoom is 1.0!
-      if (caps.zoom && typeof caps.zoom.min === "number") {
-        var zMin = caps.zoom.min;
-        var zMax = caps.zoom.max || zMin;
-        var uZ = Math.max(1.0, Number(st.userZoom || 1.0));
-        adv.zoom = Math.max(zMin, Math.min(zMax, zMin * uZ));
-      }
-
-      // Low-Light / Night Vision Hardware Sensor Exposure + ISO + Rear LED Torch!
-      if (caps.exposureCompensation && typeof caps.exposureCompensation.max === "number") {
-        var ecMin = (typeof caps.exposureCompensation.min === "number") ? caps.exposureCompensation.min : -2;
-        var ecMax = caps.exposureCompensation.max;
-        var targetEc = st.nightMode ? Math.min(ecMax, 1.8) : (st.ringLight ? Math.min(ecMax, 0.5) : 0);
-        adv.exposureCompensation = Math.max(ecMin, Math.min(ecMax, targetEc));
-      }
-      if (st.nightMode && caps.iso && typeof caps.iso.max === "number") {
-        var isoMin = caps.iso.min || 100;
-        var isoMax = caps.iso.max;
-        adv.iso = Math.round(Math.min(isoMax, Math.max(isoMin, isoMin + (isoMax - isoMin) * 0.62)));
-      }
-      if (caps.torch) {
-        adv.torch = !!(st.facingMode === "environment" && (st.torchOn || st.nightMode));
-      }
-
-      if (Object.keys(adv).length) {
-        vt.applyConstraints({ advanced: [adv] }).catch(function() {});
-      }
-    } catch (eHw) {}
   }
 
   function applyVideoElementVisuals() {
@@ -1083,15 +1035,11 @@
     var mir = (st.facingMode === "user" && st.mirrorFront) ? -1 : 1;
     var zUser = Math.max(1.0, Math.min(2.2, Number(st.userZoom || 1.0)));
     var isSolo = (st.layoutMode === "solo" && Object.keys(st.guestPeers || {}).length === 0);
-
-    // ALWAYS 100% full-bleed edge-to-edge Vertical (9:16) or Horizontal (16:9) fill by default!
-    // NEVER hang horizontally in the middle with maroon bars unless user explicitly selects 'wide'.
     var mode = st.fitMode || "fill";
-    var useContain = (isSolo && mode === "wide");
+    var useContain = isSolo && (mode === "wide");
 
     if (tile) tile.classList.toggle("smart-wide-framed", useContain);
     vEl.style.objectFit = useContain ? "contain" : "cover";
-    vEl.style.objectPosition = "center center";
     vEl.style.transform = "scaleX(" + mir + ") scale(" + zUser.toFixed(2) + ") translateZ(0)";
     vEl.style.filter = getActiveFilterCss();
   }
@@ -1178,14 +1126,15 @@
     var facing = st.facingMode || "user";
     var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 
-    // TRUE PORTRAIT & LANDSCAPE HD SENSOR CONSTRAINTS (Zero accidental crop-zoom, crisp HD sharpness!)
-    var tgtW = isHoriz ? (isHd ? 1280 : (isSd ? 854 : 1024)) : (isHd ? 720 : (isSd ? 480 : 600));
-    var tgtH = isHoriz ? (isHd ? 720 : (isSd ? 480 : 576)) : (isHd ? 1280 : (isSd ? 854 : 1066));
-    var tgtAr = isHoriz ? (16 / 9) : (9 / 16);
+    // ANDROID WEBVIEW ZERO-ZOOM FULL-SENSOR CONSTRAINTS:
+    // On Android Camera2, passing aspectRatio: 9/16 or width < height forces software center-crop (2.5x-3x zoom!).
+    // Requesting native uncropped 4:3 sensor (width >= height, NO aspectRatio lock) delivers true wide-angle full-FOV portrait!
+    var tgtW = isHoriz ? (isHd ? 1280 : (isSd ? 854 : 1024)) : (isHd ? 1280 : (isSd ? 640 : 960));
+    var tgtH = isHoriz ? (isHd ? 720 : (isSd ? 480 : 576)) : (isHd ? 960 : (isSd ? 480 : 720));
 
     var attempts = [
-      { video: { facingMode: { ideal: facing }, width: { ideal: tgtW }, height: { ideal: tgtH }, aspectRatio: { ideal: tgtAr }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
-      { video: { facingMode: { ideal: facing }, width: { ideal: isHoriz ? 1280 : 720 }, height: { ideal: isHoriz ? 720 : 1280 }, frameRate: { ideal: 30 } }, audio: audCfg },
+      { video: { facingMode: { ideal: facing }, width: { ideal: tgtW }, height: { ideal: tgtH }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
+      { video: { facingMode: { ideal: facing }, width: { ideal: 960 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: audCfg },
       { video: { facingMode: { ideal: facing } }, audio: audCfg },
       { video: { facingMode: facing }, audio: true },
       { video: true, audio: true },
@@ -1216,32 +1165,21 @@
       if (st.micMuted) stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
       st.isCameraReady = true;
       var vt = stream.getVideoTracks()[0];
+      // Explicitly reset hardware optical/digital zoom to minimum wide-angle (1.0x) if supported
+      try {
+        if (vt && typeof vt.getCapabilities === "function" && typeof vt.applyConstraints === "function") {
+          var caps = vt.getCapabilities() || {};
+          if (caps.zoom && typeof caps.zoom.min === "number") {
+            vt.applyConstraints({ advanced: [{ zoom: caps.zoom.min }] }).catch(function() {});
+          }
+        }
+      } catch (eZoom) {}
       var s = (vt && vt.getSettings) ? vt.getSettings() : {};
       st.camNaturalW = s.width || 0;
       st.camNaturalH = s.height || 0;
       st.camResLabel = (s.width && s.height)
         ? (s.width + "×" + s.height + (s.frameRate ? (" • " + Math.round(s.frameRate) + "fps") : ""))
         : (isHoriz ? "16:9 HD" : "9:16 HD");
-      // SMART VERTICAL FULL-SENSOR UPGRADE: If Android HAL forced cropped 16:9 (e.g. 1280x720) in Vertical mode,
-      // switch to full-height High-Res 4:3 sensor (1440x1080 / 1280x960) for sharper HD & wider vertical framing!
-      if (!isHoriz && vt && s.width && s.height && (s.width / s.height) > 1.52 && typeof vt.applyConstraints === "function") {
-        var _caps = (typeof vt.getCapabilities === "function") ? (vt.getCapabilities() || {}) : {};
-        var _maxH = (_caps.height && _caps.height.max) ? _caps.height.max : 1080;
-        var _bestH = isSd ? 720 : (_maxH >= 1080 ? 1080 : 960);
-        var _bestW = Math.round(_bestH * (4 / 3));
-        vt.applyConstraints({ width: { ideal: _bestW }, height: { ideal: _bestH }, aspectRatio: { ideal: 4 / 3 }, frameRate: { ideal: 30 } }).then(function() {
-          var s2 = vt.getSettings ? vt.getSettings() : {};
-          if (s2.width && s2.height) {
-            st.camNaturalW = s2.width; st.camNaturalH = s2.height;
-            st.camResLabel = s2.width + "×" + s2.height + (s2.frameRate ? (" • " + Math.round(s2.frameRate) + "fps") : "");
-          }
-          kcApplyCameraHardwareBoost(vt);
-          applyVideoElementVisuals();
-          syncStageHudInPlace();
-        }).catch(function() { kcApplyCameraHardwareBoost(vt); });
-      } else {
-        kcApplyCameraHardwareBoost(vt);
-      }
 
       bindStreamsToStageGrid();
       syncStageHudInPlace();
@@ -1366,7 +1304,7 @@
         var stream = getActiveBroadcastOutputStream();
         if (!stream || !stream.getVideoTracks().length) { toast("कैमरा स्ट्रीम उपलब्ध नहीं है"); return; }
         var mime = pickFastHardwareMime();
-        var bps = (st.qualityMode === "sd") ? 2200000 : ((st.qualityMode === "hd") ? 5800000 : 3400000);
+        var bps = (st.qualityMode === "sd") ? 2200000 : ((st.qualityMode === "hd") ? 4800000 : 3200000);
         var aBps = 160000;
         var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: aBps };
         if (mime) opts.mimeType = mime;
@@ -1620,7 +1558,7 @@
         } catch (eb) {}
       }
       try { ctx.filter = "none"; } catch (ef2) {}
-      if (isHostTile && (st.ringLight || st.nightMode)) {
+      if (isHostTile && st.ringLight) {
         var rg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.42, Math.min(w, h) * 0.12, x + w * 0.5, y + h * 0.45, Math.max(w, h) * 0.72);
         rg.addColorStop(0, "rgba(255, 248, 232, 0.14)");
         rg.addColorStop(1, "rgba(255, 248, 232, 0.0)");
@@ -1858,7 +1796,7 @@
   function getActiveBroadcastOutputStream() {
     var st = ensureStudioState();
     var gIds = Object.keys(st.guestPeers || {});
-    var hasVisualEffects = (st.activeFilter && st.activeFilter !== "natural") || ((st.beautyLevel || 0) > 0) || !!st.ringLight || !!st.nightMode || (Number(st.userZoom || 1) > 1.02) || !!st.stagePoemVisible || (st.facingMode === "user" && !!st.mirrorFront);
+    var hasVisualEffects = (st.activeFilter && st.activeFilter !== "natural") || ((st.beautyLevel || 0) > 0) || !!st.ringLight || (Number(st.userZoom || 1) > 1.02) || !!st.stagePoemVisible || (st.facingMode === "user" && !!st.mirrorFront);
     var hasFrameOrLt = (st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird);
 
     if (gIds.length === 0 && !hasFrameOrLt && !hasVisualEffects) {
@@ -1872,7 +1810,7 @@
     var H = isH ? 720 : 1280;
     if (!mgCanvas) {
       mgCanvas = document.createElement("canvas");
-      mgCtx = mgCanvas.getContext("2d", { alpha: false }); try { mgCtx.imageSmoothingEnabled = true; mgCtx.imageSmoothingQuality = "high"; } catch (eSm) {}
+      mgCtx = mgCanvas.getContext("2d", { alpha: false });
     }
     if (mgCanvas.width !== W || mgCanvas.height !== H) {
       mgCanvas.width = W; mgCanvas.height = H;
@@ -2831,7 +2769,6 @@
           "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcSetBeautyLevelV2605(70)\">✨ ऑटो</button>" +
         "</div>" +
         "<div class=\"kcs18-chip-row\">" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.nightMode ? "active" : "") + "\" onclick=\"kcs16Action('toggleNightMode')\">🌙 नाइट विज़न (अंधेरे में साफ़): " + (st.nightMode ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "saver" ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">💾 कॉम्पैक्ट HD (~8MB/मि)</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">✨ अल्ट्रा HD 720p</button>" +
@@ -3201,7 +3138,6 @@
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.showLowerThird ? "active" : "") + "\" title=\"कवि नाम-पट्टी ON/OFF\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.liveStageDrawer === "music" || activeMusicTrackId ? "active" : "") + "\" title=\"संगीत चुनें / चलाएँ\" onclick=\"kcs16Action('liveDrawer','music')\">🎵</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.micMuted ? "active" : "") + "\" title=\"माइक म्यूट/अनम्यूट\" onclick=\"kcs16Action('toggleMic')\">" + (st.micMuted ? "🔇" : "🎙️") + "</button>" +
-            "<button type=\"button\" class=\"kcs18-rail-btn " + (st.nightMode ? "active" : "") + "\" title=\"अंधेरे में साफ़ HD (नाइट विज़न + फ्लैश)\" onclick=\"kcs16Action('toggleNightMode')\">🌙</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.ringLight ? "active" : "") + "\" title=\"फेस लाइट\" onclick=\"kcs16Action('toggleRingLight')\">☀️</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn\" title=\"कैमरा पलटें\" onclick=\"kcs16Action('switchCam')\">🔄</button>" +
             (!st.isRecording && !st.isLiveOnApp
@@ -3460,10 +3396,10 @@
       if (st.isCameraReady) {
         var _vtO = (hostCamStream && hostCamStream.getVideoTracks) ? hostCamStream.getVideoTracks()[0] : null;
         var _iH = (st.orientation === "horizontal");
-        var _oW = _iH ? (st.qualityMode === "hd" ? 1280 : 854) : (st.qualityMode === "hd" ? 720 : 480);
-        var _oH = _iH ? (st.qualityMode === "hd" ? 720 : 480) : (st.qualityMode === "hd" ? 1280 : 854);
+        var _oW = _iH ? (st.qualityMode === "hd" ? 1280 : 854) : (st.qualityMode === "hd" ? 1280 : (st.qualityMode === "sd" ? 640 : 960));
+        var _oH = _iH ? (st.qualityMode === "hd" ? 720 : 480) : (st.qualityMode === "hd" ? 960 : (st.qualityMode === "sd" ? 480 : 720));
         if (_vtO && _vtO.readyState === "live" && typeof _vtO.applyConstraints === "function") {
-          _vtO.applyConstraints({ width: { ideal: _oW }, height: { ideal: _oH }, aspectRatio: { ideal: _iH ? (16 / 9) : (9 / 16) }, frameRate: { ideal: 30 } }).then(function() {
+          _vtO.applyConstraints({ width: { ideal: _oW }, height: { ideal: _oH }, frameRate: { ideal: 30 } }).then(function() {
             var _sO = _vtO.getSettings ? _vtO.getSettings() : {};
             if (_sO.width && _sO.height) { st.camNaturalW = _sO.width; st.camNaturalH = _sO.height; st.camResLabel = _sO.width + "×" + _sO.height + " • 30fps"; }
             bindStreamsToStageGrid(); applyVideoElementVisuals(); syncStageHudInPlace();
@@ -3478,14 +3414,13 @@
       var dQ = document.getElementById("kcs18-dock-body");
       if (dQ) dQ.innerHTML = buildDockBodyHTML();
       var isH = (st.orientation === "horizontal");
-      var qW = isH ? (st.qualityMode === "hd" ? 1280 : (st.qualityMode === "sd" ? 854 : 1024)) : (st.qualityMode === "hd" ? 720 : (st.qualityMode === "sd" ? 480 : 600));
-      var qH = isH ? (st.qualityMode === "hd" ? 720 : (st.qualityMode === "sd" ? 480 : 576)) : (st.qualityMode === "hd" ? 1280 : (st.qualityMode === "sd" ? 854 : 1066));
-      var qAr = isH ? (16 / 9) : (9 / 16);
+      var qW = isH ? (st.qualityMode === "hd" ? 1280 : (st.qualityMode === "sd" ? 854 : 1024)) : (st.qualityMode === "hd" ? 1280 : (st.qualityMode === "sd" ? 640 : 960));
+      var qH = isH ? (st.qualityMode === "hd" ? 720 : (st.qualityMode === "sd" ? 480 : 576)) : (st.qualityMode === "hd" ? 960 : (st.qualityMode === "sd" ? 480 : 720));
       var vtQ = (hostCamStream && hostCamStream.getVideoTracks) ? hostCamStream.getVideoTracks()[0] : null;
       if (st.isCameraReady && !st.isRecording && vtQ && vtQ.readyState === "live" && typeof vtQ.applyConstraints === "function") {
         st.camResLabel = qW + "×" + qH + " • 30fps";
         syncStageHudInPlace();
-        vtQ.applyConstraints({ width: { ideal: qW }, height: { ideal: qH }, aspectRatio: { ideal: qAr }, frameRate: { ideal: 30 } }).then(function() {
+        vtQ.applyConstraints({ width: { ideal: qW }, height: { ideal: qH }, frameRate: { ideal: 30 } }).then(function() {
           var sQ = vtQ.getSettings ? vtQ.getSettings() : {};
           if (sQ.width && sQ.height) {
             st.camNaturalW = sQ.width;
@@ -3514,34 +3449,6 @@
     if (act === "toggleMirror") {
       st.mirrorFront = !st.mirrorFront; applyVideoElementVisuals();
       var dM = document.getElementById("kcs18-dock-body"); if (dM) dM.innerHTML = buildDockBodyHTML(); return;
-    }
-    if (act === "toggleNightMode") {
-      st.nightMode = !st.nightMode;
-      st.torchOn = (st.nightMode && st.facingMode === "environment");
-      if (st.nightMode && st.facingMode === "user") {
-        st.ringLight = true;
-        st.ringLightMode = "night_boost";
-      } else if (!st.nightMode && st.ringLightMode === "night_boost") {
-        st.ringLight = false;
-        st.ringLightMode = "daylight";
-      }
-      var stgN = document.getElementById("kcs18-stage");
-      if (stgN) {
-        stgN.classList.toggle("night-vision-on", !!st.nightMode);
-        stgN.classList.toggle("ring-light-on", !!(st.ringLight || st.nightMode));
-      }
-      document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleNightMode']").forEach(function(b) {
-        b.classList.toggle("active", !!st.nightMode);
-      });
-      kcApplyCameraHardwareBoost();
-      applyVideoElementVisuals();
-      if (typeof window.kcSyncNightGlowOverlay === "function") window.kcSyncNightGlowOverlay();
-      var dN = document.getElementById("kcs18-dock-body");
-      if (dN && st.dockTab === "look") dN.innerHTML = buildDockBodyHTML();
-      toast(st.nightMode
-        ? (st.facingMode === "environment" ? "🌙 नाइट विज़न + फ्लैश टॉर्च चालू — अंधेरे में साफ़ HD ✓" : "🌙 नाइट विज़न + स्क्रीन सॉफ्टबॉक्स चालू — अंधेरे में साफ़ HD ✓")
-        : "🌙 नाइट विज़न बंद");
-      return;
     }
     if (act === "toggleRingLight") {
       st.ringLight = !st.ringLight;
@@ -4391,7 +4298,7 @@
 
   function syncRealRingLightOverlay() {
     var st = window.chaupalStudioState || {};
-    var on = !!(st.ringLight || (st.nightMode && st.facingMode !== "environment"));
+    var on = !!st.ringLight;
     var mode = st.ringLightMode || "daylight";
     // Remove any legacy fullscreen-blocking fixed overlay
     var legacyOv = document.getElementById("kc-real-ring-light-ov");
@@ -4417,15 +4324,8 @@
       rose:     { edge: "rgba(255,196,220,0.48)", wash: "rgba(255,214,230,0.07)" }
     };
     var c = colors[mode] || colors.daylight;
-    var isNightBoost = !!(st.nightMode && st.facingMode !== "environment");
-    glow.classList.toggle("is-night-boost", isNightBoost);
-    if (isNightBoost) {
-      glow.style.boxShadow = "";
-      glow.style.background = "";
-    } else {
-      glow.style.boxShadow = "inset 0 0 26px 8px " + c.edge;
-      glow.style.background = "radial-gradient(circle at 50% 42%, " + c.wash + " 0%, transparent 68%)";
-    }
+    glow.style.boxShadow = "inset 0 0 26px 8px " + c.edge;
+    glow.style.background = "radial-gradient(circle at 50% 42%, " + c.wash + " 0%, transparent 68%)";
 
     // Update rail button state in-place without rebuilding stage DOM!
     var vEl = document.getElementById("kcs18-live-video");
@@ -4434,7 +4334,6 @@
     }
   }
 
-  window.kcSyncNightGlowOverlay = syncRealRingLightOverlay;
   window.kcCycleRingLightV2605 = function() {
     var st = window.chaupalStudioState;
     if (!st) return;
