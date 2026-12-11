@@ -155,25 +155,38 @@ async function sendFcm(p,tk,msg){
 async function resolveFb(req){
   const raw=(new URL(req.url).searchParams.get("url")||"").trim();
   if(!raw||!/^https?:\/\/(?:[a-z0-9-]+\.)?(?:facebook\.com|fb\.watch|fb\.com)\//i.test(raw))return jr({ok:false,error:"invalid_facebook_url"},400);
-  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
-  let resolvedUrl=raw,thumb="",title="",directUrl="";
-  try{
-    const r=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.7"}},4500);
-    if(r&&r.url&&/^https?:\/\//i.test(r.url))resolvedUrl=r.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
-    const h=await r.text().catch(()=>"");
-    if(h){
-      const mc=h.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)||h.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
-      if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=mc[1].replace(/&amp;/g,"&");
-      const mi=h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
-      if(mi&&mi[1])thumb=mi[1].replace(/&amp;/g,"&");
-      const mt=h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
-      if(mt&&mt[1])title=mt[1].replace(/&amp;/g,"&").trim();
-      const mv=h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["'](https?:[^"']+)["']/i);
-      if(mv&&mv[1]){directUrl=mv[1].replace(/\\u0025/g,"%").replace(/\\\//g,"/").replace(/&amp;/g,"&");}
+  try{const ck=new Request("https://kc-fb-cache-v2.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
+  let resolvedUrl=raw,thumb="",title="",directUrl="",videoId="";
+  const cleanVal=v=>String(v||"").replace(/\\u0025/g,"%").replace(/\\u0026/g,"&").replace(/\\\//g,"/").replace(/&amp;/g,"&").trim();
+  const parseHtml=(h)=>{
+    if(!h)return;
+    const mc=h.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)||h.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
+    if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=cleanVal(mc[1]);
+    if(!thumb){const mi=h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);if(mi&&mi[1])thumb=cleanVal(mi[1]);}
+    if(!title){const mt=h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);if(mt&&mt[1])title=cleanVal(mt[1]);}
+    if(!videoId){const idm=(resolvedUrl+" "+h.slice(0,25000)).match(/(?:\/videos\/|\/reel\/|[?&]v=|video_id["':=\\]+)(\d{8,20})/);if(idm&&idm[1])videoId=idm[1];}
+    if(!directUrl){
+      const mv=h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"hd_src(?:_no_ratelimit)?"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"sd_src(?:_no_ratelimit)?"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["'](https?:[^"']+)["']/i);
+      if(mv&&mv[1]){const u=cleanVal(mv[1]);if(/^https?:\/\//i.test(u)&&!/facebook\.com\/login/i.test(u))directUrl=u;}
     }
+  };
+  try{
+    const r1=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.8"}},3800);
+    if(r1&&r1.url&&/^https?:\/\//i.test(r1.url)&&!/\/login/i.test(r1.url))resolvedUrl=r1.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
+    parseHtml(await r1.text().catch(()=>""));
   }catch(e){}
-  const resp=jr({ok:true,rawUrl:raw,resolvedUrl,directUrl,thumb,title,isReel:/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw)},200,{"Cache-Control":"public, max-age=1800"});
-  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
+  if(!directUrl){
+    try{
+      const target2=resolvedUrl.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
+      const r2=await fTo(target2,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.8","Sec-Fetch-Mode":"navigate"}},3800);
+      if(r2&&r2.url&&/^https?:\/\//i.test(r2.url)&&!/\/login/i.test(r2.url))resolvedUrl=r2.url;
+      parseHtml(await r2.text().catch(()=>""));
+    }catch(e){}
+  }
+  const isReel=/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw);
+  const canonicalEmbedUrl=videoId?(isReel?`https://www.facebook.com/reel/${videoId}/`:`https://www.facebook.com/watch/?v=${videoId}`):resolvedUrl;
+  const resp=jr({ok:true,rawUrl:raw,resolvedUrl,canonicalEmbedUrl,videoId,directUrl,thumb,title,isReel},200,{"Cache-Control":"public, max-age=1800"});
+  try{const ck=new Request("https://kc-fb-cache-v2.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
   return resp;
 }
 async function uploadR2(req,env){

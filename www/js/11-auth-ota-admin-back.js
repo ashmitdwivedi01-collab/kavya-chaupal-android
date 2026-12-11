@@ -1215,31 +1215,52 @@
       var directFbMp4 = v._fbDirectUrl || (warmMeta && warmMeta.directUrl) || "";
       var fbBoxCls = isFbReel ? "fb-reel-embed-box" : "yt-embed-box";
       var fbThumbSrc = v.thumb || (warmMeta && warmMeta.thumb) || "";
-      var fbIframeSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fastUrl) + "&show_text=false&autoplay=true&t=0";
+      var isShortUnresolved = (!v.fbResolvedUrl && !warmMeta && /fb\.watch\/|\/share\/[vr]\//i.test(rawUrl));
+      var idM = String(fastUrl).match(/(?:\/videos\/|\/reel\/|[?&]v=)(\d{8,})/);
+      var canonicalFbUrl = idM ? ("https://www.facebook.com/" + (isFbReel ? ("reel/" + idM[1] + "/") : ("watch/?v=" + idM[1]))) : fastUrl;
+      var fbIframeSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(canonicalFbUrl) + "&show_text=false&t=0&locale=hi_IN";
+
+      window._kcFbAltMode = 0;
+      window.kcSwitchFbAltPlayer = function(origRaw, canonUrl) {
+        var stg = document.getElementById("kc-fb-player-stage");
+        if (!stg) return;
+        window._kcFbAltMode = ((window._kcFbAltMode || 0) + 1) % 3;
+        var mode = window._kcFbAltMode;
+        var uUse = (mode === 1) ? origRaw : canonUrl;
+        var srcNow = (mode === 2)
+          ? ("https://www.facebook.com/plugins/post.php?href=" + encodeURIComponent(canonUrl) + "&show_text=false&locale=hi_IN")
+          : ("https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(uUse) + "&show_text=false&t=0&locale=hi_IN");
+        stg.innerHTML = '<iframe id="kc-fb-vid-iframe" referrerpolicy="no-referrer" loading="eager" src="' + srcNow + '" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+        if (typeof showToast === "function") showToast("🔄 वैकल्पिक Facebook प्लेयर #" + (mode + 1) + " लोड हो रहा है…");
+      };
+
       if (directFbMp4) {
         playerHtml =
           '<div id="kc-fb-player-stage" class="' + fbBoxCls + '" style="background:#000;">' +
             '<video id="kc-fb-direct-video" src="' + escFn(directFbMp4) + '" poster="' + escFn(fbThumbSrc) + '" controls autoplay playsinline webkit-playsinline preload="auto" style="width:100%;height:100%;object-fit:contain;background:#000;display:block;"></video>' +
           '</div>' +
-          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 10px;">' +
-            '<span style="font-size:11px; color:#15803D; font-weight:700;">⚡ अल्ट्रा-फ़ास्ट डायरेक्ट Facebook प्लेयर</span>' +
-            '<a id="kc-fb-vid-ext-lnk" href="' + escFn(fastUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--primary); font-weight:700; text-decoration:underline;">📘 Facebook ऐप में देखें ↗</a>' +
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:4px 0 10px;">' +
+            '<span style="font-size:11.5px; color:#15803D; font-weight:800;">⚡ डायरेक्ट HD Facebook प्लेयर</span>' +
+            '<a id="kc-fb-vid-ext-lnk" href="' + escFn(canonicalFbUrl) + '" target="_blank" rel="noopener" class="action-btn gold" style="padding:6px 12px; font-size:11.5px; text-decoration:none;">📘 Facebook ऐप में देखें ↗</a>' +
           '</div>';
       } else {
         playerHtml =
           '<div id="kc-fb-player-stage" class="' + fbBoxCls + '" style="position:relative; background:#0F070A;">' +
-            '<div id="kc-fb-fast-loader" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;background:rgba(14,5,9,0.82);color:#FFF8EA;">' +
+            '<div id="kc-fb-fast-loader" style="position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px;text-align:center;background:rgba(14,5,9,0.86);color:#FFF8EA;">' +
               (fbThumbSrc ? '<img src="' + escFn(fbThumbSrc) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0.28;pointer-events:none;" />' : '') +
               '<div style="position:relative;z-index:1;font-size:28px;">⚡</div>' +
-              '<div style="position:relative;z-index:1;font-size:13px;font-weight:800;color:#FEF08A;">Facebook वीडियो तुरंत लोड हो रहा है…</div>' +
-              '<a href="' + escFn(fastUrl) + '" target="_blank" rel="noopener" class="action-btn gold" style="position:relative;z-index:1;padding:6px 13px;font-size:11.5px;text-decoration:none;">📘 सीधे Facebook ऐप में चलाएँ ↗</a>' +
+              '<div style="position:relative;z-index:1;font-size:13px;font-weight:800;color:#FEF08A;">' + (isShortUnresolved ? 'Facebook शेयर लिंक सत्यापित हो रहा है…' : 'Facebook वीडियो लोड हो रहा है…') + '</div>' +
+              '<a href="' + escFn(canonicalFbUrl) + '" target="_blank" rel="noopener" class="action-btn gold" style="position:relative;z-index:1;padding:7px 14px;font-size:12px;text-decoration:none;">📘 सीधे Facebook ऐप में चलाएँ ↗</a>' +
             '</div>' +
-            '<iframe id="kc-fb-vid-iframe" loading="eager" src="' + fbIframeSrc + '" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen onload="var l=document.getElementById(\'kc-fb-fast-loader\');if(l)l.style.display=\'none\';"></iframe>' +
+            (isShortUnresolved
+              ? ''
+              : '<iframe id="kc-fb-vid-iframe" referrerpolicy="no-referrer" loading="eager" src="' + fbIframeSrc + '" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen onload="var l=document.getElementById(\'kc-fb-fast-loader\');if(l)l.style.display=\'none\';"></iframe>') +
           '</div>' +
-          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin:-4px 0 10px;">' +
-            '<span style="font-size:11px; color:var(--text-muted);">📘 Facebook ' + (isFbReel ? 'रील' : 'वीडियो') + ' प्लेयर</span>' +
-            '<a id="kc-fb-vid-ext-lnk" href="' + escFn(fastUrl) + '" target="_blank" rel="noopener" style="font-size:11.5px; color:var(--primary); font-weight:700; text-decoration:underline;">⚡ Facebook ऐप में तुरंत देखें ↗</a>' +
-          '</div>';
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:7px; flex-wrap:wrap; margin:5px 0 6px;">' +
+            '<button type="button" class="sm-btn" onclick="kcSwitchFbAltPlayer(dec(\'' + argFn(rawUrl) + '\'), dec(\'' + argFn(canonicalFbUrl) + '\'))">🔄 वैकल्पिक प्लेयर</button>' +
+            '<a id="kc-fb-vid-ext-lnk" href="' + escFn(canonicalFbUrl) + '" target="_blank" rel="noopener" class="action-btn gold" style="padding:6px 13px; font-size:11.5px; text-decoration:none;">📘 Facebook ऐप में तुरंत देखें ↗</a>' +
+          '</div>' +
+          '<div style="font-size:11px; color:var(--text-muted); margin-bottom:10px; line-height:1.45;">नोट: यदि Facebook पर इस पोस्ट की प्राइवेसी/एम्बेडिंग प्रतिबंधित हो, तो ऊपर <b>‘Facebook ऐप में तुरंत देखें’</b> बटन से वीडियो बिना रुकावट चलेगा।</div>';
       }
     } else if (driveId) {
       playerHtml =
@@ -1301,42 +1322,71 @@
         var stg = document.getElementById("kc-fb-player-stage");
         if (!stg) return;
         var fallUrl = v.fbResolvedUrl || fbPlayUrl;
-        stg.innerHTML = '<iframe id="kc-fb-vid-iframe" loading="eager" src="https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(fallUrl) + '&show_text=false&autoplay=true&t=0" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+        stg.innerHTML = '<iframe id="kc-fb-vid-iframe" referrerpolicy="no-referrer" loading="eager" src="https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(fallUrl) + '&show_text=false&t=0&locale=hi_IN" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
       };
     }
     if (isFb && !fbDirEl && typeof window.kcResolveFacebookMetaViaWorker === "function") {
+      var mountResolvedFbIframe = function(targetUrl, reelFlag) {
+        var stgM = document.getElementById("kc-fb-player-stage");
+        if (!stgM) return;
+        if (reelFlag) stgM.className = "fb-reel-embed-box";
+        var ifrSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(targetUrl) + "&show_text=false&t=0&locale=hi_IN";
+        var curIfr = document.getElementById("kc-fb-vid-iframe");
+        if (curIfr) {
+          if (curIfr.src !== ifrSrc) curIfr.src = ifrSrc;
+        } else {
+          var nf = document.createElement("iframe");
+          nf.id = "kc-fb-vid-iframe";
+          nf.referrerPolicy = "no-referrer";
+          nf.loading = "eager";
+          nf.src = ifrSrc;
+          nf.setAttribute("scrolling", "no");
+          nf.setAttribute("frameborder", "0");
+          nf.setAttribute("allow", "autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen");
+          nf.setAttribute("allowfullscreen", "true");
+          nf.onload = function() { var l = document.getElementById("kc-fb-fast-loader"); if (l) l.style.display = "none"; };
+          stgM.appendChild(nf);
+        }
+      };
+      var _fbMountGuard = setTimeout(function() {
+        if (!document.getElementById("kc-fb-vid-iframe") && !document.getElementById("kc-fb-direct-video")) {
+          mountResolvedFbIframe(v.fbResolvedUrl || fbPlayUrl, isFbReel);
+        }
+      }, 2600);
       window.kcResolveFacebookMetaViaWorker(rawUrl).then(function(fbMeta) {
-        if (!fbMeta || !fbMeta.ok) return;
+        clearTimeout(_fbMountGuard);
+        if (!fbMeta || !fbMeta.ok) {
+          if (!document.getElementById("kc-fb-vid-iframe")) mountResolvedFbIframe(v.fbResolvedUrl || fbPlayUrl, isFbReel);
+          return;
+        }
         window._kcFbWarmCache = window._kcFbWarmCache || {};
         window._kcFbWarmCache[rawUrl] = fbMeta;
         if (fbMeta.thumb && !v.thumb) v.thumb = fbMeta.thumb;
         if (fbMeta.isReel) v.orientation = "vertical";
-        if (fbMeta.resolvedUrl && fbMeta.resolvedUrl !== v.fbResolvedUrl) {
-          v.fbResolvedUrl = fbMeta.resolvedUrl;
+        var bestUrl = fbMeta.canonicalEmbedUrl || fbMeta.resolvedUrl || v.fbResolvedUrl || fbPlayUrl;
+        if (bestUrl && bestUrl !== v.fbResolvedUrl) {
+          v.fbResolvedUrl = bestUrl;
           if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", v.id, v);
         }
         var extLnk = document.getElementById("kc-fb-vid-ext-lnk");
-        if (extLnk && fbMeta.resolvedUrl) extLnk.href = fbMeta.resolvedUrl;
-        // If direct MP4 stream found & iframe still loading, switch immediately to ultra-fast native <video>!
-        var ldr = document.getElementById("kc-fb-fast-loader");
+        if (extLnk && bestUrl) extLnk.href = bestUrl;
         var stg2 = document.getElementById("kc-fb-player-stage");
-        if (fbMeta.directUrl && stg2 && ldr && ldr.style.display !== "none") {
+        if (fbMeta.directUrl && stg2) {
           v._fbDirectUrl = fbMeta.directUrl;
+          if (fbMeta.isReel) stg2.className = "fb-reel-embed-box";
           stg2.innerHTML = '<video id="kc-fb-direct-video" src="' + escFn(fbMeta.directUrl) + '" poster="' + escFn(v.thumb || fbMeta.thumb || "") + '" controls autoplay playsinline webkit-playsinline preload="auto" style="width:100%;height:100%;object-fit:contain;background:#000;display:block;"></video>';
           var dv2 = document.getElementById("kc-fb-direct-video");
           if (dv2) dv2.onerror = function() {
-            var uF = fbMeta.resolvedUrl || fbPlayUrl;
-            stg2.innerHTML = '<iframe id="kc-fb-vid-iframe" loading="eager" src="https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(uF) + '&show_text=false&autoplay=true&t=0" scrolling="no" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+            stg2.innerHTML = '';
+            mountResolvedFbIframe(bestUrl, !!fbMeta.isReel);
           };
           return;
         }
-        var ifr = document.getElementById("kc-fb-vid-iframe");
-        if (ifr && fbMeta.resolvedUrl && (/fb\.watch\/|\/share\/[vr]\//i.test(rawUrl))) {
-          var nextSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbMeta.resolvedUrl) + "&show_text=false&autoplay=true&t=0";
-          if (ifr.src !== nextSrc) ifr.src = nextSrc;
-          if (fbMeta.isReel && ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
-        }
-      }).catch(function() {});
+        mountResolvedFbIframe(bestUrl, !!fbMeta.isReel);
+      }).catch(function() {
+        clearTimeout(_fbMountGuard);
+        if (!document.getElementById("kc-fb-vid-iframe")) mountResolvedFbIframe(v.fbResolvedUrl || fbPlayUrl, isFbReel);
+      });
     }
 
     var vpEl = document.getElementById("kcs16-vod-player");
@@ -3922,7 +3972,7 @@
             : ("<span style=\"width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:11px;font-weight:800;border:1.5px solid #FDE047;\">" + escSimple(String(p.poet || "क").charAt(0)) + "</span>");
           cap.innerHTML =
             "<div class=\"kc-reader-real-cover-title\">" + escSimple(p.title || "") + "</div>" +
-            (_cLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:12px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 6px #000;margin:4px 0 6px;\">“" + escSimple(_cLines.join(" / ").slice(0, 68)) + "”</div>") : "") +
+            (_cLines.length ? ("<div style=\"padding:6px 8px;border-radius:10px;background:rgba(16,5,9,0.68);border:1px solid rgba(247,220,139,0.4);font-family:'Tiro Devanagari Hindi',serif;font-size:12px;line-height:1.58;color:#FFF8E7;text-shadow:0 1px 4px #000;margin:4px 0 6px;\">" + _cLines.map(function(ln, li) { return "<div style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">" + escSimple((li === 0 ? "“" : "") + ln + (li === _cLines.length - 1 ? "”" : "")) + "</div>"; }).join("") + "</div>") : "") +
             "<div style=\"display:inline-flex;align-items:center;gap:6px;padding:3px 10px 3px 4px;border-radius:999px;background:rgba(16,5,9,0.84);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:11px;font-weight:800;\">" + _ptAvHtml + "<span>" + escSimple(p.poet || "काव्य चौपाल") + "</span></div>";
           box.appendChild(scrim);
           box.appendChild(cap);

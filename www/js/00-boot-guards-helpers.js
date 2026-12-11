@@ -471,6 +471,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     var cldName2El = document.getElementById("f-set-cld-name2");
     var cldPre2El = document.getElementById("f-set-cld-preset2");
     var r2ChkEl = document.getElementById("f-set-r2-enabled");
+    var diagEl = document.getElementById("kc-storage-diag-result");
     var cldName = cldNameEl ? cldNameEl.value.trim() : ((window.state && state.settings && state.settings.cloudinaryCloudName) || "");
     var cldPre = cldPreEl ? cldPreEl.value.trim() : ((window.state && state.settings && state.settings.cloudinaryUploadPreset) || "");
     var cldName2 = cldName2El ? cldName2El.value.trim() : ((window.state && state.settings && state.settings.cloudinaryBackupName) || "");
@@ -483,17 +484,65 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       state.settings.cloudinaryBackupPreset = cldPre2;
       state.settings.r2MediaEnabled = r2On;
     }
+
+    var setDiag = function(htmlStr, borderCol) {
+      if (!diagEl) return;
+      diagEl.style.display = "block";
+      diagEl.style.borderColor = borderCol || "var(--gold)";
+      diagEl.innerHTML = htmlStr;
+    };
+
     if (!cldName && !cldName2 && !r2On) {
-      if (typeof showToast === "function") showToast("⚠️ पहले ऊपर Cloudinary Cloud Name + Preset भरें या R2 चुनें");
+      var wBase = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+      if (typeof showToast === "function") showToast("🔍 वर्कर व क्लाउड स्टोरेज स्थिति जाँची जा रही है…");
+      setDiag("⏳ Cloudflare Worker व Firebase स्टोरेज स्थिति जाँची जा रही है…", "var(--gold)");
+      fetch(wBase + "/", { cache: "no-store" }).then(function(r) { return r.ok ? r.json() : null; }).then(function(info) {
+        var r2Ready = !!(info && info.r2MediaVault);
+        var fbOk = !!(window.db);
+        if (r2Ready) {
+          if (r2ChkEl) r2ChkEl.checked = true;
+          if (window.state && state.settings) state.settings.r2MediaEnabled = true;
+          setDiag(
+            "<div style=\"font-weight:800; color:#15803D; margin-bottom:4px;\">✅ Cloudflare R2 (10 GB फ्री) आपके वर्कर में सक्रिय मिला!</div>" +
+            "<div style=\"font-size:11.5px; line-height:1.55;\">चेकबॉक्स स्वतः टिक कर दिया गया है — बस नीचे <b>‘सेटिंग्स सहेजें’</b> दबा दें।</div>",
+            "#16A34A"
+          );
+          if (typeof showToast === "function") showToast("✅ Cloudflare R2 (10 GB फ्री) सक्रिय मिला — सेटिंग्स सहेजें!");
+        } else {
+          setDiag(
+            "<div style=\"font-weight:800; color:var(--primary); margin-bottom:5px;\">ℹ️ अभी अतिरिक्त 25 GB फ्री स्टोरेज नहीं जुड़ा है (Firebase सक्रिय: " + (fbOk ? "✅" : "⚠️") + ")</div>" +
+            "<div style=\"font-size:11.5px; line-height:1.65; color:var(--text);\">" +
+              "<b>2 मिनट में 25 GB मुफ़्त Cloudinary जोड़ने की विधि (बिना कार्ड):</b><br/>" +
+              "1. <a href=\"https://cloudinary.com/users/register_free\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary); font-weight:800; text-decoration:underline;\">cloudinary.com</a> पर निःशुल्क खाता बनाएँ।<br/>" +
+              "2. डैशबोर्ड से अपना <b>Cloud Name</b> कॉपी कर ऊपर पहले खाने में भरें।<br/>" +
+              "3. <i>Settings → Upload → Upload Presets → Add preset</i> में <b>Signing Mode = Unsigned</b> चुनकर सेव करें और Preset नाम दूसरे खाने में भरकर <b>सेटिंग्स सहेजें</b> दबाएँ।" +
+            "</div>",
+            "#D97706"
+          );
+          if (typeof showToast === "function") showToast("ℹ️ नीचे 2 मिनट की मुफ़्त सेटअप गाइड खुल गई है");
+        }
+      }).catch(function() {
+        setDiag(
+          "<div style=\"font-weight:800; color:var(--primary); margin-bottom:4px;\">ℹ️ 25 GB फ्री Cloudinary जोड़ने के लिए:</div>" +
+          "<div style=\"font-size:11.5px; line-height:1.6;\">1. <b>cloudinary.com</b> पर फ्री खाता बनाएँ → 2. <b>Cloud Name</b> ऊपर भरें → 3. <i>Upload Presets</i> में एक <b>Unsigned Preset</b> बनाकर नाम भरें और सेव करें।</div>",
+          "#D97706"
+        );
+      });
       return;
     }
+
     if (typeof showToast === "function") showToast("🧪 फ्री मल्टी-GB स्टोरेज कनेक्शन जाँचा जा रहा है…");
+    setDiag("⏳ कनेक्शन टेस्ट पिंग भेजा जा रहा है…", "var(--gold)");
     var pngBytes = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13,73,72,68,82,0,0,0,1,0,0,0,1,8,6,0,0,0,31,21,196,137,0,0,0,10,73,68,65,84,120,156,99,0,1,0,0,5,0,1,13,10,45,180,0,0,0,0,73,69,78,68,174,66,96,130]);
     var tinyBlob = new Blob([pngBytes], { type: "image/png" });
     window.kcUploadToFreeMediaVault(tinyBlob, "kavya_chaupal/test", "ping.png").then(function(res) {
-      if (typeof showToast === "function") showToast("🎉 100% सफल! " + (res.provider === "r2" ? "Cloudflare R2 (10 GB फ्री)" : "Cloudinary (25 GB फ्री)") + " सक्रिय है ✓");
+      var lbl = (res.provider === "r2" ? "Cloudflare R2 (10 GB फ्री)" : "Cloudinary (25 GB फ्री)");
+      setDiag("<div style=\"font-weight:800; color:#15803D;\">🎉 100% सफल! " + lbl + " पूरी तरह सक्रिय है ✓</div>", "#16A34A");
+      if (typeof showToast === "function") showToast("🎉 100% सफल! " + lbl + " सक्रिय है ✓");
     }).catch(function(err) {
-      if (typeof showToast === "function") showToast("⚠️ स्टोरेज जाँच विफल: " + String((err && err.message) || "कृपया नाम व Unsigned Preset जाँचें"));
+      var msg = String((err && err.message) || "कृपया Cloud Name व Unsigned Preset जाँचें");
+      setDiag("<div style=\"font-weight:800; color:#B91C1C;\">⚠️ स्टोरेज जाँच विफल: " + msg + "</div>", "#DC2626");
+      if (typeof showToast === "function") showToast("⚠️ स्टोरेज जाँच विफल: " + msg);
     });
   };
 

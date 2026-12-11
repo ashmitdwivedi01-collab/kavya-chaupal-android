@@ -1596,7 +1596,7 @@
     });
 
     // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!
-    document.querySelectorAll("img.poem-bhav-banner[data-kc-poem-id], img.spotlight-bhav-thumb[data-kc-poem-id]").forEach(function(imEl) {
+    document.querySelectorAll("img.poem-bhav-banner[data-kc-poem-id], .kc-flash-poster-box img.spotlight-bhav-thumb[data-kc-poem-id], img.spotlight-bhav-thumb[data-kc-poem-id]").forEach(function(imEl) {
       if (imEl.getAttribute("data-realvis") === "1") return;
       var pid = imEl.getAttribute("data-kc-poem-id") || "";
       var pm = byId[pid];

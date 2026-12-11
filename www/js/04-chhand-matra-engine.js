@@ -5157,7 +5157,7 @@
 
     var idxCur = ((jayantiIndex % list.length) + list.length) % list.length;
     var cur = list[idxCur] || list[0];
-    var curTh = window.kcBdayCardTheme || "royal_velvet";
+    var curTh = window.kcBdayCardTheme || "logo_darbar";
 
     var pillText = cur.isTributeDeath
       ? "🕯️ पुण्यतिथि / श्रद्धांजलि स्मरण"
@@ -5173,12 +5173,12 @@
       : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "royal_velvet", lbl: "👑 शाही लोगो-दरबार" },
-      { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
-      { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
-      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
-      { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
-      { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
+      { id: "logo_darbar", lbl: "👑 शाही लोगो-दरबार" },
+      { id: "swarna_pandulipi", lbl: "🪔 स्वर्ण पांडुलिपि" },
+      { id: "pushpa_toran", lbl: "🌺 पुष्प-तोरण उत्सव" },
+      { id: "suryoday_gaurav", lbl: "🌅 सूर्योदय गौरव" },
+      { id: "kavya_sandhya", lbl: "✨ काव्य-संध्या" },
+      { id: "rajasi_makhmal", lbl: "🏛️ राजसी मख़मल" }
     ];
     var themeRowHtml = !cur.isTributeDeath
       ? ("<div style=\"margin:8px 0 10px;\">" +
