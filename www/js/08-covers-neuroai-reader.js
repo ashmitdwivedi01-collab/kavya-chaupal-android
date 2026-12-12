@@ -1865,21 +1865,131 @@
 
   /* ---- 2C. UNLIMITED HD COVER STUDIO ACTIONS ---- */
 
-  /* ==================== TRUE POEM-NARRATIVE AI BHAV-CHITRA ENGINE (CLOUDFLARE WORKERS AI /bhav-art) ==================== */
-  var KC_AI_BHAV_LS_KEY = "kc_ai_bhav_art_v1";
+  /* ==================== TRUE POEM-NARRATIVE AI BHAV-CHITRA ENGINE (PERMANENT CLOUD + INDEXEDDB CACHE) ==================== */
+  var KC_AI_BHAV_URL_LS_KEY = "kc_ai_bhav_urls_v2";
+  var KC_AI_BHAV_IDB_NAME = "kc_ai_bhav_idb_v1";
+  var KC_AI_BHAV_IDB_STORE = "covers";
   var _kcAiBhavCache = {};
   var _kcAiBhavInFlight = {};
-  try { _kcAiBhavCache = JSON.parse(localStorage.getItem(KC_AI_BHAV_LS_KEY) || "{}") || {}; } catch (e) { _kcAiBhavCache = {}; }
 
-  function kcSaveAiBhavLocalCache() {
+  // 1. Synchronous 0.1ms load of tiny HTTP URLs map (NEVER stores giant base64 blobs in localStorage!)
+  try {
+    var _rawUrls = JSON.parse(localStorage.getItem(KC_AI_BHAV_URL_LS_KEY) || "{}") || {};
+    Object.keys(_rawUrls).forEach(function(k) {
+      var v = _rawUrls[k];
+      if (typeof v === "string" && v.indexOf("http") === 0) _kcAiBhavCache[k] = v;
+    });
+    // Migrate any HTTP URLs from legacy key & immediately free legacy bloated base64 key!
+    var _oldRaw = localStorage.getItem("kc_ai_bhav_art_v1");
+    if (_oldRaw) {
+      try {
+        var _oldObj = JSON.parse(_oldRaw);
+        Object.keys(_oldObj || {}).forEach(function(k) {
+          if (typeof _oldObj[k] === "string" && _oldObj[k].indexOf("http") === 0 && !_kcAiBhavCache[k]) _kcAiBhavCache[k] = _oldObj[k];
+        });
+      } catch (e2) {}
+      localStorage.removeItem("kc_ai_bhav_art_v1");
+      localStorage.setItem(KC_AI_BHAV_URL_LS_KEY, JSON.stringify(_kcAiBhavCache));
+    }
+  } catch (e) {}
+
+  function kcOpenBhavIdb(cb) {
     try {
-      var ks = Object.keys(_kcAiBhavCache);
-      if (ks.length > 90) {
-        ks.slice(0, ks.length - 90).forEach(function(k) { delete _kcAiBhavCache[k]; });
-      }
-      localStorage.setItem(KC_AI_BHAV_LS_KEY, JSON.stringify(_kcAiBhavCache));
-    } catch (e) {}
+      if (typeof indexedDB === "undefined") { cb(null); return; }
+      var req = indexedDB.open(KC_AI_BHAV_IDB_NAME, 1);
+      req.onupgradeneeded = function(ev) {
+        var db0 = ev.target.result;
+        if (!db0.objectStoreNames.contains(KC_AI_BHAV_IDB_STORE)) db0.createObjectStore(KC_AI_BHAV_IDB_STORE);
+      };
+      req.onsuccess = function(ev) { cb(ev.target.result); };
+      req.onerror = function() { cb(null); };
+    } catch (e) { cb(null); }
   }
+
+  function kcSaveAiBhavPermanent(pid, urlOrData) {
+    if (!pid || !urlOrData) return;
+    var k = String(pid);
+    _kcAiBhavCache[k] = urlOrData;
+    // Save tiny HTTPS URLs to localStorage for 0ms synchronous render on next launch
+    if (urlOrData.indexOf("http") === 0) {
+      try {
+        var urlsOnly = {};
+        Object.keys(_kcAiBhavCache).forEach(function(key) {
+          if (typeof _kcAiBhavCache[key] === "string" && _kcAiBhavCache[key].indexOf("http") === 0) {
+            urlsOnly[key] = _kcAiBhavCache[key];
+          }
+        });
+        localStorage.setItem(KC_AI_BHAV_URL_LS_KEY, JSON.stringify(urlsOnly));
+      } catch (e) {}
+    }
+    // Always store in IndexedDB (100+ MB capacity — NEVER expires, NEVER hits 5MB quota!)
+    kcOpenBhavIdb(function(idb) {
+      if (!idb) return;
+      try {
+        var tx = idb.transaction(KC_AI_BHAV_IDB_STORE, "readwrite");
+        tx.objectStore(KC_AI_BHAV_IDB_STORE).put(urlOrData, k);
+      } catch (e) {}
+    });
+  }
+
+  function kcApplyCoverUrlToAllDomNodes(pid, imgUrl) {
+    if (!pid || !imgUrl) return;
+    var spid = String(pid);
+    // 1. Update every poem card & carousel slide matching this poemId across Home, Shelves & Kavya Kosh
+    document.querySelectorAll(".kc-cine-card, .kc-cine-slide").forEach(function(card) {
+      if (card.getAttribute("data-kc-imp-id") !== spid) return;
+      var fr = card.querySelector(".kc-poster-frame");
+      if (!fr) return;
+      var im = fr.querySelector("img:not(.kc-real-photo-layer)");
+      if (im) {
+        im.referrerPolicy = "no-referrer";
+        im.style.objectFit = "cover";
+        if (im.src !== imgUrl) im.src = imgUrl;
+      }
+      fr.setAttribute("data-realvis", "1");
+    });
+    // 2. Update Flash Corner spotlight & poet profile banners
+    document.querySelectorAll("img[data-kc-poem-id]").forEach(function(imEl) {
+      if (imEl.getAttribute("data-kc-poem-id") !== spid) return;
+      imEl.referrerPolicy = "no-referrer";
+      imEl.style.objectFit = "cover";
+      if (imEl.src !== imgUrl) imEl.src = imgUrl;
+      imEl.setAttribute("data-realvis", "1");
+    });
+    // 3. Update open Reader modal if viewing this poem
+    if (window.state && state.currentReaderPoemId === spid && typeof window.kcSyncExactCoverInReader === "function") {
+      window.kcSyncExactCoverInReader(spid);
+    }
+  }
+  window.kcApplyCoverUrlToAllDomNodes = kcApplyCoverUrlToAllDomNodes;
+
+  // Hydrate all saved AI covers from IndexedDB asynchronously on boot (<20ms!)
+  kcOpenBhavIdb(function(idb) {
+    if (!idb) return;
+    try {
+      var tx = idb.transaction(KC_AI_BHAV_IDB_STORE, "readonly");
+      var st = tx.objectStore(KC_AI_BHAV_IDB_STORE);
+      var kReq = st.getAllKeys();
+      var vReq = st.getAll();
+      vReq.onsuccess = function() {
+        var keys = kReq.result || [];
+        var vals = vReq.result || [];
+        var applied = 0;
+        for (var i = 0; i < keys.length; i++) {
+          var k = String(keys[i]);
+          var v = vals[i];
+          if (k && typeof v === "string" && v.length > 20 && !_kcAiBhavCache[k]) {
+            _kcAiBhavCache[k] = v;
+            kcApplyCoverUrlToAllDomNodes(k, v);
+            applied++;
+          }
+        }
+        if (applied && typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
+          setTimeout(window.kcEnhancePosterFramesWithRealVisuals, 40);
+        }
+      };
+    } catch (e) {}
+  });
 
   window.kcGetCachedAiBhavForPoem = function(poem) {
     if (!poem) return "";
@@ -1892,8 +2002,7 @@
     };
     if (okUrl(poem.customCover)) return poem.customCover;
     if (okUrl(poem.aiBhavImage)) return poem.aiBhavImage;
-    // Accept poem.bhavImage ONLY if it is a genuine user upload OR a real Worker /media/bhav-art/ AI painting (REJECT old ugly canvas drawings!)
-    if (okUrl(poem.bhavImage) && (poem.isCustomUploadedCover || String(poem.bhavImage).indexOf("/media/bhav-art/") !== -1)) {
+    if (okUrl(poem.bhavImage) && (poem.isCustomUploadedCover || String(poem.bhavImage).indexOf("/media/bhav-art/") !== -1 || String(poem.bhavImage).indexOf("/bhav-art/img/") !== -1)) {
       return poem.bhavImage;
     }
     var cached = poem.id ? _kcAiBhavCache[String(poem.id)] : "";
@@ -1917,7 +2026,10 @@
     if (!opts.force && _kcAiBhavInFlight[pid]) return _kcAiBhavInFlight[pid];
     if (!opts.force && p) {
       var ex = window.kcGetCachedAiBhavForPoem(p);
-      if (ex) return Promise.resolve(ex);
+      if (ex) {
+        kcApplyCoverUrlToAllDomNodes(pid, ex);
+        return Promise.resolve(ex);
+      }
     }
 
     var title = (p && p.title) || opts.title || "";
@@ -1960,31 +2072,15 @@
       }
       window.__kcWorkerAiBhavEnabled = true;
       var imgUrl = res.url || res.dataUrl;
-      if (pid) {
-        _kcAiBhavCache[String(pid)] = imgUrl;
-        kcSaveAiBhavLocalCache();
-      }
+      kcSaveAiBhavPermanent(pid, imgUrl);
       if (p) {
         p.aiBhavImage = imgUrl;
         if (!p.customCover) p.bhavImage = imgUrl;
-        // Persist permanently to Firestore if R2 URL (tiny string!) or if owner/admin triggered explicitly
-        var curEm = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
-        var isOwnerOrAdm = !!(state.adminUnlocked || (curEm && p.ownerEmail && curEm === String(p.ownerEmail).toLowerCase().trim()));
-        if (res.url && isOwnerOrAdm && typeof cloudSaveDoc === "function") {
-          cloudSaveDoc("poems", p.id, p).catch(function() {});
-        }
+        if (typeof saveLocalCache === "function") saveLocalCache();
       }
+      kcApplyCoverUrlToAllDomNodes(pid, imgUrl);
       if (!opts.silent && typeof showToast === "function") {
-        showToast("✨ कविता के भाव का सजीव AI चित्र तैयार हो गया ✓");
-      }
-      if (typeof window.kcSyncExactCoverInReader === "function" && state.currentReaderPoemId === pid) {
-        setTimeout(function() { window.kcSyncExactCoverInReader(pid); }, 40);
-      }
-      if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
-        setTimeout(function() { window.kcEnhancePosterFramesWithRealVisuals(); }, 60);
-      }
-      if (typeof renderSpotlight === "function" && !opts.skipSpotlight) {
-        setTimeout(function() { try { renderSpotlight(); } catch (e) {} }, 80);
+        showToast("✨ कविता का सजीव AI भाव-चित्र स्थायी रूप से सेव हो गया ✓");
       }
       return imgUrl;
     }).catch(function() {
@@ -2931,8 +3027,12 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" />" +
-        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + " • " + esc(dna.mood) + "</div>" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
+        "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
+          "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
+        "</div>" +
+        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
       "</div>" +
       "<div class=\"kc-cine-card-body\">" +
         "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +

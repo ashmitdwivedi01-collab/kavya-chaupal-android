@@ -84,12 +84,13 @@
           window._kcKoshList = allPoems;
           if (window._kcKoshSig !== kSig || !pGrid.children.length || pGrid.querySelector(".empty-box")) {
             window._kcKoshSig = kSig;
-            window._kcKoshRendered = Math.min(20, allPoems.length);
+            window._kcKoshRendered = Math.min(16, allPoems.length);
             var batchHtml = allPoems.slice(0, window._kcKoshRendered).map(poemCardHTML).join("");
             if (window._kcKoshRendered < allPoems.length) {
               batchHtml += "<div id=\"kc-kosh-more-wrap\" style=\"grid-column:1/-1; text-align:center; padding:12px 0;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 20px; font-size:13px; border-radius:99px;\" onclick=\"window.kcLoadMoreKoshPoems()\">📜 और रचनाएँ देखें (" + window._kcKoshRendered + " / " + allPoems.length + ")</button></div>";
             }
             pGrid.innerHTML = batchHtml;
+            if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
             if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
           }
         }

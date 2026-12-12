@@ -807,16 +807,79 @@ if (cached) {
 }
 
 var _kcSaveCacheTimer = null;
+var KC_PHOTO_IDB_NAME = "kc_member_photos_idb_v1";
+var KC_PHOTO_IDB_STORE = "photos";
+function kcOpenPhotoIdb(cb) {
+  try {
+    if (typeof indexedDB === "undefined") { cb(null); return; }
+    var req = indexedDB.open(KC_PHOTO_IDB_NAME, 1);
+    req.onupgradeneeded = function(ev) {
+      var db0 = ev.target.result;
+      if (!db0.objectStoreNames.contains(KC_PHOTO_IDB_STORE)) db0.createObjectStore(KC_PHOTO_IDB_STORE);
+    };
+    req.onsuccess = function(ev) { cb(ev.target.result); };
+    req.onerror = function() { cb(null); };
+  } catch (e) { cb(null); }
+}
+function kcPersistMemberPhotosToIdb(poets, admins) {
+  var map = {};
+  var cnt = 0;
+  var collect = function(prefix, list) {
+    if (!Array.isArray(list)) return;
+    for (var i = 0; i < list.length; i++) {
+      var x = list[i];
+      if (x && x.id && typeof x.photo === "string" && x.photo.indexOf("data:image/") === 0 && x.photo.length > 4000) {
+        map[prefix + x.id] = x.photo;
+        cnt++;
+      }
+    }
+  };
+  collect("p:", poets);
+  collect("a:", admins);
+  if (!cnt) return;
+  kcOpenPhotoIdb(function(idb) {
+    if (!idb) return;
+    try {
+      var tx = idb.transaction(KC_PHOTO_IDB_STORE, "readwrite");
+      tx.objectStore(KC_PHOTO_IDB_STORE).put(map, "all_member_photos");
+    } catch (e) {}
+  });
+}
+function kcHydrateMemberPhotosFromIdb() {
+  kcOpenPhotoIdb(function(idb) {
+    if (!idb) return;
+    try {
+      var tx = idb.transaction(KC_PHOTO_IDB_STORE, "readonly");
+      var req = tx.objectStore(KC_PHOTO_IDB_STORE).get("all_member_photos");
+      req.onsuccess = function() {
+        var map = req.result;
+        if (!map || typeof map !== "object") return;
+        var updated = false;
+        (state.poets || []).forEach(function(pt) {
+          if (pt && pt.id && !pt.photo && map["p:" + pt.id]) { pt.photo = map["p:" + pt.id]; updated = true; }
+        });
+        (state.admins || []).forEach(function(ad) {
+          if (ad && ad.id && !ad.photo && map["a:" + ad.id]) { ad.photo = map["a:" + ad.id]; updated = true; }
+        });
+        if (updated && typeof window.renderAll === "function") window.renderAll();
+      };
+    } catch (e) {}
+  });
+}
+setTimeout(kcHydrateMemberPhotosFromIdb, 60);
+
 function _kcWriteCacheSlimNow() {
   _kcSaveCacheTimer = null;
   try {
-    // Skip disk write while camera is actively recording or in live call — zero frame jank!
     if ((window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) ||
         (window.chaupalSocialState && chaupalSocialState.activeCallSession)) {
       _kcSaveCacheTimer = setTimeout(_kcWriteCacheSlimNow, 4000);
       return;
     }
-    var slimList = function(arr, maxLen, keepMemberPhotos) {
+    // Offload heavy base64 member portraits to IndexedDB so localStorage NEVER hits 5MB QuotaExceededError!
+    kcPersistMemberPhotosToIdb(state.poets, state.admins);
+
+    var slimList = function(arr, maxLen) {
       if (!Array.isArray(arr)) return [];
       return arr.slice(0, maxLen).map(function(item) {
         if (!item || typeof item !== "object") return item;
@@ -824,18 +887,9 @@ function _kcWriteCacheSlimNow() {
         for (var k in item) {
           if (!Object.prototype.hasOwnProperty.call(item, k)) continue;
           var v = item[k];
-          // NEVER strip poet/admin portraits! Only prune giant non-portrait base64 blobs (covers/PDFs/thumbs).
-          var isPortraitKey = (k === "photo" || k === "avatar" || k === "image");
-          if (typeof v === "string" && v.indexOf("data:") === 0) {
-            if (keepMemberPhotos && isPortraitKey && v.length < 180000) {
-              out[k] = v;
-            } else if (!isPortraitKey && v.length > 36000) {
-              out[k] = "";
-            } else if (!keepMemberPhotos && v.length > 36000) {
-              out[k] = "";
-            } else {
-              out[k] = v;
-            }
+          // Keep ALL https:// URLs (including permanent aiBhavImage!) — strip ONLY giant data: blobs (>4KB) from localStorage!
+          if (typeof v === "string" && v.indexOf("data:") === 0 && v.length > 4096) {
+            out[k] = "";
           } else {
             out[k] = v;
           }
@@ -845,27 +899,39 @@ function _kcWriteCacheSlimNow() {
     };
     var payload = {
       settings: state.settings,
-      poems: slimList(state.poems, 120, false),
-      poets: slimList(state.poets, 150, true),
-      admins: slimList(state.admins, 60, true),
-      events: slimList(state.events, 30, false),
-      videos: slimList(state.videos, 40, false),
+      poems: slimList(state.poems, 240),
+      poets: slimList(state.poets, 160),
+      admins: slimList(state.admins, 60),
+      events: slimList(state.events, 30),
+      videos: slimList(state.videos, 40),
       competition: state.competition,
-      ebooks: slimList(state.ebooks, 30, false),
-      pendingPoems: slimList(state.pendingPoems, 20, false),
-      pendingPoets: slimList(state.pendingPoets, 20, true),
-      comments: slimList(state.comments, 80, false),
-      follows: slimList(state.follows, 120, false),
-      chaupalSahityaIds: Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds.slice(0, 80) : [],
-      messages: slimList(state.messages, 40, false),
-      socialChats: slimList(state.socialChats, 40, false),
-      socialGroups: slimList(state.socialGroups, 25, false),
+      ebooks: slimList(state.ebooks, 30),
+      pendingPoems: slimList(state.pendingPoems, 20),
+      pendingPoets: slimList(state.pendingPoets, 20),
+      comments: slimList(state.comments, 80),
+      follows: slimList(state.follows, 120),
+      chaupalSahityaIds: Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds.slice(0, 100) : [],
+      messages: slimList(state.messages, 30),
+      socialChats: slimList(state.socialChats, 30),
+      socialGroups: slimList(state.socialGroups, 20),
       socialCallRequests: [],
-      socialPermissions: slimList(state.socialPermissions, 40, false),
-      socialUsers: slimList(state.socialUsers, 60, false),
-      notifications: slimList(state.notifications, 30, false)
+      socialPermissions: slimList(state.socialPermissions, 30),
+      socialUsers: slimList(state.socialUsers, 60),
+      notifications: slimList(state.notifications, 25)
     };
-    localStorage.setItem(LS_KEY, JSON.stringify(payload));
+    var serialized = JSON.stringify(payload);
+    try {
+      localStorage.setItem(LS_KEY, serialized);
+    } catch (qErr) {
+      // Auto-reclaim legacy bloated base64 cover key & retry so cache NEVER fails!
+      try { localStorage.removeItem("kc_ai_bhav_art_v1"); } catch (e2) {}
+      try {
+        payload.poems = slimList(state.poems, 120);
+        payload.comments = [];
+        payload.socialChats = [];
+        localStorage.setItem(LS_KEY, JSON.stringify(payload));
+      } catch (e3) {}
+    }
   } catch (e) {}
 }
 
@@ -878,11 +944,11 @@ function saveLocalCache(immediate) {
   if (_kcSaveCacheTimer) clearTimeout(_kcSaveCacheTimer);
   _kcSaveCacheTimer = setTimeout(function() {
     if (typeof window.requestIdleCallback === "function") {
-      window.requestIdleCallback(_kcWriteCacheSlimNow, { timeout: 2500 });
+      window.requestIdleCallback(_kcWriteCacheSlimNow, { timeout: 1400 });
     } else {
       _kcWriteCacheSlimNow();
     }
-  }, 1800);
+  }, 600);
 }
 
 var ROOT_COL = "kavya_chaupal_data";
@@ -1172,6 +1238,18 @@ function initFirebaseSync() {
       }
       return;
     }
+    if (stateKey === "poems" && Array.isArray(state.poems) && state.poems.length) {
+      var _prevAiMap = {};
+      for (var _ai = 0; _ai < state.poems.length; _ai++) {
+        var _op = state.poems[_ai];
+        if (_op && _op.id && _op.aiBhavImage) _prevAiMap[_op.id] = _op.aiBhavImage;
+      }
+      for (var _aj = 0; _aj < arr.length; _aj++) {
+        if (arr[_aj] && arr[_aj].id && !arr[_aj].aiBhavImage && _prevAiMap[arr[_aj].id]) {
+          arr[_aj].aiBhavImage = _prevAiMap[arr[_aj].id];
+        }
+      }
+    }
     _kcColFingerprints[stateKey] = fp;
     state[stateKey] = arr;
     window.__kcCloudCollectionsLoaded = window.__kcCloudCollectionsLoaded || {};
@@ -1243,6 +1321,7 @@ function initFirebaseSync() {
         if (Array.isArray(d.poems) && d.poems.length) kcApplyListIntoState("poems", d.poems, "createdAt");
         if (Array.isArray(d.poets) && d.poets.length) kcApplyListIntoState("poets", d.poets, "name");
         if (Array.isArray(d.admins) && d.admins.length) kcApplyListIntoState("admins", d.admins, "order");
+        saveLocalCache(true);
         if (Array.isArray(d.customRiddles) && d.customRiddles.length) {
           d.customRiddles.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
           state.customRiddles = d.customRiddles;

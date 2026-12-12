@@ -1365,28 +1365,29 @@
       if (p.title) byTitle[String(p.title).trim()] = p;
     });
 
-    // Throttled Narrative AI Painting Queue (max 2 concurrent, ONLY visible cards -> ZERO lag!)
+    // Reliable Narrative AI Painting Queue (max 3 concurrent, updates ALL matching cards across the app!)
     window._kcAiQueue = window._kcAiQueue || [];
     window._kcAiActive = window._kcAiActive || 0;
     window._kcAiEnqueued = window._kcAiEnqueued || {};
     function kcPumpAiQueue() {
       if (!window.__kcWorkerAiBhavEnabled || typeof window.kcGenerateTrueAiBhavCover !== "function") return;
-      while (window._kcAiActive < 2 && window._kcAiQueue.length) {
-        var job = window._kcAiQueue.shift();
-        if (!job || !job.poemId) continue;
+      while (window._kcAiActive < 3 && window._kcAiQueue.length) {
+        var pidJob = window._kcAiQueue.shift();
+        if (!pidJob) continue;
         window._kcAiActive++;
-        (function(j) {
-          window.kcGenerateTrueAiBhavCover(j.poemId, { silent: true, skipSpotlight: true }).then(function(u) {
-            if (u && j.frame && j.frame.isConnected) {
-              var baseIm = j.frame.querySelector("img:not(.kc-real-photo-layer)");
-              if (baseIm) { baseIm.src = u; baseIm.style.objectFit = "cover"; }
-              j.frame.setAttribute("data-realvis", "1");
+        (function(pid) {
+          window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true }).then(function(u) {
+            if (u && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
+              window.kcApplyCoverUrlToAllDomNodes(pid, u);
+            } else if (!u) {
+              // Allow retry on next view if network hiccupped
+              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 8000);
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
-            setTimeout(kcPumpAiQueue, 120);
+            setTimeout(kcPumpAiQueue, 80);
           });
-        })(job);
+        })(pidJob);
       }
     }
     if (!window._kcCardAiIO && typeof IntersectionObserver === "function") {
@@ -1396,12 +1397,20 @@
           var fr = en.target;
           window._kcCardAiIO.unobserve(fr);
           var pid = fr.getAttribute("data-ai-pid");
-          if (!pid || window._kcAiEnqueued[pid] || fr.getAttribute("data-realvis") === "1") return;
+          if (!pid || fr.getAttribute("data-realvis") === "1") return;
+          // If already cached while waiting, apply immediately!
+          var pObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
+          var readyU = (pObj && typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(pObj) : "";
+          if (readyU) {
+            if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(pid, readyU);
+            return;
+          }
+          if (window._kcAiEnqueued[pid]) return;
           window._kcAiEnqueued[pid] = true;
-          window._kcAiQueue.push({ poemId: pid, frame: fr });
+          window._kcAiQueue.push(pid);
           kcPumpAiQueue();
         });
-      }, { rootMargin: "120px 0px" });
+      }, { rootMargin: "220px 0px" });
     }
 
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");
@@ -1416,8 +1425,7 @@
 
       var vis = matchRealVisualForPoem(poem);
       if (!vis || !vis.url) {
-        // Queue for genuine Narrative AI Painting when visible & Worker AI is enabled!
-        if (window.__kcWorkerAiBhavEnabled && poem.id && !window._kcAiEnqueued[poem.id]) {
+        if (window.__kcWorkerAiBhavEnabled && poem.id) {
           frame.setAttribute("data-ai-pid", poem.id);
           if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
         }

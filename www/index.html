@@ -61,21 +61,22 @@
       if (!sp) return;
       var isCall = !!(window.KCNativeNotify && typeof window.KCNativeNotify.hasPendingCallAction === "function" && window.KCNativeNotify.hasPendingCallAction());
       if (!isCall && location.search && /callRoom=|answer_call/i.test(location.search)) isCall = true;
-      var seen = false;
-      try { seen = (sessionStorage.getItem("kc_splash_seen_v1") === "1"); } catch (e) {}
-      if (isCall || seen) {
+      window.kcMarkFirstPaintReady = function() {
+        window.__KC_FIRST_PAINT_DONE__ = true;
+        try { sessionStorage.setItem("kc_splash_seen_v1", "1"); } catch (e) {}
+        if (sp && !sp.classList.contains("hide")) {
+          sp.classList.add("hide");
+          setTimeout(function() { if (sp.classList.contains("hide")) sp.style.display = "none"; }, 140);
+        }
+      };
+      if (isCall) {
         sp.classList.add("hide");
         sp.style.display = "none";
       } else {
+        // Safety ceiling only — real hide fires immediately the instant Home Screen paints (ZERO bare/blank screen flash!)
         setTimeout(function() {
-          try {
-            sessionStorage.setItem("kc_splash_seen_v1", "1");
-            if (sp && !sp.classList.contains("hide")) {
-              sp.classList.add("hide");
-              setTimeout(function() { if (sp.classList.contains("hide")) sp.style.display = "none"; }, 150);
-            }
-          } catch (e) {}
-        }, 220);
+          if (!window.__KC_FIRST_PAINT_DONE__) window.kcMarkFirstPaintReady();
+        }, 1600);
       }
     } catch (e) {}
   })();

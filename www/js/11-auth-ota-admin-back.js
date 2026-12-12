@@ -4090,6 +4090,7 @@
       if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
       if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
       else if (typeof window.renderAll === "function") window.renderAll();
+      if (typeof window.kcMarkFirstPaintReady === "function") window.kcMarkFirstPaintReady();
     } catch (e) {}
   });
 })();
