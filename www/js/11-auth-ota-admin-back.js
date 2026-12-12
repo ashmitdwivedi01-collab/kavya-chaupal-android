@@ -213,16 +213,7 @@
       if (fPt) return fPt;
     }
 
-    // 4. Safe unclaimed exact-name match (ONLY if poet record has no ownerEmail yet!)
-    var fbKey = normNameKey(fallbackName);
-    if (fbKey && fbKey.length >= 3) {
-      var unclaimed = state.poets.find(function(pt) {
-        if (!pt || (pt.ownerEmail && normEm(pt.ownerEmail))) return false;
-        return normNameKey(pt.name) === fbKey;
-      });
-      if (unclaimed) return unclaimed;
-    }
-
+    // Strict Security: NEVER auto-match an unclaimed poet profile by display name!
     return null;
   };
 
@@ -247,15 +238,7 @@
       if (fAdm) return fAdm;
     }
 
-    var fbKey = normNameKey(fallbackName);
-    if (fbKey && fbKey.length >= 3) {
-      var unclaimedAdm = state.admins.find(function(a) {
-        if (!a || (a.ownerEmail && normEm(a.ownerEmail))) return false;
-        return normNameKey(a.name) === fbKey;
-      });
-      if (unclaimedAdm) return unclaimedAdm;
-    }
-
+    // Strict Security: NEVER auto-match an admin profile by display name!
     return null;
   };
 
@@ -307,6 +290,10 @@
   window.kcClaimUnclaimedPoetProfile = function(poetId) {
     var em = getActiveEmail();
     if (!em || !poetId || !window.state || !Array.isArray(state.poets)) return;
+    if (!isVerifiedAdminEmail(em)) {
+      if (typeof showToast === "function") showToast("🔒 सुरक्षा हेतु पुरानी प्रोफ़ाइल लिंक करने का अधिकार केवल एडमिन मण्डल के पास है");
+      return;
+    }
     var pt = state.poets.find(function(x) { return x && x.id === poetId; });
     if (!pt) return;
     if (pt.ownerEmail && normEm(pt.ownerEmail) && normEm(pt.ownerEmail) !== em) {
@@ -316,19 +303,9 @@
     pt.ownerEmail = em;
     if (typeof window.cloudSaveDoc === "function") {
       window.cloudSaveDoc("poets", pt.id, pt);
-      var ptNorm = String(pt.name || "").trim().replace(/\s+/g, " ").toLowerCase();
-      (state.poems || []).forEach(function(pm) {
-        if (pm && pm.id && !pm.ownerEmail && String(pm.poet || "").trim().replace(/\s+/g, " ").toLowerCase() === ptNorm) {
-          pm.ownerEmail = em;
-          window.cloudSaveDoc("poems", pm.id, pm);
-        }
-      });
-    }
-    if (typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
-      window.kcFetchMyPoemsDirectlyFromFirestore(em, pt.name || "");
     }
     applyResolvedProfileToSession(em, pt.name || "", pt.photo || "", true);
-    if (typeof showToast === "function") showToast("✅ आपकी प्रोफ़ाइल (" + pt.name + ") ईमेल से स्थायी रूप से सिंक हो गई ✨");
+    if (typeof showToast === "function") showToast("✅ प्रोफ़ाइल (" + pt.name + ") एडमिन द्वारा लिंक की गई ✨");
   };
 
   function resolveFullMemberProfile(em, fallbackName, fallbackPhoto) {
@@ -403,7 +380,7 @@
 
     // Safe email-field-only merge AFTER real Firestore poets collection has loaded (NEVER touches photo!)
     var poetsFromCloud = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poets);
-    if (poetsFromCloud && !_autoHealedEmails[norm] && (info.poet || info.admin) && window.db && typeof ROOT_COL !== "undefined") {
+    if (poetsFromCloud && !_autoHealedEmails[norm] && isFounderAliasEmail(norm) && (info.poet || info.admin) && window.db && typeof ROOT_COL !== "undefined") {
       _autoHealedEmails[norm] = true;
       try {
         var rRef = db.collection(ROOT_COL);
@@ -3243,11 +3220,9 @@
       ? resolveTargetEmailForPerson(a.ownerEmail || (lPt && lPt.ownerEmail) || "", poetProfileName)
       : (a.ownerEmail || (lPt && lPt.ownerEmail) || "");
 
-    var poemsCnt = (window.state && Array.isArray(state.poems))
-      ? state.poems.filter(function(p) {
-          return kcNamesMatchStrong(p.poet, poetProfileName) || kcNamesMatchStrong(p.poet, a.name);
-        }).length
-      : 0;
+    var poemsCnt = (typeof window.kcGetPoemsForAuthor === "function")
+      ? window.kcGetPoemsForAuthor(lPt || poetProfileName, a).length
+      : ((window.state && Array.isArray(state.poems)) ? state.poems.filter(function(p) { return kcNamesMatchStrong(p.poet, poetProfileName) || kcNamesMatchStrong(p.poet, a.name); }).length : 0);
 
     var expandedHtml = "";
     if (isOpen) {
@@ -3930,10 +3905,10 @@
       return { url: cu, label: poem.mood || poem.genre || "काव्य चित्र", isPhoto: false, fallback: canvasFallback };
     }
 
-    // [v25.11] Clear only retired/off-topic Unsplash cover locks so fresh theme-matched covers sync cleanly!
+    // Purge ALL legacy generic Unsplash stock photo locks so mismatched vans/Taj Mahal never linger in cache!
     try {
       var _oldLk = lockedCovers && lockedCovers[String(poem.id || "")];
-      if (_oldLk && /(?:1604422548224|1518020382113|1519689680058|1529156069898|1544005313|1507003211169|1508672019048|1511632765486)/.test(String(_oldLk))) {
+      if (_oldLk && String(_oldLk).indexOf("images.unsplash.com") !== -1) {
         delete lockedCovers[String(poem.id || "")];
         persistLockedCovers();
       }
@@ -3961,6 +3936,7 @@
   }
 
   // Enforce 100% IDENTICAL cover visual inside Reader Modal (matches Home & Kosh cards pixel-for-pixel!)
+  window.kcSyncExactCoverInReader = syncExactCoverInReader;
   function syncExactCoverInReader(poemId) {
     if (!window.state || !Array.isArray(state.poems)) return;
     var pid = poemId || state.currentReaderPoemId;
@@ -3971,6 +3947,10 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
+    if (!vis.isPhoto && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
+      rb.dataset.aiReqFor = String(p.id || "");
+      window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
+    }
     if (!vis.url) return;
 
     // 1. Update mini thumbnail in the collapsible cover accordion
@@ -4005,8 +3985,7 @@
           var _cQuoteHtml = _cLines.length
             ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:12px;line-height:1.5;color:#FFF8E7;text-shadow:0 1px 6px #000;margin:5px auto 7px;padding:5px 9px;border-radius:10px;background:rgba(16,5,9,0.58);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" +
                 _cLines.map(function(ln, idx) {
-                  var cl = ln.length > 40 ? (ln.slice(0, 38) + "…") : ln;
-                  return "<div style=\"white-space:nowrap;overflow:hidden;text-overflow:ellipsis;\">" + (idx === 0 ? "“" : "") + escSimple(cl) + (idx === _cLines.length - 1 ? "”" : "") + "</div>";
+                  return "<div style=\"white-space:normal;word-break:keep-all;\">" + (idx === 0 ? "“" : "") + escSimple(ln) + (idx === _cLines.length - 1 ? "”" : "") + "</div>";
                 }).join("") +
               "</div>")
             : "";

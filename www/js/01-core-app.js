@@ -466,31 +466,97 @@ function readMultiGenreSelectorValue(prefix) {
   return list.join(", ");
 }
 
+
+function kcNormPoetMatchStr(s) {
+  return String(s || "")
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/(?:^|\s)(?:डॉ\.?|डॉ०|डा\.?|प्रो\.?|पं\.?|पंडित|श्री|श्रीमती|सुश्री|आचार्य|कवि|कवयित्री|स्व\.?)(?=\s|$)/gi, " ")
+    .replace(/[‘’'""".,।,:;|\/\\\-–—_]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .toLowerCase();
+}
+
+function kcGetPoemsForAuthor(poetObjOrName, adminObj) {
+  var list = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+  if (!list.length) return [];
+  var pObj = (poetObjOrName && typeof poetObjOrName === "object") ? poetObjOrName : null;
+  var aObj = (adminObj && typeof adminObj === "object") ? adminObj : null;
+  var rawName = pObj ? (pObj.name || "") : String(poetObjOrName || "");
+  if (!pObj && rawName && typeof getAllPoetObjects === "function") {
+    pObj = getAllPoetObjects().find(function(x) { return x && x.name === rawName; }) || null;
+  }
+  var emails = [];
+  var addEm = function(e) {
+    var ne = String(e || "").toLowerCase().trim();
+    if (ne && emails.indexOf(ne) === -1) emails.push(ne);
+  };
+  if (pObj) {
+    addEm(pObj.ownerEmail); addEm(pObj.email);
+    if (Array.isArray(pObj.linkedEmails)) pObj.linkedEmails.forEach(addEm);
+  }
+  if (aObj) {
+    addEm(aObj.ownerEmail); addEm(aObj.email);
+    if (Array.isArray(aObj.linkedEmails)) aObj.linkedEmails.forEach(addEm);
+  }
+  var names = [];
+  var addNm = function(n) {
+    var nn = kcNormPoetMatchStr(n);
+    if (nn && names.indexOf(nn) === -1) names.push(nn);
+  };
+  addNm(rawName);
+  if (pObj && pObj.name) addNm(pObj.name);
+  if (aObj && aObj.name) addNm(aObj.name);
+
+  var seenIds = {};
+  return list.filter(function(p) {
+    if (!p) return false;
+    var pid = String(p.id || (p.title + "|" + p.poet));
+    if (seenIds[pid]) return false;
+    var pe = String(p.ownerEmail || p.email || p.authorEmail || "").toLowerCase().trim();
+    var hit = false;
+    if (pe && emails.length && emails.indexOf(pe) !== -1) {
+      hit = true;
+    } else {
+      var pn = kcNormPoetMatchStr(p.poet);
+      if (pn && names.indexOf(pn) !== -1) {
+        // Respect email separation if two different poets share the same name with distinct ownerEmails!
+        if (!pe || !emails.length || emails.indexOf(pe) !== -1) hit = true;
+      }
+    }
+    if (hit) seenIds[pid] = true;
+    return hit;
+  });
+}
+window.kcNormPoetMatchStr = kcNormPoetMatchStr;
+window.kcGetPoemsForAuthor = kcGetPoemsForAuthor;
+
 function linkUserToExistingPoetProfile(selectElId) {
-  if (!state.currentUser || !state.currentUser.email) { showToast("कृपया पहले लॉगिन करें"); return; }
+  var em = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+  if (!em) { showToast("कृपया पहले लॉगिन करें"); return; }
+  var isAdm = (typeof window.isVerifiedAdminEmail === "function")
+    ? window.isVerifiedAdminEmail(em)
+    : !!(state.settings && state.settings.adminEmail && em === String(state.settings.adminEmail).toLowerCase().trim());
+  if (!isAdm) {
+    showToast("🔒 सुरक्षा हेतु पुरानी प्रोफ़ाइल लिंक करने का अधिकार केवल एडमिन मण्डल के पास है। नया खाता बनाएँ या एडमिन को संदेश भेजें।");
+    return;
+  }
   var sel = document.getElementById(selectElId);
   var poetId = sel ? sel.value : "";
-  if (!poetId) { showToast("कृपया सूची से अपनी मूल प्रोफ़ाइल चुनें"); return; }
+  if (!poetId) { showToast("कृपया सूची से प्रोफ़ाइल चुनें"); return; }
   var pt = state.poets.find(function(x) { return x.id === poetId; });
   if (!pt) { showToast("प्रोफ़ाइल नहीं मिली"); return; }
-  var em = state.currentUser.email.toLowerCase().trim();
   if (pt.ownerEmail && pt.ownerEmail.toLowerCase().trim() !== em) {
     showToast("यह प्रोफ़ाइल पहले से किसी अन्य ईमेल से जुड़ी हुई है");
     return;
   }
   pt.ownerEmail = em;
-  var adm = state.admins.find(function(a) { return a.linkedPoetId === pt.id || (a.name || "").trim() === (pt.name || "").trim(); });
-  if (adm) {
-    adm.ownerEmail = em;
-    adm.linkedPoetId = pt.id;
-    state.adminUnlocked = true;
-    cloudSaveDoc("admins", adm.id, adm);
-  }
   cloudSaveDoc("poets", pt.id, pt).then(function() {
     renderAll();
     var sm = document.getElementById("submit-modal");
     if (sm && sm.classList.contains("open")) renderSubmitModal();
-    showToast("आपकी मूल प्रोफ़ाइल (“" + pt.name + "”) सफलतापूर्वक जुड़ गई है ✓");
+    showToast("प्रोफ़ाइल (“" + pt.name + "”) एडमिन द्वारा लिंक हो गई ✓");
   });
 }
 
@@ -2746,45 +2812,37 @@ function buildFollowActionBtnHTML(poetName, poetId, extraStyle) {
 function getPoetByEmail(email, fallbackName) {
   var em = (email || "").toLowerCase().trim();
   if (!em) return null;
-  var byEmail = state.poets.find(function(pt) { return (pt.ownerEmail || "").toLowerCase().trim() === em; });
-  if (byEmail) return byEmail;
-  if (fallbackName && fallbackName.trim()) {
-    var fn = fallbackName.trim();
-    return state.poets.find(function(pt) { return !pt.ownerEmail && (pt.name || "").trim() === fn; }) || null;
-  }
-  return null;
+  return (state.poets || []).find(function(pt) {
+    if (!pt) return false;
+    if ((pt.ownerEmail || "").toLowerCase().trim() === em) return true;
+    if (Array.isArray(pt.linkedEmails) && pt.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === em; })) return true;
+    return false;
+  }) || null;
 }
 function getPendingPoetByEmail(email) {
   var em = (email || "").toLowerCase().trim();
   if (!em) return null;
-  return state.pendingPoets.find(function(pt) { return (pt.ownerEmail || "").toLowerCase().trim() === em; }) || null;
+  return (state.pendingPoets || []).find(function(pt) { return pt && (pt.ownerEmail || "").toLowerCase().trim() === em; }) || null;
 }
 function getAdminByEmail(email, fallbackName) {
   var em = (email || "").toLowerCase().trim();
   if (!em) return null;
-  var byEmail = state.admins.find(function(a) { return (a.ownerEmail || "").toLowerCase().trim() === em; });
-  if (byEmail) return byEmail;
-  if (fallbackName && fallbackName.trim()) {
-    var fn = fallbackName.trim();
-    return state.admins.find(function(a) { return !a.ownerEmail && (a.name || "").trim() === fn; }) || null;
-  }
-  return null;
+  return (state.admins || []).find(function(a) {
+    if (!a) return false;
+    if ((a.ownerEmail || "").toLowerCase().trim() === em) return true;
+    if (Array.isArray(a.linkedEmails) && a.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === em; })) return true;
+    return false;
+  }) || null;
 }
 function syncLinkedProfilesForCurrentUser(userObj) {
   if (!userObj || !userObj.email) return;
   var em = userObj.email.toLowerCase().trim();
-  var matchedPoet = getPoetByEmail(em, userObj.displayName);
-  if (matchedPoet && !matchedPoet.ownerEmail) {
-    matchedPoet.ownerEmail = em;
-    cloudSaveDoc("poets", matchedPoet.id, matchedPoet);
-  }
-  var matchedAdmin = getAdminByEmail(em, (matchedPoet && matchedPoet.name) || userObj.displayName);
-  if (matchedAdmin && !matchedAdmin.ownerEmail) {
-    matchedAdmin.ownerEmail = em;
-    cloudSaveDoc("admins", matchedAdmin.id, matchedAdmin);
-  }
+  var matchedPoet = getPoetByEmail(em);
+  var matchedAdmin = getAdminByEmail(em);
   if ((state.settings.adminEmail && em === state.settings.adminEmail.toLowerCase().trim()) || matchedAdmin) {
     state.adminUnlocked = true;
+  } else {
+    state.adminUnlocked = false;
   }
   registerCurrentUserInSocialDirectory(userObj, matchedPoet);
   listenForIncomingCalls(em);
@@ -4861,6 +4919,7 @@ function renderSpotlight(shouldFlash) {
   var linesArr = pickCuratedLines(feat.content, spotlightLineMode);
   var posterTwoLines = linesArr.slice(0, 2);
   var realVis = (typeof window.kcGetRealVisualForPoem === "function") ? window.kcGetRealVisualForPoem(feat) : null;
+  var hasRealPhotoBg = !!((feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0) || (realVis && realVis.url));
   var imgUrl = (feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0)
     ? feat.customCover
     : ((realVis && realVis.url) || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false) : (feat.bhavImage || "")));
@@ -4873,7 +4932,7 @@ function renderSpotlight(shouldFlash) {
 
   var posterOverlayHtml =
     "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:320px; aspect-ratio:3/4; margin:0 auto; border-radius:20px; overflow:hidden; border:2.5px solid #F7DC8B; box-shadow:0 16px 36px rgba(0,0,0,0.48); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
-      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(imgUrl) + "\" alt=\"" + esc(feat.title) + "\" referrerpolicy=\"no-referrer\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
+      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(imgUrl) + "\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(!this.dataset.fb){this.dataset.fb=1;if(typeof kcGetOrCreatePoemCover==='function'){var p0=(state.poems||[]).find(function(x){return x&&x.id===this.getAttribute('data-kc-poem-id');}.bind(this));if(p0)this.src=kcGetOrCreatePoemCover(p0,false);}}\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
       "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.52) 0%, rgba(16,5,9,0.06) 34%, rgba(16,5,9,0.72) 68%, rgba(12,4,8,0.95) 100%); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
@@ -4983,7 +5042,7 @@ function renderPoetFilterStrip() {
   var html = "<button class=\"poet-chip " + allActive + "\" onclick=\"selectPoetFilter(\'सभी\')\"><div class=\"avatar-sm\">सब</div><div><div class=\"poet-chip-name\">सभी कवि</div><div class=\"poet-chip-sub\">" + state.poems.length + " रचनाएँ</div></div></button>";
   poets.forEach(function(pt) {
     var c = counts[pt.name] || 0;
-    var totalByPoet = state.poems.filter(function(p) { return p.poet === pt.name; }).length;
+    var totalByPoet = kcGetPoemsForAuthor(pt, null).length;
     if (totalByPoet === 0) return;
     var active = state.selectedPoetFilter === pt.name ? "active" : "";
     var isActPt = isPersonCurrentlyActive(pt);
@@ -5074,7 +5133,7 @@ function renderPoetsDirectory() {
   var cntEl = document.getElementById("poets-dir-count"); if (cntEl) cntEl.textContent = poets.length + " रचनाकार";
   var grid = document.getElementById("poets-dir-grid"); if (!grid) return;
   var _pdHtml = poets.map(function(pt) {
-    var poems = state.poems.filter(function(p) { return p.poet === pt.name; });
+    var poems = kcGetPoemsForAuthor(pt, (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null);
     var _pdPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") : ((pt.photo && !kcIsEmailAvatarUrl(pt.photo)) ? pt.photo : "");
     var av = _pdPh ? ("<img src=\"" + _pdPh + "\" alt=\"" + esc(pt.name) + "\" loading=\"lazy\" decoding=\"async\">") : esc(initials(pt.name));
     var vBadgePt = !pt.hideViews ? ("<span class=\"mini-badge\" data-kc-views-ptid=\"" + esc(pt.id) + "\">👁️ " + kcFormatViewsCompact(pt.views || 0) + "</span>") : "";
@@ -5198,15 +5257,8 @@ function togglePoetPoemExpand(poemId, poetName) {
 function renderPoetDetail(poetName) {
   var container = document.getElementById("poet-detail-view"); if (!container) return;
   var pt = getAllPoetObjects().find(function(p) { return p.name === poetName; }) || { name: poetName, city: "", bio: "", photo: "" };
-  var _normPN = function(s) { return String(s || "").trim().replace(/\s+/g, " ").replace(/['"‘’“”]/g, "'").replace(/डॉ\./g, "डॉ०").toLowerCase(); };
-  var _tgtNm = _normPN(poetName);
-  var _tgtEm = String((pt && pt.ownerEmail) || "").toLowerCase().trim();
-  var allPoems = (state.poems || []).filter(function(p) {
-    if (!p) return false;
-    if (_normPN(p.poet) === _tgtNm) return true;
-    var pe = String(p.ownerEmail || p.email || p.authorEmail || "").toLowerCase().trim();
-    return !!(_tgtEm && pe && pe === _tgtEm);
-  });
+  var _linkedAdmForPt = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+  var allPoems = kcGetPoemsForAuthor(pt, _linkedAdmForPt);
   var followersList = getFollowersForPoet(pt);
   var followingList = getFollowingForPoet(pt);
   var _pdPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") : ((pt.photo && !kcIsEmailAvatarUrl(pt.photo)) ? pt.photo : "");
@@ -5324,23 +5376,6 @@ function renderMyCorner() {
   var pendPoet = getPendingPoetByEmail(em);
   var prof = pubPoet || pendPoet;
   var _unclaimedClaimHtml = "";
-  if (!prof && Array.isArray(state.poets)) {
-    var _unclaimedList = state.poets.filter(function(pt) { return pt && (!pt.ownerEmail || !String(pt.ownerEmail).trim()); });
-    if (_unclaimedList.length) {
-      _unclaimedClaimHtml =
-        "<div class=\"form-box\" style=\"margin-bottom:12px; border:1.5px solid var(--gold); background:var(--gold-soft);\">" +
-          "<div style=\"font-size:13px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🔗 क्या आपकी कवि प्रोफ़ाइल पहले से काव्य चौपाल पर मौजूद है?</div>" +
-          "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:8px;\">यदि आपका नाम नीचे सूची में है, तो चुनकर 1 क्लिक में अपने ईमेल (" + esc(em) + ") से जोड़ें:</div>" +
-          "<div style=\"display:flex; gap:7px; flex-wrap:wrap;\">" +
-            "<select id=\"kc-claim-poet-sel\" style=\"flex:1; min-width:170px; padding:8px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text);\">" +
-              "<option value=\"\">— अपना नाम चुनें —</option>" +
-              _unclaimedList.map(function(u) { return "<option value=\"" + esc(u.id) + "\">" + esc(u.name) + (u.city ? (" • " + esc(u.city)) : "") + "</option>"; }).join("") +
-            "</select>" +
-            "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 13px; font-size:12px;\" onclick=\"var s=document.getElementById('kc-claim-poet-sel'); if(s && s.value) kcClaimUnclaimedPoetProfile(s.value);\">लिंक व सिंक करें ✓</button>" +
-          "</div>" +
-        "</div>";
-    }
-  }
   var emClean = String(em || "").toLowerCase().trim();
   var memberName = prof ? prof.name : (state.currentUser.displayName || emClean.split("@")[0]);
   var kcNormName = function(s) {
@@ -5395,14 +5430,11 @@ function renderMyCorner() {
     }).join("")) : "";
     subHtml = "<h3 class=\"section-title\">📜 मेरी प्रकाशित रचनाएँ (" + myPublishedPoems.length + ")</h3>" + pubCards + pendCards;
   } else if (state.cornerSubTab === "bio") {
-    var unlinkedInCorner = state.poets.filter(function(x) { return !x.ownerEmail; });
     subHtml = prof
       ? renderStructuredBioCard(prof, "मेरा संपूर्ण साहित्यिक विवरण", true) + "<div style=\"text-align:center;\"><button class=\"action-btn primary\" onclick=\"openSubmitModal('poet')\">✏️ प्रोफ़ाइल व कवि चित्र संपादित करें</button></div>"
-      : ("<div class=\"empty-box\"><p>आपकी कवि प्रोफ़ाइल अभी आपके ईमेल से लिंक नहीं है।</p>" +
-         (unlinkedInCorner.length
-           ? ("<div style=\"max-width:380px; margin:10px auto; text-align:left;\"><label style=\"font-size:12.5px; font-weight:700; color:var(--primary);\">🔗 यदि एडमिन ने आपकी प्रोफ़ाइल पहले बना दी है तो चुनकर लिंक करें:</label><div style=\"display:flex; gap:6px; margin-top:5px;\"><select id=\"corner-claim-poet-sel\" style=\"flex:1; padding:8px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text);\"><option value=\"\">— सूची से अपनी मूल प्रोफ़ाइल चुनें —</option>" + unlinkedInCorner.map(function(x) { return "<option value=\"" + esc(x.id) + "\">" + esc(x.name) + (x.city ? (" (" + esc(x.city) + ")") : "") + "</option>"; }).join("") + "</select><button class=\"btn-approve\" onclick=\"linkUserToExistingPoetProfile('corner-claim-poet-sel')\">लिंक करें</button></div></div>")
-           : "") +
-         "<button class=\"action-btn primary\" style=\"margin-top:8px;\" onclick=\"openSubmitModal('poet')\">✒️ नई प्रोफ़ाइल बनाएँ</button></div>");
+      : ("<div class=\"empty-box\"><p style=\"margin:0 0 8px;\">इस ईमेल से अभी कोई कवि प्रोफ़ाइल जुड़ी नहीं है। आप नीचे से अपना नया खाता बना सकते हैं।</p>" +
+         "<div style=\"font-size:12px; color:var(--text-muted); max-width:420px; margin:0 auto 10px; line-height:1.6;\">🔒 यदि आपकी पुरानी प्रोफ़ाइल मंच पर पहले से मौजूद है, तो सुरक्षा हेतु उसे केवल <b>एडमिन मण्डल</b> द्वारा लिंक किया जाता है — कृपया ‘संदेश’ टैब से एडमिन को अपना नाम व ईमेल भेजें।</div>" +
+         "<button class=\"action-btn primary\" style=\"margin-top:4px;\" onclick=\"openSubmitModal('poet')\">✒️ नई प्रोफ़ाइल बनाएँ</button></div>");
   } else if (state.cornerSubTab === "network") {
     var followersCards = myFollowersList.length ? ("<div class=\"cards-grid two-col\" style=\"margin-bottom:14px;\">" + myFollowersList.map(function(f) {
       var fPt = resolvePoetObjByNameOrId(f.followerName, f.followerPoetId);
@@ -9650,7 +9682,7 @@ function renderAdminDetail(id) {
     quote: (linkedPt && linkedPt.quote) || a.quote || ""
   });
   var av = merged.photo ? ("<img src=\"" + merged.photo + "\" alt=\"" + esc(merged.name) + "\">") : esc(initials(merged.name));
-  var poetPoems = linkedPt ? state.poems.filter(function(p) { return p.poet === linkedPt.name; }) : [];
+  var poetPoems = kcGetPoemsForAuthor(linkedPt || a.name, a);
   var poetLinkBtn = linkedPt
     ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 13px; font-size:12.5px; border-radius:99px; margin-top:8px;\" onclick=\"openPoetProfile(dec('" + arg(linkedPt.name) + "'))\">✒️ कवि कॉर्नर व रचनाएँ देखें (" + poetPoems.length + ")</button>")
     : "";
@@ -11507,18 +11539,10 @@ function renderSubmitModal() {
   } else {
     var curPhoto = state.tempPublicPoetPhoto || (activePoetObj ? activePoetObj.photo : "");
     var curRole = (activePoetObj && activePoetObj.occupation) || "कवि";
-    var unlinkedPoets = state.poets.filter(function(x) { return !x.ownerEmail; });
-    var claimBoxHtml = (!activePoetObj && unlinkedPoets.length) ? (
-      "<div class=\"my-profile-card\">" +
-        "<div style=\"font-weight:700; color:var(--primary); margin-bottom:4px;\">🔗 क्या एडमिन ने आपकी प्रोफ़ाइल पहले ही जोड़ दी है?</div>" +
-        "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:8px;\">यदि आपकी मूल प्रोफ़ाइल पहले से सूची में है, तो नीचे से अपना नाम चुनकर सीधे अपने ईमेल खाते से लिंक करें:</div>" +
-        "<div style=\"display:flex; gap:7px; flex-wrap:wrap;\">" +
-          "<select id=\"sub-claim-poet-sel\" style=\"flex:1; min-width:190px; padding:9px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text); font-weight:600;\">" +
-            "<option value=\"\">— सूची से अपनी मूल प्रोफ़ाइल चुनें —</option>" +
-            unlinkedPoets.map(function(x) { return "<option value=\"" + esc(x.id) + "\">" + esc(x.name) + (x.city ? (" • " + esc(x.city)) : "") + "</option>"; }).join("") +
-          "</select>" +
-          "<button type=\"button\" class=\"btn-approve\" onclick=\"linkUserToExistingPoetProfile('sub-claim-poet-sel')\">✅ मेरी प्रोफ़ाइल लिंक करें</button>" +
-        "</div>" +
+    var claimBoxHtml = (!activePoetObj) ? (
+      "<div class=\"my-profile-card\" style=\"font-size:12.5px; line-height:1.6;\">" +
+        "<div style=\"font-weight:800; color:var(--primary); margin-bottom:3px;\">🛡️ नया सदस्य खाता सुरक्षित बनाएँ</div>" +
+        "<div style=\"color:var(--text-muted);\">आप अपने नए ईमेल से नीचे अपना स्वतंत्र कवि खाता बना सकते हैं (एक ही नाम के एक से अधिक कवि हो सकते हैं)। यदि मंच पर पहले से बनी किसी पुरानी प्रोफ़ाइल को इस ईमेल से जुड़वाना हो, तो सुरक्षा हेतु कृपया <b>एडमिन मण्डल</b> से संपर्क करें।</div>" +
       "</div>"
     ) : "";
     formHtml =
@@ -11553,7 +11577,7 @@ function renderSubmitModal() {
         "<button type=\"button\" class=\"action-btn primary\" style=\"width:100%;\" onclick=\"submitPublicPoet()\">💾 प्रोफ़ाइल व कवि चित्र सहेजें</button>" +
       "</div>";
   }
-  body.innerHTML = hdrHtml + "<div class=\"admin-tabs\" style=\"justify-content:center;\"><button class=\"admin-tab-btn " + (state.submitTab === "poem" ? "active" : "") + "\" onclick=\"setSubmitTab('poem')\">📜 रचना लिखें</button><button class=\"admin-tab-btn " + (state.submitTab === "poet" ? "active" : "") + "\" onclick=\"setSubmitTab('poet')\">✒️ " + (activePoetObj ? "प्रोफ़ाइल व चित्र" : "प्रोफ़ाइल बनाएँ / लिंक करें") + "</button></div>" + formHtml;
+  body.innerHTML = hdrHtml + "<div class=\"admin-tabs\" style=\"justify-content:center;\"><button class=\"admin-tab-btn " + (state.submitTab === "poem" ? "active" : "") + "\" onclick=\"setSubmitTab('poem')\">📜 रचना लिखें</button><button class=\"admin-tab-btn " + (state.submitTab === "poet" ? "active" : "") + "\" onclick=\"setSubmitTab('poet')\">✒️ " + (activePoetObj ? "प्रोफ़ाइल व चित्र" : "नई प्रोफ़ाइल बनाएँ") + "</button></div>" + formHtml;
 }
 
 /* [v25.29] Removed shadowed duplicate editMyOwnPoem (active definition below) */
