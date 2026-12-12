@@ -1152,150 +1152,13 @@
     return String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
   function kcBuildSceneArtSvgMarkup(sceneId, acc, glw, sk, seed) {
-    var s = String(sceneId || "");
-    var h1 = sk[2] || "#240C14";
-    var h2 = sk[3] || "#12050A";
-    var sx = 170 + (Math.abs(Number(seed || 0)) % 140);
-    if (s === "mother_home_village") {
-      // Warm ancestral Indian haveli courtyard, twilight sky, glowing earthen doorway & single clay diya
-      return (
-        '<circle cx="' + sx + '" cy="168" r="78" fill="' + glw + '" opacity="0.22"/>' +
-        '<circle cx="' + sx + '" cy="168" r="34" fill="' + glw + '" opacity="0.86"/>' +
-        '<path d="M0 370 Q120 330 240 356 T480 342 L480 640 L0 640 Z" fill="' + h1 + '" opacity="0.82"/>' +
-        '<path d="M92 385 L92 268 L240 202 L388 268 L388 385 Z" fill="' + h2 + '" opacity="0.95"/>' +
-        '<path d="M74 274 L240 190 L406 274 L394 286 L240 208 L86 286 Z" fill="' + acc + '" opacity="0.48"/>' +
-        '<path d="M206 385 L206 306 Q206 274 240 264 Q274 274 274 306 L274 385 Z" fill="' + glw + '" opacity="0.72"/>' +
-        '<rect x="128" y="302" width="38" height="44" rx="19" fill="' + glw + '" opacity="0.45"/>' +
-        '<rect x="314" y="302" width="38" height="44" rx="19" fill="' + glw + '" opacity="0.45"/>' +
-        '<ellipse cx="240" cy="404" rx="34" ry="8" fill="' + acc + '" opacity="0.85"/>' +
-        '<path d="M240 364 Q252 384 240 398 Q228 384 240 364 Z" fill="#FFF8DC"/>' +
-        '<circle cx="240" cy="382" r="24" fill="' + glw + '" opacity="0.30"/>'
-      );
-    }
-    if (s === "separation_candle") {
-      // Melancholic rainy wooden window at twilight, crescent moon & warm flickering wax candle
-      return (
-        '<path d="M326 116 A40 40 0 1 0 364 166 A31 31 0 1 1 326 116 Z" fill="' + glw + '" opacity="0.92"/>' +
-        '<g stroke="' + acc + '" stroke-opacity="0.22" stroke-width="1.4">' +
-          '<line x1="88" y1="80" x2="66" y2="170"/><line x1="150" y1="70" x2="128" y2="165"/>' +
-          '<line x1="210" y1="90" x2="188" y2="195"/><line x1="395" y1="110" x2="372" y2="215"/>' +
-        '</g>' +
-        '<path d="M110 420 L110 198 Q110 120 240 94 Q370 120 370 198 L370 420" fill="none" stroke="' + acc + '" stroke-width="3" stroke-opacity="0.42"/>' +
-        '<rect x="80" y="410" width="320" height="16" rx="6" fill="' + h2 + '"/>' +
-        '<rect x="226" y="316" width="28" height="94" rx="5" fill="#FDE68A" opacity="0.9"/>' +
-        '<circle cx="240" cy="290" r="54" fill="' + glw + '" opacity="0.24"/>' +
-        '<path d="M240 264 Q254 290 240 310 Q226 290 240 264 Z" fill="#FFFDF7"/>'
-      );
-    }
-    if (s === "love_bridal_crimson") {
-      // Moonlit carved Indian sandstone jharokha arch + blooming lotus reflection + drifting rose petals
-      return (
-        '<circle cx="240" cy="176" r="68" fill="' + glw + '" opacity="0.22"/>' +
-        '<circle cx="240" cy="176" r="42" fill="#FFF7E4" opacity="0.90"/>' +
-        '<path d="M0 390 L0 164 Q60 124 116 172 L116 390 Z" fill="' + h2 + '" opacity="0.86"/>' +
-        '<path d="M480 390 L480 164 Q420 124 364 172 L364 390 Z" fill="' + h2 + '" opacity="0.86"/>' +
-        '<path d="M116 176 Q178 96 240 84 Q302 96 364 176" fill="none" stroke="' + acc + '" stroke-width="2.4" stroke-opacity="0.72"/>' +
-        '<ellipse cx="240" cy="396" rx="160" ry="18" fill="' + glw + '" opacity="0.16"/>' +
-        '<path d="M240 330 Q262 362 240 386 Q218 362 240 330 Z" fill="#FB7185" opacity="0.88"/>' +
-        '<path d="M240 386 Q204 358 190 368 Q210 388 240 386 Z" fill="#FDA4AF" opacity="0.82"/>' +
-        '<path d="M240 386 Q276 358 290 368 Q270 388 240 386 Z" fill="#FDA4AF" opacity="0.82"/>' +
-        '<ellipse cx="145" cy="240" rx="8" ry="4" transform="rotate(-24 145 240)" fill="#FDA4AF" opacity="0.75"/>' +
-        '<ellipse cx="332" cy="268" rx="9" ry="4" transform="rotate(28 332 268)" fill="#FB7185" opacity="0.75"/>'
-      );
-    }
-    if (s === "devotion_temple") {
-      // Sacred Kashi / Ayodhya temple shikhara silhouette, twilight river ghat & glowing floating diyas
-      return (
-        '<circle cx="240" cy="184" r="88" fill="' + glw + '" opacity="0.24"/>' +
-        '<circle cx="240" cy="184" r="46" fill="' + glw + '" opacity="0.86"/>' +
-        '<path d="M190 356 Q208 232 240 148 Q272 232 290 356 Z" fill="' + h2 + '"/>' +
-        '<line x1="240" y1="120" x2="240" y2="152" stroke="' + acc + '" stroke-width="3"/>' +
-        '<circle cx="240" cy="134" r="6" fill="' + acc + '"/>' +
-        '<path d="M118 356 Q134 282 154 244 Q174 282 190 356 Z" fill="' + h1 + '"/>' +
-        '<path d="M290 356 Q306 282 326 244 Q346 282 362 356 Z" fill="' + h1 + '"/>' +
-        '<rect x="0" y="356" width="480" height="284" fill="' + h2 + '" opacity="0.86"/>' +
-        '<ellipse cx="240" cy="396" rx="110" ry="6" fill="' + glw + '" opacity="0.45"/>' +
-        '<ellipse cx="164" cy="420" rx="18" ry="5" fill="' + acc + '" opacity="0.85"/><path d="M164 402 Q170 412 164 419 Q158 412 164 402 Z" fill="#FFFBEB"/>' +
-        '<ellipse cx="318" cy="414" rx="18" ry="5" fill="' + acc + '" opacity="0.85"/><path d="M318 396 Q324 406 318 413 Q312 406 318 396 Z" fill="#FFFBEB"/>'
-      );
-    }
-    if (s === "himalaya" || s === "sunrise_inspiration" || s === "patriot_tricolor") {
-      // Majestic snow-capped mountain range, luminous rising sunbeams & soaring birds
-      return (
-        '<circle cx="' + sx + '" cy="182" r="96" fill="' + glw + '" opacity="0.22"/>' +
-        '<circle cx="' + sx + '" cy="182" r="46" fill="' + glw + '" opacity="0.92"/>' +
-        (s === "patriot_tricolor" ? '<path d="M0 110 Q240 74 480 116 L480 152 Q240 110 0 146 Z" fill="#FF9933" opacity="0.34"/><path d="M0 146 Q240 110 480 152 L480 184 Q240 142 0 178 Z" fill="#FFFFFF" opacity="0.20"/><path d="M0 178 Q240 142 480 184 L480 218 Q240 176 0 212 Z" fill="#138808" opacity="0.30"/>' : '') +
-        '<polygon points="0,390 124,202 252,390" fill="' + h1 + '" opacity="0.85"/>' +
-        '<polygon points="124,202 98,244 126,236 146,248" fill="#FFFBEB" opacity="0.58"/>' +
-        '<polygon points="150,410 296,174 456,410" fill="' + h2 + '" opacity="0.94"/>' +
-        '<polygon points="296,174 264,226 296,216 326,232" fill="#FFFBEB" opacity="0.68"/>' +
-        '<polygon points="310,410 434,234 480,310 480,410" fill="' + h1 + '" opacity="0.88"/>' +
-        '<path d="M132 146 Q142 138 152 146 Q162 138 172 146" fill="none" stroke="' + acc + '" stroke-width="2.2" opacity="0.8"/>' +
-        '<path d="M188 128 Q195 122 202 128 Q209 122 216 128" fill="none" stroke="' + acc + '" stroke-width="1.8" opacity="0.72"/>'
-      );
-    }
-    if (s === "monsoon_umbrella") {
-      // Atmospheric Indian monsoon twilight clouds, silver rain streaks & glowing lantern reflection
-      return (
-        '<ellipse cx="140" cy="128" rx="96" ry="38" fill="' + h1 + '" opacity="0.78"/>' +
-        '<ellipse cx="320" cy="142" rx="112" ry="42" fill="' + h2 + '" opacity="0.82"/>' +
-        '<g stroke="#E0F2FE" stroke-opacity="0.36" stroke-width="1.6">' +
-          '<line x1="70" y1="150" x2="36" y2="270"/><line x1="138" y1="160" x2="104" y2="290"/>' +
-          '<line x1="212" y1="148" x2="176" y2="288"/><line x1="286" y1="162" x2="250" y2="300"/>' +
-          '<line x1="364" y1="154" x2="328" y2="294"/><line x1="430" y1="170" x2="394" y2="306"/>' +
-        '</g>' +
-        '<circle cx="240" cy="276" r="64" fill="' + glw + '" opacity="0.24"/>' +
-        '<path d="M152 292 Q240 218 328 292 Z" fill="' + h2 + '" stroke="' + acc + '" stroke-width="2"/>' +
-        '<line x1="240" y1="292" x2="240" y2="380" stroke="' + acc + '" stroke-width="3"/>' +
-        '<ellipse cx="240" cy="404" rx="124" ry="12" fill="' + glw + '" opacity="0.22"/>'
-      );
-    }
-    if (s === "river_boat_horizon") {
-      // Calm glowing river horizon, solitary wooden boat & shimmering golden reflection
-      return (
-        '<circle cx="240" cy="212" r="78" fill="' + glw + '" opacity="0.24"/>' +
-        '<circle cx="240" cy="212" r="38" fill="' + glw + '" opacity="0.90"/>' +
-        '<rect x="0" y="294" width="480" height="346" fill="' + h2 + '" opacity="0.82"/>' +
-        '<ellipse cx="240" cy="316" rx="96" ry="6" fill="' + glw + '" opacity="0.58"/>' +
-        '<ellipse cx="240" cy="340" rx="68" ry="4" fill="' + glw + '" opacity="0.40"/>' +
-        '<ellipse cx="240" cy="364" rx="44" ry="3" fill="' + glw + '" opacity="0.28"/>' +
-        '<path d="M148 300 Q240 332 332 300 L314 316 Q240 340 166 316 Z" fill="#0B0408"/>' +
-        '<path d="M236 298 L244 246 L278 294 Z" fill="' + acc + '" opacity="0.72"/>'
-      );
-    }
-    if (s === "nature_spring_forest" || s === "childhood_butterfly") {
-      // Lush spring grove, golden sunbeams, blooming lotus & delicate soaring butterflies
-      return (
-        '<circle cx="' + sx + '" cy="168" r="84" fill="' + glw + '" opacity="0.26"/>' +
-        '<circle cx="' + sx + '" cy="168" r="38" fill="' + glw + '" opacity="0.86"/>' +
-        '<path d="M0 390 Q96 240 176 340 T352 320 T480 370 L480 640 L0 640 Z" fill="' + h1 + '" opacity="0.86"/>' +
-        '<path d="M0 426 Q140 340 264 390 T480 380 L480 640 L0 640 Z" fill="' + h2 + '" opacity="0.92"/>' +
-        '<path d="M220 250 Q192 222 198 258 Q210 264 220 250 Z M220 250 Q248 222 242 258 Q230 264 220 250 Z" fill="' + acc + '" opacity="0.88"/>' +
-        '<path d="M312 214 Q292 194 296 220 Q304 224 312 214 Z M312 214 Q332 194 328 220 Q320 224 312 214 Z" fill="' + glw + '" opacity="0.82"/>'
-      );
-    }
-    if (s === "diya_lamp") {
-      // Radiant brass diya lamp glowing in deep twilight with rising golden sparks
-      return (
-        '<circle cx="240" cy="242" r="118" fill="' + glw + '" opacity="0.24"/>' +
-        '<circle cx="240" cy="242" r="64" fill="' + glw + '" opacity="0.34"/>' +
-        '<path d="M240 156 Q274 218 240 266 Q206 218 240 156 Z" fill="#FDE047"/>' +
-        '<path d="M240 186 Q258 224 240 258 Q222 224 240 186 Z" fill="#FFFDF7"/>' +
-        '<path d="M138 272 Q240 344 342 272 Q240 296 138 272 Z" fill="' + acc + '" opacity="0.92"/>' +
-        '<ellipse cx="240" cy="316" rx="94" ry="12" fill="' + h2 + '" opacity="0.72"/>' +
-        '<circle cx="176" cy="176" r="3" fill="' + glw + '"/><circle cx="310" cy="162" r="3.5" fill="' + glw + '"/><circle cx="294" cy="212" r="2.5" fill="#FFFBEB"/>'
-      );
-    }
-    // moonlight_romance / royal_ghazal_mehfil / cosmos_philosophy / satire_theatre: Starlit full moon & carved hanging brass fanoos lantern
+    // ZERO childish geometric shapes (NO fake houses, NO triangle mountains, NO clipart!).
+    // Pure museum-grade royal silk-velvet atmosphere with delicate golden corner filigree until the real AI painting loads.
     return (
-      '<circle cx="116" cy="112" r="2.2" fill="#FFFBEB" opacity="0.8"/><circle cx="370" cy="126" r="2.5" fill="#FFFBEB" opacity="0.85"/>' +
-      '<circle cx="328" cy="96" r="1.8" fill="' + acc + '" opacity="0.75"/><circle cx="152" cy="166" r="1.8" fill="' + acc + '" opacity="0.7"/>' +
-      '<circle cx="' + sx + '" cy="166" r="76" fill="' + glw + '" opacity="0.22"/>' +
-      '<circle cx="' + sx + '" cy="166" r="40" fill="#FFF9E6" opacity="0.92"/>' +
-      '<line x1="240" y1="54" x2="240" y2="178" stroke="' + acc + '" stroke-width="2" opacity="0.75"/>' +
-      '<path d="M214 198 L240 174 L266 198 L258 270 L240 292 L222 270 Z" fill="' + glw + '" fill-opacity="0.28" stroke="' + acc + '" stroke-width="2"/>' +
-      '<circle cx="240" cy="232" r="16" fill="#FFFDF7" opacity="0.92"/>' +
-      '<path d="M0 404 Q240 344 480 404 L480 640 L0 640 Z" fill="' + h2 + '" opacity="0.86"/>'
+      '<rect x="18" y="18" width="444" height="604" rx="22" fill="none" stroke="' + acc + '" stroke-width="1.2" stroke-opacity="0.34"/>' +
+      '<rect x="28" y="28" width="424" height="584" rx="16" fill="none" stroke="' + acc + '" stroke-width="0.7" stroke-dasharray="2 5" stroke-opacity="0.28"/>' +
+      '<circle cx="240" cy="210" r="140" fill="' + glw + '" fill-opacity="0.09"/>' +
+      '<circle cx="240" cy="210" r="88" fill="' + acc + '" fill-opacity="0.06"/>'
     );
   }
 
@@ -1471,7 +1334,7 @@
         "</div>" +
         "<div id=\"kc-cine-main-rail\" class=\"kc-cine-rail\">" +
           showList.map(function(p) {
-            var cov = kcGetOrCreatePoemCover(p);
+            var cov = kcGetOrCreatePoemCover(p, false, true);
             var linesCnt = kcCountPoemLines(p.content);
             var firstWordPoet = String(p.poet || "").split(" ")[0] || p.poet;
             return "<div class=\"kc-cine-slide\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
@@ -1523,8 +1386,12 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" />" +
-        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + " • " + esc(dna.mood) + "</div>" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
+        "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
+          "<div style=\"font-family:'Yatra One',serif;font-size:15.5px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
+        "</div>" +
+        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
       "</div>" +
       "<div class=\"kc-cine-card-body\">" +
         "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
@@ -1554,7 +1421,7 @@
     window.openReader = function(poemId) {
       var p = (state.poems || []).find(function(x) { return x.id === poemId; });
       if (p && (!p.bhavImage || kcIsBrokenExternalImage(p.bhavImage))) {
-        p.bhavImage = kcGetOrCreatePoemCover(p);
+        /* AI / artOnly cover resolved dynamically */
       }
       _v136OpenReader(poemId);
       // Upgrade reader image styling + add "🎨 कवर स्टूडियो में बदलें" button cleanly
@@ -2016,11 +1883,21 @@
 
   window.kcGetCachedAiBhavForPoem = function(poem) {
     if (!poem) return "";
-    if (poem.customCover && !kcIsBrokenExternalImage(poem.customCover) && String(poem.customCover).indexOf("images.unsplash.com") === -1) return poem.customCover;
-    if (poem.aiBhavImage && !kcIsBrokenExternalImage(poem.aiBhavImage) && String(poem.aiBhavImage).indexOf("images.unsplash.com") === -1) return poem.aiBhavImage;
-    if (poem.bhavImage && !kcIsBrokenExternalImage(poem.bhavImage) && String(poem.bhavImage).indexOf("data:image/svg+xml") !== 0 && String(poem.bhavImage).indexOf("images.unsplash.com") === -1) return poem.bhavImage;
+    var okUrl = function(u) {
+      if (!u || typeof u !== "string") return false;
+      if (kcIsBrokenExternalImage(u)) return false;
+      if (u.indexOf("data:image/svg+xml") === 0) return false;
+      if (u.indexOf("images.unsplash.com") !== -1) return false;
+      return true;
+    };
+    if (okUrl(poem.customCover)) return poem.customCover;
+    if (okUrl(poem.aiBhavImage)) return poem.aiBhavImage;
+    // Accept poem.bhavImage ONLY if it is a genuine user upload OR a real Worker /media/bhav-art/ AI painting (REJECT old ugly canvas drawings!)
+    if (okUrl(poem.bhavImage) && (poem.isCustomUploadedCover || String(poem.bhavImage).indexOf("/media/bhav-art/") !== -1)) {
+      return poem.bhavImage;
+    }
     var cached = poem.id ? _kcAiBhavCache[String(poem.id)] : "";
-    if (cached && !kcIsBrokenExternalImage(cached)) return cached;
+    if (okUrl(cached)) return cached;
     return "";
   };
 
@@ -3035,11 +2912,11 @@
   /* ---------------- 3. ENHANCED CINEMATIC POEM CARD WITH LITERARY TEASER + ADMIN CURATION BAR ---------------- */
   window.poemCardHTML = function(p) {
     var liked = (state.favorites || []).indexOf(p.id) !== -1;
-    var cCnt = (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
+    var cCnt = (typeof kcFastCommentCount === "function") ? kcFastCommentCount(p.id) : (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
     var dCnt = (typeof getTotalDaad === "function") ? getTotalDaad(p) : 0;
     var vHiddenP = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(p.poet) : false;
     var vCntP = (typeof kcGetEffectivePoemViews === "function") ? kcGetEffectivePoemViews(p) : Number(p.views || 0);
-    var cov = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p) : "";
+    var cov = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p, false, true) : "";
     var dna = (typeof kcExtractPoemVisualDNA === "function") ? kcExtractPoemVisualDNA(p) : { scene: { icon: "🪔", label: "काव्य" }, mood: p.mood || "" };
     var masterBar = window.buildPoemMasterActionsHTML(p.id);
     var inSahitya = kcIsPoemInSahitya(p.id);
@@ -3509,7 +3386,7 @@
         var paperOld = rb.querySelector(".reader-paper");
         if (!paperOld) return;
 
-        var coverUrl = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p) : (p.bhavImage || "");
+        var coverUrl = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p, false, true) : "";
         var dna = (typeof kcExtractPoemVisualDNA === "function") ? kcExtractPoemVisualDNA(p) : { scene: { icon: "🪔", label: "काव्य" }, mood: p.mood || "" };
         var mins = kcEstimateReadingMinutes(p.content);
         var lineCnt = String(p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).length;

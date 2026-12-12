@@ -1300,18 +1300,20 @@
     var wBase = (typeof window.kcGetWorkerBaseForBhavArt === "function")
       ? window.kcGetWorkerBaseForBhavArt()
       : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
-    fetch(wBase + "/", { cache: "no-store" })
+    fetch(wBase + "/?t=" + Date.now(), { cache: "no-store" })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(info) {
         if (info && info.aiBhavArt) {
           window.__kcWorkerAiBhavEnabled = true;
-          setTimeout(enhancePosterFramesWithRealVisuals, 120);
+          setTimeout(enhancePosterFramesWithRealVisuals, 60);
         } else {
           window.__kcWorkerAiBhavEnabled = false;
         }
-      }).catch(function() {});
+      }).catch(function() {
+        window.__kcWorkerAiProbeDone = false;
+      });
   }
-  setTimeout(function(){ if (!window.isLaunchingForCall) kcProbeWorkerAiOnce(); }, 180);
+  setTimeout(function(){ if (!window.isLaunchingForCall) kcProbeWorkerAiOnce(); }, 150);
 
   function hashStr(str) {
     var h = 2166136261;

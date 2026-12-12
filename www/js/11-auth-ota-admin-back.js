@@ -3908,7 +3908,7 @@
     // Purge ALL legacy generic Unsplash stock photo locks so mismatched vans/Taj Mahal never linger in cache!
     try {
       var _oldLk = lockedCovers && lockedCovers[String(poem.id || "")];
-      if (_oldLk && String(_oldLk).indexOf("images.unsplash.com") !== -1) {
+      if (_oldLk && (String(_oldLk).indexOf("images.unsplash.com") !== -1 || String(_oldLk).indexOf("data:image/svg+xml") === 0)) {
         delete lockedCovers[String(poem.id || "")];
         persistLockedCovers();
       }
