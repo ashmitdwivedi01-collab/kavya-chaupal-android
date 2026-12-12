@@ -1528,8 +1528,15 @@ function initFirebaseSync() {
   };
 
   var _hadLocalCacheAtBoot = !!cached;
-  kcFetchCatalogPart("core", !_hadLocalCacheAtBoot);
-  setTimeout(function() { kcFetchCatalogPart("extra", !_hadLocalCacheAtBoot); }, 600);
+  var _callFastBoot = !!(window.isLaunchingForCall || (window.KCNativeNotify && typeof window.KCNativeNotify.hasPendingCallAction === "function" && window.KCNativeNotify.hasPendingCallAction()));
+  if (_callFastBoot) {
+    setTimeout(function() { kcFetchCatalogPart("core", false); }, 1800);
+    setTimeout(function() { kcFetchCatalogPart("extra", false); }, 3200);
+  } else {
+    // ALWAYS hit 50ms Cloudflare Edge Cache first (never block cold boot on slow ?fresh=1 Firestore scan!)
+    kcFetchCatalogPart("core", false);
+    setTimeout(function() { kcFetchCatalogPart("extra", false); }, 900);
+  }
   // Safety retry if data-cleared cold boot failed to hydrate poems within 9s!
   setTimeout(function() {
     if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
@@ -2203,7 +2210,7 @@ function initSplashParticles() {
 var splashTimer = null;
 function startSplashTimer(customMs) {
   clearTimeout(splashTimer);
-  var holdMs = typeof customMs === "number" ? customMs : 1150;
+  var holdMs = typeof customMs === "number" ? customMs : 220;
   splashTimer = setTimeout(function() { dismissSplash(true); }, holdMs);
 }
 function dismissSplash(fromAuto) {
@@ -2214,7 +2221,7 @@ function dismissSplash(fromAuto) {
     clearTimeout(el._hideDisplayTimer);
     el._hideDisplayTimer = setTimeout(function() {
       if (el.classList.contains("hide")) el.style.display = "none";
-    }, 300);
+    }, 140);
   }
   if (!fromAuto) pushAppView("home");
 }
@@ -4922,7 +4929,7 @@ function renderSpotlight(shouldFlash) {
   var hasRealPhotoBg = !!((feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0) || (realVis && realVis.url));
   var imgUrl = (feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0)
     ? feat.customCover
-    : ((realVis && realVis.url) || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false) : (feat.bhavImage || "")));
+    : ((realVis && realVis.url) || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false, true) : (feat.bhavImage || "")));
   var ptObjSp = (typeof getAllPoetObjects === "function") ? (getAllPoetObjects() || []).find(function(x) { return x && x.name === feat.poet; }) : null;
   var ptPhotoSp = (ptObjSp && ptObjSp.photo) ? ptObjSp.photo : "";
   var ptAvSp = ptPhotoSp
@@ -4932,7 +4939,7 @@ function renderSpotlight(shouldFlash) {
 
   var posterOverlayHtml =
     "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:320px; aspect-ratio:3/4; margin:0 auto; border-radius:20px; overflow:hidden; border:2.5px solid #F7DC8B; box-shadow:0 16px 36px rgba(0,0,0,0.48); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
-      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(imgUrl) + "\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(!this.dataset.fb){this.dataset.fb=1;if(typeof kcGetOrCreatePoemCover==='function'){var p0=(state.poems||[]).find(function(x){return x&&x.id===this.getAttribute('data-kc-poem-id');}.bind(this));if(p0)this.src=kcGetOrCreatePoemCover(p0,false);}}\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
+      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(imgUrl) + "\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(!this.dataset.fb){this.dataset.fb=1;if(typeof kcGetOrCreatePoemCover==='function'){var p0=(state.poems||[]).find(function(x){return x&&x.id===this.getAttribute('data-kc-poem-id');}.bind(this));if(p0)this.src=kcGetOrCreatePoemCover(p0,false,true);}}\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
       "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.52) 0%, rgba(16,5,9,0.06) 34%, rgba(16,5,9,0.72) 68%, rgba(12,4,8,0.95) 100%); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
@@ -14511,17 +14518,15 @@ if (isLaunchingForCall || hadSessionSplash || restoredView) {
 }
 // v26.05 TURBO SINGLE-PASS BOOT: Defer DOM build until all script wrappers finish parsing (ZERO 4x duplicate renders!)
 initSmartBackNavigation();
+window.isLaunchingForCall = isLaunchingForCall;
 if (isLaunchingForCall) {
   try { initFirebaseSync(); } catch (e) {}
   setTimeout(function() {
-    try { window.renderAll(); } catch (e) {}
-    try { injectPWAManifest(); } catch (e) {}
-  }, 420);
+    try { if (!(window.chaupalSocialState && chaupalSocialState.activeCallSession)) window.renderAll(); } catch (e) {}
+  }, 900);
 } else {
-  setTimeout(function() {
-    try { initFirebaseSync(); } catch (e) {}
-    try { injectPWAManifest(); } catch (e) {}
-  }, 10);
+  try { initFirebaseSync(); } catch (e) {}
+  setTimeout(function() { try { injectPWAManifest(); } catch (e) {} }, 600);
 }
 window.addEventListener("beforeunload", function() {
   persistCurrentViewState();

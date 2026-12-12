@@ -1311,7 +1311,7 @@
         }
       }).catch(function() {});
   }
-  setTimeout(kcProbeWorkerAiOnce, 900);
+  setTimeout(function(){ if (!window.isLaunchingForCall) kcProbeWorkerAiOnce(); }, 180);
 
   function hashStr(str) {
     var h = 2166136261;
@@ -1363,6 +1363,45 @@
       if (p.title) byTitle[String(p.title).trim()] = p;
     });
 
+    // Throttled Narrative AI Painting Queue (max 2 concurrent, ONLY visible cards -> ZERO lag!)
+    window._kcAiQueue = window._kcAiQueue || [];
+    window._kcAiActive = window._kcAiActive || 0;
+    window._kcAiEnqueued = window._kcAiEnqueued || {};
+    function kcPumpAiQueue() {
+      if (!window.__kcWorkerAiBhavEnabled || typeof window.kcGenerateTrueAiBhavCover !== "function") return;
+      while (window._kcAiActive < 2 && window._kcAiQueue.length) {
+        var job = window._kcAiQueue.shift();
+        if (!job || !job.poemId) continue;
+        window._kcAiActive++;
+        (function(j) {
+          window.kcGenerateTrueAiBhavCover(j.poemId, { silent: true, skipSpotlight: true }).then(function(u) {
+            if (u && j.frame && j.frame.isConnected) {
+              var baseIm = j.frame.querySelector("img:not(.kc-real-photo-layer)");
+              if (baseIm) { baseIm.src = u; baseIm.style.objectFit = "cover"; }
+              j.frame.setAttribute("data-realvis", "1");
+            }
+          }).finally(function() {
+            window._kcAiActive = Math.max(0, window._kcAiActive - 1);
+            setTimeout(kcPumpAiQueue, 120);
+          });
+        })(job);
+      }
+    }
+    if (!window._kcCardAiIO && typeof IntersectionObserver === "function") {
+      window._kcCardAiIO = new IntersectionObserver(function(entries) {
+        entries.forEach(function(en) {
+          if (!en.isIntersecting) return;
+          var fr = en.target;
+          window._kcCardAiIO.unobserve(fr);
+          var pid = fr.getAttribute("data-ai-pid");
+          if (!pid || window._kcAiEnqueued[pid] || fr.getAttribute("data-realvis") === "1") return;
+          window._kcAiEnqueued[pid] = true;
+          window._kcAiQueue.push({ poemId: pid, frame: fr });
+          kcPumpAiQueue();
+        });
+      }, { rootMargin: "120px 0px" });
+    }
+
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");
     containers.forEach(function(card) {
       var frame = card.querySelector(".kc-poster-frame");
@@ -1374,39 +1413,22 @@
       if (!poem) return;
 
       var vis = matchRealVisualForPoem(poem);
+      if (!vis || !vis.url) {
+        // Queue for genuine Narrative AI Painting when visible & Worker AI is enabled!
+        if (window.__kcWorkerAiBhavEnabled && poem.id && !window._kcAiEnqueued[poem.id]) {
+          frame.setAttribute("data-ai-pid", poem.id);
+          if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
+        }
+        return;
+      }
       frame.setAttribute("data-realvis", "1");
-      if (!vis || !vis.url) return;
-
-      var img = document.createElement("img");
-      img.className = "kc-real-photo-layer";
-      img.src = vis.url;
-      img.alt = poem.title || ttl;
-      img.loading = "lazy";
-      img.referrerPolicy = "no-referrer";
-      if (vis.filter) img.style.filter = vis.filter;
-      if (vis.pos) img.style.objectPosition = vis.pos;
-      img.onload = function() { this.style.opacity = "1"; };
-      img.onerror = function() {
-        this.style.display = "none";
-        var sc = frame.querySelector(".kc-real-scrim");
-        var ov = frame.querySelector(".kc-real-title-overlay");
-        if (sc) sc.style.display = "none";
-        if (ov) ov.style.display = "none";
-      };
-
-      var scrim = document.createElement("div");
-      scrim.className = "kc-real-scrim";
-      if (vis.scrim) scrim.style.background = vis.scrim;
-
-      var overlay = document.createElement("div");
-      overlay.className = "kc-real-title-overlay";
-      overlay.innerHTML =
-        "<div class=\"kc-real-title-txt\">" + escH(poem.title || ttl) + "</div>" +
-        "<span class=\"kc-real-scene-chip\">" + escH(vis.label) + "</span>";
-
-      frame.appendChild(img);
-      frame.appendChild(scrim);
-      frame.appendChild(overlay);
+      var baseImg = frame.querySelector("img:not(.kc-real-photo-layer)");
+      if (baseImg) {
+        baseImg.referrerPolicy = "no-referrer";
+        baseImg.style.objectFit = "cover";
+        if (vis.pos) baseImg.style.objectPosition = vis.pos;
+        if (baseImg.src !== vis.url) baseImg.src = vis.url;
+      }
     });
 
     // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!

@@ -73,9 +73,26 @@
       });
       if (pCnt) pCnt.textContent = allPoems.length + " रचनाएँ";
       if (kavyaKoshSubMode === "poems") {
-        window.kcSetHtmlIfChanged(pGrid, allPoems.length
-          ? allPoems.map(poemCardHTML).join("")
-          : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस खोज से कोई रचना नहीं मिली।</div>");
+        if (!allPoems.length) {
+          var isStillBootSyncing = (!window.__kcCloudCollectionsLoaded || !window.__kcCloudCollectionsLoaded.poems) && !qPoem && selG === "सभी" && selP === "सभी";
+          window.kcSetHtmlIfChanged(pGrid, isStillBootSyncing
+            ? "<div class=\"empty-box\" style=\"grid-column:1/-1; padding:26px 14px;\"><div style=\"font-size:22px; margin-bottom:6px;\">⏳</div><div style=\"font-weight:700; color:var(--primary);\">काव्य कोष लोड हो रहा है…</div><div style=\"font-size:12px; color:var(--text-muted); margin-top:4px;\">कृपया एक क्षण प्रतीक्षा करें</div></div>"
+            : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस खोज से कोई रचना नहीं मिली।</div>");
+        } else {
+          // ULTRA-FAST PAGINATED KAVYA KOSH: Render first 20 poems in <15ms (ZERO 189-card freeze!), auto-append 24 on scroll!
+          var kSig = allPoems.length + "|" + selG + "|" + selP + "|" + qPoem + "|" + (allPoems[0] ? allPoems[0].id : "") + "|" + (allPoems[allPoems.length - 1] ? allPoems[allPoems.length - 1].id : "");
+          window._kcKoshList = allPoems;
+          if (window._kcKoshSig !== kSig || !pGrid.children.length || pGrid.querySelector(".empty-box")) {
+            window._kcKoshSig = kSig;
+            window._kcKoshRendered = Math.min(20, allPoems.length);
+            var batchHtml = allPoems.slice(0, window._kcKoshRendered).map(poemCardHTML).join("");
+            if (window._kcKoshRendered < allPoems.length) {
+              batchHtml += "<div id=\"kc-kosh-more-wrap\" style=\"grid-column:1/-1; text-align:center; padding:12px 0;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 20px; font-size:13px; border-radius:99px;\" onclick=\"window.kcLoadMoreKoshPoems()\">📜 और रचनाएँ देखें (" + window._kcKoshRendered + " / " + allPoems.length + ")</button></div>";
+            }
+            pGrid.innerHTML = batchHtml;
+            if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
+          }
+        }
       }
     }
 
@@ -91,9 +108,19 @@
       });
       if (ptCnt) ptCnt.textContent = poetsList.length + " रचनाकार";
       if (kavyaKoshSubMode !== "poets") return;
+      // O(1) pre-counted map (instead of O(N*P) nested filter!)
+      var _pCntByNorm = {};
+      var _normFn = (typeof window.kcNormPoetMatchStr === "function")
+        ? window.kcNormPoetMatchStr
+        : function(s) { return String(s || "").trim().toLowerCase(); };
+      (state.poems || []).forEach(function(pm) {
+        if (!pm) return;
+        var k = _normFn(pm.poet);
+        if (k) _pCntByNorm[k] = (_pCntByNorm[k] || 0) + 1;
+      });
       var _kkPoetsHtml = poetsList.length
         ? poetsList.map(function(pt) {
-            var count = (state.poems || []).filter(function(pm) { return (pm.poet || "").trim() === (pt.name || "").trim(); }).length;
+            var count = _pCntByNorm[_normFn(pt.name)] || 0;
             var _ptPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") : ((pt.photo && !kcIsEmailAvatarUrl(pt.photo)) ? pt.photo : "");
             var av = _ptPh ? ("<img src=\"" + esc(_ptPh) + "\" alt=\"" + esc(pt.name) + "\" loading=\"lazy\" decoding=\"async\">") : esc(initials(pt.name));
             return "<div class=\"person-card\" onclick=\"openPoetProfile(dec('" + arg(pt.name) + "'))\">" +
@@ -111,6 +138,43 @@
         : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई रचनाकार नहीं मिला।</div>";
       window.kcSetHtmlIfChanged(ptGrid, _kkPoetsHtml);
     }
+  };
+
+  window.kcLoadMoreKoshPoems = function() {
+    var pGrid = document.getElementById("kosh-poems-grid");
+    var list = window._kcKoshList || [];
+    if (!pGrid || !list.length) return;
+    var cur = Number(window._kcKoshRendered || 0);
+    if (cur >= list.length) return;
+    var nextEnd = Math.min(list.length, cur + 24);
+    var oldBtnWrap = document.getElementById("kc-kosh-more-wrap");
+    if (oldBtnWrap && oldBtnWrap.parentNode) oldBtnWrap.parentNode.removeChild(oldBtnWrap);
+    var fragHtml = list.slice(cur, nextEnd).map(poemCardHTML).join("");
+    if (nextEnd < list.length) {
+      fragHtml += "<div id=\"kc-kosh-more-wrap\" style=\"grid-column:1/-1; text-align:center; padding:12px 0;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 20px; font-size:13px; border-radius:99px;\" onclick=\"window.kcLoadMoreKoshPoems()\">📜 और रचनाएँ देखें (" + nextEnd + " / " + list.length + ")</button></div>";
+    }
+    pGrid.insertAdjacentHTML("beforeend", fragHtml);
+    window._kcKoshRendered = nextEnd;
+    if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
+      requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
+    }
+    if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
+  };
+
+  window.kcAttachKoshScrollObserver = function() {
+    if (typeof IntersectionObserver !== "function") return;
+    if (window._kcKoshIO) { try { window._kcKoshIO.disconnect(); } catch (e) {} }
+    var sentinel = document.getElementById("kc-kosh-more-wrap");
+    if (!sentinel) return;
+    window._kcKoshIO = new IntersectionObserver(function(entries) {
+      for (var i = 0; i < entries.length; i++) {
+        if (entries[i].isIntersecting) {
+          window.kcLoadMoreKoshPoems();
+          break;
+        }
+      }
+    }, { rootMargin: "320px 0px" });
+    window._kcKoshIO.observe(sentinel);
   };
 
   window.renderDarbarMetricsStrip = function() {
@@ -5157,7 +5221,7 @@
 
     var idxCur = ((jayantiIndex % list.length) + list.length) % list.length;
     var cur = list[idxCur] || list[0];
-    var curTh = window.kcBdayCardTheme || "logo_darbar";
+    var curTh = window.kcBdayCardTheme || "royal_velvet";
 
     var pillText = cur.isTributeDeath
       ? "🕯️ पुण्यतिथि / श्रद्धांजलि स्मरण"
@@ -5173,12 +5237,12 @@
       : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "logo_darbar", lbl: "👑 शाही लोगो-दरबार" },
-      { id: "swarna_pandulipi", lbl: "🪔 स्वर्ण पांडुलिपि" },
-      { id: "pushpa_toran", lbl: "🌺 पुष्प-तोरण उत्सव" },
-      { id: "suryoday_gaurav", lbl: "🌅 सूर्योदय गौरव" },
-      { id: "kavya_sandhya", lbl: "✨ काव्य-संध्या" },
-      { id: "rajasi_makhmal", lbl: "🏛️ राजसी मख़मल" }
+      { id: "royal_velvet", lbl: "👑 शाही लोगो-दरबार" },
+      { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
+      { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
+      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
+      { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
+      { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];
     var themeRowHtml = !cur.isTributeDeath
       ? ("<div style=\"margin:8px 0 10px;\">" +

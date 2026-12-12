@@ -3897,7 +3897,7 @@
   function resolveExactCardVisualForPoem(poem) {
     if (!poem) return { url: "", label: "", isPhoto: false, fallback: "" };
     var broken = typeof window.kcIsBrokenExternalImage === "function" ? window.kcIsBrokenExternalImage : function() { return false; };
-    var canvasFallback = (typeof window.kcGetOrCreatePoemCover === "function") ? window.kcGetOrCreatePoemCover(poem, false) : (poem.bhavImage || "");
+    var canvasFallback = (typeof window.kcGetOrCreatePoemCover === "function") ? window.kcGetOrCreatePoemCover(poem, false, true) : (poem.bhavImage || "");
 
     // 1. Respect manually uploaded custom cover first
     if (hasCustomUploadedCover(poem)) {
@@ -3928,7 +3928,7 @@
     // 3. Fallback to locked session cover or generated cinematic canvas
     var pid = String(poem.id || "");
     var u = (pid && lockedCovers[pid]) || canvasFallback;
-    return { url: u, label: poem.mood || "", isPhoto: false, fallback: canvasFallback };
+    return { url: u, label: poem.mood || "", isPhoto: true, isPureArtFallback: true, fallback: canvasFallback };
   }
 
   function escSimple(s) {
@@ -3947,7 +3947,7 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
-    if (!vis.isPhoto && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
+    if ((!vis.isPhoto || vis.isPureArtFallback) && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
       rb.dataset.aiReqFor = String(p.id || "");
       window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
     }

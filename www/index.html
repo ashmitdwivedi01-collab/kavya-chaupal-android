@@ -72,10 +72,10 @@
             sessionStorage.setItem("kc_splash_seen_v1", "1");
             if (sp && !sp.classList.contains("hide")) {
               sp.classList.add("hide");
-              setTimeout(function() { if (sp.classList.contains("hide")) sp.style.display = "none"; }, 240);
+              setTimeout(function() { if (sp.classList.contains("hide")) sp.style.display = "none"; }, 150);
             }
           } catch (e) {}
-        }, 620);
+        }, 220);
       }
     } catch (e) {}
   })();
@@ -900,9 +900,9 @@
   <script src="./vendor/firebase-firestore-compat.js"></script>
   <script src="./vendor/firebase-auth-compat.js"></script>
   <script id="kc-fb-cdn-fallback-v100">if(!window.firebase){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.firestore){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore-compat.js"><\/scr'+'ipt>');}if(!window.firebase||!window.firebase.auth){document.write('<scr'+'ipt src="https://www.gstatic.com/firebasejs/10.12.5/firebase-auth-compat.js"><\/scr'+'ipt>');}</script>
-  <script defer src="./vendor/firebase-storage-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js';document.head.appendChild(s);"></script>
-  <script defer src="./vendor/firebase-messaging-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js';document.head.appendChild(s);"></script>
-  <script defer src="./vendor/pdf.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';document.head.appendChild(s);"></script>
+  <script async src="./vendor/firebase-storage-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-storage-compat.js';document.head.appendChild(s);"></script>
+  <script async src="./vendor/firebase-messaging-compat.js" onerror="var s=document.createElement('script');s.src='https://www.gstatic.com/firebasejs/10.12.5/firebase-messaging-compat.js';document.head.appendChild(s);"></script>
+  <script async src="./vendor/pdf.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';document.head.appendChild(s);"></script>
 
   <!-- Modular Feature Scripts (V8 Parallel Background Compile + Strict Sequential Execution via defer) -->
   <script defer src="./js/00-boot-guards-helpers.js?v=1.0.0"></script>
