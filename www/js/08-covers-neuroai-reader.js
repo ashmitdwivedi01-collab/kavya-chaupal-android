@@ -2060,7 +2060,12 @@
     }).then(function(res) {
       delete _kcAiBhavInFlight[pid];
       if (!res || !res.ok || (!res.url && !res.dataUrl)) {
-        if (res && res.needsAiBinding) {
+        if (res && res.quotaExhausted) {
+          window.__kcAiQuotaPausedUntil = Date.now() + 900000;
+          if (!opts.silent && typeof showToast === "function") {
+            showToast("⏳ आज का फ़्री AI कोटा भरा है — सेटिंग्स में फ़्री Hugging Face टोकन जोड़ें या कल 5:30 AM पर स्वतः रीसेट होगा");
+          }
+        } else if (res && res.needsAiBinding) {
           window.__kcWorkerAiBhavEnabled = false;
           if (!opts.silent && typeof showToast === "function") {
             showToast("⚙️ असली AI भाव-चित्र चालू करने हेतु Cloudflare Worker में Workers AI (AI) बाइंडिंग जोड़ें");
@@ -2091,6 +2096,61 @@
 
     _kcAiBhavInFlight[pid] = prom;
     return prom;
+  };
+
+  var _kcBatchStopFlag = false;
+  var _kcBatchRunning = false;
+  window.kcStopAdminBatchBhavArt = function() {
+    _kcBatchStopFlag = true;
+    var el = document.getElementById("kc-ai-batch-status");
+    if (el) { el.style.display = "block"; el.innerHTML = "⏹️ बैच निर्माण रोका जा रहा है…"; }
+  };
+  window.kcAdminBatchGenerateBhavArt = function(maxBatch) {
+    if (_kcBatchRunning) { if (typeof showToast === "function") showToast("⏳ बैच पहले से चल रहा है…"); return; }
+    var limit = Number(maxBatch) || 15;
+    var missing = (window.state && Array.isArray(state.poems) ? state.poems : []).filter(function(p) {
+      if (!p || !p.id) return false;
+      return !window.kcGetCachedAiBhavForPoem(p);
+    });
+    var box = document.getElementById("kc-ai-batch-status");
+    if (!missing.length) {
+      if (box) { box.style.display = "block"; box.innerHTML = "✅ सभी कविताओं के स्थायी AI भाव-चित्र पहले से सुरक्षित हैं!"; }
+      if (typeof showToast === "function") showToast("✅ सभी कविताओं के भाव-चित्र पहले से बने हैं!");
+      return;
+    }
+    var targets = missing.slice(0, limit);
+    _kcBatchRunning = true;
+    _kcBatchStopFlag = false;
+    var done = 0, okCnt = 0, failCnt = 0;
+    var updateBox = function(msg) {
+      var b = document.getElementById("kc-ai-batch-status");
+      if (b) { b.style.display = "block"; b.innerHTML = msg; }
+    };
+    updateBox("🎨 बैच शुरू: <b>" + targets.length + "</b> कविताएँ (कुल शेष: " + missing.length + ")…");
+    var next = function() {
+      if (_kcBatchStopFlag || done >= targets.length) {
+        _kcBatchRunning = false;
+        updateBox("✅ बैच पूर्ण: <b>" + okCnt + "</b> स्थायी चित्र सेव हुए" + (failCnt ? (" • " + failCnt + " प्रतीक्षा में") : "") + " • कुल शेष बिना-चित्र: " + Math.max(0, missing.length - okCnt));
+        if (typeof saveLocalCache === "function") saveLocalCache(true);
+        return;
+      }
+      var pm = targets[done];
+      done++;
+      updateBox("🎨 (" + done + "/" + targets.length + ") बन रहा है: <b>" + esc(pm.title || "रचना") + "</b>… (सफल: " + okCnt + ")");
+      window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true }).then(function(u) {
+        if (u) okCnt++; else failCnt++;
+        if (window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil && !u) {
+          _kcBatchRunning = false;
+          updateBox("⏳ " + okCnt + " स्थायी चित्र सेव हुए — आज का फ़्री कोटा पूरा हुआ। और बढ़ाने हेतु ऊपर Hugging Face फ़्री टोकन जोड़ें या कल फिर चलाएँ।");
+          return;
+        }
+        setTimeout(next, 600);
+      }).catch(function() {
+        failCnt++;
+        setTimeout(next, 600);
+      });
+    };
+    next();
   };
 
   window.generateNeuroCoverInStudio = function(newVariation) {

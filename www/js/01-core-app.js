@@ -10565,6 +10565,20 @@ function renderAdminStudio() {
           "</div>" +
           "<div id=\"kc-storage-diag-result\" style=\"display:none; margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg); border:1.5px solid var(--gold);\"></div>" +
         "</div>" +
+        "<div class=\"field\" style=\"padding:12px; border-radius:14px; background:rgba(123,22,32,0.06); border:1.5px solid var(--gold);\">" +
+          "<label style=\"color:var(--primary);\">🎨 लाइफटाइम फ़्री AI भाव-चित्र इंजन (अधिकतम क्षमता • बिना कार्ड)</label>" +
+          "<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">Cloudflare (10,000/दिन) के साथ <strong>Hugging Face फ़्री FLUX टोकन</strong> व <strong>AI Horde फ़्री बैकअप</strong> जोड़ें (कॉमा से कई फ़्री टोकन जोड़ सकते हैं)। एक बार चित्र बनते ही स्थायी सेव हो जाता है — दोबारा कोटा नहीं कटता।</div>" +
+          "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">Hugging Face फ़्री Token(s) (बिना कार्ड — कई टोकन कॉमा से जोड़ें)</label><input id=\"f-set-hf-tokens\" value=\"" + esc(s.hfApiTokens || "") + "\" placeholder=\"hf_xxxx1, hf_xxxx2 (वैकल्पिक — असीमित बैकअप हेतु)\" /></div>" +
+          "<div class=\"two-fields\">" +
+            "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">Groq फ़्री Key (14,400 हिंदी दृश्य-विश्लेषण/दिन)</label><input id=\"f-set-groq-key\" value=\"" + esc(s.groqApiKey || "") + "\" placeholder=\"gsk_xxxx (वैकल्पिक)\" /></div>" +
+            "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">AI Horde फ़्री Key (खाली होने पर भी फ़्री चलता है)</label><input id=\"f-set-horde-key\" value=\"" + esc(s.hordeApiKey || "") + "\" placeholder=\"0000000000 (स्वतः फ़्री)\" /></div>" +
+          "</div>" +
+          "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:4px;\">" +
+            "<button type=\"button\" class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcAdminBatchGenerateBhavArt(15)\">✨ 15 पुरानी कविताओं के स्थायी AI चित्र बनाएँ</button>" +
+            "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcStopAdminBatchBhavArt()\">⏹️ रोकें</button>" +
+          "</div>" +
+          "<div id=\"kc-ai-batch-status\" style=\"display:none; margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--bg); border:1px solid var(--gold); font-size:12px; line-height:1.5;\"></div>" +
+        "</div>" +
         "<button type=\"button\" class=\"action-btn primary\" onclick=\"saveSettingsForm()\">सेटिंग्स सहेजें</button>" +
       "</div>";
   }
@@ -10668,6 +10682,7 @@ function savePoemForm() {
   cloudSaveDoc("poems", id, item).then(function() {
     state.editingPoemId = null;
     if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
+    if (!ex && !keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 400); }
     renderAll();
     closeModal("admin-modal");
     openReader(id);
@@ -11219,6 +11234,9 @@ function saveSettingsForm() {
     state.settings.adminEmail = readVal("f-set-adm-email", state.settings.adminEmail || "").toLowerCase();
     state.settings.adminPin = readVal("f-set-pin", state.settings.adminPin || "1234") || "1234";
     state.settings.geminiApiKey = readVal("f-set-gemini-key", state.settings.geminiApiKey || "");
+    state.settings.hfApiTokens = readVal("f-set-hf-tokens", state.settings.hfApiTokens || "");
+    state.settings.groqApiKey = readVal("f-set-groq-key", state.settings.groqApiKey || "");
+    state.settings.hordeApiKey = readVal("f-set-horde-key", state.settings.hordeApiKey || "");
     state.settings.fcmVapidKey = readVal("f-set-fcm-vapid", state.settings.fcmVapidKey || "");
     state.settings.pushWebhookUrl = readVal("f-set-push-webhook", state.settings.pushWebhookUrl || "");
     state.settings.cloudinaryCloudName = readVal("f-set-cld-name", state.settings.cloudinaryCloudName || "");
@@ -11966,6 +11984,7 @@ function approvePendingPoem(id) {
   state.pendingPoems = state.pendingPoems.filter(function(x) { return x.id !== id; });
   Promise.all([cloudSaveDoc("poems", newId, pub), cloudDeleteDoc("pending_poems", id)]).then(function() {
     pushNotification("रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", pub.poet, "poem", newId, pub.ownerEmail || "");
+    if (!exPub && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
     renderAll(); renderAdminStudio(); showToast("रचना प्रकाशित हुई ✅");
   });
 }

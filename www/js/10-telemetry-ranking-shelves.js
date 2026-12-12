@@ -1365,13 +1365,16 @@
       if (p.title) byTitle[String(p.title).trim()] = p;
     });
 
-    // Reliable Narrative AI Painting Queue (max 3 concurrent, updates ALL matching cards across the app!)
+    // SMART QUOTA-SAVER AI QUEUE:
+    // - 100% of already-saved permanent covers load in 0ms across Home, Spotlight, Kavya Kosh & Reader!
+    // - Auto-generates ONLY for Featured Spotlight + Top 4 Home Carousel slides (max 1 concurrent) so scrolling Kavya Kosh NEVER drains the daily free quota!
     window._kcAiQueue = window._kcAiQueue || [];
     window._kcAiActive = window._kcAiActive || 0;
     window._kcAiEnqueued = window._kcAiEnqueued || {};
     function kcPumpAiQueue() {
       if (!window.__kcWorkerAiBhavEnabled || typeof window.kcGenerateTrueAiBhavCover !== "function") return;
-      while (window._kcAiActive < 3 && window._kcAiQueue.length) {
+      if (window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil) return;
+      while (window._kcAiActive < 1 && window._kcAiQueue.length) {
         var pidJob = window._kcAiQueue.shift();
         if (!pidJob) continue;
         window._kcAiActive++;
@@ -1380,40 +1383,18 @@
             if (u && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
               window.kcApplyCoverUrlToAllDomNodes(pid, u);
             } else if (!u) {
-              // Allow retry on next view if network hiccupped
-              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 8000);
+              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 25000);
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
-            setTimeout(kcPumpAiQueue, 80);
+            setTimeout(kcPumpAiQueue, 350);
           });
         })(pidJob);
       }
     }
-    if (!window._kcCardAiIO && typeof IntersectionObserver === "function") {
-      window._kcCardAiIO = new IntersectionObserver(function(entries) {
-        entries.forEach(function(en) {
-          if (!en.isIntersecting) return;
-          var fr = en.target;
-          window._kcCardAiIO.unobserve(fr);
-          var pid = fr.getAttribute("data-ai-pid");
-          if (!pid || fr.getAttribute("data-realvis") === "1") return;
-          // If already cached while waiting, apply immediately!
-          var pObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
-          var readyU = (pObj && typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(pObj) : "";
-          if (readyU) {
-            if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(pid, readyU);
-            return;
-          }
-          if (window._kcAiEnqueued[pid]) return;
-          window._kcAiEnqueued[pid] = true;
-          window._kcAiQueue.push(pid);
-          kcPumpAiQueue();
-        });
-      }, { rootMargin: "220px 0px" });
-    }
 
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");
+    var autoSlideCount = 0;
     containers.forEach(function(card) {
       var frame = card.querySelector(".kc-poster-frame");
       if (!frame || frame.getAttribute("data-realvis") === "1") return;
@@ -1425,9 +1406,13 @@
 
       var vis = matchRealVisualForPoem(poem);
       if (!vis || !vis.url) {
-        if (window.__kcWorkerAiBhavEnabled && poem.id) {
-          frame.setAttribute("data-ai-pid", poem.id);
-          if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
+        // Quota-Saver: Auto-generate ONLY for Top 4 Home Carousel slides (NOT every Kavya Kosh card!)
+        var isTopSlide = card.classList.contains("kc-cine-slide") && autoSlideCount < 4;
+        if (isTopSlide && window.__kcWorkerAiBhavEnabled && poem.id && !window._kcAiEnqueued[poem.id] && !(window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil)) {
+          autoSlideCount++;
+          window._kcAiEnqueued[poem.id] = true;
+          window._kcAiQueue.push(poem.id);
+          kcPumpAiQueue();
         }
         return;
       }
