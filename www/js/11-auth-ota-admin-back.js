@@ -3977,14 +3977,14 @@
           scrim.className = "kc-reader-real-cover-scrim";
           var cap = document.createElement("div");
           cap.className = "kc-reader-real-cover-caption";
-          var _cLines = String(p.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
+          var _cLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(p) : String(p.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
           var _ptObj = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === p.poet;}) : null;
           var _ptImg = (_ptObj && _ptObj.photo) ? _ptObj.photo : "";
           var _ptAvHtml = _ptImg
             ? ("<img src=\"" + escSimple(_ptImg) + "\" alt=\"\" style=\"width:24px;height:24px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;\" />")
             : ("<span style=\"width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:11px;font-weight:800;border:1.5px solid #FDE047;\">" + escSimple(String(p.poet || "क").charAt(0)) + "</span>");
           var _cQuoteHtml = _cLines.length
-            ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:12px;line-height:1.5;color:#FFF8E7;text-shadow:0 1px 6px #000;margin:5px auto 7px;padding:5px 9px;border-radius:10px;background:rgba(16,5,9,0.58);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" +
+            ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:" + (_cLines.length >= 3 ? "11px" : "12px") + ";line-height:1.45;color:#FFF8E7;text-shadow:0 1px 6px #000;margin:5px auto 7px;padding:5px 9px;border-radius:10px;background:rgba(16,5,9,0.58);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" +
                 _cLines.map(function(ln, idx) {
                   return "<div style=\"white-space:normal;word-break:keep-all;\">" + (idx === 0 ? "“" : "") + escSimple(ln) + (idx === _cLines.length - 1 ? "”" : "") + "</div>";
                 }).join("") +

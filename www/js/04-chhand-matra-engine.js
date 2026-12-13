@@ -4527,6 +4527,7 @@
       bhavImage: autoImg || (existingPubPoem && existingPubPoem.bhavImage) || "",
       content: content,
       glossary: glossary,
+      coverQuote: ((document.getElementById("kc-cover-quote-sub") || { value: "" }).value || "").trim(),
       ownerEmail: userEmail,
       views: Number((existingPubPoem && existingPubPoem.views) || 0),
       daad: (existingPubPoem && existingPubPoem.daad) || { wah: 0, tali: 0, phool: 0 },

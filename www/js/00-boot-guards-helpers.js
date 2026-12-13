@@ -110,6 +110,37 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     ctx.closePath();
   }
 
+  // Universal Smart Mukhda / Custom Cover-Quote Line Resolver (1, 2, or 3 balanced lines — NEVER bleeds into antara!)
+  window.kcGetPoemPosterLines = function(poemOrText, customQuote) {
+    var cq = "";
+    var raw = "";
+    if (poemOrText && typeof poemOrText === "object") {
+      cq = (typeof customQuote === "string" && customQuote.trim()) ? customQuote : (poemOrText.coverQuote || "");
+      raw = poemOrText.content || "";
+    } else {
+      cq = (typeof customQuote === "string") ? customQuote : "";
+      raw = String(poemOrText || "");
+    }
+    var cleanLines = function(s) {
+      return String(s || "")
+        .replace(/[\u200B\uFEFF]/g, "")
+        .replace(/\r\n/g, "\n").replace(/\r/g, "\n")
+        .split("\n")
+        .map(function(l) { return l.replace(/^[\s\u00A0]+|[\s\u00A0]+$/g, ""); })
+        .filter(Boolean);
+    };
+    var customArr = cleanLines(cq);
+    if (customArr.length) return customArr.slice(0, 3);
+
+    var normRaw = String(raw || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+    if (!normRaw) return [];
+    var blocks = normRaw.replace(/[\u200B\uFEFF]/g, "").split(/\n[ \t\u00A0]*\n+/);
+    var firstBlock = cleanLines(blocks[0]);
+    if (!firstBlock.length) return cleanLines(normRaw).slice(0, 2);
+    // Respect exact stanza break before first blank line: 1 line -> 1, 2 -> 2, 3 -> 3, 4+ -> cap at 2 for clean balance
+    return firstBlock.length <= 3 ? firstBlock : firstBlock.slice(0, 2);
+  };
+
   window.kcCompositeRealPhotoCoverToDataUrl = function(poem) {
     if (!poem) return Promise.resolve("");
     var photoUrl = "";
@@ -191,7 +222,17 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       ctx.font = "700 22px 'Yatra One', 'Noto Serif Devanagari', serif";
       ctx.fillText("✦ काव्य चौपाल ✦", W / 2, 65);
 
-      // 5. Centered Poem Title above bottom cards
+      // 5 & 6. Smart Mukhda / Custom Quote Lines (1, 2, or 3 balanced lines) + Dynamically Positioned Title
+      var pLines = window.kcGetPoemPosterLines(poem).map(function(ln) {
+        return ln.length > 46 ? (ln.slice(0, 44) + "…") : ln;
+      });
+      var lCnt = pLines.length;
+      var qBoxH = lCnt >= 3 ? 144 : (lCnt === 2 ? 114 : (lCnt === 1 ? 74 : 0));
+      var qBoxX = 52, qBoxW = W - 104;
+      var qBoxY = qBoxH ? (H - 114 - qBoxH) : (H - 122);
+      var ruleY = qBoxY - 24;
+      var titleY = ruleY - 40;
+
       var titleTxt = String(poem.title || "काव्य रचना").trim();
       ctx.save();
       ctx.shadowColor = "rgba(0, 0, 0, 0.88)";
@@ -200,7 +241,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       ctx.fillStyle = "#FFFDF7";
       var tSize = titleTxt.length > 26 ? 38 : (titleTxt.length > 18 ? 44 : 50);
       ctx.font = "700 " + tSize + "px 'Yatra One', 'Rozha One', 'Noto Serif Devanagari', serif";
-      ctx.fillText(titleTxt.slice(0, 38), W / 2, H - 292);
+      ctx.fillText(titleTxt.slice(0, 38), W / 2, titleY);
       ctx.restore();
 
       var ruleG = ctx.createLinearGradient(W / 2 - 140, 0, W / 2 + 140, 0);
@@ -210,34 +251,34 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       ctx.strokeStyle = ruleG;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(W / 2 - 140, H - 252);
-      ctx.lineTo(W / 2 + 140, H - 252);
+      ctx.moveTo(W / 2 - 140, ruleY);
+      ctx.lineTo(W / 2 + 140, ruleY);
       ctx.stroke();
 
-      // 6. Clean 2-Line Poetic Quote Box (2 separate balanced lines, NO '/' prose mashup)
-      var rawLines = String(poem.content || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean);
-      var l1 = rawLines[0] || "";
-      var l2 = rawLines[1] || "";
-      if (l1.length > 44) l1 = l1.slice(0, 42) + "…";
-      if (l2.length > 44) l2 = l2.slice(0, 42) + "…";
+      if (lCnt > 0) {
+        ctx.fillStyle = "rgba(18, 6, 10, 0.72)";
+        kcCoverRoundRect(ctx, qBoxX, qBoxY, qBoxW, qBoxH, 20);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
 
-      var qBoxX = 52, qBoxY = H - 228, qBoxW = W - 104, qBoxH = l2 ? 114 : 74;
-      ctx.fillStyle = "rgba(18, 6, 10, 0.72)";
-      kcCoverRoundRect(ctx, qBoxX, qBoxY, qBoxW, qBoxH, 20);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
-      ctx.lineWidth = 1.6;
-      ctx.stroke();
-
-      ctx.fillStyle = "#FFF8E7";
-      ctx.textAlign = "center";
-      var qFontPx = (Math.max(l1.length, l2.length) > 34) ? 24 : 28;
-      ctx.font = "600 " + qFontPx + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
-      if (l1 && l2) {
-        ctx.fillText("“" + l1, W / 2, qBoxY + 38);
-        ctx.fillText(l2 + "”", W / 2, qBoxY + 78);
-      } else if (l1) {
-        ctx.fillText("“" + l1 + "”", W / 2, qBoxY + 38);
+        ctx.fillStyle = "#FFF8E7";
+        ctx.textAlign = "center";
+        var maxLnLen = pLines.reduce(function(mx, s) { return Math.max(mx, s.length); }, 0);
+        var qFontPx = (lCnt >= 3) ? (maxLnLen > 34 ? 22 : 25) : (maxLnLen > 34 ? 24 : 28);
+        ctx.font = "600 " + qFontPx + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
+        var maxTW = qBoxW - 36;
+        if (lCnt === 1) {
+          ctx.fillText("“" + pLines[0] + "”", W / 2, qBoxY + qBoxH / 2 + 1, maxTW);
+        } else if (lCnt === 2) {
+          ctx.fillText("“" + pLines[0], W / 2, qBoxY + 38, maxTW);
+          ctx.fillText(pLines[1] + "”", W / 2, qBoxY + 78, maxTW);
+        } else {
+          ctx.fillText("“" + pLines[0], W / 2, qBoxY + 34, maxTW);
+          ctx.fillText(pLines[1], W / 2, qBoxY + 72, maxTW);
+          ctx.fillText(pLines[2] + "”", W / 2, qBoxY + 110, maxTW);
+        }
       }
 
       // 7. Bottom-Center Poet Portrait Pill

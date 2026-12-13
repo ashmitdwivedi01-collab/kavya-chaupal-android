@@ -2210,20 +2210,33 @@
     if (prefix === "studio") return KC_AI_ART_STATE.lastDataUrl || "";
     return "";
   }
-  function kcReadFormPreviewLines(prefix) {
+  function kcReadFormPreviewLines(prefix, fallbackQuote) {
     var tId = prefix === "sub" ? "sub-poem-title" : (prefix === "adm" ? "f-poem-title" : "kc-art-title");
     var cId = prefix === "sub" ? "sub-poem-content" : (prefix === "adm" ? "f-poem-content" : "kc-art-prompt");
+    var qEl = document.getElementById("kc-cover-quote-" + prefix);
     var tEl = document.getElementById(tId), cEl = document.getElementById(cId);
     var ttl = (tEl && tEl.value) ? tEl.value.trim().slice(0, 42) : "आपकी कविता का शीर्षक";
     var raw = (cEl && cEl.value) ? cEl.value : "";
-    var lns = String(raw).split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 2);
-    return { title: ttl, lines: lns.length ? lns : ["पहली पंक्ति इस भव्य चित्र पर मोती-सी उभरेगी,", "दूसरी पंक्ति पाठक के हृदय को छू जाएगी।"] };
+    var cq = (typeof fallbackQuote === "string") ? fallbackQuote : ((qEl && typeof qEl.value === "string") ? qEl.value : "");
+    var lns = (typeof window.kcGetPoemPosterLines === "function")
+      ? window.kcGetPoemPosterLines(raw, cq)
+      : String(cq || raw).split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 2);
+    return { title: ttl, lines: lns.length ? lns : ["आपकी कविता का मुखड़ा यहाँ उभरेगा"] };
   }
-  function kcBuildPosterPreviewHtml(prefix, url) {
-    if (!url) {
-      return "<div style=\"font-size:11.5px; color:var(--text-muted); padding:8px 10px; border-radius:10px; background:rgba(123,22,32,0.05); border:1px dashed rgba(204,132,12,0.45); line-height:1.55;\">✨ <strong>स्वतः भाव-चित्र सक्रिय:</strong> यदि आप कोई चित्र नहीं चुनेंगे, तो रचना प्रकाशित होते ही <strong>पहली 2 पंक्तियों</strong> के कथ्य के अनुसार सजीव अल्ट्रा-HD चित्र स्वतः लग जाएगा।</div>";
+  window.kcRefreshFormCoverPreview = function(prefix) {
+    var curUrl = kcGetTempCoverForPrefix(prefix);
+    if (!curUrl) {
+      var prevImg = document.querySelector("#kc-gal-preview-" + prefix + " img");
+      if (prevImg && prevImg.getAttribute("src")) curUrl = prevImg.getAttribute("src");
     }
-    var pv = kcReadFormPreviewLines(prefix);
+    var box = document.getElementById("kc-gal-preview-" + prefix);
+    if (box) box.innerHTML = kcBuildPosterPreviewHtml(prefix, curUrl || "");
+  };
+  function kcBuildPosterPreviewHtml(prefix, url, fallbackQuote) {
+    if (!url) {
+      return "<div style=\"font-size:11.5px; color:var(--text-muted); padding:8px 10px; border-radius:10px; background:rgba(123,22,32,0.05); border:1px dashed rgba(204,132,12,0.45); line-height:1.55;\">✨ <strong>स्वतः भाव-चित्र सक्रिय:</strong> यदि आप कोई चित्र नहीं चुनेंगे, तो रचना प्रकाशित होते ही <strong>कविता के मुखड़े</strong> के अनुसार सजीव भाव-चित्र स्वतः लग जाएगा।</div>";
+    }
+    var pv = kcReadFormPreviewLines(prefix, fallbackQuote);
     var selCat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
     var adminPinBtn = (kcIsVaultAdminNow() && selCat)
       ? "<button type=\"button\" class=\"sm-btn\" style=\"margin-top:5px; border-color:var(--gold); color:#92400E; font-weight:700;\" onclick=\"kcAdminPinCurrentCoverToVault('" + prefix + "')\">⭐ इस चित्र को स्थायी कोष में सेव करें</button>"
@@ -2235,7 +2248,7 @@
           "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.38) 0%, rgba(16,5,9,0.06) 36%, rgba(14,4,8,0.78) 72%, rgba(10,3,6,0.95) 100%);\"></div>" +
           "<div style=\"position:absolute; left:4px; right:4px; bottom:5px; text-align:center; pointer-events:none;\">" +
             "<div style=\"font-size:8.5px; font-weight:900; color:#FFFDF7; line-height:1.2; text-shadow:0 1px 4px #000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(pv.title) + "</div>" +
-            "<div style=\"font-size:6.8px; color:#FEF08A; line-height:1.25; margin-top:2px; text-shadow:0 1px 3px #000; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;\">" + esc(pv.lines.join(" / ")) + "</div>" +
+            "<div style=\"font-size:6.5px; color:#FEF08A; line-height:1.28; margin-top:2px; text-shadow:0 1px 3px #000;\">" + pv.lines.map(function(ln) { return "<div style=\"white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(ln) + "</div>"; }).join("") + "</div>" +
           "</div>" +
         "</div>" +
         "<div style=\"flex:1; min-width:0;\">" +
@@ -2569,7 +2582,7 @@
       .catch(function() { renderItems([], false, null); });
   };
 
-  window.kcRenderBhavGalleryPickerHtml = function(prefix, existingUrl) {
+  window.kcRenderBhavGalleryPickerHtml = function(prefix, existingUrl, existingQuote) {
     var cur = kcGetTempCoverForPrefix(prefix) || existingUrl || "";
     var opts = "<option value=\"\">— सजीव भाव-चित्र श्रेणी चुनें (30 भारतीय साहित्यिक श्रेणियाँ • स्थायी सारस्वत कोष) —</option>" +
       KC_BHAV_GALLERY_GROUPS.map(function(grp) {
@@ -2603,7 +2616,13 @@
         "<div style=\"text-align:center; margin-bottom:6px;\">" +
           "<button type=\"button\" id=\"kc-gal-more-" + prefix + "\" class=\"sm-btn\" style=\"display:none; border-color:var(--gold); font-weight:700; padding:6px 12px;\">➕ और चित्र लोड करें</button>" +
         "</div>" +
-        "<div id=\"kc-gal-preview-" + prefix + "\">" + kcBuildPosterPreviewHtml(prefix, cur) + "</div>" +
+        ((prefix === "sub" || prefix === "adm")
+          ? ("<div style=\"margin:4px 0 8px;\">" +
+              "<label style=\"font-size:11.5px; font-weight:700; color:var(--primary); display:block; margin-bottom:4px;\">✍️ भाव-चित्र पर लिखने हेतु पंक्तियाँ (वैकल्पिक — खाली छोड़ने पर कविता का मुखड़ा स्वतः आएगा)</label>" +
+              "<textarea id=\"kc-cover-quote-" + prefix + "\" rows=\"2\" oninput=\"if(window.kcRefreshFormCoverPreview)kcRefreshFormCoverPreview('" + prefix + "')\" placeholder=\"मनचाही 1 से 3 पंक्तियाँ यहाँ लिखें (या खाली छोड़ दें — पहले खाली स्पेस से पहले का मुखड़ा स्वतः आ जाएगा)...\" style=\"min-height:54px; font-size:12.5px; line-height:1.5;\">" + esc(existingQuote || "") + "</textarea>" +
+            "</div>")
+          : "") +
+        "<div id=\"kc-gal-preview-" + prefix + "\">" + kcBuildPosterPreviewHtml(prefix, cur, existingQuote || "") + "</div>" +
       "</div>"
     );
   };
