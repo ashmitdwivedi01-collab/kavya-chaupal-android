@@ -44,7 +44,7 @@ jobs:
             npx cap add android
           fi
 
-      - name: 6. Lock Exact SHA-1 Keystore, minSdk 23, google-services.json, BOM & Icon
+      - name: 6. Lock Exact SHA-1 Keystore, minSdk 24, google-services.json, BOM & Icon
         run: |
           python3 - << 'EOF'
           import os, re, glob, shutil, base64, json
@@ -66,12 +66,12 @@ jobs:
           if os.path.exists(vars_gradle):
             with open(vars_gradle, "r", encoding="utf-8") as vf:
                 vtxt = vf.read()
-            vtxt_new = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 23', vtxt)
+            vtxt_new = re.sub(r'minSdkVersion\s*=\s*\d+', 'minSdkVersion = 24', vtxt)
             vtxt_new = re.sub(r'compileSdkVersion\s*=\s*\d+', 'compileSdkVersion = 36', vtxt_new)
             vtxt_new = re.sub(r'targetSdkVersion\s*=\s*\d+', 'targetSdkVersion = 36', vtxt_new)
             with open(vars_gradle, "w", encoding="utf-8") as vf:
                 vf.write(vtxt_new)
-            print("Updated android/variables.gradle -> minSdkVersion = 23, compileSdkVersion = 36, targetSdkVersion = 36 (Android 16 Play Ready)")
+            print("Updated android/variables.gradle -> minSdkVersion = 24, compileSdkVersion = 36, targetSdkVersion = 36 (Android 16 Play Ready)")
 
           root_gradle = "android/build.gradle"
           if os.path.exists(root_gradle):
