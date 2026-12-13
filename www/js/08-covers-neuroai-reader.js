@@ -2195,7 +2195,14 @@
   var _kcGalSelectedCat = {};
 
   function kcIsVaultAdminNow() {
-    return (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin());
+    return !!(window.state && state.adminUnlocked) || (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin());
+  }
+  function kcGetVaultAdminEmail() {
+    var cur = (window.state && state.currentUser && state.currentUser.email) ? String(state.currentUser.email).trim() : "";
+    if (cur) return cur;
+    var setEm = (window.state && state.settings && state.settings.adminEmail) ? String(state.settings.adminEmail).trim() : "";
+    if (setEm) return setEm;
+    return (window.state && state.adminUnlocked) ? "ashmitdwivedi01@gmail.com" : "";
   }
   function kcGetTempCoverForPrefix(prefix) {
     if (prefix === "sub") return (window.state && state.tempPublicPoemCover) || "";
@@ -2305,7 +2312,7 @@
     if (!kcIsVaultAdminNow()) return;
     var cat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
     var url = kcGetTempCoverForPrefix(prefix);
-    var em = (window.state && state.currentUser && state.currentUser.email) || "";
+    var em = kcGetVaultAdminEmail();
     if (!cat || !url || !em) { if (typeof showToast === "function") showToast("पहले श्रेणी और चित्र चुनें"); return; }
     if (typeof showToast === "function") showToast("⭐ स्थायी सारस्वत कोष में सेव हो रहा है…");
     var wBase = window.kcGetWorkerBaseForBhavArt();
@@ -2329,7 +2336,7 @@
   window.kcAdminUploadToVault = function(input, prefix) {
     if (!kcIsVaultAdminNow()) return;
     var cat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
-    var em = (window.state && state.currentUser && state.currentUser.email) || "";
+    var em = kcGetVaultAdminEmail();
     var file = input && input.files && input.files[0];
     if (!cat) { if (typeof showToast === "function") showToast("पहले ड्रॉपडाउन से वह श्रेणी चुनें जिसमें यह चित्र जोड़ना है"); return; }
     if (!file || !em) return;
@@ -2419,7 +2426,7 @@
   window.kcAdminGenerateAiIntoVault = function(prefix) {
     if (!kcIsVaultAdminNow()) return;
     var cat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
-    var em = (window.state && state.currentUser && state.currentUser.email) || "";
+    var em = kcGetVaultAdminEmail();
     if (!cat) { if (typeof showToast === "function") showToast("पहले ड्रॉपडाउन से श्रेणी चुनें"); return; }
     if (!em) return;
     if (typeof showToast === "function") showToast("✨ AI से इस श्रेणी के लिए नया सजीव चित्र बनाकर स्थायी कोष में सेव किया जा रहा है…");
@@ -2445,7 +2452,7 @@
   window.kcAdminDeleteVaultItem = function(ev, prefix, cat, itemId) {
     if (ev && ev.stopPropagation) ev.stopPropagation();
     if (!kcIsVaultAdminNow() || !itemId) return;
-    var em = (window.state && state.currentUser && state.currentUser.email) || "";
+    var em = kcGetVaultAdminEmail();
     if (!em) return;
     var wBase = window.kcGetWorkerBaseForBhavArt();
     fetch(wBase + "/bhav-gallery/vault", {
@@ -2530,19 +2537,18 @@
       }
     };
 
-    if (_kcGalClientCache[cacheKey]) {
+    var lsKey = "kc_gal_v4_" + cacheKey;
+    if (_kcGalClientCache[cacheKey] && (Date.now() - (_kcGalClientCache[cacheKey].t || 0)) < 20000) {
       renderItems(_kcGalClientCache[cacheKey].items, _kcGalClientCache[cacheKey].hasMore, _kcGalClientCache[cacheKey]);
       return;
     }
-    var lsKey = "kc_gal_v4_" + cacheKey;
+    // Stale-while-revalidate: show cached images immediately while fetching latest Admin uploads in background!
     try {
       var lsRaw = localStorage.getItem(lsKey);
       if (lsRaw) {
         var lsObj = JSON.parse(lsRaw);
-        if (lsObj && Array.isArray(lsObj.items) && lsObj.items.length && (Date.now() - (lsObj.t || 0)) < 21600000) {
-          _kcGalClientCache[cacheKey] = lsObj;
+        if (lsObj && Array.isArray(lsObj.items) && lsObj.items.length && !append) {
           renderItems(lsObj.items, lsObj.hasMore, lsObj);
-          return;
         }
       }
     } catch (e) {}
@@ -2600,6 +2606,242 @@
         "<div id=\"kc-gal-preview-" + prefix + "\">" + kcBuildPosterPreviewHtml(prefix, cur) + "</div>" +
       "</div>"
     );
+  };
+
+  // Map expanded poem Mood/Bhav -> 30-Category Saraswat Vault ID for seamless 1-tap matching!
+  var KC_MOOD_TO_GALLERY_CAT = {
+    "प्रेम व श्रृंगार": "prem_shringar",
+    "विरह, तन्हाई व स्मृति": "virah_tanhai",
+    "करुणा व संवेदना": "nari_peeda",
+    "माँ, ममता व मातृत्व": "maa",
+    "पिता, बेटी व परिवार": "pita_beti",
+    "नारी संवेदना व सम्मान": "lajjashil_nari",
+    "आधुनिक व सशक्त नारी": "aadhunik_nari",
+    "बचपन व बाल साहित्य": "bachpan",
+    "बाल साहित्य": "bachpan",
+    "देशभक्ति व शौर्य": "rashtrabhakti",
+    "सत्ता से प्रश्न व क्रान्ति": "satta_kranti",
+    "सामाजिक यथार्थ व विद्रूपता": "samajik_vyangya",
+    "हास्य व व्यंग्य": "samajik_vyangya",
+    "किसान, श्रमिक व कर्मयोगी": "shramik_kisan",
+    "जीवन-संघर्ष व आशा": "jeevan_sangharsh",
+    "प्रेरणा व दर्शन": "vichar_chintan",
+    "विचार, चिन्तन व आत्ममंथन": "vichar_chintan",
+    "कवि, कविता व काव्य-मंच": "kavi_lekhani",
+    "गुरु, शिक्षक व मित्रता": "guru_mitrata",
+    "भक्ति व आध्यात्म": "mandir_aarti",
+    "श्री राम-सीता भक्ति": "ram_sita",
+    "श्री कृष्ण-राधा भक्ति": "krishna_radha",
+    "शिव, हनुमान व शक्ति भक्ति": "shiv_parvati",
+    "सरस्वती, लक्ष्मी व गणेश वन्दना": "saraswati",
+    "ग़ज़ल, रात्रि व चाँदनी": "ghazal_raat",
+    "प्रकृति व ऋतु": "prakriti_gaon",
+    "सावन, वर्षा व वसन्त": "sawan_ritu",
+    "भारतीय पर्व व लोक-उत्सव": "parv_utsav"
+  };
+
+  window.kcOnPoemMoodChangedSyncGallery = function(prefix, moodVal) {
+    var catId = KC_MOOD_TO_GALLERY_CAT[String(moodVal || "").trim()] || "";
+    if (!catId) return;
+    var sel = document.getElementById("kc-gal-cat-" + prefix);
+    if (sel && sel.value !== catId) {
+      sel.value = catId;
+      window.kcLoadBhavGalleryCategory(prefix, catId, false);
+    }
+  };
+
+  // ==================== DEDICATED ADMIN BHAV-CHITRA VAULT UPLOAD & MANAGEMENT PANEL ====================
+  window._kcAdminVaultCat = window._kcAdminVaultCat || "maa";
+
+  window.kcRenderAdminBhavVaultPanelHTML = function() {
+    var curCat = window._kcAdminVaultCat || "maa";
+    var opts = KC_BHAV_GALLERY_GROUPS.map(function(grp) {
+      return "<optgroup label=\"" + esc(grp.group) + "\">" +
+        grp.cats.map(function(c) {
+          return "<option value=\"" + c.id + "\"" + (c.id === curCat ? " selected" : "") + ">" + c.icon + " " + esc(c.label) + "</option>";
+        }).join("") +
+      "</optgroup>";
+    }).join("");
+
+    return (
+      "<div class=\"form-box\">" +
+        "<h4 class=\"section-title\" style=\"margin-top:0;\">🖼️ स्थायी सारस्वत भाव-चित्र कोष (एडमिन अपलोड पैनल)</h4>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); margin-bottom:10px; line-height:1.55;\">" +
+          "यहाँ से आप किसी भी श्रेणी (माँ, नारी, राष्ट्रभक्ति, सनातन आराध्य, किसान-मज़दूर, काव्य-मंच, चिन्तन आदि — कुल <strong>30 श्रेणियाँ</strong>) में सीधे अपनी गैलरी से <strong>एक या एक साथ अनेक HD चित्र</strong> अपलोड कर सकते हैं। यहाँ जोड़े गए सभी चित्र तुरंत <strong>सभी रचनाकारों</strong> को कविता पोस्ट करते समय चुनने हेतु उपलब्ध हो जाते हैं।" +
+        "</div>" +
+        "<div class=\"field\">" +
+          "<label style=\"font-weight:800; color:var(--primary);\">1️⃣ पहले श्रेणी / भाव चुनें जिसमें चित्र जोड़ने हैं:</label>" +
+          "<select id=\"kc-adm-vault-cat\" onchange=\"window._kcAdminVaultCat=this.value; kcLoadAdminVaultCategory(this.value)\">" + opts + "</select>" +
+        "</div>" +
+        "<div class=\"field\">" +
+          "<label>चित्र का शीर्षक / भाव नोट (वैकल्पिक — खाली छोड़ने पर श्रेणी का नाम स्वतः लगेगा)</label>" +
+          "<input id=\"kc-adm-vault-title\" placeholder=\"जैसे: वृद्ध माँ का वात्सल्य, काशी गंगा आरती, कवि सम्मेलन मंच...\" />" +
+        "</div>" +
+        "<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;\">" +
+          "<label class=\"action-btn primary\" style=\"flex:1; min-width:170px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:6px; margin:0;\">" +
+            "📁 गैलरी से 1 या अनेक चित्र अपलोड करें" +
+            "<input type=\"file\" accept=\"image/*\" multiple style=\"display:none;\" onchange=\"kcAdminVaultMultiUpload(this)\" />" +
+          "</label>" +
+          "<button type=\"button\" class=\"action-btn gold\" style=\"flex:1; min-width:160px;\" onclick=\"kcAdminVaultGenerateOneAi()\">✨ इस श्रेणी का AI चित्र बनाएँ</button>" +
+        "</div>" +
+        "<div id=\"kc-adm-vault-status\" style=\"display:none; padding:9px 11px; border-radius:11px; background:rgba(204,132,12,0.12); border:1px solid var(--gold); font-size:12px; font-weight:700; color:var(--primary); margin-bottom:10px;\"></div>" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;\">" +
+          "<strong id=\"kc-adm-vault-count\" style=\"font-size:13px; color:var(--primary);\">📂 इस श्रेणी के सुरक्षित चित्र लोड हो रहे हैं…</strong>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"kcLoadAdminVaultCategory(window._kcAdminVaultCat || 'maa')\">🔄 रिफ्रेश</button>" +
+        "</div>" +
+        "<div id=\"kc-adm-vault-grid\" style=\"display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;\"></div>" +
+      "</div>"
+    );
+  };
+
+  window.kcLoadAdminVaultCategory = function(catId) {
+    catId = catId || window._kcAdminVaultCat || "maa";
+    window._kcAdminVaultCat = catId;
+    var grid = document.getElementById("kc-adm-vault-grid");
+    var cntEl = document.getElementById("kc-adm-vault-count");
+    if (!grid) return;
+    grid.innerHTML = "<div style=\"grid-column:1/-1; text-align:center; padding:18px; font-size:12.5px; color:var(--text-muted);\">🖼️ श्रेणी के चित्र लोड हो रहे हैं…</div>";
+    var wBase = window.kcGetWorkerBaseForBhavArt();
+    fetch(wBase + "/bhav-gallery?cat=" + encodeURIComponent(catId) + "&t=" + Date.now(), { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json() : null; })
+      .then(function(d) {
+        var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
+        var totalAll = (d && typeof d.totalVaultImages === "number") ? d.totalVaultImages : items.length;
+        if (cntEl) cntEl.textContent = "📂 इस श्रेणी में: " + items.length + " चित्र • संपूर्ण कोष में कुल: " + totalAll + " चित्र";
+        if (!items.length) {
+          grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस श्रेणी में अभी कोई चित्र अपलोड नहीं है। ऊपर <strong>📁 गैलरी से चित्र अपलोड करें</strong> या <strong>✨ AI चित्र बनाएँ</strong> दबाकर जोड़ें।</div>";
+          return;
+        }
+        grid.innerHTML = items.map(function(it, idx) {
+          return "<div style=\"position:relative; aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1.5px solid var(--gold); background:#1B070C;\">" +
+            "<img src=\"" + esc(it.url) + "\" alt=\"" + esc(it.title || "") + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" style=\"width:100%; height:100%; object-fit:cover; display:block;\" />" +
+            "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(14,4,8,0.22) 0%, transparent 45%, rgba(12,3,6,0.85) 100%); pointer-events:none;\"></div>" +
+            "<button type=\"button\" onclick=\"kcAdminVaultDeleteById('" + esc(catId) + "','" + esc(it.id || "") + "')\" title=\"कोष से हटाएँ\" style=\"position:absolute; top:5px; right:5px; border:none; background:rgba(185,28,28,0.92); color:#FFF; font-size:11px; font-weight:800; padding:3px 7px; border-radius:999px; cursor:pointer;\">🗑️ हटाएँ</button>" +
+            "<div style=\"position:absolute; left:5px; right:5px; bottom:5px; color:#FEF08A; font-size:9.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + (idx + 1) + ". " + esc(it.title || "सारस्वत चित्र") + "</div>" +
+          "</div>";
+        }).join("");
+      })
+      .catch(function() {
+        if (cntEl) cntEl.textContent = "⚠️ कोष लोड नहीं हो सका";
+        grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">नेटवर्क त्रुटि — कृपया रिफ्रेश दबाएँ।</div>";
+      });
+  };
+
+  window.kcAdminVaultDeleteById = function(catId, itemId) {
+    var em = kcGetVaultAdminEmail();
+    if (!itemId || !em) { if (typeof showToast === "function") showToast("⚠️ एडमिन लॉगिन आवश्यक है"); return; }
+    var wBase = window.kcGetWorkerBaseForBhavArt();
+    fetch(wBase + "/bhav-gallery/vault", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "delete", adminEmail: em, id: itemId })
+    }).then(function(r) { return r.json().catch(function() { return null; }); })
+      .then(function(d) {
+        if (d && d.ok) {
+          delete _kcGalClientCache[catId + "_p0"];
+          try { localStorage.removeItem("kc_gal_v4_" + catId + "_p0"); } catch (e) {}
+          if (typeof showToast === "function") showToast("🗑️ चित्र स्थायी कोष से हटा दिया गया");
+          window.kcLoadAdminVaultCategory(catId);
+        } else {
+          if (typeof showToast === "function") showToast("⚠️ " + ((d && d.error) || "हटाया नहीं जा सका"));
+        }
+      }).catch(function() { if (typeof showToast === "function") showToast("⚠️ नेटवर्क त्रुटि"); });
+  };
+
+  window.kcAdminVaultGenerateOneAi = function() {
+    var catId = ((document.getElementById("kc-adm-vault-cat") || { value: "" }).value || window._kcAdminVaultCat || "maa").trim();
+    var titleTxt = ((document.getElementById("kc-adm-vault-title") || { value: "" }).value || "").trim();
+    var em = kcGetVaultAdminEmail();
+    if (!em) { if (typeof showToast === "function") showToast("⚠️ कृपया एडमिन खाते से लॉगिन करें"); return; }
+    var stBox = document.getElementById("kc-adm-vault-status");
+    if (stBox) { stBox.style.display = "block"; stBox.textContent = "✨ इस श्रेणी का नया सजीव AI चित्र बनाया और सेव किया जा रहा है…"; }
+    var wBase = window.kcGetWorkerBaseForBhavArt();
+    fetch(wBase + "/bhav-gallery/vault", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "generate", adminEmail: em, cat: catId, title: titleTxt })
+    }).then(function(r) { return r.json().catch(function() { return null; }); })
+      .then(function(d) {
+        if (d && d.ok) {
+          delete _kcGalClientCache[catId + "_p0"];
+          try { localStorage.removeItem("kc_gal_v4_" + catId + "_p0"); } catch (e) {}
+          if (stBox) stBox.textContent = "✅ नया सजीव AI चित्र स्थायी कोष में सेव हो गया — अब सभी कवियों को दिखेगा!";
+          if (typeof showToast === "function") showToast("✅ नया AI चित्र कोष में जुड़ गया ✓");
+          window.kcLoadAdminVaultCategory(catId);
+        } else {
+          if (stBox) stBox.textContent = "⚠️ " + ((d && d.error) || "चित्र अभी नहीं बन सका");
+        }
+      }).catch(function() {
+        if (stBox) stBox.textContent = "⚠️ नेटवर्क त्रुटि — कृपया पुनः प्रयास करें";
+      });
+  };
+
+  window.kcAdminVaultMultiUpload = function(input) {
+    var files = input && input.files ? Array.prototype.slice.call(input.files) : [];
+    if (!files.length) return;
+    var catId = ((document.getElementById("kc-adm-vault-cat") || { value: "" }).value || window._kcAdminVaultCat || "maa").trim();
+    var baseTitle = ((document.getElementById("kc-adm-vault-title") || { value: "" }).value || "").trim();
+    var em = kcGetVaultAdminEmail();
+    if (!em) { if (typeof showToast === "function") showToast("⚠️ कृपया पहले एडमिन खाते से लॉगिन करें"); return; }
+
+    var stBox = document.getElementById("kc-adm-vault-status");
+    if (stBox) { stBox.style.display = "block"; stBox.textContent = "⏳ " + files.length + " चित्र अपलोड किए जा रहे हैं…"; }
+
+    var wBase = window.kcGetWorkerBaseForBhavArt();
+    var idx = 0, okCnt = 0, failCnt = 0;
+
+    var compressFileToJpeg = function(file) {
+      return new Promise(function(resolve) {
+        var reader = new FileReader();
+        reader.onload = function(ev) {
+          var img = new Image();
+          img.onload = function() {
+            var maxDim = 920;
+            var w = img.width, h = img.height;
+            if (w > h && w > maxDim) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else if (h > maxDim) { w = Math.round(w * maxDim / h); h = maxDim; }
+            var c = document.createElement("canvas");
+            c.width = w; c.height = h;
+            c.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(c.toDataURL("image/jpeg", 0.84));
+          };
+          img.onerror = function() { resolve(""); };
+          img.src = ev.target.result;
+        };
+        reader.onerror = function() { resolve(""); };
+        reader.readAsDataURL(file);
+      });
+    };
+
+    var uploadNext = function() {
+      if (idx >= files.length) {
+        try { input.value = ""; } catch (e) {}
+        delete _kcGalClientCache[catId + "_p0"];
+        try { localStorage.removeItem("kc_gal_v4_" + catId + "_p0"); } catch (e) {}
+        if (stBox) stBox.textContent = "✅ अपलोड पूर्ण: " + okCnt + " चित्र स्थायी कोष में जुड़ गए" + (failCnt ? (" • " + failCnt + " असफल") : "") + " — अब सभी कवियों को उपलब्ध हैं!";
+        if (typeof showToast === "function") showToast("✅ " + okCnt + " चित्र स्थायी कोष में जुड़ गए ✓");
+        window.kcLoadAdminVaultCategory(catId);
+        return;
+      }
+      var curFile = files[idx];
+      var curNum = idx + 1;
+      idx++;
+      if (stBox) stBox.textContent = "⏳ चित्र " + curNum + " / " + files.length + " अपलोड हो रहा है…";
+      compressFileToJpeg(curFile).then(function(dataUrl) {
+        if (!dataUrl) { failCnt++; uploadNext(); return; }
+        var itemTitle = baseTitle ? (files.length > 1 ? (baseTitle + " " + curNum) : baseTitle) : "";
+        return fetch(wBase + "/bhav-gallery/vault", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "save", adminEmail: em, cat: catId, title: itemTitle, url: dataUrl })
+        }).then(function(r) { return r.json().catch(function() { return null; }); })
+          .then(function(d) {
+            if (d && d.ok) okCnt++; else failCnt++;
+            uploadNext();
+          });
+      }).catch(function() { failCnt++; uploadNext(); });
+    };
+    uploadNext();
   };
 
   window.kcAdminBatchGenerateBhavArt = function(maxBatch) {

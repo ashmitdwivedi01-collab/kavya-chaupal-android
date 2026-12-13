@@ -53,11 +53,30 @@ try {
 
 var MOOD_OPTIONS = [
   { id: "प्रेम व श्रृंगार", label: "🌹 प्रेम व श्रृंगार", pal1: "#7B1620", pal2: "#2C070E", accent: "#F7DC8B", text: "#FFF8EA", motif: "🌹" },
+  { id: "विरह, तन्हाई व स्मृति", label: "🥀 विरह, तन्हाई व स्मृति", pal1: "#2E1730", pal2: "#120814", accent: "#F3D47E", text: "#FAF0F5", motif: "🥀" },
   { id: "करुणा व संवेदना", label: "🕯️ करुणा व संवेदना", pal1: "#2A1E3D", pal2: "#120D1F", accent: "#F3D47E", text: "#F6EFE2", motif: "🕯️" },
-  { id: "देशभक्ति व शौर्य", label: "🇮🇳 देशभक्ति व शौर्य", pal1: "#9A3412", pal2: "#431407", accent: "#FDE047", text: "#FFFBEB", motif: "🪔" },
-  { id: "प्रकृति व ऋतु", label: "🌿 प्रकृति व ऋतु", pal1: "#14532D", pal2: "#052E16", accent: "#FDE68A", text: "#F0FDF4", motif: "🌿" },
+  { id: "माँ, ममता व मातृत्व", label: "🤱 माँ, ममता व मातृत्व", pal1: "#6D2818", pal2: "#2B0E07", accent: "#FDE68A", text: "#FFF9EC", motif: "🤱" },
+  { id: "पिता, बेटी व परिवार", label: "👨‍👧 पिता, बेटी व परिवार", pal1: "#5C2C16", pal2: "#241007", accent: "#FCD34D", text: "#FFFBEB", motif: "🏡" },
+  { id: "नारी संवेदना व सम्मान", label: "🌺 नारी संवेदना व सम्मान", pal1: "#701A3C", pal2: "#2D0817", accent: "#F9A8D4", text: "#FFF1F5", motif: "🌺" },
+  { id: "आधुनिक व सशक्त नारी", label: "✨ आधुनिक व सशक्त नारी", pal1: "#4C1D57", pal2: "#1F0A26", accent: "#FDE047", text: "#FDF4FF", motif: "✨" },
+  { id: "देशभक्ति व शौर्य", label: "🇮🇳 देशभक्ति व शौर्य", pal1: "#9A3412", pal2: "#431407", accent: "#FDE047", text: "#FFFBEB", motif: "🇮🇳" },
+  { id: "सत्ता से प्रश्न व क्रान्ति", label: "🔥 सत्ता से प्रश्न व क्रान्ति", pal1: "#7F1D1D", pal2: "#2A0808", accent: "#FCA5A5", text: "#FEF2F2", motif: "🔥" },
+  { id: "सामाजिक यथार्थ व विद्रूपता", label: "⚖️ सामाजिक यथार्थ व विद्रूपता", pal1: "#334155", pal2: "#0F172A", accent: "#FDE047", text: "#F8FAFC", motif: "⚖️" },
+  { id: "किसान, श्रमिक व कर्मयोगी", label: "🌾 किसान, श्रमिक व कर्मयोगी", pal1: "#574118", pal2: "#221807", accent: "#FDE047", text: "#FEFCE8", motif: "🌾" },
+  { id: "जीवन-संघर्ष व आशा", label: "🏔️ जीवन-संघर्ष व आशा", pal1: "#1E3A5F", pal2: "#0B192C", accent: "#FCD34D", text: "#F0F9FF", motif: "🏔️" },
   { id: "प्रेरणा व दर्शन", label: "☀️ प्रेरणा व दर्शन", pal1: "#78350F", pal2: "#3B1706", accent: "#FCD34D", text: "#FFFBEB", motif: "☀️" },
-  { id: "भक्ति व आध्यात्म", label: "🙏 भक्ति व आध्यात्म", pal1: "#6B111B", pal2: "#3E0B14", accent: "#F7DC8B", text: "#FFF7E6", motif: "🪷" },
+  { id: "विचार, चिन्तन व आत्ममंथन", label: "🤔 विचार, चिन्तन व आत्ममंथन", pal1: "#27374D", pal2: "#0F172A", accent: "#E2E8F0", text: "#F8FAFC", motif: "💭" },
+  { id: "कवि, कविता व काव्य-मंच", label: "✒️ कवि, कविता व काव्य-मंच", pal1: "#5B1118", pal2: "#220509", accent: "#F7DC8B", text: "#FFF8EA", motif: "✒️" },
+  { id: "गुरु, शिक्षक व मित्रता", label: "🤝 गुरु, शिक्षक व मित्रता", pal1: "#4A2E14", pal2: "#1E1207", accent: "#FDE68A", text: "#FFFBEB", motif: "🤝" },
+  { id: "भक्ति व आध्यात्म", label: "🙏 भक्ति व आध्यात्म", pal1: "#6B111B", pal2: "#3E0B14", accent: "#F7DC8B", text: "#FFF7E6", motif: "🛕" },
+  { id: "श्री राम-सीता भक्ति", label: "🏹 श्री राम-सीता भक्ति", pal1: "#92400E", pal2: "#3B1604", accent: "#FDE047", text: "#FFFBEB", motif: "🏹" },
+  { id: "श्री कृष्ण-राधा भक्ति", label: "🪈 श्री कृष्ण-राधा भक्ति", pal1: "#1E3A8A", pal2: "#0D1B44", accent: "#FDE047", text: "#EFF6FF", motif: "🪈" },
+  { id: "शिव, हनुमान व शक्ति भक्ति", label: "🔱 शिव, हनुमान व शक्ति भक्ति", pal1: "#581C3E", pal2: "#210716", accent: "#FDBA74", text: "#FFF7ED", motif: "🔱" },
+  { id: "सरस्वती, लक्ष्मी व गणेश वन्दना", label: "🪷 सरस्वती, लक्ष्मी व गणेश वन्दना", pal1: "#7C2D12", pal2: "#321006", accent: "#FDE68A", text: "#FFFBEB", motif: "🪷" },
+  { id: "ग़ज़ल, रात्रि व चाँदनी", label: "🌙 ग़ज़ल, रात्रि व चाँदनी", pal1: "#1E1B4B", pal2: "#0B0A22", accent: "#FDE68A", text: "#EEF2FF", motif: "🌙" },
+  { id: "प्रकृति व ऋतु", label: "🌿 प्रकृति व ऋतु", pal1: "#14532D", pal2: "#052E16", accent: "#FDE68A", text: "#F0FDF4", motif: "🌿" },
+  { id: "सावन, वर्षा व वसन्त", label: "🌧️ सावन, वर्षा व वसन्त", pal1: "#115E59", pal2: "#042F2E", accent: "#99F6E4", text: "#F0FDFA", motif: "🌧️" },
+  { id: "भारतीय पर्व व लोक-उत्सव", label: "🪔 भारतीय पर्व व लोक-उत्सव", pal1: "#854D0E", pal2: "#361D04", accent: "#FEF08A", text: "#FEFCE8", motif: "🪔" },
   { id: "हास्य व व्यंग्य", label: "🎭 हास्य व व्यंग्य", pal1: "#1E3A8A", pal2: "#172554", accent: "#FDE047", text: "#EFF6FF", motif: "🎭" },
   { id: "बाल साहित्य", label: "🦋 बाल साहित्य", pal1: "#831843", pal2: "#4C0519", accent: "#FDE047", text: "#FFF1F2", motif: "🦋" }
 ];
@@ -592,7 +611,7 @@ var DEFAULT_SETTINGS = {
   fcmVapidKey: "",
   pushWebhookUrl: "",
   featuredPoemId: "poem_rahul_1",
-  genres: ["गीत", "दोहा", "ग़ज़ल", "मुक्तक", "कविता", "छंद", "नवगीत", "गद्यकाव्य", "बाल साहित्य", "कहानी", "लघुकथा", "लेख / निबंध", "संस्मरण", "यात्रा वृत्तांत", "जीवनी", "समीक्षा", "व्यंग्य", "एकांकी / नाटक"],
+  genres: ["कविता", "गीत", "नवगीत", "ग़ज़ल", "दोहा", "मुक्तक", "छंद", "कुण्डलिया", "सवैया", "चौपाई", "सोरठा", "रोला", "हरिगीतिका", "शायरी", "हाइकू", "माहिया", "त्रिवेणी", "भजन / स्तुति", "गद्यकाव्य", "बाल साहित्य", "कहानी", "लघुकथा", "लेख / निबंध", "संस्मरण", "यात्रा वृत्तांत", "जीवनी", "समीक्षा", "व्यंग्य", "एकांकी / नाटक"],
   socials: {
     facebook: "https://www.facebook.com/KavyaChaupal",
     youtube: "https://youtube.com/@kavyachaupal",
@@ -2014,13 +2033,26 @@ function pushNotification(title, body, type, targetId, targetEmail) {
 function detectPoemMood(content, explicitMood) {
   if (explicitMood && MOOD_OPTIONS.some(function(m) { return m.id === explicitMood; })) return explicitMood;
   var txt = String(content || "");
+  if (/अम्मा|माँ|मां|मैया|ममता|आँचल|मातृत्व/.test(txt)) return "माँ, ममता व मातृत्व";
+  if (/पिता|बाबूजी|बेटी|बिटिया|कन्या|परिवार/.test(txt)) return "पिता, बेटी व परिवार";
+  if (/राम(?![ा-ौँ-ःa-zA-Z\u0900-\u097F])|श्रीराम|अयोध्या|सीता|जानकी/.test(txt)) return "श्री राम-सीता भक्ति";
+  if (/कृष्ण|कान्हा|राधा|मुरली|वृंदावन|श्याम/.test(txt)) return "श्री कृष्ण-राधा भक्ति";
+  if (/शिव|महादेव|भोले|हनुमान|बजरंग|दुर्गा|भवानी|काली/.test(txt)) return "शिव, हनुमान व शक्ति भक्ति";
+  if (/सरस्वती|शारदा|वीणा|लक्ष्मी|गणेश|गणपति/.test(txt)) return "सरस्वती, लक्ष्मी व गणेश वन्दना";
+  if (/प्रभु|ईश्वर|भक्ति|वंदना|मंदिर|आरती|गंगा|नमन/.test(txt)) return "भक्ति व आध्यात्म";
+  if (/देश|भारत|तिरंगा|शहीद|सैनिक|वतन|मातृभूमि|वीर|रण/.test(txt)) return "देशभक्ति व शौर्य";
+  if (/सत्ता|सिंहासन|क्रान्ति|क्रांति|विद्रोह|मशाल|जनता/.test(txt)) return "सत्ता से प्रश्न व क्रान्ति";
+  if (/किसान|कृषक|रिक्श|मजदूर|मज़दूर|कुम्हार|श्रमिक/.test(txt)) return "किसान, श्रमिक व कर्मयोगी";
+  if (/नारी|स्त्री|घूँघट|लज्जा|स्वाभिमान/.test(txt)) return "नारी संवेदना व सम्मान";
+  if (/सावन|बारिश|वर्षा|मेघ|बादल|वसन्त|वसंत/.test(txt)) return "सावन, वर्षा व वसन्त";
+  if (/होली|दीपावली|दिवाली|छठ|उत्सव|पर्व|त्योहार/.test(txt)) return "भारतीय पर्व व लोक-उत्सव";
+  if (/ग़ज़ल|चाँद|चांदनी|महफ़िल|रात|सितार|शमा/.test(txt)) return "ग़ज़ल, रात्रि व चाँदनी";
+  if (/विरह|तन्हाई|तन्हा|बिछड़|सूना|सन्नाट|याद/.test(txt)) return "विरह, तन्हाई व स्मृति";
   if (/प्रेम|प्रिय|प्रणय|हृदय|नेह|चाहत|प्रीत|साँझ|मिलन/.test(txt)) return "प्रेम व श्रृंगार";
-  if (/आँसू|दर्द|पीड़ा|विरह|दुख|करुण|अश्रु|तन्हा/.test(txt)) return "करुणा व संवेदना";
-  if (/देश|भारत|तिरंगा|शहीद|वतन|मातृभूमि|वीर|रण/.test(txt)) return "देशभक्ति व शौर्य";
-  if (/फूल|नदी|बादल|सावन|चाँद|प्रकृति|वसंत|पेड़|वर्षा/.test(txt)) return "प्रकृति व ऋतु";
-  if (/प्रभु|राम|कृष्ण|ईश्वर|भक्ति|वंदना|मंदिर|नमन/.test(txt)) return "भक्ति व आध्यात्म";
-  if (/हँसी|मुस्कान|व्यंग्य|ठहाका|चुटकी/.test(txt)) return "हास्य व व्यंग्य";
-  if (/बच्चों|तितली|चंदा|नन्हे|खिलौना|बाल/.test(txt)) return "बाल साहित्य";
+  if (/आँसू|दर्द|पीड़ा|दुख|करुण|अश्रु/.test(txt)) return "करुणा व संवेदना";
+  if (/फूल|नदी|प्रकृति|पेड़|गाँव|हिमालय|खेत/.test(txt)) return "प्रकृति व ऋतु";
+  if (/हँसी|व्यंग्य|ठहाका|चुटकी|कटाक्ष/.test(txt)) return "हास्य व व्यंग्य";
+  if (/बच्चों|बचपन|तितली|चंदा|नन्हे|खिलौना|बाल/.test(txt)) return "बाल साहित्य";
   return "प्रेरणा व दर्शन";
 }
 
@@ -6682,7 +6714,7 @@ window.kcTriggerNativeCallPip = function() {
       return true;
     }
   } catch (e) {}
-  if (typeof toggleCallMinimizedMode === "function") toggleCallMinimizedMode();
+  if (typeof toggleCallMinimizeMode === "function") toggleCallMinimizeMode();
   return false;
 };
 window.kcOnNativePipChanged = function(inPip) {
@@ -7475,6 +7507,7 @@ function syncPersistentCallStageDOM() {
     var k = (ch.id || "").replace(/^kc-tile-/, "");
     if (desiredKeys.indexOf(k) === -1) grid.removeChild(ch);
   });
+  try { grid.classList.toggle("has-remote-peer", !!grid.querySelector(".kc-video-tile:not(.is-local)")); } catch (e) {}
 
   attachMediaStreamsToStage();
 }
@@ -10225,6 +10258,7 @@ function setAdminTab(t) {
   state.editingEventId = null; state.editingVideoId = null; state.editingEbookId = null;
   state.tempPoetPhoto = ""; state.tempPoetPhotoCleared = false;
   state.tempAdminPhoto = ""; state.tempAdminVideoFile = null;
+  state.tempAdminPoemCover = ""; state.tempAdminPoemCoverCleared = false;
   renderAdminStudio();
 }
 
@@ -10422,6 +10456,11 @@ function renderAdminStudio() {
           "</div>" +
         "</div>";
       }).join("") : "<div class=\"empty-box\">अभी कोई संदेश प्राप्त नहीं हुआ है।</div>");
+  } else if (state.adminTab === "bhav_vault") {
+    contentHtml = (typeof window.kcRenderAdminBhavVaultPanelHTML === "function")
+      ? window.kcRenderAdminBhavVaultPanelHTML()
+      : "<div class=\"empty-box\">भाव-चित्र कोष मॉड्यूल लोड हो रहा है…</div>";
+    setTimeout(function() { if (typeof window.kcLoadAdminVaultCategory === "function") window.kcLoadAdminVaultCategory(window._kcAdminVaultCat || "maa"); }, 30);
   } else if (state.adminTab === "poems") {
     var ep = state.editingPoemId ? state.poems.find(function(x) { return x.id === state.editingPoemId; }) : null;
     var poetNames = getAllPoetObjects().map(function(x) { return x.name; });
@@ -10433,7 +10472,7 @@ function renderAdminStudio() {
           "<div class=\"field\"><label>कवि का नाम *</label><input id=\"f-poem-poet\" list=\"poet-datalist\" value=\"" + esc(ep ? ep.poet : "") + "\" placeholder=\"कवि चुनें या लिखें...\" /><datalist id=\"poet-datalist\">" + poetNames.map(function(n) { return "<option value=\"" + esc(n) + "\"></option>"; }).join("") + "</datalist></div>" +
           "<div class=\"field\"><label>विधा *</label><select id=\"f-poem-genre\">" + getAllGenres().map(function(g) { return "<option value=\"" + esc(g) + "\" " + (ep && ep.genre === g ? "selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +
         "</div>" +
-        "<div class=\"field\"><label>रचना का मुख्य भाव (स्वतः भाव-चित्र हेतु)</label><select id=\"f-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + (ep && ep.mood === m.id ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
+        "<div class=\"field\"><label>रचना का मुख्य भाव (स्वतः भाव-चित्र हेतु)</label><select id=\"f-poem-mood\" onchange=\"if(window.kcOnPoemMoodChangedSyncGallery)kcOnPoemMoodChangedSyncGallery('adm',this.value)\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + (ep && ep.mood === m.id ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
         "<div style=\"margin:6px 0 9px; padding:8px 11px; border-radius:11px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary);\">⚠️ विशेष निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ। कविता बॉक्स में केवल कविता लिखें, शब्दार्थ नीचे अलग बॉक्स में दें।</div>" +
         "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (सारस्वत काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","🪔 रोज़ा भव्य"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
         "<div class=\"field\"><label>संपूर्ण रचना *</label><textarea id=\"f-poem-content\" style=\"min-height:130px;\" placeholder=\"यहाँ केवल कविता लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(ep ? ep.content : "") + "</textarea></div>" +
@@ -10655,6 +10694,7 @@ function renderAdminStudio() {
           "<optgroup label=\"📁 मंच, मीडिया एवं आयोजन\">" +
             "<option value=\"videos\" " + (state.adminTab === "videos" ? "selected" : "") + ">🎬 वीडियो व लाइव गैलरी</option>" +
             "<option value=\"events\" " + (state.adminTab === "events" ? "selected" : "") + ">📅 आगामी कार्यक्रम</option>" +
+            "<option value=\"bhav_vault\" " + (state.adminTab === "bhav_vault" ? "selected" : "") + ">🖼️ स्थायी भाव-चित्र कोष (अपलोड पैनल)</option>" +
             "<option value=\"ebooks\" " + (state.adminTab === "ebooks" ? "selected" : "") + ">📚 ई-पुस्तक लाइब्रेरी</option>" +
             "<option value=\"competition\" " + (state.adminTab === "competition" ? "selected" : "") + ">🏆 काव्यपाठ प्रतियोगिता</option>" +
           "</optgroup>" +
@@ -10668,6 +10708,7 @@ function renderAdminStudio() {
         (_pendCnt > 0 || state.adminTab === "approvals" ? ("<button class=\"admin-tab-btn " + (state.adminTab === "approvals" ? "active" : "") + "\" onclick=\"setAdminTab('approvals')\">✅ स्वीकृतियाँ (" + _pendCnt + ")</button>") : "") +
         "<button class=\"admin-tab-btn " + (state.adminTab === "sahitya_pick" ? "active" : "") + "\" onclick=\"setAdminTab('sahitya_pick')\">📖 साहित्य (" + sahityaIds.length + ")</button>" +
         "<button class=\"admin-tab-btn " + (state.adminTab === "poems" ? "active" : "") + "\" onclick=\"setAdminTab('poems')\">📜 रचनाएँ</button>" +
+        "<button class=\"admin-tab-btn " + (state.adminTab === "bhav_vault" ? "active" : "") + "\" onclick=\"setAdminTab('bhav_vault')\">🖼️ भाव-चित्र कोष</button>" +
         "<button class=\"admin-tab-btn " + (state.adminTab === "poets" ? "active" : "") + "\" onclick=\"setAdminTab('poets')\">✒️ कवि</button>" +
         "<button class=\"admin-tab-btn " + (state.adminTab === "settings" ? "active" : "") + "\" onclick=\"setAdminTab('settings')\">⚙️ सेटिंग्स</button>" +
       "</div>" +
@@ -11689,7 +11730,7 @@ function renderSubmitModal() {
           "<div class=\"field\"><label>रचना का शीर्षक *</label><input id=\"sub-poem-title\" value=\"" + esc(editingOwnObj ? editingOwnObj.title : "") + "\" placeholder=\"जैसे: साँझ का दीपक\" /></div>" +
           "<div class=\"two-fields\">" +
             "<div class=\"field\"><label>विधा चुनें (काव्य एवं गद्य ड्रॉप-डाउन) *</label><select id=\"sub-poem-genre\">" + genres.map(function(g) { return "<option value=\"" + esc(g) + "\" " + ((editingOwnObj && editingOwnObj.genre === g) ? "selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +
-            "<div class=\"field\"><label>मुख्य भाव चुनें (स्वतः भाव चित्र हेतु) *</label><select id=\"sub-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + ((editingOwnObj && editingOwnObj.mood === m.id) ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
+            "<div class=\"field\"><label>मुख्य भाव चुनें (स्वतः भाव चित्र हेतु) *</label><select id=\"sub-poem-mood\" onchange=\"if(window.kcOnPoemMoodChangedSyncGallery)kcOnPoemMoodChangedSyncGallery('sub',this.value)\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + ((editingOwnObj && editingOwnObj.mood === m.id) ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
             "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली चुनें</label><select id=\"sub-poem-font\">" + [["yatra","✨ यात्रा वन (सारस्वत काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","🪔 रोज़ा भव्य"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (editingOwnObj && editingOwnObj.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
           "</div>" +
           "<div style=\"margin:6px 0 10px; padding:9px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary); line-height:1.55;\">⚠️ महत्वपूर्ण निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ।<br/><span style=\"font-weight:500; font-size:11.5px; color:var(--text-muted);\">कविता बॉक्स में केवल रचना की पंक्तियाँ लिखें — कठिन शब्दों के अर्थ नीचे दिए अलग बॉक्स में लिखें ताकि छंद व मात्रा-गणना त्रुटिहीन रहे।</span></div>" +

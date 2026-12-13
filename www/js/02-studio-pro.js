@@ -289,7 +289,7 @@
 
         showTeleprompter: false,
         tpScrolling: false,
-        tpSpeed: 1.4,
+        tpSpeed: 0.5,
         tpFontSize: 17,
         teleprompterText: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।\n\nशब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…\nकाव्य चौपाल के सजीव मंच से आप सभी का हार्दिक अभिनंदन!",
 
@@ -1216,6 +1216,7 @@
     }
     var st = ensureStudioState();
     st.isCameraReady = false;
+    if (!st.isRecording && !st.isLiveOnApp) stopMultiGuestMixer();
     bindStreamsToStageGrid();
   }
 
@@ -1230,10 +1231,15 @@
       var c = document.createElement("canvas");
       c.width = w; c.height = h;
       var ctx = c.getContext("2d");
-      drawCoverRectSafe(ctx, vEl, 0, 0, w, h, (st.facingMode === "user" && st.mirrorFront), "");
-      if (st.burnFrameInVideo !== false && ((st.frameTheme && st.frameTheme !== "clean") || st.showLowerThird)) {
-        var ovC = ensureCachedBroadcastOverlay(w, h, st);
-        if (ovC) ctx.drawImage(ovC, 0, 0);
+      // Reuse active compositor canvas when live/recording so we NEVER thrash mgOverlayCanvas size cache!
+      if (mgCanvas && mgTimerInt && mgCanvas.width > 0 && mgCanvas.height > 0) {
+        ctx.drawImage(mgCanvas, 0, 0, w, h);
+      } else {
+        drawCoverRectSafe(ctx, vEl, 0, 0, w, h, (st.facingMode === "user" && st.mirrorFront), "");
+        if (st.burnFrameInVideo !== false && ((st.frameTheme && st.frameTheme !== "clean") || st.showLowerThird)) {
+          var ovC = ensureCachedBroadcastOverlay(w, h, st);
+          if (ovC) ctx.drawImage(ovC, 0, 0);
+        }
       }
       return c.toDataURL("image/jpeg", 0.84);
     } catch (e) { return ""; }
@@ -1304,8 +1310,8 @@
         var stream = getActiveBroadcastOutputStream();
         if (!stream || !stream.getVideoTracks().length) { toast("कैमरा स्ट्रीम उपलब्ध नहीं है"); return; }
         var mime = pickFastHardwareMime();
-        var bps = (st.qualityMode === "sd") ? 2200000 : ((st.qualityMode === "hd") ? 4800000 : 3200000);
-        var aBps = 160000;
+        var bps = (st.qualityMode === "sd") ? 1400000 : ((st.qualityMode === "hd") ? 3200000 : 2200000);
+        var aBps = 128000;
         var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: aBps };
         if (mime) opts.mimeType = mime;
 
@@ -1355,8 +1361,8 @@
           }
         };
 
-        // Call start() WITHOUT fragmented timeslice so MP4 writes complete moov duration & seek table for Android/Mi Gallery!
-        try { studioRecorder.start(); } catch (eStart) { studioRecorder.start(1500); }
+        // Use 2000ms incremental chunks so long recordings never exhaust Android WebView RAM or freeze the phone!
+        try { studioRecorder.start(2000); } catch (eStart) { studioRecorder.start(); }
         st.isRecording = true;
         st.isPaused = false;
         st.reviewOpen = false;
@@ -1465,6 +1471,7 @@
   var mgCanvas = null;
   var mgCtx = null;
   var mgTimerInt = null;
+  var mgRunning = false;
   var mgAudioCtx = null;
   var mgAudioDest = null;
   var mgAudioSources = {};
@@ -1501,7 +1508,8 @@
   // Lightweight Multi-Guest Program Compositor — ONLY runs when >=1 Guest is connected during Recording or Live!
   // Keeps Solo mode 100% pure hardware-direct with ZERO canvas overhead!
   function stopMultiGuestMixer() {
-    if (mgTimerInt) { clearInterval(mgTimerInt); mgTimerInt = null; }
+    mgRunning = false;
+    if (mgTimerInt) { clearTimeout(mgTimerInt); clearInterval(mgTimerInt); mgTimerInt = null; }
     Object.keys(mgAudioSources).forEach(function(k) {
       try { mgAudioSources[k].src.disconnect(); } catch (e) {}
       try { mgAudioSources[k].gain.disconnect(); } catch (e) {}
@@ -1539,8 +1547,10 @@
         sy += (sh - nsh) * 0.5;
         sw = nsw; sh = nsh;
       }
+      var isMobileUA = /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
       var filtCss = isHostTile ? getActiveFilterCss() : "none";
-      if (filtCss && filtCss !== "none") {
+      // Avoid Android WebView software-CPU ctx.filter fallback (major cause of recording freeze/hang!)
+      if (!isMobileUA && filtCss && filtCss !== "none") {
         try { ctx.filter = filtCss; } catch (ef) {}
       }
       if (mirrorX) {
@@ -1550,6 +1560,11 @@
       } else {
         ctx.drawImage(vidEl, sx, sy, sw, sh, x, y, w, h);
       }
+      if (isMobileUA && isHostTile && st.activeFilter && st.activeFilter !== "natural") {
+        var tintMap = { golden_hour: "rgba(255,196,110,0.09)", cinema_royal: "rgba(235,180,95,0.07)", soft_peach: "rgba(255,214,195,0.08)", cool_moon: "rgba(130,175,255,0.08)", vintage_sepia: "rgba(168,124,72,0.14)" };
+        var tCol = tintMap[st.activeFilter] || "";
+        if (tCol) { ctx.fillStyle = tCol; ctx.fillRect(x, y, w, h); }
+      }
       var bLvl = (isHostTile && typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
       if (isHostTile && bLvl >= 20 && st.activeFilter !== "classic_bw") {
         try {
@@ -1557,7 +1572,7 @@
           ctx.fillRect(x, y, w, h);
         } catch (eb) {}
       }
-      try { ctx.filter = "none"; } catch (ef2) {}
+      if (!isMobileUA) { try { ctx.filter = "none"; } catch (ef2) {} }
       if (isHostTile && st.ringLight) {
         var rg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.42, Math.min(w, h) * 0.12, x + w * 0.5, y + h * 0.45, Math.max(w, h) * 0.72);
         rg.addColorStop(0, "rgba(255, 248, 232, 0.14)");
@@ -1806,8 +1821,9 @@
 
     // ULTRA-LIGHT 24FPS OFFSCREEN-CACHED FRAME + MULTI-GUEST COMPOSITOR (ONLY 2 GPU drawImage calls/frame + Raw Hardware Mic!)
     var isH = (st.orientation === "horizontal");
-    var W = isH ? 1280 : 720;
-    var H = isH ? 720 : 1280;
+    var qm = st.qualityMode || "auto";
+    var W = isH ? (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960)) : (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540));
+    var H = isH ? (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540)) : (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960));
     if (!mgCanvas) {
       mgCanvas = document.createElement("canvas");
       mgCtx = mgCanvas.getContext("2d", { alpha: false });
@@ -1880,15 +1896,28 @@
     };
 
     if (!mgTimerInt) {
-      drawFrame();
-      mgTimerInt = setInterval(drawFrame, 33); // Silky 24fps, zero rAF competition!
+      mgRunning = true;
+      var scheduleNextFrame = function() {
+        if (!mgRunning) { mgTimerInt = null; return; }
+        var t0 = Date.now();
+        try {
+          var curSt = ensureStudioState();
+          if (!document.hidden && !curSt.isPaused) drawFrame();
+        } catch (eDraw) {}
+        if (!mgRunning) { mgTimerInt = null; return; }
+        var elapsed = Date.now() - t0;
+        // Adaptive non-overlapping 24fps cadence with guaranteed >=16ms UI breather -> ZERO freeze/hang!
+        var nextDelay = Math.max(16, 42 - elapsed);
+        mgTimerInt = setTimeout(scheduleNextFrame, nextDelay);
+      };
+      scheduleNextFrame();
     }
 
     if (gIds.length > 0) syncMultiGuestAudioSources();
 
     if (!mgProgramStream || !mgProgramStream.active) {
       var out = new MediaStream();
-      var vSt = mgCanvas.captureStream ? mgCanvas.captureStream(30) : null;
+      var vSt = mgCanvas.captureStream ? mgCanvas.captureStream(24) : null;
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
       // For Solo recording: attach DIRECT raw mic track (ZERO AudioContext latency or stutter!). For Multi-guest: mixed audio!
@@ -2375,18 +2404,39 @@
 /* ---------------- 7. SECRET TELEPROMPTER ENGINE ---------------- */
   var tpRafId = null;
   var tpLastTs = 0;
+  var tpFloatY = 0;
+  var tpLastAppliedTop = -1;
+  var KC_TP_SPEEDS = [0.2, 0.35, 0.5, 0.7, 1.0, 1.4, 1.8];
 
   function stepTeleprompter(ts) {
     var st = ensureStudioState();
-    if (!st.showTeleprompter || !st.tpScrolling) { tpRafId = null; return; }
+    if (!st.showTeleprompter || !st.tpScrolling) { tpRafId = null; tpLastTs = 0; return; }
     var sc = document.getElementById("kcs18-tp-scroll");
     if (sc) {
-      if (!tpLastTs) tpLastTs = ts;
-      var dt = Math.min(80, ts - tpLastTs);
-      tpLastTs = ts;
-      sc.scrollTop += (dt * 0.022 * (st.tpSpeed || 1.4));
-      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 2) {
-        st.tpScrolling = false; syncTpInPlace(); tpRafId = null; return;
+      if (!tpLastTs) {
+        tpLastTs = ts;
+        tpFloatY = sc.scrollTop;
+        tpLastAppliedTop = sc.scrollTop;
+      } else {
+        if (tpLastAppliedTop >= 0 && Math.abs(sc.scrollTop - tpLastAppliedTop) > 4) {
+          tpFloatY = sc.scrollTop;
+        }
+        var dt = Math.min(50, Math.max(0, ts - tpLastTs));
+        tpLastTs = ts;
+        var spd = Number(st.tpSpeed || 0.5);
+        tpFloatY += (dt * 0.013 * spd);
+        var maxScroll = Math.max(0, sc.scrollHeight - sc.clientHeight);
+        if (tpFloatY >= maxScroll - 1) {
+          sc.scrollTop = maxScroll;
+          tpFloatY = maxScroll;
+          tpLastAppliedTop = sc.scrollTop;
+          st.tpScrolling = false; syncTpInPlace(); tpRafId = null; tpLastTs = 0; return;
+        }
+        var targetInt = Math.floor(tpFloatY);
+        if (targetInt !== tpLastAppliedTop) {
+          sc.scrollTop = targetInt;
+          tpLastAppliedTop = sc.scrollTop;
+        }
       }
     }
     tpRafId = requestAnimationFrame(stepTeleprompter);
@@ -2399,12 +2449,16 @@
     var sc = document.getElementById("kcs18-tp-scroll");
     if (sc) {
       sc.style.fontSize = (st.tpFontSize || 17) + "px";
-      if (sc.textContent !== st.teleprompterText) sc.textContent = st.teleprompterText || "";
+      if (sc.textContent !== (st.teleprompterText || "")) {
+        sc.textContent = st.teleprompterText || "";
+        sc.scrollTop = 0;
+        tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0;
+      }
     }
     var pBtn = document.getElementById("kcs18-tp-play");
     if (pBtn) { pBtn.textContent = st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ"; pBtn.classList.toggle("on", !!st.tpScrolling); }
     var sBtn = document.getElementById("kcs18-tp-spd");
-    if (sBtn) sBtn.textContent = (st.tpSpeed || 1.4) + "x";
+    if (sBtn) sBtn.textContent = (st.tpSpeed || 0.5) + "x";
   }
 
   /* ---------------- 8. LIVE BROADCAST ENGINE ---------------- */
@@ -3080,7 +3134,9 @@
                   "<span>🔒 सीक्रेट टेलीप्रॉम्प्टर</span>" +
                   "<div style=\"display:flex; gap:4px;\">" +
                     "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
-                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 1.4) + "x</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">🐢-</button>" +
+                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.5) + "x</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button>" +
@@ -3240,7 +3296,9 @@
               "<span>🔒 सीक्रेट टेलीप्रॉम्प्टर</span>" +
               "<div style=\"display:flex; gap:4px;\">" +
                 "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
-                "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 1.4) + "x</button>" +
+                "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">🐢-</button>" +
+                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.5) + "x</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
                 "<button type=\"button\" id=\"kcs18-tp-edit-btn\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button><button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpReset')\">↺</button>" +
@@ -3322,6 +3380,8 @@
       st.lowerThirdPoem = p.title || st.lowerThirdPoem;
       if (p.poet) st.lowerThirdPoet = p.poet;
       st.showTeleprompter = true;
+      st.tpScrolling = false;
+      tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0;
       renderStudioPane();
       toast("📜 रचना टेलीप्रॉम्प्टर में लोड हो गई ✓");
     }
@@ -3613,10 +3673,11 @@
       return;
     }
     if (act === "toggleTp") { st.showTeleprompter = !st.showTeleprompter; if (!st.showTeleprompter) st.tpScrolling = false; syncTpInPlace(); return; }
-    if (act === "tpPlay") { st.tpScrolling = !st.tpScrolling; tpLastTs = 0; if (st.tpScrolling && !tpRafId) tpRafId = requestAnimationFrame(stepTeleprompter); syncTpInPlace(); return; }
-    if (act === "tpSpeed") { var spds = [0.8, 1.2, 1.6, 2.2, 2.8]; st.tpSpeed = spds[(spds.indexOf(st.tpSpeed) + 1) % spds.length]; syncTpInPlace(); return; }
+    if (act === "tpPlay") { st.tpScrolling = !st.tpScrolling; tpLastTs = 0; tpLastAppliedTop = -1; if (st.tpScrolling && !tpRafId) tpRafId = requestAnimationFrame(stepTeleprompter); syncTpInPlace(); return; }
+    if (act === "tpSpeed") { var curIdx = KC_TP_SPEEDS.indexOf(Number(st.tpSpeed)); st.tpSpeed = KC_TP_SPEEDS[(curIdx + 1) % KC_TP_SPEEDS.length]; syncTpInPlace(); toast("टेलीप्रॉम्प्टर गति: " + st.tpSpeed + "x"); return; }
+    if (act === "tpSpeedStep") { var stepDir = Number(val) || 1; var curSp = Number(st.tpSpeed || 0.5); var ci = 0; for (var si = 0; si < KC_TP_SPEEDS.length; si++) { if (Math.abs(KC_TP_SPEEDS[si] - curSp) < Math.abs(KC_TP_SPEEDS[ci] - curSp)) ci = si; } var ni = Math.max(0, Math.min(KC_TP_SPEEDS.length - 1, ci + stepDir)); st.tpSpeed = KC_TP_SPEEDS[ni]; syncTpInPlace(); toast("टेलीप्रॉम्प्टर गति: " + st.tpSpeed + "x"); return; }
     if (act === "tpFont") { st.tpFontSize = Math.max(13, Math.min(28, (st.tpFontSize || 17) + Number(val || 0))); syncTpInPlace(); return; }
-    if (act === "tpReset") { var sc = document.getElementById("kcs18-tp-scroll"); if (sc) sc.scrollTop = 0; return; }
+    if (act === "tpReset") { tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0; var sc = document.getElementById("kcs18-tp-scroll"); if (sc) sc.scrollTop = 0; return; }
     if (act === "snapshot") {
       var pic = captureVideoSnapshotDataUrl(1080);
       if (!pic) { toast("कैमरा चालू करें"); return; }
@@ -4520,6 +4581,7 @@
         sc.textContent = st.teleprompterText || "";
         sc.scrollTop = 0;
       }
+      if (typeof window.kcs16Action === "function") window.kcs16Action("tpReset");
       var dockTa = document.querySelector("#kcs18-dock-body textarea");
       if (dockTa && st.dockTab === "tp") dockTa.value = st.teleprompterText;
     }
