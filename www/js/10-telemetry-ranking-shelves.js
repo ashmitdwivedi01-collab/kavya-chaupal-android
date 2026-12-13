@@ -362,7 +362,7 @@
     applyMotionPreference();
     renderLiveVisitorTicker(false);
     if (typeof showToast === "function") {
-      showToast(tele.motionEnabled ? "शाही मोशन विजुअल्स चालू ✨" : "मोशन विजुअल्स बंद किए गए");
+      showToast(tele.motionEnabled ? "भव्य मोशन विजुअल्स चालू ✨" : "मोशन विजुअल्स बंद किए गए");
     }
   };
 
@@ -1339,20 +1339,14 @@
   function matchRealVisualForPoem(poem) {
     if (!poem) return null;
     var url = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(poem) : "";
-    var lbl = "";
-    var thId = "ai_narrative";
-    if (!url && typeof window.kcPickUltraHdByFirstTwoLines === "function") {
-      var uhd = window.kcPickUltraHdByFirstTwoLines(poem);
-      if (uhd && uhd.url) { url = uhd.url; lbl = uhd.title || uhd.cat || ""; thId = uhd.id || "uhd_store"; }
-    }
     if (!url) return null;
     var dna = (typeof window.kcExtractPoemVisualDNA === "function") ? window.kcExtractPoemVisualDNA(poem) : null;
-    if (!lbl) lbl = (dna && dna.scene && dna.scene.label) || poem.mood || poem.genre || "काव्य भाव-चित्र";
+    var lbl = (dna && dna.scene && dna.scene.label) || poem.mood || poem.genre || "काव्य भाव-चित्र";
     var grade = CINEMA_GRADES[0];
     return {
       url: url,
       label: lbl,
-      themeId: thId,
+      themeId: (dna && dna.scene && dna.scene.id) || "ai_narrative",
       filter: grade.filter,
       pos: grade.pos,
       scrim: grade.scrim
@@ -1371,16 +1365,13 @@
       if (p.title) byTitle[String(p.title).trim()] = p;
     });
 
-    // SMART QUOTA-SAVER AI QUEUE:
-    // - 100% of already-saved permanent covers load in 0ms across Home, Spotlight, Kavya Kosh & Reader!
-    // - Auto-generates ONLY for Featured Spotlight + Top 4 Home Carousel slides (max 1 concurrent) so scrolling Kavya Kosh NEVER drains the daily free quota!
+    // SARASWAT ZERO-EMPTY-CIRCLE ULTRA-HD VISUAL QUEUE (max 2 concurrent, IntersectionObserver for visible cards -> 0ms saved loads!)
     window._kcAiQueue = window._kcAiQueue || [];
     window._kcAiActive = window._kcAiActive || 0;
     window._kcAiEnqueued = window._kcAiEnqueued || {};
     function kcPumpAiQueue() {
       if (!window.__kcWorkerAiBhavEnabled || typeof window.kcGenerateTrueAiBhavCover !== "function") return;
-      if (window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil) return;
-      while (window._kcAiActive < 1 && window._kcAiQueue.length) {
+      while (window._kcAiActive < 2 && window._kcAiQueue.length) {
         var pidJob = window._kcAiQueue.shift();
         if (!pidJob) continue;
         window._kcAiActive++;
@@ -1389,18 +1380,38 @@
             if (u && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
               window.kcApplyCoverUrlToAllDomNodes(pid, u);
             } else if (!u) {
-              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 25000);
+              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 15000);
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
-            setTimeout(kcPumpAiQueue, 350);
+            setTimeout(kcPumpAiQueue, 180);
           });
         })(pidJob);
       }
     }
+    if (!window._kcCardAiIO && typeof IntersectionObserver === "function") {
+      window._kcCardAiIO = new IntersectionObserver(function(entries) {
+        entries.forEach(function(en) {
+          if (!en.isIntersecting) return;
+          var fr = en.target;
+          window._kcCardAiIO.unobserve(fr);
+          var pid = fr.getAttribute("data-ai-pid");
+          if (!pid || fr.getAttribute("data-realvis") === "1") return;
+          var pObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
+          var readyU = (pObj && typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(pObj) : "";
+          if (readyU) {
+            if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(pid, readyU);
+            return;
+          }
+          if (window._kcAiEnqueued[pid]) return;
+          window._kcAiEnqueued[pid] = true;
+          window._kcAiQueue.push(pid);
+          kcPumpAiQueue();
+        });
+      }, { rootMargin: "180px 0px" });
+    }
 
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");
-    var autoSlideCount = 0;
     containers.forEach(function(card) {
       var frame = card.querySelector(".kc-poster-frame");
       if (!frame || frame.getAttribute("data-realvis") === "1") return;
@@ -1412,13 +1423,9 @@
 
       var vis = matchRealVisualForPoem(poem);
       if (!vis || !vis.url) {
-        // Quota-Saver: Auto-generate ONLY for Top 4 Home Carousel slides (NOT every Kavya Kosh card!)
-        var isTopSlide = card.classList.contains("kc-cine-slide") && autoSlideCount < 4;
-        if (isTopSlide && window.__kcWorkerAiBhavEnabled && poem.id && !window._kcAiEnqueued[poem.id] && !(window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil)) {
-          autoSlideCount++;
-          window._kcAiEnqueued[poem.id] = true;
-          window._kcAiQueue.push(poem.id);
-          kcPumpAiQueue();
+        if (window.__kcWorkerAiBhavEnabled && poem.id) {
+          frame.setAttribute("data-ai-pid", poem.id);
+          if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
         }
         return;
       }
@@ -1427,8 +1434,15 @@
       if (baseImg) {
         baseImg.referrerPolicy = "no-referrer";
         baseImg.style.objectFit = "cover";
+        baseImg.style.filter = "contrast(1.04) saturate(1.06)";
         if (vis.pos) baseImg.style.objectPosition = vis.pos;
         if (baseImg.src !== vis.url) baseImg.src = vis.url;
+      }
+      if (!frame.querySelector(".kc-pratilipi-scrim")) {
+        var scDiv = document.createElement("div");
+        scDiv.className = "kc-pratilipi-scrim";
+        scDiv.style.cssText = "position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(14,4,8,0.34) 0%,rgba(14,4,8,0.03) 38%,rgba(14,4,8,0.68) 78%,rgba(10,3,6,0.92) 100%);z-index:1;";
+        frame.appendChild(scDiv);
       }
     });
 

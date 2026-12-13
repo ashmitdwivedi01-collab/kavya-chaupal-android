@@ -19,7 +19,7 @@
   ];
 
   var STUDIO_FRAMES = [
-    { id: "royal_gold",    label: "👑 शाही स्वर्ण दरबार", badge: "👑 काव्य चौपाल मंच" },
+    { id: "royal_gold",    label: "🪔 भव्य स्वर्ण मंच", badge: "👑 काव्य चौपाल मंच" },
     { id: "deepotsav",     label: "🪔 दीपोत्सव महामंच",   badge: "🪔 दीपोत्सव काव्य संध्या" },
     { id: "tv_news",       label: "📺 टीवी ब्रॉडकास्ट",   badge: "📺 काव्य चौपाल LIVE TV" },
     { id: "kavi_sammelan", label: "🏛️ कवि सम्मेलन मंच",   badge: "🏛️ अखिल भारतीय कवि सम्मेलन" },
@@ -45,7 +45,7 @@
     { id: "studio_hd",    label: "☀️ स्टूडियो पोर्ट्रेट HD",   css: "brightness(1.07) contrast(1.09) saturate(1.12)", beauty: 0.45 },
     { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "brightness(1.02) contrast(1.03) saturate(1.04)", beauty: 0.15 },
     { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "brightness(1.06) contrast(1.06) saturate(1.16) sepia(0.12)", beauty: 0.35 },
-    { id: "cinema_royal", label: "🎬 शाही सिनेमा",            css: "contrast(1.12) saturate(1.15) brightness(1.03) sepia(0.06)", beauty: 0.25 },
+    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.12) saturate(1.15) brightness(1.03) sepia(0.06)", beauty: 0.25 },
     { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.18) brightness(1.06)", beauty: 0.20 }
   ];
 
@@ -2837,7 +2837,7 @@
           "<input type=\"range\" min=\"1\" max=\"2.2\" step=\"0.1\" value=\"" + zStr + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcs16Action('setZoom', this.value)\" />" +
           "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcs16Action('setZoom','1.0')\">↺ 1x</button>" +
         "</div>" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;\"><span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 ब्रॉडकास्ट फ़्रेम थीम (10 अनुपम शाही फ़्रेम)</span><button type=\"button\" class=\"kcs18-chip " + (st.burnFrameInVideo !== false ? "active" : "") + "\" style=\"padding:4px 9px; font-size:11px;\" onclick=\"kcs16Action('toggleBurnFrame')\">🎨 वीडियो में फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON ✓" : "OFF") + "</button></div>" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;\"><span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 ब्रॉडकास्ट फ़्रेम थीम (10 अनुपम भव्य फ़्रेम)</span><button type=\"button\" class=\"kcs18-chip " + (st.burnFrameInVideo !== false ? "active" : "") + "\" style=\"padding:4px 9px; font-size:11px;\" onclick=\"kcs16Action('toggleBurnFrame')\">🎨 वीडियो में फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON ✓" : "OFF") + "</button></div>" +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:10px;\">" +
           STUDIO_FRAMES.map(function(fr) {
             return "<button type=\"button\" class=\"kcs18-chip " + (st.frameTheme === fr.id ? "active" : "") + "\" onclick=\"kcs16Action('frame','" + fr.id + "')\">" + safeEsc(fr.label) + "</button>";
@@ -2962,7 +2962,7 @@
           : "") +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:8px;\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी: " + (st.showLowerThird ? "ON" : "OFF") + "</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.lowerThirdStyle === "tv" ? "active" : "") + "\" onclick=\"kcs16Action('toggleLtStyle')\">📺 पट्टी स्टाइल: " + (st.lowerThirdStyle === "tv" ? "TV न्यूज़" : "शाही गोल्ड") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.lowerThirdStyle === "tv" ? "active" : "") + "\" onclick=\"kcs16Action('toggleLtStyle')\">📺 पट्टी स्टाइल: " + (st.lowerThirdStyle === "tv" ? "TV न्यूज़" : "स्वर्णिम आभा") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.stagePoemVisible ? "active" : "") + "\" onclick=\"kcs16Action('toggleStagePoem')\">📌 मंच कविता कार्ड: " + (st.stagePoemVisible ? "ON" : "OFF") + "</button>" +
           ((st.stagePoemVisible || st.stagePoemText) ? "<button type=\"button\" class=\"kcs18-chip\" style=\"border-color:#DC2626; color:#DC2626; font-weight:800;\" onclick=\"kcs16Action('clearStagePoem')\">🗑️ स्क्रीन से रचना हटाएँ</button>" : "") +
         "</div>" +
@@ -3223,7 +3223,7 @@
             "</div>" +
           "</div>" +
           "<div class=\"kcs18-rail\">" +
-            "<button type=\"button\" class=\"kcs18-rail-btn " + (st.liveStageDrawer === "frames" ? "active" : "") + "\" title=\"सभी 10 शाही फ़्रेम चुनें (रिकॉर्डिंग में भी लाइव!)\" onclick=\"kcs16Action('liveDrawer','frames')\">🎨</button>" +
+            "<button type=\"button\" class=\"kcs18-rail-btn " + (st.liveStageDrawer === "frames" ? "active" : "") + "\" title=\"सभी 10 भव्य फ़्रेम चुनें (रिकॉर्डिंग में भी लाइव!)\" onclick=\"kcs16Action('liveDrawer','frames')\">🎨</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.showTeleprompter ? "active" : "") + "\" title=\"सीक्रेट टेलीप्रॉम्प्टर\" onclick=\"kcs16Action('toggleTp')\">📜</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.showLowerThird ? "active" : "") + "\" title=\"कवि नाम-पट्टी ON/OFF\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️</button>" +
             "<button type=\"button\" class=\"kcs18-rail-btn " + (st.liveStageDrawer === "music" || activeMusicTrackId ? "active" : "") + "\" title=\"संगीत चुनें / चलाएँ\" onclick=\"kcs16Action('liveDrawer','music')\">🎵</button>" +
@@ -3451,7 +3451,7 @@
       var dBf = document.getElementById("kcs18-dock-body");
       if (dBf && st.dockTab === "look") dBf.innerHTML = buildDockBodyHTML();
       syncLiveStageDrawerInPlace();
-      toast(st.burnFrameInVideo ? "🎨 चुना हुआ शाही फ़्रेम व नाम-पट्टी अब रिकॉर्डेड वीडियो में भी सेव होंगे ✓" : "🎯 शुद्ध बिना-फ़्रेम रॉ कैमरा रिकॉर्डिंग सक्रिय");
+      toast(st.burnFrameInVideo ? "🎨 चुना हुआ भव्य फ़्रेम व नाम-पट्टी अब रिकॉर्डेड वीडियो में भी सेव होंगे ✓" : "🎯 शुद्ध बिना-फ़्रेम रॉ कैमरा रिकॉर्डिंग सक्रिय");
       return;
     }
     if (act === "frame") {

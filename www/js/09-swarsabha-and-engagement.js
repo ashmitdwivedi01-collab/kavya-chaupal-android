@@ -1102,7 +1102,7 @@
   window.ssToggleBuiltinTanpura = function() {
     if (ssState.tanpuraOn) {
       window.ssStopBuiltinTanpura(false);
-      ssToast("🔇 शाही तानपूरा धुन बंद");
+      ssToast("🔇 शास्त्रीय तानपूरा धुन बंद");
       return;
     }
     try {
@@ -1132,7 +1132,7 @@
       });
       ssState.tanpuraNodes = { ctx: ctx, gain: master, oscs: oscs };
       ssState.tanpuraOn = true;
-      ssToast("🪕 शाही तानपूरा महफ़िल धुन चालू ✓");
+      ssToast("🪕 शास्त्रीय तानपूरा महफ़िल धुन चालू ✓");
       renderSwarSabhaFooter();
       if (ssState.openDrawer === "music") renderSwarSabhaDrawer(true);
     } catch (e) {
@@ -3008,7 +3008,7 @@
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;">' +
-          '<button type="button" class="ss-ctrl-btn ' + (ssState.tanpuraOn ? "muted" : "active-gold") + '" onclick="ssToggleBuiltinTanpura()">' + (ssState.tanpuraOn ? "⏹️ शाही तानपूरा रोकें" : "🪕 शाही तानपूरा चलाएँ (तुरंत)") + '</button>' +
+          '<button type="button" class="ss-ctrl-btn ' + (ssState.tanpuraOn ? "muted" : "active-gold") + '" onclick="ssToggleBuiltinTanpura()">' + (ssState.tanpuraOn ? "⏹️ शास्त्रीय तानपूरा रोकें" : "🪕 शास्त्रीय तानपूरा चलाएँ (तुरंत)") + '</button>' +
           '<button type="button" class="ss-ctrl-btn" onclick="ssPlayMp3Track()">🎶 सेव की गई MP3 चलाएँ/रोकें</button>' +
           '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);}" /></label>' +
         '</div>' +
@@ -3136,17 +3136,6 @@
 
   window.kcSubmitCommentReply = function(parentId, targetType, targetId) {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
-    if (!window.state || !state.currentUser || !state.currentUser.email) {
-      vToast("🔐 टिप्पणी या प्रत्युत्तर के लिए कृपया अपने खाते से लॉगिन करें");
-      if (typeof window.openInAppLoginSheet === "function") window.openInAppLoginSheet("comment");
-      else if (typeof window.signInWithGoogle === "function") window.signInWithGoogle("poet");
-      return;
-    }
-    if (typeof window.kcIsCurrentUserModeratedBlocked === "function" && window.kcIsCurrentUserModeratedBlocked()) {
-      vToast("🚫 आपकी टिप्पणी सुविधा प्रबंधन द्वारा प्रतिबंधित है");
-      return;
-    }
-
     var inp = document.getElementById("kc-reply-inp-" + parentId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया प्रत्युत्तर लिखें"); return; }
@@ -3175,17 +3164,6 @@
 
   window.kcPostRichComment = function(targetType, targetId, inputId) {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
-    if (!window.state || !state.currentUser || !state.currentUser.email) {
-      vToast("🔐 टिप्पणी या प्रत्युत्तर के लिए कृपया अपने खाते से लॉगिन करें");
-      if (typeof window.openInAppLoginSheet === "function") window.openInAppLoginSheet("comment");
-      else if (typeof window.signInWithGoogle === "function") window.signInWithGoogle("poet");
-      return;
-    }
-    if (typeof window.kcIsCurrentUserModeratedBlocked === "function" && window.kcIsCurrentUserModeratedBlocked()) {
-      vToast("🚫 आपकी टिप्पणी सुविधा प्रबंधन द्वारा प्रतिबंधित है");
-      return;
-    }
-
     var inp = document.getElementById(inputId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया टिप्पणी लिखें"); return; }

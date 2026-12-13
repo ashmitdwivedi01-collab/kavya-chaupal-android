@@ -4509,22 +4509,19 @@
     var existingPubPoem = targetPubId ? state.poems.find(function(x) { return x.id === targetPubId; }) : null;
     var id = existingPubPoem ? existingPubPoem.id : ("poem_" + Date.now());
 
-    var draftCov = window._kcDraftPoemCover && window._kcDraftPoemCover.submit;
-    var pickedCovUrl = (draftCov && !draftCov.cleared && draftCov.url) ? draftCov.url : "";
-    var keepCustomCover = !!(pickedCovUrl || (!(draftCov && draftCov.cleared) && existingPubPoem && (existingPubPoem.customCover || (existingPubPoem.isCustomUploadedCover && existingPubPoem.bhavImage))));
-    var finalCustomCover = pickedCovUrl || ((!(draftCov && draftCov.cleared) && existingPubPoem && existingPubPoem.customCover) ? existingPubPoem.customCover : "");
-    var finalCoverSource = pickedCovUrl ? (draftCov.source || "store") : ((draftCov && draftCov.cleared) ? "auto" : ((existingPubPoem && existingPubPoem.coverSource) || "auto"));
-    var smart2Line = (typeof window.kcPickUltraHdByFirstTwoLines === "function") ? window.kcPickUltraHdByFirstTwoLines({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }) : null;
-    var autoImg = finalCustomCover || (keepCustomCover && existingPubPoem && existingPubPoem.bhavImage) || (smart2Line && smart2Line.url) || generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
+    var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
+    var pickedPubIsData = pickedPubCov.indexOf("data:image/") === 0;
+    var keepCustomCover = !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
+    var autoImg = pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (keepCustomCover ? (existingPubPoem.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }));
     var item = Object.assign({}, existingPubPoem || {}, {
+      customCover: pickedPubCov ? pickedPubCov : (existingPubPoem && existingPubPoem.customCover) || "",
+      aiBhavImage: pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (existingPubPoem && existingPubPoem.aiBhavImage) || "",
+      isCustomUploadedCover: pickedPubCov ? true : !!(existingPubPoem && existingPubPoem.isCustomUploadedCover),
       id: id,
       title: title,
       poet: poetObj.name,
       genre: genre,
       mood: mood,
-      customCover: finalCustomCover || "",
-      isCustomUploadedCover: !!finalCustomCover,
-      coverSource: finalCoverSource,
       bhavImage: autoImg || (existingPubPoem && existingPubPoem.bhavImage) || "",
       content: content,
       glossary: glossary,
@@ -4551,14 +4548,17 @@
     state.lastPublishedPoemId = id;
     state.editingMyPoemId = null;
     state.editingMyPendingPoemId = null;
-    if (window._kcDraftPoemCover) window._kcDraftPoemCover.submit = null;
-    if (!finalCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
-      setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 650);
-    }
+    state.tempPublicPoemCover = "";
 
     Promise.all(cleanupPromises).then(function(results) {
       var cloudOk = !!(results && results[0] === true);
       if (cloudOk) {
+        if (pickedPubCov && pickedPubCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+          var _pb = window.kcDataUrlToBlob(pickedPubCov);
+          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){});
+        } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
+          setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
+        }
         pushNotification(
           existingPubPoem ? ("रचना अपडेट हुई: “" + title + "”") : ("नई रचना प्रकाशित: “" + title + "”"),
           poetObj.name + " • " + genre + " (" + mood + ")",
@@ -5250,7 +5250,7 @@
       : (cur.isTodaySpecial ? ("<div class=\"jayanti-bday-avatar\">" + (cur.isTributeDeath ? "🕯️" : "🎂") + "</div>") : "");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "royal_velvet", lbl: "👑 शाही लोगो-दरबार" },
+      { id: "royal_velvet", lbl: "🪔 सारस्वत लोगो-मंच" },
       { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
       { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
       { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },

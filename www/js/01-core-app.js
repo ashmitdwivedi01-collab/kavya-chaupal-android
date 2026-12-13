@@ -2326,7 +2326,7 @@ function toggleTheme() {
   var current = document.documentElement.getAttribute("data-theme") || "light";
   var next = current === "night" ? "light" : "night";
   applyTheme(next);
-  showToast(next === "night" ? "रात्रि महफ़िल थीम सक्रिय" : "शाही स्वर्ण थीम सक्रिय");
+  showToast(next === "night" ? "रात्रि महफ़िल थीम सक्रिय" : "स्वर्णिम सारस्वत थीम सक्रिय");
 }
 
 function showToast(msg) {
@@ -10091,7 +10091,7 @@ function renderBhavStudio() {
   var body = document.getElementById("bhav-studio-body"); var p = state.poems.find(function(x) { return x.id === state.bhavPoemId; }); if (!body || !p) return;
   var themes = [
     { id: "parchment", name: "📜 प्राचीन पृष्ठ" },
-    { id: "royal_crimson", name: "👑 शाही लाल" },
+    { id: "royal_crimson", name: "🪔 भव्य सिंदूरी" },
     { id: "night_mehfil", name: "🌙 रात्रि चाँदनी" },
     { id: "swarna_darbar", name: "✨ स्वर्ण दरबार" }
   ];
@@ -10127,13 +10127,13 @@ function drawBhavCardCanvas(triggerDownload) {
   if (img && url) img.src = url;
   if (triggerDownload && url) {
     if (typeof window.kcDownloadImageDataUrl === "function") {
-      window.kcDownloadImageDataUrl(url, "kavya-chaupal-bhav-" + p.id + ".png", (p.title || "काव्य चौपाल") + " — शाही भाव-कार्ड", (p.poet ? ("✒️ " + p.poet) : "काव्य चौपाल"));
+      window.kcDownloadImageDataUrl(url, "kavya-chaupal-bhav-" + p.id + ".png", (p.title || "काव्य चौपाल") + " — सारस्वत भाव-कार्ड", (p.poet ? ("✒️ " + p.poet) : "काव्य चौपाल"));
     } else {
       var a = document.createElement("a");
       a.download = "kavya-chaupal-bhav-" + p.id + ".png";
       a.href = url;
       a.click();
-      showToast("शाही भाव-कार्ड डाउनलोड हुआ 🎨✨");
+      showToast("सारस्वत भाव-कार्ड डाउनलोड हुआ 🎨✨");
     }
   }
 }
@@ -10383,10 +10383,10 @@ function renderAdminStudio() {
         "</div>" +
         "<div class=\"field\"><label>रचना का मुख्य भाव (स्वतः भाव-चित्र हेतु)</label><select id=\"f-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + (ep && ep.mood === m.id ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
         "<div style=\"margin:6px 0 9px; padding:8px 11px; border-radius:11px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary);\">⚠️ विशेष निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ। कविता बॉक्स में केवल कविता लिखें, शब्दार्थ नीचे अलग बॉक्स में दें।</div>" +
-        "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (शाही काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","👑 रोज़ा शाही"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
+        "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (सारस्वत काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","🪔 रोज़ा भव्य"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
         "<div class=\"field\"><label>संपूर्ण रचना *</label><textarea id=\"f-poem-content\" style=\"min-height:130px;\" placeholder=\"यहाँ केवल कविता लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(ep ? ep.content : "") + "</textarea></div>" +
         "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"f-poem-glossary\" style=\"min-height:68px;\" placeholder=\"जैसे: ललाट = मस्तक • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दकोश बॉक्स में दिखेगा)\">" + esc(ep ? (ep.glossary || "") : "") + "</textarea></div>" +
-        (typeof window.kcRenderCoverPickerBoxHtml === "function" ? window.kcRenderCoverPickerBoxHtml("admin", ep) : "") +
+        (typeof window.kcRenderBhavGalleryPickerHtml === "function" ? window.kcRenderBhavGalleryPickerHtml("adm", ep ? (ep.customCover || ep.aiBhavImage || "") : "") : "") +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
           "<button type=\"button\" class=\"action-btn primary\" onclick=\"savePoemForm()\">" + (ep ? "अपडेट करें" : "प्रकाशित करें") + "</button>" +
           (ep ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoemId=null; renderAdminStudio()\">रद्द करें</button>") : "") +
@@ -10661,23 +10661,20 @@ function savePoemForm() {
   if (!title || !poet || !content) { showToast("शीर्षक, कवि और रचना भरें"); return; }
   var id = state.editingPoemId || ("poem_" + Date.now());
   var ex = state.poems.find(function(x) { return x.id === id; });
-  var draftCov = window._kcDraftPoemCover && window._kcDraftPoemCover.admin;
-  var pickedCovUrl = (draftCov && !draftCov.cleared && draftCov.url) ? draftCov.url : "";
-  var keepCustomCover = !!(pickedCovUrl || (!(draftCov && draftCov.cleared) && ex && (ex.customCover || (ex.isCustomUploadedCover && ex.bhavImage))));
-  var finalCustomCover = pickedCovUrl || ((!(draftCov && draftCov.cleared) && ex && ex.customCover) ? ex.customCover : "");
-  var finalCoverSource = pickedCovUrl ? (draftCov.source || "store") : ((draftCov && draftCov.cleared) ? "auto" : ((ex && ex.coverSource) || "auto"));
-  var smart2Line = (typeof window.kcPickUltraHdByFirstTwoLines === "function") ? window.kcPickUltraHdByFirstTwoLines({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content }) : null;
-  var autoImg = finalCustomCover || (keepCustomCover && ex && ex.bhavImage) || (smart2Line && smart2Line.url) || generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
+  var pickedAdmCov = String(state.tempAdminPoemCover || "").trim();
+  var pickedAdmIsData = pickedAdmCov.indexOf("data:image/") === 0;
+  var keepCustomCover = !!(pickedAdmCov || (ex && ex.isCustomUploadedCover && (ex.customCover || ex.bhavImage)));
+  var autoImg = pickedAdmCov ? (pickedAdmIsData ? "" : pickedAdmCov) : (keepCustomCover ? (ex.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content }));
   var item = Object.assign({}, ex || {}, {
+    customCover: pickedAdmCov ? pickedAdmCov : (ex && ex.customCover) || "",
+    aiBhavImage: pickedAdmCov ? (pickedAdmIsData ? "" : pickedAdmCov) : (ex && ex.aiBhavImage) || "",
+    isCustomUploadedCover: pickedAdmCov ? true : !!(ex && ex.isCustomUploadedCover),
     id: id,
     title: title,
     poet: poet,
     genre: genre,
     mood: mood,
     fontStyle: ((document.getElementById("f-poem-font") || { value: "" }).value || (ex && ex.fontStyle) || "yatra"),
-    customCover: finalCustomCover || "",
-    isCustomUploadedCover: !!finalCustomCover,
-    coverSource: finalCoverSource,
     bhavImage: autoImg || (ex && ex.bhavImage) || "",
     content: content,
     glossary: ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim(),
@@ -10690,9 +10687,9 @@ function savePoemForm() {
   if (ex) state.poems = state.poems.map(function(x) { return x.id === id ? item : x; }); else state.poems.unshift(item);
   cloudSaveDoc("poems", id, item).then(function() {
     state.editingPoemId = null;
-    if (window._kcDraftPoemCover) window._kcDraftPoemCover.admin = null;
+    state.tempAdminPoemCover = "";
     if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
-    if (!ex && !keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 400); }
+    if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") { var _ab = window.kcDataUrlToBlob(pickedAdmCov); if (_ab) window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){}); } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350); }
     renderAll();
     closeModal("admin-modal");
     openReader(id);
@@ -10702,6 +10699,7 @@ function savePoemForm() {
 function editPoem(id) {
   state.adminTab = "poems";
   state.editingPoemId = id;
+  state.tempAdminPoemCover = "";
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
@@ -11296,6 +11294,7 @@ function openSubmitModal(tab) {
   state.submitTab = tab || "poem";
   state.submitSuccessMsg = "";
   state.tempPublicPoetPhoto = "";
+  state.tempPublicPoemCover = "";
   document.getElementById("submit-modal").classList.add("open");
   renderSubmitModal();
 }
@@ -11638,12 +11637,12 @@ function renderSubmitModal() {
           "<div class=\"two-fields\">" +
             "<div class=\"field\"><label>विधा चुनें (काव्य एवं गद्य ड्रॉप-डाउन) *</label><select id=\"sub-poem-genre\">" + genres.map(function(g) { return "<option value=\"" + esc(g) + "\" " + ((editingOwnObj && editingOwnObj.genre === g) ? "selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +
             "<div class=\"field\"><label>मुख्य भाव चुनें (स्वतः भाव चित्र हेतु) *</label><select id=\"sub-poem-mood\">" + MOOD_OPTIONS.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + ((editingOwnObj && editingOwnObj.mood === m.id) ? "selected" : "") + ">" + esc(m.label) + "</option>"; }).join("") + "</select></div>" +
-            "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली चुनें</label><select id=\"sub-poem-font\">" + [["yatra","✨ यात्रा वन (शाही काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","👑 रोज़ा शाही"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (editingOwnObj && editingOwnObj.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
+            "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली चुनें</label><select id=\"sub-poem-font\">" + [["yatra","✨ यात्रा वन (सारस्वत काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","🪔 रोज़ा भव्य"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (editingOwnObj && editingOwnObj.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
           "</div>" +
           "<div style=\"margin:6px 0 10px; padding:9px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary); line-height:1.55;\">⚠️ महत्वपूर्ण निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ।<br/><span style=\"font-weight:500; font-size:11.5px; color:var(--text-muted);\">कविता बॉक्स में केवल रचना की पंक्तियाँ लिखें — कठिन शब्दों के अर्थ नीचे दिए अलग बॉक्स में लिखें ताकि छंद व मात्रा-गणना त्रुटिहीन रहे।</span></div>" +
           "<div class=\"field\"><label>संपूर्ण रचना (केवल कविता की पंक्तियाँ) *</label><textarea id=\"sub-poem-content\" style=\"min-height:135px;\" placeholder=\"अपनी कविता, गीत, ग़ज़ल, दोहा, कहानी या लेख यहाँ लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(editingOwnObj ? editingOwnObj.content : "") + "</textarea></div>" +
           "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"sub-poem-glossary\" style=\"min-height:70px;\" placeholder=\"जैसे: ललाट = मस्तक • प्लावन = प्रवाह • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दार्थ बॉक्स में दिखेगा)\">" + esc(editingOwnObj ? (editingOwnObj.glossary || "") : "") + "</textarea></div>" +
-          (typeof window.kcRenderCoverPickerBoxHtml === "function" ? window.kcRenderCoverPickerBoxHtml("submit", editingOwnObj) : "") +
+          (typeof window.kcRenderBhavGalleryPickerHtml === "function" ? window.kcRenderBhavGalleryPickerHtml("sub", editingOwnObj ? (editingOwnObj.customCover || editingOwnObj.aiBhavImage || "") : "") : "") +
           "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.55;\">✨ आपकी रचना व संपादन <strong>बिना प्रतीक्षा सीधे काव्य चौपाल पर प्रकाशित</strong> होंगे और चुने हुए भाव के अनुसार सुंदर <strong>भाव चित्र</strong> स्वतः बन जाएगा।<br/>🛡️ प्रकाशन कर आप काव्य चौपाल की <a href=\"https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary);font-weight:700;\">सामुदायिक शर्तों</a> व मौलिक साहित्य मानकों से सहमति जताते हैं।</div>" +
           "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
             "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1;\" onclick=\"submitPublicPoem()\">" + (editingOwnObj ? "💾 रचना सीधे अपडेट करें" : "🚀 रचना सीधे प्रकाशित करें व भाव चित्र बनाएँ") + "</button>" +
@@ -13574,7 +13573,7 @@ var VARNIK_CHHAND_CATALOG = [
     sub: "19 वर्ण • 12 व 7 पर यति • म-स-ज-स-त-त-ग",
     def: "शार्दूलविक्रीडित संस्कृत व हिंदी का अत्यंत ओजस्वी और भव्य 19 वर्णों वाला सम वर्णिक छंद है, जिसमें 12 और 7 वर्णों पर यति होती है।",
     rule: "• वर्णिक मापनी: २२२ ११२ १२१ ११२ २२१ २२१ २ (19 वर्ण, 12+7 यति)।",
-    distinction: "19 वर्णों की शाही चाल और म-स-ज-स-त-त-ग गण-क्रम इसकी विशिष्ट पहचान है।",
+    distinction: "19 वर्णों की भव्य चाल और म-स-ज-स-त-त-ग गण-क्रम इसकी विशिष्ट पहचान है।",
     example: "या कुन्देन्दुतुषारहारधवला या शुभ्रवस्त्रावृता,\nया वीणावरदण्डमण्डितकरा या श्वेतपद्मासना।।"
   },
   {
@@ -14468,11 +14467,11 @@ function drawCertificateCanvas(triggerDownload) {
     if (img) img.src = url;
     if (triggerDownload) {
       if (typeof window.kcDownloadImageDataUrl === "function") {
-        window.kcDownloadImageDataUrl(url, "kavya-chaupal-samman-" + Date.now() + ".png", "काव्य चौपाल — शाही सम्मान-पत्र", "काव्य चौपाल सम्मान-पत्र");
+        window.kcDownloadImageDataUrl(url, "kavya-chaupal-samman-" + Date.now() + ".png", "काव्य चौपाल — सारस्वत सम्मान-पत्र", "काव्य चौपाल सम्मान-पत्र");
       } else {
         var a = document.createElement("a");
         a.download = "kavya-chaupal-samman-" + Date.now() + ".png"; a.href = url; a.click();
-        showToast("शाही सम्मान-पत्र (HD PNG) डाउनलोड हुआ 🏅");
+        showToast("सारस्वत सम्मान-पत्र (HD PNG) डाउनलोड हुआ 🏅");
       }
     }
   });
@@ -14655,7 +14654,7 @@ window.addEventListener("beforeunload", function() {
     var themes = [
       { id: "colored_pencil", name: "🎨 कलर्ड पेंसिल स्केच" },
       { id: "cinematic_real", name: "🎬 रियलिस्टिक सिनेमैटिक" },
-      { id: "royal_crimson",  name: "👑 शाही लाल मखमल" },
+      { id: "royal_crimson",  name: "🪔 भव्य सिंदूरी मखमल" },
       { id: "parchment",      name: "📜 प्राचीन पाण्डुलिपि" },
       { id: "night_mehfil",   name: "🌙 रात्रि चाँदनी" }
     ];
@@ -14853,7 +14852,7 @@ window.addEventListener("beforeunload", function() {
       ctx.textAlign = "center";
       ctx.fillStyle = pal.title;
       ctx.font = "bold 22px 'Noto Sans Devanagari', sans-serif";
-      ctx.fillText("✦ काव्य चौपाल • साहित्य का शाही उत्सव ✦", 540, 1012);
+      ctx.fillText("✦ काव्य चौपाल • साहित्य का सारस्वत उत्सव ✦", 540, 1012);
 
       var url = canvas.toDataURL("image/png", 0.95);
       var img = document.getElementById("bhav-preview-img");

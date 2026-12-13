@@ -1,7 +1,7 @@
 {
   "name": "kavya-chaupal-android",
   "version": "1.0.0",
-  "description": "काव्य चौपाल — हिंदी साहित्य का शाही डिजिटल मंच (Native Android App)",
+  "description": "काव्य चौपाल — हिंदी साहित्य का सारस्वत डिजिटल मंच (Native Android App)",
   "private": true,
   "scripts": {
     "cap:sync": "npx cap sync android"
