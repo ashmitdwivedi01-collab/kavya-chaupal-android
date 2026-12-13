@@ -4510,13 +4510,15 @@
     var id = existingPubPoem ? existingPubPoem.id : ("poem_" + Date.now());
 
     var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
+    var clearedPubCov = !!state.tempPublicPoemCoverCleared && !pickedPubCov;
     var pickedPubIsData = pickedPubCov.indexOf("data:image/") === 0;
-    var keepCustomCover = !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
+    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
     var autoImg = pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (keepCustomCover ? (existingPubPoem.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }));
     var item = Object.assign({}, existingPubPoem || {}, {
-      customCover: pickedPubCov ? pickedPubCov : (existingPubPoem && existingPubPoem.customCover) || "",
-      aiBhavImage: pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (existingPubPoem && existingPubPoem.aiBhavImage) || "",
-      isCustomUploadedCover: pickedPubCov ? true : !!(existingPubPoem && existingPubPoem.isCustomUploadedCover),
+      fontStyle: ((document.getElementById("sub-poem-font") || { value: "" }).value || (existingPubPoem && existingPubPoem.fontStyle) || "yatra"),
+      customCover: clearedPubCov ? "" : (pickedPubCov ? pickedPubCov : (existingPubPoem && existingPubPoem.customCover) || ""),
+      aiBhavImage: clearedPubCov ? "" : (pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (existingPubPoem && existingPubPoem.aiBhavImage) || ""),
+      isCustomUploadedCover: clearedPubCov ? false : (pickedPubCov ? true : !!(existingPubPoem && existingPubPoem.isCustomUploadedCover)),
       id: id,
       title: title,
       poet: poetObj.name,
@@ -4548,7 +4550,7 @@
     state.lastPublishedPoemId = id;
     state.editingMyPoemId = null;
     state.editingMyPendingPoemId = null;
-    state.tempPublicPoemCover = "";
+    state.tempPublicPoemCover = ""; state.tempPublicPoemCoverCleared = false;
 
     Promise.all(cleanupPromises).then(function(results) {
       var cloudOk = !!(results && results[0] === true);
@@ -4681,6 +4683,7 @@
     state.adminUnlocked = true;
     state.adminTab = "poems";
     state.editingPoemId = poemId;
+    state.tempAdminPoemCover = ""; state.tempAdminPoemCoverCleared = false;
     try { closeModal("reader-modal", true); } catch (e) {}
     var am = document.getElementById("admin-modal");
     if (am) am.classList.add("open");

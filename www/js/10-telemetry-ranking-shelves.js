@@ -1369,11 +1369,21 @@
     window._kcAiQueue = window._kcAiQueue || [];
     window._kcAiActive = window._kcAiActive || 0;
     window._kcAiEnqueued = window._kcAiEnqueued || {};
+    window._kcSilentAiGenCount = window._kcSilentAiGenCount || 0;
     function kcPumpAiQueue() {
       if (!window.__kcWorkerAiBhavEnabled || typeof window.kcGenerateTrueAiBhavCover !== "function") return;
-      while (window._kcAiActive < 2 && window._kcAiQueue.length) {
+      if (window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil) {
+        window._kcAiQueue.length = 0;
+        return;
+      }
+      if (window._kcSilentAiGenCount >= 4) {
+        window._kcAiQueue.length = 0;
+        return;
+      }
+      while (window._kcAiActive < 1 && window._kcAiQueue.length && window._kcSilentAiGenCount < 4) {
         var pidJob = window._kcAiQueue.shift();
         if (!pidJob) continue;
+        window._kcSilentAiGenCount++;
         window._kcAiActive++;
         (function(pid) {
           window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true }).then(function(u) {

@@ -2367,7 +2367,7 @@
         var _dbTries = Number(data._dbTries || 0);
         if (_dbTries < 16) {
           var _retryCopy = Object.assign({}, data, { _dbTries: _dbTries + 1 });
-          setTimeout(function() { window.kcHandleNativeAction(_retryCopy); }, 200);
+          setTimeout(function() { window.kcHandleNativeAction(_retryCopy); }, 75);
         } else {
           setTimeout(checkRingingCallsNow, 250);
         }
@@ -2408,7 +2408,7 @@
       var attemptJoin = function(triesLeft) {
         var me = kcResolveCurrentLoginEmail("");
         if (!me && triesLeft > 0) {
-          setTimeout(function() { attemptJoin(triesLeft - 1); }, 400);
+          setTimeout(function() { attemptJoin(triesLeft - 1); }, 160);
           return;
         }
         if (!me) {
@@ -2431,12 +2431,12 @@
               window.rejoinActiveRoomSession(roomObj, callType !== "video");
             }
           } else if (triesLeft > 0) {
-            setTimeout(function() { attemptJoin(triesLeft - 1); }, 400);
+            setTimeout(function() { attemptJoin(triesLeft - 1); }, 160);
           } else {
             closePreConnectingStage("कॉल कक्ष उपलब्ध नहीं है या समाप्त हो चुका है");
           }
         }).catch(function() {
-          if (triesLeft > 0) setTimeout(function() { attemptJoin(triesLeft - 1); }, 400);
+          if (triesLeft > 0) setTimeout(function() { attemptJoin(triesLeft - 1); }, 160);
           else closePreConnectingStage("नेटवर्क त्रुटि — कॉल जोड़ी नहीं जा सकी");
         });
       };
@@ -2941,7 +2941,7 @@
     registerNativeFcmToken();
     kcPollNativePendingAction();
     checkRingingCallsNow();
-  }, 220);
+  }, 60);
   try { kcPollNativePendingAction(); } catch (e) {}
 
   document.addEventListener("visibilitychange", function() {
@@ -3947,7 +3947,10 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
-    // Quota-Safe: Never burn daily AI quota just by opening Reader (First-2-Lines Ultra-HD cover is already live; user/admin can click AI or Store anytime!)
+    if ((!vis.isPhoto || vis.isPureArtFallback) && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
+      rb.dataset.aiReqFor = String(p.id || "");
+      window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
+    }
     if (!vis.url) return;
 
     // 1. Update mini thumbnail in the collapsible cover accordion

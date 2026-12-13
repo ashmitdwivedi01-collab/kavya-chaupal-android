@@ -884,6 +884,7 @@
       return Promise.reject(new Error("माइक्रोफ़ोन उपलब्ध नहीं है"));
     }
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.enterCallAudioMode === "function") window.KCAndroidAudio.enterCallAudioMode(true); } catch (e) {}
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.startOngoingCall === "function") { var _ssT = (ssState && ssState.activeRoom && ssState.activeRoom.title) ? ("स्वर-सभा • " + ssState.activeRoom.title) : "काव्य चौपाल स्वर-सभा"; window.KCAndroidAudio.startOngoingCall(_ssT, false); } } catch (e) {}
     return navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,
@@ -2681,6 +2682,7 @@
 
     Object.keys(ssState.peers).forEach(closePeerConnection);
     releaseMicStream();
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (e) {}
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") window.KCAndroidAudio.exitCallAudioMode(); } catch (e) {}
     if (typeof window.ssStopBuiltinTanpura === "function") window.ssStopBuiltinTanpura(true);
     ssCloseActionSheet();
