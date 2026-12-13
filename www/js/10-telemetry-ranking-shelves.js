@@ -1339,14 +1339,20 @@
   function matchRealVisualForPoem(poem) {
     if (!poem) return null;
     var url = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(poem) : "";
+    var lbl = "";
+    var thId = "ai_narrative";
+    if (!url && typeof window.kcPickUltraHdByFirstTwoLines === "function") {
+      var uhd = window.kcPickUltraHdByFirstTwoLines(poem);
+      if (uhd && uhd.url) { url = uhd.url; lbl = uhd.title || uhd.cat || ""; thId = uhd.id || "uhd_store"; }
+    }
     if (!url) return null;
     var dna = (typeof window.kcExtractPoemVisualDNA === "function") ? window.kcExtractPoemVisualDNA(poem) : null;
-    var lbl = (dna && dna.scene && dna.scene.label) || poem.mood || poem.genre || "काव्य भाव-चित्र";
+    if (!lbl) lbl = (dna && dna.scene && dna.scene.label) || poem.mood || poem.genre || "काव्य भाव-चित्र";
     var grade = CINEMA_GRADES[0];
     return {
       url: url,
       label: lbl,
-      themeId: (dna && dna.scene && dna.scene.id) || "ai_narrative",
+      themeId: thId,
       filter: grade.filter,
       pos: grade.pos,
       scrim: grade.scrim

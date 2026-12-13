@@ -3947,10 +3947,7 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
-    if ((!vis.isPhoto || vis.isPureArtFallback) && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
-      rb.dataset.aiReqFor = String(p.id || "");
-      window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
-    }
+    // Quota-Safe: Never burn daily AI quota just by opening Reader (First-2-Lines Ultra-HD cover is already live; user/admin can click AI or Store anytime!)
     if (!vis.url) return;
 
     // 1. Update mini thumbnail in the collapsible cover accordion

@@ -4509,14 +4509,22 @@
     var existingPubPoem = targetPubId ? state.poems.find(function(x) { return x.id === targetPubId; }) : null;
     var id = existingPubPoem ? existingPubPoem.id : ("poem_" + Date.now());
 
-    var keepCustomCover = !!(existingPubPoem && existingPubPoem.isCustomUploadedCover && existingPubPoem.bhavImage);
-    var autoImg = keepCustomCover ? existingPubPoem.bhavImage : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
+    var draftCov = window._kcDraftPoemCover && window._kcDraftPoemCover.submit;
+    var pickedCovUrl = (draftCov && !draftCov.cleared && draftCov.url) ? draftCov.url : "";
+    var keepCustomCover = !!(pickedCovUrl || (!(draftCov && draftCov.cleared) && existingPubPoem && (existingPubPoem.customCover || (existingPubPoem.isCustomUploadedCover && existingPubPoem.bhavImage))));
+    var finalCustomCover = pickedCovUrl || ((!(draftCov && draftCov.cleared) && existingPubPoem && existingPubPoem.customCover) ? existingPubPoem.customCover : "");
+    var finalCoverSource = pickedCovUrl ? (draftCov.source || "store") : ((draftCov && draftCov.cleared) ? "auto" : ((existingPubPoem && existingPubPoem.coverSource) || "auto"));
+    var smart2Line = (typeof window.kcPickUltraHdByFirstTwoLines === "function") ? window.kcPickUltraHdByFirstTwoLines({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }) : null;
+    var autoImg = finalCustomCover || (keepCustomCover && existingPubPoem && existingPubPoem.bhavImage) || (smart2Line && smart2Line.url) || generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
     var item = Object.assign({}, existingPubPoem || {}, {
       id: id,
       title: title,
       poet: poetObj.name,
       genre: genre,
       mood: mood,
+      customCover: finalCustomCover || "",
+      isCustomUploadedCover: !!finalCustomCover,
+      coverSource: finalCoverSource,
       bhavImage: autoImg || (existingPubPoem && existingPubPoem.bhavImage) || "",
       content: content,
       glossary: glossary,
@@ -4543,6 +4551,10 @@
     state.lastPublishedPoemId = id;
     state.editingMyPoemId = null;
     state.editingMyPendingPoemId = null;
+    if (window._kcDraftPoemCover) window._kcDraftPoemCover.submit = null;
+    if (!finalCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
+      setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 650);
+    }
 
     Promise.all(cleanupPromises).then(function(results) {
       var cloudOk = !!(results && results[0] === true);

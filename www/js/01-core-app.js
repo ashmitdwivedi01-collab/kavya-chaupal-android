@@ -10386,6 +10386,7 @@ function renderAdminStudio() {
         "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (शाही काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","👑 रोज़ा शाही"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
         "<div class=\"field\"><label>संपूर्ण रचना *</label><textarea id=\"f-poem-content\" style=\"min-height:130px;\" placeholder=\"यहाँ केवल कविता लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(ep ? ep.content : "") + "</textarea></div>" +
         "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"f-poem-glossary\" style=\"min-height:68px;\" placeholder=\"जैसे: ललाट = मस्तक • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दकोश बॉक्स में दिखेगा)\">" + esc(ep ? (ep.glossary || "") : "") + "</textarea></div>" +
+        (typeof window.kcRenderCoverPickerBoxHtml === "function" ? window.kcRenderCoverPickerBoxHtml("admin", ep) : "") +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
           "<button type=\"button\" class=\"action-btn primary\" onclick=\"savePoemForm()\">" + (ep ? "अपडेट करें" : "प्रकाशित करें") + "</button>" +
           (ep ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoemId=null; renderAdminStudio()\">रद्द करें</button>") : "") +
@@ -10660,8 +10661,13 @@ function savePoemForm() {
   if (!title || !poet || !content) { showToast("शीर्षक, कवि और रचना भरें"); return; }
   var id = state.editingPoemId || ("poem_" + Date.now());
   var ex = state.poems.find(function(x) { return x.id === id; });
-  var keepCustomCover = !!(ex && ex.isCustomUploadedCover && ex.bhavImage);
-  var autoImg = keepCustomCover ? ex.bhavImage : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
+  var draftCov = window._kcDraftPoemCover && window._kcDraftPoemCover.admin;
+  var pickedCovUrl = (draftCov && !draftCov.cleared && draftCov.url) ? draftCov.url : "";
+  var keepCustomCover = !!(pickedCovUrl || (!(draftCov && draftCov.cleared) && ex && (ex.customCover || (ex.isCustomUploadedCover && ex.bhavImage))));
+  var finalCustomCover = pickedCovUrl || ((!(draftCov && draftCov.cleared) && ex && ex.customCover) ? ex.customCover : "");
+  var finalCoverSource = pickedCovUrl ? (draftCov.source || "store") : ((draftCov && draftCov.cleared) ? "auto" : ((ex && ex.coverSource) || "auto"));
+  var smart2Line = (typeof window.kcPickUltraHdByFirstTwoLines === "function") ? window.kcPickUltraHdByFirstTwoLines({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content }) : null;
+  var autoImg = finalCustomCover || (keepCustomCover && ex && ex.bhavImage) || (smart2Line && smart2Line.url) || generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
   var item = Object.assign({}, ex || {}, {
     id: id,
     title: title,
@@ -10669,6 +10675,9 @@ function savePoemForm() {
     genre: genre,
     mood: mood,
     fontStyle: ((document.getElementById("f-poem-font") || { value: "" }).value || (ex && ex.fontStyle) || "yatra"),
+    customCover: finalCustomCover || "",
+    isCustomUploadedCover: !!finalCustomCover,
+    coverSource: finalCoverSource,
     bhavImage: autoImg || (ex && ex.bhavImage) || "",
     content: content,
     glossary: ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim(),
@@ -10681,6 +10690,7 @@ function savePoemForm() {
   if (ex) state.poems = state.poems.map(function(x) { return x.id === id ? item : x; }); else state.poems.unshift(item);
   cloudSaveDoc("poems", id, item).then(function() {
     state.editingPoemId = null;
+    if (window._kcDraftPoemCover) window._kcDraftPoemCover.admin = null;
     if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
     if (!ex && !keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 400); }
     renderAll();
@@ -11633,6 +11643,7 @@ function renderSubmitModal() {
           "<div style=\"margin:6px 0 10px; padding:9px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary); line-height:1.55;\">⚠️ महत्वपूर्ण निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ।<br/><span style=\"font-weight:500; font-size:11.5px; color:var(--text-muted);\">कविता बॉक्स में केवल रचना की पंक्तियाँ लिखें — कठिन शब्दों के अर्थ नीचे दिए अलग बॉक्स में लिखें ताकि छंद व मात्रा-गणना त्रुटिहीन रहे।</span></div>" +
           "<div class=\"field\"><label>संपूर्ण रचना (केवल कविता की पंक्तियाँ) *</label><textarea id=\"sub-poem-content\" style=\"min-height:135px;\" placeholder=\"अपनी कविता, गीत, ग़ज़ल, दोहा, कहानी या लेख यहाँ लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(editingOwnObj ? editingOwnObj.content : "") + "</textarea></div>" +
           "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"sub-poem-glossary\" style=\"min-height:70px;\" placeholder=\"जैसे: ललाट = मस्तक • प्लावन = प्रवाह • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दार्थ बॉक्स में दिखेगा)\">" + esc(editingOwnObj ? (editingOwnObj.glossary || "") : "") + "</textarea></div>" +
+          (typeof window.kcRenderCoverPickerBoxHtml === "function" ? window.kcRenderCoverPickerBoxHtml("submit", editingOwnObj) : "") +
           "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.55;\">✨ आपकी रचना व संपादन <strong>बिना प्रतीक्षा सीधे काव्य चौपाल पर प्रकाशित</strong> होंगे और चुने हुए भाव के अनुसार सुंदर <strong>भाव चित्र</strong> स्वतः बन जाएगा।<br/>🛡️ प्रकाशन कर आप काव्य चौपाल की <a href=\"https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary);font-weight:700;\">सामुदायिक शर्तों</a> व मौलिक साहित्य मानकों से सहमति जताते हैं।</div>" +
           "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
             "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1;\" onclick=\"submitPublicPoem()\">" + (editingOwnObj ? "💾 रचना सीधे अपडेट करें" : "🚀 रचना सीधे प्रकाशित करें व भाव चित्र बनाएँ") + "</button>" +
