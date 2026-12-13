@@ -3899,10 +3899,11 @@
     var broken = typeof window.kcIsBrokenExternalImage === "function" ? window.kcIsBrokenExternalImage : function() { return false; };
     var canvasFallback = (typeof window.kcGetOrCreatePoemCover === "function") ? window.kcGetOrCreatePoemCover(poem, false, true) : (poem.bhavImage || "");
 
-    // 1. Respect manually uploaded custom cover first
+    // 1. Respect manually selected gallery or uploaded cover — AND apply the exact same Title + 2 Lines + Poet Photo/Name poster overlay!
     if (hasCustomUploadedCover(poem)) {
       var cu = (poem.customCover && !broken(poem.customCover)) ? poem.customCover : poem.bhavImage;
-      return { url: cu, label: poem.mood || poem.genre || "काव्य चित्र", isPhoto: false, fallback: canvasFallback };
+      var isSvgBaked = String(cu || "").indexOf("data:image/svg+xml") === 0;
+      return { url: cu, label: poem.mood || poem.genre || "काव्य चित्र", isPhoto: !isSvgBaked, isCustomCover: true, fallback: canvasFallback };
     }
 
     // Purge ALL legacy generic Unsplash stock photo locks so mismatched vans/Taj Mahal never linger in cache!
@@ -3947,7 +3948,7 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
-    if ((!vis.isPhoto || vis.isPureArtFallback) && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
+    if ((!vis.isPhoto || vis.isPureArtFallback) && !vis.isCustomCover && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
       rb.dataset.aiReqFor = String(p.id || "");
       window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
     }
@@ -4004,13 +4005,6 @@
       fullImg.onerror = function() {
         if (vis.fallback && this.src !== vis.fallback) {
           this.src = vis.fallback;
-          var b = this.closest(".kc-reader-real-cover-box");
-          if (b) {
-            var sc = b.querySelector(".kc-reader-real-cover-scrim");
-            var cp = b.querySelector(".kc-reader-real-cover-caption");
-            if (sc) sc.style.display = "none";
-            if (cp) cp.style.display = "none";
-          }
         }
       };
     }
