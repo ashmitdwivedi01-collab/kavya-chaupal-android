@@ -2023,7 +2023,7 @@
     };
     if (okUrl(poem.customCover)) return poem.customCover;
     if (okUrl(poem.aiBhavImage)) return poem.aiBhavImage;
-    if (okUrl(poem.bhavImage) && (poem.isCustomUploadedCover || String(poem.bhavImage).indexOf("/media/bhav-art/") !== -1 || String(poem.bhavImage).indexOf("/bhav-art/img/") !== -1)) {
+    if (okUrl(poem.bhavImage) && (poem.isCustomUploadedCover || /^https?:\/\//i.test(String(poem.bhavImage)))) {
       return poem.bhavImage;
     }
     var cached = poem.id ? _kcAiBhavCache[String(poem.id)] : "";
@@ -2034,6 +2034,94 @@
   window.kcGetWorkerBaseForBhavArt = function() {
     var w = (window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
     return String(w).replace(/\/+$/, "");
+  };
+
+  window.kcPersistPermanentPoemCover = function(poemId, dataUrl) {
+    if (!dataUrl || typeof dataUrl !== "string") return Promise.resolve("");
+    if (/^https?:\/\//i.test(dataUrl)) return Promise.resolve(dataUrl);
+    var pid = String(poemId || ("poem_" + Date.now())).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
+    var tryWorkerUpload = function() {
+      var wBase = window.kcGetWorkerBaseForBhavArt();
+      return fetch(wBase + "/bhav-art/upload-cover", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ poemId: pid, dataUrl: dataUrl })
+      }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
+        .then(function(d) { return (d && d.ok && d.url && /^https?:\/\//i.test(d.url)) ? d.url : ""; })
+        .catch(function() { return ""; });
+    };
+    if (typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+      var b0 = window.kcDataUrlToBlob(dataUrl);
+      if (b0) {
+        return window.kcUploadToFreeMediaVault(b0, "kavya_chaupal/covers", pid + ".jpg")
+          .then(function(r) { return (r && r.url && /^https?:\/\//i.test(r.url)) ? r.url : tryWorkerUpload(); })
+          .catch(tryWorkerUpload);
+      }
+    }
+    return tryWorkerUpload();
+  };
+
+  // [v1.0.1] Dual-source Bhav-Chitra Kosh fetcher: merges Worker + Direct Firestore so uploaded images ALWAYS show!
+  window.kcFetchVaultItemsRobust = function(catId, forceFresh) {
+    var safeCat = String(catId || "__all__").trim() || "__all__";
+    var isAll = (safeCat === "__all__" || safeCat === "all");
+    var wBase = window.kcGetWorkerBaseForBhavArt();
+    var wUrl = wBase + "/bhav-gallery?cat=" + encodeURIComponent(isAll ? "__all__" : safeCat) + (forceFresh ? "&fresh=1" : "") + "&t=" + Date.now();
+
+    var pWorker = fetch(wUrl, { cache: "no-store" })
+      .then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
+      .then(function(d) {
+        return {
+          items: (d && d.ok && Array.isArray(d.items)) ? d.items : [],
+          totalAll: (d && typeof d.totalVaultImages === "number") ? d.totalVaultImages : 0
+        };
+      }).catch(function() { return { items: [], totalAll: 0 }; });
+
+    var pFirestore = (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined")
+      ? db.collection(ROOT_COL).doc("saraswat_art_vault").collection("items").get()
+          .then(function(snap) {
+            var allFs = [];
+            snap.forEach(function(doc) {
+              var dt = doc.data() || {};
+              if (dt && dt.url && !dt.deleted) {
+                allFs.push({
+                  id: doc.id,
+                  cat: dt.cat || "prakriti_gaon",
+                  title: dt.title || "सारस्वत भाव-चित्र",
+                  url: dt.url,
+                  hdUrl: dt.hdUrl || dt.url,
+                  source: dt.source || "vault",
+                  createdAt: Number(dt.createdAt || 0),
+                  isVault: true
+                });
+              }
+            });
+            allFs.sort(function(a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+            var filt = isAll ? allFs : allFs.filter(function(x) { return x.cat === safeCat; });
+            return { items: filt, totalAll: allFs.length };
+          }).catch(function() { return { items: [], totalAll: 0 }; })
+      : Promise.resolve({ items: [], totalAll: 0 });
+
+    return Promise.all([pWorker, pFirestore]).then(function(pair) {
+      var wRes = pair[0] || { items: [], totalAll: 0 };
+      var fRes = pair[1] || { items: [], totalAll: 0 };
+      var seen = {};
+      var merged = [];
+      var pushList = function(lst) {
+        (lst || []).forEach(function(it) {
+          if (!it || !it.url) return;
+          var key = String(it.id || it.url);
+          if (seen[key] || seen[it.url]) return;
+          seen[key] = true;
+          seen[it.url] = true;
+          merged.push(Object.assign({ isVault: true }, it));
+        });
+      };
+      pushList(fRes.items);
+      pushList(wRes.items);
+      var totalAll = Math.max(wRes.totalAll || 0, fRes.totalAll || 0, merged.length);
+      return { items: merged, totalAll: totalAll };
+    });
   };
 
   window.kcGenerateTrueAiBhavCover = function(poemId, opts) {
@@ -2351,7 +2439,7 @@
     var cat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
     var em = kcGetVaultAdminEmail();
     var file = input && input.files && input.files[0];
-    if (!cat) { if (typeof showToast === "function") showToast("पहले ड्रॉपडाउन से वह श्रेणी चुनें जिसमें यह चित्र जोड़ना है"); return; }
+    if (!cat || cat === "__all__" || cat === "all") { if (typeof showToast === "function") showToast("कृपया अपलोड करने से पहले ड्रॉपडाउन से कोई विशिष्ट श्रेणी चुनें (जैसे: माँ, प्रेम, भक्ति...)"); return; }
     if (!file || !em) return;
     if (typeof showToast === "function") showToast("⭐ आपका HD चित्र स्थायी कोष में अपलोड हो रहा है…");
     var reader = new FileReader();
@@ -2375,7 +2463,8 @@
           .then(function(d) {
             if (d && d.ok) {
               delete _kcGalClientCache[cat + "_p0"];
-              try { localStorage.removeItem("kc_gal_v4_" + cat + "_p0"); } catch (e) {}
+              delete _kcGalClientCache["__all___p0"];
+              try { localStorage.removeItem("kc_gal_v4_" + cat + "_p0"); localStorage.removeItem("kc_gal_v4___all___p0"); } catch (e) {}
               if (typeof showToast === "function") showToast("⭐ स्थायी सारस्वत कोष में नया HD चित्र जुड़ गया ✓");
               window.kcLoadBhavGalleryCategory(prefix, cat, false);
             } else {
@@ -2526,8 +2615,8 @@
         frag +=
           "<button type=\"button\" class=\"kc-gal-tile\" data-url=\"" + esc(it.url) + "\" onclick=\"kcPickGalleryCoverForForm('" + prefix + "','" + encU + "')\" " +
             "style=\"position:relative; aspect-ratio:3/4; width:100%; border-radius:12px; overflow:hidden; padding:0; cursor:pointer; background:#1B070C; border:2px solid " + (isSel ? "#F59E0B" : "rgba(204,132,12,0.38)") + ";" + (isSel ? "box-shadow:0 0 0 2.5px #F59E0B;" : "") + "\">" +
-            "<img src=\"" + esc(it.url) + "\" alt=\"" + esc(it.title || "") + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" " +
-              "onerror=\"this.closest('.kc-gal-tile').style.display='none'\" " +
+            "<img src=\"" + esc(it.url) + "\" alt=\"" + esc(it.title || "") + "\" loading=\"eager\" decoding=\"async\" referrerpolicy=\"no-referrer\" " +
+              "onerror=\"if(!this.dataset.kcRetried){this.dataset.kcRetried='1';this.src=this.src+(this.src.indexOf('?')===-1?'?r=1':'&r=1');}else{this.style.opacity='0.35';}\" " +
               "style=\"width:100%; height:100%; object-fit:cover; display:block; filter:contrast(1.04) saturate(1.05);\" />" +
             "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,4,8,0.18) 0%, rgba(16,4,8,0.02) 50%, rgba(16,4,8,0.78) 100%); pointer-events:none;\"></div>" +
             (it.isVault ? "<span style=\"position:absolute; top:4px; left:4px; background:rgba(180,83,9,0.9); color:#FEF08A; font-size:8.5px; font-weight:800; padding:1.5px 5px; border-radius:999px;\">⭐ कोष</span>" : "") +
@@ -2566,25 +2655,23 @@
       }
     } catch (e) {}
 
-    var wBase = window.kcGetWorkerBaseForBhavArt();
-    fetch(wBase + "/bhav-gallery?cat=" + encodeURIComponent(catId) + "&page=" + page + "&t=" + Date.now(), { cache: "no-store" })
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(d) {
-        var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
-        var hasMore = !!(d && d.hasMore);
-        var pack = { t: Date.now(), items: items, hasMore: hasMore, pexelsReady: !!(d && d.pexelsReady), pixabayReady: !!(d && d.pixabayReady) };
+    window.kcFetchVaultItemsRobust(catId, true)
+      .then(function(res) {
+        var items = (res && Array.isArray(res.items)) ? res.items : [];
+        var pack = { t: Date.now(), items: items, hasMore: false };
         if (items.length) {
           _kcGalClientCache[cacheKey] = pack;
           try { localStorage.setItem(lsKey, JSON.stringify(pack)); } catch (e) {}
         }
-        renderItems(items, hasMore, pack);
+        renderItems(items, false, pack);
       })
       .catch(function() { renderItems([], false, null); });
   };
 
   window.kcRenderBhavGalleryPickerHtml = function(prefix, existingUrl, existingQuote) {
     var cur = kcGetTempCoverForPrefix(prefix) || existingUrl || "";
-    var opts = "<option value=\"\">— सजीव भाव-चित्र श्रेणी चुनें (30 भारतीय साहित्यिक श्रेणियाँ • स्थायी सारस्वत कोष) —</option>" +
+    var initCat = _kcGalSelectedCat[prefix] || "__all__";
+    var opts = "<option value=\"__all__\"" + (initCat === "__all__" ? " selected" : "") + ">🌟 स्थायी भाव-चित्र कोष — सभी सुरक्षित चित्र देखें</option>" +
       KC_BHAV_GALLERY_GROUPS.map(function(grp) {
         return "<optgroup label=\"" + esc(grp.group) + "\">" +
           grp.cats.map(function(c) {
@@ -2626,6 +2713,20 @@
       "</div>"
     );
   };
+  (function kcHookVaultPickerAutoLoad() {
+    var _origPicker = window.kcRenderBhavGalleryPickerHtml;
+    window.kcRenderBhavGalleryPickerHtml = function(prefix, existingUrl, existingQuote) {
+      var htmlOut = _origPicker.apply(this, arguments);
+      var targetCat = _kcGalSelectedCat[prefix] || "__all__";
+      setTimeout(function() {
+        var g = document.getElementById("kc-gal-grid-" + prefix);
+        if (g && !g.children.length && typeof window.kcLoadBhavGalleryCategory === "function") {
+          window.kcLoadBhavGalleryCategory(prefix, targetCat, false);
+        }
+      }, 60);
+      return htmlOut;
+    };
+  })();
 
   // Map expanded poem Mood/Bhav -> 30-Category Saraswat Vault ID for seamless 1-tap matching!
   var KC_MOOD_TO_GALLERY_CAT = {
@@ -2704,9 +2805,12 @@
           "<button type=\"button\" class=\"action-btn gold\" style=\"flex:1; min-width:160px;\" onclick=\"kcAdminVaultGenerateOneAi()\">✨ इस श्रेणी का AI चित्र बनाएँ</button>" +
         "</div>" +
         "<div id=\"kc-adm-vault-status\" style=\"display:none; padding:9px 11px; border-radius:11px; background:rgba(204,132,12,0.12); border:1px solid var(--gold); font-size:12px; font-weight:700; color:var(--primary); margin-bottom:10px;\"></div>" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;\">" +
-          "<strong id=\"kc-adm-vault-count\" style=\"font-size:13px; color:var(--primary);\">📂 इस श्रेणी के सुरक्षित चित्र लोड हो रहे हैं…</strong>" +
-          "<button type=\"button\" class=\"sm-btn\" onclick=\"kcLoadAdminVaultCategory(window._kcAdminVaultCat || 'maa')\">🔄 रिफ्रेश</button>" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:8px; flex-wrap:wrap;\">" +
+          "<strong id=\"kc-adm-vault-count\" style=\"font-size:13px; color:var(--primary);\">📂 सुरक्षित चित्र लोड हो रहे हैं…</strong>" +
+          "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"sm-btn\" onclick=\"window._kcAdminVaultShowAll=true; kcLoadAdminVaultCategory('__all__')\">🌟 सभी श्रेणियों के चित्र</button>" +
+            "<button type=\"button\" class=\"sm-btn\" onclick=\"window._kcAdminVaultShowAll=false; kcLoadAdminVaultCategory(window._kcAdminVaultCat || 'maa')\">🔄 रिफ्रेश</button>" +
+          "</div>" +
         "</div>" +
         "<div id=\"kc-adm-vault-grid\" style=\"display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px;\"></div>" +
       "</div>"
@@ -2714,28 +2818,36 @@
   };
 
   window.kcLoadAdminVaultCategory = function(catId) {
-    catId = catId || window._kcAdminVaultCat || "maa";
-    window._kcAdminVaultCat = catId;
+    var viewCat = (catId === "__all__" || (window._kcAdminVaultShowAll && !catId)) ? "__all__" : (catId || window._kcAdminVaultCat || "maa");
+    if (viewCat !== "__all__") {
+      window._kcAdminVaultCat = viewCat;
+      window._kcAdminVaultShowAll = false;
+    }
     var grid = document.getElementById("kc-adm-vault-grid");
     var cntEl = document.getElementById("kc-adm-vault-count");
     if (!grid) return;
-    grid.innerHTML = "<div style=\"grid-column:1/-1; text-align:center; padding:18px; font-size:12.5px; color:var(--text-muted);\">🖼️ श्रेणी के चित्र लोड हो रहे हैं…</div>";
-    var wBase = window.kcGetWorkerBaseForBhavArt();
-    fetch(wBase + "/bhav-gallery?cat=" + encodeURIComponent(catId) + "&t=" + Date.now(), { cache: "no-store" })
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(d) {
-        var items = (d && d.ok && Array.isArray(d.items)) ? d.items : [];
-        var totalAll = (d && typeof d.totalVaultImages === "number") ? d.totalVaultImages : items.length;
-        if (cntEl) cntEl.textContent = "📂 इस श्रेणी में: " + items.length + " चित्र • संपूर्ण कोष में कुल: " + totalAll + " चित्र";
+    grid.innerHTML = "<div style=\"grid-column:1/-1; text-align:center; padding:18px; font-size:12.5px; color:var(--text-muted);\">🖼️ स्थायी कोष के चित्र लोड हो रहे हैं…</div>";
+    window.kcFetchVaultItemsRobust(viewCat, true)
+      .then(function(res) {
+        var items = (res && Array.isArray(res.items)) ? res.items : [];
+        var totalAll = (res && typeof res.totalAll === "number") ? res.totalAll : items.length;
+        if (cntEl) {
+          cntEl.textContent = (viewCat === "__all__")
+            ? ("🌟 संपूर्ण स्थायी कोष में कुल: " + items.length + " सुरक्षित चित्र")
+            : ("📂 इस श्रेणी में: " + items.length + " चित्र • संपूर्ण कोष में कुल: " + totalAll + " चित्र");
+        }
         if (!items.length) {
-          grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस श्रेणी में अभी कोई चित्र अपलोड नहीं है। ऊपर <strong>📁 गैलरी से चित्र अपलोड करें</strong> या <strong>✨ AI चित्र बनाएँ</strong> दबाकर जोड़ें।</div>";
+          grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस श्रेणी में अभी कोई चित्र अपलोड नहीं है।" +
+            (totalAll > 0 ? (" <button type=\"button\" class=\"sm-btn\" style=\"margin-top:6px;\" onclick=\"window._kcAdminVaultShowAll=true; kcLoadAdminVaultCategory('__all__')\">🌟 संपूर्ण कोष के सभी " + totalAll + " चित्र देखें</button>") : " ऊपर <strong>📁 गैलरी से चित्र अपलोड करें</strong> या <strong>✨ AI चित्र बनाएँ</strong> दबाकर जोड़ें।") +
+            "</div>";
           return;
         }
         grid.innerHTML = items.map(function(it, idx) {
+          var itemCat = it.cat || viewCat;
           return "<div style=\"position:relative; aspect-ratio:3/4; border-radius:12px; overflow:hidden; border:1.5px solid var(--gold); background:#1B070C;\">" +
-            "<img src=\"" + esc(it.url) + "\" alt=\"" + esc(it.title || "") + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" style=\"width:100%; height:100%; object-fit:cover; display:block;\" />" +
+            "<img src=\"" + esc(it.url) + "\" alt=\"" + esc(it.title || "") + "\" loading=\"eager\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(!this.dataset.kcRetried){this.dataset.kcRetried='1';this.src=this.src+(this.src.indexOf('?')===-1?'?r=1':'&r=1');}\" style=\"width:100%; height:100%; object-fit:cover; display:block;\" />" +
             "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(14,4,8,0.22) 0%, transparent 45%, rgba(12,3,6,0.85) 100%); pointer-events:none;\"></div>" +
-            "<button type=\"button\" onclick=\"kcAdminVaultDeleteById('" + esc(catId) + "','" + esc(it.id || "") + "')\" title=\"कोष से हटाएँ\" style=\"position:absolute; top:5px; right:5px; border:none; background:rgba(185,28,28,0.92); color:#FFF; font-size:11px; font-weight:800; padding:3px 7px; border-radius:999px; cursor:pointer;\">🗑️ हटाएँ</button>" +
+            "<button type=\"button\" onclick=\"kcAdminVaultDeleteById('" + esc(itemCat) + "','" + esc(it.id || "") + "')\" title=\"कोष से हटाएँ\" style=\"position:absolute; top:5px; right:5px; border:none; background:rgba(185,28,28,0.92); color:#FFF; font-size:11px; font-weight:800; padding:3px 7px; border-radius:999px; cursor:pointer;\">🗑️ हटाएँ</button>" +
             "<div style=\"position:absolute; left:5px; right:5px; bottom:5px; color:#FEF08A; font-size:9.5px; font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + (idx + 1) + ". " + esc(it.title || "सारस्वत चित्र") + "</div>" +
           "</div>";
         }).join("");
@@ -2836,7 +2948,8 @@
       if (idx >= files.length) {
         try { input.value = ""; } catch (e) {}
         delete _kcGalClientCache[catId + "_p0"];
-        try { localStorage.removeItem("kc_gal_v4_" + catId + "_p0"); } catch (e) {}
+        delete _kcGalClientCache["__all___p0"];
+        try { localStorage.removeItem("kc_gal_v4_" + catId + "_p0"); localStorage.removeItem("kc_gal_v4___all___p0"); } catch (e) {}
         if (stBox) stBox.textContent = "✅ अपलोड पूर्ण: " + okCnt + " चित्र स्थायी कोष में जुड़ गए" + (failCnt ? (" • " + failCnt + " असफल") : "") + " — अब सभी कवियों को उपलब्ध हैं!";
         if (typeof showToast === "function") showToast("✅ " + okCnt + " चित्र स्थायी कोष में जुड़ गए ✓");
         window.kcLoadAdminVaultCategory(catId);
@@ -3839,8 +3952,9 @@
     var inSahitya = kcIsPoemInSahitya(p.id);
     var teaserLines = String(p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 2).join("\n");
 
+    var isRealHttpCov = !!(cov && /^https?:\/\//i.test(cov));
     return "<article class=\"kc-cine-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
-      "<div class=\"kc-poster-frame\">" +
+      "<div class=\"kc-poster-frame\"" + (isRealHttpCov ? " data-realvis=\"1\"" : "") + ">" +
         "<div class=\"kc-poster-top-row\">" +
           "<span class=\"kc-poster-genre-pill\">" + (inSahitya ? "✦ " : "") + esc(p.genre || "कविता") + "</span>" +
           "<div style=\"display:flex; align-items:center; gap:4px;\">" +
@@ -3848,7 +3962,7 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"" + (isRealHttpCov ? "eager" : "lazy") + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +

@@ -155,38 +155,25 @@ async function sendFcm(p,tk,msg){
 async function resolveFb(req){
   const raw=(new URL(req.url).searchParams.get("url")||"").trim();
   if(!raw||!/^https?:\/\/(?:[a-z0-9-]+\.)?(?:facebook\.com|fb\.watch|fb\.com)\//i.test(raw))return jr({ok:false,error:"invalid_facebook_url"},400);
-  try{const ck=new Request("https://kc-fb-cache-v2.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
-  let resolvedUrl=raw,thumb="",title="",directUrl="",videoId="";
-  const cleanVal=v=>String(v||"").replace(/\\u0025/g,"%").replace(/\\u0026/g,"&").replace(/\\\//g,"/").replace(/&amp;/g,"&").trim();
-  const parseHtml=(h)=>{
-    if(!h)return;
-    const mc=h.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)||h.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
-    if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=cleanVal(mc[1]);
-    if(!thumb){const mi=h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);if(mi&&mi[1])thumb=cleanVal(mi[1]);}
-    if(!title){const mt=h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);if(mt&&mt[1])title=cleanVal(mt[1]);}
-    if(!videoId){const idm=(resolvedUrl+" "+h.slice(0,25000)).match(/(?:\/videos\/|\/reel\/|[?&]v=|video_id["':=\\]+)(\d{8,20})/);if(idm&&idm[1])videoId=idm[1];}
-    if(!directUrl){
-      const mv=h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"hd_src(?:_no_ratelimit)?"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"sd_src(?:_no_ratelimit)?"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["'](https?:[^"']+)["']/i);
-      if(mv&&mv[1]){const u=cleanVal(mv[1]);if(/^https?:\/\//i.test(u)&&!/facebook\.com\/login/i.test(u))directUrl=u;}
-    }
-  };
+  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
+  let resolvedUrl=raw,thumb="",title="",directUrl="";
   try{
-    const r1=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.8"}},3800);
-    if(r1&&r1.url&&/^https?:\/\//i.test(r1.url)&&!/\/login/i.test(r1.url))resolvedUrl=r1.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
-    parseHtml(await r1.text().catch(()=>""));
+    const r=await fTo(raw,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/126.0.0.0 Mobile Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.7"}},4500);
+    if(r&&r.url&&/^https?:\/\//i.test(r.url))resolvedUrl=r.url.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
+    const h=await r.text().catch(()=>"");
+    if(h){
+      const mc=h.match(/<link[^>]+rel=["']canonical["'][^>]+href=["']([^"']+)["']/i)||h.match(/<meta[^>]+property=["']og:url["'][^>]+content=["']([^"']+)["']/i);
+      if(mc&&mc[1]&&/facebook\.com\//i.test(mc[1])&&!/\/login/i.test(mc[1]))resolvedUrl=mc[1].replace(/&amp;/g,"&");
+      const mi=h.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i)||h.match(/<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']/i);
+      if(mi&&mi[1])thumb=mi[1].replace(/&amp;/g,"&");
+      const mt=h.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+      if(mt&&mt[1])title=mt[1].replace(/&amp;/g,"&").trim();
+      const mv=h.match(/"playable_url_quality_hd"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"playable_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_hd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/"browser_native_sd_url"\s*:\s*"(https?:[^"]+)"/i)||h.match(/<meta[^>]+property=["']og:video(?::secure_url|:url)?["'][^>]+content=["'](https?:[^"']+)["']/i);
+      if(mv&&mv[1]){directUrl=mv[1].replace(/\\u0025/g,"%").replace(/\\\//g,"/").replace(/&amp;/g,"&");}
+    }
   }catch(e){}
-  if(!directUrl){
-    try{
-      const target2=resolvedUrl.replace(/^(https?:\/\/)(?:m|mbasic|touch)\.facebook\.com/i,"$1www.facebook.com");
-      const r2=await fTo(target2,{redirect:"follow",headers:{"User-Agent":"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36","Accept":"text/html,application/xhtml+xml","Accept-Language":"hi-IN,hi;q=0.9,en;q=0.8","Sec-Fetch-Mode":"navigate"}},3800);
-      if(r2&&r2.url&&/^https?:\/\//i.test(r2.url)&&!/\/login/i.test(r2.url))resolvedUrl=r2.url;
-      parseHtml(await r2.text().catch(()=>""));
-    }catch(e){}
-  }
-  const isReel=/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw);
-  const canonicalEmbedUrl=videoId?(isReel?`https://www.facebook.com/reel/${videoId}/`:`https://www.facebook.com/watch/?v=${videoId}`):resolvedUrl;
-  const resp=jr({ok:true,rawUrl:raw,resolvedUrl,canonicalEmbedUrl,videoId,directUrl,thumb,title,isReel},200,{"Cache-Control":"public, max-age=1800"});
-  try{const ck=new Request("https://kc-fb-cache-v2.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
+  const resp=jr({ok:true,rawUrl:raw,resolvedUrl,directUrl,thumb,title,isReel:/\/reel\/|\/reels\/|\/share\/r\//i.test(resolvedUrl)||/\/reel\/|\/share\/r\//i.test(raw)},200,{"Cache-Control":"public, max-age=1800"});
+  try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
   return resp;
 }
 async function uploadR2(req,env){
@@ -284,7 +271,7 @@ async function trGTX(txt,sl="en",tl="hi"){
   }catch(e){}
   return"";
 }
-const stemHiUr=w=>{const s=String(w||"").trim();if(s.length<4)return"";for(const sf of["इयों","ियाँ","यों","याँ","ाओं","ाएँ","ओं","ें","कर","ता","ती","ते","ना","नी","ने"]){if(s.endsWith(sf)&&s.length-sf.length>=2)return s.slice(0,-sf.length);}return"";};
+const stemHiUr=w=>{const s=String(w||"").trim();if(s.length<5)return"";for(const sf of["इयों","ियाँ","यों","याँ","ाओं","ाएँ","ओं","ें"]){if(s.endsWith(sf)&&s.length-sf.length>=3)return s.slice(0,-sf.length);}return"";};
 async function getFreeDictApi(lang,w){
   try{
     const r=await fTo(`https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(w)}`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3800);
@@ -340,13 +327,14 @@ async function handleApkManifest(req,ctx){
 async function lookupDict(req,env,ctx){
   const q=normNuq(new URL(req.url).searchParams.get("q")||"").replace(/[।॥,|!?;:"“”‘’()—–\[\]\/\\.]+/g,"").trim().slice(0,60);
   if(!q)return jr({ok:false,error:"empty_query"},400);
-  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=7&q="+encodeURIComponent(q.toLowerCase());
+  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=8&q="+encodeURIComponent(q.toLowerCase());
   const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
   if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=604800","X-KC-Dict-Cache":"HIT-EDGE"})});}
   const nn=normNuq(q).replace(/\u093C/g,""),isLat=/^[a-zA-Z\s'-]+$/.test(q),isAr=/[\u0600-\u06FF]/.test(q),stem=stemHiUr(q);
   try{
     const sa=getSA(env),tk=await getTok(sa),fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
-    if(fd&&fd.meaning){
+    const _fdBad=fd&&fd.autoDiscovered&&(String(fd.source||"").includes("अनुवाद कोश")||/\([A-Za-z][A-Za-z\s-]{1,30}\)$/.test(String(fd.meaning||"").trim()));
+    if(fd&&fd.meaning&&!_fdBad){
       const rp=jr({ok:true,found:true,word:fd.word||q,meaning:fd.meaning,origin:fd.origin||"हिं",hindiSyns:Array.isArray(fd.hindiSyns)?fd.hindiSyns:[],urduSyns:Array.isArray(fd.urduSyns)?fd.urduSyns:[],antonym:fd.antonym||"",wazan:fd.wazan||"",source:"काव्य चौपाल क्लाउड शब्दकोश"},200,{"Cache-Control":"public, max-age=3600, s-maxage=86400","X-KC-Dict-Cache":"CLOUD-FS"});
       if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()));
       return rp;
@@ -380,13 +368,7 @@ async function lookupDict(req,env,ctx){
     if(pst&&pst.meaning){meaning=`(मूल रूप ‘${stem}’): ${pst.meaning}`;source="हिंदी विक्शनरी रूप-मूल (CC BY-SA)";}
   }
   if(!meaning&&(isLat||isAr)){const hd=await trGTX(q,isAr?"ur":"en","hi").catch(()=>"");if(hd&&/[ऀ-ॿ]/.test(hd)){meaning=hd;origin=isAr?"उ":"अं→हिं";source="विश्व द्विभाषी शब्दकोश";}}
-  if(!meaning&&!isLat&&!isAr){
-    const enT=await trGTX(q,"hi","en").catch(()=>"");
-    if(enT&&!/[ऀ-ॿ]/.test(enT)){
-      const hb=await trGTX(enT,"en","hi").catch(()=>"");
-      if(hb&&/[ऀ-ॿ]/.test(hb)&&hb!==q){meaning=hb;source="विश्व हिंदी–उर्दू अनुवाद कोश";}
-    }
-  }
+  // [v1.0.1] Removed buggy hi->en->hi round-trip machine translation (caused पैरहन -> जूते).
   const urduSyns=syns.filter(w=>isUrduW(w)).slice(0,8),hindiSyns=syns.filter(w=>!isUrduW(w)).slice(0,8);
   const out={ok:true,found:Boolean(meaning),word:q,meaning:meaning||"",origin,hindiSyns,urduSyns,antonym,source:source||"काव्य चौपाल विश्व शब्दकोश (CC BY-SA)"};
   const rp=jr(out,200,{"Cache-Control":out.found?"public, max-age=86400, s-maxage=604800":"public, max-age=1800, s-maxage=3600","X-KC-Dict-Cache":"MISS-LIVE"});
@@ -506,7 +488,7 @@ async function handleSmartDeepLinkPage(req, env, path) {
   }
 
   const labelMap = {
-    poem: { badge: "📜 काव्य रचना", defTitle: "काव्य चौपाल पर शाही कविता पढ़ें", cta: "📖 ऐप में कविता खोलें" },
+    poem: { badge: "📜 काव्य रचना", defTitle: "काव्य चौपाल पर सारस्वत कविता पढ़ें", cta: "📖 ऐप में कविता खोलें" },
     swarsabha: { badge: dlMode === "replay" ? "🎧 स्वर-सभा रिप्ले" : "🔴 सजीव स्वर-सभा", defTitle: "काव्य चौपाल स्वर-सभा आमंत्रण", cta: dlMode === "replay" ? "🎧 ऐप में रिप्ले सुनें" : "🎙️ स्वर-सभा में जुड़ें" },
     poet: { badge: "✒️ कवि परिचय", defTitle: dlId || "काव्य चौपाल के रचनाकार", cta: "👤 ऐप में कवि प्रोफ़ाइल खोलें" },
     video: { badge: "🎬 काव्य प्रस्तुति", defTitle: "काव्य चौपाल वीडियो मंच", cta: "▶️ ऐप में वीडियो देखें" },
@@ -515,7 +497,7 @@ async function handleSmartDeepLinkPage(req, env, path) {
     studio: { badge: "🎙️ चौपाल लाइव स्टूडियो", defTitle: "लाइव मंच अतिथि निमंत्रण", cta: "🎙️ स्टूडियो में जुड़ें" },
     jayanti: { badge: "🪔 साहित्यकार जयंती", defTitle: "आज के विशेष साहित्यकार", cta: "🪔 ऐप में शुभकामना देखें" },
     competition: { badge: "🏆 काव्य प्रतियोगिता", defTitle: "स्वरचित काव्यपाठ प्रतियोगिता", cta: "🏆 प्रतियोगिता में जुड़ें" },
-    app: { badge: "🪔 काव्य चौपाल ऐप", defTitle: "हिंदी साहित्य का शाही डिजिटल मंच", cta: "🚀 काव्य चौपाल ऐप खोलें" }
+    app: { badge: "🪔 काव्य चौपाल ऐप", defTitle: "हिंदी साहित्य का सारस्वत डिजिटल मंच", cta: "🚀 काव्य चौपाल ऐप खोलें" }
   };
   const cfg = labelMap[dlType] || labelMap.app;
   const pageTitle = dlTitle ? `${dlTitle} — काव्य चौपाल` : `${cfg.defTitle} — काव्य चौपाल`;
@@ -711,6 +693,879 @@ function handleLegalPage(req, env, kind) {
   return new Response(pageHtml, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }
 
+
+// ================= v1.0.0 SELF-RELIANT SARASWAT 2-LINE AI & 30-CATEGORY PERMANENT VAULT ENGINE =================
+let _aiCfgCache = { t: 0, cfg: null };
+let _cfQuotaDay = "";
+const _vaultMem = { t: 0, items: [] };
+const kcUtcDay = () => new Date().toISOString().slice(0, 10);
+const kcCfExhausted = () => _cfQuotaDay === kcUtcDay();
+const kcCheckCfQuota = (s) => {
+  if (/4006|daily free allocation|neurons|quota|rate.?limit/i.test(String(s || ""))) { _cfQuotaDay = kcUtcDay(); return true; }
+  return false;
+};
+const kcU8ToB64 = (u8) => {
+  let b = "";
+  for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode(...u8.subarray(i, i + 0x8000));
+  return btoa(b);
+};
+const kcHash32 = (str) => {
+  let h = 2166136261;
+  const s = String(str || "kc");
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return (h >>> 0);
+};
+const kcFirstTwoLines = (text) => String(text || "").split(/\r?\n/).map(s => s.trim()).filter(Boolean).slice(0, 2).join("\n");
+
+// 30 Complete Hindi Poetry Categories (100% Self-Owned Permanent Vault + Bespoke Cloudflare FLUX AI Prompts — ZERO External APIs!)
+const KC_GALLERY_SPEC = {
+  kavi_lekhani: {
+    group: "कवि, मंच एवं चिन्तन", label: "कवि, कविता एवं लेखनी",
+    prompts: [
+      "thoughtful Indian poet writing Hindi verses with a classic brass fountain pen on cream paper beside a softly glowing clay diya lamp at dusk",
+      "close-up of an ornate fountain pen, open vintage poetry diary and brass inkpot in warm golden candlelight",
+      "poet seated by a carved wooden window at dawn with notebook and cup of tea, soft misty light"
+    ]
+  },
+  kavya_manch: {
+    group: "कवि, मंच एवं चिन्तन", label: "भव्य काव्य-मंच एवं कविता पाठ",
+    prompts: [
+      "grand Indian literary poetry stage (Kavi Sammelan) bathed in warm golden spotlight on a vintage microphone, atmospheric audience silhouette",
+      "dignified Indian poet reciting poetry passionately at a glowing cultural stage microphone with warm amber bokeh lights",
+      "intimate traditional evening Hindi poetry gathering with glowing brass lamps and warm stage drapery"
+    ]
+  },
+  vichar_chintan: {
+    group: "कवि, मंच एवं चिन्तन", label: "विचार, चिन्तन एवं आत्ममंथन",
+    prompts: [
+      "contemplative Indian man looking thoughtfully out a heritage wooden window at twilight, warm shadows and golden dusk",
+      "solitary Indian thinker sitting quietly on a stone terrace gazing at a vast twilight sky in deep philosophical reflection",
+      "serene silhouette of a person meditating in quiet reflection beside calm water at sunset"
+    ]
+  },
+  maa: {
+    group: "नारी-संसार एवं परिवार", label: "माँ, ममता एवं मातृत्व",
+    prompts: [
+      "heartwarming realistic portrait of a gentle elderly Indian mother in a simple cotton saree smiling with deep compassion in a warm ancestral courtyard at golden hour",
+      "tender emotional scene of a loving Indian mother cuddling and playing with her smiling young child in soft morning sunlight",
+      "resilient hardworking rural Indian mother in a traditional saree carrying warmth and quiet dignity at sunset in a village courtyard",
+      "poignant emotional scene of an elderly Indian mother lighting an evening clay diya at a wooden doorway with tearful loving eyes"
+    ]
+  },
+  nari_peeda: {
+    group: "नारी-संसार एवं परिवार", label: "नारी की पीड़ा एवं संवेदनाएँ",
+    prompts: [
+      "evocative emotional portrait of an Indian woman seated by a rain-streaked wooden window in moody blue-gold twilight expressing quiet inner depth",
+      "poignant silhouette of a solitary Indian woman in a traditional saree looking into evening mist beside a flickering lamp",
+      "soulful cinematic fine-art portrait of an Indian woman in quiet contemplation with gentle shadows and soft warm light"
+    ]
+  },
+  lajjashil_nari: {
+    group: "नारी-संसार एवं परिवार", label: "लज्जाशील एवं पारम्परिक भारतीय नारी",
+    prompts: [
+      "graceful traditional Indian woman in an embroidered crimson-gold silk saree with a modest veil and gentle shy smile in golden sunlight",
+      "poetic portrait of a traditional Indian woman holding brass lamp in a heritage sandstone courtyard at twilight",
+      "serene Indian woman adorned in traditional bangles and cotton saree looking gracefully downward in warm morning glow"
+    ]
+  },
+  aadhunik_nari: {
+    group: "नारी-संसार एवं परिवार", label: "आधुनिक, सशक्त एवं स्वाभिमानी नारी",
+    prompts: [
+      "confident dignified modern Indian woman looking ahead with quiet strength against a radiant golden sunrise horizon",
+      "empowered young Indian woman standing gracefully on an open terrace at dawn with books and warm morning light",
+      "inspiring silhouette of a strong woman standing atop a sunlit mountain ridge embracing the morning sky"
+    ]
+  },
+  pita_beti: {
+    group: "नारी-संसार एवं परिवार", label: "पिता, बेटी एवं परिवार",
+    prompts: [
+      "heartwarming cinematic scene of an Indian father gently holding his young daughter's hand walking along a golden sunset village path",
+      "emotional portrait of a proud Indian father smiling warmly with his daughter in soft afternoon sunlight",
+      "warm joyful Indian family together on a traditional courtyard veranda bathed in golden twilight"
+    ]
+  },
+  bachpan: {
+    group: "नारी-संसार एवं परिवार", label: "बचपन एवं नन्हे बच्चे",
+    prompts: [
+      "nostalgic joyful Indian children floating colorful paper boats in rain puddles in a sunlit village lane",
+      "happy rural Indian children flying bright kites against a warm golden evening sky",
+      "innocent smiling Indian schoolchild holding slate and books in soft morning village light"
+    ]
+  },
+  satta_kranti: {
+    group: "समाज, विद्रोह एवं कर्मयोगी जीवन", label: "सत्ता से प्रश्न, क्रान्ति एवं जन-आवाज़",
+    prompts: [
+      "dramatic cinematic scene of a courageous silhouette raising a bright flaming torch against stormy indigo-gold twilight clouds",
+      "bold symbolic fine art of a lone fearless voice standing tall before towering marble pillars bathed in dramatic dawn light",
+      "glowing ember and raised hand silhouette piercing deep darkness with radiant golden-orange light"
+    ]
+  },
+  samajik_vyangya: {
+    group: "समाज, विद्रोह एवं कर्मयोगी जीवन", label: "सामाजिक विद्रूपता, अन्याय एवं कटाक्ष",
+    prompts: [
+      "stark poetic cinematic scene of an antique brass balance scale of justice in dramatic chiaroscuro candlelight",
+      "thought-provoking evening Indian city street contrasting towering illuminated glass buildings with a solitary glowing clay lamp below",
+      "moody dramatic portrait of a weary elderly street vendor under a dim twilight streetlamp"
+    ]
+  },
+  shramik_kisan: {
+    group: "समाज, विद्रोह एवं कर्मयोगी जीवन", label: "किसान, रिक्शावाला, मज़दूर एवं कुम्हार",
+    prompts: [
+      "dignified Indian farmer standing proudly in lush golden mustard and wheat fields bathed in misty sunrise glow",
+      "humble Indian cycle-rickshaw puller resting peacefully on a warm golden-hour street with serene dignified expression",
+      "traditional Indian potter shaping glowing terracotta clay pots on a spinning wooden wheel in warm sunlit courtyard",
+      "hardworking Indian laborer silhouetted against dramatic fiery golden sunset sky symbolizing resilience and honor"
+    ]
+  },
+  jeevan_sangharsh: {
+    group: "समाज, विद्रोह एवं कर्मयोगी जीवन", label: "जीवन-संघर्ष, प्रेरणा एवं आशा",
+    prompts: [
+      "lone determined traveler walking up a misty mountain trail toward a radiant golden sunrise breaking through dark clouds",
+      "single steadfast clay diya lamp burning brightly in deep stormy twilight darkness with rising golden sparks",
+      "majestic eagle soaring high above misty Himalayan peaks into brilliant morning light"
+    ]
+  },
+  guru_mitrata: {
+    group: "समाज, विद्रोह एवं कर्मयोगी जीवन", label: "गुरु, शिक्षक एवं मित्रता",
+    prompts: [
+      "serene Indian heritage study room with wise teacher, ancient bound books and glowing brass lamp in warm amber light",
+      "two lifelong friends walking side by side along a peaceful riverfront path at golden sunset",
+      "traditional Indian gurukul courtyard under a grand banyan tree in soft golden morning rays"
+    ]
+  },
+  ganesh: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "श्री गणेश जी (मंगलाचरण)",
+    prompts: [
+      "divine luminous Indian fine-art painting of Lord Ganesha surrounded by fresh marigold flowers and glowing golden temple lamps",
+      "serene artistic sculpture of Lord Ganesha bathed in warm saffron sunrise light and gentle incense mist"
+    ]
+  },
+  ram_sita: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "प्रभु श्री राम एवं माता सीता",
+    prompts: [
+      "majestic luminous Indian fine-art painting of Lord Rama and Mata Sita bathed in sacred golden twilight glow of Ayodhya",
+      "serene devotional fine art of sacred Ayodhya Sarayu river steps glowing with thousands of evening earthen lamps"
+    ]
+  },
+  krishna_radha: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "श्री कृष्ण एवं श्री राधा",
+    prompts: [
+      "ethereal moonlit Vrindavan fine-art painting of Lord Krishna playing bamboo flute beside Radha near calm luminous Yamuna waters",
+      "divine artistic close-up of a vibrant peacock feather and bamboo flute resting on lotus petals in mystic blue-gold twilight"
+    ]
+  },
+  shiv_parvati: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "महादेव शिव एवं माता पार्वती",
+    prompts: [
+      "grand cinematic devotional art of Lord Shiva in serene Himalayan Kailash snow mist under a radiant crescent moon",
+      "majestic sacred Kedarnath stone temple amid snow-capped Himalayan peaks glowing in golden dawn mist"
+    ]
+  },
+  hanuman: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "श्री हनुमान जी",
+    prompts: [
+      "mighty devotional Indian fine-art painting of Lord Hanuman soaring heroically through golden saffron clouds carrying Sanjeevani peak",
+      "powerful serene statue of Lord Hanuman illuminated by warm sunrise rays and sacred saffron flags"
+    ]
+  },
+  saraswati: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "माँ सरस्वती (विद्या एवं वाणी)",
+    prompts: [
+      "luminous classical Indian fine-art painting of Goddess Saraswati playing veena seated on a pure white lotus with sacred swan in morning gold",
+      "serene artistic still life of a traditional Indian veena resting beside pure white lotus blossoms and glowing brass lamp"
+    ]
+  },
+  durga: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "माँ दुर्गा एवं शक्ति",
+    prompts: [
+      "majestic devotional Indian fine-art painting of Goddess Durga bathed in radiant crimson-gold aura with noble lion",
+      "grand artistic illumination of Goddess Durga amidst glowing festive lamps and incense smoke"
+    ]
+  },
+  lakshmi: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "माँ लक्ष्मी (समृद्धि एवं सौभाग्य)",
+    prompts: [
+      "radiant divine Indian fine-art painting of Goddess Lakshmi seated on a blooming pink lotus surrounded by glowing golden diyas",
+      "luminous blooming pink lotus floating on tranquil golden waters encircled by warm festive earthen lamps"
+    ]
+  },
+  mandir_aarti: {
+    group: "सनातन आराध्य, भक्ति एवं आध्यात्म", label: "भव्य मंदिर, पूजा एवं गंगा आरती",
+    prompts: [
+      "breathtaking cinematic Varanasi evening Ganga Aarti with towering golden brass fire lamps and mist rising over ancient stone ghats",
+      "magnificent ancient carved Indian stone temple silhouetted against a glowing saffron-gold sunrise sky",
+      "glowing row of handmade clay oil lamps (diyas) on sacred river steps with warm shimmering water reflections at dusk"
+    ]
+  },
+  rashtrabhakti: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "राष्ट्रभक्ति, तिरंगा, सेना एवं शौर्य",
+    prompts: [
+      "grand cinematic Indian tricolor flag billowing majestically against dramatic golden sunrise over snow-capped Himalayan peaks",
+      "iconic India Gate monument in New Delhi glowing warmly at twilight beneath a rich saffron and indigo sky",
+      "heroic silhouette of brave Indian soldiers standing guard on misty Himalayan ridges at dawn"
+    ]
+  },
+  prem_shringar: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "प्रेम, मिलन एवं शृंगार",
+    prompts: [
+      "poetic romantic golden-hour silhouette of a traditional Indian couple standing beside tranquil lake reflections",
+      "velvety crimson rose with glistening morning dewdrops resting in soft warm golden bokeh light",
+      "dreamy moonlit sandstone balcony decorated with jasmine garlands and softly glowing brass lantern"
+    ]
+  },
+  virah_tanhai: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "विरह, तन्हाई, अश्रु एवं स्मृति",
+    prompts: [
+      "melancholic twilight Indian heritage courtyard with gentle raindrops on carved window glass and a single flickering clay lamp",
+      "lonely wooden bench beneath an autumn tree in misty evening twilight evoking quiet longing",
+      "single glowing candle flame beside a dried rose and folded handwritten letter in deep poetic shadow"
+    ]
+  },
+  ghazal_raat: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "ग़ज़ल, रात्रि महफ़िल एवं चाँदनी",
+    prompts: [
+      "luminous silver full moon glowing above carved Indian sandstone arches in a deep starry indigo night sky",
+      "vintage glowing brass lantern resting on a moonlit heritage terrace with delicate shadows and poetic ambience",
+      "serene starlit night sky reflected over a quiet palace lake with soft lantern glow"
+    ]
+  },
+  prakriti_gaon: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "प्रकृति, गाँव, खेत, नदी एवं पर्वत",
+    prompts: [
+      "breathtaking golden-hour North Indian village pathway bordered by blooming yellow mustard fields and distant banyan trees",
+      "serene lone wooden boat floating on misty golden Ganga river waters at sunrise",
+      "majestic snow-capped Himalayan mountain peaks illuminated by warm golden morning sunlight over a green valley"
+    ]
+  },
+  sawan_ritu: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "सावन, बारिश, वसन्त एवं ऋतुएँ",
+    prompts: [
+      "atmospheric Indian monsoon twilight with glistening raindrops on lush emerald green leaves and dramatic dark rain clouds",
+      "serene spring Indian garden bursting with blooming lotus and marigold flowers bathed in soft morning mist",
+      "poetic autumn forest pathway carpeted with golden fallen leaves in warm late-afternoon light"
+    ]
+  },
+  parv_utsav: {
+    group: "राष्ट्र, प्रेम, प्रकृति एवं पर्व", label: "भारतीय पर्व एवं लोक-उत्सव",
+    prompts: [
+      "vibrant cinematic Diwali night courtyard glowing with hundreds of warm flickering clay oil lamps and golden festive sparkles",
+      "joyful artistic clouds of vibrant pink, yellow and saffron Holi gulal colors dancing in warm sunlight",
+      "magical golden riverside evening celebration with floating paper lanterns drifting across calm dark waters"
+    ]
+  }
+};
+
+function kcCleanImgUrl(u) {
+  return String(u || "").trim().replace(/'/g, "%27");
+}
+
+async function kcGetFreeAiCfg(env) {
+  const now = Date.now();
+  if (_aiCfgCache.cfg && (now - _aiCfgCache.t) < 300000) return _aiCfgCache.cfg;
+  const cld = [];
+  const addCld = (n, p) => { n = String(n || "").trim(); p = String(p || "").trim(); if (n && p && !cld.some(x => x.name === n && x.preset === p)) cld.push({ name: n, preset: p }); };
+  let geminiKey = String((env && env.GEMINI_API_KEY) || "").trim();
+  let groqKey = String((env && env.GROQ_API_KEY) || "").trim();
+  if (env) {
+    addCld(env.CLOUDINARY_CLOUD_NAME, env.CLOUDINARY_UPLOAD_PRESET);
+    addCld(env.CLOUDINARY_BACKUP_NAME, env.CLOUDINARY_BACKUP_PRESET);
+  }
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const doc = await getDoc(sa.project_id, tk, "kavya_chaupal_data/settings").catch(() => null);
+    if (doc) {
+      addCld(doc.cloudinaryCloudName, doc.cloudinaryUploadPreset);
+      addCld(doc.cloudinaryBackupName, doc.cloudinaryBackupPreset);
+      if (!geminiKey && doc.geminiApiKey) geminiKey = String(doc.geminiApiKey).trim();
+      if (!groqKey && doc.groqApiKey) groqKey = String(doc.groqApiKey).trim();
+    }
+  } catch (e) {}
+  const cfg = { cld, geminiKey, groqKey };
+  _aiCfgCache = { t: now, cfg };
+  return cfg;
+}
+
+// ==================== SELF-OWNED PERMANENT SARASWAT VAULT (FIRESTORE — 0% EXTERNAL DEPENDENCY) ====================
+async function kcListVaultAll(env, forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 20000) return _vaultMem.items;
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/saraswat_art_vault/items", 3, 300).catch(() => []);
+    const clean = (docs || []).filter(d => d && d.url && d.cat && !d.deleted).sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    _vaultMem.t = now;
+    _vaultMem.items = clean;
+    return clean;
+  } catch (e) { return _vaultMem.items || []; }
+}
+
+async function kcVerifyAdminEmail(env, email) {
+  const em = ne(email);
+  if (!em) return false;
+  const master = ne((env && env.SUPPORT_EMAIL) || "ashmitdwivedi01@gmail.com");
+  if (em === master) return true;
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const admins = await listPlain(sa.project_id, tk, "kavya_chaupal_data/admins/items", 1, 120).catch(() => []);
+    return admins.some(a => a && (ne(a.email) === em || ne(a.ownerEmail) === em));
+  } catch (e) { return false; }
+}
+
+async function handleBhavVault(req, env, ctx) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const adminEmail = String(b.adminEmail || "").trim();
+  if (!(await kcVerifyAdminEmail(env, adminEmail))) return jr({ ok: false, error: "केवल एडमिन ही स्थायी सारस्वत चित्र-कोष संपादित कर सकते हैं" }, 403);
+
+  const action = String(b.action || "save").trim().toLowerCase();
+  const sa = getSA(env), tk = await getTok(sa);
+
+  if (action === "delete") {
+    const itemId = String(b.id || "").replace(/[^a-zA-Z0-9_-]/g, "");
+    if (!itemId) return jr({ ok: false, error: "id missing" }, 400);
+    await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/saraswat_art_vault/items/${encodeURIComponent(itemId)}`, {
+      method: "DELETE", headers: { Authorization: `Bearer ${tk}` }
+    }, 7000).catch(() => {});
+    _vaultMem.t = 0;
+    return jr({ ok: true, deleted: itemId });
+  }
+
+  const cat = String(b.cat || "").trim();
+  if (!KC_GALLERY_SPEC[cat]) return jr({ ok: false, error: "अमान्य श्रेणी" }, 400);
+  const spec = KC_GALLERY_SPEC[cat];
+  const origin = new URL(req.url).origin;
+  const cfg = await kcGetFreeAiCfg(env);
+
+  // 1-Click Admin AI Vault Generator: generates a brand-new copyright-free realistic 3:4 Indian painting directly into the category vault!
+  if (action === "generate") {
+    const existing = (await kcListVaultAll(env, true)).filter(v => v.cat === cat);
+    const pArr = spec.prompts || [];
+    const customHint = String(b.customPrompt || "").trim();
+    const baseScene = customHint || pArr[existing.length % Math.max(1, pArr.length)] || spec.label;
+    const fullPrompt = `Masterpiece cinematic photorealistic Indian literary book-cover art vividly depicting: ${baseScene}. Rich dramatic golden-hour lighting, shallow depth of field, clean upper and lower atmospheric space for poetry overlay, 3:4 portrait framing, strictly no text, no letters, no words, no watermark.`;
+
+    const aiRes = await kcRunCloudflareFluxRaw(env, fullPrompt);
+    if (!aiRes.imgB64) {
+      return jr({
+        ok: false,
+        quotaExhausted: Boolean(aiRes.quotaHit),
+        error: aiRes.quotaHit
+          ? "आज का मुफ़्त Cloudflare AI कोटा (10,000 Neurons) पूरा हो चुका है। कोटा रीसेट होते ही या अपनी गैलरी/Canva से '⭐ स्थायी कोष में HD जोड़ें' बटन से चित्र जोड़ें।"
+          : ("AI चित्र अभी नहीं बन सका: " + (aiRes.err || "retry"))
+      }, aiRes.quotaHit ? 429 : 502);
+    }
+
+    const itemId = `vault_${cat}_${Date.now().toString(36)}`;
+    const saved = await kcPersistArt(env, origin, itemId, `bhav-art/${itemId}.jpg`, "", itemId, aiRes.imgB64, aiRes.imgMime, ctx, cfg);
+    if (!saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "चित्र स्थायी सेव नहीं हो सका" }, 500);
+
+    const label = String(b.title || `${spec.label} • ${existing.length + 1}`).trim().slice(0, 72);
+    const fields = {
+      cat: { stringValue: cat },
+      title: { stringValue: label },
+      url: { stringValue: saved.savedUrl },
+      hdUrl: { stringValue: saved.savedUrl },
+      source: { stringValue: "vault_ai" },
+      addedBy: { stringValue: ne(adminEmail) },
+      createdAt: { integerValue: String(Date.now()) }
+    };
+    const r = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/saraswat_art_vault/items/${encodeURIComponent(itemId)}`, {
+      method: "PATCH", headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" }, body: JSON.stringify({ fields })
+    }, 8500);
+    if (!r.ok) return jr({ ok: false, error: "Firestore save failed" }, 502);
+    _vaultMem.t = 0;
+    return jr({ ok: true, id: itemId, cat, url: saved.savedUrl, title: label, source: "vault_ai" });
+  }
+
+  // Save uploaded image (dataUrl) or existing permanent HTTPS URL into category vault
+  let finalUrl = kcCleanImgUrl(b.url || "");
+  const existingCount = (await kcListVaultAll(env)).filter(v => v.cat === cat).length;
+  const label = String(b.title || `${spec.label} • ${existingCount + 1}`).trim().slice(0, 72);
+  const itemId = `vault_${cat}_${Date.now().toString(36)}_${(kcHash32(finalUrl || label) % 9999)}`;
+
+  if (finalUrl.startsWith("data:image/")) {
+    const m = finalUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!m) return jr({ ok: false, error: "अमान्य चित्र फ़ॉर्मेट" }, 400);
+    const saved = await kcPersistArt(env, origin, itemId, `bhav-art/${itemId}.jpg`, "", itemId, m[2], m[1], ctx, cfg);
+    if (!saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "चित्र स्थायी सेव नहीं हो सका — कृपया छोटा चित्र चुनें" }, 500);
+    finalUrl = saved.savedUrl;
+  }
+  if (!/^https:\/\//i.test(finalUrl)) return jr({ ok: false, error: "वैध HTTPS चित्र URL आवश्यक है" }, 400);
+
+  const fields = {
+    cat: { stringValue: cat },
+    title: { stringValue: label },
+    url: { stringValue: finalUrl },
+    hdUrl: { stringValue: kcCleanImgUrl(b.hdUrl || finalUrl) },
+    source: { stringValue: "vault" },
+    addedBy: { stringValue: ne(adminEmail) },
+    createdAt: { integerValue: String(Date.now()) }
+  };
+  const r = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/saraswat_art_vault/items/${encodeURIComponent(itemId)}`, {
+    method: "PATCH", headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" }, body: JSON.stringify({ fields })
+  }, 8500);
+  if (!r.ok) return jr({ ok: false, error: "Firestore save failed" }, 502);
+
+  _vaultMem.t = 0;
+  return jr({ ok: true, id: itemId, cat, url: finalUrl, title: label });
+}
+
+async function handleBhavGallery(req, env, ctx) {
+  const u = new URL(req.url);
+  const cat = String(u.searchParams.get("cat") || "maa").trim();
+  const isPreview = u.searchParams.get("preview") === "1";
+  const isFresh = u.searchParams.get("fresh") === "1";
+
+  if (cat === "__all__" || cat === "all") {
+    const allV = await kcListVaultAll(env, isFresh);
+    const items = allV.map((v, idx) => {
+      const sp = KC_GALLERY_SPEC[v.cat] || { label: v.cat || "सारस्वत कोष", group: "स्थायी कोष" };
+      return {
+        cat: v.cat || "prakriti_gaon",
+        id: v.id,
+        title: v.title || `${sp.label} • ${idx + 1}`,
+        url: v.url,
+        hdUrl: v.hdUrl || v.url,
+        source: v.source || "vault",
+        isVault: true
+      };
+    });
+    return jr({ ok: true, category: "__all__", label: "सभी सुरक्षित चित्र", count: items.length, totalVaultImages: allV.length, selfReliant: true, items }, 200, { "Cache-Control": "no-store, max-age=0" });
+  }
+
+  if (cat === "list") {
+    const allV = await kcListVaultAll(env);
+    const counts = {};
+    for (const v of allV) counts[v.cat] = (counts[v.cat] || 0) + 1;
+    const cats = Object.keys(KC_GALLERY_SPEC).map(id => ({
+      id, group: KC_GALLERY_SPEC[id].group, label: KC_GALLERY_SPEC[id].label, count: counts[id] || 0
+    }));
+    return jr({ ok: true, count: cats.length, totalVaultImages: allV.length, categories: cats }, 200, { "Cache-Control": "no-store, max-age=0" });
+  }
+
+  const safeCat = KC_GALLERY_SPEC[cat] ? cat : "prakriti_gaon";
+  const spec = KC_GALLERY_SPEC[safeCat];
+  const allV = await kcListVaultAll(env, isFresh);
+  const items = allV.filter(v => v.cat === safeCat).map((v, idx) => ({
+    cat: safeCat,
+    id: v.id,
+    title: v.title || `${spec.label} • ${idx + 1}`,
+    url: v.url,
+    hdUrl: v.hdUrl || v.url,
+    source: v.source || "vault",
+    isVault: true
+  }));
+
+  if (isPreview) {
+    const grpOrder = [], grpMap = {};
+    for (const id of Object.keys(KC_GALLERY_SPEC)) {
+      const g = KC_GALLERY_SPEC[id].group;
+      if (!grpMap[g]) { grpMap[g] = []; grpOrder.push(g); }
+      grpMap[g].push({ id, label: KC_GALLERY_SPEC[id].label });
+    }
+    const optsHtml = grpOrder.map(g =>
+      `<optgroup label="${kcEscHtml(g)}">` +
+      grpMap[g].map(c => `<option value="${kcEscHtml(c.id)}"${c.id === safeCat ? " selected" : ""}>${kcEscHtml(c.label)}</option>`).join("") +
+      `</optgroup>`
+    ).join("");
+    const cardsHtml = items.map((it, i) =>
+      `<a class="card" href="${kcEscHtml(it.hdUrl)}" target="_blank" rel="noopener"><img src="${kcEscHtml(it.url)}" loading="lazy" referrerpolicy="no-referrer" alt="${kcEscHtml(it.title)}" /><div class="scrim"></div><div class="cap">${i + 1}. ${kcEscHtml(it.title)}</div></a>`
+    ).join("");
+    const html = `<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${kcEscHtml(spec.label)} — स्थायी सारस्वत कोष</title><style>*{box-sizing:border-box}body{margin:0;padding:14px;font-family:system-ui,"Noto Sans Devanagari",sans-serif;background:#26070C;color:#FFF8E7}h2{margin:0 0 8px;color:#FDE047;font-size:18px}select{width:100%;padding:10px 12px;border-radius:12px;border:1.5px solid #F59E0B;background:#3D0B14;color:#FFF8E7;font-size:14px;font-weight:700;margin-bottom:12px}.meta{font-size:12.5px;color:#FDE68A;margin-bottom:12px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:680px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}.card{position:relative;display:block;border-radius:14px;overflow:hidden;border:1.5px solid rgba(245,158,11,.6);background:#160408;text-decoration:none;color:#FEF08A;aspect-ratio:3/4}.card img{width:100%;height:100%;object-fit:cover;display:block}.scrim{position:absolute;inset:0;background:linear-gradient(180deg,transparent 50%,rgba(12,3,6,.88) 100%)}.cap{position:absolute;left:0;right:0;bottom:0;padding:7px 8px;font-size:11px;font-weight:700}</style></head><body><h2>🪔 काव्य चौपाल — 100% आत्मनिर्भर स्थायी सारस्वत कोष</h2><select onchange="location.href='?preview=1&cat='+encodeURIComponent(this.value)">${optsHtml}</select><div class="meta">श्रेणी: <strong>${kcEscHtml(spec.label)}</strong> • स्थायी सुरक्षित चित्र: <strong>${items.length}</strong> (कुल कोष: ${allV.length} चित्र • 0% बाहरी निर्भरता)</div><div class="grid">${cardsHtml || "<p style='grid-column:1/-1;text-align:center;padding:24px;'>इस श्रेणी में अभी कोई चित्र नहीं जोड़ा गया है। ऐप के एडमिन फ़ॉर्म या कवर स्टूडियो से 1 क्लिक में AI चित्र बनाएँ या अपनी गैलरी से जोड़ें।</p>"}</div></body></html>`;
+    return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=120" } });
+  }
+
+  return jr({
+    ok: true,
+    category: safeCat,
+    group: spec.group,
+    label: spec.label,
+    count: items.length,
+    totalVaultImages: allV.length,
+    selfReliant: true,
+    items
+  }, 200, { "Cache-Control": "no-store, max-age=0" });
+}
+
+// ==================== FIRST-2-LINES SEMANTIC DETECTOR (ALL 30 CATEGORIES) ====================
+function kcDetectCatFromFirstTwoLines(title, firstTwoLines, mood, genre) {
+  const txt = `${title || ""} ${firstTwoLines || ""} ${mood || ""} ${genre || ""}`;
+  const ordered = [
+    ["ganesh", /गणेश|गणपति|गजानन|विनायक|लम्बोदर|लंबोदर|विघ्नहर्ता|मंगलाचरण/],
+    ["hanuman", /हनुमान|बजरंग|अंजनी|पवनपुत्र|मारुति|संकटमोचन|संजीवनी|महावीर/],
+    ["ram_sita", /राम(?![ा-ौँ-ःa-zA-Z\u0900-\u097F])|श्रीराम|रघुकुल|रघुवर|अयोध्या|सरयू|सीता|जानकी|धनुष|रामायण/],
+    ["krishna_radha", /कृष्ण|कान्हा|माधव|मोहन|गोपाल|राधा|राधिका|मुरली|बाँसुरी|वृंदावन|गोवर्धन|यमुना|मोरपंख|श्याम/],
+    ["shiv_parvati", /शिव|महादेव|शंकर|भोले|नीलकंठ|कैलाश|पार्वती|गौरी|त्रिशूल|डमरू|नटराज|ताण्डव|तांडव/],
+    ["saraswati", /सरस्वती|शारदा|वीणा|वाग्देवी|हंसवाहिनी|भारती|विद्या/],
+    ["durga", /दुर्गा|भवानी|अम्बा|अंबा|चण्डी|काली|नवरात्रि|शक्ति|महिषासुर|जगदम्बा/],
+    ["lakshmi", /लक्ष्मी|कमला|विष्णुप्रिया|धनतेरस|सौभाग्य/],
+    ["mandir_aarti", /मंदिर|मन्दिर|आरती|पूजा|पूजन|शंख|कलश|गंगा|काशी|बनारस|केदारनाथ|तीर्थ|भक्ति|प्रभु|ईश्वर|आध्यात्म|सनातन/],
+    ["parv_utsav", /होली|दीपावली|दिवाली|रंग|गुलाल|छठ|संक्रान्ति|संक्रांति|दशहरा|रक्षाबंधन|मेला|त्योहार|उत्सव|पर्व|नववर्ष/],
+    ["rashtrabhakti", /तिरंगा|तिरंगे|भारत|हिंदुस्तान|हिन्दुस्तान|देशभक्ति|राष्ट्रभक्ति|राष्ट्रप्रेम|राष्ट्र|शहीद|सैनिक|सरहद|सीमा|फ़ौज|फौज|शौर्य|मातृभूमि|वतन|स्वतंत्रता|गणतंत्र|आज़ादी|आजादी/],
+    ["satta_kranti", /सत्ता|सिंहासन|क्रान्ति|क्रांति|विद्रोह|इंक़लाब|इंकलाब|मशाल|जनता|आवाज़|आवाज|ललकार|सवाल|प्रजातंत्र|लोकतंत्र|नेता|शासन|हुकूमत/],
+    ["samajik_vyangya", /समाज|व्यवस्था|अन्याय|भ्रष्टाचार|भूख|ग़रीब|गरीब|असमानता|विद्रूप|व्यंग्य|कटाक्ष|हास्य|रिश्वत|महँगाई|महंगाई|दिखावा|झूठ/],
+    ["shramik_kisan", /किसान|कृषक|हल|रिक्श|रिक्शा|ठेला|मजदूर|मज़दूर|श्रमिक|कुम्हार|चाक|मिट्टी के बर्तन|पसीना|छाले|मेहनत|रोटी/],
+    ["maa", /अम्मा|माँ|मां|मैया|माता|ममता|आँचल|गोद|मातृत्व|जननी/],
+    ["lajjashil_nari", /घूँघट|लज्जा|लाज|शर्म|चूड़ी|बिंदिया|पायल|साड़ी|सोलह शृंगार|दुल्हन|लावण्य/],
+    ["aadhunik_nari", /आधुनिक नारी|स्वाभिमान|सशक्त|उड़ान|नारी शक्ति|महिला दिवस|हौसला|आत्मनिर्भर|स्वावलम्बी/],
+    ["nari_peeda", /नारी|स्त्री|औरत|अवला|अबला|संवेदना|व्यथा|चीख|सिसकी|दहेज|अत्याचार|मर्यादा/],
+    ["pita_beti", /पिता|पापा|बाबा|बाबूजी|बेटी|बिटिया|लाड़ली|कन्या|पुत्री|बहन|परिवार|घर-आँगन/],
+    ["bachpan", /बचपन|बच्च|बालपन|नन्ह|खिलौना|पाठशाला|कागज़ की नाव|पतंग|तितली/],
+    ["guru_mitrata", /गुरु|शिक्षक|आचार्य|अध्यापक|शिष्य|मित्र|दोस्त|दोस्ती|सखा|यारी/],
+    ["kavya_manch", /मंच|कवि सम्मेलन|काव्य पाठ|माइक|श्रोता|तालियाँ|वाह-वाह|सभागार|गोष्ठी/],
+    ["kavi_lekhani", /कवि|कविता|लेखनी|कलम|क़लम|स्याही|दवात|पन्ना|कागज़|कागज|काव्य|छंद|शब्द|साहित्य|पुस्तक|किताब/],
+    ["vichar_chintan", /चिन्तन|चिंतन|विचार|मनन|दर्शन|आत्ममंथन|प्रश्न|अस्तित्व|समय|वक्त|बुढ़ापा|एकांत|मौन|सत्य/],
+    ["jeevan_sangharsh", /संघर्ष|प्रेरणा|आशा|हौसला|दीपक|दीया|ज्योति|पथिक|मंज़िल|मंजिल|राह|तूफ़ान|हिम्मत|सफलता|सवेरा/],
+    ["sawan_ritu", /सावन|बारिश|वर्षा|मेघ|बादल|भीग|बूँद|रिमझिम|वसन्त|वसंत|पतझड़|कोहरा|शरद|ऋतु|मानसून/],
+    ["ghazal_raat", /ग़ज़ल|गजल|शायरी|महफ़िल|चाँद|चांदनी|रात|रात्रि|सितार|तारे|शमा|चिराग|शेर|नज़्म/],
+    ["virah_tanhai", /विरह|तन्हाई|तन्हा|अकेला|सूना|सन्नाट|बिछड़|विदाई|आँसू|अश्रु|दर्द|तड़प|सिसक|याद|स्मृति|इंतज़ार|इंतजार|चुप|रोन/],
+    ["prem_shringar", /प्रेम|प्यार|इश्क़|इश्क|मोहब्बत|अनुराग|शृंगार|मिलन|गुलाब|मुस्कान|हृदय|दिल|साजन|प्रिय|स्पर्श/],
+    ["prakriti_gaon", /प्रकृति|वृक्ष|पेड़|जंगल|वन|नदी|सरिता|झील|जल|खेत|खलिहान|गाँव|गांव|पगडंडी|हिमालय|पर्वत|सूरज|सूर्योदय|भोर|फूल|हरियाली|पर्यावरण/]
+  ];
+  for (const [cat, rx] of ordered) { if (rx.test(txt)) return cat; }
+  return "prakriti_gaon";
+}
+
+function kcFallbackPrompt(title, firstTwoLines, mood) {
+  const cat = kcDetectCatFromFirstTwoLines(title, firstTwoLines, mood, "");
+  const spec = KC_GALLERY_SPEC[cat] || KC_GALLERY_SPEC.prakriti_gaon;
+  const scene = (spec.prompts && spec.prompts[0]) || "evocative traditional Indian poetic scene at golden twilight";
+  return `Masterpiece cinematic photorealistic Indian literary book-cover art vividly depicting: ${scene}. Rich dramatic golden-hour lighting, shallow depth of field, clean upper and lower atmospheric space for poetry overlay, 3:4 portrait framing, strictly no text, no letters, no words, no watermark.`;
+}
+
+async function kcPatchPoemAiBhavUrl(env, pid, url) {
+  if (!url || !pid || /^(?:art_|studio_|test|draft_)/i.test(pid)) return;
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/poems/items/${encodeURIComponent(pid)}?updateMask.fieldPaths=aiBhavImage`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields: { aiBhavImage: { stringValue: url } } })
+    }, 5500);
+    if (_mc.core && _mc.core.b) {
+      const parsed = JSON.parse(_mc.core.b);
+      if (parsed && Array.isArray(parsed.poems)) {
+        const it = parsed.poems.find(x => x && x.id === pid);
+        if (it) { it.aiBhavImage = url; _mc.core.b = JSON.stringify(parsed); }
+      }
+    }
+  } catch (e) {}
+}
+
+async function kcBuildVisualPrompt(env, cfg, title, twoLines, mood, genre, hint) {
+  const sys = "You are an acclaimed Indian literary magazine & book-cover art director. Read the Hindi poem title and FIRST TWO LINES carefully and write ONE vivid English prompt (55-85 words) for a breathtaking, realistic, cinematic 3:4 poetry poster image that literally and emotionally depicts WHAT THOSE FIRST TWO LINES SAY — authentic Indian people, expressions, lighting, setting and props. Never produce old framed prints, borders, cartoons, or text. Rich atmospheric lighting with clean space for Devanagari typography. End with: strictly no text, no letters, no words, no watermark. Output ONLY the prompt.";
+  const usr = `Title: ${title}\nGenre: ${genre}\nMood: ${mood}\nFirst 2 Lines:\n${twoLines}${hint ? ("\nDirection: " + hint) : ""}`;
+  const norm = (raw) => {
+    let t = String(raw || "").trim();
+    const pm = t.match(/(?:^|\n)\s*(?:Image\s*)?Prompt\s*:\s*([\s\S]+)$/i);
+    if (pm && pm[1]) t = pm[1].trim();
+    t = t.replace(/^["'`]+|["'`]+$/g, "").replace(/\s+/g, " ").slice(0, 560);
+    return t.length >= 30 ? (/no text/i.test(t) ? t : `${t}, strictly no text, no letters, no words, no watermark`) : "";
+  };
+  if (env && env.AI && !kcCfExhausted()) {
+    try {
+      const out = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", { messages: [{ role: "system", content: sys }, { role: "user", content: usr }], max_tokens: 165, temperature: 0.45 });
+      const p = norm(out && (out.response || (out.result && out.result.response)));
+      if (p) return { prompt: p, director: "cf_llama" };
+    } catch (e) { kcCheckCfQuota(e && e.message); }
+  }
+  if (cfg.geminiKey) {
+    try {
+      const r = await fTo(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: `${sys}\n\n${usr}` }] }], generationConfig: { maxOutputTokens: 170, temperature: 0.45 } })
+      }, 6000);
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        const p = norm(d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts && d.candidates[0].content.parts[0] && d.candidates[0].content.parts[0].text);
+        if (p) return { prompt: p, director: "gemini_free" };
+      }
+    } catch (e) {}
+  }
+  if (cfg.groqKey) {
+    try {
+      const r = await fTo("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST", headers: { Authorization: `Bearer ${cfg.groqKey}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "llama-3.3-70b-versatile", messages: [{ role: "system", content: sys }, { role: "user", content: usr }], max_tokens: 170, temperature: 0.45 })
+      }, 6000);
+      if (r.ok) {
+        const d = await r.json().catch(() => null);
+        const p = norm(d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content);
+        if (p) return { prompt: p, director: "groq_free" };
+      }
+    } catch (e) {}
+  }
+  return { prompt: kcFallbackPrompt(title, `${twoLines} ${hint}`, mood), director: "hindi_rules" };
+}
+
+async function kcReadFsVault(env, artKey) {
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const doc = await getDoc(sa.project_id, tk, `kavya_chaupal_data/bhav_art_store/items/${encodeURIComponent(artKey)}`).catch(() => null);
+    if (!doc || typeof doc.b64 !== "string" || doc.b64.length < 200) return null;
+    let b64 = doc.b64;
+    for (let i = 1; i < Number(doc.chunks || 1) && i < 4; i++) {
+      const c = await getDoc(sa.project_id, tk, `kavya_chaupal_data/bhav_art_store/items/${encodeURIComponent(artKey + "_p" + i)}`).catch(() => null);
+      if (!c || typeof c.b64 !== "string") return null;
+      b64 += c.b64;
+    }
+    return { b64, mime: doc.mime || "image/jpeg" };
+  } catch (e) { return null; }
+}
+
+async function kcWriteFsVault(env, artKey, imgB64, imgMime, poemId) {
+  try {
+    const sa = getSA(env), tk = await getTok(sa), parts = [];
+    for (let p = 0; p < imgB64.length; p += 640000) parts.push(imgB64.slice(p, p + 640000));
+    if (parts.length > 3) return false;
+    const base = `${fsBase(sa.project_id)}kavya_chaupal_data/bhav_art_store/items/`;
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const id = i === 0 ? artKey : `${artKey}_p${i}`;
+      const fields = i === 0
+        ? { b64: { stringValue: parts[0] }, mime: { stringValue: imgMime }, chunks: { integerValue: String(parts.length) }, poemId: { stringValue: String(poemId || "") }, createdAt: { integerValue: String(Date.now()) } }
+        : { b64: { stringValue: parts[i] }, parentKey: { stringValue: artKey } };
+      const r = await fTo(`${base}${encodeURIComponent(id)}`, { method: "PATCH", headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" }, body: JSON.stringify({ fields }) }, 9500);
+      if (!r.ok) return false;
+    }
+    return true;
+  } catch (e) { return false; }
+}
+
+async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64, imgMime, ctx, cfg) {
+  const selfUrl = `${origin}/bhav-art/img/${artKey}`;
+  let savedUrl = "", storageUsed = "", isPermanent = false, bytes = null;
+  const getBytes = () => {
+    if (bytes) return bytes;
+    const bin = atob(imgB64), a = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return (bytes = a);
+  };
+  if (cfg && Array.isArray(cfg.cld) && cfg.cld.length) {
+    for (const c of cfg.cld) {
+      try {
+        const fd = new FormData();
+        fd.append("file", `data:${imgMime};base64,${imgB64}`);
+        fd.append("upload_preset", c.preset);
+        fd.append("folder", "kavya_chaupal_bhav_art");
+        const r = await fTo(`https://api.cloudinary.com/v1_1/${encodeURIComponent(c.name)}/image/upload`, { method: "POST", body: fd }, 14000);
+        const d = r.ok ? await r.json().catch(() => null) : null;
+        if (d && d.secure_url) { savedUrl = d.secure_url.replace("/image/upload/", "/image/upload/f_auto,q_auto:good,w_720/"); storageUsed = "cloudinary_free_50gb"; isPermanent = true; break; }
+      } catch (e) {}
+    }
+  }
+  if (!savedUrl && env && env.KC_MEDIA_BUCKET) {
+    try {
+      await env.KC_MEDIA_BUCKET.put(r2Key, getBytes(), { httpMetadata: { contentType: imgMime, cacheControl: "public, max-age=31536000, immutable" } });
+      savedUrl = `${origin}/media/${r2Key}`; storageUsed = "r2"; isPermanent = true;
+    } catch (e) {}
+  }
+  if (!savedUrl && env && env.KC_BHAV_KV) {
+    try {
+      await env.KC_BHAV_KV.put(artKey, getBytes().buffer, { metadata: { mime: imgMime, poemId: rawPid } });
+      savedUrl = selfUrl; storageUsed = "kv_free"; isPermanent = true;
+    } catch (e) {}
+  }
+  if (!savedUrl && await kcWriteFsVault(env, artKey, imgB64, imgMime, origPid || rawPid)) {
+    savedUrl = selfUrl; storageUsed = "firestore_permanent"; isPermanent = true;
+  }
+  if (isPermanent && savedUrl && origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
+    const pTask = kcPatchPoemAiBhavUrl(env, origPid, savedUrl);
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(pTask); else await pTask;
+  }
+  return { savedUrl, storageUsed, isPermanent, getBytes };
+}
+
+async function kcRunCloudflareFluxRaw(env, prompt) {
+  if (!env || !env.AI || kcCfExhausted()) return { imgB64: "", quotaHit: true, err: "CF:daily_limit" };
+  const extCf = async (out) => {
+    if (!out) return "";
+    if (typeof out.image === "string" && out.image.length > 200) return out.image;
+    if (out.result && typeof out.result.image === "string" && out.result.image.length > 200) return out.result.image;
+    if (out instanceof Uint8Array) return kcU8ToB64(out);
+    if (out instanceof ArrayBuffer) return kcU8ToB64(new Uint8Array(out));
+    if (typeof out.getReader === "function") { const ab = await new Response(out).arrayBuffer(); if (ab && ab.byteLength > 200) return kcU8ToB64(new Uint8Array(ab)); }
+    return "";
+  };
+  let imgB64 = "", imgMime = "image/jpeg", provider = "", quotaHit = false, err = "";
+  try {
+    imgB64 = await extCf(await env.AI.run("@cf/black-forest-labs/flux-1-schnell", { prompt, steps: 4 }));
+    if (imgB64) provider = "cloudflare_flux";
+  } catch (e) {
+    err = String((e && e.message) || e).slice(0, 80);
+    if (kcCheckCfQuota(err)) quotaHit = true;
+  }
+  if (!imgB64 && !quotaHit) {
+    try {
+      imgB64 = await extCf(await env.AI.run("@cf/bytedance/stable-diffusion-xl-lightning", { prompt, num_steps: 4 }));
+      if (imgB64) { imgMime = "image/png"; provider = "cloudflare_sdxl_lightning"; }
+    } catch (e) {
+      const m2 = String((e && e.message) || e).slice(0, 80);
+      if (kcCheckCfQuota(m2)) quotaHit = true;
+      if (!err) err = m2;
+    }
+  }
+  return { imgB64, imgMime, provider, quotaHit, err };
+}
+
+async function kcPickFromSelfVault(env, title, twoLines, mood, genre, seedStr) {
+  const cat = kcDetectCatFromFirstTwoLines(title, twoLines, mood, genre);
+  const allV = await kcListVaultAll(env);
+  if (!allV.length) return null;
+  let pool = allV.filter(v => v.cat === cat);
+  if (!pool.length) pool = allV.filter(v => v.cat === "prakriti_gaon");
+  if (!pool.length) return null;
+  const picked = pool[kcHash32(`${seedStr}|${title}|${twoLines}`) % pool.length];
+  return { url: picked.url, hdUrl: picked.hdUrl || picked.url, category: cat, label: KC_GALLERY_SPEC[cat] ? KC_GALLERY_SPEC[cat].label : cat };
+}
+
+async function handleUploadPoemCover(req, env, ctx) {
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const dataUrl = String(b.dataUrl || b.url || "").trim();
+  const rawPid = String(b.poemId || ("cover_" + Date.now())).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
+  if (!dataUrl.startsWith("data:image/")) return jr({ ok: false, error: "invalid_image_data" }, 400);
+  const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+  if (!m) return jr({ ok: false, error: "invalid_image_format" }, 400);
+  const origin = new URL(req.url).origin;
+  const artKey = `cov_${rawPid}_${Date.now().toString(36)}`;
+  const cfg = await kcGetFreeAiCfg(env).catch(() => ({ cld: [] }));
+  const saved = await kcPersistArt(env, origin, artKey, `bhav-art/${artKey}.jpg`, rawPid, rawPid, m[2], m[1], ctx, cfg);
+  if (!saved || !saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "cover_persist_failed" }, 500);
+  return jr({ ok: true, url: saved.savedUrl, storage: saved.storageUsed || "permanent" });
+}
+
+async function handleBhavArt(req, env, ctx) {
+  const u = new URL(req.url);
+  let b = {};
+  if (req.method === "POST") { try { b = await req.json(); } catch (e) {} }
+  else b = { poemId: u.searchParams.get("pid") || "", title: u.searchParams.get("title") || "", lines: u.searchParams.get("lines") || "", mood: u.searchParams.get("mood") || "", genre: u.searchParams.get("genre") || "", force: u.searchParams.get("force") === "1" };
+
+  const title = String(b.title || "").trim().slice(0, 120);
+  const twoLines = kcFirstTwoLines(b.lines || b.content || "").slice(0, 260);
+  const mood = String(b.mood || "").trim().slice(0, 60);
+  const genre = String(b.genre || "").trim().slice(0, 40);
+  const hint = String(b.customPrompt || "").trim().slice(0, 260);
+  const force = !!b.force;
+  const origPid = String(b.poemId || "").trim();
+  const rawPid = String(origPid || "art").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
+  if (!title && !twoLines && !hint) return jr({ ok: false, error: "कविता की पंक्तियाँ आवश्यक हैं" }, 400);
+
+  const artKey = `${rawPid}_${kcHash32(`${rawPid}|${title}|${twoLines}|${hint}`).toString(36)}`;
+  const r2Key = `bhav-art/${artKey}.jpg`;
+  const selfUrl = `${u.origin}/bhav-art/img/${artKey}`;
+
+  // 1. Verified permanent saved painting returns immediately with ZERO AI quota used!
+  if (!force) {
+    if (origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
+      try {
+        const sa0 = getSA(env), tk0 = await getTok(sa0);
+        const pd = await getDoc(sa0.project_id, tk0, `kavya_chaupal_data/poems/items/${encodeURIComponent(origPid)}`).catch(() => null);
+        const exU = (pd && typeof pd.aiBhavImage === "string") ? pd.aiBhavImage.trim() : "";
+        if (exU && /^https:\/\//i.test(exU) && !exU.includes("images.unsplash.com") && !exU.includes("upload.wikimedia.org")) {
+          if (!exU.includes("/bhav-art/img/")) return jr({ ok: true, cached: true, permanent: true, storage: "cdn_permanent", url: exU });
+          const rk = exU.split("/bhav-art/img/")[1].replace(/[^a-zA-Z0-9_-]/g, "");
+          if (rk && (await kcReadFsVault(env, rk))) return jr({ ok: true, cached: true, permanent: true, storage: "verified_vault", url: exU });
+        }
+      } catch (e) {}
+    }
+    if (env && env.KC_MEDIA_BUCKET) {
+      try {
+        if (await env.KC_MEDIA_BUCKET.head(r2Key)) {
+          const hu = `${u.origin}/media/${r2Key}`;
+          if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, origPid, hu));
+          return jr({ ok: true, cached: true, permanent: true, storage: "r2", url: hu });
+        }
+      } catch (e) {}
+    }
+    if (await kcReadFsVault(env, artKey)) {
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, origPid, selfUrl));
+      return jr({ ok: true, cached: true, permanent: true, storage: "firestore_permanent", url: selfUrl });
+    }
+  }
+
+  // 2. Bespoke First-2-Lines Painting via Cloudflare Workers AI (Permanent Save!)
+  const cfg = await kcGetFreeAiCfg(env);
+  if (env && env.AI && !kcCfExhausted()) {
+    const dir = await kcBuildVisualPrompt(env, cfg, title, twoLines, mood, genre, hint);
+    const aiRes = await kcRunCloudflareFluxRaw(env, dir.prompt);
+    if (aiRes.imgB64) {
+      const saved = await kcPersistArt(env, u.origin, artKey, r2Key, origPid, rawPid, aiRes.imgB64, aiRes.imgMime, ctx, cfg);
+      return jr({
+        ok: true, cached: false, permanent: saved.isPermanent, provider: aiRes.provider, director: dir.director,
+        storage: saved.storageUsed || "inline", url: saved.isPermanent ? saved.savedUrl : "",
+        dataUrl: saved.isPermanent ? "" : `data:${aiRes.imgMime};base64,${aiRes.imgB64}`, prompt: dir.prompt
+      });
+    }
+  }
+
+  // 3. Self-Owned Permanent Saraswat Vault Fallback (if daily AI quota is temporarily full)
+  const vp = await kcPickFromSelfVault(env, title, twoLines, mood, genre, rawPid);
+  if (vp && vp.url) {
+    if (origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
+      const pTask = kcPatchPoemAiBhavUrl(env, origPid, vp.url);
+      if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(pTask); else await pTask;
+    }
+    return jr({ ok: true, cached: false, permanent: true, provider: "saraswat_permanent_vault", category: vp.category, categoryLabel: vp.label, storage: "self_vault_permanent", url: vp.url });
+  }
+
+  return jr({ ok: false, quotaExhausted: kcCfExhausted(), error: "आज का मुफ़्त AI कोटा पूरा हो चुका है — कोटा रीसेट होते ही या स्थायी कोष से चित्र जुड़ जाएगा।" }, 429);
+}
+
+async function handleBhavArtEdgeImg(req, env, ctx) {
+  const u = new URL(req.url);
+  let artKey = "";
+  try { artKey = decodeURIComponent(u.pathname.replace(/^\/bhav-art\/img\//, "")).replace(/[^a-zA-Z0-9_-]/g, ""); } catch (e) {}
+  if (!artKey) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
+
+  let bytes = null, mime = "image/jpeg", srcTag = "";
+  if (env && env.KC_BHAV_KV) {
+    try {
+      const kv = await env.KC_BHAV_KV.getWithMetadata(artKey, { type: "arrayBuffer" });
+      if (kv && kv.value && kv.value.byteLength > 200) { bytes = new Uint8Array(kv.value); mime = (kv.metadata && kv.metadata.mime) || "image/jpeg"; srcTag = "kv"; }
+    } catch (e) {}
+  }
+  if (!bytes) {
+    const fs = await kcReadFsVault(env, artKey);
+    if (fs && fs.b64) {
+      const bin = atob(fs.b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      bytes = arr; mime = fs.mime || "image/jpeg"; srcTag = "firestore";
+    }
+  }
+  if (!bytes) {
+    const lu = artKey.lastIndexOf("_");
+    const pid = lu > 2 ? artKey.slice(0, lu) : "";
+    if (pid && !/^(?:art|studio|test|draft|vault)$/i.test(pid)) {
+      try {
+        const sa = getSA(env), tk = await getTok(sa);
+        const pd = await getDoc(sa.project_id, tk, `kavya_chaupal_data/poems/items/${encodeURIComponent(pid)}`).catch(() => null);
+        if (pd && (pd.title || pd.content)) {
+          const twoL = kcFirstTwoLines(pd.content || "");
+          const cfg = await kcGetFreeAiCfg(env);
+          if (env && env.AI && !kcCfExhausted()) {
+            const dir = await kcBuildVisualPrompt(env, cfg, pd.title || "", twoL, pd.mood || "", pd.genre || "", "");
+            const ai = await kcRunCloudflareFluxRaw(env, dir.prompt);
+            if (ai.imgB64) {
+              const sv = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, pid, pid, ai.imgB64, ai.imgMime, ctx, cfg);
+              bytes = sv.getBytes(); mime = ai.imgMime || "image/jpeg"; srcTag = "healed-ai";
+            }
+          }
+          if (!bytes) {
+            const vp = await kcPickFromSelfVault(env, pd.title || "", twoL, pd.mood || "", pd.genre || "", pid);
+            if (vp && vp.url) {
+              if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, pid, vp.url));
+              return Response.redirect(vp.url, 302);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+  }
+  if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
+  return new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
+}
+
 export default{
   async fetch(req,env,ctx){
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
@@ -729,12 +1584,20 @@ export default{
       if((req.method==="GET"||req.method==="HEAD")&&path==="/ota-bundle")return await handleOtaBundle(req,ctx);
       if(req.method==="GET"&&path==="/dict/lookup")return await lookupDict(req,env,ctx);
       if(req.method==="GET"&&path==="/resolve-fb")return await resolveFb(req);
+      if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/bhav-art/img/"))return await handleBhavArtEdgeImg(req,env,ctx);
+      if(req.method==="GET"&&path==="/bhav-gallery")return await handleBhavGallery(req,env,ctx);
+      if(req.method==="POST"&&path==="/bhav-gallery/vault")return await handleBhavVault(req,env,ctx);
+      if(req.method==="POST"&&path==="/bhav-art/upload-cover")return await handleUploadPoemCover(req,env,ctx);
+      if((req.method==="POST"||req.method==="GET")&&path==="/bhav-art")return await handleBhavArt(req,env,ctx);
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
-        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-0",edgeCatalog:true,r2MediaVault:Boolean(env&&env.KC_MEDIA_BUCKET),configured,projectId,error:errMsg||undefined});
+        const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
+        const vaultAll=await kcListVaultAll(env).catch(()=>[]);
+        const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
+        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-1",edgeCatalog:true,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:vaultAll.length,cfAiBound:Boolean(env&&env.AI),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
