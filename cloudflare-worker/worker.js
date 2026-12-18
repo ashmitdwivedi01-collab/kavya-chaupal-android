@@ -1518,6 +1518,17 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
   try { artKey = decodeURIComponent(u.pathname.replace(/^\/bhav-art\/img\//, "")).replace(/[^a-zA-Z0-9_-]/g, ""); } catch (e) {}
   if (!artKey) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
 
+  // 0. Cloudflare Edge Cache FIRST (10ms instant delivery, ZERO Firestore hits, ignores ?kcr= retry query!)
+  let ec = null;
+  const cacheReq = new Request(`${u.origin}/bhav-art/img/${encodeURIComponent(artKey)}`, { method: "GET" });
+  try { ec = caches.default; } catch (e) {}
+  if (ec && req.method === "GET") {
+    try {
+      const hit = await ec.match(cacheReq);
+      if (hit) return hit;
+    } catch (e) {}
+  }
+
   let bytes = null, mime = "image/jpeg", srcTag = "";
   if (env && env.KC_BHAV_KV) {
     try {
@@ -1563,7 +1574,11 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
     }
   }
   if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
-  return new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
+  const imgResp = new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
+  if (ec && req.method === "GET" && ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(ec.put(cacheReq, imgResp.clone()).catch(() => {}));
+  }
+  return imgResp;
 }
 
 export default{

@@ -1299,20 +1299,31 @@
   window.kcGetOrCreatePoemCover = kcGetOrCreatePoemCover;
   window.kcFallbackBrokenPoemImg = function(imgEl, poemId) {
     if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
-    imgEl.dataset.kcFbDone = "1";
     try {
-      var badSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
+      var curSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
+      var origUrl = imgEl.dataset.kcOrigUrl || curSrc;
+      if (/^https?:\/\//i.test(origUrl)) {
+        imgEl.dataset.kcOrigUrl = origUrl;
+        var tries = Number(imgEl.dataset.kcRetries || 0);
+        if (tries < 3) {
+          imgEl.dataset.kcRetries = String(tries + 1);
+          var delayMs = tries === 0 ? 900 : (tries === 1 ? 2200 : 4500);
+          var cleanBase = origUrl.replace(/([?&])kcr=\d+(&?)/, function(m, p1, p2) { return p2 ? p1 : ""; });
+          setTimeout(function() {
+            if (!imgEl || !imgEl.isConnected) return;
+            imgEl.src = cleanBase + (cleanBase.indexOf("?") === -1 ? "?" : "&") + "kcr=" + (tries + 1);
+          }, delayMs);
+          return;
+        }
+      }
+      imgEl.dataset.kcFbDone = "1";
       var p = (poemId && window.state && Array.isArray(state.poems))
         ? state.poems.find(function(x) { return x && x.id === poemId; })
         : null;
-      if (poemId && _kcAiBhavCache && _kcAiBhavCache[poemId] === badSrc) {
-        delete _kcAiBhavCache[poemId];
-      }
+      // NEVER delete permanent saved URL from cache on transient network error
       var dna = kcExtractPoemVisualDNA(p || { id: poemId || "kavya", title: "काव्य चौपाल", mood: "भक्ति व आध्यात्म" });
       var svgFb = kcBuildInstantSvgCover(dna, true);
       imgEl.src = svgFb;
-      var fr = imgEl.closest ? imgEl.closest(".kc-poster-frame") : null;
-      if (fr) fr.removeAttribute("data-realvis");
     } catch (e) {}
   };
 
@@ -3962,7 +3973,7 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"" + (isRealHttpCov ? "eager" : "lazy") + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
