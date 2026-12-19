@@ -284,7 +284,8 @@
         stagePoemText: "",
 
         activeMusic: "off",
-        musicVolume: 0.25,
+        musicVolume: 0.18,
+      musicAutoDuck: true,
         customMusicName: "",
 
         showTeleprompter: false,
@@ -783,8 +784,10 @@
   window.kcStopRealMusicNow = function() { stopAmbientMusic(); };
   window.kcSetRealMusicVolume = function(v) {
     var st = ensureStudioState();
-    st.musicVolume = Math.max(0.05, Math.min(1.0, parseFloat(v) || 0.35));
+    st.musicVolume = Math.max(0.02, Math.min(0.60, parseFloat(v) || 0.18));
     if (studioRealAudioEl) studioRealAudioEl.volume = st.musicVolume;
+    var lbl = document.getElementById("kcs18-mus-vol-pct");
+    if (lbl) lbl.textContent = Math.round(st.musicVolume * 100) + "%";
   };
 
   function ensureRealAudioEl() {
@@ -842,7 +845,7 @@
     }
 
     el.loop = !!studioMusicLoopOn;
-    el.volume = Math.max(0.05, Math.min(1.0, Number(st.musicVolume || 0.35)));
+    el.volume = Math.max(0.02, Math.min(0.60, Number(st.musicVolume || 0.18)));
     activeMusicTrackId = trackId;
     st.activeMusic = trackId;
     st.customMusicName = target.name || "काव्यपाठ धुन";
@@ -1210,7 +1213,11 @@
     var isSd = (st.qualityMode === "sd");
     var isHd = (st.qualityMode === "hd");
     var facing = st.facingMode || "user";
-    var audCfg = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    var _isMultiLiveNow = !!(st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0);
+    // [Broadcast Voice Fix] In Solo Studio Recording, disable phone-call AEC/NS/AGC so Android uses full-bandwidth studio mic instead of crushing voice when background music plays!
+    var audCfg = _isMultiLiveNow
+      ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      : { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
 
     // ANDROID WEBVIEW ZERO-ZOOM FULL-SENSOR CONSTRAINTS:
     // On Android Camera2, passing aspectRatio: 9/16 or width < height forces software center-crop (2.5x-3x zoom!).
@@ -1381,7 +1388,8 @@
       prep.then(function() {
         var hasLiveMic = !!(hostCamStream && hostCamStream.getAudioTracks().some(function(t) { return t.readyState === "live"; }));
         if (hasLiveMic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return hostCamStream;
-        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+        var _recMulti = !!(st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0);
+        return navigator.mediaDevices.getUserMedia({ audio: _recMulti ? { echoCancellation: true, noiseSuppression: true, autoGainControl: true } : { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })
           .then(function(aSt) {
             if (hostCamStream && aSt && aSt.getAudioTracks().length) {
               aSt.getAudioTracks().forEach(function(tr) { hostCamStream.addTrack(tr); });
@@ -1593,12 +1601,20 @@
 
   // Lightweight Multi-Guest Program Compositor — ONLY runs when >=1 Guest is connected during Recording or Live!
   // Keeps Solo mode 100% pure hardware-direct with ZERO canvas overhead!
+  var mgDuckTimer = null;
+  var mgBgRmsAvg = 0.16;
+  var mgLastSpeechMs = 0;
+
   function stopMultiGuestMixer() {
     mgRunning = false;
     if (mgTimerInt) { clearTimeout(mgTimerInt); clearInterval(mgTimerInt); mgTimerInt = null; }
+    if (mgDuckTimer) { clearInterval(mgDuckTimer); mgDuckTimer = null; }
     Object.keys(mgAudioSources).forEach(function(k) {
-      try { mgAudioSources[k].src.disconnect(); } catch (e) {}
-      try { mgAudioSources[k].gain.disconnect(); } catch (e) {}
+      var n = mgAudioSources[k];
+      if (!n) return;
+      ["src", "hp", "eq", "gain", "analyser", "comp"].forEach(function(f) {
+        try { if (n[f]) n[f].disconnect(); } catch (e) {}
+      });
     });
     mgAudioSources = {};
     if (mgAudioCtx) {
@@ -1691,32 +1707,87 @@
       if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
       var st = ensureStudioState();
 
-      // Host mic source
+      // Host mic Broadcast Vocal Chain: Highpass (85Hz) -> Speech Clarity EQ (+3.5dB @ 2.8kHz) -> Vocal Boost (2.3x) -> Compressor -> Mix Dest
       if (hostCamStream && hostCamStream.getAudioTracks().length && !mgAudioSources.__host__) {
         var hSrc = mgAudioCtx.createMediaStreamSource(hostCamStream);
+        var hHp = mgAudioCtx.createBiquadFilter();
+        hHp.type = "highpass"; hHp.frequency.value = 85; hHp.Q.value = 0.7;
+        var hEq = mgAudioCtx.createBiquadFilter();
+        hEq.type = "peaking"; hEq.frequency.value = 2800; hEq.Q.value = 1.0; hEq.gain.value = 3.5;
         var hGain = mgAudioCtx.createGain();
-        hGain.gain.value = st.micMuted ? 0 : 1.0;
-        hSrc.connect(hGain); hGain.connect(mgAudioDest);
-        mgAudioSources.__host__ = { src: hSrc, gain: hGain };
+        hGain.gain.value = st.micMuted ? 0 : 2.3;
+        var hAn = mgAudioCtx.createAnalyser();
+        hAn.fftSize = 256;
+        var hComp = mgAudioCtx.createDynamicsCompressor();
+        hComp.threshold.value = -16; hComp.knee.value = 12; hComp.ratio.value = 3.5; hComp.attack.value = 0.005; hComp.release.value = 0.14;
+        hSrc.connect(hHp); hHp.connect(hEq); hEq.connect(hGain); hGain.connect(hAn); hAn.connect(hComp); hComp.connect(mgAudioDest);
+        mgAudioSources.__host__ = { src: hSrc, hp: hHp, eq: hEq, gain: hGain, analyser: hAn, comp: hComp };
       } else if (mgAudioSources.__host__) {
-        mgAudioSources.__host__.gain.gain.value = st.micMuted ? 0 : 1.0;
+        mgAudioSources.__host__.gain.gain.value = st.micMuted ? 0 : 2.3;
       }
 
-      // Optional real background music capture (via non-destructive captureStream so speaker playback NEVER breaks!)
+      // Background Music Chain with Vocal Pocket EQ (-4dB @ 2.2kHz) + Auto-Leveling + Real-Time Auto-Ducking!
       var musPlayingNow = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
       if (musPlayingNow && !mgAudioSources.__bgmusic__) {
         try {
           var bgSt = studioRealAudioEl.captureStream();
           if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().length) {
             var mSrc = mgAudioCtx.createMediaStreamSource(bgSt);
+            var mEq = mgAudioCtx.createBiquadFilter();
+            mEq.type = "peaking"; mEq.frequency.value = 2200; mEq.Q.value = 0.85; mEq.gain.value = -4.0;
+            var mAn = mgAudioCtx.createAnalyser();
+            mAn.fftSize = 256;
             var mGain = mgAudioCtx.createGain();
-            mGain.gain.value = Math.max(0.08, Math.min(0.65, Number(st.musicVolume || 0.35) * 0.75));
-            mSrc.connect(mGain); mGain.connect(mgAudioDest);
-            mgAudioSources.__bgmusic__ = { src: mSrc, gain: mGain };
+            mGain.gain.value = Math.max(0.02, Math.min(0.28, Number(st.musicVolume || 0.18) * 0.45));
+            mSrc.connect(mEq); mEq.connect(mAn); mAn.connect(mGain); mGain.connect(mgAudioDest);
+            mgAudioSources.__bgmusic__ = { src: mSrc, eq: mEq, analyser: mAn, gain: mGain };
+            mgBgRmsAvg = 0.16;
           }
         } catch (eBgM) {}
-      } else if (mgAudioSources.__bgmusic__) {
-        mgAudioSources.__bgmusic__.gain.gain.value = musPlayingNow ? Math.max(0.08, Math.min(0.65, Number(st.musicVolume || 0.35) * 0.75)) : 0;
+      } else if (mgAudioSources.__bgmusic__ && !musPlayingNow) {
+        try { mgAudioSources.__bgmusic__.gain.gain.setTargetAtTime(0, mgAudioCtx.currentTime, 0.06); } catch (e) {}
+      }
+
+      // Real-time 60ms Broadcast Auto-Ducking & Auto-Leveling loop (voice ALWAYS stays crisp above music!)
+      if (mgAudioSources.__bgmusic__ && !mgDuckTimer) {
+        var _vBuf = new Uint8Array(128);
+        var _mBuf = new Uint8Array(128);
+        mgDuckTimer = setInterval(function() {
+          try {
+            if (!mgAudioCtx || !mgAudioSources.__bgmusic__) return;
+            var curS = ensureStudioState();
+            var mNode = mgAudioSources.__bgmusic__;
+            var playing = !!(studioRealAudioEl && !studioRealAudioEl.paused);
+            if (!playing) {
+              mNode.gain.gain.setTargetAtTime(0, mgAudioCtx.currentTime, 0.06);
+              return;
+            }
+            // 1. Measure raw incoming music RMS to normalize Pre-Volume vs Post-Volume Android WebView differences!
+            if (mNode.analyser) {
+              mNode.analyser.getByteTimeDomainData(_mBuf);
+              var mSum = 0;
+              for (var mi = 0; mi < _mBuf.length; mi++) { var mv = (_mBuf[mi] - 128) / 128; mSum += mv * mv; }
+              var rawMRms = Math.sqrt(mSum / _mBuf.length);
+              if (rawMRms > 0.008) mgBgRmsAvg = mgBgRmsAvg * 0.90 + rawMRms * 0.10;
+            }
+            // 2. Measure poet's vocal energy with 420ms hold so music never pumps mid-word!
+            var isSpeaking = false;
+            var hNode = mgAudioSources.__host__;
+            if (curS.musicAutoDuck !== false && !curS.micMuted && hNode && hNode.analyser) {
+              hNode.analyser.getByteTimeDomainData(_vBuf);
+              var vSum = 0;
+              for (var vi = 0; vi < _vBuf.length; vi++) { var vv = (_vBuf[vi] - 128) / 128; vSum += vv * vv; }
+              var vRms = Math.sqrt(vSum / _vBuf.length);
+              if (vRms > 0.025) mgLastSpeechMs = Date.now();
+              isSpeaking = (Date.now() - mgLastSpeechMs) < 420;
+            }
+            var userVol = Math.max(0.02, Math.min(0.60, Number(curS.musicVolume || 0.18)));
+            // Broadcast target RMS: ~-34 dBFS while reciting, ~-26 dBFS during poetic pauses!
+            var targetRms = userVol * (isSpeaking ? 0.085 : 0.22);
+            var desiredGain = Math.max(0.015, Math.min(1.5, targetRms / Math.max(0.018, mgBgRmsAvg)));
+            mNode.gain.gain.setTargetAtTime(desiredGain, mgAudioCtx.currentTime, isSpeaking ? 0.06 : 0.35);
+          } catch (eDuck) {}
+        }, 60);
       }
 
       // Guest audio sources
@@ -3104,10 +3175,12 @@
           "<button type=\"button\" class=\"kcs18-chip " + (studioMusicLoopOn ? "active" : "") + "\" onclick=\"kcs16Action('toggleMusicLoop')\">🔁 लूप: " + (studioMusicLoopOn ? "ON" : "OFF") + "</button>" +
           (activeMusicTrackId ? "<button type=\"button\" class=\"kcs18-chip\" style=\"border-color:#DC2626; color:#DC2626;\" onclick=\"kcs16Action('music','off')\">⏹️ संगीत बंद</button>" : "") +
         "</div>" +
-        "<div style=\"display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--border); margin-bottom:8px;\">" +
-          "<span style=\"font-size:12px; font-weight:700; color:var(--primary);\">🔊 वॉल्यूम:</span>" +
-          "<input type=\"range\" min=\"0.05\" max=\"1\" step=\"0.05\" value=\"" + (st.musicVolume || 0.35) + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcs16Action('musicVol', this.value)\" />" +
+        "<div style=\"display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--border); margin-bottom:8px; flex-wrap:wrap;\">" +
+          "<span style=\"font-size:12px; font-weight:700; color:var(--primary);\">🔊 संगीत स्तर (<span id=\"kcs18-mus-vol-pct\">" + Math.round((st.musicVolume || 0.18) * 100) + "%</span>):</span>" +
+          "<input type=\"range\" min=\"0.02\" max=\"0.60\" step=\"0.02\" value=\"" + Number(st.musicVolume || 0.18).toFixed(2) + "\" style=\"flex:1; min-width:110px; accent-color:var(--primary);\" oninput=\"kcs16Action('musicVol', this.value)\" />" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.musicAutoDuck !== false ? "active" : "") + "\" style=\"padding:4px 9px; font-size:11px;\" onclick=\"kcs16Action('toggleAutoDuck')\">🎚️ ऑटो-डकिंग: " + (st.musicAutoDuck !== false ? "ON" : "OFF") + "</button>" +
         "</div>" +
+        "<div style=\"font-size:11px; color:var(--text-muted); margin:-3px 0 8px 2px;\">💡 स्टूडियो वोकल बूस्ट + ऑटो-डकिंग सक्रिय है: आपके बोलते ही संगीत स्वतः धीमा हो जाएगा। सर्वश्रेष्ठ गुणवत्ता हेतु ईयरबड/हेडफ़ोन लगाएँ।</div>" +
         tracksListHtml +
         adminCloudAddHtml;
     }
@@ -3764,8 +3837,17 @@
       return;
     }
     if (act === "musicVol") {
-      st.musicVolume = Math.max(0.05, Math.min(1.0, parseFloat(val) || 0.35));
+      st.musicVolume = Math.max(0.02, Math.min(0.60, parseFloat(val) || 0.18));
       if (studioRealAudioEl) studioRealAudioEl.volume = st.musicVolume;
+      var lblV = document.getElementById("kcs18-mus-vol-pct");
+      if (lblV) lblV.textContent = Math.round(st.musicVolume * 100) + "%";
+      return;
+    }
+    if (act === "toggleAutoDuck") {
+      st.musicAutoDuck = (st.musicAutoDuck === false) ? true : false;
+      var dDk = document.getElementById("kcs18-dock-body");
+      if (dDk && st.dockTab === "audio") dDk.innerHTML = buildDockBodyHTML();
+      toast(st.musicAutoDuck ? "🎚️ ऑटो-डकिंग चालू — बोलते समय संगीत स्वतः धीमा होगा ✓" : "🎚️ ऑटो-डकिंग बंद");
       return;
     }
     if (act === "cycleCountdown") {

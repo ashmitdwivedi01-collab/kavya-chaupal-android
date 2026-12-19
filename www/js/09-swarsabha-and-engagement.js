@@ -2222,7 +2222,6 @@
               var isNewInv = !ssState.stageInvite || Number(ssState.stageInvite.at || 0) !== Number(mine.stageInviteAt || 0);
               ssState.stageInvite = { role: mine.stageInviteRole, by: mine.stageInviteBy || "सूत्रधार", at: Number(mine.stageInviteAt || now) };
               if (isNewInv) {
-                ssPlayReactionSfx("🔔");
                 ssToast("📩 " + ssState.stageInvite.by + " ने आपको मंच पर आमन्त्रित किया है — ऊपर स्वीकार करें!");
               }
             } else {
@@ -2301,6 +2300,9 @@
               if (ssState.seenReactIds[chg.doc.id]) return;
               ssState.seenReactIds[chg.doc.id] = true;
               var rd = chg.doc.data() || {};
+              if (rd.kind === "sfx" && rd.sfxId) {
+                ssPlayRealSfxFile(rd.sfxId, false);
+              }
               spawnSwarSabhaDaad(rd.emoji || "👏", rd.label || "", rd.from || "");
             }
           });
@@ -2334,86 +2336,63 @@
     }
   };
 
-  // Realistic Acoustic Mehfil Reaction Sound Effects (Applause bursts, Laugh chime, Bell — ZERO continuous drone!)
-  var _ssSfxCtx = null;
-  function ssPlayReactionSfx(emoji) {
+  // ==================== REAL RECORDED MEHFIL SOUND EFFECTS (100% REAL AUDIO — ZERO FAKE SYNTH/TOY BEEPS!) ====================
+  var SS_REAL_SFX_BASE = "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/";
+  var SS_REAL_SFX_LIST = [
+    { id: "clap",  emoji: "👏", label: "असली तालियाँ",    file: "sfx_clap.m4a" },
+    { id: "laugh", emoji: "😂", label: "असली हँसी",       file: "sfx_laugh.m4a" },
+    { id: "wah",   emoji: "🙌", label: "वाह-वाह / दाद",   file: "sfx_wah.m4a" },
+    { id: "cheer", emoji: "🎉", label: "मंच उत्साह",      file: "sfx_cheer.m4a" }
+  ];
+  var _ssSfxAudioEl = null;
+
+  function ssPlayRealSfxFile(sfxId, isLocalTrigger) {
     try {
       if (!ssState.sfxEnabled || ssState.speakerAudioMuted) return;
       var nowMs = Date.now();
-      if (nowMs - (ssState.lastSfxAt || 0) < 850) return;
+      if (!isLocalTrigger && (nowMs - (ssState.lastSfxAt || 0) < 1200)) return;
       ssState.lastSfxAt = nowMs;
-      var AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      if (!_ssSfxCtx || _ssSfxCtx.state === "closed") _ssSfxCtx = new AC();
-      if (_ssSfxCtx.state === "suspended") _ssSfxCtx.resume().catch(function() {});
-      var ctx = _ssSfxCtx;
-      var t0 = ctx.currentTime;
-
-      if (emoji === "👏") {
-        // Multi-hand natural applause: 13 staggered short bandpass noise bursts (sounds like real mehfil clapping!)
-        var bufLen = Math.floor(ctx.sampleRate * 0.085);
-        var noiseBuf = ctx.createBuffer(1, bufLen, ctx.sampleRate);
-        var ch = noiseBuf.getChannelData(0);
-        for (var i = 0; i < bufLen; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.018));
-        var offsets = [0, 0.06, 0.11, 0.17, 0.23, 0.30, 0.36, 0.44, 0.52, 0.61, 0.72, 0.84, 0.98];
-        offsets.forEach(function(off, idx) {
-          var src = ctx.createBufferSource();
-          src.buffer = noiseBuf;
-          var bp = ctx.createBiquadFilter();
-          bp.type = "bandpass";
-          bp.frequency.setValueAtTime(950 + (idx % 5) * 260 + Math.random() * 180, t0 + off);
-          bp.Q.value = 1.4;
-          var g = ctx.createGain();
-          var peak = (idx < 9 ? 0.24 : 0.14) * (0.75 + Math.random() * 0.4);
-          g.gain.setValueAtTime(0.0001, t0 + off);
-          g.gain.linearRampToValueAtTime(peak, t0 + off + 0.006);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + off + 0.08);
-          src.connect(bp); bp.connect(g); g.connect(ctx.destination);
-          src.start(t0 + off);
-        });
-      } else if (emoji === "😂") {
-        // Cheerful rhythmic Ha-Ha-Ha playful plucked chime!
-        var laughNotes = [587.33, 659.25, 523.25, 587.33, 493.88];
-        laughNotes.forEach(function(fr, idx) {
-          var o = ctx.createOscillator();
-          var g = ctx.createGain();
-          o.type = "triangle";
-          o.frequency.setValueAtTime(fr, t0 + idx * 0.11);
-          o.frequency.exponentialRampToValueAtTime(fr * 0.86, t0 + idx * 0.11 + 0.09);
-          g.gain.setValueAtTime(0.0001, t0 + idx * 0.11);
-          g.gain.linearRampToValueAtTime(0.16, t0 + idx * 0.11 + 0.015);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + idx * 0.11 + 0.10);
-          o.connect(g); g.connect(ctx.destination);
-          o.start(t0 + idx * 0.11);
-          o.stop(t0 + idx * 0.11 + 0.11);
-        });
-      } else {
-        // Warm soft literary bell chime (for 🙏 Naman, 🌹 Wah, 🪔 Deep, ✨ Uttam, 🔔 Invite)
-        var freqs = (emoji === "🔔") ? [659.25, 880] : [523.25, 783.99];
-        freqs.forEach(function(fr, idx) {
-          var o = ctx.createOscillator();
-          var g = ctx.createGain();
-          o.type = "sine";
-          o.frequency.setValueAtTime(fr, t0 + idx * 0.08);
-          g.gain.setValueAtTime(0.0001, t0 + idx * 0.08);
-          g.gain.linearRampToValueAtTime(0.11, t0 + idx * 0.08 + 0.02);
-          g.gain.exponentialRampToValueAtTime(0.0001, t0 + idx * 0.08 + 0.45);
-          o.connect(g); g.connect(ctx.destination);
-          o.start(t0 + idx * 0.08);
-          o.stop(t0 + idx * 0.08 + 0.48);
-        });
+      var item = SS_REAL_SFX_LIST.find(function(x) { return x.id === sfxId; });
+      if (!item) return;
+      if (!_ssSfxAudioEl) {
+        _ssSfxAudioEl = new Audio();
+        _ssSfxAudioEl.crossOrigin = "anonymous";
+        _ssSfxAudioEl.preload = "auto";
       }
-    } catch (eSfx) {}
+      try { _ssSfxAudioEl.pause(); _ssSfxAudioEl.currentTime = 0; } catch (e) {}
+      _ssSfxAudioEl.onerror = function() {
+        if (isLocalTrigger) {
+          ssToast("ℹ️ ‘" + item.label + "’ की असली ऑडियो फ़ाइल (" + item.file + ") अभी audio-library में जोड़ी जानी है");
+        }
+      };
+      _ssSfxAudioEl.volume = 0.85;
+      _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file);
+      _ssSfxAudioEl.play().catch(function() {});
+    } catch (e) {}
   }
+
+  window.ssSendRealSfx = function(sfxId) {
+    var item = SS_REAL_SFX_LIST.find(function(x) { return x.id === sfxId; });
+    if (!item) return;
+    var me = ssGetMyIdentity();
+    ssPlayRealSfxFile(item.id, true);
+    spawnSwarSabhaDaad(item.emoji, item.label, me.name);
+    if (!db || !ssState.activeRoomId) return;
+    var docId = "sfx_" + Date.now() + "_" + Math.floor(Math.random() * 9999);
+    ssState.seenReactIds[docId] = true;
+    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+      .collection("reactions").doc(docId)
+      .set({ kind: "sfx", sfxId: item.id, emoji: item.emoji, label: item.label, from: me.name, peerId: me.peerId, createdAt: Date.now() })
+      .catch(function() {});
+  };
 
   window.ssToggleReactionSfx = function() {
     ssState.sfxEnabled = !ssState.sfxEnabled;
-    ssToast(ssState.sfxEnabled ? "🔔 ताली व दाद ध्वनि चालू ✓" : "🔕 ताली व दाद ध्वनि बंद");
+    ssToast(ssState.sfxEnabled ? "🔊 साउंड इफ़ेक्ट्स चालू ✓" : "🔇 साउंड इफ़ेक्ट्स बंद");
     renderSwarSabhaRoom();
   };
 
   function spawnSwarSabhaDaad(emoji, label, fromName) {
-    ssPlayReactionSfx(emoji || "👏");
     var stage = document.getElementById("ss24-daad-stage") || document.getElementById("dad-burst-layer");
     if (!stage) return;
     // Launch 3 celebratory floating emojis
@@ -3401,11 +3380,11 @@
     var isRealMusicOn = !!(typeof window.kcGetActiveRealMusicId === "function" && window.kcGetActiveRealMusicId());
     var footerHtml =
       '<div class="ss-react-row">' +
-        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'👏\',\'ताली व वाह-वाह\')">👏 ताली</button>' +
-        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'😂\',\'हास्य-आनंद\')">😂 हँसी</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'👏\',\'वाह-वाह\')">👏 वाह</button>' +
         '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🙏\',\'नमन\')">🙏 नमन</button>' +
-        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🌹\',\'अद्भुत\')">🌹 वाह</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🌹\',\'अद्भुत\')">🌹 अद्भुत</button>' +
         '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🪔\',\'ज्योतिर्मय\')">🪔 दीप</button>' +
+        '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'✨\',\'अति-उत्तम\')">✨ उत्तम</button>' +
       '</div>' +
       '<div class="ss-ctrl-row">' +
         (amSpeaker
@@ -3417,6 +3396,7 @@
         (canMod ? '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "hands" || handsCnt > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'hands\')">✋ कतार (' + handsCnt + ')</button>' : '') +
         '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "chat" || ssState.unreadChatCount > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'chat\')">💬 संवाद' + unreadTxt + '</button>' +
         (canMod ? '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "pin" || hasPinned ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'pin\')">📜 पट्ट' + (hasPinned ? ' ✓' : '') + '</button>' : '') +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "sfx" ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'sfx\')">🎭 साउंड</button>' +
         '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "music" || isRealMusicOn ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'music\')">' + (isRealMusicOn ? "🎵 संगीत ON" : "🎵 संगीत") + '</button>' +
         '<button type="button" class="ss-ctrl-btn muted" onclick="ssCloseOrLeave()">🚪 सभा छोड़ें</button>' +
         (amHostOrAdm ? '<button type="button" class="ss-ctrl-btn muted" style="background:#991B1B;border-color:#FCA5A5;" onclick="ssConfirmEndSabhaDialog()">⏹️ समाप्त</button>' : '') +
@@ -3516,6 +3496,22 @@
         '<div style="display:flex; gap:7px; margin-top:6px; flex-wrap:wrap;">' +
           '<button type="button" class="ss-ctrl-btn" onclick="window.ssCopyReadPad()">📋 कॉपी करें</button>' +
           '<button type="button" class="ss-ctrl-btn muted" onclick="window.ssClearReadPad()">🗑️ साफ़ करें</button>' +
+        '</div>';
+    } else if (ssState.openDrawer === "sfx") {
+      if (!forceRebuild && curMode === "sfx") return;
+      drawer.setAttribute("data-drawer-mode", "sfx");
+      var sfxBtns = SS_REAL_SFX_LIST.map(function(s) {
+        return '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSendRealSfx(\'' + s.id + '\')">' + s.emoji + ' ' + ssEsc(s.label) + '</button>';
+      }).join("");
+      drawer.innerHTML =
+        '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">🎭 महफ़िल साउंड इफ़ेक्ट्स (असली ऑडियो)</strong>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
+        '</div>' +
+        '<div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">' + sfxBtns + '</div>' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:rgba(255,249,236,0.8);">' +
+          '<span>केवल असली रिकॉर्डेड ऑडियो (शून्य कंप्यूटर/खिलौना साउंड)</span>' +
+          '<button type="button" class="ss-hdr-pill" onclick="ssToggleReactionSfx(); renderSwarSabhaDrawer(true);">' + (ssState.sfxEnabled ? "🔊 साउंड: ON" : "🔇 साउंड: OFF") + '</button>' +
         '</div>';
     } else if (ssState.openDrawer === "music") {
       if (!forceRebuild && curMode === "music") return;
