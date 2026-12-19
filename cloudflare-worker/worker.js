@@ -1,6 +1,6 @@
 // KC_BUILD_2026_12_10_V1_0_0_PLAYSTORE_READY
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
-const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=45e3,EDGE_TTL=45;
+const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=600e3,EDGE_TTL=600;
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
 const jr=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({},CORS,h||{})});
 const ne=e=>String(e||"").trim().toLowerCase();
@@ -62,12 +62,20 @@ async function qEmailIn(p,t,parent,fld,emails,el=null){
 }
 async function handleCatalog(part,req,env,ctx){
   const fresh=new URL(req.url).searchParams.get("fresh")==="1",cu=new URL(req.url);cu.pathname=`/catalog/${part}`;cu.search="";
-  const ck=new Request(cu.toString(),{method:"GET"}),now=Date.now(),cc=fresh?"no-store, max-age=0":`public, max-age=15, s-maxage=45, stale-while-revalidate=60`;
+  const ck=new Request(cu.toString(),{method:"GET"}),staleUrl=new URL(req.url);staleUrl.pathname=`/catalog/${part}_backup`;staleUrl.search="";
+  const staleCk=new Request(staleUrl.toString(),{method:"GET"}),now=Date.now();
+  const cc=fresh?"no-store, max-age=0":`public, max-age=120, s-maxage=600, stale-while-revalidate=3600`;
   const mk=(b,x)=>new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"X-KC-Cache":x})});
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
   let ec=null;try{ec=caches.default;}catch(e){}
   if(!fresh&&ec){const h=await ec.match(ck);if(h){const txt=await h.text();_mc[part]={b:txt,t:now};return mk(txt,"HIT-EDGE");}}
   if(!fresh&&_inf[part]){const sb=await _inf[part];if(sb)return mk(sb,"HIT-COALESCED");}
+  const serveStaleOn429=async(fe)=>{
+    if(_mc[part].b)return mk(_mc[part].b,"STALE-MEM-ON-429");
+    if(ec){const sh=await ec.match(staleCk).catch(()=>null);if(sh){const st=await sh.text();if(st&&st.length>40){_mc[part]={b:st,t:now};return mk(st,"STALE-EDGE-ON-429");}}}
+    if(env&&env.KC_BHAV_KV){const kvB=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);if(kvB&&kvB.length>40){_mc[part]={b:kvB,t:now};return mk(kvB,"STALE-KV-ON-429");}}
+    return jr({ok:false,error:"firestore_quota_exceeded_429",details:fe.slice(0,4)},503);
+  };
   let resF=null;if(!fresh)_inf[part]=new Promise(r=>{resF=r;});
   const fin=v=>{if(resF){try{resF(v);}catch(e){}resF=null;}_inf[part]=null;};
   try{
@@ -75,62 +83,55 @@ async function handleCatalog(part,req,env,ctx){
     if(part==="core"){
       const[settings,poems,poets,admins,analyticsStats,analyticsDaily,customRiddles,customSahityakars]=await Promise.all([
         getDoc(p,tk,"kavya_chaupal_data/settings").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/poems/items",10,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/poets/items",10,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/admins/items",2,150,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/poems/items",4,300,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/poets/items",3,300,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/admins/items",1,150,fe).catch(()=>[]),
         getDoc(p,tk,"kavya_chaupal_data/analytics_stats").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",5,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/custom_riddles/items",1,120,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/custom_sahityakars/items",1,120,fe).catch(()=>[])
+        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",1,60,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/custom_riddles/items",1,60,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/custom_sahityakars/items",1,60,fe).catch(()=>[])
       ]);
-      if(fe.length&&!poems.length&&!poets.length)return _mc.core.b?mk(_mc.core.b,"STALE-ON-ERR"):jr({ok:false,error:"firestore_unavailable",details:fe.slice(0,3)},503);
-      // [Auto-Relink Already-Generated Covers] Attach existing bhav_art_store images to any poem missing its URL!
-      try {
-        const originNow = new URL(req.url).origin;
-        const artMap = await kcListBhavArtPoemMap(env, originNow, false).catch(() => ({}));
-        const toPatch = [];
-        for (const pm of poems) {
-          if (!pm || !pm.id) continue;
-          const hasPerm = (u) => typeof u === "string" && /^https?:\/\//i.test(u.trim()) && !u.includes("pollinations.ai") && !u.includes("images.unsplash.com") && !u.includes("upload.wikimedia.org");
-          const curU = hasPerm(pm.customCover) ? pm.customCover.trim() : (hasPerm(pm.aiBhavImage) ? pm.aiBhavImage.trim() : (hasPerm(pm.bhavImage) ? pm.bhavImage.trim() : ""));
-          if (curU) {
-            if (!pm.aiBhavImage) pm.aiBhavImage = curU;
-            if (!pm.bhavImage || String(pm.bhavImage).indexOf("data:image/svg") === 0) pm.bhavImage = curU;
-          } else if (artMap[pm.id]) {
-            const recoveredUrl = artMap[pm.id];
-            pm.aiBhavImage = recoveredUrl;
-            pm.bhavImage = recoveredUrl;
-            pm.coverLocked = true;
-            if (toPatch.length < 18) toPatch.push({ id: pm.id, url: recoveredUrl });
-          }
+      if(fe.length&&!poems.length&&!poets.length)return await serveStaleOn429(fe);
+      // Normalize permanent cover URLs in-memory (ZERO extra Firestore reads!)
+      const hasPerm=(u)=>typeof u==="string"&&/^https?:\/\//i.test(u.trim())&&!u.includes("pollinations.ai")&&!u.includes("images.unsplash.com")&&!u.includes("upload.wikimedia.org");
+      for(const pm of poems){
+        if(!pm)continue;
+        const curU=hasPerm(pm.customCover)?pm.customCover.trim():(hasPerm(pm.aiBhavImage)?pm.aiBhavImage.trim():(hasPerm(pm.bhavImage)?pm.bhavImage.trim():""));
+        if(curU){
+          if(!pm.aiBhavImage)pm.aiBhavImage=curU;
+          if(!pm.bhavImage||String(pm.bhavImage).indexOf("data:image/svg")===0)pm.bhavImage=curU;
         }
-        if (toPatch.length && ctx && typeof ctx.waitUntil === "function") {
-          ctx.waitUntil(Promise.all(toPatch.map(x => kcPatchPoemAiBhavUrl(env, x.id, x.url))).catch(() => {}));
-        }
-      } catch (eRelink) {}
+      }
       pay={ok:true,part:"core",cachedAt:now,settings:settings||null,poems,poets,admins,analyticsStats:analyticsStats||null,analyticsDaily,customRiddles,customSahityakars};
     }else{
       const[events,videos,ebooks,competition,comments,follows,socialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh]=await Promise.all([
-        listPlain(p,tk,"kavya_chaupal_data/events/items",1,120,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/videos/items",2,200,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/ebooks/items",2,200,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/events/items",1,80,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/videos/items",1,120,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/ebooks/items",1,100,fe).catch(()=>[]),
         getDoc(p,tk,"kavya_chaupal_data/competition").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/comments/items",4,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/follows/items",4,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/social_users/items",4,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/custom_chhands/items",2,150,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/studio_music/items",1,100,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/arooz_lexicon/items",2,300,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/shabdakosh/items",3,300,fe).catch(()=>[])
+        listPlain(p,tk,"kavya_chaupal_data/comments/items",1,250,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/follows/items",1,250,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/social_users/items",1,250,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/custom_chhands/items",1,100,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/studio_music/items",1,80,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/arooz_lexicon/items",1,200,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/shabdakosh/items",1,200,fe).catch(()=>[])
       ]);
-      if(fe.length>=3&&!events.length&&!videos.length&&!socialUsers.length)return _mc.extra.b?mk(_mc.extra.b,"STALE-ON-ERR"):jr({ok:false,error:"firestore_unavailable",details:fe.slice(0,3)},503);
+      if(fe.length>=3&&!events.length&&!videos.length&&!socialUsers.length)return await serveStaleOn429(fe);
       pay={ok:true,part:"extra",cachedAt:now,events,videos,ebooks,competition:competition||null,comments,follows,socialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh};
     }
     const bs=JSON.stringify(pay);_mc[part]={b:bs,t:now};const resp=mk(bs,"MISS-REFRESHED");
-    const cResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=15, s-maxage=45, stale-while-revalidate=60","X-KC-Cache":"EDGE-STORED"})});
-    if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,cResp));
+    const cResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=120, s-maxage=600, stale-while-revalidate=3600","X-KC-Cache":"EDGE-STORED"})});
+    const bResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=86400","X-KC-Cache":"EDGE-BACKUP"})});
+    if(ec&&ctx&&typeof ctx.waitUntil==="function"){
+      ctx.waitUntil(ec.put(ck,cResp).catch(()=>{}));
+      ctx.waitUntil(ec.put(staleCk,bResp).catch(()=>{}));
+    }
+    if(env&&env.KC_BHAV_KV&&ctx&&typeof ctx.waitUntil==="function"&&bs.length<20000000){
+      ctx.waitUntil(env.KC_BHAV_KV.put(`catalog_backup_${part}`,bs).catch(()=>{}));
+    }
     fin(bs);return resp;
-  }catch(e){fin("");if(_mc[part].b)return mk(_mc[part].b,"STALE-ON-ERR");throw e;}finally{fin("");}
+  }catch(e){fin("");return await serveStaleOn429([String((e&&e.message)||e)]);}finally{fin("");}
 }
 async function handlePurge(req){
   let tgt="both";try{const b=await req.json();if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;}catch(e){}
@@ -1017,7 +1018,7 @@ async function kcGetFreeAiCfg(env) {
 // ==================== SELF-OWNED PERMANENT SARASWAT VAULT (FIRESTORE — 0% EXTERNAL DEPENDENCY) ====================
 async function kcListVaultAll(env, forceRefresh = false) {
   const now = Date.now();
-  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 120000) return _vaultMem.items;
+  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 1800000) return _vaultMem.items;
   try {
     const sa = getSA(env), tk = await getTok(sa);
     const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/saraswat_art_vault/items", 3, 300).catch(() => []);
@@ -1360,10 +1361,14 @@ async function kcListBhavArtPoemMap(env, origin, forceRefresh = false) {
 async function handleBhavArtSyncAll(req, env) {
   const origin = new URL(req.url).origin;
   const sa = getSA(env), tk = await getTok(sa);
+  const fe = [];
   const [poems, artMap] = await Promise.all([
-    listPlain(sa.project_id, tk, "kavya_chaupal_data/poems/items", 10, 300).catch(() => []),
+    listPlain(sa.project_id, tk, "kavya_chaupal_data/poems/items", 4, 300, fe).catch(() => []),
     kcListBhavArtPoemMap(env, origin, true)
   ]);
+  if (fe.length && !poems.length) {
+    return jr({ ok: false, error: "firestore_quota_exceeded_429", details: fe, note: "Firebase Spark Free daily quota resets at 1:30 PM IST (Midnight PST)." }, 503);
+  }
   const hasPerm = (u) => typeof u === "string" && /^https?:\/\//i.test(u.trim()) && !u.includes("pollinations.ai") && !u.includes("images.unsplash.com") && !u.includes("upload.wikimedia.org");
   let alreadyHave = 0, relinked = 0, stillMissing = 0;
   const jobs = [];
@@ -1724,9 +1729,8 @@ export default{
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
-        const vaultAll=await kcListVaultAll(env).catch(()=>[]);
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-0",edgeCatalog:true,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:vaultAll.length,cfAiBound:Boolean(env&&env.AI),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-quota-shield-v1-0-3",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

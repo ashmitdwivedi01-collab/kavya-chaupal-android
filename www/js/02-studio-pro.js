@@ -659,12 +659,25 @@
 
   
 
-  /* ---------------- 4. 100% REAL ACOUSTIC MP3/WAV STUDIO MUSIC LIBRARY (ZERO ROBOTIC OSCILLATORS!) ---------------- */
+  /* ---------------- 4. 100% REAL ACOUSTIC BUNDLED + MP3/M4A STUDIO MUSIC LIBRARY (ZERO ROBOTIC OSCILLATORS!) ---------------- */
   var studioRealAudioEl = null;
   var studioMusicLibrary = []; // Local persistent tracks from IndexedDB
-  var studioCloudMusic = [];   // Official real acoustic MP3/WAV tracks uploaded by Admin for ALL poets
+  var studioCloudMusic = [];   // Official real acoustic MP3/WAV tracks uploaded by Admin via Firestore
   var studioMusicLoopOn = true;
   var activeMusicTrackId = "";
+
+  // 9 Official Studio-Quality Real Acoustic Tracks bundled offline inside www/audio/ (0ms load, 0 quota!)
+  var STUDIO_OFFICIAL_BUNDLED_MUSIC = [
+    { id: "kc_dhun_literary",  name: "🪔 सारस्वत साहित्यिक वातावरण", mood: "गीत, कविता व काव्यपाठ",    url: "./audio/literary_atmosphere.m4a", isBundled: true },
+    { id: "kc_dhun_chand",     name: "🌙 चाँद महफ़िल",               mood: "ग़ज़ल, शेर व संध्या गोष्ठी", url: "./audio/chand_mehfil.m4a",        isBundled: true },
+    { id: "kc_dhun_bansuri1",  name: "🪈 गोधूलि बाँसुरी (भाग 1)",   mood: "प्रेम, संवेदना व गीत",      url: "./audio/twilight_bansuri_1.m4a",  isBundled: true },
+    { id: "kc_dhun_bansuri2",  name: "🪈 गोधूलि बाँसुरी (भाग 2)",   mood: "मधुर आलाप व नवगीत",         url: "./audio/twilight_bansuri_2.m4a",  isBundled: true },
+    { id: "kc_dhun_sitar",     name: "🌧️ सावन संध्या सितार",         mood: "विरह, स्मृति व शृंगार",     url: "./audio/rainy_evening_sitar.m4a", isBundled: true },
+    { id: "kc_dhun_subah",     name: "🌅 सुबह का स्वर",              mood: "भक्ति, वंदना व प्रेरणा",     url: "./audio/subah_ka_swar.m4a",       isBundled: true },
+    { id: "kc_dhun_kaal",      name: "⏳ काल की आवाज़",              mood: "चिन्तन, दर्शन व गम्भीर काव्य", url: "./audio/kaal_ki_awaaz.m4a",    isBundled: true },
+    { id: "kc_dhun_veer1",     name: "🔥 वीर रस व ओज (भाग 1)",       mood: "राष्ट्रभक्ति, शौर्य व ललकार", url: "./audio/veer_ras_1.m4a",       isBundled: true },
+    { id: "kc_dhun_veer2",     name: "🥁 वीर रस व ओज (भाग 2)",       mood: "रणभेरी, क्रान्ति व हुंकार",  url: "./audio/veer_ras_2.m4a",        isBundled: true }
+  ];
 
   function openMusicDB() {
     return new Promise(function(resolve, reject) {
@@ -758,9 +771,10 @@
   window.kcSyncOfficialStudioMusicNow = syncCloudOfficialMusic;
 
   window.kcGetAllRealMusicTracks = function() {
-    var cld = (studioCloudMusic || []).map(function(t) { return { id: t.id, name: t.name || "आधिकारिक मंच धुन", url: t.url, isCloud: true }; });
-    var loc = (studioMusicLibrary || []).map(function(t) { return { id: t.id, name: t.name || "निजी MP3 धुन", isCloud: false }; });
-    return cld.concat(loc);
+    var bnd = STUDIO_OFFICIAL_BUNDLED_MUSIC.map(function(t) { return { id: t.id, name: t.name, mood: t.mood, url: t.url, isBundled: true, isCloud: false }; });
+    var cld = (studioCloudMusic || []).map(function(t) { return { id: t.id, name: t.name || "आधिकारिक मंच धुन", mood: "क्लाउड आधिकारिक धुन", url: t.url, isBundled: false, isCloud: true }; });
+    var loc = (studioMusicLibrary || []).map(function(t) { return { id: t.id, name: t.name || "निजी MP3 धुन", mood: "आपकी सहेजी गई धुन", isBundled: false, isCloud: false }; });
+    return bnd.concat(cld).concat(loc);
   };
   window.kcGetActiveRealMusicId = function() {
     return (studioRealAudioEl && !studioRealAudioEl.paused) ? activeMusicTrackId : "";
@@ -798,9 +812,10 @@
       stopAmbientMusic();
       return;
     }
+    var bndRec = STUDIO_OFFICIAL_BUNDLED_MUSIC.find(function(x) { return x && x.id === trackId; });
     var locRec = studioMusicLibrary.find(function(x) { return x && x.id === trackId; });
     var cldRec = studioCloudMusic.find(function(x) { return x && x.id === trackId; });
-    var target = locRec || cldRec;
+    var target = bndRec || locRec || cldRec;
     if (!target) {
       toast("यह संगीत ट्रैक उपलब्ध नहीं है");
       return;
@@ -813,11 +828,16 @@
       el._kcObjUrl = "";
     }
 
-    if (locRec && locRec.blob) {
+    if (bndRec && bndRec.url) {
+      el.removeAttribute("crossorigin");
+      el.src = bndRec.url;
+    } else if (locRec && locRec.blob) {
+      el.removeAttribute("crossorigin");
       var u = URL.createObjectURL(locRec.blob);
       el._kcObjUrl = u;
       el.src = u;
     } else if (cldRec && cldRec.url) {
+      el.crossOrigin = "anonymous";
       el.src = cldRec.url;
     }
 
@@ -968,10 +988,10 @@
       stopAmbientMusic();
       return { playing: false, name: "" };
     }
-    var first = studioCloudMusic[0] || studioMusicLibrary[0] || null;
+    var first = STUDIO_OFFICIAL_BUNDLED_MUSIC[0] || studioCloudMusic[0] || studioMusicLibrary[0] || null;
     if (first) {
       playRealMusicTrackById(first.id);
-      return { playing: true, name: first.name || "महफ़िल धुन" };
+      return { playing: true, name: first.name || "सारस्वत साहित्यिक वातावरण" };
     }
     return { playing: false, needsUpload: true };
   };
@@ -1682,6 +1702,23 @@
         mgAudioSources.__host__.gain.gain.value = st.micMuted ? 0 : 1.0;
       }
 
+      // Optional real background music capture (via non-destructive captureStream so speaker playback NEVER breaks!)
+      var musPlayingNow = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
+      if (musPlayingNow && !mgAudioSources.__bgmusic__) {
+        try {
+          var bgSt = studioRealAudioEl.captureStream();
+          if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().length) {
+            var mSrc = mgAudioCtx.createMediaStreamSource(bgSt);
+            var mGain = mgAudioCtx.createGain();
+            mGain.gain.value = Math.max(0.08, Math.min(0.65, Number(st.musicVolume || 0.35) * 0.75));
+            mSrc.connect(mGain); mGain.connect(mgAudioDest);
+            mgAudioSources.__bgmusic__ = { src: mSrc, gain: mGain };
+          }
+        } catch (eBgM) {}
+      } else if (mgAudioSources.__bgmusic__) {
+        mgAudioSources.__bgmusic__.gain.gain.value = musPlayingNow ? Math.max(0.08, Math.min(0.65, Number(st.musicVolume || 0.35) * 0.75)) : 0;
+      }
+
       // Guest audio sources
       var activeIds = {};
       Object.keys(st.guestPeers || {}).forEach(function(gid) {
@@ -1699,7 +1736,7 @@
         }
       });
       Object.keys(mgAudioSources).forEach(function(k) {
-        if (k !== "__host__" && !activeIds[k]) {
+        if (k !== "__host__" && k !== "__bgmusic__" && !activeIds[k]) {
           try { mgAudioSources[k].src.disconnect(); } catch (e) {}
           try { mgAudioSources[k].gain.disconnect(); } catch (e) {}
           delete mgAudioSources[k];
@@ -1979,15 +2016,16 @@
       scheduleNextFrame();
     }
 
-    if (gIds.length > 0) syncMultiGuestAudioSources();
+    var _hasBgMusMix = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
+    if (gIds.length > 0 || _hasBgMusMix) syncMultiGuestAudioSources();
 
     if (!mgProgramStream || !mgProgramStream.active) {
       var out = new MediaStream();
       var vSt = mgCanvas.captureStream ? mgCanvas.captureStream(24) : null;
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
-      // For Solo recording: attach DIRECT raw mic track (ZERO AudioContext latency or stutter!). For Multi-guest: mixed audio!
-      if (gIds.length > 0 && mgAudioDest && mgAudioDest.stream.getAudioTracks().length) {
+      // Mix mic + real background music (or guests) when active; otherwise direct zero-latency raw mic track!
+      if ((gIds.length > 0 || _hasBgMusMix) && mgAudioDest && mgAudioDest.stream.getAudioTracks().length) {
         out.addTrack(mgAudioDest.stream.getAudioTracks()[0]);
       } else if (hostCamStream && hostCamStream.getAudioTracks().length) {
         out.addTrack(hostCamStream.getAudioTracks()[0]);
@@ -2813,8 +2851,9 @@
     }
     if (mode === "music") {
       if (!studioCloudMusic.length) syncCloudOfficialMusic(false);
-      var allTr = studioCloudMusic.map(function(t) { return { id: t.id, name: t.name, isCloud: true }; })
-        .concat(studioMusicLibrary.map(function(t) { return { id: t.id, name: t.name, isCloud: false }; }));
+      var allTr = STUDIO_OFFICIAL_BUNDLED_MUSIC.map(function(t) { return { id: t.id, name: t.name, isBundled: true, isCloud: false }; })
+        .concat(studioCloudMusic.map(function(t) { return { id: t.id, name: t.name, isBundled: false, isCloud: true }; }))
+        .concat(studioMusicLibrary.map(function(t) { return { id: t.id, name: t.name, isBundled: false, isCloud: false }; }));
       return "" +
         "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px;\">" +
           "<strong style=\"font-size:12.5px; color:#FEF08A;\">🎵 असली काव्यपाठ संगीत (MP3/WAV)</strong>" +
@@ -3017,21 +3056,22 @@
 
     if (tab === "audio") {
       if (!studioCloudMusic.length) syncCloudOfficialMusic(false);
-      var allTracks = studioCloudMusic.map(function(t) { return { id: t.id, name: t.name, isCloud: true }; })
-        .concat(studioMusicLibrary.map(function(t) { return { id: t.id, name: t.name, isCloud: false }; }));
+      var allTracks = STUDIO_OFFICIAL_BUNDLED_MUSIC.map(function(t) { return { id: t.id, name: t.name, mood: t.mood, isBundled: true, isCloud: false }; })
+        .concat(studioCloudMusic.map(function(t) { return { id: t.id, name: t.name, mood: "आधिकारिक क्लाउड मंच धुन", isBundled: false, isCloud: true }; }))
+        .concat(studioMusicLibrary.map(function(t) { return { id: t.id, name: t.name, mood: "आपकी सहेजी गई असली धुन", isBundled: false, isCloud: false }; }));
 
       var tracksListHtml = allTracks.length
         ? allTracks.map(function(tr) {
             var isPlay = (activeMusicTrackId === tr.id && studioRealAudioEl && !studioRealAudioEl.paused);
             return "<div class=\"kcs18-guest-row\" style=\"margin-top:6px;\">" +
-              "<div style=\"min-width:0; flex:1;\"><strong style=\"font-size:12.5px; color:var(--text);\">" + (tr.isCloud ? "☁️ " : "🎵 ") + safeEsc(tr.name) + "</strong>" +
-                "<div style=\"font-size:10.5px; color:var(--text-muted);\">" + (tr.isCloud ? "आधिकारिक काव्य चौपाल मंच धुन (असली ऑडियो)" : "आपकी सहेजी गई असली MP3 धुन") + "</div>" +
+              "<div style=\"min-width:0; flex:1;\"><strong style=\"font-size:12.5px; color:var(--text);\">" + (tr.isBundled ? "" : (tr.isCloud ? "☁️ " : "🎵 ")) + safeEsc(tr.name) + "</strong>" +
+                "<div style=\"font-size:10.5px; color:var(--text-muted);\">" + (tr.isBundled ? ("✨ " + safeEsc(tr.mood) + " • ऑफ़लाइन HD ऑडियो") : safeEsc(tr.mood || "")) + "</div>" +
               "</div>" +
               "<div style=\"display:flex; gap:5px; flex-shrink:0;\">" +
                 "<button type=\"button\" class=\"kcs18-chip " + (isPlay ? "active" : "") + "\" style=\"padding:5px 10px;\" onclick=\"kcs16Action('music','" + safeArg(isPlay ? "off" : tr.id) + "')\">" + (isPlay ? "⏹️ रोकें" : "▶️ चलाएँ") + "</button>" +
-                ((!tr.isCloud)
+                (tr.isBundled ? "" : ((!tr.isCloud)
                   ? "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:5px 8px; border-color:#DC2626; color:#DC2626;\" onclick=\"kcs16DeleteMusicTrack('" + safeArg(tr.id) + "')\">🗑️</button>"
-                  : (isCurrentUserAdmin() ? "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:5px 8px; border-color:#DC2626; color:#DC2626;\" onclick=\"kcs16DeleteCloudMusicTrack('" + safeArg(tr.id) + "')\">🗑️</button>" : "")) +
+                  : (isCurrentUserAdmin() ? "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:5px 8px; border-color:#DC2626; color:#DC2626;\" onclick=\"kcs16DeleteCloudMusicTrack('" + safeArg(tr.id) + "')\">🗑️</button>" : ""))) +
               "</div>" +
             "</div>";
           }).join("")
