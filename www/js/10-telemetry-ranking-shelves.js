@@ -1111,6 +1111,54 @@
         }).join("") +
       "</div>" +
       "<div class=\"kc-hof-list\">" + (listHtml || "<div class=\"empty-box\">रैंकिंग तैयार हो रही है…</div>") + "</div>";
+
+    try {
+      var topPoem = d.topPoems && d.topPoems[0];
+      var topPoet = d.topPoets && d.topPoets[0];
+      if (homeTab && (topPoem || topPoet)) {
+        var flashWrap = document.getElementById("kc-home-trending-flash");
+        if (!flashWrap) {
+          flashWrap = document.createElement("div");
+          flashWrap.id = "kc-home-trending-flash";
+          flashWrap.style.cssText = "margin:10px 0 14px;";
+          var spEl = document.getElementById("spotlight-wrap") || homeTab.firstChild;
+          if (spEl && spEl.parentNode) spEl.parentNode.insertBefore(flashWrap, spEl.nextSibling);
+          else homeTab.insertBefore(flashWrap, homeTab.firstChild);
+        }
+        var pPhoto = (topPoet && topPoet.photo)
+          ? ("<img src=\"" + escH(topPoet.photo) + "\" alt=\"\" style=\"width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #FDE047;flex-shrink:0;\" />")
+          : ("<span style=\"width:42px;height:42px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-weight:900;font-size:15px;border:2px solid #FDE047;flex-shrink:0;\">" + escH(topPoet ? String(topPoet.name || "क").slice(0, 1) : "क") + "</span>");
+        var flashHtml =
+          "<div style=\"border-radius:18px; padding:12px 13px; background:linear-gradient(135deg,#4A0B12 0%,#7B1620 55%,#3B0A10 100%); border:1.5px solid #F3D47E; box-shadow:0 10px 26px rgba(90,17,24,0.22); color:#FFF9EC;\">" +
+            "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px;\">" +
+              "<span style=\"font-size:12px; font-weight:900; color:#FDE047; letter-spacing:0.3px;\">🔥 चौपाल शिखर • सर्वाधिक पठित कृति व चर्चित कवि</span>" +
+              "<span style=\"font-size:10px; padding:2px 8px; border-radius:999px; background:rgba(253,224,71,0.18); border:1px solid rgba(253,224,71,0.55); color:#FEF08A; font-weight:800;\">लाइव रैंकिंग</span>" +
+            "</div>" +
+            "<div style=\"display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:9px;\">" +
+              (topPoem
+                ? ("<div onclick=\"openReader(kcSafeDec('" + kcSafeArg(topPoem.id || "") + "'))\" style=\"cursor:pointer; padding:9px 10px; border-radius:13px; background:rgba(255,255,255,0.09); border:1px solid rgba(247,220,139,0.4);\">" +
+                    "<div style=\"font-size:10.5px; font-weight:800; color:#FDE047; margin-bottom:3px;\">🏆 सर्वाधिक पठित कृति</div>" +
+                    "<div style=\"font-size:13.5px; font-weight:900; color:#FFFDF7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + escH(topPoem.title) + "</div>" +
+                    "<div style=\"font-size:11px; color:rgba(255,249,236,0.85); margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">✒️ " + escH(topPoem.poet) + "</div>" +
+                    "<div style=\"font-size:11px; color:#86EFAC; font-weight:800; margin-top:4px;\">👁️ " + (typeof kcFormatViewsCompact === "function" ? kcFormatViewsCompact(topPoem.views) : topPoem.views) + " पाठन • 👏 " + (topPoem.daad || 0) + "</div>" +
+                  "</div>")
+                : "") +
+              (topPoet
+                ? ("<div onclick=\"openPoetProfile(kcSafeDec('" + kcSafeArg(topPoet.name || "") + "'))\" style=\"cursor:pointer; padding:9px 10px; border-radius:13px; background:rgba(255,255,255,0.09); border:1px solid rgba(247,220,139,0.4); display:flex; align-items:center; gap:9px;\">" +
+                    pPhoto +
+                    "<div style=\"min-width:0; flex:1;\">" +
+                      "<div style=\"font-size:10.5px; font-weight:800; color:#FDE047; margin-bottom:2px;\">👑 सर्वाधिक पढ़े गए कवि</div>" +
+                      "<div style=\"font-size:13.5px; font-weight:900; color:#FFFDF7; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + escH(topPoet.name) + "</div>" +
+                      "<div style=\"font-size:11px; color:#86EFAC; font-weight:800; margin-top:3px;\">👁️ " + (typeof kcFormatViewsCompact === "function" ? kcFormatViewsCompact(topPoet.totalReads) : topPoet.totalReads) + " • 📜 " + topPoet.poemCount + " रचनाएँ</div>" +
+                    "</div>" +
+                  "</div>")
+                : "") +
+            "</div>" +
+          "</div>";
+        if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(flashWrap, flashHtml);
+        else flashWrap.innerHTML = flashHtml;
+      }
+    } catch (eFl) {}
   }
 
   // Inject Royal Honor Badges into Poet Cards, Poet Profile, Poem Cards & Poem Reader
@@ -1576,7 +1624,44 @@
       return;
     }
 
-    // Group filtered poems by genre in preferred literary order
+    var KC_INT_KEY = "kc_reader_interest_v1";
+    if (!window.kcRecordUserInterest) {
+      window.kcRecordUserInterest = function(poem, weight) {
+        try {
+          if (!poem) return;
+          var w = Number(weight || 1);
+          var raw = JSON.parse(localStorage.getItem(KC_INT_KEY) || "{}") || {};
+          raw.g = raw.g || {}; raw.m = raw.m || {}; raw.p = raw.p || {};
+          if (poem.genre) raw.g[poem.genre] = Math.min(200, (Number(raw.g[poem.genre]) || 0) + w);
+          if (poem.mood) raw.m[poem.mood] = Math.min(200, (Number(raw.m[poem.mood]) || 0) + w);
+          if (poem.poet) raw.p[poem.poet] = Math.min(200, (Number(raw.p[poem.poet]) || 0) + w);
+          localStorage.setItem(KC_INT_KEY, JSON.stringify(raw));
+        } catch (e) {}
+      };
+      var _origOpenRInt = window.openReader;
+      if (typeof _origOpenRInt === "function") {
+        window.openReader = function(pid) {
+          try {
+            var pm = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
+            if (pm) window.kcRecordUserInterest(pm, 2);
+          } catch (e) {}
+          return _origOpenRInt.apply(this, arguments);
+        };
+      }
+      var _origDaadInt = window.givePoemDaad;
+      if (typeof _origDaadInt === "function") {
+        window.givePoemDaad = function(pid) {
+          try {
+            var pm = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
+            if (pm) window.kcRecordUserInterest(pm, 5);
+          } catch (e) {}
+          return _origDaadInt.apply(this, arguments);
+        };
+      }
+    }
+    var userInt = { g: {}, m: {}, p: {} };
+    try { userInt = Object.assign(userInt, JSON.parse(localStorage.getItem(KC_INT_KEY) || "{}") || {}); } catch (e) {}
+
     var groups = {};
     var order = [];
     var pref = (state.settings && Array.isArray(state.settings.genres)) ? state.settings.genres : [];
@@ -1588,6 +1673,30 @@
       if (!groups[g]) { groups[g] = []; order.push(g); }
       groups[g].push(p);
     });
+    var hasAnyInterest = Object.keys(userInt.g || {}).length > 0 || Object.keys(userInt.p || {}).length > 0;
+    if (hasAnyInterest && !hasFilter) {
+      var baseIdxMap = {};
+      order.forEach(function(g, idx) { baseIdxMap[g] = idx; });
+      order.sort(function(a, b) {
+        var sa = Number((userInt.g && userInt.g[a]) || 0);
+        var sb = Number((userInt.g && userInt.g[b]) || 0);
+        if (sa !== sb) return sb - sa;
+        return (baseIdxMap[a] || 0) - (baseIdxMap[b] || 0);
+      });
+      order.forEach(function(g) {
+        if (!groups[g] || groups[g].length < 2) return;
+        groups[g].sort(function(a, b) {
+          var scoreOf = function(pm) {
+            var ps = Number((userInt.p && userInt.p[pm.poet]) || 0) * 3 + Number((userInt.m && userInt.m[pm.mood]) || 0) * 2;
+            var recency = (Date.now() - Number(pm.createdAt || 0) < 7 * 86400000) ? 8 : 0;
+            return ps + recency;
+          };
+          var da = scoreOf(a), db2 = scoreOf(b);
+          if (da !== db2) return db2 - da;
+          return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
+        });
+      });
+    }
 
     var shelvesHtml = "";
     order.forEach(function(g, idx) {

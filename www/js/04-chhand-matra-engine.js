@@ -104,14 +104,6 @@
     if (ptGrid) {
       var qPoet = ((document.getElementById("kosh-poet-search") || { value: "" }).value || "").toLowerCase().trim();
       var _blkKkPt = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
-      var poetsList = getAllPoetObjects().filter(function(pt) {
-        if (_blkKkPt.length && pt && pt.name && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
-        if (!qPoet) return true;
-        return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
-      });
-      if (ptCnt) ptCnt.textContent = poetsList.length + " रचनाकार";
-      if (kavyaKoshSubMode !== "poets") return;
-      // O(1) pre-counted map (instead of O(N*P) nested filter!)
       var _pCntByNorm = {};
       var _normFn = (typeof window.kcNormPoetMatchStr === "function")
         ? window.kcNormPoetMatchStr
@@ -121,6 +113,21 @@
         var k = _normFn(pm.poet);
         if (k) _pCntByNorm[k] = (_pCntByNorm[k] || 0) + 1;
       });
+      var poetsList = getAllPoetObjects().filter(function(pt) {
+        if (!pt || !pt.name) return false;
+        if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
+        if ((_pCntByNorm[_normFn(pt.name)] || 0) < 1) return false;
+        if (!qPoet) return true;
+        return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
+      });
+      poetsList.sort(function(a, b) {
+        var aAct = (typeof isPersonCurrentlyActive === "function" && isPersonCurrentlyActive(a)) ? 1 : 0;
+        var bAct = (typeof isPersonCurrentlyActive === "function" && isPersonCurrentlyActive(b)) ? 1 : 0;
+        if (aAct !== bAct) return bAct - aAct;
+        return String(a.name || "").trim().localeCompare(String(b.name || "").trim(), "hi");
+      });
+      if (ptCnt) ptCnt.textContent = poetsList.length + " प्रकाशित कवि";
+      if (kavyaKoshSubMode !== "poets") return;
       var _kkPoetsHtml = poetsList.length
         ? poetsList.map(function(pt) {
             var count = _pCntByNorm[_normFn(pt.name)] || 0;
@@ -5943,8 +5950,15 @@
       if (!qOk || !rOk) {
         nonRhyming.push(q);
         var pfx = labelPrefix ? (labelPrefix + " • ") : "";
-        if (!rOk) issues.push(pfx + "पंक्ति " + q.lineNo + " के अंत में समान पदांत/रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
-        else issues.push(pfx + "पंक्ति " + q.lineNo + " का समांत (‘" + q.word + "’) प्रमुख तुक (‘" + anchorQ + "’) से नहीं मिल रहा।");
+        if (!rOk) {
+          issues.push(pfx + "पंक्ति " + q.lineNo + " — रदीफ़/पदांत दोष: अंत में समान रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
+        } else {
+          var sAnc = getQafiyaSig135(anchorQ), sCur = getQafiyaSig135(q.word);
+          var doshType = (sAnc.looseKey && sCur.looseKey && sAnc.looseKey !== sCur.looseKey)
+            ? (sAnc.vowelEnd !== sCur.vowelEnd ? "स्वरांत/व्यंजनांत तुक-दोष" : "अंतिम स्वर-मात्रा तुक-दोष")
+            : "उपान्त्य स्वर/क़ाफ़िया-दोष";
+          issues.push(pfx + "पंक्ति " + q.lineNo + " — " + doshType + ": समांत ‘" + q.word + "’ प्रमुख तुक ‘" + anchorQ + "’ से नहीं मिला।");
+        }
       }
     });
     return {
@@ -7162,6 +7176,19 @@
             var c11 = { cost: cur.cost + 1, sp: cur.sp, path: cur.path.concat([[r, r + 2, "2", false]]) };
             if (!dp[r + 2][c + 1] || c11.cost < dp[r + 2][c + 1].cost) dp[r + 2][c + 1] = c11;
           }
+          if (allowSoft && r + 1 < n && cur.sp < maxSP) {
+            if (tokens[r].weight === 2 && tokens[r].canDrop !== false && tokens[r + 1].weight === 1) {
+              var c21 = { cost: cur.cost + 25, sp: cur.sp + 1, path: cur.path.concat([[r, r + 2, "2", true]]) };
+              if (!dp[r + 2][c + 1] || c21.cost < dp[r + 2][c + 1].cost) dp[r + 2][c + 1] = c21;
+            } else if (tokens[r].weight === 1 && tokens[r + 1].weight === 2 && tokens[r + 1].canDrop !== false) {
+              var c12 = { cost: cur.cost + 25, sp: cur.sp + 1, path: cur.path.concat([[r, r + 2, "2", true]]) };
+              if (!dp[r + 2][c + 1] || c12.cost < dp[r + 2][c + 1].cost) dp[r + 2][c + 1] = c12;
+            }
+          }
+        }
+        if (tgt === "1" && c + 1 < m && pattern[c + 1] === "1" && r < n && tokens[r].weight === 2) {
+          var cG11 = { cost: cur.cost + 3, sp: cur.sp, path: cur.path.concat([[r, r + 1, "11", false]]) };
+          if (!dp[r + 1][c + 2] || cG11.cost < dp[r + 1][c + 2].cost) dp[r + 1][c + 2] = cG11;
         }
       }
     }

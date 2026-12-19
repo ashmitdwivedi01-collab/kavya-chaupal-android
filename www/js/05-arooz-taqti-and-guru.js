@@ -435,7 +435,7 @@
     var bid = String(bahar.id || "");
     var isMir = (bid.indexOf("rb_mir_") === 0);
     var allowIzmar = (bid.indexOf("rb_kamil_") === 0);
-    var allowTaskeen = !!bahar.allowTaskeen && !allowIzmar;
+    var allowTaskeen = !allowIzmar;
     var alts = getBaharAltRuknsV2580(bahar);
     var bestRes = null;
     for (var ai = 0; ai < alts.length; ai++) {
@@ -500,7 +500,7 @@
             if (p < M && pattern.charAt(p) === "2") {
               if (w === 1) {
                 var nk1 = (p + 1) + ":0";
-                var c1 = st.cost + 4;
+                var c1 = st.cost + (bahar.allowTaskeen ? 2 : 5);
                 if (!nxt[nk1] || c1 < nxt[nk1].cost) {
                   nxt[nk1] = { cost: c1, drops: st.drops, cdrops: st.cdrops, det: st.det.concat([{ p: p, w: 1, drop: false, taskeen: true }]) };
                 }

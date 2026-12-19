@@ -3958,9 +3958,45 @@
     try { localStorage.setItem(READER_PREF_KEY, JSON.stringify(kcReaderPrefs)); } catch (e) {}
   }
 
-  function kcIsPoemInSahitya(poemId) {
-    return Array.isArray(state.chaupalSahityaIds) && state.chaupalSahityaIds.indexOf(poemId) !== -1;
+  function kcNormPoetNameSahitya(nm) {
+    return (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(nm) : String(nm || "").trim().toLowerCase();
   }
+  function kcIsPoetInSahitya(poetName) {
+    var k = kcNormPoetNameSahitya(poetName);
+    if (!k || !Array.isArray(state.chaupalSahityaPoets)) return false;
+    return state.chaupalSahityaPoets.some(function(x) { return kcNormPoetNameSahitya(x) === k; });
+  }
+  function kcIsPoemInSahitya(poemId) {
+    if (Array.isArray(state.chaupalSahityaIds) && state.chaupalSahityaIds.indexOf(poemId) !== -1) return true;
+    var pObj = (state.poems || []).find(function(x) { return x && x.id === poemId; });
+    return !!(pObj && kcIsPoetInSahitya(pObj.poet));
+  }
+
+  window.toggleChaupalSahityaPoet = function(poetName) {
+    if (!kcCheckAdminPerm()) {
+      showToast("चौपाल साहित्य में कवि चुनने या हटाने का अधिकार केवल एडमिन को है 🔒");
+      return;
+    }
+    var nm = String(poetName || "").trim();
+    if (!nm) return;
+    if (!Array.isArray(state.chaupalSahityaPoets)) state.chaupalSahityaPoets = [];
+    var k = kcNormPoetNameSahitya(nm);
+    var idx = state.chaupalSahityaPoets.findIndex(function(x) { return kcNormPoetNameSahitya(x) === k; });
+    if (idx !== -1) {
+      state.chaupalSahityaPoets.splice(idx, 1);
+      showToast("कवि ‘" + nm + "’ चौपाल साहित्य से हटाए गए");
+    } else {
+      state.chaupalSahityaPoets.unshift(nm);
+      showToast("✦ कवि ‘" + nm + "’ चौपाल साहित्य में चयनित — अब इनकी हर रचना स्वतः दिखेगी ✓");
+    }
+    state.settings.chaupalSahityaPoets = state.chaupalSahityaPoets.slice();
+    saveLocalCache();
+    cloudSaveDoc("settings", "settings", { chaupalSahityaPoets: state.chaupalSahityaPoets });
+    try { if (typeof renderSpotlight === "function") renderSpotlight(true); } catch (e) {}
+    try { if (typeof renderCinematicShowcase === "function") renderCinematicShowcase(); } catch (e) {}
+    try { if (typeof renderPoemsGrid === "function") renderPoemsGrid(); } catch (e) {}
+    try { if (typeof renderChaupalSahityaCorner === "function") renderChaupalSahityaCorner(); } catch (e) {}
+  };
 
   function kcCheckAdminPerm() {
     if (typeof isMainOrMasterAdmin === "function" && isMainOrMasterAdmin()) {
@@ -4082,58 +4118,86 @@
   window.renderChaupalSahityaCorner = function() {
     var box = document.getElementById("chaupal-sahitya-body");
     if (!box) return;
-    var ids = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
+    var selectedPoets = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
     var _blk08C = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
-    var curated = ids.map(function(id) {
-      return (state.poems || []).find(function(p) { return p.id === id; });
-    }).filter(function(p) { return !!p && (!_blk08C.length || _blk08C.indexOf(String(p.poet || "").trim()) === -1); });
+    var curated = (typeof getChaupalSahityaPoems === "function" ? getChaupalSahityaPoems() : [])
+      .filter(function(p) { return !!p && (!_blk08C.length || _blk08C.indexOf(String(p.poet || "").trim()) === -1); });
+    if (!selectedPoets.length && !(Array.isArray(state.chaupalSahityaIds) && state.chaupalSahityaIds.length)) {
+      curated = [];
+    }
     var isAdm = kcCheckAdminPerm();
+
+    var selPoetsChips = selectedPoets.length
+      ? ("<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-top:10px;\">" +
+          selectedPoets.map(function(nm) {
+            return "<span class=\"mini-badge\" style=\"background:rgba(247,220,139,0.2); color:#FEF08A; border:1px solid rgba(247,220,139,0.55); padding:4px 10px;\">✒️ " + esc(nm) +
+              (isAdm ? (" <button type=\"button\" style=\"background:none;border:none;color:#FCA5A5;font-weight:900;cursor:pointer;margin-left:4px;\" onclick=\"toggleChaupalSahityaPoet(dec('" + arg(nm) + "'))\">✕</button>") : "") +
+            "</span>";
+          }).join("") +
+        "</div>")
+      : "";
 
     var headerHtml =
       "<div class=\"corner-hero\">" +
-        "<div style=\"font-size:12px; letter-spacing:1.4px; color:#F7DC8B; margin-bottom:4px;\">✦ संपादकीय चयन एवं मुख्य पृष्ठ फ़्लैश कोष</div>" +
+        "<div style=\"font-size:12px; letter-spacing:1.4px; color:#F7DC8B; margin-bottom:4px;\">✦ संपादकीय कवि-चयन एवं स्वतः अपडेट कोष</div>" +
         "<h2 class=\"font-royal\" style=\"font-size:26px; margin:0 0 6px; color:#F7DC8B;\">📖 चौपाल साहित्य कॉर्नर</h2>" +
         "<div style=\"font-size:13px; color:rgba(255,248,234,0.9); line-height:1.55;\">" +
           (isAdm
-            ? "एडमिन मोड सक्रिय: आप किसी भी प्रकाशित रचना को सीधे कार्ड से या नीचे सूची से 1 क्लिक में ‘चौपाल साहित्य’ में सम्मिलित या पृथक कर सकते हैं।"
-            : "यहाँ एडमिन मण्डल द्वारा चयनित श्रेष्ठ रचनाएँ संकलित हैं, जो मुख्य पृष्ठ (Home) पर विशेष रूप से प्रदर्शित होती हैं।") +
+            ? "कवि-आधारित चयन सक्रिय: जिस कवि को आप नीचे से ‘चौपाल साहित्य’ में चुन लेंगे, उनकी हर नई रचना प्रकाशित होते ही स्वतः यहाँ और मुख्य पृष्ठ पर दिखने लगेगी।"
+            : "यहाँ संपादकीय मण्डल द्वारा चयनित श्रेष्ठ रचनाकारों की समस्त रचनाएँ स्वतः संकलित होती हैं।") +
         "</div>" +
+        selPoetsChips +
         "<div class=\"corner-stats-grid\">" +
-          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + curated.length + "</div><div class=\"corner-stat-lbl\">चयनित रचनाएँ</div></div>" +
-          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (state.poems ? state.poems.length : 0) + "</div><div class=\"corner-stat-lbl\">कुल रचनाएँ</div></div>" +
+          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + selectedPoets.length + "</div><div class=\"corner-stat-lbl\">चयनित कवि</div></div>" +
+          "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + curated.length + "</div><div class=\"corner-stat-lbl\">संकलित रचनाएँ</div></div>" +
           "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (isAdm ? "एडमिन ✓" : "पाठक") + "</div><div class=\"corner-stat-lbl\">चयन अधिकार</div></div>" +
         "</div>" +
-        (!isAdm ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"openAdminStudio()\">👑 एडमिन लॉगिन से चयन करें</button>") : "") +
+        (!isAdm ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"openAdminStudio()\">👑 एडमिन लॉगिन से कवि चुनें</button>") : "") +
       "</div>";
 
     var curatedHtml =
-      "<div class=\"section-head\"><h3 class=\"section-title\">✦ चौपाल साहित्य की चयनित रचनाएँ (" + curated.length + ")</h3><span class=\"section-hint\">Home पर प्रदर्शित</span></div>" +
+      "<div class=\"section-head\"><h3 class=\"section-title\">✦ चौपाल साहित्य की रचनाएँ (" + curated.length + ")</h3><span class=\"section-hint\">स्वतः अद्यतन</span></div>" +
       (curated.length
         ? ("<div class=\"cards-grid two-col kc-poems-grid\">" + curated.map(window.poemCardHTML).join("") + "</div>")
-        : "<div class=\"empty-box\">अभी चौपाल साहित्य में कोई रचना चयनित नहीं है।</div>");
+        : "<div class=\"empty-box\">अभी चौपाल साहित्य में कोई कवि चयनित नहीं है। नीचे से कवि चुनते ही उनकी सभी रचनाएँ स्वतः यहाँ दिखने लगेंगी।</div>");
 
     var pickerHtml = "";
     if (isAdm) {
       var q = _kcSahityaPickerSearch.trim().toLowerCase();
-      var allFiltered = (state.poems || []).filter(function(p) {
-        return !q || ((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "")).toLowerCase().indexOf(q) !== -1;
+      var pCountMap = {};
+      (state.poems || []).forEach(function(pm) {
+        if (!pm || !pm.poet) return;
+        var k = kcNormPoetNameSahitya(pm.poet);
+        if (k) pCountMap[k] = (pCountMap[k] || 0) + 1;
       });
+      var allPoetsPick = (typeof getAllPoetObjects === "function" ? getAllPoetObjects() : []).filter(function(pt) {
+        if (!pt || !pt.name) return false;
+        if ((pCountMap[kcNormPoetNameSahitya(pt.name)] || 0) < 1) return false;
+        return !q || ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1;
+      }).sort(function(a, b) {
+        var aSel = kcIsPoetInSahitya(a.name) ? 1 : 0;
+        var bSel = kcIsPoetInSahitya(b.name) ? 1 : 0;
+        if (aSel !== bSel) return bSel - aSel;
+        return String(a.name || "").trim().localeCompare(String(b.name || "").trim(), "hi");
+      });
+
       pickerHtml =
         "<div class=\"form-box\" style=\"margin-top:16px;\">" +
-          "<div class=\"section-head\" style=\"margin-top:0;\"><h3 class=\"section-title\">👑 सभी प्रकाशित रचनाओं से चयन (" + allFiltered.length + ")</h3><span class=\"section-hint\">1 क्लिक में जोड़ें / हटाएँ</span></div>" +
+          "<div class=\"section-head\" style=\"margin-top:0;\"><h3 class=\"section-title\">👑 चौपाल साहित्य हेतु कवि चुनें (" + allPoetsPick.length + ")</h3><span class=\"section-hint\">कवि चुनते ही हर नई रचना स्वतः जुड़ेगी</span></div>" +
           "<div class=\"search-box\" style=\"margin-bottom:10px;\">" +
             "<span class=\"search-icon\">🔍</span>" +
-            "<input id=\"kc-sahitya-picker-q\" value=\"" + esc(_kcSahityaPickerSearch) + "\" type=\"text\" placeholder=\"रचना, कवि या विधा खोजें...\" oninput=\"onSahityaPickerSearch(this.value)\" />" +
+            "<input id=\"kc-sahitya-picker-q\" value=\"" + esc(_kcSahityaPickerSearch) + "\" type=\"text\" placeholder=\"कवि का नाम या शहर खोजें...\" oninput=\"onSahityaPickerSearch(this.value)\" />" +
           "</div>" +
-          allFiltered.map(function(p) {
-            var isPicked = kcIsPoemInSahitya(p.id);
+          allPoetsPick.map(function(pt) {
+            var isPicked = kcIsPoetInSahitya(pt.name);
+            var cnt = pCountMap[kcNormPoetNameSahitya(pt.name)] || 0;
             return "<div class=\"admin-list-item\">" +
               "<div class=\"admin-item-info\">" +
-                "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span>" + (isPicked ? " <span class=\"mini-badge\" style=\"background:#15803D; color:#fff;\">✦ चयनित</span>" : "") + "</div>" +
-                "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 80)) + "</div>" +
+                "<div class=\"admin-item-title\">✒️ " + esc(pt.name) + " <span class=\"mini-badge\">📜 " + cnt + " रचनाएँ</span>" + (isPicked ? " <span class=\"mini-badge\" style=\"background:#15803D; color:#fff;\">✦ चयनित कवि</span>" : "") + "</div>" +
+                "<div class=\"admin-item-sub\">📍 " + esc(pt.city || "भारत") + (pt.mainGenres ? (" • " + esc(pt.mainGenres)) : "") + "</div>" +
               "</div>" +
               "<div class=\"admin-item-btns\">" +
-                "<button type=\"button\" class=\"" + (isPicked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "'))\">" + (isPicked ? "✕ चौपाल साहित्य से हटाएँ" : "📖 + चौपाल साहित्य में सम्मिलित करें") + "</button>" +
+                "<button type=\"button\" class=\"" + (isPicked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "'))\">" + (isPicked ? "✕ कवि हटाएँ" : "✒️ + चौपाल साहित्य में चुनें") + "</button>" +
               "</div>" +
             "</div>";
           }).join("") +
