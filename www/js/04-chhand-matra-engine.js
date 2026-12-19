@@ -71,7 +71,7 @@
         if (_blkKk.length && p.poet && _blkKk.indexOf(String(p.poet).trim()) !== -1) return false;
         if (selG && selG !== "सभी" && p.genre !== selG) return false;
         if (selP && selP !== "सभी" && p.poet !== selP) return false;
-        if (qPoem && (p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(qPoem) === -1) return false;
+        if (qPoem && !(typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || ""), qPoem) : ((p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(qPoem) !== -1))) return false;
         return true;
       });
       if (pCnt) pCnt.textContent = allPoems.length + " रचनाएँ";
@@ -122,7 +122,7 @@
         if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
         if ((_pCntByNorm[_normFn(pt.name)] || 0) < 1) return false;
         if (!qPoet) return true;
-        return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
+        return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || ""), qPoet) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1);
       });
       poetsList.sort(function(a, b) {
         var aAct = (typeof isPersonCurrentlyActive === "function" && isPersonCurrentlyActive(a)) ? 1 : 0;

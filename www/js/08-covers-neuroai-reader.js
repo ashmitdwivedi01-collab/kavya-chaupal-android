@@ -4182,7 +4182,7 @@
       var allPoetsPick = (typeof getAllPoetObjects === "function" ? getAllPoetObjects() : []).filter(function(pt) {
         if (!pt || !pt.name) return false;
         if ((pCountMap[kcNormPoetNameSahitya(pt.name)] || 0) < 1) return false;
-        return !q || ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1;
+        return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || ""), q) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1));
       }).sort(function(a, b) {
         var aSel = kcIsPoetInSahitya(a.name) ? 1 : 0;
         var bSel = kcIsPoetInSahitya(b.name) ? 1 : 0;

@@ -753,6 +753,38 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     } catch (e) {}
   };
 
+
+  // [Phase-2.5 Smart Hindi/Devanagari Search Engine]
+  // Handles Gboard ZWJ/ZWNJ invisible chars, Unicode NFC, nukta, chandrabindu/anusvara,
+  // double spaces, honorifics, middle names, and multi-word queries cleanly!
+  window.kcNormSearchHi = function(s) {
+    var out = String(s || "");
+    try { if (out.normalize) out = out.normalize("NFC"); } catch (e) {}
+    return out
+      .replace(/[\u200B-\u200F\uFEFF\u00AD]/g, "")
+      .replace(/\u093C/g, "")
+      .replace(/\u0901/g, "\u0902")
+      .replace(/[\u00A0\s]+/g, " ")
+      .replace(/[‘’'"“”.,।॥,:;|\/\\\-–—_()\[\]{}!?~^*]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .toLowerCase();
+  };
+
+  window.kcSmartHindiMatch = function(haystack, query) {
+    var qNorm = window.kcNormSearchHi(query);
+    if (!qNorm) return true;
+    var hNorm = window.kcNormSearchHi(haystack);
+    if (!hNorm) return false;
+    if (hNorm.indexOf(qNorm) !== -1) return true;
+    var words = qNorm.split(" ").filter(Boolean);
+    if (words.length <= 1) return false;
+    for (var i = 0; i < words.length; i++) {
+      if (hNorm.indexOf(words[i]) === -1) return false;
+    }
+    return true;
+  };
+
   // Fast Firestore collection fingerprint so identical background replays trigger ZERO renders
   window.kcCollectionFingerprint = function(list) {
     if (!Array.isArray(list)) return "0";

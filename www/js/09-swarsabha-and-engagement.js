@@ -3095,7 +3095,18 @@
 
   window.ssFilterReadPoems = function(val) {
     ssState.myReadPoemSearch = String(val || "");
-    renderSwarSabhaDrawer(true);
+    var sel = document.getElementById("ss-read-poem-sel");
+    if (!sel) { renderSwarSabhaDrawer(true); return; }
+    var allP = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+    var qR = String(ssState.myReadPoemSearch || "").trim();
+    var filtP = allP.filter(function(p) {
+      if (!p || !p.id) return false;
+      if (!qR) return true;
+      var hay = (p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.content || "");
+      return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, qR) : (hay.toLowerCase().indexOf(qR.toLowerCase()) !== -1);
+    }).slice(0, 80);
+    sel.innerHTML = '<option value="">' + (qR ? (filtP.length ? ('✅ ' + filtP.length + ' रचनाएँ मिलीं — चुनें') : '❌ कोई रचना नहीं मिली') : ('— ऐप से रचना चुनें (' + filtP.length + ') —')) + '</option>' +
+      filtP.map(function(p) { return '<option value="' + ssEsc(p.id) + '"' + (ssState.myReadPoemId === p.id ? ' selected' : '') + '>' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("");
   };
   window.ssPickReadPoem = function(pid) {
     ssState.myReadPoemId = pid || "";

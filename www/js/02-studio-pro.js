@@ -2970,24 +2970,66 @@
     return !!(myNm && pNm && myNm === pNm);
   }
 
+  function kcGetStudioPoemSearchHaystack(p, poetByEmail) {
+    var parts = [p.title || "", p.poet || "", p.genre || "", p.mood || "", p.content || ""];
+    var em = String(p.ownerEmail || p.email || p.authorEmail || "").toLowerCase().trim();
+    if (em && poetByEmail && poetByEmail[em]) {
+      parts.push(poetByEmail[em].name || "", poetByEmail[em].city || "");
+    }
+    return parts.join(" ");
+  }
+
+  function kcFilterStudioPoemsArray(poemsArr, queryStr, onlyMine) {
+    var seen = {};
+    var baseList = (Array.isArray(poemsArr) ? poemsArr : []).filter(function(p) {
+      if (!p || !p.id || seen[p.id]) return false;
+      seen[p.id] = true;
+      return true;
+    });
+    if (onlyMine) baseList = baseList.filter(kcIsPoemOwnedByMe);
+    var qRaw = String(queryStr || "").trim();
+    if (!qRaw) return { items: baseList, isPartial: false, totalBase: baseList.length };
+
+    var poetByEmail = {};
+    try {
+      ((window.state && state.poets) || []).forEach(function(pt) {
+        var em = String((pt && (pt.ownerEmail || pt.email)) || "").toLowerCase().trim();
+        if (em) poetByEmail[em] = pt;
+      });
+    } catch (e) {}
+
+    var matchFn = (typeof window.kcSmartHindiMatch === "function")
+      ? window.kcSmartHindiMatch
+      : function(h, q) { return String(h || "").toLowerCase().indexOf(String(q || "").toLowerCase()) !== -1; };
+
+    var exact = baseList.filter(function(p) {
+      return matchFn(kcGetStudioPoemSearchHaystack(p, poetByEmail), qRaw);
+    });
+    if (exact.length) return { items: exact, isPartial: false, totalBase: baseList.length };
+
+    // Soft multi-word fallback: if user typed full name (e.g. "धीरज श्रीवास्तव") & middle/surname differs, match any >=2-char token!
+    var qNorm = (typeof window.kcNormSearchHi === "function") ? window.kcNormSearchHi(qRaw) : qRaw.toLowerCase();
+    var tokens = qNorm.split(" ").filter(function(w) { return w && w.length >= 2; });
+    if (tokens.length >= 2) {
+      var soft = baseList.filter(function(p) {
+        var hNorm = (typeof window.kcNormSearchHi === "function") ? window.kcNormSearchHi(kcGetStudioPoemSearchHaystack(p, poetByEmail)) : "";
+        return tokens.some(function(tk) { return hNorm.indexOf(tk) !== -1; });
+      });
+      if (soft.length) return { items: soft, isPartial: true, totalBase: baseList.length };
+    }
+    return { items: [], isPartial: false, totalBase: baseList.length };
+  }
+
   function kcBuildStudioPoemOptionsHtml(poemsArr, queryStr, onlyMine, selectedId, placeholderText, clearValue) {
-    var list = Array.isArray(poemsArr) ? poemsArr.filter(function(p) { return p && p.id; }) : [];
-    var q = String(queryStr || "").trim().toLowerCase();
-    // Detect duplicate titles so poems with same title show first-line preview for easy distinction!
+    var totalAll = Array.isArray(poemsArr) ? poemsArr.length : 0;
+    var res = kcFilterStudioPoemsArray(poemsArr, queryStr, onlyMine);
+    var list = res.items;
+    var q = String(queryStr || "").trim();
     var titleCounts = {};
     list.forEach(function(p) {
       var tk = String(p.title || "रचना").trim();
       titleCounts[tk] = (titleCounts[tk] || 0) + 1;
     });
-    if (onlyMine) {
-      list = list.filter(kcIsPoemOwnedByMe);
-    }
-    if (q) {
-      list = list.filter(function(p) {
-        var hay = (String(p.title || "") + " " + String(p.poet || "") + " " + String(p.genre || "") + " " + String(p.content || "").slice(0, 90)).toLowerCase();
-        return hay.indexOf(q) !== -1;
-      });
-    }
     var myItems = [];
     var otherItems = [];
     list.forEach(function(p) {
@@ -3006,9 +3048,15 @@
       var selAttr = (selectedId && selectedId === p.id) ? " selected" : "";
       return "<option value=\"" + safeEsc(p.id) + "\"" + selAttr + ">" + safeEsc(lbl) + "</option>";
     };
-    var headOpt = "<option value=\"" + safeEsc(clearValue || "") + "\"" + (!selectedId ? " selected" : "") + ">" + safeEsc(placeholderText || ("— रचना चुनें (कुल " + list.length + ") —")) + "</option>";
+    var dynPlaceholder = placeholderText;
+    if (!clearValue && (q || onlyMine)) {
+      dynPlaceholder = list.length
+        ? ("✅ " + list.length + (res.isPartial ? " मिलती-जुलती रचनाएँ" : " रचनाएँ मिलीं") + " — चुनें…")
+        : ("❌ “" + q.slice(0, 20) + "” की कोई रचना नहीं मिली (कुल " + totalAll + ")");
+    }
+    var headOpt = "<option value=\"" + safeEsc(clearValue || "") + "\"" + (!selectedId ? " selected" : "") + ">" + safeEsc(dynPlaceholder || ("— रचना चुनें (कुल " + list.length + ") —")) + "</option>";
     if (!list.length) {
-      return headOpt + "<option value=\"\" disabled>कोई मिलान रचना नहीं मिली</option>";
+      return headOpt + "<option value=\"\" disabled>कोई मिलान रचना नहीं मिली — अन्य नाम/शीर्षक खोजें</option>";
     }
     if (myItems.length && otherItems.length) {
       return headOpt +
@@ -3017,6 +3065,31 @@
     }
     return headOpt + list.map(fmtOpt).join("");
   }
+  window.kcBuildStudioPoemOptionsHtml = kcBuildStudioPoemOptionsHtml;
+
+  function kcRenderStudioTpLiveHitsHTML(poemsArr, queryStr, onlyMine, isFsEditor) {
+    var q = String(queryStr || "").trim();
+    if (!q && !onlyMine) return "";
+    var res = kcFilterStudioPoemsArray(poemsArr, q, onlyMine);
+    if (!res.items.length) {
+      return "<div style=\"font-size:11.5px; color:#FCA5A5; background:rgba(127,29,29,0.22); border:1px solid rgba(252,165,165,0.4); border-radius:9px; padding:6px 9px; margin:4px 0;\">❌ “" + safeEsc(q) + "” से कोई प्रकाशित रचना नहीं मिली (कुल " + (poemsArr ? poemsArr.length : 0) + " रचनाएँ उपलब्ध)</div>";
+    }
+    var loadFn = isFsEditor ? "kcLoadPoemIntoTpEditor" : "kcs16LoadPoemTo('tp', ";
+    var showItems = res.items.slice(0, 8);
+    return "<div style=\"display:flex; flex-direction:column; gap:4px; max-height:145px; overflow-y:auto; padding:5px; border-radius:10px; background:rgba(24,6,10,0.72); border:1px solid rgba(247,220,139,0.55); margin:4px 0;\">" +
+      "<div style=\"font-size:10.5px; color:#FDE047; font-weight:800; padding:0 3px;\">✅ " + res.items.length + (res.isPartial ? " मिलती-जुलती रचनाएँ" : " रचनाएँ मिलीं") + " (1 टैप में लोड करें):</div>" +
+      showItems.map(function(p) {
+        var clickJs = isFsEditor
+          ? ("kcLoadPoemIntoTpEditor(kcSafeDec('" + safeArg(p.id) + "'))")
+          : ("kcs16LoadPoemTo('tp', kcSafeDec('" + safeArg(p.id) + "'))");
+        return "<button type=\"button\" onclick=\"" + clickJs + "\" style=\"text-align:left; padding:6px 8px; border-radius:8px; border:1px solid rgba(247,220,139,0.35); background:rgba(255,253,247,0.12); color:#FFFDF7; font-family:inherit; font-size:12px; cursor:pointer;\">" +
+          "<strong style=\"color:#FEF08A;\">📜 " + safeEsc(p.title || "रचना") + "</strong>" +
+          (p.poet ? (" <span style=\"color:#E5E7EB; font-size:11px;\">— ✒️ " + safeEsc(p.poet) + "</span>") : "") +
+        "</button>";
+      }).join("") +
+    "</div>";
+  }
+  window.kcRenderStudioTpLiveHitsHTML = kcRenderStudioTpLiveHitsHTML;
 
   window.kcFilterStudioTpPoems = function(queryVal, toggleMine) {
     var st = ensureStudioState();
@@ -3033,8 +3106,13 @@
     if (gSel) gSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, "", "— रचना चुनें (सभी " + allP.length + ") —", "");
     var fsSel = document.getElementById("kcs18-tp-poem-sel");
     if (fsSel) fsSel.innerHTML = kcBuildStudioPoemOptionsHtml(allP, q, mine, "", "📜 सहेजी हुई रचना लोड करें (सभी " + allP.length + ")…", "");
+    var fsHits = document.getElementById("kcs18-tp-live-hits");
+    if (fsHits) fsHits.innerHTML = kcRenderStudioTpLiveHitsHTML(allP, q, mine, true);
+    var dockHits = document.getElementById("kcs18-dock-tp-hits");
+    if (dockHits) dockHits.innerHTML = kcRenderStudioTpLiveHitsHTML(allP, q, mine, false);
     document.querySelectorAll(".kc-tp-mine-btn").forEach(function(b) {
       b.classList.toggle("active", mine);
+      b.classList.toggle("on", mine);
       b.textContent = mine ? "⭐ केवल मेरी रचनाएँ: ON" : "⭐ मेरी रचनाएँ छाँटें";
     });
   };
@@ -3190,9 +3268,10 @@
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📜 सीक्रेट टेलीप्रॉम्प्टर, मंच कविता कार्ड व नाम-पट्टी</div>" +
         (poemsList.length
           ? "<div style=\"display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:7px;\">" +
-              "<input type=\"search\" value=\"" + safeEsc(st.tpPoemSearch || "") + "\" placeholder=\"🔍 रचना या कवि का नाम खोजें (कुल " + poemsList.length + ")…\" oninput=\"kcFilterStudioTpPoems(this.value, false)\" style=\"flex:1; min-width:155px; padding:7px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text); font-family:inherit; font-size:12.5px;\" />" +
+              "<input type=\"search\" value=\"" + safeEsc(st.tpPoemSearch || "") + "\" placeholder=\"🔍 रचना या कवि का नाम खोजें (कुल " + poemsList.length + ")…\" oninput=\"kcFilterStudioTpPoems(this.value, false)\" onchange=\"kcFilterStudioTpPoems(this.value, false)\" oncompositionend=\"kcFilterStudioTpPoems(this.value, false)\" style=\"flex:1; min-width:155px; padding:7px 10px; border-radius:10px; border:1.5px solid var(--gold); background:var(--bg); color:var(--text); font-family:inherit; font-size:12.5px;\" />" +
               "<button type=\"button\" class=\"kcs18-chip kc-tp-mine-btn " + (st.tpOnlyMyPoems ? "active" : "") + "\" onclick=\"kcFilterStudioTpPoems(null, true)\">" + (st.tpOnlyMyPoems ? "⭐ केवल मेरी रचनाएँ: ON" : "⭐ मेरी रचनाएँ छाँटें") + "</button>" +
             "</div>" +
+            "<div id=\"kcs18-dock-tp-hits\">" + kcRenderStudioTpLiveHitsHTML(poemsList, st.tpPoemSearch || "", !!st.tpOnlyMyPoems, false) + "</div>" +
             "<div class=\"two-fields\" style=\"margin-bottom:8px;\">" +
               "<div class=\"field\" style=\"margin:0;\"><label>टेलीप्रॉम्प्टर में कविता लोड करें (" + poemsList.length + ")</label><select id=\"kcs18-dock-tp-sel\" onchange=\"kcs16LoadPoemTo('tp', this.value)\">" +
                 kcBuildStudioPoemOptionsHtml(poemsList, st.tpPoemSearch || "", !!st.tpOnlyMyPoems, "", "— रचना चुनें (सभी " + poemsList.length + ") —", "") +
@@ -4731,15 +4810,18 @@
       var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"]/g, ""); };
       var _fsMine = !!(st && st.tpOnlyMyPoems);
       var _fsQ = (st && st.tpPoemSearch) || "";
-      var opts = (typeof kcBuildStudioPoemOptionsHtml === "function")
-        ? kcBuildStudioPoemOptionsHtml(poems, _fsQ, _fsMine, "", "📜 सहेजी हुई रचना लोड करें (सभी " + poems.length + ")…", "")
+      var opts = (typeof window.kcBuildStudioPoemOptionsHtml === "function")
+        ? window.kcBuildStudioPoemOptionsHtml(poems, _fsQ, _fsMine, "", "📜 सहेजी हुई रचना लोड करें (सभी " + poems.length + ")…", "")
         : ('<option value="">📜 सहेजी हुई रचना लोड करें (सभी ' + poems.length + ')…</option>' + poems.map(function(p) { return '<option value="' + escFn(p.id) + '">' + escFn((p.title || "रचना") + (p.poet ? (" — " + p.poet) : "")) + '</option>'; }).join(""));
+      var initHits = (typeof window.kcRenderStudioTpLiveHitsHTML === "function")
+        ? window.kcRenderStudioTpLiveHitsHTML(poems, _fsQ, _fsMine, true) : "";
       existing.innerHTML =
         (poems.length
           ? '<div style="display:flex; gap:5px; align-items:center;">' +
-              '<input type="search" value="' + escFn(_fsQ) + '" placeholder="🔍 रचना/कवि खोजें (कुल ' + poems.length + ')…" oninput="kcFilterStudioTpPoems(this.value, false)" style="flex:1; min-width:110px; padding:5px 8px; border-radius:8px; border:1px solid #F7DC8B; background:#FFFDF7; color:#24100A; font-family:inherit; font-size:12px;" />' +
+              '<input type="search" value="' + escFn(_fsQ) + '" placeholder="🔍 रचना या कवि का नाम खोजें (कुल ' + poems.length + ')…" oninput="kcFilterStudioTpPoems(this.value, false)" onchange="kcFilterStudioTpPoems(this.value, false)" oncompositionend="kcFilterStudioTpPoems(this.value, false)" style="flex:1; min-width:110px; padding:6px 9px; border-radius:8px; border:1px solid #F7DC8B; background:#FFFDF7; color:#24100A; font-family:inherit; font-size:12.5px;" />' +
               '<button type="button" class="kcs18-tp-btn kc-tp-mine-btn ' + (_fsMine ? 'on' : '') + '" onclick="kcFilterStudioTpPoems(null, true)">' + (_fsMine ? '⭐ मेरी: ON' : '⭐ मेरी') + '</button>' +
             '</div>' +
+            '<div id="kcs18-tp-live-hits">' + initHits + '</div>' +
             '<select id="kcs18-tp-poem-sel" onchange="kcLoadPoemIntoTpEditor(this.value)">' + opts + '</select>'
           : '') +
         '<textarea id="kcs18-tp-edit-area" placeholder="यहाँ अपनी कविता या पाठ लिखें / पेस्ट करें…"></textarea>' +
