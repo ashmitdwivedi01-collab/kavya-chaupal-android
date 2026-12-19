@@ -2346,6 +2346,37 @@
   ];
   var _ssSfxAudioEl = null;
 
+  var _ssLocalSfxUrls = {};
+  function ssLoadLocalSfxFromLS() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
+      Object.keys(saved).forEach(function(k) { if (typeof saved[k] === "string" && saved[k].length > 30) _ssLocalSfxUrls[k] = saved[k]; });
+    } catch (e) {}
+  }
+  ssLoadLocalSfxFromLS();
+
+  window.ssUploadRealSfxClip = function(sfxId, input) {
+    var f = input && input.files && input.files[0];
+    if (!f) return;
+    if (f.size > 1500000) { ssToast("⚠️ कृपया 1.5 MB से छोटी (2–5 सेकंड की) क्लिप चुनें"); return; }
+    var rdr = new FileReader();
+    rdr.onload = function() {
+      var dataUrl = String(rdr.result || "");
+      if (!dataUrl) return;
+      _ssLocalSfxUrls[sfxId] = dataUrl;
+      try {
+        var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
+        saved[sfxId] = dataUrl;
+        localStorage.setItem("kc_ss_custom_sfx_v1", JSON.stringify(saved));
+      } catch (e) {}
+      try { input.value = ""; } catch (e) {}
+      ssToast("✅ असली साउंड क्लिप सहेजी गई — अब चलाकर जाँचें ✓");
+      ssPlayRealSfxFile(sfxId, true);
+      renderSwarSabhaDrawer(true);
+    };
+    rdr.readAsDataURL(f);
+  };
+
   function ssPlayRealSfxFile(sfxId, isLocalTrigger) {
     try {
       if (!ssState.sfxEnabled || ssState.speakerAudioMuted) return;
@@ -2356,13 +2387,29 @@
       if (!item) return;
       if (!_ssSfxAudioEl) {
         _ssSfxAudioEl = new Audio();
-        _ssSfxAudioEl.crossOrigin = "anonymous";
         _ssSfxAudioEl.preload = "auto";
       }
       try { _ssSfxAudioEl.pause(); _ssSfxAudioEl.currentTime = 0; } catch (e) {}
+      var localData = _ssLocalSfxUrls[sfxId] || "";
+      if (localData) {
+        _ssSfxAudioEl.removeAttribute("crossorigin");
+        _ssSfxAudioEl.onerror = null;
+        _ssSfxAudioEl.volume = 0.85;
+        _ssSfxAudioEl.src = localData;
+        _ssSfxAudioEl.play().catch(function() {});
+        return;
+      }
+      _ssSfxAudioEl.crossOrigin = "anonymous";
+      var triedMp3 = false;
       _ssSfxAudioEl.onerror = function() {
+        if (!triedMp3 && item.file.endsWith(".m4a")) {
+          triedMp3 = true;
+          _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file.replace(/\.m4a$/, ".mp3"));
+          _ssSfxAudioEl.play().catch(function() {});
+          return;
+        }
         if (isLocalTrigger) {
-          ssToast("ℹ️ ‘" + item.label + "’ की असली ऑडियो फ़ाइल (" + item.file + ") अभी audio-library में जोड़ी जानी है");
+          ssToast("ℹ️ ‘" + item.label + "’ के लिए नीचे 📁 बटन से अपनी असली क्लिप चुनें (या audio-library में जोड़ें)");
         }
       };
       _ssSfxAudioEl.volume = 0.85;
@@ -3501,7 +3548,11 @@
       if (!forceRebuild && curMode === "sfx") return;
       drawer.setAttribute("data-drawer-mode", "sfx");
       var sfxBtns = SS_REAL_SFX_LIST.map(function(s) {
-        return '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSendRealSfx(\'' + s.id + '\')">' + s.emoji + ' ' + ssEsc(s.label) + '</button>';
+        var hasLoc = !!_ssLocalSfxUrls[s.id];
+        return '<div style="display:inline-flex; align-items:center; gap:3px;">' +
+          '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSendRealSfx(\'' + s.id + '\')">' + s.emoji + ' ' + ssEsc(s.label) + (hasLoc ? ' ✓' : '') + '</button>' +
+          '<label class="ss-hdr-pill" title="फ़ोन से असली क्लिप चुनें" style="cursor:pointer; padding:6px 8px;">📁<input type="file" accept="audio/*" style="display:none;" onchange="ssUploadRealSfxClip(\'' + s.id + '\', this)" /></label>' +
+        '</div>';
       }).join("");
       drawer.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +

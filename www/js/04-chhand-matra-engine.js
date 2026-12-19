@@ -64,8 +64,11 @@
       var selG = gSel ? gSel.value : "सभी";
       var selP = pSel ? pSel.value : "सभी";
       var _blkKk = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+      var _seenKoshId = {};
       var allPoems = (state.poems || []).filter(function(p) {
-        if (_blkKk.length && p && p.poet && _blkKk.indexOf(String(p.poet).trim()) !== -1) return false;
+        if (!p || !p.id || _seenKoshId[p.id]) return false;
+        _seenKoshId[p.id] = true;
+        if (_blkKk.length && p.poet && _blkKk.indexOf(String(p.poet).trim()) !== -1) return false;
         if (selG && selG !== "सभी" && p.genre !== selG) return false;
         if (selP && selP !== "सभी" && p.poet !== selP) return false;
         if (qPoem && (p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(qPoem) === -1) return false;
@@ -90,6 +93,7 @@
               batchHtml += "<div id=\"kc-kosh-more-wrap\" style=\"grid-column:1/-1; text-align:center; padding:12px 0;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 20px; font-size:13px; border-radius:99px;\" onclick=\"window.kcLoadMoreKoshPoems()\">📜 और रचनाएँ देखें (" + window._kcKoshRendered + " / " + allPoems.length + ")</button></div>";
             }
             pGrid.innerHTML = batchHtml;
+            if (typeof window.kcPreloadTopPoemCovers === "function") window.kcPreloadTopPoemCovers(allPoems.slice(0, 48));
             if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
             if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
           } else if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
@@ -165,6 +169,9 @@
     }
     pGrid.insertAdjacentHTML("beforeend", fragHtml);
     window._kcKoshRendered = nextEnd;
+    if (typeof window.kcPreloadTopPoemCovers === "function") {
+      window.kcPreloadTopPoemCovers(list.slice(cur, Math.min(list.length, nextEnd + 24)));
+    }
     if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
       requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
     }

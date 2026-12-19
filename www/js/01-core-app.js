@@ -800,11 +800,43 @@ var state = {
   authMode: "login"
 };
 
+// [Zero-Duplicate Guard] Deduplicates any list by id while keeping the richest/freshest record (heals stale caches automatically!)
+function kcDedupeListById(list) {
+  if (!Array.isArray(list) || list.length < 2) return Array.isArray(list) ? list.filter(Boolean) : [];
+  var byId = {};
+  var order = [];
+  for (var i = 0; i < list.length; i++) {
+    var it = list[i];
+    if (!it || typeof it !== "object") continue;
+    var k = it.id ? String(it.id) : ("__noid_" + i);
+    if (!byId[k]) {
+      byId[k] = it;
+      order.push(k);
+    } else {
+      var prev = byId[k];
+      var prevTs = Number(prev.updatedAt || prev.coverUpdatedAt || prev.createdAt || 0);
+      var curTs = Number(it.updatedAt || it.coverUpdatedAt || it.createdAt || 0);
+      var base = (curTs >= prevTs) ? Object.assign({}, prev, it) : Object.assign({}, it, prev);
+      base.views = Math.max(Number(prev.views || 0), Number(it.views || 0));
+      if (!base.customCover) base.customCover = prev.customCover || it.customCover || "";
+      if (!base.aiBhavImage) base.aiBhavImage = prev.aiBhavImage || it.aiBhavImage || "";
+      if (!base.bhavImage || String(base.bhavImage).indexOf("data:image/svg") === 0) {
+        var goodBh = (prev.bhavImage && String(prev.bhavImage).indexOf("http") === 0) ? prev.bhavImage : ((it.bhavImage && String(it.bhavImage).indexOf("http") === 0) ? it.bhavImage : base.bhavImage);
+        if (goodBh) base.bhavImage = goodBh;
+      }
+      if (prev.coverLocked || it.coverLocked) base.coverLocked = true;
+      byId[k] = base;
+    }
+  }
+  return order.map(function(k) { return byId[k]; });
+}
+window.kcDedupeListById = kcDedupeListById;
+
 var cached = safeParseJson(window.kcSafeGetLS(LS_KEY, "null"), null);
 if (cached) {
   if (cached.settings) state.settings = Object.assign({}, DEFAULT_SETTINGS, cached.settings, { socials: Object.assign({}, DEFAULT_SETTINGS.socials, cached.settings.socials || {}) });
-  if (Array.isArray(cached.poems) && cached.poems.length) state.poems = cached.poems;
-  if (Array.isArray(cached.poets) && cached.poets.length) state.poets = cached.poets;
+  if (Array.isArray(cached.poems) && cached.poems.length) state.poems = kcDedupeListById(cached.poems);
+  if (Array.isArray(cached.poets) && cached.poets.length) state.poets = kcDedupeListById(cached.poets);
   if (Array.isArray(cached.admins) && cached.admins.length) state.admins = cached.admins;
   if (Array.isArray(cached.events) && cached.events.length) state.events = cached.events;
   if (Array.isArray(cached.videos) && cached.videos.length) state.videos = cached.videos;
@@ -1203,34 +1235,45 @@ function initFirebaseSync() {
         }
       });
     }
-    // [v26.05] NEVER let a slightly stale Edge Cache snapshot wipe out recently published/edited/queued poems or poets!
+    // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves AND NEVER shift array indices!
     if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems") {
-      var seenIds = {};
-      for (var si = 0; si < arr.length; si++) { if (arr[si] && arr[si].id) seenIds[arr[si].id] = si; }
+      var mapById = {};
+      var orderKeys = [];
+      for (var si = 0; si < arr.length; si++) {
+        var item0 = arr[si];
+        if (!item0 || !item0.id) continue;
+        if (!mapById[item0.id]) { mapById[item0.id] = item0; orderKeys.push(item0.id); }
+        else {
+          var p0 = mapById[item0.id];
+          mapById[item0.id] = (Number(item0.updatedAt || item0.createdAt || 0) >= Number(p0.updatedAt || p0.createdAt || 0))
+            ? Object.assign({}, p0, item0) : Object.assign({}, item0, p0);
+        }
+      }
       var recMap = (window.__KC_RECENT_LOCAL_SAVES__ && window.__KC_RECENT_LOCAL_SAVES__[stateKey]) || {};
       var nowR = Date.now();
       Object.keys(recMap).forEach(function(rid) {
         var ent = recMap[rid];
         if (!ent || !ent.doc || (nowR - (ent.savedAt || 0)) > 600000) return;
-        if (seenIds[rid] === undefined) {
-          arr.unshift(ent.doc);
-          seenIds[rid] = 0;
+        if (!mapById[rid]) {
+          mapById[rid] = ent.doc;
+          orderKeys.unshift(rid);
         } else {
-          var remoteItem = arr[seenIds[rid]];
+          var remoteItem = mapById[rid];
           if (Number(ent.doc.updatedAt || ent.savedAt || 0) > Number(remoteItem.updatedAt || remoteItem.createdAt || 0)) {
-            arr[seenIds[rid]] = Object.assign({}, remoteItem, ent.doc);
+            mapById[rid] = Object.assign({}, remoteItem, ent.doc);
           }
         }
       });
       var pendSec = stateKey === "pendingPoems" ? "pending_poems" : stateKey;
       if (typeof kcReadRetryQueue === "function") {
         kcReadRetryQueue().forEach(function(qItem) {
-          if (qItem && qItem.section === pendSec && qItem.id && qItem.data && seenIds[qItem.id] === undefined) {
-            arr.unshift(qItem.data);
-            seenIds[qItem.id] = 0;
+          if (qItem && qItem.section === pendSec && qItem.id && qItem.data && !mapById[qItem.id]) {
+            mapById[qItem.id] = qItem.data;
+            orderKeys.unshift(qItem.id);
           }
         });
       }
+      arr = orderKeys.map(function(k) { return mapById[k]; });
     }
     if (sortField === "name") {
       arr.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
@@ -1637,24 +1680,32 @@ function initFirebaseSync() {
     return Promise.all(jobs).then(function() {
       var added = 0;
       if (foundPoems.length) {
-        var byId = {};
-        (state.poems || []).forEach(function(x, idx) { if (x && x.id) byId[x.id] = idx; });
+        // [Zero-Duplicate Map Merge] Merge ownerEmail + poet queries safely by ID — ZERO unshift index corruption!
+        var mergedMap = {};
+        var mergedOrder = [];
+        (state.poems || []).forEach(function(x) {
+          if (!x || !x.id) return;
+          if (!mergedMap[x.id]) { mergedMap[x.id] = x; mergedOrder.push(x.id); }
+        });
         foundPoems.forEach(function(fp) {
           if (!fp || !fp.id) return;
-          if (byId[fp.id] === undefined) {
-            state.poems.unshift(fp);
-            byId[fp.id] = 0;
+          if (!mergedMap[fp.id]) {
+            mergedMap[fp.id] = fp;
+            mergedOrder.unshift(fp.id);
             added++;
           } else {
-            var cur = state.poems[byId[fp.id]];
-            if (Number(fp.updatedAt || fp.createdAt || 0) >= Number(cur.updatedAt || cur.createdAt || 0)) {
-              state.poems[byId[fp.id]] = Object.assign({}, cur, fp);
-            }
+            var cur = mergedMap[fp.id];
+            var merged = (Number(fp.updatedAt || fp.createdAt || 0) >= Number(cur.updatedAt || cur.createdAt || 0))
+              ? Object.assign({}, cur, fp) : Object.assign({}, fp, cur);
+            merged.views = Math.max(Number(cur.views || 0), Number(fp.views || 0));
+            if (!merged.customCover) merged.customCover = cur.customCover || fp.customCover || "";
+            if (!merged.aiBhavImage) merged.aiBhavImage = cur.aiBhavImage || fp.aiBhavImage || "";
+            if (cur.coverLocked || fp.coverLocked) merged.coverLocked = true;
+            mergedMap[fp.id] = merged;
           }
         });
-        if (added > 0) {
-          state.poems.sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
-        }
+        state.poems = mergedOrder.map(function(k) { return mergedMap[k]; });
+        state.poems.sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
       }
       if (foundPend.length) {
         var byPid = {};

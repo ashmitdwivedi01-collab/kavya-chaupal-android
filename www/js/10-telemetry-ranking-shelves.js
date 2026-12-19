@@ -1428,7 +1428,7 @@
         window._kcAiQueue.length = 0;
         return;
       }
-      while (window._kcAiActive < 2 && window._kcAiQueue.length && window._kcSilentAiGenCount < 20) {
+      while (window._kcAiActive < 4 && window._kcAiQueue.length && window._kcSilentAiGenCount < 35) {
         var pidJob = window._kcAiQueue.shift();
         if (!pidJob) continue;
         window._kcAiActive++;
@@ -1442,8 +1442,7 @@
                 window.kcApplyCoverUrlToAllDomNodes(pid, u);
               }
             } else {
-              window._kcSilentAiGenCount++;
-              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 15000);
+              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 12000);
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
@@ -1471,7 +1470,7 @@
           window._kcAiQueue.push(pid);
           kcPumpAiQueue();
         });
-      }, { rootMargin: "180px 0px" });
+      }, { rootMargin: "600px 0px" });
     }
 
     var containers = document.querySelectorAll(".kc-cine-card, .kc-cine-slide");

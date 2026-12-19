@@ -2051,18 +2051,28 @@
     try {
       var list = Array.isArray(poemsList) ? poemsList : ((window.state && state.poems) || []);
       var seen = window._kcPreloadedImgUrls || (window._kcPreloadedImgUrls = {});
-      var n = 0;
-      for (var i = 0; i < list.length && n < 18; i++) {
+      var toLoad = [];
+      for (var i = 0; i < list.length && toLoad.length < 60; i++) {
         var u = window.kcGetCachedAiBhavForPoem(list[i]);
         if (u && u.indexOf("http") === 0 && !seen[u]) {
           seen[u] = true;
-          n++;
+          toLoad.push(u);
+        }
+      }
+      // Load in smooth batches of 8 so ALL covers warm up fast together without choking mobile bandwidth!
+      var idx = 0;
+      var fireBatch = function() {
+        var end = Math.min(toLoad.length, idx + 8);
+        for (var j = idx; j < end; j++) {
           var im = new Image();
           im.referrerPolicy = "no-referrer";
           im.decoding = "async";
-          im.src = u;
+          im.src = toLoad[j];
         }
-      }
+        idx = end;
+        if (idx < toLoad.length) setTimeout(fireBatch, 180);
+      };
+      if (toLoad.length) fireBatch();
     } catch (e) {}
   };
 
