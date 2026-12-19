@@ -1304,14 +1304,12 @@
       // Retry valid HTTPS covers up to 2 times on slow mobile data before ever showing SVG fallback!
       if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
         var tries = Number(imgEl.dataset.kcRetryCnt || 0);
-        if (tries < 2) {
-          imgEl.dataset.kcRetryCnt = String(tries + 1);
-          var cleanBase = badSrc.replace(/([?&])kcr=\d+(&|$)/, "$1").replace(/[?&]$/, "");
-          var sep = cleanBase.indexOf("?") === -1 ? "?" : "&";
+        if (tries < 1) {
+          imgEl.dataset.kcRetryCnt = "1";
           setTimeout(function() {
             if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
-            imgEl.src = cleanBase + sep + "kcr=" + (tries + 1);
-          }, tries === 0 ? 900 : 2200);
+            imgEl.src = badSrc;
+          }, 800);
           return;
         }
       }
@@ -2122,7 +2120,8 @@
         mood: mood,
         genre: genre,
         customPrompt: opts.customPrompt || "",
-        force: !!opts.force
+        force: !!opts.force,
+        cacheOnly: !!opts.cacheOnly
       })
     }).then(function(r) {
       return r.json().catch(function() { return { ok: false }; });

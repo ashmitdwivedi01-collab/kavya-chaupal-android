@@ -1380,6 +1380,29 @@ async function kcListBhavArtPoemMap(env, origin, forceRefresh = false) {
         best[pid] = { ts, url: `${origin}/bhav-art/img/${obj.id}` };
       }
     }
+    // Also scan KC_BHAV_KV keys so images saved in KV are ALWAYS relinked & NEVER regenerated!
+    if (env && env.KC_BHAV_KV && typeof env.KC_BHAV_KV.list === "function") {
+      try {
+        let cursor = undefined;
+        for (let pgi = 0; pgi < 4; pgi++) {
+          const kvRes = await env.KC_BHAV_KV.list(cursor ? { limit: 1000, cursor } : { limit: 1000 });
+          const keys = (kvRes && Array.isArray(kvRes.keys)) ? kvRes.keys : [];
+          for (const entry of keys) {
+            const kName = String((entry && entry.name) || "");
+            if (!kName || kName.startsWith("catalog_backup_") || kName.startsWith("vault_")) continue;
+            let pid = (entry && entry.metadata && entry.metadata.poemId) ? String(entry.metadata.poemId).trim() : "";
+            if (!pid && kName.startsWith("poem_")) {
+              const lu = kName.indexOf("_perm_") !== -1 ? kName.indexOf("_perm_") : kName.lastIndexOf("_");
+              if (lu > 5) pid = kName.slice(0, lu);
+            }
+            if (!pid || /^(?:art_|studio_|test|draft_|vault_)/i.test(pid)) continue;
+            if (!best[pid]) best[pid] = { ts: Date.now(), url: `${origin}/bhav-art/img/${kName}` };
+          }
+          if (!kvRes || kvRes.list_complete || !kvRes.cursor) break;
+          cursor = kvRes.cursor;
+        }
+      } catch (eKvList) {}
+    }
     const map = {};
     for (const [k, v] of Object.entries(best)) map[k] = v.url;
     _artPoemMapMem = { t: now, map };
@@ -1508,8 +1531,9 @@ async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64,
     savedUrl = selfUrl; storageUsed = "firestore_permanent"; isPermanent = true;
   }
   if (isPermanent && savedUrl && origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
-    const pTask = kcPatchPoemAiBhavUrl(env, origPid, savedUrl);
-    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(pTask); else await pTask;
+    // Await Firestore lock synchronously so the poem ALWAYS has its permanent cover URL before returning!
+    await kcPatchPoemAiBhavUrl(env, origPid, savedUrl);
+    try { await caches.default.delete(new Request(`${origin}/catalog/core`, { method: "GET" })); } catch (e) {}
   }
   return { savedUrl, storageUsed, isPermanent, getBytes };
 }
@@ -1596,7 +1620,20 @@ async function handleBhavArt(req, env, ctx) {
   const r2Key = `bhav-art/${artKey}.jpg`;
   const selfUrl = `${u.origin}/bhav-art/img/${artKey}`;
 
-  // 1. Verified permanent saved painting returns immediately with ZERO AI quota used!
+  const cacheOnly = !!b.cacheOnly;
+  const kcHasStoredArt = async (k) => {
+    if (!k) return "";
+    if (env && env.KC_BHAV_KV) {
+      try {
+        const kvMeta = await env.KC_BHAV_KV.getWithMetadata(k, { type: "arrayBuffer" });
+        if (kvMeta && kvMeta.value && kvMeta.value.byteLength > 200) return "kv_permanent";
+      } catch (e) {}
+    }
+    if (await kcReadFsVault(env, k)) return "firestore_permanent";
+    return "";
+  };
+
+  // 1. Verified permanent saved painting (KV FIRST, then R2/CDN/Firestore) returns immediately with ZERO AI quota used!
   if (!force) {
     if (origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
       try {
@@ -1609,8 +1646,9 @@ async function handleBhavArt(req, env, ctx) {
         const exU = pd ? (pickPerm(pd.customCover) || pickPerm(pd.aiBhavImage) || pickPerm(pd.bhavImage)) : "";
         if (exU) {
           if (!exU.includes("/bhav-art/img/")) return jr({ ok: true, cached: true, permanent: true, locked: true, storage: "cdn_permanent", url: exU });
-          const rk = exU.split("/bhav-art/img/")[1].replace(/[^a-zA-Z0-9_-]/g, "");
-          if (rk && (await kcReadFsVault(env, rk))) return jr({ ok: true, cached: true, permanent: true, locked: true, storage: "verified_vault", url: exU });
+          const rk = exU.split("/bhav-art/img/")[1].split("?")[0].replace(/[^a-zA-Z0-9_-]/g, "");
+          const hitStore = await kcHasStoredArt(rk);
+          if (hitStore) return jr({ ok: true, cached: true, permanent: true, locked: true, storage: hitStore, url: exU });
         }
       } catch (e) {}
     }
@@ -1623,9 +1661,10 @@ async function handleBhavArt(req, env, ctx) {
         }
       } catch (e) {}
     }
-    if (await kcReadFsVault(env, artKey)) {
+    const directHit = await kcHasStoredArt(artKey);
+    if (directHit) {
       if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, origPid, selfUrl));
-      return jr({ ok: true, cached: true, permanent: true, storage: "firestore_permanent", url: selfUrl });
+      return jr({ ok: true, cached: true, permanent: true, storage: directHit, url: selfUrl });
     }
     if (origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
       const aMap = await kcListBhavArtPoemMap(env, u.origin, false).catch(() => ({}));
@@ -1634,9 +1673,13 @@ async function handleBhavArt(req, env, ctx) {
         return jr({ ok: true, cached: true, permanent: true, storage: "relinked_vault", url: aMap[origPid] });
       }
     }
+    // [ZERO-QUOTA-BURN SHIELD] Passive browsing requests NEVER trigger new AI generation!
+    if (cacheOnly) {
+      return jr({ ok: false, cacheMiss: true, error: "cached_cover_not_found" }, 404);
+    }
   }
 
-  // 2. Bespoke First-2-Lines Painting via Cloudflare Workers AI (Permanent Save!)
+  // 2. Bespoke First-2-Lines Painting via Cloudflare Workers AI (ONLY for explicit publish/admin generate!)
   const cfg = await kcGetFreeAiCfg(env);
   if (env && env.AI && !kcCfExhausted()) {
     const dir = await kcBuildVisualPrompt(env, cfg, title, twoLines, mood, genre, hint);
@@ -1691,8 +1734,15 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
       const bin = atob(fs.b64), arr = new Uint8Array(bin.length);
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       bytes = arr; mime = fs.mime || "image/jpeg"; srcTag = "firestore";
+      // Auto-migrate Firestore image into KC_BHAV_KV permanently -> ZERO future Firestore reads + 20ms loads!
+      if (env && env.KC_BHAV_KV && ctx && typeof ctx.waitUntil === "function") {
+        const luM = artKey.lastIndexOf("_");
+        const pidM = luM > 2 ? artKey.slice(0, luM) : "";
+        ctx.waitUntil(env.KC_BHAV_KV.put(artKey, arr.buffer, { metadata: { mime, poemId: pidM } }).catch(() => {}));
+      }
     }
   }
+  // [ZERO-QUOTA-BURN RULE] Passive <img> GET requests NEVER invoke Workers AI! Only fallback to permanent Saraswat Vault if missing.
   if (!bytes) {
     const lu = artKey.lastIndexOf("_");
     const pid = lu > 2 ? artKey.slice(0, lu) : "";
@@ -1701,22 +1751,10 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
         const sa = getSA(env), tk = await getTok(sa);
         const pd = await getDoc(sa.project_id, tk, `kavya_chaupal_data/poems/items/${encodeURIComponent(pid)}`).catch(() => null);
         if (pd && (pd.title || pd.content)) {
-          const twoL = kcFirstTwoLines(pd.content || "");
-          const cfg = await kcGetFreeAiCfg(env);
-          if (env && env.AI && !kcCfExhausted()) {
-            const dir = await kcBuildVisualPrompt(env, cfg, pd.title || "", twoL, pd.mood || "", pd.genre || "", "");
-            const ai = await kcRunCloudflareFluxRaw(env, dir.prompt);
-            if (ai.imgB64) {
-              const sv = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, pid, pid, ai.imgB64, ai.imgMime, ctx, cfg);
-              bytes = sv.getBytes(); mime = ai.imgMime || "image/jpeg"; srcTag = "healed-ai";
-            }
-          }
-          if (!bytes) {
-            const vp = await kcPickFromSelfVault(env, pd.title || "", twoL, pd.mood || "", pd.genre || "", pid);
-            if (vp && vp.url) {
-              if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, pid, vp.url));
-              return Response.redirect(vp.url, 302);
-            }
+          const vp = await kcPickFromSelfVault(env, pd.title || "", kcFirstTwoLines(pd.content || ""), pd.mood || "", pd.genre || "", pid);
+          if (vp && vp.url) {
+            if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(kcPatchPoemAiBhavUrl(env, pid, vp.url));
+            return Response.redirect(vp.url, 302);
           }
         }
       } catch (e) {}
@@ -1762,7 +1800,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-phase2-v1-0-5",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-zero-regen-v1-0-6",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

@@ -1434,7 +1434,8 @@
         window._kcAiActive++;
         (function(pid) {
           window._kcLastAiCoverWasCached = false;
-          window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true }).then(function(u) {
+          // [ZERO-QUOTA-BURN SHIELD] Scrolling ONLY fetches already-saved permanent covers (`cacheOnly: true`) — NEVER burns daily AI quota!
+          window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
             if (u) {
               // Only count brand-new AI generations — NEVER stop loading already-generated/cached covers!
               if (!window._kcLastAiCoverWasCached) window._kcSilentAiGenCount++;
@@ -1521,7 +1522,7 @@
         var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
         if (cloudReadySp && window.__kcWorkerAiBhavEnabled && !pm.coverLocked && imEl.classList.contains("spotlight-bhav-thumb") && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
           imEl.dataset.aiQueued = "1";
-          window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true }).then(function(u) {
+          window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
             if (u) { imEl.src = u; imEl.setAttribute("data-realvis", "1"); }
           });
         }

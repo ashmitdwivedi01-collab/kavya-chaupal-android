@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000010;
+    window.KC_BUILD_EPOCH = 1801400000011;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -46002,14 +46002,12 @@ window.addEventListener("beforeunload", function() {
       // Retry valid HTTPS covers up to 2 times on slow mobile data before ever showing SVG fallback!
       if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
         var tries = Number(imgEl.dataset.kcRetryCnt || 0);
-        if (tries < 2) {
-          imgEl.dataset.kcRetryCnt = String(tries + 1);
-          var cleanBase = badSrc.replace(/([?&])kcr=\d+(&|$)/, "$1").replace(/[?&]$/, "");
-          var sep = cleanBase.indexOf("?") === -1 ? "?" : "&";
+        if (tries < 1) {
+          imgEl.dataset.kcRetryCnt = "1";
           setTimeout(function() {
             if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
-            imgEl.src = cleanBase + sep + "kcr=" + (tries + 1);
-          }, tries === 0 ? 900 : 2200);
+            imgEl.src = badSrc;
+          }, 800);
           return;
         }
       }
@@ -46820,7 +46818,8 @@ window.addEventListener("beforeunload", function() {
         mood: mood,
         genre: genre,
         customPrompt: opts.customPrompt || "",
-        force: !!opts.force
+        force: !!opts.force,
+        cacheOnly: !!opts.cacheOnly
       })
     }).then(function(r) {
       return r.json().catch(function() { return { ok: false }; });
@@ -54909,7 +54908,8 @@ window.addEventListener("beforeunload", function() {
         window._kcAiActive++;
         (function(pid) {
           window._kcLastAiCoverWasCached = false;
-          window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true }).then(function(u) {
+          // [ZERO-QUOTA-BURN SHIELD] Scrolling ONLY fetches already-saved permanent covers (`cacheOnly: true`) — NEVER burns daily AI quota!
+          window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
             if (u) {
               // Only count brand-new AI generations — NEVER stop loading already-generated/cached covers!
               if (!window._kcLastAiCoverWasCached) window._kcSilentAiGenCount++;
@@ -54996,7 +54996,7 @@ window.addEventListener("beforeunload", function() {
         var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
         if (cloudReadySp && window.__kcWorkerAiBhavEnabled && !pm.coverLocked && imEl.classList.contains("spotlight-bhav-thumb") && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
           imEl.dataset.aiQueued = "1";
-          window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true }).then(function(u) {
+          window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
             if (u) { imEl.src = u; imEl.setAttribute("data-realvis", "1"); }
           });
         }
