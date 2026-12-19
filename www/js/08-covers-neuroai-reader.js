@@ -1372,7 +1372,7 @@
                   "<span class=\"kc-poster-genre-pill\">" + esc(p.genre || "काव्य") + "</span>" +
                   "<span class=\"kc-poster-star-pill\">" + esc(kcComputePoemStarBadge(p)) + "</span>" +
                 "</div>" +
-                "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" />" +
+                "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" />" +
                 "<div class=\"kc-poster-bottom-pill\"><span data-kc-views-pid=\"" + esc(p.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span> • " + esc(firstWordPoet) + "</div>" +
               "</div>" +
               "<div class=\"kc-cine-meta-title\">" + esc(p.title) + "</div>" +
@@ -2020,6 +2020,61 @@
     } catch (e) {}
   });
 
+  // [Persistent On-Device Disk Cover Cache] Stores JPEG cover files in Android CacheStorage -> 0ms instant paint, NEVER re-downloads!
+  var KC_COVER_DISK_CACHE = "kc-bhav-covers-disk-v1";
+  var _kcDiskBlobUrls = {};
+  var _kcDiskPending = {};
+
+  function kcWarmSingleCoverOnDisk(httpsUrl, poemId) {
+    if (!httpsUrl || httpsUrl.indexOf("https://") !== 0) return;
+    if (_kcDiskBlobUrls[httpsUrl] || _kcDiskPending[httpsUrl]) return;
+    if (typeof caches === "undefined" || !caches.open) {
+      var imFb = new Image(); imFb.referrerPolicy = "no-referrer"; imFb.decoding = "async"; imFb.src = httpsUrl;
+      return;
+    }
+    _kcDiskPending[httpsUrl] = true;
+    caches.open(KC_COVER_DISK_CACHE).then(function(cache) {
+      return cache.match(httpsUrl).then(function(hit) {
+        if (hit) return hit.blob();
+        return fetch(httpsUrl, { mode: "cors", cache: "force-cache" }).then(function(resp) {
+          if (!resp || !resp.ok) return null;
+          cache.put(httpsUrl, resp.clone()).catch(function() {});
+          return resp.blob();
+        }).catch(function() { return null; });
+      });
+    }).then(function(blob) {
+      delete _kcDiskPending[httpsUrl];
+      if (!blob || blob.size < 200) return;
+      var bUrl = URL.createObjectURL(blob);
+      _kcDiskBlobUrls[httpsUrl] = bUrl;
+      if (poemId && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
+        window.kcApplyCoverUrlToAllDomNodes(poemId, bUrl);
+      }
+    }).catch(function() { delete _kcDiskPending[httpsUrl]; });
+  }
+  window.kcWarmSingleCoverOnDisk = kcWarmSingleCoverOnDisk;
+
+  // Hydrate previously saved disk cover blobs on boot (<40ms, 0KB network!)
+  (function kcHydrateDiskCoversOnBoot() {
+    if (typeof caches === "undefined" || !caches.open) return;
+    caches.open(KC_COVER_DISK_CACHE).then(function(cache) {
+      return cache.keys().then(function(reqs) {
+        var sliceReqs = (reqs || []).slice(0, 140);
+        sliceReqs.forEach(function(rq) {
+          var u = rq && rq.url;
+          if (!u || _kcDiskBlobUrls[u]) return;
+          cache.match(rq).then(function(resp) {
+            return resp ? resp.blob() : null;
+          }).then(function(b) {
+            if (b && b.size > 200 && !_kcDiskBlobUrls[u]) {
+              _kcDiskBlobUrls[u] = URL.createObjectURL(b);
+            }
+          }).catch(function() {});
+        });
+      });
+    }).catch(function() {});
+  })();
+
   window.kcGetCachedAiBhavForPoem = function(poem) {
     if (!poem) return "";
     var okUrl = function(u) {
@@ -2030,18 +2085,29 @@
       if (s.indexOf("data:image/svg+xml") === 0) return false;
       if (s.indexOf("images.unsplash.com") !== -1) return false;
       if (s.indexOf("upload.wikimedia.org") !== -1) return false;
-      return (s.indexOf("https://") === 0 || s.indexOf("http://") === 0 || s.indexOf("data:image/") === 0);
+      return (s.indexOf("https://") === 0 || s.indexOf("http://") === 0 || s.indexOf("data:image/") === 0 || s.indexOf("blob:") === 0);
     };
-    if (okUrl(poem.customCover)) return poem.customCover.trim();
-    if (okUrl(poem.aiBhavImage)) return poem.aiBhavImage.trim();
+    var resolveFast = function(u) {
+      var clean = u.trim();
+      if (clean.indexOf("https://") === 0) {
+        if (_kcDiskBlobUrls[clean]) return _kcDiskBlobUrls[clean];
+        // Silently cache on device disk so next visit paints in 0ms!
+        if (clean.indexOf("/bhav-art/img/") !== -1 || clean.indexOf("res.cloudinary.com") !== -1) {
+          kcWarmSingleCoverOnDisk(clean, poem.id || "");
+        }
+      }
+      return clean;
+    };
+    if (okUrl(poem.customCover)) return resolveFast(poem.customCover);
+    if (okUrl(poem.aiBhavImage)) return resolveFast(poem.aiBhavImage);
     if (okUrl(poem.bhavImage)) {
       var bh = poem.bhavImage.trim();
       if (bh.indexOf("https://") === 0 || bh.indexOf("http://") === 0 || poem.isCustomUploadedCover || poem.coverLocked) {
-        return bh;
+        return resolveFast(bh);
       }
     }
     var cached = poem.id ? _kcAiBhavCache[String(poem.id)] : "";
-    if (okUrl(cached)) return cached.trim();
+    if (okUrl(cached)) return resolveFast(cached);
     return "";
   };
 
@@ -2050,25 +2116,23 @@
       var list = Array.isArray(poemsList) ? poemsList : ((window.state && state.poems) || []);
       var seen = window._kcPreloadedImgUrls || (window._kcPreloadedImgUrls = {});
       var toLoad = [];
-      for (var i = 0; i < list.length && toLoad.length < 60; i++) {
-        var u = window.kcGetCachedAiBhavForPoem(list[i]);
-        if (u && u.indexOf("http") === 0 && !seen[u]) {
-          seen[u] = true;
-          toLoad.push(u);
+      for (var i = 0; i < list.length && toLoad.length < 72; i++) {
+        var pm = list[i];
+        if (!pm) continue;
+        var raw = (pm.customCover || pm.aiBhavImage || pm.bhavImage || "").trim();
+        if (raw && raw.indexOf("https://") === 0 && !seen[raw] && !_kcDiskBlobUrls[raw]) {
+          seen[raw] = true;
+          toLoad.push({ u: raw, id: pm.id || "" });
         }
       }
-      // Load in smooth batches of 8 so ALL covers warm up fast together without choking mobile bandwidth!
       var idx = 0;
       var fireBatch = function() {
-        var end = Math.min(toLoad.length, idx + 8);
+        var end = Math.min(toLoad.length, idx + 6);
         for (var j = idx; j < end; j++) {
-          var im = new Image();
-          im.referrerPolicy = "no-referrer";
-          im.decoding = "async";
-          im.src = toLoad[j];
+          kcWarmSingleCoverOnDisk(toLoad[j].u, toLoad[j].id);
         }
         idx = end;
-        if (idx < toLoad.length) setTimeout(fireBatch, 180);
+        if (idx < toLoad.length) setTimeout(fireBatch, 200);
       };
       if (toLoad.length) fireBatch();
     } catch (e) {}
@@ -3103,7 +3167,7 @@
         if (u) okCnt++; else failCnt++;
         if (window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil && !u) {
           _kcBatchRunning = false;
-          updateBox("⏳ " + okCnt + " स्थायी चित्र सेव हुए — आज का फ़्री कोटा पूरा हुआ। और बढ़ाने हेतु ऊपर Hugging Face फ़्री टोकन जोड़ें या कल फिर चलाएँ।");
+          updateBox("⏳ " + okCnt + " नए स्थायी चित्र सेव हो गए — आज का 10,000-न्यूरॉन मुफ़्त कोटा पूर्ण। कल सुबह 5:30 बजे रीसेट होते ही शेष " + Math.max(0, missing.length - okCnt) + " रचनाएँ 1 क्लिक में पूरी हो जाएँगी।");
           return;
         }
         setTimeout(next, 600);

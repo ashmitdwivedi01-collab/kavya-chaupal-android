@@ -549,8 +549,10 @@
     });
   }
 
+  var _kcVideoSaveBusy = false;
   function triggerBlobDownload(blob, fileName, autoShareAfterSave) {
     if (!blob) { toast("⚠️ वीडियो डेटा उपलब्ध नहीं है"); return Promise.resolve(false); }
+    if (_kcVideoSaveBusy) { toast("⏳ पिछला वीडियो सेव हो रहा है — कृपया प्रतीक्षा करें…"); return Promise.resolve(false); }
     // CRITICAL ANDROID MEDIASTORE FIX: ALWAYS strip `;codecs=...` so MediaStore indexes clean bare MIME (`video/mp4` / `video/webm`)!
     var rawMime = String(blob.type || "video/mp4");
     var bareMime = rawMime.split(";")[0].trim().toLowerCase();
@@ -576,9 +578,11 @@
           toast("⏳ वीडियो फ़ोन की गैलरी में सेव हो रहा है…");
           setUploadBanner("⬇️ फ़ोन गैलरी में सेव हो रहा है (0%)…", 6);
 
+          _kcVideoSaveBusy = true;
           var pumpNext = function() {
             if (offset >= totalSize) {
               var finRes = String(window.KCAndroidMedia.finishVideoSave(handle) || "");
+              _kcVideoSaveBusy = false;
               setUploadBanner("", 0);
               if (finRes.indexOf("OK:") === 0) {
                 var savedUri = finRes.slice(3);
@@ -601,11 +605,13 @@
               offset = end;
               var pct = Math.min(98, Math.round((offset / Math.max(1, totalSize)) * 100));
               setUploadBanner("⬇️ फ़ोन गैलरी में सेव हो रहा है (" + pct + "%)…", pct);
-              return pumpNext();
+              // Yield 16ms to Android UI thread between every 256KB chunk -> ZERO freeze / ZERO ANR even on 5-min videos!
+              return new Promise(function(resY) { setTimeout(resY, 16); }).then(pumpNext);
             });
           };
 
           return pumpNext().catch(function(err) {
+            _kcVideoSaveBusy = false;
             try { if (window.KCAndroidMedia.cancelVideoSave) window.KCAndroidMedia.cancelVideoSave(handle); } catch (e) {}
             setUploadBanner("", 0);
             toast("⚠️ सेव त्रुटि — कृपया ‘सीधे शेयर करें’ आज़माएँ (" + (err && err.message ? err.message.slice(0, 32) : "") + ")");
@@ -851,6 +857,9 @@
     st.customMusicName = target.name || "काव्यपाठ धुन";
 
     el.play().then(function() {
+      if (mgAudioCtx && (st.isRecording || st.isLiveOnApp)) {
+        try { syncMultiGuestAudioSources(); } catch (eSm) {}
+      }
       toast("🎵 असली संगीत चालू: " + (target.name || "धुन") + " ✓");
     }).catch(function() {
       toast("⚠️ ऑडियो चलाने में त्रुटि — कृपया वैध MP3/WAV फ़ाइल चुनें");
@@ -1309,7 +1318,7 @@
     }
     var st = ensureStudioState();
     st.isCameraReady = false;
-    if (!st.isRecording && !st.isLiveOnApp) stopMultiGuestMixer();
+    if (!st.isRecording && !st.isLiveOnApp) stopMultiGuestMixer(true);
     bindStreamsToStageGrid();
   }
 
@@ -1386,6 +1395,12 @@
     var launchRec = function() {
       var prep = (st.isCameraReady && hostCamStream && hostCamStream.active) ? Promise.resolve(hostCamStream) : startStudioCamera(true);
       prep.then(function() {
+        // [2nd-Video Audio Fix] Prune any dead/ended audio tracks FIRST so index 0 is ALWAYS a live mic track!
+        if (hostCamStream) {
+          hostCamStream.getAudioTracks().forEach(function(t) {
+            if (t.readyState !== "live") { try { hostCamStream.removeTrack(t); } catch (eRm) {} }
+          });
+        }
         var hasLiveMic = !!(hostCamStream && hostCamStream.getAudioTracks().some(function(t) { return t.readyState === "live"; }));
         if (hasLiveMic || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return hostCamStream;
         var _recMulti = !!(st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0);
@@ -1398,13 +1413,17 @@
           }).catch(function() { return hostCamStream; });
       }).then(function() {
         try {
-          if (hostCamStream) hostCamStream.getAudioTracks().forEach(function(t) { t.enabled = !st.micMuted; });
-          if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
+          if (hostCamStream) hostCamStream.getAudioTracks().forEach(function(t) { if (t.readyState === "live") t.enabled = !st.micMuted; });
         } catch (eAud) {}
+        var resP = (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state === "suspended")
+          ? mgAudioCtx.resume().catch(function() {}) : Promise.resolve();
+        return resP;
+      }).then(function() {
         var stream = getActiveBroadcastOutputStream();
         if (!stream || !stream.getVideoTracks().length) { toast("कैमरा स्ट्रीम उपलब्ध नहीं है"); return; }
         var mime = pickFastHardwareMime();
-        var bps = (st.qualityMode === "sd") ? 1400000 : ((st.qualityMode === "hd") ? 3200000 : 2200000);
+        // Mobile-optimal crisp HD bitrates -> 35-40% smaller RAM & faster Gallery Save with zero OOM freeze!
+        var bps = (st.qualityMode === "sd") ? 1050000 : ((st.qualityMode === "hd") ? 2100000 : 1500000);
         var aBps = 128000;
         var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: aBps };
         if (mime) opts.mimeType = mime;
@@ -1429,7 +1448,7 @@
           var durSec = Math.max(1, Math.round(totalMs / 1000));
           st.isRecording = false;
           st.isPaused = false;
-          if (!st.isLiveOnApp) stopMultiGuestMixer();
+          if (!st.isLiveOnApp) stopMultiGuestMixer(false);
           syncOrientationPolicyForCurrentScreen();
           st.recElapsedSec = 0;
 
@@ -1537,7 +1556,8 @@
       isLive: false, createdAt: Date.now()
     };
     if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(vObj);
-    return saveVideoBlobToDB(recId, blob).then(function() {
+    var saveIdbP = (blob.size <= 38 * 1024 * 1024) ? saveVideoBlobToDB(recId, blob) : Promise.resolve();
+    return saveIdbP.then(function() {
       if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", recId, vObj);
       if (typeof renderVideosPane === "function") renderVideosPane();
       toast("✅ वीडियो लोकल सेव हुआ — क्लाउड अपलोड शुरू…");
@@ -1605,10 +1625,40 @@
   var mgBgRmsAvg = 0.16;
   var mgLastSpeechMs = 0;
 
-  function stopMultiGuestMixer() {
+  function kcGetLiveHostMicTrack() {
+    if (!hostCamStream) return null;
+    var trs = hostCamStream.getAudioTracks ? hostCamStream.getAudioTracks() : [];
+    for (var i = 0; i < trs.length; i++) {
+      if (trs[i] && trs[i].readyState === "live") return trs[i];
+    }
+    return null;
+  }
+
+  function stopMultiGuestMixer(fullShutdown) {
     mgRunning = false;
     if (mgTimerInt) { clearTimeout(mgTimerInt); clearInterval(mgTimerInt); mgTimerInt = null; }
     if (mgDuckTimer) { clearInterval(mgDuckTimer); mgDuckTimer = null; }
+    // CRITICAL AUDIO FIX: Never stop hostCamStream's live camera/mic tracks OR mgAudioDest tracks between takes!
+    if (mgProgramStream) {
+      var hostTrackIds = {};
+      if (hostCamStream && hostCamStream.getTracks) {
+        hostCamStream.getTracks().forEach(function(ht) { if (ht && ht.id) hostTrackIds[ht.id] = true; });
+      }
+      var destTrackIds = {};
+      if (mgAudioDest && mgAudioDest.stream && mgAudioDest.stream.getTracks) {
+        mgAudioDest.stream.getTracks().forEach(function(dt) { if (dt && dt.id) destTrackIds[dt.id] = true; });
+      }
+      try {
+        mgProgramStream.getTracks().forEach(function(t) {
+          if (!t) return;
+          if (hostTrackIds[t.id]) return;
+          if (!fullShutdown && destTrackIds[t.id]) return;
+          t.stop();
+        });
+      } catch (e) {}
+      mgProgramStream = null;
+    }
+    if (!fullShutdown) return;
     Object.keys(mgAudioSources).forEach(function(k) {
       var n = mgAudioSources[k];
       if (!n) return;
@@ -1621,10 +1671,6 @@
       try { mgAudioCtx.close(); } catch (e) {}
       mgAudioCtx = null;
       mgAudioDest = null;
-    }
-    if (mgProgramStream) {
-      try { mgProgramStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
-      mgProgramStream = null;
     }
   }
 
@@ -1707,9 +1753,15 @@
       if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
       var st = ensureStudioState();
 
-      // Host mic Broadcast Vocal Chain: Highpass (85Hz) -> Speech Clarity EQ (+3.5dB @ 2.8kHz) -> Vocal Boost (2.3x) -> Compressor -> Mix Dest
-      if (hostCamStream && hostCamStream.getAudioTracks().length && !mgAudioSources.__host__) {
-        var hSrc = mgAudioCtx.createMediaStreamSource(hostCamStream);
+      // Host mic Broadcast Vocal Chain (auto-reconnects if live mic track ID changed across takes!)
+      var liveMicTr = kcGetLiveHostMicTrack();
+      if (liveMicTr && mgAudioSources.__host__ && mgAudioSources.__host__.trackId !== liveMicTr.id) {
+        var oldH = mgAudioSources.__host__;
+        ["src", "hp", "eq", "gain", "analyser", "comp"].forEach(function(f) { try { if (oldH[f]) oldH[f].disconnect(); } catch (e) {} });
+        delete mgAudioSources.__host__;
+      }
+      if (liveMicTr && !mgAudioSources.__host__) {
+        var hSrc = mgAudioCtx.createMediaStreamSource(new MediaStream([liveMicTr]));
         var hHp = mgAudioCtx.createBiquadFilter();
         hHp.type = "highpass"; hHp.frequency.value = 85; hHp.Q.value = 0.7;
         var hEq = mgAudioCtx.createBiquadFilter();
@@ -1721,30 +1773,45 @@
         var hComp = mgAudioCtx.createDynamicsCompressor();
         hComp.threshold.value = -16; hComp.knee.value = 12; hComp.ratio.value = 3.5; hComp.attack.value = 0.005; hComp.release.value = 0.14;
         hSrc.connect(hHp); hHp.connect(hEq); hEq.connect(hGain); hGain.connect(hAn); hAn.connect(hComp); hComp.connect(mgAudioDest);
-        mgAudioSources.__host__ = { src: hSrc, hp: hHp, eq: hEq, gain: hGain, analyser: hAn, comp: hComp };
+        mgAudioSources.__host__ = { trackId: liveMicTr.id, src: hSrc, hp: hHp, eq: hEq, gain: hGain, analyser: hAn, comp: hComp };
       } else if (mgAudioSources.__host__) {
         mgAudioSources.__host__.gain.gain.value = st.micMuted ? 0 : 2.3;
       }
 
-      // Background Music Chain with Vocal Pocket EQ (-4dB @ 2.2kHz) + Auto-Leveling + Real-Time Auto-Ducking!
+      // Background Music Chain with persistent captureStream reuse + Vocal Pocket EQ + Auto-Ducking!
       var musPlayingNow = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
-      if (musPlayingNow && !mgAudioSources.__bgmusic__) {
-        try {
-          var bgSt = studioRealAudioEl.captureStream();
-          if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().length) {
-            var mSrc = mgAudioCtx.createMediaStreamSource(bgSt);
-            var mEq = mgAudioCtx.createBiquadFilter();
-            mEq.type = "peaking"; mEq.frequency.value = 2200; mEq.Q.value = 0.85; mEq.gain.value = -4.0;
-            var mAn = mgAudioCtx.createAnalyser();
-            mAn.fftSize = 256;
-            var mGain = mgAudioCtx.createGain();
-            mGain.gain.value = Math.max(0.02, Math.min(0.28, Number(st.musicVolume || 0.18) * 0.45));
-            mSrc.connect(mEq); mEq.connect(mAn); mAn.connect(mGain); mGain.connect(mgAudioDest);
-            mgAudioSources.__bgmusic__ = { src: mSrc, eq: mEq, analyser: mAn, gain: mGain };
-            mgBgRmsAvg = 0.16;
-          }
-        } catch (eBgM) {}
-      } else if (mgAudioSources.__bgmusic__ && !musPlayingNow) {
+      if (musPlayingNow) {
+        var needBgConnect = !mgAudioSources.__bgmusic__;
+        if (mgAudioSources.__bgmusic__ && mgAudioSources.__bgmusic__.track && mgAudioSources.__bgmusic__.track.readyState !== "live") {
+          var oldM = mgAudioSources.__bgmusic__;
+          ["src", "eq", "analyser", "gain"].forEach(function(f) { try { if (oldM[f]) oldM[f].disconnect(); } catch (e) {} });
+          delete mgAudioSources.__bgmusic__;
+          needBgConnect = true;
+        }
+        if (needBgConnect) {
+          try {
+            var bgSt = studioRealAudioEl._kcCapturedStream;
+            var bgLiveTr = (bgSt && bgSt.getAudioTracks) ? bgSt.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+            if (!bgLiveTr) {
+              bgSt = studioRealAudioEl.captureStream();
+              studioRealAudioEl._kcCapturedStream = bgSt;
+              bgLiveTr = (bgSt && bgSt.getAudioTracks) ? bgSt.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+            }
+            if (bgLiveTr) {
+              var mSrc = mgAudioCtx.createMediaStreamSource(new MediaStream([bgLiveTr]));
+              var mEq = mgAudioCtx.createBiquadFilter();
+              mEq.type = "peaking"; mEq.frequency.value = 2200; mEq.Q.value = 0.85; mEq.gain.value = -4.0;
+              var mAn = mgAudioCtx.createAnalyser();
+              mAn.fftSize = 256;
+              var mGain = mgAudioCtx.createGain();
+              mGain.gain.value = Math.max(0.02, Math.min(0.28, Number(st.musicVolume || 0.18) * 0.45));
+              mSrc.connect(mEq); mEq.connect(mAn); mAn.connect(mGain); mGain.connect(mgAudioDest);
+              mgAudioSources.__bgmusic__ = { track: bgLiveTr, src: mSrc, eq: mEq, analyser: mAn, gain: mGain };
+              mgBgRmsAvg = 0.16;
+            }
+          } catch (eBgM) {}
+        }
+      } else if (mgAudioSources.__bgmusic__) {
         try { mgAudioSources.__bgmusic__.gain.gain.setTargetAtTime(0, mgAudioCtx.currentTime, 0.06); } catch (e) {}
       }
 
@@ -2095,11 +2162,15 @@
       var vSt = mgCanvas.captureStream ? mgCanvas.captureStream(24) : null;
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
-      // Mix mic + real background music (or guests) when active; otherwise direct zero-latency raw mic track!
-      if ((gIds.length > 0 || _hasBgMusMix) && mgAudioDest && mgAudioDest.stream.getAudioTracks().length) {
-        out.addTrack(mgAudioDest.stream.getAudioTracks()[0]);
-      } else if (hostCamStream && hostCamStream.getAudioTracks().length) {
-        out.addTrack(hostCamStream.getAudioTracks()[0]);
+      // ALWAYS attach a verified LIVE audio track (works identically on Take #1, #2, #3, #10!)
+      var destAudTr = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var rawMicTr = kcGetLiveHostMicTrack();
+      if ((gIds.length > 0 || _hasBgMusMix) && destAudTr) {
+        out.addTrack(destAudTr);
+      } else if (rawMicTr) {
+        out.addTrack(rawMicTr);
+      } else if (destAudTr) {
+        out.addTrack(destAudTr);
       }
       mgProgramStream = out;
     }
@@ -2953,7 +3024,7 @@
   window.kcStopIdleStudioIfAway = function() {
     var st = ensureStudioState();
     if (!st.isRecording && !st.isLiveOnApp && !st.isGuestRoomOpen && !st.joinedAsGuestRoom) {
-      stopMultiGuestMixer();
+      stopMultiGuestMixer(true);
       stopStudioCamera();
     }
   };

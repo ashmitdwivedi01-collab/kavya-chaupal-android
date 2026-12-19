@@ -1425,6 +1425,75 @@ async function kcListBhavArtPoemMap(env, origin, forceRefresh = false) {
   }
 }
 
+
+async function handleBhavArtGenerateMissing(req, env, ctx) {
+  const u = new URL(req.url);
+  const limit = Math.max(1, Math.min(20, parseInt(u.searchParams.get("limit") || "12", 10) || 12));
+  const origin = u.origin;
+  const sa = getSA(env), tk = await getTok(sa);
+  const fe = [];
+  const [poems, artMap] = await Promise.all([
+    listPlain(sa.project_id, tk, "kavya_chaupal_data/poems/items", 30, 300, fe).catch(() => []),
+    kcListBhavArtPoemMap(env, origin, true)
+  ]);
+  if (fe.length && !poems.length) {
+    return jr({ ok: false, error: "firestore_quota_exceeded_429", details: fe }, 503);
+  }
+  const hasPerm = (url) => typeof url === "string" && /^https?:\/\//i.test(url.trim()) && !url.includes("pollinations.ai") && !url.includes("images.unsplash.com") && !url.includes("upload.wikimedia.org");
+  let alreadyCovered = 0, relinkedNow = 0, generatedNow = 0, remainingWithoutCover = 0;
+  const generatedTitles = [];
+  const missing = [];
+  for (const pm of poems) {
+    if (!pm || !pm.id) continue;
+    const curU = hasPerm(pm.customCover) ? pm.customCover.trim() : (hasPerm(pm.aiBhavImage) ? pm.aiBhavImage.trim() : (hasPerm(pm.bhavImage) ? pm.bhavImage.trim() : ""));
+    if (curU) { alreadyCovered++; continue; }
+    if (artMap[pm.id]) {
+      await kcPatchPoemAiBhavUrl(env, pm.id, artMap[pm.id]);
+      relinkedNow++;
+      continue;
+    }
+    missing.push(pm);
+  }
+  const cfg = await kcGetFreeAiCfg(env);
+  for (let i = 0; i < missing.length; i++) {
+    if (generatedNow >= limit || kcCfExhausted() || !(env && env.AI)) {
+      remainingWithoutCover = missing.length - i;
+      break;
+    }
+    const pm = missing[i];
+    const title = String(pm.title || "").trim().slice(0, 120);
+    const twoLines = kcFirstTwoLines(pm.content || "").slice(0, 260);
+    const rawPid = String(pm.id).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
+    const artKey = `${rawPid}_${kcHash32(`${rawPid}|${title}|${twoLines}|`).toString(36)}`;
+    const dir = await kcBuildVisualPrompt(env, cfg, title, twoLines, pm.mood || "", pm.genre || "", "");
+    const aiRes = await kcRunCloudflareFluxRaw(env, dir.prompt);
+    if (!aiRes.imgB64) {
+      remainingWithoutCover = missing.length - i;
+      break;
+    }
+    const saved = await kcPersistArt(env, origin, artKey, `bhav-art/${artKey}.jpg`, pm.id, rawPid, aiRes.imgB64, aiRes.imgMime, ctx, cfg);
+    if (saved.isPermanent && saved.savedUrl) {
+      generatedNow++;
+      generatedTitles.push(title || pm.id);
+    } else {
+      remainingWithoutCover = missing.length - i;
+      break;
+    }
+  }
+  _mc.core = { b: "", t: 0 };
+  try { await caches.default.delete(new Request(`${origin}/catalog/core`, { method: "GET" })); } catch (e) {}
+  return jr({
+    ok: true,
+    totalPoems: poems.length,
+    alreadyCovered,
+    relinkedNow,
+    generatedNow,
+    remainingWithoutCover,
+    quotaExhaustedToday: kcCfExhausted(),
+    generatedTitles
+  }, 200, { "Cache-Control": "no-store, max-age=0" });
+}
+
 async function handleBhavArtSyncAll(req, env) {
   const origin = new URL(req.url).origin;
   const sa = getSA(env), tk = await getTok(sa);
@@ -1804,6 +1873,7 @@ export default{
       if(req.method==="GET"&&path==="/bhav-gallery")return await handleBhavGallery(req,env,ctx);
       if(req.method==="POST"&&path==="/bhav-gallery/vault")return await handleBhavVault(req,env,ctx);
       if((req.method==="GET"||req.method==="POST")&&path==="/bhav-art/sync-all")return await handleBhavArtSyncAll(req,env);
+      if((req.method==="GET"||req.method==="POST")&&path==="/bhav-art/generate-missing")return await handleBhavArtGenerateMissing(req,env,ctx);
       if(req.method==="POST"&&path==="/bhav-art/persist")return await handleBhavArtPersist(req,env,ctx);
       if((req.method==="POST"||req.method==="GET")&&path==="/bhav-art")return await handleBhavArt(req,env,ctx);
       if(req.method==="GET"&&path==="/catalog/stats"){
@@ -1818,7 +1888,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-all-poems-v1-0-7",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-studio-covers-v1-0-8",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
