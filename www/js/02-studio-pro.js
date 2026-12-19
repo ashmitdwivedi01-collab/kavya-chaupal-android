@@ -668,15 +668,15 @@
 
   // 9 Official Studio-Quality Real Acoustic Tracks bundled offline inside www/audio/ (0ms load, 0 quota!)
   var STUDIO_OFFICIAL_BUNDLED_MUSIC = [
-    { id: "kc_dhun_literary",  name: "🪔 सारस्वत साहित्यिक वातावरण", mood: "गीत, कविता व काव्यपाठ",    url: "./audio/literary_atmosphere.m4a", isBundled: true },
-    { id: "kc_dhun_chand",     name: "🌙 चाँद महफ़िल",               mood: "ग़ज़ल, शेर व संध्या गोष्ठी", url: "./audio/chand_mehfil.m4a",        isBundled: true },
-    { id: "kc_dhun_bansuri1",  name: "🪈 गोधूलि बाँसुरी (भाग 1)",   mood: "प्रेम, संवेदना व गीत",      url: "./audio/twilight_bansuri_1.m4a",  isBundled: true },
-    { id: "kc_dhun_bansuri2",  name: "🪈 गोधूलि बाँसुरी (भाग 2)",   mood: "मधुर आलाप व नवगीत",         url: "./audio/twilight_bansuri_2.m4a",  isBundled: true },
-    { id: "kc_dhun_sitar",     name: "🌧️ सावन संध्या सितार",         mood: "विरह, स्मृति व शृंगार",     url: "./audio/rainy_evening_sitar.m4a", isBundled: true },
-    { id: "kc_dhun_subah",     name: "🌅 सुबह का स्वर",              mood: "भक्ति, वंदना व प्रेरणा",     url: "./audio/subah_ka_swar.m4a",       isBundled: true },
-    { id: "kc_dhun_kaal",      name: "⏳ काल की आवाज़",              mood: "चिन्तन, दर्शन व गम्भीर काव्य", url: "./audio/kaal_ki_awaaz.m4a",    isBundled: true },
-    { id: "kc_dhun_veer1",     name: "🔥 वीर रस व ओज (भाग 1)",       mood: "राष्ट्रभक्ति, शौर्य व ललकार", url: "./audio/veer_ras_1.m4a",       isBundled: true },
-    { id: "kc_dhun_veer2",     name: "🥁 वीर रस व ओज (भाग 2)",       mood: "रणभेरी, क्रान्ति व हुंकार",  url: "./audio/veer_ras_2.m4a",        isBundled: true }
+    { id: "kc_dhun_literary",  name: "🪔 सारस्वत साहित्यिक वातावरण", mood: "गीत, कविता व काव्यपाठ",    url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/literary_atmosphere.m4a", isBundled: true },
+    { id: "kc_dhun_chand",     name: "🌙 चाँद महफ़िल",               mood: "ग़ज़ल, शेर व संध्या गोष्ठी", url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/chand_mehfil.m4a",        isBundled: true },
+    { id: "kc_dhun_bansuri1",  name: "🪈 गोधूलि बाँसुरी (भाग 1)",   mood: "प्रेम, संवेदना व गीत",      url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/twilight_bansuri_1.m4a",  isBundled: true },
+    { id: "kc_dhun_bansuri2",  name: "🪈 गोधूलि बाँसुरी (भाग 2)",   mood: "मधुर आलाप व नवगीत",         url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/twilight_bansuri_2.m4a",  isBundled: true },
+    { id: "kc_dhun_sitar",     name: "🌧️ सावन संध्या सितार",         mood: "विरह, स्मृति व शृंगार",     url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/rainy_evening_sitar.m4a", isBundled: true },
+    { id: "kc_dhun_subah",     name: "🌅 सुबह का स्वर",              mood: "भक्ति, वंदना व प्रेरणा",     url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/subah_ka_swar.m4a",       isBundled: true },
+    { id: "kc_dhun_kaal",      name: "⏳ काल की आवाज़",              mood: "चिन्तन, दर्शन व गम्भीर काव्य", url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/kaal_ki_awaaz.m4a",    isBundled: true },
+    { id: "kc_dhun_veer1",     name: "🔥 वीर रस व ओज (भाग 1)",       mood: "राष्ट्रभक्ति, शौर्य व ललकार", url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/veer_ras_1.m4a",       isBundled: true },
+    { id: "kc_dhun_veer2",     name: "🥁 वीर रस व ओज (भाग 2)",       mood: "रणभेरी, क्रान्ति व हुंकार",  url: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/veer_ras_2.m4a",        isBundled: true }
   ];
 
   function openMusicDB() {
@@ -829,7 +829,7 @@
     }
 
     if (bndRec && bndRec.url) {
-      el.removeAttribute("crossorigin");
+      el.crossOrigin = "anonymous";
       el.src = bndRec.url;
     } else if (locRec && locRec.blob) {
       el.removeAttribute("crossorigin");
