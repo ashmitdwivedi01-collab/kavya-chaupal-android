@@ -3114,8 +3114,7 @@
     if (pm) {
       ssState.myReadPoemText = "✦ " + (pm.title || "") + " (" + (pm.poet || "") + ") ✦\n\n" + (pm.content || "");
       var pad = document.getElementById("ss-read-poem-pad");
-      if (pad) { pad.value = ssState.myReadPoemText; pad.scrollTop = 0; }
-      ssToast("📖 “" + (pm.title || "रचना") + "” पठन पटल पर लोड हो गई ✓");
+      if (pad) pad.value = ssState.myReadPoemText;
     }
   };
   window.ssUpdateReadPad = function(val) { ssState.myReadPoemText = String(val || ""); };
