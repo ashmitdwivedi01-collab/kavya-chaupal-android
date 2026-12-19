@@ -2676,7 +2676,7 @@
       } else {
         selfBtns += '<button type="button" class="ss-sheet-btn gold" onclick="ssCloseActionSheet(); ssToggleRaiseHand()">' + (ssState.handRaised ? '✕ बोलने का अनुरोध वापस लें' : '✋ मंच पर बोलने हेतु हाथ उठाएँ') + '</button>';
       }
-      selfBtns += '<button type="button" class="ss-sheet-btn" onclick="ssCloseActionSheet(); ssToggleDrawer('read')">📖 कविता खोलकर पढ़ें / पेस्ट करें</button>';
+      selfBtns += '<button type="button" class="ss-sheet-btn" onclick="ssCloseActionSheet(); ssToggleDrawer(\'read\')">📖 कविता खोलकर पढ़ें / पेस्ट करें</button>';
       selfBtns += '<button type="button" class="ss-sheet-btn danger" onclick="ssCloseActionSheet(); ssCloseOrLeave()">🚪 स्वर-सभा से बाहर निकलें (Leave)</button>';
       selfBtns += '<button type="button" class="ss-sheet-btn" style="justify-content:center; opacity:0.8;" onclick="ssCloseActionSheet()">बंद करें</button>';
       ovS.innerHTML =
