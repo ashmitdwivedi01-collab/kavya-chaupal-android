@@ -1431,6 +1431,8 @@ body.kc-studio-fs-active .kcs18-shell {
 #kcs18-stage .kcs18-rail { z-index: 13 !important; }
 #kcs18-stage .kcs18-hud-bottom { z-index: 13 !important; }
 #kcs18-stage #kcs18-tp-box { z-index: 14 !important; }
+#kcs18-stage #kcs18-tp-box .kcs18-tp-head { flex-shrink: 0; }
+#kcs18-stage #kcs18-tp-box.editor-open { max-height: 76% !important; }
 #kcs18-stage #kcs18-live-drawer { z-index: 16 !important; }
 #kcs18-tp-editor-wrap {
   padding: 8px 9px 10px;
@@ -1438,6 +1440,10 @@ body.kc-studio-fs-active .kcs18-shell {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 #kcs18-tp-edit-area {
   width: 100%;
