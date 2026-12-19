@@ -102,86 +102,42 @@
     if (ptGrid) {
       var qPoet = ((document.getElementById("kosh-poet-search") || { value: "" }).value || "").toLowerCase().trim();
       var _blkKkPt = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+      var poetsList = getAllPoetObjects().filter(function(pt) {
+        if (_blkKkPt.length && pt && pt.name && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
+        if (!qPoet) return true;
+        return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
+      });
+      if (ptCnt) ptCnt.textContent = poetsList.length + " रचनाकार";
+      if (kavyaKoshSubMode !== "poets") return;
+      // O(1) pre-counted map (instead of O(N*P) nested filter!)
+      var _pCntByNorm = {};
       var _normFn = (typeof window.kcNormPoetMatchStr === "function")
         ? window.kcNormPoetMatchStr
         : function(s) { return String(s || "").trim().toLowerCase(); };
-      var _pCntByNorm = {};
-      var _pCntByEmail = {};
       (state.poems || []).forEach(function(pm) {
         if (!pm) return;
         var k = _normFn(pm.poet);
         if (k) _pCntByNorm[k] = (_pCntByNorm[k] || 0) + 1;
-        var pem = String(pm.ownerEmail || "").toLowerCase().trim();
-        if (pem) _pCntByEmail[pem] = (_pCntByEmail[pem] || 0) + 1;
       });
-      var _allRawPoets = (typeof getAllPoetObjects === "function" ? getAllPoetObjects() : (state.poets || [])).filter(function(pt) {
-        if (!pt || !String(pt.name || "").trim()) return false;
-        if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
-        return true;
-      });
-      var _getCntForPt = function(pt) {
-        var c1 = _pCntByNorm[_normFn(pt.name)] || 0;
-        var em = String(pt.ownerEmail || pt.email || "").toLowerCase().trim();
-        var c2 = em ? (_pCntByEmail[em] || 0) : 0;
-        return Math.max(c1, c2);
-      };
-      // Separate Poets (>=1 published poem) from Readers (0 published poems)
-      var _onlyPoets = _allRawPoets.filter(function(pt) { return _getCntForPt(pt) > 0; });
-      var _baseList = _onlyPoets.length ? _onlyPoets : _allRawPoets;
-      var poetsList = _baseList.filter(function(pt) {
-        if (!qPoet) return true;
-        return ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1;
-      });
-      // Active members automatically at top, then strict Hindi alphabetical order (अ से ज्ञ)
-      poetsList.sort(function(a, b) {
-        var actA = 0, actB = 0;
-        try {
-          if (typeof isPersonCurrentlyActive === "function") {
-            actA = isPersonCurrentlyActive(a) ? 1 : 0;
-            actB = isPersonCurrentlyActive(b) ? 1 : 0;
-          }
-        } catch (e) {}
-        if (actA !== actB) return actB - actA;
-        return String(a.name || "").trim().localeCompare(String(b.name || "").trim(), "hi");
-      });
-      if (ptCnt) ptCnt.textContent = poetsList.length + " कवि";
-      if (kavyaKoshSubMode !== "poets") return;
       var _kkPoetsHtml = poetsList.length
         ? poetsList.map(function(pt) {
-            try {
-              var nm = String(pt.name || "रचनाकार").trim();
-              var count = _getCntForPt(pt);
-              var isAct = false;
-              try { isAct = (typeof isPersonCurrentlyActive === "function") ? !!isPersonCurrentlyActive(pt) : false; } catch (eA) {}
-              var _ptPh = "";
-              try {
-                _ptPh = (typeof kcResolveBestMemberPhoto === "function")
-                  ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "")
-                  : ((pt.photo && !(typeof kcIsEmailAvatarUrl === "function" && kcIsEmailAvatarUrl(pt.photo))) ? pt.photo : "");
-              } catch (eP) { _ptPh = ""; }
-              var av = _ptPh
-                ? ("<img src=\"" + esc(_ptPh) + "\" alt=\"" + esc(nm) + "\" loading=\"lazy\" decoding=\"async\" onerror=\"this.style.display='none'\">")
-                : esc(typeof initials === "function" ? initials(nm) : nm.slice(0, 2));
-              return "<div class=\"person-card\" onclick=\"openPoetProfile(dec('" + arg(nm) + "'))\">" +
-                "<div class=\"avatar-md\" style=\"position:relative;\">" + av +
-                  (isAct ? "<span title=\"सक्रिय\" style=\"position:absolute; right:-3px; bottom:-3px; width:12px; height:12px; border-radius:50%; background:#2563EB; border:2px solid #fff; box-shadow:0 0 8px #2563EB;\"></span>" : "") +
+            var count = _pCntByNorm[_normFn(pt.name)] || 0;
+            var _ptPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") : ((pt.photo && !kcIsEmailAvatarUrl(pt.photo)) ? pt.photo : "");
+            var av = _ptPh ? ("<img src=\"" + esc(_ptPh) + "\" alt=\"" + esc(pt.name) + "\" loading=\"lazy\" decoding=\"async\">") : esc(initials(pt.name));
+            return "<div class=\"person-card\" onclick=\"openPoetProfile(dec('" + arg(pt.name) + "'))\">" +
+              "<div class=\"avatar-md\">" + av + "</div>" +
+              "<div class=\"person-info\">" +
+                "<h4 class=\"person-name\">" + esc(pt.name) + "</h4>" +
+                "<div class=\"person-role\">" + esc(pt.occupation || pt.mainGenres || "काव्य चौपाल रचनाकार") + "</div>" +
+                "<div class=\"person-meta\">" +
+                  (pt.city ? ("<span>📍 " + esc(pt.city) + "</span>") : "") +
+                  "<span class=\"mini-badge\">📜 " + count + " रचनाएँ</span>" +
                 "</div>" +
-                "<div class=\"person-info\">" +
-                  "<h4 class=\"person-name\">" + esc(nm) + (isAct ? " <span style=\"font-size:10px; color:#2563EB; font-weight:800;\">● सक्रिय</span>" : "") + "</h4>" +
-                  "<div class=\"person-role\">" + esc(pt.occupation || pt.mainGenres || "काव्य चौपाल कवि") + "</div>" +
-                  "<div class=\"person-meta\">" +
-                    (pt.city ? ("<span>📍 " + esc(pt.city) + "</span>") : "") +
-                    "<span class=\"mini-badge\">📜 " + count + " रचनाएँ</span>" +
-                  "</div>" +
-                "</div>" +
-              "</div>";
-            } catch (cardErr) {
-              return "";
-            }
+              "</div>" +
+            "</div>";
           }).join("")
-        : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई कवि नहीं मिला।</div>";
-      ptGrid.removeAttribute("data-kc-sig");
-      ptGrid.innerHTML = _kkPoetsHtml;
+        : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई रचनाकार नहीं मिला।</div>";
+      window.kcSetHtmlIfChanged(ptGrid, _kkPoetsHtml);
     }
   };
 
@@ -4556,8 +4512,7 @@
     var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
     var clearedPubCov = !!state.tempPublicPoemCoverCleared && !pickedPubCov;
     var pickedPubIsData = pickedPubCov.indexOf("data:image/") === 0;
-    var hasExistingPermPubCover = !!(existingPubPoem && ((existingPubPoem.customCover && /^https?:\/\//i.test(existingPubPoem.customCover)) || (existingPubPoem.aiBhavImage && /^https?:\/\//i.test(existingPubPoem.aiBhavImage)) || (existingPubPoem.bhavImage && /^https?:\/\//i.test(existingPubPoem.bhavImage))));
-    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || hasExistingPermPubCover || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
+    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
     var autoImg = pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (keepCustomCover ? (existingPubPoem.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }));
     var item = Object.assign({}, existingPubPoem || {}, {
       fontStyle: ((document.getElementById("sub-poem-font") || { value: "" }).value || (existingPubPoem && existingPubPoem.fontStyle) || "yatra"),
@@ -4601,8 +4556,9 @@
     Promise.all(cleanupPromises).then(function(results) {
       var cloudOk = !!(results && results[0] === true);
       if (cloudOk) {
-        if (pickedPubCov && pickedPubCov.indexOf("data:image/") === 0 && typeof window.kcPersistPermanentPoemCover === "function") {
-          window.kcPersistPermanentPoemCover(id, pickedPubCov).then(function(u){ if(u){ item.customCover=u; item.bhavImage=u; item.aiBhavImage=u; item.isCustomUploadedCover=true; cloudSaveDoc("poems", id, item).catch(function(){}); if(typeof window.kcApplyCoverUrlToAllDomNodes==="function") window.kcApplyCoverUrlToAllDomNodes(id, u); } }).catch(function(){});
+        if (pickedPubCov && pickedPubCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+          var _pb = window.kcDataUrlToBlob(pickedPubCov);
+          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){});
         } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
           setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
         }

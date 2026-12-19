@@ -1013,7 +1013,6 @@ function initFirebaseSync() {
       } catch (e) {}
     }
     var _kcNullAuthGraceTimer = null;
-    var _kcLastAuthSig = (state.currentUser && state.currentUser.email) ? (state.currentUser.email.toLowerCase().trim() + "|" + (state.currentUser.uid || "")) : "";
     auth.onAuthStateChanged(function(user) {
       if (_kcNullAuthGraceTimer) { clearTimeout(_kcNullAuthGraceTimer); _kcNullAuthGraceTimer = null; }
       if (user && user.email) {
@@ -1059,18 +1058,11 @@ function initFirebaseSync() {
           return;
         }
       }
-      var _nextAuthSig = (state.currentUser && state.currentUser.email) ? (state.currentUser.email.toLowerCase().trim() + "|" + (state.currentUser.uid || "")) : "";
-      var _authChanged = (_nextAuthSig !== _kcLastAuthSig);
-      _kcLastAuthSig = _nextAuthSig;
       if (state.currentUser && state.currentUser.email) {
         syncLinkedProfilesForCurrentUser(state.currentUser);
         listenForIncomingCalls(state.currentUser.email);
       }
-      if (_authChanged || !(state.poems && state.poems.length)) {
-        renderAll();
-      } else if (typeof renderHeaderAuthUI === "function") {
-        try { renderHeaderAuthUI(); } catch (e) {}
-      }
+      renderAll();
       var sm = document.getElementById("submit-modal");
       if (sm && sm.classList.contains("open")) renderSubmitModal();
       var am = document.getElementById("admin-modal");
@@ -1190,7 +1182,9 @@ function initFirebaseSync() {
 
   function kcApplyListIntoState(stateKey, list, sortField) {
     if (!Array.isArray(list)) return;
-    if ((stateKey === "poems" || stateKey === "poets") && list.length === 0 && Array.isArray(state[stateKey]) && state[stateKey].length > 0) {
+    // [Phase-1 Zero-Wipe Guard] Never let an empty or transient snapshot wipe loaded poems/poets/admins!
+    if ((stateKey === "poems" || stateKey === "poets" || stateKey === "admins") &&
+        list.length === 0 && Array.isArray(state[stateKey]) && state[stateKey].length > 0) {
       return;
     }
     var arr = list.slice();
@@ -1278,7 +1272,9 @@ function initFirebaseSync() {
             customCover: _op.customCover || "",
             bhavImage: _op.bhavImage || "",
             isCustomUploadedCover: !!_op.isCustomUploadedCover,
-            voiceRecitationUrl: _op.voiceRecitationUrl || ""
+            coverLocked: !!_op.coverLocked,
+            recitationUrl: _op.recitationUrl || "",
+            hasRecitation: !!_op.hasRecitation
           };
         }
       }
@@ -1287,15 +1283,20 @@ function initFirebaseSync() {
         if (!_np || !_np.id) continue;
         var _pm = _prevMetaMap[_np.id];
         if (_pm) {
+          if (!_np.customCover && _pm.customCover) _np.customCover = _pm.customCover;
           if (!_np.aiBhavImage && _pm.aiBhavImage) _np.aiBhavImage = _pm.aiBhavImage;
-          if (!_np.customCover && _pm.customCover) {
-            _np.customCover = _pm.customCover;
-            if (_pm.isCustomUploadedCover) _np.isCustomUploadedCover = true;
+          if ((!_np.bhavImage || String(_np.bhavImage).indexOf("data:image/svg+xml") === 0) && _pm.bhavImage && String(_pm.bhavImage).indexOf("data:image/svg+xml") !== 0) {
+            _np.bhavImage = _pm.bhavImage;
           }
-          if (!_np.bhavImage && _pm.bhavImage && _pm.bhavImage.indexOf("http") === 0) _np.bhavImage = _pm.bhavImage;
-          if (!_np.voiceRecitationUrl && _pm.voiceRecitationUrl) _np.voiceRecitationUrl = _pm.voiceRecitationUrl;
+          if (!_np.isCustomUploadedCover && _pm.isCustomUploadedCover) _np.isCustomUploadedCover = true;
+          if (!_np.coverLocked && _pm.coverLocked) _np.coverLocked = true;
+          if (!_np.recitationUrl && _pm.recitationUrl) _np.recitationUrl = _pm.recitationUrl;
+          if (!_np.hasRecitation && _pm.hasRecitation) _np.hasRecitation = true;
         }
       }
+    }
+    if (stateKey === "poems" && arr.length && typeof window.kcPreloadTopPoemCovers === "function") {
+      try { window.kcPreloadTopPoemCovers(arr); } catch (e) {}
     }
     _kcColFingerprints[stateKey] = fp;
     state[stateKey] = arr;
@@ -1348,7 +1349,7 @@ function initFirebaseSync() {
   function kcFetchCatalogPart(part, forceFresh) {
     var url = kcGetEdgeBaseUrl() + "/catalog/" + part + (forceFresh ? ("?fresh=1&t=" + Date.now()) : "");
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
-    var tId = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 7000) : null;
+    var tId = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
     var fOpts = { method: "GET", cache: forceFresh ? "no-store" : "default" };
     if (ctrl) fOpts.signal = ctrl.signal;
     return fetch(url, fOpts).then(function(r) {
@@ -1663,14 +1664,15 @@ function initFirebaseSync() {
     kcFetchCatalogPart("core", false);
     setTimeout(function() { kcFetchCatalogPart("extra", false); }, 900);
   }
-  // [v1.0.1] Fast parallel Firestore safety race (2.2s) so new/data-cleared users NEVER wait long for poems!
+  // [Phase-1 Fast Boot Race] For new/cold users, race direct Firestore read at 1.8s if Edge hasn't arrived yet!
   setTimeout(function() {
     if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
       kcOneShotCollection("poems", "poems", "createdAt");
       kcOneShotCollection("poets", "poets", "name");
       kcOneShotCollection("admins", "admins", "order");
     }
-  }, 2200);
+  }, 1800);
+  // Secondary safety retry + flush queued writes at 5.5s
   setTimeout(function() {
     if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
       kcOneShotCollection("poems", "poems", "createdAt");
@@ -1680,7 +1682,7 @@ function initFirebaseSync() {
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
     }
-  }, 6000);
+  }, 5500);
 
   // Instant Real-Time Live Broadcast Detector (matches 0 docs when idle -> ~0 reads, 0ms live banner!)
   window.__KC_GLOBAL_UNSUBS__ = window.__KC_GLOBAL_UNSUBS__ || [];
@@ -10125,7 +10127,10 @@ function openReader(poemId) {
       "</div>" +
       "<h2 class=\"reader-poem-title\">" + esc(p.title) + "</h2>" +
       "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px;\"><button class=\"reader-poet-btn\" style=\"margin-bottom:0;\" onclick=\"openPoetProfile(dec(\'" + arg(p.poet) + "\'))\">✒️ " + esc(p.poet) + "</button>" + buildFollowActionBtnHTML(p.poet, "", "padding:5px 12px; font-size:12px; border-radius:99px;") + "</div>" +
-      (p.bhavImage ? ("<div><img class=\"reader-bhav-img\" src=\"" + p.bhavImage + "\" alt=\"स्वतः निर्मित भाव चित्र\" /><div style=\"margin-bottom:10px;\"><button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ भाव चित्र गैलरी में सेव करें</button></div></div>") : "") +
+      (function() {
+        var _rCov = (typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(p) : "") || p.customCover || p.aiBhavImage || p.bhavImage || "";
+        return _rCov ? ("<div><img class=\"reader-bhav-img\" data-kc-poem-id=\"" + esc(p.id) + "\" src=\"" + esc(_rCov) + "\" referrerpolicy=\"no-referrer\" alt=\"रचना भाव-चित्र\" /><div style=\"margin-bottom:10px;\"><button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ भाव चित्र गैलरी में सेव करें</button></div></div>") : "";
+      })() +
       "<div id=\"reader-poem-text\" class=\"reader-text\" style=\"font-size:" + state.readerFontSize + "px;\">" + esc(p.content) + "</div>" +
     "</div>" +
     "<div class=\"daad-bar\"><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'wah\')\">👏 वाह-वाह <span class=\"daad-cnt\" id=\"daad-cnt-wah\">" + d.wah + "</span></button><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'naman\')\">🪔 नमन <span class=\"daad-cnt\" id=\"daad-cnt-naman\">" + d.naman + "</span></button><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'adbhut\')\">🌹 अद्भुत <span class=\"daad-cnt\" id=\"daad-cnt-adbhut\">" + d.adbhut + "</span></button></div>" +
@@ -10495,7 +10500,7 @@ function renderAdminStudio() {
     contentHtml = (typeof window.kcRenderAdminBhavVaultPanelHTML === "function")
       ? window.kcRenderAdminBhavVaultPanelHTML()
       : "<div class=\"empty-box\">भाव-चित्र कोष मॉड्यूल लोड हो रहा है…</div>";
-    setTimeout(function() { if (typeof window.kcLoadAdminVaultCategory === "function") window.kcLoadAdminVaultCategory(window._kcAdminVaultCat || "maa"); }, 30);
+    setTimeout(function() { if (typeof window.kcLoadAdminVaultCategory === "function") window.kcLoadAdminVaultCategory(window._kcAdminVaultCat || "__ALL__"); }, 30);
   } else if (state.adminTab === "poems") {
     var ep = state.editingPoemId ? state.poems.find(function(x) { return x.id === state.editingPoemId; }) : null;
     var poetNames = getAllPoetObjects().map(function(x) { return x.name; });
@@ -10792,13 +10797,15 @@ function savePoemForm() {
   var pickedAdmCov = String(state.tempAdminPoemCover || "").trim();
   var clearedAdmCov = !!state.tempAdminPoemCoverCleared && !pickedAdmCov;
   var pickedAdmIsData = pickedAdmCov.indexOf("data:image/") === 0;
-  var hasExistingPermCover = !!(ex && ((ex.customCover && /^https?:\/\//i.test(ex.customCover)) || (ex.aiBhavImage && /^https?:\/\//i.test(ex.aiBhavImage)) || (ex.bhavImage && /^https?:\/\//i.test(ex.bhavImage))));
-  var keepCustomCover = !clearedAdmCov && !!(pickedAdmCov || hasExistingPermCover || (ex && ex.isCustomUploadedCover && (ex.customCover || ex.bhavImage)));
-  var autoImg = pickedAdmCov ? (pickedAdmIsData ? "" : pickedAdmCov) : (keepCustomCover ? (ex.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content }));
+  var _exPermCov = (ex && typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(ex) : ((ex && (ex.customCover || ex.aiBhavImage || (ex.bhavImage && String(ex.bhavImage).indexOf("http") === 0 ? ex.bhavImage : ""))) || "");
+  var keepCustomCover = !clearedAdmCov && !!(pickedAdmCov || _exPermCov);
+  var _finalAdmUrl = clearedAdmCov ? "" : (pickedAdmCov || _exPermCov || "");
+  var autoImg = _finalAdmUrl ? (pickedAdmIsData ? "" : _finalAdmUrl) : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
   var item = Object.assign({}, ex || {}, {
-    customCover: clearedAdmCov ? "" : (pickedAdmCov ? pickedAdmCov : (ex && ex.customCover) || ""),
-    aiBhavImage: clearedAdmCov ? "" : (pickedAdmCov ? (pickedAdmIsData ? "" : pickedAdmCov) : (ex && ex.aiBhavImage) || ""),
-    isCustomUploadedCover: clearedAdmCov ? false : (pickedAdmCov ? true : !!(ex && ex.isCustomUploadedCover)),
+    customCover: clearedAdmCov ? "" : (_finalAdmUrl || ""),
+    aiBhavImage: clearedAdmCov ? "" : ((_finalAdmUrl && _finalAdmUrl.indexOf("data:image/") !== 0) ? _finalAdmUrl : ((ex && ex.aiBhavImage) || "")),
+    isCustomUploadedCover: clearedAdmCov ? false : !!(pickedAdmCov || (ex && ex.isCustomUploadedCover) || _exPermCov),
+    coverLocked: clearedAdmCov ? false : !!_finalAdmUrl,
     id: id,
     title: title,
     poet: poet,
@@ -10820,7 +10827,7 @@ function savePoemForm() {
     state.editingPoemId = null;
     state.tempAdminPoemCover = ""; state.tempAdminPoemCoverCleared = false;
     if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
-    if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0 && typeof window.kcPersistPermanentPoemCover === "function") { window.kcPersistPermanentPoemCover(id, pickedAdmCov).then(function(u){ if(u){ item.customCover=u; item.bhavImage=u; item.aiBhavImage=u; item.isCustomUploadedCover=true; cloudSaveDoc("poems", id, item).catch(function(){}); if(typeof window.kcApplyCoverUrlToAllDomNodes==="function") window.kcApplyCoverUrlToAllDomNodes(id, u); } }).catch(function(){}); } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350); }
+    if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") { var _ab = window.kcDataUrlToBlob(pickedAdmCov); if (_ab) window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){}); } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350); }
     renderAll();
     closeModal("admin-modal");
     openReader(id);
@@ -11887,7 +11894,15 @@ function submitPublicPoem() {
   var targetPubId = existingPendPoem ? (existingPendPoem.targetPublishedId || "") : (state.editingMyPoemId || "");
   var existingPubPoem = targetPubId ? state.poems.find(function(x) { return x.id === targetPubId; }) : null;
   var id = "poem_" + Date.now();
-  var autoImg = generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
+  var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
+  var clearedPubCov = !!state.tempPublicPoemCoverCleared && !pickedPubCov;
+  var _srcExisting = existingPendPoem || existingPubPoem || null;
+  var _exPubPerm = (_srcExisting && typeof window.kcGetCachedAiBhavForPoem === "function")
+    ? window.kcGetCachedAiBhavForPoem(_srcExisting)
+    : ((_srcExisting && (_srcExisting.customCover || _srcExisting.aiBhavImage || (_srcExisting.bhavImage && String(_srcExisting.bhavImage).indexOf("http") === 0 ? _srcExisting.bhavImage : ""))) || "");
+  var _chosenPubCov = clearedPubCov ? "" : (pickedPubCov || _exPubPerm || "");
+  var _chosenPubIsData = _chosenPubCov.indexOf("data:image/") === 0;
+  var autoImg = (_chosenPubCov && !_chosenPubIsData) ? _chosenPubCov : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content });
   var item = {
     id: id,
     targetPublishedId: existingPubPoem ? existingPubPoem.id : "",
@@ -11896,6 +11911,11 @@ function submitPublicPoem() {
     genre: genre,
     mood: mood,
     fontStyle: ((document.getElementById("sub-poem-font") || { value: "yatra" }).value || "yatra"),
+    customCover: _chosenPubCov,
+    aiBhavImage: (_chosenPubCov && !_chosenPubIsData) ? _chosenPubCov : "",
+    isCustomUploadedCover: !!_chosenPubCov,
+    coverLocked: !!_chosenPubCov,
+    coverQuote: ((document.getElementById("kc-cover-quote-sub") || { value: "" }).value || "").trim(),
     bhavImage: autoImg,
     content: content,
     ownerEmail: userEmail,
@@ -11904,6 +11924,19 @@ function submitPublicPoem() {
 
   var pendId = existingPendPoem ? existingPendPoem.id : ("pend_poem_" + Date.now());
   var pendItem = Object.assign({}, item, { id: pendId, submittedAt: Date.now() });
+  state.tempPublicPoemCover = "";
+  state.tempPublicPoemCoverCleared = false;
+  if (_chosenPubIsData && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
+    try {
+      var _pb = window.kcDataUrlToBlob(_chosenPubCov);
+      if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", pendId + ".jpg").then(function(r) {
+        if (r && r.url) {
+          pendItem.customCover = r.url; pendItem.aiBhavImage = r.url; pendItem.bhavImage = r.url; pendItem.coverLocked = true;
+          cloudSaveDoc("pending_poems", pendId, pendItem).catch(function() {});
+        }
+      }).catch(function() {});
+    } catch (e) {}
+  }
   if (existingPendPoem) {
     state.pendingPoems = state.pendingPoems.map(function(x) { return x.id === pendId ? pendItem : x; });
   } else {
@@ -12104,10 +12137,11 @@ function approvePendingPoem(id) {
   var p = state.pendingPoems.find(function(x) { return x.id === id; }); if (!p) return;
   var exPub = p.targetPublishedId ? state.poems.find(function(x) { return x.id === p.targetPublishedId; }) : null;
   var newId = exPub ? exPub.id : ("poem_" + Date.now());
-  var keptCustom = p.customCover || (exPub && exPub.customCover) || "";
-  var keptAi = p.aiBhavImage || (exPub && exPub.aiBhavImage) || "";
-  var keptBhav = p.bhavImage || (exPub && exPub.bhavImage) || keptCustom || keptAi || generateAutoBhavImage(p);
-  var hasPermCov = !!(keptCustom || keptAi || (keptBhav && /^https?:\/\//i.test(keptBhav)));
+  var _pCov = (typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(p) : "") || p.customCover || p.aiBhavImage || (p.bhavImage && String(p.bhavImage).indexOf("http") === 0 ? p.bhavImage : "");
+  var _exCov = exPub ? ((typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(exPub) : "") || exPub.customCover || exPub.aiBhavImage || (exPub.bhavImage && String(exPub.bhavImage).indexOf("http") === 0 ? exPub.bhavImage : "")) : "";
+  var _lockedCov = _pCov || _exCov || "";
+  var _lockedIsData = _lockedCov.indexOf("data:image/") === 0;
+  var autoImg = (_lockedCov && !_lockedIsData) ? _lockedCov : (p.bhavImage || generateAutoBhavImage(p));
   var pub = Object.assign({}, exPub || {}, {
     id: newId,
     title: p.title,
@@ -12115,12 +12149,12 @@ function approvePendingPoem(id) {
     genre: p.genre || "कविता",
     mood: p.mood || detectPoemMood(p.content),
     fontStyle: p.fontStyle || (exPub && exPub.fontStyle) || "yatra",
-    customCover: keptCustom,
-    aiBhavImage: keptAi,
-    isCustomUploadedCover: !!(p.isCustomUploadedCover || (exPub && exPub.isCustomUploadedCover) || keptCustom),
+    customCover: _lockedCov,
+    aiBhavImage: (_lockedCov && !_lockedIsData) ? _lockedCov : ((exPub && exPub.aiBhavImage) || ""),
+    isCustomUploadedCover: !!(_lockedCov || p.isCustomUploadedCover || (exPub && exPub.isCustomUploadedCover)),
+    coverLocked: !!_lockedCov,
     coverQuote: p.coverQuote || (exPub && exPub.coverQuote) || "",
-    glossary: p.glossary || (exPub && exPub.glossary) || "",
-    bhavImage: keptBhav,
+    bhavImage: autoImg,
     content: p.content,
     ownerEmail: p.ownerEmail || (exPub && exPub.ownerEmail) || "",
     views: Number((exPub && exPub.views) || 0),
@@ -12136,7 +12170,7 @@ function approvePendingPoem(id) {
   state.pendingPoems = state.pendingPoems.filter(function(x) { return x.id !== id; });
   Promise.all([cloudSaveDoc("poems", newId, pub), cloudDeleteDoc("pending_poems", id)]).then(function() {
     pushNotification("रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", pub.poet, "poem", newId, pub.ownerEmail || "");
-    if (!exPub && !hasPermCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
+    if (!_lockedCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
     renderAll(); renderAdminStudio(); showToast("रचना प्रकाशित हुई ✅");
   });
 }

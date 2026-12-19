@@ -1433,7 +1433,7 @@
 
       var vis = matchRealVisualForPoem(poem);
       if (!vis || !vis.url) {
-        if (window.__kcWorkerAiBhavEnabled && poem.id) {
+        if (window.__kcWorkerAiBhavEnabled && poem.id && !poem.coverLocked && !poem.isCustomUploadedCover) {
           frame.setAttribute("data-ai-pid", poem.id);
           if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
         }
@@ -1587,9 +1587,18 @@
       if (!list || !list.length) return;
       var ic = GENRE_ICONS[g] || "📜";
       var railId = "kc-vidha-rail-" + idx;
-      var cardsHtml = list.map(function(p) {
+      // [Phase-1 Anti-Freeze] Cap initial shelf cards to 20 to keep Android WebView butter-smooth!
+      var maxPerShelf = 20;
+      var shownList = list.length > maxPerShelf ? list.slice(0, maxPerShelf) : list;
+      var cardsHtml = shownList.map(function(p) {
         return typeof poemCardHTML === "function" ? poemCardHTML(p) : "";
-      }).join("");
+      }).join("") + (list.length > maxPerShelf
+        ? ("<div class=\"kc-cine-card\" onclick=\"kcOpenGenreInKosh(kcSafeDec('" + kcSafeArg(g || "") + "'))\" style=\"display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:220px;padding:16px;text-align:center;background:linear-gradient(145deg,rgba(123,22,32,0.12),rgba(204,132,12,0.14));border:1.5px dashed var(--gold);\">" +
+            "<div style=\"font-size:28px;margin-bottom:8px;\">📚</div>" +
+            "<div style=\"font-weight:800;color:var(--primary);font-size:14px;\">+" + (list.length - maxPerShelf) + " और रचनाएँ</div>" +
+            "<div style=\"font-size:11.5px;color:var(--text-muted);margin-top:4px;\">सभी " + escH(g) + " देखें →</div>" +
+          "</div>")
+        : "");
 
       shelvesHtml +=
         "<div class=\"kc-vidha-shelf\">" +

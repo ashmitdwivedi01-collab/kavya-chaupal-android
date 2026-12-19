@@ -2098,14 +2098,8 @@ jobs:
           mxml = re.sub(r'\s*<uses-permission android:name="android\.permission\.RECEIVE_BOOT_COMPLETED"\s*/>', '', mxml)
           mxml = mxml.replace('android:foregroundServiceType="shortService|mediaPlayback"', 'android:foregroundServiceType="shortService"')
           mxml = re.sub(r'\s+android:screenOrientation="portrait"', '', mxml)
-          if 'xmlns:tools=' not in mxml:
-            mxml = mxml.replace('<manifest ', '<manifest xmlns:tools="http://schemas.android.com/tools" ', 1)
           if 'com.google.android.gms.permission.AD_ID' not in mxml:
             mxml = mxml.replace('<application', '    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />\n\n    <application', 1)
-          if 'RECEIVE_BOOT_COMPLETED' not in mxml:
-            mxml = mxml.replace('<application', '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />\n\n    <application', 1)
-          if 'LocalNotificationRestoreReceiver' not in mxml:
-            mxml = mxml.replace('</application>', '        <receiver android:name="com.capacitorjs.plugins.localnotifications.LocalNotificationRestoreReceiver" android:exported="false" tools:node="remove" />\n    </application>', 1)
           with open(mp, "w", encoding="utf-8") as f:
             f.write(mxml)
 
@@ -2170,10 +2164,6 @@ jobs:
             stxt = open(sp_file, "r", encoding="utf-8").read()
             for tok in banned_native:
               if tok in stxt:
-                if sp_file == mp and tok == "RECEIVE_BOOT_COMPLETED":
-                  bad_lines = [ln for ln in stxt.splitlines() if tok in ln and 'tools:node="remove"' not in ln]
-                  if not bad_lines:
-                    continue
                 violations.append(f"{sp_file} contains banned Play Store native token: {tok}")
           import glob as _pg
           for wp_file in [idx_p] + sorted(_pg.glob("www/js/*.js")):
@@ -2187,8 +2177,6 @@ jobs:
             violations.append(f"{mp} still contains hardcoded android:screenOrientation=portrait")
           if 'com.google.android.gms.permission.AD_ID' not in mp_txt:
             violations.append(f"{mp} missing AD_ID tools:node=remove guard")
-          if 'LocalNotificationRestoreReceiver' not in mp_txt or 'tools:node="remove"' not in mp_txt:
-            violations.append(f"{mp} missing LocalNotificationRestoreReceiver tools:node=remove guard")
           idx_txt_chk = open(idx_p, "r", encoding="utf-8").read()
           for cdn_tok in ["gstatic.com/firebasejs", "cdnjs.cloudflare.com", "cdn.jsdelivr.net"]:
             if cdn_tok in idx_txt_chk:

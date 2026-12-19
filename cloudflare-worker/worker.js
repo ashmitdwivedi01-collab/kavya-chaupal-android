@@ -271,7 +271,7 @@ async function trGTX(txt,sl="en",tl="hi"){
   }catch(e){}
   return"";
 }
-const stemHiUr=w=>{const s=String(w||"").trim();if(s.length<5)return"";for(const sf of["इयों","ियाँ","यों","याँ","ाओं","ाएँ","ओं","ें"]){if(s.endsWith(sf)&&s.length-sf.length>=3)return s.slice(0,-sf.length);}return"";};
+const stemHiUr=w=>{const s=String(w||"").trim();if(s.length<4)return"";for(const sf of["इयों","ियाँ","यों","याँ","ाओं","ाएँ","ओं","ें","कर","ता","ती","ते","ना","नी","ने"]){if(s.endsWith(sf)&&s.length-sf.length>=2)return s.slice(0,-sf.length);}return"";};
 async function getFreeDictApi(lang,w){
   try{
     const r=await fTo(`https://freedictionaryapi.com/api/v1/entries/${lang}/${encodeURIComponent(w)}`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3800);
@@ -327,14 +327,13 @@ async function handleApkManifest(req,ctx){
 async function lookupDict(req,env,ctx){
   const q=normNuq(new URL(req.url).searchParams.get("q")||"").replace(/[।॥,|!?;:"“”‘’()—–\[\]\/\\.]+/g,"").trim().slice(0,60);
   if(!q)return jr({ok:false,error:"empty_query"},400);
-  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=8&q="+encodeURIComponent(q.toLowerCase());
+  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=7&q="+encodeURIComponent(q.toLowerCase());
   const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
   if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=604800","X-KC-Dict-Cache":"HIT-EDGE"})});}
   const nn=normNuq(q).replace(/\u093C/g,""),isLat=/^[a-zA-Z\s'-]+$/.test(q),isAr=/[\u0600-\u06FF]/.test(q),stem=stemHiUr(q);
   try{
     const sa=getSA(env),tk=await getTok(sa),fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
-    const _fdBad=fd&&fd.autoDiscovered&&(String(fd.source||"").includes("अनुवाद कोश")||/\([A-Za-z][A-Za-z\s-]{1,30}\)$/.test(String(fd.meaning||"").trim()));
-    if(fd&&fd.meaning&&!_fdBad){
+    if(fd&&fd.meaning){
       const rp=jr({ok:true,found:true,word:fd.word||q,meaning:fd.meaning,origin:fd.origin||"हिं",hindiSyns:Array.isArray(fd.hindiSyns)?fd.hindiSyns:[],urduSyns:Array.isArray(fd.urduSyns)?fd.urduSyns:[],antonym:fd.antonym||"",wazan:fd.wazan||"",source:"काव्य चौपाल क्लाउड शब्दकोश"},200,{"Cache-Control":"public, max-age=3600, s-maxage=86400","X-KC-Dict-Cache":"CLOUD-FS"});
       if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()));
       return rp;
@@ -368,7 +367,13 @@ async function lookupDict(req,env,ctx){
     if(pst&&pst.meaning){meaning=`(मूल रूप ‘${stem}’): ${pst.meaning}`;source="हिंदी विक्शनरी रूप-मूल (CC BY-SA)";}
   }
   if(!meaning&&(isLat||isAr)){const hd=await trGTX(q,isAr?"ur":"en","hi").catch(()=>"");if(hd&&/[ऀ-ॿ]/.test(hd)){meaning=hd;origin=isAr?"उ":"अं→हिं";source="विश्व द्विभाषी शब्दकोश";}}
-  // [v1.0.1] Removed buggy hi->en->hi round-trip machine translation (caused पैरहन -> जूते).
+  if(!meaning&&!isLat&&!isAr){
+    const enT=await trGTX(q,"hi","en").catch(()=>"");
+    if(enT&&!/[ऀ-ॿ]/.test(enT)){
+      const hb=await trGTX(enT,"en","hi").catch(()=>"");
+      if(hb&&/[ऀ-ॿ]/.test(hb)&&hb!==q){meaning=hb;source="विश्व हिंदी–उर्दू अनुवाद कोश";}
+    }
+  }
   const urduSyns=syns.filter(w=>isUrduW(w)).slice(0,8),hindiSyns=syns.filter(w=>!isUrduW(w)).slice(0,8);
   const out={ok:true,found:Boolean(meaning),word:q,meaning:meaning||"",origin,hindiSyns,urduSyns,antonym,source:source||"काव्य चौपाल विश्व शब्दकोश (CC BY-SA)"};
   const rp=jr(out,200,{"Cache-Control":out.found?"public, max-age=86400, s-maxage=604800":"public, max-age=1800, s-maxage=3600","X-KC-Dict-Cache":"MISS-LIVE"});
@@ -988,7 +993,7 @@ async function kcGetFreeAiCfg(env) {
 // ==================== SELF-OWNED PERMANENT SARASWAT VAULT (FIRESTORE — 0% EXTERNAL DEPENDENCY) ====================
 async function kcListVaultAll(env, forceRefresh = false) {
   const now = Date.now();
-  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 20000) return _vaultMem.items;
+  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 120000) return _vaultMem.items;
   try {
     const sa = getSA(env), tk = await getTok(sa);
     const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/saraswat_art_vault/items", 3, 300).catch(() => []);
@@ -1115,24 +1120,6 @@ async function handleBhavGallery(req, env, ctx) {
   const u = new URL(req.url);
   const cat = String(u.searchParams.get("cat") || "maa").trim();
   const isPreview = u.searchParams.get("preview") === "1";
-  const isFresh = u.searchParams.get("fresh") === "1";
-
-  if (cat === "__all__" || cat === "all") {
-    const allV = await kcListVaultAll(env, isFresh);
-    const items = allV.map((v, idx) => {
-      const sp = KC_GALLERY_SPEC[v.cat] || { label: v.cat || "सारस्वत कोष", group: "स्थायी कोष" };
-      return {
-        cat: v.cat || "prakriti_gaon",
-        id: v.id,
-        title: v.title || `${sp.label} • ${idx + 1}`,
-        url: v.url,
-        hdUrl: v.hdUrl || v.url,
-        source: v.source || "vault",
-        isVault: true
-      };
-    });
-    return jr({ ok: true, category: "__all__", label: "सभी सुरक्षित चित्र", count: items.length, totalVaultImages: allV.length, selfReliant: true, items }, 200, { "Cache-Control": "no-store, max-age=0" });
-  }
 
   if (cat === "list") {
     const allV = await kcListVaultAll(env);
@@ -1144,13 +1131,14 @@ async function handleBhavGallery(req, env, ctx) {
     return jr({ ok: true, count: cats.length, totalVaultImages: allV.length, categories: cats }, 200, { "Cache-Control": "no-store, max-age=0" });
   }
 
-  const safeCat = KC_GALLERY_SPEC[cat] ? cat : "prakriti_gaon";
-  const spec = KC_GALLERY_SPEC[safeCat];
-  const allV = await kcListVaultAll(env, isFresh);
-  const items = allV.filter(v => v.cat === safeCat).map((v, idx) => ({
-    cat: safeCat,
+  const isAllCat = (cat === "__ALL__" || cat === "all");
+  const safeCat = isAllCat ? "__ALL__" : (KC_GALLERY_SPEC[cat] ? cat : "prakriti_gaon");
+  const spec = isAllCat ? { group: "संपूर्ण कोष", label: "सभी सुरक्षित चित्र" } : KC_GALLERY_SPEC[safeCat];
+  const allV = await kcListVaultAll(env);
+  const items = (isAllCat ? allV : allV.filter(v => v.cat === safeCat)).map((v, idx) => ({
+    cat: v.cat || safeCat,
     id: v.id,
-    title: v.title || `${spec.label} • ${idx + 1}`,
+    title: v.title || `${(KC_GALLERY_SPEC[v.cat] && KC_GALLERY_SPEC[v.cat].label) || spec.label} • ${idx + 1}`,
     url: v.url,
     hdUrl: v.hdUrl || v.url,
     source: v.source || "vault",
@@ -1419,22 +1407,6 @@ async function kcPickFromSelfVault(env, title, twoLines, mood, genre, seedStr) {
   return { url: picked.url, hdUrl: picked.hdUrl || picked.url, category: cat, label: KC_GALLERY_SPEC[cat] ? KC_GALLERY_SPEC[cat].label : cat };
 }
 
-async function handleUploadPoemCover(req, env, ctx) {
-  let b = {};
-  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
-  const dataUrl = String(b.dataUrl || b.url || "").trim();
-  const rawPid = String(b.poemId || ("cover_" + Date.now())).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
-  if (!dataUrl.startsWith("data:image/")) return jr({ ok: false, error: "invalid_image_data" }, 400);
-  const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
-  if (!m) return jr({ ok: false, error: "invalid_image_format" }, 400);
-  const origin = new URL(req.url).origin;
-  const artKey = `cov_${rawPid}_${Date.now().toString(36)}`;
-  const cfg = await kcGetFreeAiCfg(env).catch(() => ({ cld: [] }));
-  const saved = await kcPersistArt(env, origin, artKey, `bhav-art/${artKey}.jpg`, rawPid, rawPid, m[2], m[1], ctx, cfg);
-  if (!saved || !saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "cover_persist_failed" }, 500);
-  return jr({ ok: true, url: saved.savedUrl, storage: saved.storageUsed || "permanent" });
-}
-
 async function handleBhavArt(req, env, ctx) {
   const u = new URL(req.url);
   let b = {};
@@ -1461,11 +1433,15 @@ async function handleBhavArt(req, env, ctx) {
       try {
         const sa0 = getSA(env), tk0 = await getTok(sa0);
         const pd = await getDoc(sa0.project_id, tk0, `kavya_chaupal_data/poems/items/${encodeURIComponent(origPid)}`).catch(() => null);
-        const exU = (pd && typeof pd.aiBhavImage === "string") ? pd.aiBhavImage.trim() : "";
-        if (exU && /^https:\/\//i.test(exU) && !exU.includes("images.unsplash.com") && !exU.includes("upload.wikimedia.org")) {
-          if (!exU.includes("/bhav-art/img/")) return jr({ ok: true, cached: true, permanent: true, storage: "cdn_permanent", url: exU });
+        const pickPerm = (u) => {
+          const s = (typeof u === "string") ? u.trim() : "";
+          return (s && /^https:\/\//i.test(s) && !s.includes("images.unsplash.com") && !s.includes("upload.wikimedia.org")) ? s : "";
+        };
+        const exU = pd ? (pickPerm(pd.customCover) || pickPerm(pd.aiBhavImage) || pickPerm(pd.bhavImage)) : "";
+        if (exU) {
+          if (!exU.includes("/bhav-art/img/")) return jr({ ok: true, cached: true, permanent: true, locked: true, storage: "cdn_permanent", url: exU });
           const rk = exU.split("/bhav-art/img/")[1].replace(/[^a-zA-Z0-9_-]/g, "");
-          if (rk && (await kcReadFsVault(env, rk))) return jr({ ok: true, cached: true, permanent: true, storage: "verified_vault", url: exU });
+          if (rk && (await kcReadFsVault(env, rk))) return jr({ ok: true, cached: true, permanent: true, locked: true, storage: "verified_vault", url: exU });
         }
       } catch (e) {}
     }
@@ -1518,17 +1494,6 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
   try { artKey = decodeURIComponent(u.pathname.replace(/^\/bhav-art\/img\//, "")).replace(/[^a-zA-Z0-9_-]/g, ""); } catch (e) {}
   if (!artKey) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*" } });
 
-  // 0. Cloudflare Edge Cache FIRST (10ms instant delivery, ZERO Firestore hits, ignores ?kcr= retry query!)
-  let ec = null;
-  const cacheReq = new Request(`${u.origin}/bhav-art/img/${encodeURIComponent(artKey)}`, { method: "GET" });
-  try { ec = caches.default; } catch (e) {}
-  if (ec && req.method === "GET") {
-    try {
-      const hit = await ec.match(cacheReq);
-      if (hit) return hit;
-    } catch (e) {}
-  }
-
   let bytes = null, mime = "image/jpeg", srcTag = "";
   if (env && env.KC_BHAV_KV) {
     try {
@@ -1574,11 +1539,7 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
     }
   }
   if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
-  const imgResp = new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
-  if (ec && req.method === "GET" && ctx && typeof ctx.waitUntil === "function") {
-    ctx.waitUntil(ec.put(cacheReq, imgResp.clone()).catch(() => {}));
-  }
-  return imgResp;
+  return new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
 }
 
 export default{
@@ -1602,7 +1563,6 @@ export default{
       if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/bhav-art/img/"))return await handleBhavArtEdgeImg(req,env,ctx);
       if(req.method==="GET"&&path==="/bhav-gallery")return await handleBhavGallery(req,env,ctx);
       if(req.method==="POST"&&path==="/bhav-gallery/vault")return await handleBhavVault(req,env,ctx);
-      if(req.method==="POST"&&path==="/bhav-art/upload-cover")return await handleUploadPoemCover(req,env,ctx);
       if((req.method==="POST"||req.method==="GET")&&path==="/bhav-art")return await handleBhavArt(req,env,ctx);
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req);
@@ -1612,7 +1572,7 @@ export default{
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const vaultAll=await kcListVaultAll(env).catch(()=>[]);
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-1",edgeCatalog:true,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:vaultAll.length,cfAiBound:Boolean(env&&env.AI),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-free-push-v1-0-0",edgeCatalog:true,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:vaultAll.length,cfAiBound:Boolean(env&&env.AI),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

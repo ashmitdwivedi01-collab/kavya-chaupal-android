@@ -551,7 +551,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
   color: #FFE7A3 !important;
   margin-bottom: 2px !important;
 }
-.kc-cine-card, .poem-card, .kcs16-vid-card, .ebook-card {
+.kc-cine-card, .poem-card, .person-card, .kcs16-vid-card, .ebook-card {
   contain: layout style;
 }
 

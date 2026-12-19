@@ -84,52 +84,107 @@
       .replace(/'/g, "&#39;");
   }
 
-  // 1. PUBLIC SHARED VOICE RECITATION RECORDER FOR ANY POEM (Visible & playable by ALL readers!)
+  // 1. PUBLIC + PERSONAL VOICE RECITATION RECORDER FOR ANY POEM (Visible to ALL readers!)
   var _voiceRecorder = null;
   var _voiceChunks = [];
   var _voiceRecordingPoemId = "";
-  var _sharedPoemRecitations = {};
-  var _sharedRecitFetching = {};
+  var _publicRecitationsCache = {};
+  var _publicRecitInFlight = {};
 
-  function kcFetchSharedPoemRecitation(poemId, cb) {
-    if (!poemId) { if (cb) cb(null); return; }
-    if (_sharedPoemRecitations[poemId] && (_sharedPoemRecitations[poemId].audioUrl || _sharedPoemRecitations[poemId].dataUrl)) {
-      if (cb) cb(_sharedPoemRecitations[poemId]);
-      return;
-    }
-    if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") {
-      if (cb) cb(null);
-      return;
-    }
-    if (_sharedRecitFetching[poemId]) return;
-    _sharedRecitFetching[poemId] = true;
-    db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).get()
-      .then(function(doc) {
-        delete _sharedRecitFetching[poemId];
-        if (doc && doc.exists) {
-          var d = doc.data() || {};
-          if (d && (d.audioUrl || d.dataUrl)) {
-            _sharedPoemRecitations[poemId] = d;
-            if (cb) cb(d);
-            return;
-          }
+  function kcGetReciterIdentity() {
+    var em = "", nm = "रचनाकार";
+    try {
+      if (window.state && state.currentUser && state.currentUser.email) {
+        em = String(state.currentUser.email).toLowerCase().trim();
+        nm = String(state.currentUser.name || "").trim() || nm;
+        if (typeof getPoetByEmail === "function") {
+          var po = getPoetByEmail(em);
+          if (po && po.name) nm = po.name;
         }
-        if (cb) cb(null);
-      }).catch(function() {
-        delete _sharedRecitFetching[poemId];
-        if (cb) cb(null);
-      });
+      }
+    } catch (e) {}
+    return { email: em, name: nm };
   }
 
-  function kcGetMyVoiceIdentity() {
-    var em = "";
-    var nm = "";
+  function kcCanUserManageRecitation(poemId, pubRec) {
     try {
-      em = (window.state && state.currentUser && state.currentUser.email) ? String(state.currentUser.email).toLowerCase().trim() : "";
-      var pt = (em && typeof getPoetByEmail === "function") ? getPoetByEmail(em) : null;
-      nm = (pt && pt.name) || (window.state && state.currentUser && (state.currentUser.name || state.currentUser.displayName)) || (em ? em.split("@")[0] : "रचनाकार");
+      if (window.state && state.adminUnlocked) return true;
+      if (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin()) return true;
+      var me = kcGetReciterIdentity();
+      if (!me.email) return false;
+      if (pubRec && pubRec.reciterEmail && String(pubRec.reciterEmail).toLowerCase().trim() === me.email) return true;
+      var pm = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
+      if (pm && pm.ownerEmail && String(pm.ownerEmail).toLowerCase().trim() === me.email) return true;
     } catch (e) {}
-    return { email: em, name: nm || "रचनाकार" };
+    return false;
+  }
+
+  function kcFetchPublicRecitationForPoem(poemId) {
+    if (!poemId) return Promise.resolve(null);
+    if (_publicRecitationsCache[poemId] !== undefined) return Promise.resolve(_publicRecitationsCache[poemId]);
+    if (_publicRecitInFlight[poemId]) return _publicRecitInFlight[poemId];
+    if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return Promise.resolve(null);
+    var pr = db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).get().then(function(doc) {
+      var val = (doc && doc.exists) ? (doc.data() || null) : null;
+      if (val && (val.audioUrl || val.dataUrl)) {
+        _publicRecitationsCache[poemId] = val;
+        return val;
+      }
+      _publicRecitationsCache[poemId] = null;
+      return null;
+    }).catch(function() { return null; }).finally(function() {
+      delete _publicRecitInFlight[poemId];
+    });
+    _publicRecitInFlight[poemId] = pr;
+    return pr;
+  }
+
+  function kcSavePublicRecitationCloud(poemId, blob, fallbackDataUrl) {
+    var me = kcGetReciterIdentity();
+    var pObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
+    var writeFs = function(finalAudioUrl, isHttp) {
+      var recPayload = {
+        poemId: poemId,
+        poemTitle: (pObj && pObj.title) || "",
+        reciterName: me.name || (pObj && pObj.poet) || "रचनाकार",
+        reciterEmail: me.email || "",
+        audioUrl: isHttp ? finalAudioUrl : "",
+        dataUrl: isHttp ? "" : finalAudioUrl,
+        mime: (blob && blob.type) || "audio/webm",
+        savedAt: Date.now()
+      };
+      _publicRecitationsCache[poemId] = recPayload;
+      if (pObj) {
+        pObj.hasRecitation = true;
+        if (isHttp) pObj.recitationUrl = finalAudioUrl;
+      }
+      if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return Promise.resolve(recPayload);
+      // Firestore doc limit guard (~720KB max for inline dataUrl)
+      if (!isHttp && String(finalAudioUrl || "").length > 740000) {
+        if (typeof showToast === "function") showToast("⚠️ रिकॉर्डिंग 1.5 मिनट से बड़ी है — छोटे स्वर-पाठ क्लाउड पर स्वतः सभी को दिखते हैं");
+        return Promise.resolve(recPayload);
+      }
+      var jobs = [
+        db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).set(recPayload, { merge: true }).catch(function() {})
+      ];
+      if (pObj && pObj.id) {
+        var patchObj = { hasRecitation: true, recitationUpdatedAt: Date.now() };
+        if (isHttp) patchObj.recitationUrl = finalAudioUrl;
+        jobs.push(db.collection(ROOT_COL).doc("poems").collection("items").doc(pObj.id).set(patchObj, { merge: true }).catch(function() {}));
+      }
+      return Promise.all(jobs).then(function() { return recPayload; });
+    };
+
+    if (blob && typeof window.kcUploadToFreeMediaVault === "function") {
+      var extA = (blob.type && blob.type.indexOf("mp4") !== -1) ? "m4a" : "webm";
+      return window.kcUploadToFreeMediaVault(blob, "kavya_chaupal/recitations", "recit_" + poemId + "_" + Date.now() + "." + extA)
+        .then(function(r) {
+          if (r && r.url) return writeFs(r.url, true);
+          return writeFs(fallbackDataUrl, false);
+        })
+        .catch(function() { return writeFs(fallbackDataUrl, false); });
+    }
+    return writeFs(fallbackDataUrl, false);
   }
 
   window.kcToggleVoiceRecitation = function(poemId) {
@@ -143,24 +198,22 @@
       return;
     }
     navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function(stream) {
-      var aTracks = stream.getAudioTracks();
-      if (!aTracks || !aTracks.length || aTracks[0].readyState === "ended") {
+      var aTracks = stream.getAudioTracks ? stream.getAudioTracks() : [];
+      if (!aTracks.length || aTracks[0].readyState !== "live") {
         try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
-        if (typeof showToast === "function") showToast("⚠️ माइक्रोफ़ोन सक्रिय नहीं हो सका — कृपया माइक अनुमति जाँचें");
+        if (typeof showToast === "function") showToast("⚠️ माइक्रोफ़ोन ऑडियो सिग्नल नहीं मिला — कृपया अनुमति जाँचें");
         return;
       }
       _voiceChunks = [];
       _voiceRecordingPoemId = poemId;
       var rec = null;
-      var mimeCand = ["audio/webm;codecs=opus", "audio/mp4", "audio/ogg;codecs=opus", "audio/webm"];
-      var pickedMime = "";
-      for (var mi = 0; mi < mimeCand.length; mi++) {
-        try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimeCand[mi])) { pickedMime = mimeCand[mi]; break; } } catch (e) {}
+      var mimePrefs = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"];
+      var chosenMime = "";
+      for (var mi = 0; mi < mimePrefs.length; mi++) {
+        try { if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(mimePrefs[mi])) { chosenMime = mimePrefs[mi]; break; } } catch (e) {}
       }
       try {
-        var rOpts = { audioBitsPerSecond: 32000 };
-        if (pickedMime) rOpts.mimeType = pickedMime;
-        rec = new MediaRecorder(stream, rOpts);
+        rec = chosenMime ? new MediaRecorder(stream, { mimeType: chosenMime, audioBitsPerSecond: 48000 }) : new MediaRecorder(stream);
       } catch (e) {
         rec = new MediaRecorder(stream);
       }
@@ -170,79 +223,33 @@
       };
       rec.onstop = function() {
         try { stream.getTracks().forEach(function(t) { t.stop(); }); } catch (e) {}
+        var blob = new Blob(_voiceChunks, { type: (rec && rec.mimeType) || chosenMime || "audio/webm" });
         _voiceRecorder = null;
-        var blob = new Blob(_voiceChunks, { type: rec.mimeType || pickedMime || "audio/webm" });
         if (!blob || blob.size < 400) {
-          if (typeof showToast === "function") showToast("⚠️ कोई आवाज़ रिकॉर्ड नहीं हुई — कृपया माइक के पास स्पष्ट बोलकर पुनः प्रयास करें");
+          if (typeof showToast === "function") showToast("⚠️ आवाज़ रिकॉर्ड नहीं हो सकी — कृपया पुनः प्रयास करें");
           kcRefreshReaderEngagementBox(poemId);
           return;
         }
-        var me = kcGetMyVoiceIdentity();
-        if (typeof showToast === "function") showToast("☁️ स्वर-पाठ सभी श्रोताओं के लिए क्लाउड पर सहेजा जा रहा है…");
-
-        var finalizePublicRecitation = function(cloudUrl, fallbackDataUrl) {
-          var recRecord = {
-            poemId: poemId,
-            audioUrl: cloudUrl || "",
-            dataUrl: cloudUrl ? "" : (fallbackDataUrl || ""),
-            mimeType: blob.type || "audio/webm",
-            recorderName: me.name,
-            recorderEmail: me.email,
+        if (typeof showToast === "function") showToast("⏳ स्वर-पाठ क्लाउड पर सहेजा जा रहा है ताकि सभी पाठक सुन सकें…");
+        var reader = new FileReader();
+        reader.onload = function() {
+          var dUrl = reader.result;
+          var me = kcGetReciterIdentity();
+          kcEng.recitations[poemId] = {
+            dataUrl: dUrl,
+            reciterName: me.name,
+            reciterEmail: me.email,
             savedAt: Date.now()
           };
-          _sharedPoemRecitations[poemId] = recRecord;
-          kcEng.recitations[poemId] = {
-            audioUrl: recRecord.audioUrl,
-            dataUrl: recRecord.audioUrl ? "" : recRecord.dataUrl,
-            recorderName: me.name,
-            recorderEmail: me.email,
-            savedAt: recRecord.savedAt
-          };
           saveEngState();
-          if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
-            var fsPayload = Object.assign({}, recRecord);
-            if (!fsPayload.audioUrl && fsPayload.dataUrl && fsPayload.dataUrl.length > 740000) {
-              if (typeof showToast === "function") showToast("⚠️ रिकॉर्डिंग बहुत लंबी है — कृपया 2 मिनट के भीतर रिकॉर्ड करें ताकि सभी श्रोताओं तक क्लाउड पर पहुँच सके");
-            } else {
-              db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).set(fsPayload, { merge: true })
-                .then(function() {
-                  if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ क्लाउड पर सहेजा गया — अब सभी श्रोता इसे सुन सकेंगे ✓");
-                }).catch(function() {
-                  if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ लोकल में सहेजा गया (क्लाउड सिंक हेतु इंटरनेट जाँचें)");
-                });
-            }
-            if (cloudUrl && window.state && Array.isArray(state.poems)) {
-              var pmObj = state.poems.find(function(x) { return x && x.id === poemId; });
-              if (pmObj) {
-                pmObj.voiceRecitationUrl = cloudUrl;
-                db.collection(ROOT_COL).doc("poems").collection("items").doc(poemId).set({ voiceRecitationUrl: cloudUrl }, { merge: true }).catch(function() {});
-              }
-            }
-          } else {
-            if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ रिकॉर्डिंग सहेजी गई ✓");
-          }
-          kcRefreshReaderEngagementBox(poemId);
+          kcSavePublicRecitationCloud(poemId, blob, dUrl).then(function() {
+            if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ प्रकाशित हुआ — अब सभी पाठक आपकी धुन सुन सकेंगे ✓");
+            kcRefreshReaderEngagementBox(poemId);
+          });
         };
-
-        var uploadPromise = (typeof window.kcUploadToFreeMediaVault === "function")
-          ? window.kcUploadToFreeMediaVault(blob, "poem_recitations", poemId + "_" + Date.now() + ".webm")
-              .then(function(r) { return (r && r.url && /^https?:\/\//i.test(r.url)) ? r.url : ""; })
-              .catch(function() { return ""; })
-          : Promise.resolve("");
-
-        uploadPromise.then(function(cloudUrl) {
-          if (cloudUrl) {
-            finalizePublicRecitation(cloudUrl, "");
-            return;
-          }
-          var reader = new FileReader();
-          reader.onload = function() {
-            finalizePublicRecitation("", String(reader.result || ""));
-          };
-          reader.readAsDataURL(blob);
-        });
+        reader.readAsDataURL(blob);
       };
-      rec.start(1000);
+      rec.start(500);
       if (typeof showToast === "function") showToast("🎙️ स्वर-पाठ रिकॉर्डिंग शुरू... रोकने के लिए पुनः दबाएँ");
       kcRefreshReaderEngagementBox(poemId);
     }).catch(function() {
@@ -252,16 +259,19 @@
 
   window.kcDeleteVoiceRecitation = function(poemId) {
     if (!poemId) return;
-    delete kcEng.recitations[poemId];
-    delete _sharedPoemRecitations[poemId];
-    saveEngState();
-    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
-      db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).delete().catch(function() {});
-      if (window.state && Array.isArray(state.poems)) {
-        var pmObj = state.poems.find(function(x) { return x && x.id === poemId; });
-        if (pmObj && pmObj.voiceRecitationUrl) {
-          pmObj.voiceRecitationUrl = "";
-          db.collection(ROOT_COL).doc("poems").collection("items").doc(poemId).set({ voiceRecitationUrl: "" }, { merge: true }).catch(function() {});
+    var pubRec = _publicRecitationsCache[poemId] || null;
+    if (kcEng.recitations[poemId]) {
+      delete kcEng.recitations[poemId];
+      saveEngState();
+    }
+    if (kcCanUserManageRecitation(poemId, pubRec)) {
+      _publicRecitationsCache[poemId] = null;
+      var pObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
+      if (pObj) { pObj.hasRecitation = false; pObj.recitationUrl = ""; }
+      if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+        db.collection(ROOT_COL).doc("poem_recitations").collection("items").doc(poemId).delete().catch(function() {});
+        if (pObj && pObj.id) {
+          db.collection(ROOT_COL).doc("poems").collection("items").doc(pObj.id).set({ hasRecitation: false, recitationUrl: "" }, { merge: true }).catch(function() {});
         }
       }
     }
@@ -379,21 +389,17 @@
     var existing = document.getElementById("kc-reader-eng-box");
     if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
 
-    var pmRef = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
-    var sharedRec = _sharedPoemRecitations[poemId] || null;
-    var localRec = kcEng.recitations[poemId] || null;
-    var playSrc = (sharedRec && (sharedRec.audioUrl || sharedRec.dataUrl))
-      || (pmRef && pmRef.voiceRecitationUrl)
-      || (localRec && (localRec.audioUrl || localRec.dataUrl))
-      || "";
-    var recAuthor = (sharedRec && sharedRec.recorderName) || (localRec && localRec.recorderName) || (pmRef && pmRef.poet) || "";
-    var meV = kcGetMyVoiceIdentity();
-    var isAdminV = !!(window.state && state.adminUnlocked) || (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin());
-    var canDeleteRec = !!(playSrc && (isAdminV || !sharedRec || !sharedRec.recorderEmail || sharedRec.recorderEmail === meV.email || (pmRef && pmRef.ownerEmail && pmRef.ownerEmail.toLowerCase().trim() === meV.email)));
-
-    if (!sharedRec && typeof db !== "undefined" && db) {
-      kcFetchSharedPoemRecitation(poemId, function(found) {
-        if (found && (found.audioUrl || found.dataUrl) && window.state && state.currentReaderPoemId === poemId) {
+    var pObjEng = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemId; }) : null;
+    var pubRec = _publicRecitationsCache[poemId] || null;
+    var locRec = kcEng.recitations[poemId] || null;
+    var bestAudioSrc = (pubRec && (pubRec.audioUrl || pubRec.dataUrl)) ||
+      (pObjEng && pObjEng.recitationUrl) ||
+      (locRec && (locRec.audioUrl || locRec.dataUrl)) || "";
+    var reciterLabel = (pubRec && pubRec.reciterName) || (pObjEng && pObjEng.poet) || (locRec && locRec.reciterName) || "रचनाकार";
+    var canDeleteRec = !!(locRec || (pubRec && kcCanUserManageRecitation(poemId, pubRec)));
+    if (_publicRecitationsCache[poemId] === undefined) {
+      kcFetchPublicRecitationForPoem(poemId).then(function(fetched) {
+        if (fetched && (fetched.audioUrl || fetched.dataUrl) && window.state && state.currentReaderPoemId === poemId) {
           kcRefreshReaderEngagementBox(poemId);
         }
       });
@@ -408,26 +414,26 @@
     box.style.cssText = "margin-top:14px; padding:12px 14px; border-radius:16px; background:var(--bg-elevated); border:1.5px solid var(--gold); box-shadow:var(--shadow); text-align:left;";
     box.innerHTML =
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px;\">" +
-        "<strong style=\"color:var(--primary); font-size:13.5px;\">🎙️ कविता स्वर-पाठ (धुन सुनें) व 📖 काव्य-डायरी</strong>" +
+        "<strong style=\"color:var(--primary); font-size:13.5px;\">🎙️ कविता का स्वर-पाठ व 📖 काव्य-डायरी</strong>" +
         "<span style=\"font-size:11.5px; color:var(--text-muted);\">संग्रह: " + escH(col) + "</span>" +
       "</div>" +
+      (bestAudioSrc
+        ? "<div style=\"margin-bottom:10px; padding:9px 11px; border-radius:12px; background:rgba(204,132,12,0.11); border:1px solid rgba(204,132,12,0.45);\">" +
+            "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🎧 स्वर-पाठ सुनें • स्वर: " + escH(reciterLabel) + "</div>" +
+            "<div style=\"display:flex; align-items:center; gap:8px; flex-wrap:wrap;\">" +
+              "<audio controls preload=\"metadata\" src=\"" + escH(bestAudioSrc) + "\" style=\"flex:1; min-width:200px; height:36px;\"></audio>" +
+              (canDeleteRec ? "<button type=\"button\" class=\"sm-btn del\" onclick=\"kcDeleteVoiceRecitation(kcSafeDec('" + kcSafeArg(poemId) + "'))\">हटाएँ</button>" : "") +
+            "</div>" +
+          "</div>"
+        : "") +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap; align-items:center;\">" +
         "<button type=\"button\" class=\"action-btn " + (isRec ? "danger" : "primary") + "\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcToggleVoiceRecitation(kcSafeDec('" + kcSafeArg(poemId) + "'))\">" +
-          (isRec ? "⏹️ रिकॉर्डिंग रोकें व सेव करें" : (playSrc ? "🎙️ नया स्वर-पाठ रिकॉर्ड करें" : "🎙️ स्वर-पाठ रिकॉर्ड करें")) +
+          (isRec ? "⏹️ रिकॉर्डिंग रोकें व प्रकाशित करें" : (bestAudioSrc ? "🎙️ नया स्वर-पाठ रिकॉर्ड करें" : "🎙️ स्वर-पाठ रिकॉर्ड कर सुनाएँ")) +
         "</button>" +
         "<button type=\"button\" class=\"action-btn " + (inDiary ? "gold" : "") + "\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcToggleDiaryBookmark(kcSafeDec('" + kcSafeArg(poemId) + "'))\">" +
           (inDiary ? "✓ डायरी में सहेजी गई" : "+ डायरी में सहेजें") +
         "</button>" +
-      "</div>" +
-      (playSrc
-        ? "<div style=\"margin-top:10px; padding:8px 10px; border-radius:12px; background:rgba(204,132,12,0.09); border:1px solid rgba(204,132,12,0.45);\">" +
-            "<div style=\"font-size:11.5px; font-weight:800; color:var(--primary); margin-bottom:5px;\">🔊 स्वर-पाठ उपलब्ध" + (recAuthor ? (" • स्वर: " + escH(recAuthor)) : "") + "</div>" +
-            "<div style=\"display:flex; align-items:center; gap:8px; flex-wrap:wrap;\">" +
-              "<audio controls preload=\"metadata\" src=\"" + escH(playSrc) + "\" style=\"flex:1; min-width:200px; height:36px;\"></audio>" +
-              (canDeleteRec ? "<button type=\"button\" class=\"sm-btn del\" onclick=\"kcDeleteVoiceRecitation(kcSafeDec('" + kcSafeArg(poemId) + "'))\">हटाएँ</button>" : "") +
-            "</div>" +
-          "</div>"
-        : "");
+      "</div>";
 
     var cmtAnchor = document.getElementById("kc-rich-poem-comments-holder") || bodyEl.querySelector(".comments-section");
     if (cmtAnchor && cmtAnchor.parentNode) {
@@ -1764,7 +1770,7 @@
           '<div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap; margin-bottom:3px;">' +
             '<span class="ss-live-pulse"><span class="ss-live-dot"></span>स्वर-सभा सजीव है</span>' +
             (r.recordingEnabled ? '<span class="ss-rec-pill">⏺️ REC</span>' : '') +
-            '<span style="font-size:11px; color:#FCE49C; font-weight:700;">' + (r.youtubeId ? "🌐 महा-सभा" : "🎙️ ऑडियो स्पेस") + '</span>' +
+            '<span style="font-size:11px; color:#FCE49C; font-weight:700;">' + (r.youtubeId ? "🌐 महा-सभा" : "🎙️ सजीव स्वर-सभा") + '</span>' +
           '</div>' +
           '<div class="font-royal" style="font-size:18px; color:#FFE8A3;">🪔 ' + ssEsc(r.title || "काव्य चौपाल स्वर-सभा") + '</div>' +
           '<div style="font-size:12px; color:rgba(255,249,236,0.88);">सूत्रधार: ' + ssEsc(r.hostName || "काव्य चौपाल") + '</div>' +
@@ -1817,7 +1823,7 @@
     if (drawer) drawer.classList.remove("open");
     if (livePill) livePill.style.display = "none";
     if (recPill) recPill.style.display = "none";
-    if (sub) sub.textContent = "काव्य चौपाल स्वर सभा • लाइव काव्य ऑडियो मंच, रिकॉर्डिंग, रिप्ले व डाउनलोड सहित";
+    if (sub) sub.textContent = "काव्य चौपाल का सजीव काव्य ऑडियो मंच • रिकॉर्डिंग, रिप्ले व डाउनलोड सहित";
     if (hdrBtns) hdrBtns.innerHTML = '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बंद करें</button>';
 
     var me = ssGetMyIdentity();

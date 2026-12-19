@@ -10,9 +10,8 @@
   <!-- Single Source of Truth for App Version, APK Build Epoch & Native Revision -->
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
-window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_ANDROID_VERSION_CODE = 1;
-    window.KC_BUILD_EPOCH = 1801400000000;
+    window.KC_ANDROID_VERSION_CODE = 2;
+    window.KC_BUILD_EPOCH = 1801400000001;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -33,11 +32,11 @@ window.KC_ANDROID_VERSION_CODE = 2;
   <meta name="apple-mobile-web-app-title" content="काव्य चौपाल" />
 
   <!-- Modular Feature Stylesheets (Strict Cascade Order • Zero-Blur 60fps) -->
-  <link rel="stylesheet" href="./css/01-core-theme-layout.css?v=1.0.1" />
-  <link rel="stylesheet" href="./css/02-social-rtc-swarsabha.css?v=1.0.1" />
-  <link rel="stylesheet" href="./css/03-studio-media-shelves.css?v=1.0.1" />
-  <link rel="stylesheet" href="./css/04-prosody-shabdakosh.css?v=1.0.1" />
-  <link rel="stylesheet" href="./css/05-native-app-ui.css?v=1.0.1" />
+  <link rel="stylesheet" href="./css/01-core-theme-layout.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/02-social-rtc-swarsabha.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/03-studio-media-shelves.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/04-prosody-shabdakosh.css?v=1.0.0" />
+  <link rel="stylesheet" href="./css/05-native-app-ui.css?v=1.0.0" />
 </head>
 <body>
 
@@ -511,7 +510,7 @@ window.KC_ANDROID_VERSION_CODE = 2;
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
         <div class="about-logo-circle" id="about-logo-wrap"><img src="./icon-512.png" onerror="if(window.KC_LOGO_FALLBACK_DATA_URL&amp;&amp;this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;" alt="काव्य चौपाल लोगो" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" /></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.1</span></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.0</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -551,7 +550,7 @@ window.KC_ANDROID_VERSION_CODE = 2;
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं अपडेट जानकारी</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.1</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.0</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -907,20 +906,20 @@ window.KC_ANDROID_VERSION_CODE = 2;
   <script async src="./vendor/pdf.min.js" onerror="var s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';document.head.appendChild(s);"></script>
 
   <!-- Modular Feature Scripts (V8 Parallel Background Compile + Strict Sequential Execution via defer) -->
-  <script defer src="./js/00-boot-guards-helpers.js?v=1.0.1"></script>
-  <script defer src="./js/01-core-app.js?v=1.0.1"></script>
-  <script defer src="./js/02-studio-pro.js?v=1.0.1"></script>
-  <script defer src="./js/03-push-pdf-master.js?v=1.0.1"></script>
-  <script defer src="./js/04-chhand-matra-engine.js?v=1.0.1"></script>
-  <script defer src="./js/05-arooz-taqti-and-guru.js?v=1.0.1"></script>
-  <script defer src="./js/06-maha-shabdakosh.js?v=1.0.1"></script>
-  <script defer src="./js/07-sahitya-vidha-guide.js?v=1.0.1"></script>
-  <script defer src="./js/08-covers-neuroai-reader.js?v=1.0.1"></script>
-  <script defer src="./js/09-swarsabha-and-engagement.js?v=1.0.1"></script>
-  <script defer src="./js/10-telemetry-ranking-shelves.js?v=1.0.1"></script>
-  <script defer src="./js/11-auth-ota-admin-back.js?v=1.0.1"></script>
-  <script defer src="./js/12-rtc-calling-screenshare.js?v=1.0.1"></script>
-  <script defer src="./js/13-impressions-wizard-prosody-plus.js?v=1.0.1"></script>
-  <script defer src="./js/14-native-app-ui.js?v=1.0.1"></script>
+  <script defer src="./js/00-boot-guards-helpers.js?v=1.0.0"></script>
+  <script defer src="./js/01-core-app.js?v=1.0.0"></script>
+  <script defer src="./js/02-studio-pro.js?v=1.0.0"></script>
+  <script defer src="./js/03-push-pdf-master.js?v=1.0.0"></script>
+  <script defer src="./js/04-chhand-matra-engine.js?v=1.0.0"></script>
+  <script defer src="./js/05-arooz-taqti-and-guru.js?v=1.0.0"></script>
+  <script defer src="./js/06-maha-shabdakosh.js?v=1.0.0"></script>
+  <script defer src="./js/07-sahitya-vidha-guide.js?v=1.0.0"></script>
+  <script defer src="./js/08-covers-neuroai-reader.js?v=1.0.0"></script>
+  <script defer src="./js/09-swarsabha-and-engagement.js?v=1.0.0"></script>
+  <script defer src="./js/10-telemetry-ranking-shelves.js?v=1.0.0"></script>
+  <script defer src="./js/11-auth-ota-admin-back.js?v=1.0.0"></script>
+  <script defer src="./js/12-rtc-calling-screenshare.js?v=1.0.0"></script>
+  <script defer src="./js/13-impressions-wizard-prosody-plus.js?v=1.0.0"></script>
+  <script defer src="./js/14-native-app-ui.js?v=1.0.0"></script>
 </body>
 </html>
