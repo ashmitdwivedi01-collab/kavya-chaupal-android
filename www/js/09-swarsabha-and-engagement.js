@@ -3156,20 +3156,30 @@
     } else if (ssState.openDrawer === "music") {
       if (!forceRebuild && curMode === "music") return;
       drawer.setAttribute("data-drawer-mode", "music");
-      var volPct = Math.round(Number(ssState.tanpuraVol || 0.16) * 100);
+      if (typeof window.kcSyncOfficialStudioMusicNow === "function") window.kcSyncOfficialStudioMusicNow(false);
+      var realTracks = (typeof window.kcGetAllRealMusicTracks === "function") ? window.kcGetAllRealMusicTracks() : [];
+      var activeId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+      var curVol = (window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.35;
+      var volPct = Math.round(curVol * 100);
+      var trackBtns = realTracks.length
+        ? realTracks.map(function(tr) {
+            var isP = activeId && activeId === tr.id;
+            return '<button type="button" class="ss-ctrl-btn ' + (isP ? 'muted' : 'active-gold') + '" onclick="if(typeof kcPlayRealMusicById===\'function\'){kcPlayRealMusicById(\'' + ssEsc(isP ? 'off' : tr.id) + '\');renderSwarSabhaDrawer(true);}">' + (isP ? '⏹️ ' : '▶️ ') + ssEsc(String(tr.name || 'धुन').slice(0, 24)) + '</button>';
+          }).join("")
+        : '<div style="font-size:12px; color:rgba(255,249,236,0.82); margin-bottom:6px;">असली बाँसुरी, सितार या Suno AI की MP3 धुन चुनें (नकली बीप/शोर हटा दिया गया है):</div>';
       drawer.innerHTML =
         '<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">🎵 महफ़िल बैकग्राउंड संगीत</strong>' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">🎵 महफ़िल बैकग्राउंड संगीत (असली MP3)</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;">' +
-          '<button type="button" class="ss-ctrl-btn ' + (ssState.tanpuraOn ? "muted" : "active-gold") + '" onclick="ssToggleBuiltinTanpura()">' + (ssState.tanpuraOn ? "⏹️ शास्त्रीय तानपूरा रोकें" : "🪕 शास्त्रीय तानपूरा चलाएँ (तुरंत)") + '</button>' +
-          '<button type="button" class="ss-ctrl-btn" onclick="ssPlayMp3Track()">🎶 सेव की गई MP3 चलाएँ/रोकें</button>' +
-          '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);}" /></label>' +
+          (activeId ? '<button type="button" class="ss-ctrl-btn muted" onclick="if(typeof kcStopRealMusicNow===\'function\'){kcStopRealMusicNow();renderSwarSabhaDrawer(true);}">⏹️ संगीत बंद करें</button>' : '') +
+          trackBtns +
+          '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);setTimeout(function(){renderSwarSabhaDrawer(true);},450);}" /></label>' +
         '</div>' +
         '<div style="display:flex; align-items:center; gap:9px; font-size:12px; color:#FCE49C;">' +
           '<span>🔊 धुन वॉल्यूम (' + volPct + '%):</span>' +
-          '<input type="range" min="0.04" max="0.40" step="0.02" value="' + Number(ssState.tanpuraVol || 0.16).toFixed(2) + '" oninput="ssSetTanpuraVol(this.value)" style="flex:1;" />' +
+          '<input type="range" min="0.05" max="1.0" step="0.05" value="' + curVol.toFixed(2) + '" oninput="if(typeof kcSetRealMusicVolume===\'function\')kcSetRealMusicVolume(this.value)" style="flex:1;" />' +
         '</div>';
     }
   }

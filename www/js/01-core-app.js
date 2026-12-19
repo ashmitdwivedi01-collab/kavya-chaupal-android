@@ -1257,9 +1257,22 @@ function initFirebaseSync() {
             else if (stateKey === "poets" && typeof kcUpdatePoetViewsDomInPlace === "function") kcUpdatePoetViewsDomInPlace(ex.id, bestV, ex.hideViews);
             else if (stateKey === "videos" && typeof kcUpdateVideoViewsDomInPlace === "function") kcUpdateVideoViewsDomInPlace(ex.id, bestV);
           }
-          if (stateKey === "poems" && nu.daad) ex.daad = nu.daad;
+          if (stateKey === "poems") {
+            if (nu.daad) ex.daad = nu.daad;
+            var nuCov = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(nu) : (nu.customCover || nu.aiBhavImage || "");
+            var exCov = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(ex) : (ex.customCover || ex.aiBhavImage || "");
+            if (nuCov && nuCov !== exCov && nuCov.indexOf("http") === 0) {
+              ex.aiBhavImage = nu.aiBhavImage || nuCov;
+              if (nu.customCover) ex.customCover = nu.customCover;
+              if (!ex.customCover) ex.bhavImage = nuCov;
+              ex.coverLocked = true;
+              if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(ex.id, nuCov);
+            }
+          }
         }
       }
+      window.__kcCloudCollectionsLoaded = window.__kcCloudCollectionsLoaded || {};
+      window.__kcCloudCollectionsLoaded[stateKey] = true;
       return;
     }
     if (stateKey === "poems" && Array.isArray(state.poems) && state.poems.length) {

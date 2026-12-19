@@ -762,13 +762,15 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       var x = list[i];
       if (!x) continue;
       var phLen = typeof x.photo === "string" ? x.photo.length : 0;
+      var covSig = String(x.customCover || x.aiBhavImage || (typeof x.bhavImage === "string" && x.bhavImage.indexOf("http") === 0 ? x.bhavImage : "") || "").slice(-28);
       // [v25.13] Exclude `views` from structural fingerprint so live view increments NEVER rebuild DOM or reset horizontal rails!
+      // [v1.0.2] Include cover URL suffix so server-saved permanent covers ALWAYS hydrate immediately!
       parts.push(
         (x.id || "") + "|" +
         (x.updatedAt || x.createdAt || x.lastActiveAt || x.submittedAt || 0) + "|" +
         (x.name || x.title || "").slice(0, 18) + "|" +
         (x.ownerEmail || x.email || "").slice(0, 20) + "|" +
-        phLen
+        phLen + "|" + covSig
       );
     }
     return window.kcFastHash(parts.join("~"));

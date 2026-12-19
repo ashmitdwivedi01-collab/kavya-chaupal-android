@@ -92,6 +92,8 @@
             pGrid.innerHTML = batchHtml;
             if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
             if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
+          } else if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
+            requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
           }
         }
       }

@@ -1376,25 +1376,30 @@
         window._kcAiQueue.length = 0;
         return;
       }
-      if (window._kcSilentAiGenCount >= 4) {
+      if (window._kcSilentAiGenCount >= 20) {
         window._kcAiQueue.length = 0;
         return;
       }
-      while (window._kcAiActive < 1 && window._kcAiQueue.length && window._kcSilentAiGenCount < 4) {
+      while (window._kcAiActive < 2 && window._kcAiQueue.length && window._kcSilentAiGenCount < 20) {
         var pidJob = window._kcAiQueue.shift();
         if (!pidJob) continue;
-        window._kcSilentAiGenCount++;
         window._kcAiActive++;
         (function(pid) {
+          window._kcLastAiCoverWasCached = false;
           window.kcGenerateTrueAiBhavCover(pid, { silent: true, skipSpotlight: true }).then(function(u) {
-            if (u && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
-              window.kcApplyCoverUrlToAllDomNodes(pid, u);
-            } else if (!u) {
+            if (u) {
+              // Only count brand-new AI generations — NEVER stop loading already-generated/cached covers!
+              if (!window._kcLastAiCoverWasCached) window._kcSilentAiGenCount++;
+              if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
+                window.kcApplyCoverUrlToAllDomNodes(pid, u);
+              }
+            } else {
+              window._kcSilentAiGenCount++;
               setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 15000);
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
-            setTimeout(kcPumpAiQueue, 180);
+            setTimeout(kcPumpAiQueue, 120);
           });
         })(pidJob);
       }
@@ -1433,7 +1438,9 @@
 
       var vis = matchRealVisualForPoem(poem);
       if (!vis || !vis.url) {
-        if (window.__kcWorkerAiBhavEnabled && poem.id && !poem.coverLocked && !poem.isCustomUploadedCover) {
+        // [v1.0.2 Strict No-Regen Guard] Wait until fresh cloud poems list has loaded before ever requesting /bhav-art!
+        var cloudReady = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
+        if (cloudReady && window.__kcWorkerAiBhavEnabled && poem.id && !poem.coverLocked && !poem.isCustomUploadedCover) {
           frame.setAttribute("data-ai-pid", poem.id);
           if (window._kcCardAiIO) window._kcCardAiIO.observe(frame);
         }
@@ -1464,7 +1471,8 @@
       if (!pm || pm.customCover || pm.isCustomUploadedCover) return;
       var vis2 = matchRealVisualForPoem(pm);
       if (!vis2 || !vis2.url) {
-        if (window.__kcWorkerAiBhavEnabled && imEl.classList.contains("spotlight-bhav-thumb") && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
+        var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
+        if (cloudReadySp && window.__kcWorkerAiBhavEnabled && !pm.coverLocked && imEl.classList.contains("spotlight-bhav-thumb") && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
           imEl.dataset.aiQueued = "1";
           window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true }).then(function(u) {
             if (u) { imEl.src = u; imEl.setAttribute("data-realvis", "1"); }

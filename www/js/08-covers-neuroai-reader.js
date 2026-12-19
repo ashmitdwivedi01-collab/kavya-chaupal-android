@@ -1299,15 +1299,26 @@
   window.kcGetOrCreatePoemCover = kcGetOrCreatePoemCover;
   window.kcFallbackBrokenPoemImg = function(imgEl, poemId) {
     if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
-    imgEl.dataset.kcFbDone = "1";
     try {
       var badSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
+      // Retry valid HTTPS covers up to 2 times on slow mobile data before ever showing SVG fallback!
+      if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
+        var tries = Number(imgEl.dataset.kcRetryCnt || 0);
+        if (tries < 2) {
+          imgEl.dataset.kcRetryCnt = String(tries + 1);
+          var cleanBase = badSrc.replace(/([?&])kcr=\d+(&|$)/, "$1").replace(/[?&]$/, "");
+          var sep = cleanBase.indexOf("?") === -1 ? "?" : "&";
+          setTimeout(function() {
+            if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
+            imgEl.src = cleanBase + sep + "kcr=" + (tries + 1);
+          }, tries === 0 ? 900 : 2200);
+          return;
+        }
+      }
+      imgEl.dataset.kcFbDone = "1";
       var p = (poemId && window.state && Array.isArray(state.poems))
         ? state.poems.find(function(x) { return x && x.id === poemId; })
         : null;
-      if (poemId && _kcAiBhavCache && _kcAiBhavCache[poemId] === badSrc) {
-        delete _kcAiBhavCache[poemId];
-      }
       var dna = kcExtractPoemVisualDNA(p || { id: poemId || "kavya", title: "काव्य चौपाल", mood: "भक्ति व आध्यात्म" });
       var svgFb = kcBuildInstantSvgCover(dna, true);
       imgEl.src = svgFb;
@@ -2124,27 +2135,59 @@
         return "";
       }
       window.__kcWorkerAiBhavEnabled = true;
+      window._kcLastAiCoverWasCached = !!(res.cached || res.locked || res.storage === "self_vault_permanent" || res.storage === "relinked_vault");
       var imgUrl = res.url || res.dataUrl;
       kcSaveAiBhavPermanent(pid, imgUrl);
-      if (p) {
-        p.aiBhavImage = imgUrl;
-        p.coverLocked = true;
-        if (!p.customCover) {
-          p.customCover = imgUrl;
-          p.bhavImage = imgUrl;
+      var lockPermanentHttpCover = function(finalHttpUrl) {
+        if (!finalHttpUrl || finalHttpUrl.indexOf("http") !== 0) return;
+        kcSaveAiBhavPermanent(pid, finalHttpUrl);
+        if (p) {
+          p.aiBhavImage = finalHttpUrl;
+          p.coverLocked = true;
+          if (!p.customCover) {
+            p.customCover = finalHttpUrl;
+            p.bhavImage = finalHttpUrl;
+          }
+          if (typeof saveLocalCache === "function") saveLocalCache();
+          if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
+            try {
+              db.collection(ROOT_COL).doc("poems").collection("items").doc(p.id).set({
+                aiBhavImage: finalHttpUrl,
+                bhavImage: p.bhavImage || finalHttpUrl,
+                customCover: p.customCover || finalHttpUrl,
+                coverLocked: true,
+                coverUpdatedAt: Date.now()
+              }, { merge: true }).catch(function() {});
+            } catch (ePersist) {}
+          }
         }
-        if (typeof saveLocalCache === "function") saveLocalCache();
-        // Persist permanent URL back to Firestore once so ALL future/new users see it instantly without regenerating!
-        if (imgUrl.indexOf("http") === 0 && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
-          try {
-            db.collection(ROOT_COL).doc("poems").collection("items").doc(p.id).set({
-              aiBhavImage: imgUrl,
-              bhavImage: p.bhavImage || imgUrl,
-              customCover: p.customCover || imgUrl,
-              coverLocked: true
-            }, { merge: true }).catch(function() {});
-          } catch (ePersist) {}
-        }
+        kcApplyCoverUrlToAllDomNodes(pid, finalHttpUrl);
+      };
+      if (imgUrl && imgUrl.indexOf("http") === 0) {
+        lockPermanentHttpCover(imgUrl);
+      } else if (imgUrl && imgUrl.indexOf("data:image/") === 0 && p && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
+        // Compress oversized inline AI PNG to ~55KB JPEG and permanently lock it on Worker + Firestore so it NEVER regenerates!
+        try {
+          var _ci = new Image();
+          _ci.onload = function() {
+            try {
+              var mw = 640, rw = _ci.width || 640, rh = _ci.height || 850;
+              if (rw > mw) { rh = Math.round(rh * mw / rw); rw = mw; }
+              var cv2 = document.createElement("canvas");
+              cv2.width = rw; cv2.height = rh;
+              cv2.getContext("2d").drawImage(_ci, 0, 0, rw, rh);
+              var compactJpg = cv2.toDataURL("image/jpeg", 0.78);
+              fetch(wBase + "/bhav-art/persist", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ poemId: p.id, dataUrl: compactJpg })
+              }).then(function(r2) { return r2.ok ? r2.json().catch(function() { return null; }) : null; })
+                .then(function(d2) { if (d2 && d2.ok && d2.url) lockPermanentHttpCover(d2.url); })
+                .catch(function() {});
+            } catch (eCv) {}
+          };
+          _ci.src = imgUrl;
+        } catch (eImg) {}
       }
       kcApplyCoverUrlToAllDomNodes(pid, imgUrl);
       if (!opts.silent && typeof showToast === "function") {
