@@ -162,6 +162,11 @@ def main():
     check("rtmps://live-api-s.facebook.com:443/rtmp/" in j02 and "rtmps://a.rtmps.youtube.com/live2/" in j02, "REGRESSION: Official YouTube/Facebook RTMPS default endpoints missing!")
     check("0x12, 0x08" in yml and "PARAMETER_KEY_REQUEST_SYNC_FRAME" in yml, "REGRESSION: AAC AudioSpecificConfig or IDR sync-frame recovery missing in RTMP engine!")
 
+    check("kcEmergencyInstantLiveNow" in j02 and "kcEmergencyInstantLiveNow" in read("www/js/14-native-app-ui.js"), "REGRESSION: 1-Click Emergency Safe Live shortcut missing!")
+    check("kcFbAutoCreateLiveVideo" in j02 and "LIVE_NOW" in j02, "REGRESSION: Facebook Graph API LIVE_NOW 1-click auto-live missing!")
+    check("end_live_video" in j02, "REGRESSION: Facebook automatic end_live_video cleanup missing!")
+    check("fbPageToken" not in j01 and "cloudSaveDoc(\"live_videos\"" not in j02, "SECURITY REGRESSION: Facebook Page Access Token must stay device-local!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:
