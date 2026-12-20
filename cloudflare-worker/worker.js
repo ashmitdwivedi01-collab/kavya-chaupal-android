@@ -40,15 +40,26 @@ const gs=(f,k)=>f&&f[k]?String(f[k].stringValue||"").trim():"";
 const gn=(f,k)=>f&&f[k]?Number(f[k].integerValue||f[k].doubleValue||0)||0:0;
 async function getDoc(p,t,dp){const r=await fTo(fsBase(p)+dp,{headers:{Authorization:`Bearer ${t}`}},9000);return r.ok?toObj(await r.json().catch(()=>null)):null;}
 async function listDocs(p,t,dp,mp=2,el=null,ps=300,meta=null){
-  const all=[];let pt="",pages=0,failed=false;
+  const all=[];let pt="",pages=0,failed=false,hit429=false;
   for(let i=0;i<mp;i++){
-    const r=await fTo(`${fsBase(p)}${dp}?pageSize=${ps}${pt?"&pageToken="+encodeURIComponent(pt):""}`,{headers:{Authorization:`Bearer ${t}`}},15000).catch(()=>null);
-    if(!r||!r.ok){if(Array.isArray(el))el.push(`${dp} HTTP ${r?r.status:"TIMEOUT"}`);failed=true;break;}
+    const url=`${fsBase(p)}${dp}?pageSize=${ps}${pt?"&pageToken="+encodeURIComponent(pt):""}`;
+    let r=await fTo(url,{headers:{Authorization:`Bearer ${t}`}},14000).catch(()=>null);
+    // Single quick retry on transient network/5xx timeout (never retry 429 quota limit!)
+    if(!r||(r.status>=500&&r.status<600)){
+      await new Promise(res=>setTimeout(res,350));
+      r=await fTo(url,{headers:{Authorization:`Bearer ${t}`}},14000).catch(()=>null);
+    }
+    if(!r||!r.ok){
+      const st=r?r.status:0;
+      if(st===429)hit429=true;
+      if(Array.isArray(el))el.push(`${dp} HTTP ${st||"TIMEOUT"}`);
+      failed=true;break;
+    }
     pages++;
     const d=await r.json().catch(()=>({}));if(Array.isArray(d.documents))all.push(...d.documents);
     pt=d.nextPageToken||"";if(!pt)break;
   }
-  if(meta&&typeof meta==="object"){meta.pages=pages;meta.truncated=Boolean(pt||failed);meta.count=all.length;}
+  if(meta&&typeof meta==="object"){meta.pages=pages;meta.truncated=Boolean(pt||failed);meta.hit429=hit429;meta.count=all.length;}
   return all;
 }
 const listPlain=async(p,t,dp,mp=2,ps=300,el=null,meta=null)=>(await listDocs(p,t,dp,mp,el,ps,meta)).map(toObj).filter(Boolean);
@@ -72,10 +83,24 @@ async function handleCatalog(part,req,env,ctx){
   let ec=null;try{ec=caches.default;}catch(e){}
   if(!fresh&&ec){const h=await ec.match(ck);if(h){const txt=await h.text();_mc[part]={b:txt,t:now};return mk(txt,"HIT-EDGE");}}
   if(!fresh&&_inf[part]){const sb=await _inf[part];if(sb)return mk(sb,"HIT-COALESCED");}
+  const readBestBackup=async()=>{
+    let best=null,bestCnt=-1,bestTag="";
+    const consider=(txt,tag)=>{
+      if(!txt||txt.length<40)return;
+      try{
+        const j=JSON.parse(txt);
+        const cnt=part==="core"?(Array.isArray(j.poems)?j.poems.length:0):((Array.isArray(j.videos)?j.videos.length:0)+(Array.isArray(j.comments)?j.comments.length:0));
+        if(cnt>bestCnt){best=txt;bestCnt=cnt;bestTag=tag;}
+      }catch(e){}
+    };
+    consider(_mc[part].b,"STALE-MEM");
+    if(ec){const sh=await ec.match(staleCk).catch(()=>null);if(sh)consider(await sh.text().catch(()=>""),"STALE-EDGE");}
+    if(env&&env.KC_BHAV_KV){const kvB=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);consider(kvB,"STALE-KV");}
+    return best?{txt:best,cnt:bestCnt,tag:bestTag}:null;
+  };
   const serveStaleOn429=async(fe)=>{
-    if(_mc[part].b)return mk(_mc[part].b,"STALE-MEM-ON-429");
-    if(ec){const sh=await ec.match(staleCk).catch(()=>null);if(sh){const st=await sh.text();if(st&&st.length>40){_mc[part]={b:st,t:now};return mk(st,"STALE-EDGE-ON-429");}}}
-    if(env&&env.KC_BHAV_KV){const kvB=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);if(kvB&&kvB.length>40){_mc[part]={b:kvB,t:now};return mk(kvB,"STALE-KV-ON-429");}}
+    const bk=await readBestBackup();
+    if(bk){_mc[part]={b:bk.txt,t:now};return mk(bk.txt,bk.tag+"-ON-429");}
     return jr({ok:false,error:"firestore_quota_exceeded_429",details:fe.slice(0,4)},503);
   };
   let resF=null;if(!fresh)_inf[part]=new Promise(r=>{resF=r;});
@@ -85,18 +110,30 @@ async function handleCatalog(part,req,env,ctx){
     let isTruncated=false;
     if(part==="core"){
       const poemsMeta={},poetsMeta={};
-      const[settings,poems,poets,admins,analyticsStats,analyticsDaily,customRiddles,customSahityakars]=await Promise.all([
+      // Prioritize poems, poets & admins FIRST so they NEVER get starved by Cloudflare's 50-subrequest limit!
+      const[settings,poems,poets,admins]=await Promise.all([
         getDoc(p,tk,"kavya_chaupal_data/settings").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/poems/items",30,300,fe,poemsMeta).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/poets/items",15,300,fe,poetsMeta).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/admins/items",4,150,fe).catch(()=>[]),
-        getDoc(p,tk,"kavya_chaupal_data/analytics_stats").catch(()=>null),
-        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",2,100,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/custom_riddles/items",2,100,fe).catch(()=>[]),
-        listPlain(p,tk,"kavya_chaupal_data/custom_sahityakars/items",2,100,fe).catch(()=>[])
+        listPlain(p,tk,"kavya_chaupal_data/poems/items",24,300,fe,poemsMeta).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/poets/items",12,300,fe,poetsMeta).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/admins/items",3,150,fe).catch(()=>[])
       ]);
-      if(fe.length&&!poems.length&&!poets.length)return await serveStaleOn429(fe);
+      const[analyticsStats,analyticsDaily,customRiddles,customSahityakars]=await Promise.all([
+        getDoc(p,tk,"kavya_chaupal_data/analytics_stats").catch(()=>null),
+        listPlain(p,tk,"kavya_chaupal_data/analytics_daily/days",1,60,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/custom_riddles/items",1,60,fe).catch(()=>[]),
+        listPlain(p,tk,"kavya_chaupal_data/custom_sahityakars/items",1,60,fe).catch(()=>[])
+      ]);
       isTruncated=Boolean(poemsMeta.truncated||poetsMeta.truncated);
+      // [ZERO-POEM-LOSS SHIELD] If Firestore hit 429 or truncated mid-way, NEVER serve a smaller partial catalog when a fuller backup exists!
+      if(isTruncated||(!poems.length&&fe.length)){
+        const bk=await readBestBackup();
+        if(bk&&bk.cnt>=poems.length&&bk.cnt>0){
+          _mc[part]={b:bk.txt,t:now};
+          fin(bk.txt);
+          return mk(bk.txt,bk.tag+"-ON-PARTIAL");
+        }
+        if(!poems.length&&!poets.length)return await serveStaleOn429(fe);
+      }
       // Normalize permanent cover URLs & strip redundant SVG/duplicate base64 bloat so JSON stays light & fast!
       const hasPerm=(u)=>typeof u==="string"&&/^https?:\/\//i.test(u.trim())&&!u.includes("pollinations.ai")&&!u.includes("images.unsplash.com")&&!u.includes("upload.wikimedia.org");
       for(const pm of poems){
@@ -140,7 +177,20 @@ async function handleCatalog(part,req,env,ctx){
         ctx.waitUntil(ec.put(staleCk,bResp).catch(()=>{}));
       }
       if(env&&env.KC_BHAV_KV&&ctx&&typeof ctx.waitUntil==="function"&&bs.length<20000000){
-        ctx.waitUntil(env.KC_BHAV_KV.put(`catalog_backup_${part}`,bs).catch(()=>{}));
+        ctx.waitUntil((async()=>{
+          try{
+            if(part==="core"){
+              const prevKv=await env.KC_BHAV_KV.get("catalog_backup_core").catch(()=>null);
+              if(prevKv&&prevKv.length>40){
+                const pj=JSON.parse(prevKv);
+                const prevP=Array.isArray(pj.poems)?pj.poems.length:0;
+                // Guard: never overwrite a full KV backup with a drastically shrunken list!
+                if(prevP>20&&pay.poems.length<Math.floor(prevP*0.75))return;
+              }
+            }
+            await env.KC_BHAV_KV.put(`catalog_backup_${part}`,bs);
+          }catch(e){}
+        })());
       }
     }
     fin(bs);return resp;
@@ -1888,7 +1938,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-studio-covers-v1-0-8",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-zero-loss-v1-0-9",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

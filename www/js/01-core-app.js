@@ -487,11 +487,15 @@ function readMultiGenreSelectorValue(prefix) {
 
 
 function kcNormPoetMatchStr(s) {
-  return String(s || "")
-    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+  var out = String(s || "");
+  try { if (out.normalize) out = out.normalize("NFC"); } catch (e) {}
+  return out
+    .replace(/[\u200B-\u200F\uFEFF\uFE0F]/g, "")
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ")
+    .replace(/[\u2600-\u27BF]/g, " ")
     .replace(/\([^)]*\)/g, " ")
     .replace(/(?:^|\s)(?:डॉ\.?|डॉ०|डा\.?|प्रो\.?|पं\.?|पंडित|श्री|श्रीमती|सुश्री|आचार्य|कवि|कवयित्री|स्व\.?)(?=\s|$)/gi, " ")
-    .replace(/[‘’'""".,।,:;|\/\\\-–—_]+/g, " ")
+    .replace(/[‘’'"“”.,।॥,:;|\/\\\-–—_~*]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
@@ -539,9 +543,19 @@ function kcGetPoemsForAuthor(poetObjOrName, adminObj) {
       hit = true;
     } else {
       var pn = kcNormPoetMatchStr(p.poet);
-      if (pn && names.indexOf(pn) !== -1) {
-        // Only split by email if a SECOND distinct poet profile in state.poets actually has the same name AND owns `pe`!
-        // Otherwise ALWAYS include admin-posted or legacy-email poems matching the poet's name!
+      var nameMatched = !!(pn && names.indexOf(pn) !== -1);
+      // Also match pen-name/takhallus variations (e.g. "धीरज श्रीवास्तव" <-> "धीरज श्रीवास्तव ❤️ धैर्य ❤️", "राहुल द्विवेदी" <-> "राहुल द्विवेदी 'स्मित'")!
+      if (!nameMatched && pn) {
+        for (var ni = 0; ni < names.length; ni++) {
+          var nm = names[ni];
+          if (!nm) continue;
+          var nmWords = nm.split(" ").filter(Boolean);
+          var pnWords = pn.split(" ").filter(Boolean);
+          if (nmWords.length >= 2 && pn.indexOf(nm + " ") === 0) { nameMatched = true; break; }
+          if (pnWords.length >= 2 && nm.indexOf(pn + " ") === 0) { nameMatched = true; break; }
+        }
+      }
+      if (nameMatched) {
         var belongsToSameNamedOtherPoet = false;
         if (pe && emails.length && emails.indexOf(pe) === -1 && window.state && Array.isArray(state.poets)) {
           belongsToSameNamedOtherPoet = state.poets.some(function(op) {
@@ -930,6 +944,58 @@ function kcHydrateMemberPhotosFromIdb() {
   });
 }
 setTimeout(kcHydrateMemberPhotosFromIdb, 60);
+var KC_FULL_CAT_IDB = "kc_full_catalog_idb_v1";
+function kcOpenFullCatIdb(cb) {
+  try {
+    if (typeof indexedDB === "undefined") { cb(null); return; }
+    var req = indexedDB.open(KC_FULL_CAT_IDB, 1);
+    req.onupgradeneeded = function(e) {
+      var d = e.target.result;
+      if (!d.objectStoreNames.contains("cat")) d.createObjectStore("cat");
+    };
+    req.onsuccess = function() { cb(req.result); };
+    req.onerror = function() { cb(null); };
+  } catch (e) { cb(null); }
+}
+function kcPersistFullCatalogToIdb(poemsArr, poetsArr) {
+  if (!Array.isArray(poemsArr) || !poemsArr.length) return;
+  kcOpenFullCatIdb(function(idb) {
+    if (!idb) return;
+    try {
+      var tx = idb.transaction("cat", "readwrite");
+      var st = tx.objectStore("cat");
+      st.put(poemsArr, "poems");
+      if (Array.isArray(poetsArr) && poetsArr.length) st.put(poetsArr, "poets");
+    } catch (e) {}
+  });
+}
+function kcHydrateFullCatalogFromIdb() {
+  kcOpenFullCatIdb(function(idb) {
+    if (!idb) return;
+    try {
+      var tx = idb.transaction("cat", "readonly");
+      var st = tx.objectStore("cat");
+      var rP = st.get("poems");
+      var rPt = st.get("poets");
+      tx.oncomplete = function() {
+        var changed = false;
+        if (Array.isArray(rP.result) && rP.result.length > (state.poems ? state.poems.length : 0)) {
+          state.poems = kcDedupeListById((state.poems || []).concat(rP.result));
+          state.poems.sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
+          changed = true;
+        }
+        if (Array.isArray(rPt.result) && rPt.result.length > (state.poets ? state.poets.length : 0)) {
+          state.poets = kcDedupeListById((state.poets || []).concat(rPt.result));
+          state.poets.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
+          changed = true;
+        }
+        if (changed && typeof window.renderAll === "function") window.renderAll();
+      };
+    } catch (e) {}
+  });
+}
+setTimeout(kcHydrateFullCatalogFromIdb, 30);
+
 
 function _kcWriteCacheSlimNow() {
   _kcSaveCacheTimer = null;
@@ -939,8 +1005,9 @@ function _kcWriteCacheSlimNow() {
       _kcSaveCacheTimer = setTimeout(_kcWriteCacheSlimNow, 4000);
       return;
     }
-    // Offload heavy base64 member portraits to IndexedDB so localStorage NEVER hits 5MB QuotaExceededError!
+    // Offload heavy base64 member portraits + full unlimited poems/poets catalog to IndexedDB!
     kcPersistMemberPhotosToIdb(state.poets, state.admins);
+    kcPersistFullCatalogToIdb(state.poems, state.poets);
 
     var slimList = function(arr, maxLen) {
       if (!Array.isArray(arr)) return [];
@@ -962,8 +1029,8 @@ function _kcWriteCacheSlimNow() {
     };
     var payload = {
       settings: state.settings,
-      poems: slimList(state.poems, 240),
-      poets: slimList(state.poets, 160),
+      poems: slimList(state.poems, 600),
+      poets: slimList(state.poets, 350),
       admins: slimList(state.admins, 60),
       events: slimList(state.events, 30),
       videos: slimList(state.videos, 40),
@@ -990,7 +1057,7 @@ function _kcWriteCacheSlimNow() {
       // Auto-reclaim legacy bloated base64 cover key & retry so cache NEVER fails!
       try { localStorage.removeItem("kc_ai_bhav_art_v1"); } catch (e2) {}
       try {
-        payload.poems = slimList(state.poems, 120);
+        payload.poems = slimList(state.poems, 320);
         payload.comments = [];
         payload.socialChats = [];
         localStorage.setItem(LS_KEY, JSON.stringify(payload));
@@ -1437,17 +1504,19 @@ function initFirebaseSync() {
       if (part === "core") {
         if (d.settings) kcApplySettingsDoc(d.settings);
         if (Array.isArray(d.poems) && d.poems.length) {
-          var _poemsIn = (d.poemsComplete === false && Array.isArray(state.poems) && state.poems.length > d.poems.length)
-            ? kcDedupeListById(d.poems.concat(state.poems))
-            : d.poems;
+          var curPLen = Array.isArray(state.poems) ? state.poems.length : 0;
+          // [Zero-Poem-Loss Shield] If incoming Edge list is truncated OR suspiciously smaller (>20% drop), MERGE with existing poems & verify directly from Firestore!
+          var suspectTruncP = (d.poemsComplete === false) || (curPLen >= 25 && d.poems.length < Math.floor(curPLen * 0.80));
+          var _poemsIn = suspectTruncP ? kcDedupeListById(d.poems.concat(state.poems || [])) : d.poems;
           kcApplyListIntoState("poems", _poemsIn, "createdAt");
-          if (d.poemsComplete === false) kcOneShotCollection("poems", "poems", "createdAt");
+          if (d.poemsComplete === false || suspectTruncP) kcOneShotCollection("poems", "poems", "createdAt");
         }
         if (Array.isArray(d.poets) && d.poets.length) {
-          var _poetsIn = (d.poetsComplete === false && Array.isArray(state.poets) && state.poets.length > d.poets.length)
-            ? kcDedupeListById(d.poets.concat(state.poets))
-            : d.poets;
+          var curPtLen = Array.isArray(state.poets) ? state.poets.length : 0;
+          var suspectTruncPt = (d.poetsComplete === false) || (curPtLen >= 15 && d.poets.length < Math.floor(curPtLen * 0.80));
+          var _poetsIn = suspectTruncPt ? kcDedupeListById(d.poets.concat(state.poets || [])) : d.poets;
           kcApplyListIntoState("poets", _poetsIn, "name");
+          if (d.poetsComplete === false || suspectTruncPt) kcOneShotCollection("poets", "poets", "name");
         }
         if (Array.isArray(d.admins) && d.admins.length) kcApplyListIntoState("admins", d.admins, "order");
         saveLocalCache(true);
@@ -5578,15 +5647,24 @@ function renderPoetDetail(poetName) {
     var _pkProbe = String(pt.name).trim();
     if (!window._kcPoetDetailProbed[_pkProbe]) {
       window._kcPoetDetailProbed[_pkProbe] = Date.now();
-      db.collection(ROOT_COL).doc("poems").collection("items").where("poet", "==", _pkProbe).get().then(function(snap) {
-        if (!snap || snap.empty) return;
+      var _probeJobs = [
+        db.collection(ROOT_COL).doc("poems").collection("items").where("poet", "==", _pkProbe).get().catch(function() { return null; })
+      ];
+      var _probeEm = String((pt.ownerEmail || pt.email || (_linkedAdmForPt && _linkedAdmForPt.ownerEmail) || "")).toLowerCase().trim();
+      if (_probeEm) {
+        _probeJobs.push(db.collection(ROOT_COL).doc("poems").collection("items").where("ownerEmail", "==", _probeEm).get().catch(function() { return null; }));
+      }
+      Promise.all(_probeJobs).then(function(snaps) {
         var extra = [];
-        snap.forEach(function(doc) { extra.push(Object.assign({ id: doc.id }, doc.data() || {})); });
+        (snaps || []).forEach(function(snap) {
+          if (snap && !snap.empty) snap.forEach(function(doc) { extra.push(Object.assign({ id: doc.id }, doc.data() || {})); });
+        });
         if (extra.length) {
           state.poems = kcDedupeListById(extra.concat(state.poems || []));
           state.poems.sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
-          saveLocalCache();
+          saveLocalCache(true);
           if (state.activePoetName === poetName) renderPoetDetail(poetName);
+          if (typeof window.renderAdminsInAboutTab === "function") try { window.renderAdminsInAboutTab(); } catch (e) {}
         }
       }).catch(function() {});
     }
