@@ -1646,7 +1646,7 @@ function initFirebaseSync() {
     try {
       var coreCols = { settings: 1, poems: 1, poets: 1, admins: 1, custom_riddles: 1, custom_sahityakars: 1 };
       var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, comments: 1, follows: 1, social_users: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
-      var part = coreCols[section] ? "core" : (extraCols[section] ? "extra" : "");
+      var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : (extraCols[section] ? "extra" : ""));
       if (!part) return;
       fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
         method: "POST",
@@ -5153,9 +5153,18 @@ function getChaupalSahityaPoems() {
   ids.forEach(function(id) { if (id) idSet[id] = true; });
   var picked = [];
   var seen = {};
+  var pKeysArr = Object.keys(pSet);
   (state.poems || []).forEach(function(p) {
     if (!p || !p.id || seen[p.id]) return;
-    if ((poetNames.length && pSet[normP(p.poet)]) || (ids.length && idSet[p.id])) {
+    var pn = normP(p.poet);
+    var poetHit = !!(pn && pSet[pn]);
+    if (!poetHit && pn && pKeysArr.length) {
+      for (var pi = 0; pi < pKeysArr.length; pi++) {
+        var pk = pKeysArr[pi];
+        if (pk && (pn.indexOf(pk + " ") === 0 || pk.indexOf(pn + " ") === 0)) { poetHit = true; break; }
+      }
+    }
+    if (poetHit || (ids.length && idSet[p.id])) {
       seen[p.id] = true;
       picked.push(p);
     }
@@ -5758,7 +5767,15 @@ function renderPoetDetail(poetName) {
           (pt.occupation ? ("<div class=\"profile-sub\" style=\"color:#FCE49C; font-weight:600; margin-bottom:3px;\">" + esc(pt.occupation) + "</div>") : "") +
           "<div class=\"profile-sub\">📍 " + esc(pt.city || "काव्य चौपाल परिवार") + "</div>" +
           "<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;\">" +
-            flwActionBtn + "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:rgba(255,255,255,0.14);color:#FFF9EC;border-color:rgba(247,220,139,0.55);\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲 प्रोफ़ाइल शेयर</button>" + (!isOwner ? ("<button type=\"button\" class=\"action-btn\" style=\"padding:7px 11px;font-size:12px;border-radius:99px;background:rgba(217,38,78,0.22);color:#FECDD3;border-color:rgba(254,205,211,0.5);\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal('poet', dec('" + arg(pt.id || pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'))\">🚩 रिपोर्ट / ब्लॉक</button>") : "") + "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 13px; font-size:12.5px; border-radius:99px;\" onclick=\"openSubmitModal('poet')\">✒️ प्रोफ़ाइल बनाएँ / बदलें</button>" +
+            flwActionBtn +
+            (function() {
+              var isAdmHere = !!(state.adminUnlocked || (typeof isMainOrMasterAdmin === "function" && isMainOrMasterAdmin()));
+              if (!isAdmHere) return "";
+              var normS = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
+              var inCsPt = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normS(x) === normS(pt.name); });
+              return "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:" + (inCsPt ? "rgba(21,128,61,0.85)" : "rgba(198,146,44,0.32)") + ";color:#FFFDF7;border-color:#F7DC8B;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderPoetDetail(dec('" + arg(pt.name) + "'));}\">" + (inCsPt ? "✦ चौपाल साहित्य कवि ✓" : "📖 + चौपाल साहित्य में जोड़ें") + "</button>";
+            })() +
+            "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:rgba(255,255,255,0.14);color:#FFF9EC;border-color:rgba(247,220,139,0.55);\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲 प्रोफ़ाइल शेयर</button>" + (!isOwner ? ("<button type=\"button\" class=\"action-btn\" style=\"padding:7px 11px;font-size:12px;border-radius:99px;background:rgba(217,38,78,0.22);color:#FECDD3;border-color:rgba(254,205,211,0.5);\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal('poet', dec('" + arg(pt.id || pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'))\">🚩 रिपोर्ट / ब्लॉक</button>") : "") + "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 13px; font-size:12.5px; border-radius:99px;\" onclick=\"openSubmitModal('poet')\">✒️ प्रोफ़ाइल बनाएँ / बदलें</button>" +
           "</div>" +
         "</div>" +
       "</div>" +
@@ -11016,22 +11033,98 @@ function renderAdminStudio() {
   var contentHtml = "";
 
   if (state.adminTab === "sahitya_pick") {
+    var sahityaPoetsArr = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
+    var qPtAdm = String(state._admSahityaPoetQ || "").trim();
+    var qPmAdm = String(state._admSahityaPoemQ || "").trim();
+
+    window.kcBuildAdmSahityaPoetsListHtml = function(qStr) {
+      var arrP = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
+      var normSp = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
+      var spSet = {};
+      arrP.forEach(function(nm) { var k = normSp(nm); if (k) spSet[k] = true; });
+      var qClean = String(qStr || "").trim();
+      var list = (typeof getAllPoetObjects === "function" ? getAllPoetObjects() : (state.poets || [])).filter(function(pt) {
+        if (!pt || !pt.name) return false;
+        if (!qClean) return true;
+        var hay = (pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "");
+        return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, qClean) : (hay.toLowerCase().indexOf(qClean.toLowerCase()) !== -1);
+      }).sort(function(a, b) {
+        var as = spSet[normSp(a.name)] ? 1 : 0;
+        var bs = spSet[normSp(b.name)] ? 1 : 0;
+        if (as !== bs) return bs - as;
+        return String(a.name || "").localeCompare(String(b.name || ""), "hi");
+      });
+      if (!list.length) return "<div class=\"empty-box\" style=\"padding:12px;\">इस खोज से कोई कवि नहीं मिला।</div>";
+      return list.map(function(pt) {
+        var isSel = !!spSet[normSp(pt.name)];
+        var pCnt = (typeof window.kcGetPoemsForAuthor === "function") ? window.kcGetPoemsForAuthor(pt, null).length : 0;
+        return "<div class=\"admin-list-item\">" +
+          "<div class=\"admin-item-info\">" +
+            "<div class=\"admin-item-title\">✒️ " + esc(pt.name) + " <span class=\"mini-badge\">📜 " + pCnt + " रचनाएँ</span>" + (isSel ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">✦ चयनित</span>" : "") + "</div>" +
+            "<div class=\"admin-item-sub\">📍 " + esc(pt.city || "भारत") + "</div>" +
+          "</div>" +
+          "<div class=\"admin-item-btns\">" +
+            "<button type=\"button\" class=\"" + (isSel ? "sm-btn del" : "btn-approve") + "\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (isSel ? "✕ हटाएँ" : "✒️ + शामिल करें") + "</button>" +
+          "</div>" +
+        "</div>";
+      }).join("");
+    };
+
+    window.kcBuildAdmSahityaPoemsListHtml = function(qStr) {
+      var sIds = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
+      var qClean = String(qStr || "").trim();
+      var list = (state.poems || []).filter(function(p) {
+        if (!p || !p.id) return false;
+        if (!qClean) return true;
+        var hay = (p.title || "") + " " + (p.poet || "") + " " + (p.genre || "");
+        return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, qClean) : (hay.toLowerCase().indexOf(qClean.toLowerCase()) !== -1);
+      });
+      if (!list.length) return "<div class=\"empty-box\" style=\"padding:12px;\">इस खोज से कोई रचना नहीं मिली।</div>";
+      return list.slice(0, 120).map(function(p) {
+        var picked = sIds.indexOf(p.id) !== -1;
+        return "<div class=\"admin-list-item\">" +
+          "<div class=\"admin-item-info\">" +
+            "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
+            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
+          "</div>" +
+          "<div class=\"admin-item-btns\">" +
+            "<button type=\"button\" class=\"" + (picked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "')); renderAdminStudio();\">" + (picked ? "✓ चयनित (हटाएँ)" : "+ जोड़ें") + "</button>" +
+          "</div>" +
+        "</div>";
+      }).join("");
+    };
+
+    window.kcFilterAdmSahityaPoetsInPlace = function(val) {
+      state._admSahityaPoetQ = String(val || "");
+      var box = document.getElementById("adm-sahitya-poets-list");
+      if (box) box.innerHTML = window.kcBuildAdmSahityaPoetsListHtml(state._admSahityaPoetQ);
+    };
+
+    window.kcFilterAdmSahityaPoemsInPlace = function(val) {
+      state._admSahityaPoemQ = String(val || "");
+      var box = document.getElementById("adm-sahitya-poems-list");
+      if (box) box.innerHTML = window.kcBuildAdmSahityaPoemsListHtml(state._admSahityaPoemQ);
+    };
+
     contentHtml =
+      "<div class=\"form-box\" style=\"margin-bottom:14px; border:1.5px solid var(--gold);\">" +
+        "<h4 class=\"section-title\">👑 चौपाल साहित्य में कवि शामिल करें (" + sahityaPoetsArr.length + " चयनित)</h4>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); margin-bottom:9px;\">जिस कवि को आप यहाँ से चुन लेंगे, उनकी <strong>सभी पुरानी व आने वाली हर नई रचना स्वतः होम (चौपाल साहित्य)</strong> में दिखने लगेगी।</div>" +
+        (sahityaPoetsArr.length
+          ? ("<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;\">" +
+              sahityaPoetsArr.map(function(nm) {
+                return "<span class=\"mini-badge\" style=\"background:#15803D; color:#FFF; padding:4px 9px;\">✒️ " + esc(nm) + " <button type=\"button\" style=\"background:none;border:none;color:#FEF08A;font-weight:900;cursor:pointer;margin-left:3px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(nm) + "')); renderAdminStudio();}\">✕</button></span>";
+              }).join("") +
+            "</div>")
+          : "") +
+        "<div class=\"search-box\" style=\"margin-bottom:9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" value=\"" + esc(qPtAdm) + "\" placeholder=\"कवि का नाम या शहर खोजें...\" oninput=\"kcFilterAdmSahityaPoetsInPlace(this.value)\" /></div>" +
+        "<div id=\"adm-sahitya-poets-list\" style=\"max-height:310px; overflow-y:auto;\">" + window.kcBuildAdmSahityaPoetsListHtml(qPtAdm) + "</div>" +
+      "</div>" +
       "<div class=\"form-box\">" +
-        "<h4 class=\"section-title\">📖 चौपाल साहित्य चयन (Home फ़्लैश हेतु)</h4>" +
-        "<div style=\"font-size:12.5px; color:var(--text-muted); margin-bottom:10px;\">डाली गई सभी रचनाओं में से छाँटकर ‘चौपाल साहित्य’ में जोड़ें या हटाएँ। Home पृष्ठ पर इन्हीं में से रचनाएँ फ्लैश होंगी।</div>" +
-        (state.poems || []).map(function(p) {
-          var picked = sahityaIds.indexOf(p.id) !== -1;
-          return "<div class=\"admin-list-item\">" +
-            "<div class=\"admin-item-info\">" +
-              "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
-              "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
-            "</div>" +
-            "<div class=\"admin-item-btns\">" +
-              "<button type=\"button\" class=\"" + (picked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "')); renderAdminStudio();\">" + (picked ? "✓ चौपाल साहित्य में (हटाएँ)" : "+ चौपाल साहित्य में जोड़ें") + "</button>" +
-            "</div>" +
-          "</div>";
-        }).join("") +
+        "<h4 class=\"section-title\">📜 व्यक्तिगत रचनाएँ चुनें (" + sahityaIds.length + " चयनित)</h4>" +
+        "<div style=\"font-size:12.5px; color:var(--text-muted); margin-bottom:9px;\">किसी अन्य कवि की केवल एक विशेष रचना चुनना हो तो यहाँ से जोड़ें या हटाएँ।</div>" +
+        "<div class=\"search-box\" style=\"margin-bottom:9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" value=\"" + esc(qPmAdm) + "\" placeholder=\"रचना का शीर्षक या कवि खोजें...\" oninput=\"kcFilterAdmSahityaPoemsInPlace(this.value)\" /></div>" +
+        "<div id=\"adm-sahitya-poems-list\" style=\"max-height:320px; overflow-y:auto;\">" + window.kcBuildAdmSahityaPoemsListHtml(qPmAdm) + "</div>" +
       "</div>";
   } else if (state.adminTab === "approvals") {
     var pPoems = state.pendingPoems || [];
@@ -11139,7 +11232,9 @@ function renderAdminStudio() {
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"savePoetForm()\">" + (ept ? "अपडेट करें" : "सहेजें") + "</button>" + (ept ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoetId=null; state.tempPoetPhoto=''; renderAdminStudio()\">रद्द करें</button>") : "") + "</div>" +
       "</div>" +
       state.poets.map(function(pt) {
-        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन जोड़ें</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
+        var normPp = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
+        var inCs = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normPp(x) === normPp(pt.name); });
+        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + (inCs ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">📖 चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (inCs ? "sm-btn del" : "btn-approve") + "\" style=\"padding:5px 9px;font-size:11.5px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (inCs ? "📖 ✓ हटाएँ" : "📖 + साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
       }).join("");
   } else if (state.adminTab === "admins") {
     var ead = state.editingAdminId ? state.admins.find(function(x) { return x.id === state.editingAdminId; }) : null;

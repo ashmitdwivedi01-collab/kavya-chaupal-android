@@ -1420,7 +1420,7 @@
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15.5px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
         "</div>" +
-        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
+        "<div class=\"kc-poster-bottom-pill\">" + ((p.hasRecitation || p.recitationUrl) ? "🎧 स्वर-पाठ • " : "") + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
       "</div>" +
       "<div class=\"kc-cine-card-body\">" +
         "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
@@ -4067,8 +4067,14 @@
     cloudSaveDoc("settings", "settings", { chaupalSahityaPoets: state.chaupalSahityaPoets });
     try { if (typeof renderSpotlight === "function") renderSpotlight(true); } catch (e) {}
     try { if (typeof renderCinematicShowcase === "function") renderCinematicShowcase(); } catch (e) {}
+    try { if (typeof renderDarbarMetricsStrip === "function") renderDarbarMetricsStrip(); } catch (e) {}
     try { if (typeof renderPoemsGrid === "function") renderPoemsGrid(); } catch (e) {}
     try { if (typeof renderChaupalSahityaCorner === "function") renderChaupalSahityaCorner(); } catch (e) {}
+    try { if (typeof renderKavyaKoshTab === "function") renderKavyaKoshTab(); } catch (e) {}
+    try {
+      var amP = document.getElementById("admin-modal");
+      if (amP && amP.classList.contains("open") && typeof renderAdminStudio === "function") renderAdminStudio();
+    } catch (e) {}
   };
 
   function kcCheckAdminPerm() {
@@ -4161,7 +4167,7 @@
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
         "</div>" +
-        "<div class=\"kc-poster-bottom-pill\">" + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
+        "<div class=\"kc-poster-bottom-pill\">" + ((p.hasRecitation || p.recitationUrl) ? "🎧 स्वर-पाठ • " : "") + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
       "</div>" +
       "<div class=\"kc-cine-card-body\">" +
         "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
@@ -4245,7 +4251,6 @@
       });
       var allPoetsPick = (typeof getAllPoetObjects === "function" ? getAllPoetObjects() : []).filter(function(pt) {
         if (!pt || !pt.name) return false;
-        if ((pCountMap[kcNormPoetNameSahitya(pt.name)] || 0) < 1) return false;
         return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || ""), q) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1));
       }).sort(function(a, b) {
         var aSel = kcIsPoetInSahitya(a.name) ? 1 : 0;

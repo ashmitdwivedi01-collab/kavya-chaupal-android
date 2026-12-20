@@ -816,8 +816,21 @@
     var loc = (studioMusicLibrary || []).map(function(t) { return { id: t.id, name: t.name || "निजी MP3 धुन", mood: "आपकी सहेजी गई धुन", isBundled: false, isCloud: false }; });
     return bnd.concat(cld).concat(loc);
   };
+  function kcNotifyRealMusicStateChanged() {
+    try { if (typeof window.kcOnSwarSabhaMusicStateChanged === "function") window.kcOnSwarSabhaMusicStateChanged(); } catch (e) {}
+    try {
+      var stM = ensureStudioState();
+      var dbM = document.getElementById("kcs18-dock-body");
+      if (dbM && stM.dockTab === "audio") dbM.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace();
+    } catch (e2) {}
+  }
+
+  window.kcGetRealMusicAudioElement = function() { return studioRealAudioEl; };
   window.kcGetActiveRealMusicId = function() {
-    return (studioRealAudioEl && !studioRealAudioEl.paused) ? activeMusicTrackId : "";
+    if (!activeMusicTrackId) return "";
+    if (!studioRealAudioEl) return "";
+    return (!studioRealAudioEl.paused || studioRealAudioEl._kcLoadingPlay) ? activeMusicTrackId : "";
   };
   window.kcPlayRealMusicById = function(id) { playRealMusicTrackById(id); };
   window.kcStopRealMusicNow = function() { stopAmbientMusic(); };
@@ -825,8 +838,11 @@
     var st = ensureStudioState();
     st.musicVolume = Math.max(0.02, Math.min(0.60, parseFloat(v) || 0.18));
     if (studioRealAudioEl) studioRealAudioEl.volume = st.musicVolume;
+    var pct = Math.round(st.musicVolume * 100) + "%";
     var lbl = document.getElementById("kcs18-mus-vol-pct");
-    if (lbl) lbl.textContent = Math.round(st.musicVolume * 100) + "%";
+    if (lbl) lbl.textContent = pct;
+    var ssLbl = document.getElementById("ss-mus-vol-pct");
+    if (ssLbl) ssLbl.textContent = pct;
   };
 
   function ensureRealAudioEl() {
@@ -835,6 +851,22 @@
       studioRealAudioEl.crossOrigin = "anonymous";
       studioRealAudioEl.preload = "auto";
       studioRealAudioEl.loop = true;
+      studioRealAudioEl.addEventListener("play", function() {
+        studioRealAudioEl._kcLoadingPlay = false;
+        kcNotifyRealMusicStateChanged();
+      });
+      studioRealAudioEl.addEventListener("pause", function() {
+        studioRealAudioEl._kcLoadingPlay = false;
+        kcNotifyRealMusicStateChanged();
+      });
+      studioRealAudioEl.addEventListener("ended", function() {
+        studioRealAudioEl._kcLoadingPlay = false;
+        if (!studioRealAudioEl.loop) {
+          activeMusicTrackId = "";
+          ensureStudioState().activeMusic = "off";
+        }
+        kcNotifyRealMusicStateChanged();
+      });
     }
     return studioRealAudioEl;
   }
@@ -844,8 +876,10 @@
     var st = ensureStudioState();
     st.activeMusic = "off";
     if (studioRealAudioEl) {
+      studioRealAudioEl._kcLoadingPlay = false;
       try { studioRealAudioEl.pause(); studioRealAudioEl.currentTime = 0; } catch (e) {}
     }
+    kcNotifyRealMusicStateChanged();
   }
 
   function playRealMusicTrackById(trackId) {
@@ -870,32 +904,51 @@
       el._kcObjUrl = "";
     }
 
+    var nextSrc = "";
     if (bndRec && bndRec.url) {
       el.crossOrigin = "anonymous";
-      el.src = bndRec.url;
+      nextSrc = bndRec.url;
     } else if (locRec && locRec.blob) {
       el.removeAttribute("crossorigin");
-      var u = URL.createObjectURL(locRec.blob);
-      el._kcObjUrl = u;
-      el.src = u;
+      nextSrc = URL.createObjectURL(locRec.blob);
+      el._kcObjUrl = nextSrc;
     } else if (cldRec && cldRec.url) {
       el.crossOrigin = "anonymous";
-      el.src = cldRec.url;
+      nextSrc = cldRec.url;
+    }
+
+    if (el.getAttribute("data-kc-src") === nextSrc && el.readyState >= 1) {
+      try { el.currentTime = 0; } catch (eCt) {}
+    } else {
+      el.setAttribute("data-kc-src", nextSrc);
+      el.src = nextSrc;
+      try { el.load(); } catch (eLd) {}
     }
 
     el.loop = !!studioMusicLoopOn;
     el.volume = Math.max(0.02, Math.min(0.60, Number(st.musicVolume || 0.18)));
+    el._kcLoadingPlay = true;
     activeMusicTrackId = trackId;
     st.activeMusic = trackId;
     st.customMusicName = target.name || "काव्यपाठ धुन";
+    kcNotifyRealMusicStateChanged();
 
     el.play().then(function() {
+      el._kcLoadingPlay = false;
       if (mgAudioCtx && (st.isRecording || st.isLiveOnApp)) {
         try { syncMultiGuestAudioSources(); } catch (eSm) {}
       }
+      if (typeof window.kcTapBgMusicIntoSwarSabhaRec === "function") {
+        try { window.kcTapBgMusicIntoSwarSabhaRec(el); } catch (eSsM) {}
+      }
+      kcNotifyRealMusicStateChanged();
       toast("🎵 असली संगीत चालू: " + (target.name || "धुन") + " ✓");
     }).catch(function() {
-      toast("⚠️ ऑडियो चलाने में त्रुटि — कृपया वैध MP3/WAV फ़ाइल चुनें");
+      el._kcLoadingPlay = false;
+      activeMusicTrackId = "";
+      st.activeMusic = "off";
+      kcNotifyRealMusicStateChanged();
+      toast("⚠️ ऑडियो चलाने में त्रुटि — कृपया पुनः टैप करें");
     });
   }
 
@@ -3892,16 +3945,27 @@
     }
 
     return "" +
-      "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📡 लाइव प्रसारण स्रोत (ऐप कैमरा / बाहरी लाइव स्ट्रीम)</div>" +
+      "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📡 ऐप व सोशल मीडिया लाइव प्रसारण केंद्र</div>" +
       "<div class=\"kcs18-chip-row\" style=\"margin-bottom:9px;\">" +
         "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "app" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','app')\">🎥 ऐप कैमरा लाइव</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ YouTube / FB लिंक</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ प्रो स्ट्रीम लिंक</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ YouTube / FB लाइव जोड़ें</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ vMix / OBS लिंक</button>" +
       "</div>" +
-      "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
+      "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव प्रसारण शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
       (st.liveSourceMode !== "app"
-        ? "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव स्ट्रीम / YouTube URL</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>"
-        : "") +
+        ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook / vMix लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
+           "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px;\">" +
+             "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Live खोलें</button>" +
+             "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://www.facebook.com/live/producer','_blank')\">📘 Facebook Live खोलें</button>" +
+           "</div>" +
+           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:9px; line-height:1.5;\">💡 YouTube/Facebook ऐप या vMix से लाइव शुरू करके उसका शेयर लिंक ऊपर पेस्ट करें और नीचे <strong>🔴 ऐप में लाइव प्रकाशित करें</strong> दबाएँ — सभी ऐप सदस्यों को नोटिफिकेशन जाएगा और वे ऐप के भीतर लाइव देख सकेंगे!</div>")
+        : "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">🎥 <strong>सीधा ऐप लाइव:</strong> बिना किसी बाहरी ऐप के सीधे काव्य चौपाल में HD लाइव जाएँ (रिकॉर्डिंग स्वतः सेव होगी)। सोशल मीडिया पर भी साझा करने हेतु नीचे <strong>📲 लाइव शेयर</strong> दबाएँ।</div>") +
+      "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;\">" +
+        (!st.isLiveOnApp
+          ? "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('goLive')\">" + (st.liveSourceMode === "app" ? "🔴 अभी ऐप पर लाइव जाएँ" : "🔴 ऐप में लाइव प्रकाशित करें") + "</button>"
+          : "<button type=\"button\" class=\"action-btn\" style=\"flex:1; background:#B91C1C; color:#FFF; border-color:#FCA5A5; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('askEndLive')\">⏹️ लाइव समाप्त करें</button>") +
+        "<button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 12px; font-size:12.5px;\" onclick=\"if(typeof kcShareEntityLink==='function'){kcShareEntityLink('video', (window.chaupalStudioState&&chaupalStudioState.liveBroadcastId)||'', (window.chaupalStudioState&&chaupalStudioState.liveTitle)||'काव्य चौपाल सजीव प्रसारण', '🔴 अभी लाइव जुड़ें');}\">📲 लाइव शेयर</button>" +
+      "</div>" +
       (st.isLiveOnApp
         ? "<div class=\"kcs18-daad-bar\">" +
             "<button type=\"button\" class=\"kcs18-chip\" onclick=\"sendStudioStageDaad('👏 वाह! वाह!')\">👏 वाह!</button>" +

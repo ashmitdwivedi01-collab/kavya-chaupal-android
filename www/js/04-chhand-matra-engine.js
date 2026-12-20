@@ -197,10 +197,11 @@
   window.renderDarbarMetricsStrip = function() {
     var el = document.getElementById("kc-darbar-metrics-strip");
     if (!el) return;
+    var sahityaPoets = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
     var sahityaIds = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
-    var sahityaList = sahityaIds.map(function(id) {
-      return (state.poems || []).find(function(p) { return p.id === id; });
-    }).filter(Boolean);
+    var sahityaList = (sahityaPoets.length || sahityaIds.length)
+      ? (typeof getChaupalSahityaPoems === "function" ? getChaupalSahityaPoems() : [])
+      : [];
     el.innerHTML =
       "<div class=\"kc-metric-pill\" onclick=\"openChaupalSahityaCorner()\">" +
         "<div class=\"kc-metric-num\">" + sahityaList.length + "</div>" +
@@ -225,10 +226,11 @@
     if (!grid) return;
     var bar = document.getElementById("active-filter-bar");
     var barText = document.getElementById("active-filter-text");
+    var selPoets = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
     var ids = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
-    var sahityaPoems = ids.map(function(id) {
-      return (state.poems || []).find(function(p) { return p.id === id; });
-    }).filter(Boolean);
+    var sahityaPoems = (selPoets.length || ids.length)
+      ? (typeof getChaupalSahityaPoems === "function" ? getChaupalSahityaPoems() : [])
+      : [];
 
     var filtered = sahityaPoems.filter(function(p) {
       if (state.selectedGenre !== "सभी" && p.genre !== state.selectedGenre) return false;
