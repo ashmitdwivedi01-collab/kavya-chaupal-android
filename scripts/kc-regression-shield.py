@@ -76,7 +76,7 @@ def main():
         "encodeURIComponent", "decodeURIComponent", "parseInt", "parseFloat",
         "history", "location", "navigator", "localStorage", "rgba", "var", "HD", "vEsc"
     }
-    for fn in ["01-core-app.js", "02-studio-pro.js", "04-chhand-matra-engine.js", "08-covers-neuroai-reader.js", "09-swarsabha-and-engagement.js"]:
+    for fn in sorted(js_files.keys()):
         for i, ln in enumerate(js_files.get(fn, "").splitlines(), 1):
             # Match JS-escaped \"...\" attributes and raw "..." attributes separately so closing delimiter never overflows!
             _attr_hits = [m.group(1) for m in re.finditer(r'(?:onclick|oninput|onchange|ontouchstart|onkeydown)=\\"((?:(?!\\").)*)\\"', ln)]
@@ -185,6 +185,33 @@ def main():
     check("kcFilterSelectOptionsInPlace" in j01 and "active-call-invite-select" in j01 and "soc-grp-invite-sel" in j01, "REGRESSION: Active Call or Group Invite search missing!")
     check("इस सभा के रिकॉर्डेड काव्यपाठ" in j09 and "_amAlreadyOnStage" in j09, "REGRESSION: In-room recorded clips panel or Speaker Raise Hand bypass missing!")
     check("muxGotFirstVideoKey" in yml and "muxLastVideoPtsUs" in yml, "REGRESSION: MediaMuxer IDR keyframe gate or monotonic PTS guard missing!")
+
+    check("el._kcLastActualHtml === el.innerHTML" in read("www/js/00-boot-guards-helpers.js"), "REGRESSION: Stale data-kc-sig guard missing in kcSetHtmlIfChanged!")
+    check("ssLeaveRoomNowConfirmed" in j09 and "पूरी सभा सबके लिए समाप्त करें" in j09, "REGRESSION: Clear Leave/End Sabha buttons missing in 09-swarsabha!")
+    check("सोशल मीडिया लाइव लिंक जोड़ें" not in j09, "REGRESSION: Misleading Social Media Live Link box returned inside Swar-Sabha!")
+    check("ss-ctrl-row-clean.has-7" in read("www/css/02-social-rtc-swarsabha.css") and "ss-cb-lbl" in j09, "REGRESSION: 7-button single-row Swar-Sabha footer CSS missing!")
+
+
+    # 13. All-8 Deep Forensic Audit Invariants (Creator-Only End, Single-AudioContext Rec, Studio Auto-Cam, Zero-Blank Home, Real-Time Monitor)
+    check("openPdfViewer(" not in read("www/js/14-native-app-ui.js"), "REGRESSION: Broken openPdfViewer() returned in 14-native-app-ui.js!")
+    check("if (!ssState.activeRoomId || !ssIsUserHostOfRoom(ssState.activeRoom, me))" in j09 and "var amHostOrAdm = ssIsUserHostOfRoom(room, me);" in j09, "REGRESSION: Non-creator admin can end someone else's Swar-Sabha!")
+    check("var vCtx = ensureRecAudioCtx();" in j09 and "anyOtherSpeaking" in j09 and "hadRealSignal" in j09, "REGRESSION: Swar-Sabha dual-AudioContext or silent-recording guard regressed!")
+    check('!st.isCameraReady && st.subMode === "record"' in j02 and '!st.isCameraReady && st.liveSourceMode === "app"' in j02 and "id=\\\"kcs18-cam-placeholder\\\" onclick=\\\"kcs16Action('startCam')\\\"" in j02, "REGRESSION: Studio Record camera button or tap-preview regressed!")
+    check("chaupalSocialState.activeCallSession)) {\n    return;" not in j01 and "kcRunBootPaintSafe" in j11, "REGRESSION: Stale activeCallSession blank-Home guard or boot watchdog missing!")
+    check("_kcLiveSabhaPresenceMembers" in read("www/js/10-telemetry-ranking-shelves.js") and "kcRefreshLiveTelemetryFromCloud(true)" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Live Monitor real-time social_users & Swar-Sabha presence sync missing!")
+    check("kc-boot-skel-wrap" in idx, "REGRESSION: Clean 2-col boot skeleton missing in index.html!")
+    check("if (window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) return;" in j01, "REGRESSION: Presence heartbeat blocked during Swar-Sabha!")
+
+
+    # 14. Mature Architecture & Scalability Invariants (Lifecycle Bus, Free Host-Mixed Star Relay, Privacy Mic Consent, 3h Zombie Auto-End, Quota Cap)
+    check("window.KC_LIFECYCLE =" in read("www/js/00-boot-guards-helpers.js") and "KC_LIFECYCLE.emit(\"afterRenderAll\"" in j11, "REGRESSION: Crash-isolated KC_LIFECYCLE bus missing!")
+    check("ssGetActiveStarHostPeer" in j09 and "ssEnsureHostStarMixPopulated" in j09 and "starMixReady: true" in j09, "REGRESSION: Free Host-Mixed Star Relay scalability architecture missing in 09-swarsabha!")
+    check("ssStartRecWithChoice" in j09 and "आपकी सहमति के बिना माइक चालू नहीं किया जाता" in j09, "REGRESSION: Privacy-first recording mic consent prompt missing in 09-swarsabha!")
+    check("ZOMBIE_MS = 3 * 3600000" in wrk and "autoEndedZombie" in wrk, "REGRESSION: Server-side 3-hour zombie Swar-Sabha auto-end sweep missing in worker.js!")
+    check('.orderBy("lastActiveAt", "desc").limit(60)' in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Live Monitor Firestore free-quota limit(60) shield missing!")
+    check("hasNativeHdRec" in j02 and "🎬 1080p TV-HD रिकॉर्ड" in j02, "REGRESSION: Unified flagship Studio Record shutter bar missing in 02-studio!")
+    check("kc-studio-1080p-dup-removed" != "" and "1080p TV-HD नेटिव रिकॉर्ड (ज़ीरो-फ़्रीज़" not in j02, "REGRESSION: Duplicate Studio topbar record button returned!")
+    check("kavya-chaupal-mature-v1-0-18" in wrk, "REGRESSION: worker.js version tag did not advance to v1-0-18!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

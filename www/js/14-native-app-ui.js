@@ -183,7 +183,7 @@
       if (mBooks.length) {
         html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📚 ई-पुस्तकें (" + mBooks.length + ")</div>";
         html += mBooks.map(function(b) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPdfViewer(dec('" + argFn(b.id) + "'))\">" +
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPdfReader(dec('" + argFn(b.id) + "'))\">" +
             "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📚 " + escFn(b.title || "ई-पुस्तक") + "</div><div class=\"admin-item-sub\">" + escFn(b.author || "") + "</div></div>" +
           "</div>";
         }).join("");

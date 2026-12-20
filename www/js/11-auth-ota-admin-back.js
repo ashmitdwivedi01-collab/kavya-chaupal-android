@@ -4052,8 +4052,21 @@
       return;
     }
     if (typeof _rawRenderAll === "function") {
-      try { _rawRenderAll.call(window); } catch (e) {}
+      try { _rawRenderAll.call(window); } catch (e) { try { console.warn("renderAll isolated recovery:", e); } catch (e2) {} }
     }
+    try {
+      if (window.state && state.activeTab === "poems") {
+        var pgChk = document.getElementById("poems-grid");
+        if (pgChk && (!pgChk.children.length || pgChk.querySelector(".kc-boot-skel")) && Array.isArray(state.poems) && state.poems.length) {
+          if (typeof window.renderPoemsGrid === "function") window.renderPoemsGrid();
+        }
+        var dmChk = document.getElementById("kc-darbar-metrics-strip");
+        if (dmChk && !dmChk.children.length && typeof window.renderDarbarMetricsStrip === "function") {
+          window.renderDarbarMetricsStrip();
+        }
+      }
+      if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("afterRenderAll", { tab: (window.state && state.activeTab) || "poems" });
+    } catch (eIso) {}
     var rm = document.getElementById("reader-modal");
     if (rm && rm.classList.contains("open")) {
       syncExactCoverInReader();
@@ -4079,13 +4092,28 @@
   }
 
   // [v26.05] SINGLE UNIFIED TURBO FIRST-PAINT: Render active Home Page ONCE right after all scripts finish parsing!
-  requestAnimationFrame(function() {
+  var kcRunBootPaintSafe = function() {
     try {
       if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
       if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
       else if (typeof window.renderAll === "function") window.renderAll();
       if (typeof window.kcMarkFirstPaintReady === "function") window.kcMarkFirstPaintReady();
     } catch (e) {}
+  };
+  requestAnimationFrame(kcRunBootPaintSafe);
+  // Self-healing boot watchdog: guarantees Home & Chaupal Sahitya NEVER stay blank/skeleton!
+  [450, 1400].forEach(function(msW) {
+    setTimeout(function() {
+      try {
+        var pg = document.getElementById("poems-grid");
+        var curT = (window.state && state.activeTab) || "poems";
+        if (curT === "poems" && pg && (pg.querySelector(".kc-boot-skel") || !pg.children.length)) {
+          kcRunBootPaintSafe();
+          if (typeof window.renderPoemsGrid === "function") window.renderPoemsGrid();
+          if (typeof window.renderDarbarMetricsStrip === "function") window.renderDarbarMetricsStrip();
+        }
+      } catch (eW) {}
+    }, msW);
   });
 })();
 

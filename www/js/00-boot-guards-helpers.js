@@ -14,6 +14,29 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       }
     });
   } catch (e) {}
+  // ==================== CENTRALIZED CRASH-ISOLATED LIFECYCLE BUS (v1.0.1 Mature Core) ====================
+  window.KC_LIFECYCLE = window.KC_LIFECYCLE || (function() {
+    var listeners = {};
+    return {
+      on: function(evt, fn) {
+        if (!evt || typeof fn !== "function") return;
+        if (!listeners[evt]) listeners[evt] = [];
+        if (listeners[evt].indexOf(fn) === -1) listeners[evt].push(fn);
+      },
+      emit: function(evt, payload) {
+        var arr = listeners[evt];
+        if (!arr || !arr.length) return;
+        for (var i = 0; i < arr.length; i++) {
+          try { arr[i](payload); } catch (e) { try { console.warn("KC_LIFECYCLE[" + evt + "] isolated error:", e); } catch (e2) {} }
+        }
+      },
+      safeRun: function(fn, fallbackVal) {
+        try { return typeof fn === "function" ? fn() : fallbackVal; }
+        catch (e) { return fallbackVal; }
+      }
+    };
+  })();
+
   window.kcIsMediaBusy = function() {
     var ssOv = document.getElementById("kc-ss24-overlay");
     var ssFullscreenOpen = !!(ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized"));
@@ -669,7 +692,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     if (!el) return false;
     var str = String(htmlStr || "");
     var sig = window.kcFastHash(str);
-    if (el.getAttribute("data-kc-sig") === sig && el.childNodes.length > 0) {
+    if (el.getAttribute("data-kc-sig") === sig && el._kcLastActualHtml === el.innerHTML && el.childNodes.length > 0) {
       return false;
     }
     var savedScrolls = {};
@@ -685,6 +708,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
 
     el.setAttribute("data-kc-sig", sig);
     el.innerHTML = str;
+    el._kcLastActualHtml = el.innerHTML;
 
     try {
       var newRails = el.querySelectorAll(".kc-vidha-rail, .kc-cine-rail, .h-scroll");

@@ -1125,7 +1125,7 @@
           ssState.vadAnalyser = an;
         }
       } catch (e) {}
-      if (ssState.isRecording) addClonedTrackToRecBus("__local__", raw);
+      if (ssState.isRecording || ssIsHostStarMixerActive()) addClonedTrackToRecBus("__local__", raw);
       return raw;
     });
   }
@@ -1151,7 +1151,7 @@
     if (ssState.recGains && ssState.recGains.__local__) {
       try { ssState.recGains.__local__.gain.value = ssState.muted ? 0 : 1.35; } catch (eG) {}
     }
-    if (ssState.isRecording && !ssState.muted && ssState.localRawStream && !ssState.recSources.__local__) {
+    if ((ssState.isRecording || ssIsHostStarMixerActive()) && !ssState.muted && ssState.localRawStream && !ssState.recSources.__local__) {
       addClonedTrackToRecBus("__local__", ssState.localRawStream);
     }
     if (ssState.activeRoomId && ssState.myPeerId && db) {
@@ -1187,22 +1187,59 @@
     return ssState.recAudioCtx;
   }
 
+  function ssIsHostStarMixerActive() {
+    if (ssState.myRole !== "host") return false;
+    var parts = ssState.participants || {};
+    return Object.keys(parts).some(function(pid) {
+      var p = parts[pid];
+      return p && pid !== ssState.myPeerId && p.role === "listener" && !!p.starMixReady;
+    });
+  }
+
+  function ssEnsureHostStarMixPopulated() {
+    if (!ssIsHostStarMixerActive() && !ssState.isRecording) return null;
+    var ctx = ensureRecAudioCtx();
+    if (!ctx || !ssState.recMixDest) return null;
+    if (ssState.localRawStream && !ssState.recSources.__local__) addClonedTrackToRecBus("__local__", ssState.localRawStream);
+    Object.keys(ssState.remoteStreams || {}).forEach(function(pid) {
+      var rp = ssState.participants && ssState.participants[pid];
+      if (rp && (rp.role === "host" || rp.role === "cohost" || rp.role === "speaker") && ssState.remoteStreams[pid] && !ssState.recSources[pid]) {
+        addClonedTrackToRecBus(pid, ssState.remoteStreams[pid]);
+      }
+    });
+    return ssState.recMixDest.stream;
+  }
+
   function addClonedTrackToRecBus(key, stream) {
-    if (!ssState.isRecording || !stream) return;
+    if ((!ssState.isRecording && !ssIsHostStarMixerActive()) || !stream) return;
     var aTr = stream.getAudioTracks ? stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
     if (!aTr) return;
     try {
       var ctx = ensureRecAudioCtx();
       if (!ctx || !ssState.recMixDest) return;
-      removeClonedTrackFromRecBus(key);
-      var src = ctx.createMediaStreamSource(new MediaStream([aTr]));
+      if (ctx.state === "suspended") ctx.resume().catch(function() {});
+      if (ssState.recGains && ssState.recGains[key]) {
+        try { ssState.recGains[key].disconnect(); } catch (eDg) {}
+        delete ssState.recGains[key];
+      }
+      var src = (key !== "__local__" && key !== "__bgmusic__" && ssState.remoteVadAnalysers && ssState.remoteVadAnalysers[key] && ssState.remoteVadAnalysers[key].tid === aTr.id && ssState.remoteVadAnalysers[key].src)
+        ? ssState.remoteVadAnalysers[key].src
+        : null;
+      if (!src) {
+        if (ssState.recSources[key]) { try { ssState.recSources[key].disconnect(); } catch (eDs) {} }
+        src = ctx.createMediaStreamSource(new MediaStream([aTr]));
+      }
       var gNode = ctx.createGain();
-      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.35) : ((key === "__bgmusic__") ? 0.28 : 1.15);
+      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.45) : ((key === "__bgmusic__") ? 0.28 : 1.25);
       src.connect(gNode);
       gNode.connect(ssState.recMixDest);
       if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn) {} }
       ssState.recSources[key] = src;
       ssState.recGains[key] = gNode;
+      // Also wire local analyser into vadAnalyser so local speaking ring works even on Android!
+      if (key === "__local__" && !ssState.vadAnalyser && ssState.recAnalyser) {
+        ssState.vadAnalyser = ssState.recAnalyser;
+      }
     } catch (e) {}
   }
 
@@ -1428,6 +1465,17 @@
   // ==================== 3. ROCK-SOLID MULTI-SPEAKER WEBRTC MESH + UNIFIED WEBAUDIO MIXER (v24.20) ====================
   function getPairId(a, b) { return (a < b) ? (a + "__" + b) : (b + "__" + a); }
 
+  function ssGetActiveStarHostPeer() {
+    var parts = ssState.participants || {};
+    var hostPid = (ssState.activeRoom && ssState.activeRoom.hostPeerId) || "";
+    var hp = hostPid ? parts[hostPid] : null;
+    if (hp && hp.role === "host" && hp.starMixReady) return hp;
+    var found = Object.keys(parts).map(function(k) { return parts[k]; }).find(function(p) {
+      return p && p.role === "host" && p.starMixReady;
+    });
+    return found || null;
+  }
+
   function shouldConnectWebRTCWith(remotePeer) {
     if (!remotePeer || remotePeer.peerId === ssState.myPeerId) return false;
     var room = ssState.activeRoom;
@@ -1435,6 +1483,18 @@
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     var remoteIsSpeaker = (remotePeer.role === "host" || remotePeer.role === "cohost" || remotePeer.role === "speaker");
     if (room.youtubeId) return amSpeaker && remoteIsSpeaker;
+
+    // [100% FREE Hybrid Host-Mixed Star Relay]:
+    // 1. Speakers <-> Speakers ALWAYS connect directly (ultra-low latency, echo-free!)
+    if (amSpeaker && remoteIsSpeaker) return true;
+    var starHost = ssGetActiveStarHostPeer();
+    if (starHost) {
+      // 2. New Listener connects ONLY to the Star-Mix Host (1 mixed broadcast stream instead of N speaker streams!)
+      if (!amSpeaker) return remotePeer.peerId === starHost.peerId;
+      // 3. Co-Host / Speaker skips new starMixReady Listeners (Host relays their voice in the mix!),
+      //    while keeping direct audio for legacy v1.0.0 Listeners (100% backward compatible!)
+      if (ssState.myRole !== "host" && !remoteIsSpeaker && remotePeer.starMixReady) return false;
+    }
     return amSpeaker || remoteIsSpeaker;
   }
 
@@ -1496,15 +1556,10 @@
         if (ssState.remoteVadAnalysers[remotePeerId] && ssState.remoteVadAnalysers[remotePeerId].src) {
           try { ssState.remoteVadAnalysers[remotePeerId].src.disconnect(); } catch (eD) {}
         }
-        var vCtx = ssState.vadAudioCtx;
-        var ACv = window.AudioContext || window.webkitAudioContext;
-        if ((!vCtx || vCtx.state === "closed") && ACv) {
-          vCtx = new ACv();
-          ssState.vadAudioCtx = vCtx;
-        }
+        var vCtx = ensureRecAudioCtx();
         if (vCtx && vCtx.state !== "closed") {
           if (vCtx.state === "suspended") vCtx.resume().catch(function() {});
-          var rSrc = vCtx.createMediaStreamSource(new MediaStream([aTr]));
+          var rSrc = (ssState.recSources && ssState.recSources[remotePeerId]) || vCtx.createMediaStreamSource(new MediaStream([aTr]));
           var rAn = vCtx.createAnalyser();
           rAn.fftSize = 256;
           rAn.smoothingTimeConstant = 0.55;
@@ -1591,11 +1646,21 @@
     if (aud && aud.parentNode) aud.parentNode.removeChild(aud);
   }
 
-  function ssEnsureLocalMicTrackOnPc(pc) {
+  function ssEnsureLocalMicTrackOnPc(pc, remotePeerId) {
     if (!pc || pc.signalingState === "closed") return false;
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     if (!amSpeaker || !ssState.localRawStream) return false;
-    var locTr = ssState.localRawStream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; });
+
+    var sendStream = ssState.localRawStream;
+    var rPeer = remotePeerId && ssState.participants ? ssState.participants[remotePeerId] : null;
+    if (ssState.myRole === "host" && rPeer && rPeer.role === "listener" && rPeer.starMixReady) {
+      var mixSt = ssEnsureHostStarMixPopulated();
+      if (mixSt && mixSt.getAudioTracks().some(function(t) { return t && t.readyState === "live"; })) {
+        sendStream = mixSt;
+      }
+    }
+
+    var locTr = sendStream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; });
     if (!locTr) return false;
     var senders = pc.getSenders ? pc.getSenders() : [];
     var existing = senders.find(function(s) { return s.track && s.track.kind === "audio"; });
@@ -1606,7 +1671,7 @@
       return false;
     }
     try {
-      pc.addTrack(locTr, ssState.localRawStream);
+      pc.addTrack(locTr, sendStream);
       return true;
     } catch (e) { return false; }
   }
@@ -1636,7 +1701,7 @@
     var newOfferId = "off_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
     entry.currentOfferId = newOfferId;
 
-    ssEnsureLocalMicTrackOnPc(pc);
+    ssEnsureLocalMicTrackOnPc(pc, remotePeerId);
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     var hasAnyAudioTrans = (pc.getTransceivers ? pc.getTransceivers().some(function(tr) { return tr.receiver && tr.receiver.track && tr.receiver.track.kind === "audio"; }) : false);
     if (!amSpeaker && !hasAnyAudioTrans && pc.addTransceiver) {
@@ -1674,7 +1739,7 @@
       if (remoteMetaSig && existing.remoteMetaSig && existing.remoteMetaSig !== remoteMetaSig) {
         closePeerConnection(remotePeerId);
       } else {
-        if (ssEnsureLocalMicTrackOnPc(existing.pc)) {
+        if (ssEnsureLocalMicTrackOnPc(existing.pc, remotePeerId)) {
           ssRequestOrSendOffer(remotePeerId, false);
         }
         return;
@@ -1706,7 +1771,7 @@
     ssState.peers[remotePeerId] = entry;
 
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-    ssEnsureLocalMicTrackOnPc(pc);
+    ssEnsureLocalMicTrackOnPc(pc, remotePeerId);
     if (!amSpeaker && isOfferer && pc.addTransceiver) {
       try { pc.addTransceiver("audio", { direction: "recvonly" }); } catch (e) {}
     }
@@ -1721,7 +1786,7 @@
       }
       ssState.remoteStreams[remotePeerId] = strm;
       attachRemoteAudioElement(remotePeerId, strm);
-      if (ssState.isRecording) addClonedTrackToRecBus(remotePeerId, strm);
+      if (ssState.isRecording || ssIsHostStarMixerActive()) addClonedTrackToRecBus(remotePeerId, strm);
     };
 
     pc.onicecandidate = function(ev) {
@@ -1771,7 +1836,7 @@
         pPrep.then(function() {
           return pc.setRemoteDescription(new RTCSessionDescription(d.offer));
         }).then(function() {
-          ssEnsureLocalMicTrackOnPc(pc);
+          ssEnsureLocalMicTrackOnPc(pc, remotePeerId);
           return pc.createAnswer();
         }).then(function(ans) {
           ans.sdp = ssOptimizeVoiceSdp(ans.sdp, ssState.netMode);
@@ -2206,7 +2271,11 @@
     if (livePill) livePill.style.display = "none";
     if (recPill) recPill.style.display = "none";
     if (sub) sub.textContent = "काव्य चौपाल का सजीव काव्य ऑडियो मंच • रिकॉर्डिंग, रिप्ले व डाउनलोड सहित";
-    if (hdrBtns) hdrBtns.innerHTML = '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बंद करें</button>';
+    if (hdrBtns) {
+      var _lHdr = '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">✕ बंद करें</button>';
+      if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(hdrBtns, _lHdr);
+      else hdrBtns.innerHTML = _lHdr;
+    }
 
     var me = ssGetMyIdentity();
     var canAdminEnd = ssIsAppAdmin();
@@ -2320,19 +2389,13 @@
           '<label style="color:#FCE49C;">सभा का शीर्षक / विषय</label>' +
           '<input id="ss-create-title" type="text" value="काव्य चौपाल — साप्ताहिक स्वर-सभा" placeholder="जैसे: वसंत काव्य गोष्ठी..." style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
         '</div>' +
-        '<div class="two-fields" style="margin-bottom:9px;">' +
-          '<div class="field" style="margin:0;">' +
-            '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
-            '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
-              '<option value="2g">📶 कम-नेट (24k)</option>' +
-              '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
-              '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
-            '</select>' +
-          '</div>' +
-          '<div class="field" style="margin:0;">' +
-            '<label style="color:#FCE49C;">🌐 YouTube लिंक (वैकल्पिक)</label>' +
-            '<input id="ss-create-yt" type="text" placeholder="वैकल्पिक लाइव लिंक" style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
-          '</div>' +
+        '<div class="field" style="margin-bottom:9px;">' +
+          '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
+          '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
+            '<option value="2g">📶 कम-नेट (24k)</option>' +
+            '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
+            '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
+          '</select>' +
         '</div>' +
         '<label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:11px; background:rgba(250,204,21,0.12); border:1px solid rgba(247,220,139,0.45); font-size:12.5px; font-weight:700; color:#FEF08A; margin-bottom:10px; cursor:pointer;">' +
           '<input type="checkbox" id="ss-create-record" checked style="width:18px; height:18px; accent-color:#D97706;" />' +
@@ -2490,6 +2553,7 @@
           role: ssState.myRole,
           muted: ssState.muted,
           handRaised: false,
+          starMixReady: true,
           mediaSessionId: (ssState.myMediaSessionId = "ms_" + Date.now()),
           joinedAt: Date.now(),
           leftAt: 0,
@@ -2882,6 +2946,7 @@
   };
 
   window.ssToggleMic = function() {
+    try { if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") ssState.recAudioCtx.resume().catch(function() {}); } catch (eR0) {}
     var canSpeak = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     if (!canSpeak) { ssToast("बोलने के लिए पहले ‘✋ वाचन अनुमति’ दबाएँ"); return; }
     if (!ssState.localRawStream || !ssState.localRawStream.active) {
@@ -3182,8 +3247,12 @@
     if (ssState.isRecording) {
       var rid = ssState.activeRoomId;
       var rObj = ssState.activeRoom || {};
+      var hadRealSignal = !!ssState.recHasSignal;
       stopSabhaAudioRecordingAsync().then(function(rec) {
-        if (rec && rec.blob && rec.blob.size > 400 && rid) {
+        if (rec && rec.blob && rec.blob.size > 600 && rid) {
+          if (!hadRealSignal) {
+            ssToast("⚠️ चेतावनी: रिकॉर्डिंग में ध्वनि सिग्नल बहुत कम था — सुनिश्चित करें कि बोलते समय माइक चालू (🎙️) हो");
+          }
           var clipNum = (Array.isArray(rObj.clips) ? rObj.clips.length : 0) + 1;
           var clipId = rid + "__clip_" + Date.now();
           var clipTitle = "काव्यपाठ रिकॉर्डिंग #" + clipNum + " (" + ssFmtSec(rec.durSec) + ")";
@@ -3247,13 +3316,46 @@
         renderSwarSabhaRoom();
       });
     } else {
+      try { var _uCtx = ensureRecAudioCtx(); if (_uCtx && _uCtx.state === "suspended") _uCtx.resume().catch(function() {}); } catch (eUc) {}
+      var anyOtherSpeaking = Object.keys(ssState.participants || {}).some(function(pid) {
+        var p = ssState.participants[pid];
+        return p && pid !== ssState.myPeerId && (p.role === "host" || p.role === "cohost" || p.role === "speaker") && !p.muted;
+      });
+      var amSpkNow = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+      if (amSpkNow && ssState.muted && !anyOtherSpeaking) {
+        ssCloseActionSheet();
+        var shR = document.createElement("div");
+        shR.id = "ss-action-sheet-ov";
+        shR.onclick = function(ev) { if (ev.target === shR) ssCloseActionSheet(); };
+        shR.innerHTML =
+          '<div class="ss-action-sheet-card">' +
+            '<div class="font-royal" style="font-size:19px; color:#FEF08A; margin-bottom:6px;">🎙️ आपका माइक अभी बंद है</div>' +
+            '<div style="font-size:12px; color:rgba(255,249,236,0.85); margin-bottom:12px; line-height:1.5;">मंच पर अभी कोई अन्य वक्ता भी अनम्यूट नहीं है। आपकी सहमति के बिना माइक चालू नहीं किया जाता — चुनें:</div>' +
+            '<button type="button" class="ss-sheet-btn gold" style="justify-content:center;" onclick="ssStartRecWithChoice(true)">🎙️ माइक चालू कर रिकॉर्ड शुरू करें</button>' +
+            '<button type="button" class="ss-sheet-btn" style="justify-content:center;" onclick="ssStartRecWithChoice(false)">⏺️ माइक बंद रखकर मंच रिकॉर्ड करें</button>' +
+            '<button type="button" class="ss-sheet-btn" style="justify-content:center; opacity:0.8;" onclick="ssCloseActionSheet()">रद्द करें</button>' +
+          '</div>';
+        document.body.appendChild(shR);
+        return;
+      }
       startSabhaAudioRecording();
       ssToast("⏺️ काव्यपाठ ऑडियो रिकॉर्डिंग शुरू ✓");
       renderSwarSabhaRoom();
     }
   };
 
+  window.ssStartRecWithChoice = function(unmuteMe) {
+    ssCloseActionSheet();
+    try { var _uCtx2 = ensureRecAudioCtx(); if (_uCtx2 && _uCtx2.state === "suspended") _uCtx2.resume().catch(function() {}); } catch (eUc2) {}
+    if (unmuteMe) setLocalMicMute(false);
+    startSabhaAudioRecording();
+    ssToast(unmuteMe ? "🎙️ माइक चालू व रिकॉर्डिंग शुरू — अब काव्यपाठ करें ✓" : "⏺️ मंच रिकॉर्डिंग शुरू (आपका माइक बंद है) ✓");
+    renderSwarSabhaRoom();
+  };
+
   window.ssPlayClipById = function(roomId, clipId) {
+    try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (ePm) {}
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSpeakerphoneOn === "function") window.KCAndroidAudio.setSpeakerphoneOn(true); } catch (eSpk) {}
     var roomObj = (ssState.activeRoom && ssState.activeRoom.id === roomId)
       ? ssState.activeRoom
       : (ssState.archivedRooms || []).find(function(x) { return x && x.id === roomId; });
@@ -3318,8 +3420,8 @@
 
   window.ssConfirmEndSabhaDialog = function() {
     var me = ssGetMyIdentity();
-    if (!ssState.activeRoomId || (!ssIsUserHostOfRoom(ssState.activeRoom, me) && !ssIsAppAdmin())) {
-      ssToast("केवल सूत्रधार या एडमिन सभा समाप्त कर सकते हैं");
+    if (!ssState.activeRoomId || !ssIsUserHostOfRoom(ssState.activeRoom, me)) {
+      ssToast("केवल इस सभा को आरम्भ करने वाले सूत्रधार ही सभा समाप्त कर सकते हैं");
       return;
     }
     ssCloseActionSheet();
@@ -3342,7 +3444,7 @@
     var roomObj = ssState.activeRoom;
     var me = ssGetMyIdentity();
     if (!db || !roomId) return;
-    if (!ssIsUserHostOfRoom(roomObj, me) && !ssIsAppAdmin()) return;
+    if (!ssIsUserHostOfRoom(roomObj, me)) return;
 
     var endNow = Date.now();
     // STEP 1 (0ms INSTANT CLOSE): End room in Firestore FIRST so ALL participants close instantaneously!
@@ -3926,12 +4028,41 @@
     renderSwarSabhaRoom();
   };
 
+  window.ssLeaveRoomNowConfirmed = function() {
+    ssCloseActionSheet();
+    if (ssState.activeRoomId) {
+      leaveSwarSabhaRoom(false);
+      ssToast("🚪 आप स्वर-सभा से बाहर निकल आए हैं");
+    }
+  };
+
   window.ssCloseOrLeave = function() {
-    if (ssState.activeRoomId) leaveSwarSabhaRoom(false);
-    else {
+    if (!ssState.activeRoomId) {
       var ov = document.getElementById("kc-ss24-overlay");
       if (ov) ov.classList.remove("open");
+      return;
     }
+    var me = ssGetMyIdentity();
+    var amRoomCreator = ssIsUserHostOfRoom(ssState.activeRoom, me);
+    if (amRoomCreator) {
+      ssCloseActionSheet();
+      var sh = document.createElement("div");
+      sh.id = "ss-action-sheet-ov";
+      sh.onclick = function(ev) { if (ev.target === sh) ssCloseActionSheet(); };
+      sh.innerHTML =
+        '<div class="ss-action-sheet-card">' +
+          '<div class="font-royal" style="font-size:19px; color:#FEF08A; margin-bottom:6px;">🪔 स्वर-सभा विकल्प चुनें</div>' +
+          '<div style="font-size:12px; color:rgba(255,249,236,0.82); margin-bottom:11px;">आप इस सभा के सूत्रधार हैं — चुनें कि आप क्या करना चाहते हैं:</div>' +
+          '<button type="button" class="ss-sheet-btn danger" style="justify-content:center;" onclick="ssConfirmEndSabhaDialog()">⏹️ पूरी सभा सबके लिए समाप्त करें</button>' +
+          '<button type="button" class="ss-sheet-btn gold" style="justify-content:center;" onclick="ssCloseActionSheet(); ssToggleMinimize()">🔽 लघु करें (बैकग्राउंड में चालू रखें)</button>' +
+          '<button type="button" class="ss-sheet-btn" style="justify-content:center;" onclick="ssLeaveRoomNowConfirmed()">🚪 केवल मैं बाहर निकलूँ (सभा चलती रहे)</button>' +
+          '<button type="button" class="ss-sheet-btn" style="justify-content:center; opacity:0.8;" onclick="ssCloseActionSheet()">रद्द करें</button>' +
+        '</div>';
+      document.body.appendChild(sh);
+      return;
+    }
+    leaveSwarSabhaRoom(false);
+    ssToast("🚪 आप स्वर-सभा से बाहर निकल आए हैं");
   };
 
   function leaveSwarSabhaRoom(keepOverlayOpen) {
@@ -4003,7 +4134,7 @@
     var ovSync = document.getElementById("kc-ss24-overlay");
     if (ovSync) ssState.minimized = ovSync.classList.contains("minimized");
     var me = ssGetMyIdentity();
-    var amHostOrAdm = ssIsUserHostOfRoom(room, me) || ssIsAppAdmin();
+    var amHostOrAdm = ssIsUserHostOfRoom(room, me);
     var canMod = ssCanModerateRoom(room, me);
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
 
@@ -4028,7 +4159,7 @@
     var speakers = allParts.filter(function(p) { return p.role === "host" || p.role === "cohost" || p.role === "speaker"; })
       .sort(function(a, b) { return (roleRank[a.role] || 9) - (roleRank[b.role] || 9); });
     var listeners = allParts.filter(function(p) { return p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; });
-    var raisedHands = listeners.filter(function(p) { return p.handRaised; });
+    var raisedHands = allParts.filter(function(p) { return p && p.handRaised; });
 
     if (sub) sub.textContent = room.title + " • " + speakers.length + " मंच पर • " + listeners.length + " श्रोता";
 
@@ -4263,16 +4394,16 @@
         '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'🪔\',\'ज्योतिर्मय\')">🪔 दीप</button>' +
         '<button type="button" class="ss-react-btn" onclick="ssSendDaad(\'✨\',\'अति-उत्तम\')">✨ उत्तम</button>' +
       '</div>' +
-      '<div class="ss-ctrl-row-clean">' +
+      '<div class="ss-ctrl-row-clean ' + (amSpeaker ? "has-7" : "") + '">' +
         (amSpeaker
-          ? ('<button type="button" class="ss-ctrl-btn ' + (ssState.muted ? "muted" : "active-gold") + '" onclick="ssToggleMic()">' + (ssState.muted ? "🔇 खोलें" : "🎙️ चालू") + '</button>' +
-             '<button type="button" class="ss-ctrl-btn ' + (ssState.handRaised ? "active-gold" : "") + '" title="बोलने हेतु हाथ उठाएँ" onclick="ssToggleRaiseHand()">' + (ssState.handRaised ? "✋ उठा" : "✋") + '</button>')
-          : '<button type="button" class="ss-ctrl-btn ' + (ssState.handRaised ? "active-gold" : "") + '" onclick="ssToggleRaiseHand()">' + (ssState.handRaised ? "✋ हाथ उठा" : "✋ बोलें") + '</button>') +
-        '<button type="button" class="ss-ctrl-btn ' + (ssState.speakerAudioMuted ? "muted" : "") + '" title="स्पीकर" onclick="ssToggleSpeakerAudio()">' + (ssState.speakerAudioMuted ? "🔇" : "🔊") + '</button>' +
-        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "read" ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'read\')">📖 कविता</button>' +
-        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "chat" || ssState.unreadChatCount > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'chat\')">💬 संवाद' + unreadTxt + '</button>' +
-        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "music" || isRealMusicOn ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'music\')">' + (isRealMusicOn ? "🎵 ON" : "🎵 संगीत") + '</button>' +
-        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "more" || ssState.openDrawer === "hands" || ssState.openDrawer === "pin" || ssState.openDrawer === "sfx" || (canMod && handsCnt > 0) ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'more\')">⋯' + (canMod && handsCnt > 0 ? (' (' + handsCnt + ')') : ' और') + '</button>' +
+          ? ('<button type="button" class="ss-ctrl-btn ' + (ssState.muted ? "muted" : "active-gold") + '" onclick="ssToggleMic()"><span class="ss-cb-ic">' + (ssState.muted ? "🔇" : "🎙️") + '</span><span class="ss-cb-lbl">' + (ssState.muted ? "खोलें" : "चालू") + '</span></button>' +
+             '<button type="button" class="ss-ctrl-btn ' + (ssState.handRaised ? "active-gold" : "") + '" title="बोलने हेतु हाथ उठाएँ" onclick="ssToggleRaiseHand()"><span class="ss-cb-ic">✋</span><span class="ss-cb-lbl">' + (ssState.handRaised ? "उठा" : "हाथ") + '</span></button>')
+          : '<button type="button" class="ss-ctrl-btn ' + (ssState.handRaised ? "active-gold" : "") + '" onclick="ssToggleRaiseHand()"><span class="ss-cb-ic">✋</span><span class="ss-cb-lbl">' + (ssState.handRaised ? "उठा" : "बोलें") + '</span></button>') +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.speakerAudioMuted ? "muted" : "") + '" title="आवाज़" onclick="ssToggleSpeakerAudio()"><span class="ss-cb-ic">' + (ssState.speakerAudioMuted ? "🔇" : "🔊") + '</span><span class="ss-cb-lbl">' + (ssState.speakerAudioMuted ? "मौन" : "आवाज़") + '</span></button>' +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "read" ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'read\')"><span class="ss-cb-ic">📖</span><span class="ss-cb-lbl">कविता</span></button>' +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "chat" || ssState.unreadChatCount > 0 ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'chat\')"><span class="ss-cb-ic">💬</span><span class="ss-cb-lbl">संवाद' + unreadTxt + '</span></button>' +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "music" || isRealMusicOn ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'music\')"><span class="ss-cb-ic">🎵</span><span class="ss-cb-lbl">' + (isRealMusicOn ? "ON" : "संगीत") + '</span></button>' +
+        '<button type="button" class="ss-ctrl-btn ' + (ssState.openDrawer === "more" || ssState.openDrawer === "hands" || ssState.openDrawer === "pin" || ssState.openDrawer === "sfx" || (canMod && handsCnt > 0) ? "active-gold" : "") + '" onclick="ssToggleDrawer(\'more\')"><span class="ss-cb-ic">⋯</span><span class="ss-cb-lbl">' + (canMod && handsCnt > 0 ? ('कतार ' + handsCnt) : 'और') + '</span></button>' +
       '</div>';
 
     // CRITICAL FIX: Zero-blink DOM diff so heartbeats NEVER destroy buttons mid-tap!
@@ -4299,13 +4430,13 @@
 
     if (ssState.openDrawer === "more") {
       drawer.setAttribute("data-drawer-mode", "more");
+      var amHostOrAdmM = ssIsUserHostOfRoom(ssState.activeRoom, me);
       var handsCntM = Object.keys(ssState.participants).filter(function(k) {
-        var p = ssState.participants[k]; return p && p.handRaised && p.role === "listener";
+        var p = ssState.participants[k]; return p && p.handRaised;
       }).length;
-      var curLiveUrl = (ssState.activeRoom && (ssState.activeRoom.socialLiveUrl || (ssState.activeRoom.youtubeId ? ("https://www.youtube.com/watch?v=" + ssState.activeRoom.youtubeId) : ""))) || "";
       drawer.innerHTML =
         '<div class="ss-drawer-head">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">✨ मंच उपकरण व लाइव नियंत्रण</strong>' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">✨ मंच उपकरण एवं सभा नियंत्रण</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div class="ss-drawer-scroll">' +
@@ -4314,21 +4445,15 @@
             (canMod ? '<button type="button" class="ss-ctrl-btn" onclick="ssToggleDrawer(\'pin\')">📜 मंच काव्य-पट्ट</button>' : '') +
             '<button type="button" class="ss-ctrl-btn" onclick="ssToggleDrawer(\'sfx\')">🎭 महफ़िल साउंड</button>' +
             (canStepDown ? '<button type="button" class="ss-ctrl-btn" onclick="ssStepDownToListener()">🎧 श्रोता बनें</button>' : '') +
+            '<button type="button" class="ss-ctrl-btn" onclick="ssResyncAllAudioPeers()">↻ ऑडियो सिंक</button>' +
             '<button type="button" class="ss-ctrl-btn" style="border-color:#86EFAC;" onclick="ssShareSpaceLink()">📲 सभा लिंक शेयर</button>' +
+            '<button type="button" class="ss-ctrl-btn" onclick="ssToggleMinimize()">🔽 लघु करें</button>' +
           '</div>' +
-          (canMod
-            ? ('<div style="padding:9px 10px; border-radius:12px; background:rgba(255,255,255,0.06); border:1px solid rgba(247,220,139,0.35);">' +
-                '<div style="font-size:12px; font-weight:800; color:#FEF08A; margin-bottom:6px;">📡 सोशल मीडिया लाइव लिंक जोड़ें (YouTube / Facebook)</div>' +
-                '<div style="display:flex; gap:6px; margin-bottom:6px;">' +
-                  '<input id="ss-live-yt-inp" type="url" value="' + ssEsc(curLiveUrl) + '" placeholder="https://youtube.com/live/... या Facebook लिंक" style="flex:1; padding:7px 9px; border-radius:9px; border:1px solid rgba(247,220,139,0.5); background:rgba(0,0,0,0.35); color:#FFF9EC; font-size:12px;" />' +
-                  '<button type="button" class="ss-hdr-pill gold" onclick="ssUpdateLiveVideoLink()">सहेजें</button>' +
-                '</div>' +
-                '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
-                  '<button type="button" class="ss-hdr-pill" onclick="window.open(\'https://studio.youtube.com/channel/UC/livestreaming\',\'_blank\')">▶️ YouTube Live</button>' +
-                  '<button type="button" class="ss-hdr-pill" onclick="window.open(\'https://www.facebook.com/live/producer\',\'_blank\')">📘 Facebook Live</button>' +
-                '</div>' +
-              '</div>')
-            : '') +
+          '<div style="display:flex; gap:7px; flex-wrap:wrap; padding-top:8px; border-top:1px dashed rgba(247,220,139,0.28);">' +
+            '<button type="button" class="ss-ctrl-btn muted" style="flex:1;" onclick="ssLeaveRoomNowConfirmed()">🚪 सभा से बाहर निकलें</button>' +
+            (amHostOrAdmM ? '<button type="button" class="ss-ctrl-btn" style="flex:1; background:#991B1B; border-color:#FCA5A5; color:#FFF;" onclick="ssConfirmEndSabhaDialog()">⏹️ सभा समाप्त करें</button>' : '') +
+          '</div>' +
+          '<div style="font-size:11px; color:rgba(255,249,236,0.72); margin-top:8px; line-height:1.45;">ℹ️ स्वर-सभा केवल ऑडियो मंच है। YouTube / Facebook पर वीडियो लाइव जाने हेतु <strong>मंच → चौपाल स्टूडियो → 🔴 1-क्लिक लाइव</strong> उपयोग करें।</div>' +
         '</div>';
     } else if (ssState.openDrawer === "chat") {
       if (!forceRebuild && curMode === "chat" && document.getElementById("ss24-chat-list")) {

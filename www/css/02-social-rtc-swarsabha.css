@@ -1198,18 +1198,47 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
 }
 #ss24-footer-dock .ss-ctrl-row-clean {
   display: grid;
-  grid-template-columns: 1.55fr 0.72fr 1fr 1fr 1fr 0.95fr;
-  gap: 5px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
   align-items: stretch;
 }
+#ss24-footer-dock .ss-ctrl-row-clean.has-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
 #ss24-footer-dock .ss-ctrl-row-clean .ss-ctrl-btn {
-  padding: 8px 4px !important;
-  font-size: 11.5px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 6px 2px !important;
+  min-height: 46px !important;
+  font-size: 10px !important;
+  line-height: 1.15 !important;
   border-radius: 12px !important;
-  justify-content: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+}
+#ss24-footer-dock .ss-ctrl-row-clean .ss-ctrl-btn .ss-cb-ic {
+  font-size: 15px;
+  line-height: 1;
+}
+#ss24-footer-dock .ss-ctrl-row-clean .ss-ctrl-btn .ss-cb-lbl {
+  font-size: 9.8px;
+  font-weight: 800;
+  letter-spacing: -0.1px;
+}
+#kc-ss24-overlay .ss-header {
+  flex-wrap: wrap !important;
+  row-gap: 6px !important;
+}
+#kc-ss24-overlay .ss-hdr-btns {
+  gap: 5px !important;
+  flex-wrap: nowrap !important;
+}
+#kc-ss24-overlay .ss-hdr-btns .ss-hdr-pill {
+  padding: 5px 8px !important;
+  font-size: 11px !important;
 }
 .ss-tp-bar {
   display: flex;

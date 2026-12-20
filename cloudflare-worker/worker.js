@@ -1991,11 +1991,25 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
 
 async function runSwarSabhaRetentionSweep(env) {
   const sa = getSA(env), tk = await getTok(sa), p = sa.project_id;
-  const now = Date.now(), SEVEN_D = 7 * 86400000, ONE_D = 86400000;
+  const now = Date.now(), SEVEN_D = 7 * 86400000, ONE_D = 86400000, ZOMBIE_MS = 3 * 3600000;
   const rooms = await listPlain(p, tk, "kavya_chaupal_data/swarsabha_rooms/items", 3, 200).catch(() => []);
-  let warned = 0, deleted = 0;
+  let warned = 0, deleted = 0, autoEndedZombies = 0;
   for (const r of rooms) {
-    if (!r || !r.id || r.active !== false || r.audioExpiredDeletedAt) continue;
+    if (!r || !r.id) continue;
+    // 0. Server-Side 3-Hour Zombie Swar-Sabha Auto-End Sweep (if host closed phone/lost net without ending!)
+    if (r.active === true && !r.endedAt && r.status !== "ended") {
+      const lastTouch = Number(r.updatedAt || r.createdAt || 0);
+      if (lastTouch && (now - lastTouch) > ZOMBIE_MS) {
+        await fTo(`${fsBase(p)}kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(r.id)}?updateMask.fieldPaths=active&updateMask.fieldPaths=status&updateMask.fieldPaths=endedAt&updateMask.fieldPaths=updatedAt&updateMask.fieldPaths=autoEndedZombie`, {
+          method: "PATCH",
+          headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+          body: JSON.stringify({ fields: { active: { booleanValue: false }, status: { stringValue: "ended" }, endedAt: { integerValue: String(now) }, updatedAt: { integerValue: String(now) }, autoEndedZombie: { booleanValue: true } } })
+        }, 6500).catch(() => {});
+        autoEndedZombies++;
+      }
+      continue;
+    }
+    if (r.active !== false || r.audioExpiredDeletedAt) continue;
     const hasRec = Boolean(r.hasRecording || r.audioUrl || Number(r.audioChunkCount || 0) > 0);
     if (!hasRec) continue;
     const baseTs = Number(r.endedAt || r.createdAt || 0);
@@ -2042,7 +2056,7 @@ async function runSwarSabhaRetentionSweep(env) {
       deleted++;
     }
   }
-  return { ok: true, scanned: rooms.length, warned24h: warned, deletedExpired: deleted, ts: now };
+  return { ok: true, scanned: rooms.length, autoEndedZombies, warned24h: warned, deletedExpired: deleted, ts: now };
 }
 
 export default{
@@ -2088,7 +2102,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-perfection-v1-0-17",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-mature-v1-0-18",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

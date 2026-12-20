@@ -4033,7 +4033,7 @@
     var hostTile =
       "<div class=\"kcs18-speaker-tile kcs18-tile-0\">" +
         "<video id=\"kcs18-live-video\" autoplay muted playsinline></video>" +
-        "<div id=\"kcs18-cam-placeholder\" style=\"display:" + (st.isCameraReady ? "none" : "flex") + ";\">" +
+        "<div id=\"kcs18-cam-placeholder\" onclick=\"kcs16Action('startCam')\" style=\"cursor:pointer; display:" + (st.isCameraReady ? "none" : "flex") + ";\">" +
           "<div style=\"font-size:40px; margin-bottom:6px;\">🎥</div>" +
           "<div class=\"font-royal\" style=\"font-size:19px; color:#FEF08A;\">काव्य चौपाल स्टूडियो प्रो</div>" +
           "<div style=\"font-size:12px; opacity:0.85; margin-top:4px;\">नीचे बटन दबाकर ज़ीरो-फ़्रीज़ HD कैमरा शुरू करें</div>" +
@@ -4075,6 +4075,13 @@
 
   function buildBottomControlsHTML() {
     var st = ensureStudioState();
+    var hasNativeHdRec = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    if (!st.isCameraReady && st.subMode === "record") {
+      return (hasNativeHdRec
+        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('1080p')\">🎬 1080p TV-HD रिकॉर्ड</button>" +
+          "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('startCam')\">🎥 प्रीव्यू</button>"
+        : "<button type=\"button\" class=\"kcs18-shutter-btn is-gold\" onclick=\"kcs16Action('startCam')\">🎥 अल्ट्रा-HD कैमरा खोलें</button>");
+    }
     if (!st.isCameraReady && st.liveSourceMode === "app") {
       return "<button type=\"button\" class=\"kcs18-shutter-btn is-gold\" onclick=\"kcs16Action('startCam')\">🎥 अल्ट्रा-HD कैमरा शुरू करें</button>";
     }
@@ -4617,9 +4624,7 @@
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "live" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','live')\">🔴 अल्ट्रा HD लाइव</button>" +
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "guest" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','guest')\">🤝 अतिथि जुड़ें</button>" +
         "</div>" +
-        (st.subMode === "record"
-          ? "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center; margin-top:7px; padding:8px 12px; font-size:12.5px;\" onclick=\"kcStartNativeHdLocalRecordNow('1080p')\">✨ 1080p TV-HD नेटिव रिकॉर्ड (ज़ीरो-फ़्रीज़ • सीधे गैलरी MP4 • फ़्रेम+संगीत)</button>"
-          : "") +
+
       "</div>";
 
     if (st.subMode === "guest") {

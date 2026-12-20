@@ -1001,8 +1001,7 @@ setTimeout(kcHydrateFullCatalogFromIdb, 30);
 function _kcWriteCacheSlimNow() {
   _kcSaveCacheTimer = null;
   try {
-    if ((window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) ||
-        (window.chaupalSocialState && chaupalSocialState.activeCallSession)) {
+    if (window.kcIsMediaBusy && window.kcIsMediaBusy()) {
       _kcSaveCacheTimer = setTimeout(_kcWriteCacheSlimNow, 4000);
       return;
     }
@@ -3336,7 +3335,7 @@ function sendMemberPresenceHeartbeat(isLeaving) {
 function startPresenceHeartbeatLoop() {
   if (_chaupalHeartbeatTimer) return; // Already running — do NOT reset or double-write!
   _chaupalHeartbeatTimer = setInterval(function() {
-    if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
+    if (window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) return;
     if (document.visibilityState === "visible" && state.currentUser && state.currentUser.email) {
       sendMemberPresenceHeartbeat(false);
     }
@@ -5229,9 +5228,8 @@ function renderAll() {
     pendBadge.classList.toggle("show", unreadMsgs > 0);
   }
 
-  // CRITICAL ZERO-FREEZE GUARD: never rebuild background DOM while user is recording video, live broadcasting, or on a call!
-  if ((window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) ||
-      (window.chaupalSocialState && chaupalSocialState.activeCallSession)) {
+  // CRITICAL ZERO-FREEZE GUARD: only pause background DOM rebuild during active recording or fullscreen call/sabha (NEVER during minimized PiP!)
+  if (window.kcIsMediaBusy && window.kcIsMediaBusy()) {
     return;
   }
 
@@ -15846,7 +15844,7 @@ window.isLaunchingForCall = isLaunchingForCall;
 if (isLaunchingForCall) {
   try { initFirebaseSync(); } catch (e) {}
   setTimeout(function() {
-    try { if (!(window.chaupalSocialState && chaupalSocialState.activeCallSession)) window.renderAll(); } catch (e) {}
+    try { if (!(window.kcIsMediaBusy && window.kcIsMediaBusy())) window.renderAll(); } catch (e) {}
   }, 900);
 } else {
   try { initFirebaseSync(); } catch (e) {}

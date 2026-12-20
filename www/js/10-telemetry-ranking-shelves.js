@@ -285,14 +285,62 @@
         return ds.exists ? Object.assign({ id: dk }, ds.data() || {}) : null;
       }).catch(function() { return null; });
     });
+    var freshSocialP = rootRef.doc("social_users").collection("items").orderBy("lastActiveAt", "desc").limit(60).get()
+      .catch(function() { return rootRef.doc("social_users").collection("items").limit(60).get(); })
+      .then(function(snap) {
+        var list = [];
+        if (snap) snap.forEach(function(d) { list.push(Object.assign({ id: d.id }, d.data() || {})); });
+        if (list.length && window.state) {
+          var byId = {};
+          (state.socialUsers || []).forEach(function(u) { if (u && u.id) byId[u.id] = u; });
+          list.forEach(function(u) { if (u && u.id) byId[u.id] = Object.assign({}, byId[u.id] || {}, u); });
+          state.socialUsers = Object.keys(byId).map(function(k) { return byId[k]; });
+        }
+        return list.length;
+      }).catch(function() { return 0; });
+
+    var liveSabhaP = rootRef.doc("swarsabha_rooms").collection("items").where("active", "==", true).get().then(function(snap) {
+      var pJobs = [];
+      snap.forEach(function(rd) {
+        var rData = rd.data() || {};
+        if (rData.active !== true || rData.endedAt || rData.status === "ended") return;
+        pJobs.push(rd.ref.collection("participants").get().then(function(ps) {
+          var arr = [];
+          var nowT = Date.now();
+          ps.forEach(function(pd) {
+            var d = pd.data() || {};
+            var left = Number(d.leftAt || 0) > 0 && Number(d.leftAt || 0) >= Number(d.joinedAt || 0);
+            if (!left && (!d.lastSeen || (nowT - Number(d.lastSeen)) < 900000)) {
+              arr.push({
+                name: d.name || "सदस्य",
+                email: String(d.email || "").toLowerCase().trim(),
+                lastSeen: Number(d.lastSeen || nowT),
+                roomTitle: rData.title || "स्वर-सभा"
+              });
+            }
+          });
+          return arr;
+        }).catch(function() { return []; }));
+      });
+      return Promise.all(pJobs).then(function(nested) {
+        var flat = [];
+        nested.forEach(function(a) { flat = flat.concat(a); });
+        window._kcLiveSabhaPresenceMembers = flat;
+        return flat.length;
+      });
+    }).catch(function() { return 0; });
+
     Promise.all([
-      rootRef.doc("analytics_stats").get().then(function(s) { return s.exists ? (s.data() || {}) : null; }).catch(function() { return null; })
+      rootRef.doc("analytics_stats").get().then(function(s) { return s.exists ? (s.data() || {}) : null; }).catch(function() { return null; }),
+      freshSocialP,
+      liveSabhaP
     ].concat(dayPromises)).then(function(resArr) {
       var statsDoc = resArr[0];
-      var dailyRows = resArr.slice(1).filter(Boolean);
+      var dailyRows = resArr.slice(3).filter(Boolean);
       window.kcApplyEdgeTelemetryData(statsDoc, dailyRows);
       if (typeof window.kcLoadAdminTelemetryLogsNow === "function") window.kcLoadAdminTelemetryLogsNow(true);
-      if (showDoneToast && typeof showToast === "function") showToast("🔄 लाइव विजिट्स व 7-दिवसीय आंकड़े ताज़ा किए गए ✓");
+      refreshAdminMonitorIfOpen();
+      if (showDoneToast && typeof showToast === "function") showToast("🔄 लाइव विजिट्स, ऑनलाइन सदस्य व स्वर-सभा उपस्थिति ताज़ा हुई ✓");
     }).catch(function() {});
   };
 
@@ -571,7 +619,7 @@
       "<div class=\"kc-mon-chart-box\">" +
         "<div style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;\">" +
           "<strong style=\"font-size:13.5px; color:var(--primary);\">📈 पिछले 7 दिनों के विजिट्स (रीयल-टाइम)</strong>" +
-          "<span style=\"font-size:11.5px; color:var(--text-muted);\">हर बार ऐप खुलने पर +1 गणना</span>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-size:11px; padding:3px 9px;\" onclick=\"kcRefreshLiveTelemetryFromCloud(true)\">↻ अभी ताज़ा करें</button>" +
         "</div>" +
         "<div class=\"kc-bar-chart\">" +
           days.map(function(d) {
@@ -601,6 +649,20 @@
           isOffline: !!u.isOffline,
           lastActiveAt: Number(u.lastActiveAt || u.updatedAt || 0)
         };
+      });
+      (window._kcLiveSabhaPresenceMembers || []).forEach(function(sp) {
+        var k = (sp.email || sp.name || "").toLowerCase().trim();
+        if (!k) return;
+        var prev = map[k];
+        map[k] = Object.assign({}, prev || {}, {
+          name: (prev && prev.name) || sp.name || "सदस्य",
+          email: sp.email || (prev && prev.email) || "",
+          city: (prev && prev.city) || "",
+          device: "🪔 स्वर-सभा में लाइव",
+          activeTab: "swarsabha",
+          isOffline: false,
+          lastActiveAt: Math.max(Number((prev && prev.lastActiveAt) || 0), Number(sp.lastSeen || Date.now()), Date.now() - 15000)
+        });
       });
       (state.poets || []).forEach(function(pt) {
         var k = (pt.ownerEmail || pt.name || pt.id || "").toLowerCase().trim();
