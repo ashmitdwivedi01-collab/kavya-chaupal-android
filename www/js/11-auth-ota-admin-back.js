@@ -927,23 +927,13 @@
   window.kcRefreshApp = function() { smoothInPlaceRefresh(true); };
 
   function ensureCleanHeaderRefreshIcon() {
-    ["kc-header-refresh-v1681", "kc-header-refresh-v1678", "kc-top-header-refresh-btn"].forEach(function(oldId) {
+    // [Ideal 4-Icon Header] Keep top header spacious (Search, Notif, Admin, Profile); Refresh lives inside Profile Menu Sheet!
+    ["kc-header-refresh-v1682", "kc-header-refresh-v1681", "kc-header-refresh-v1678", "kc-top-header-refresh-btn"].forEach(function(oldId) {
       var oldEl = document.getElementById(oldId);
       if (oldEl) oldEl.remove();
     });
-    if (document.getElementById("kc-header-refresh-v1682")) return;
-    var actions = document.querySelector(".header-actions");
-    if (!actions) return;
-    var btn = document.createElement("button");
-    btn.id = "kc-header-refresh-v1682";
-    btn.type = "button";
-    btn.className = "icon-btn";
-    btn.title = "रिफ्रेश करें";
-    btn.setAttribute("aria-label", "रिफ्रेश करें");
-    btn.innerHTML = "↻";
-    btn.onclick = function() { smoothInPlaceRefresh(true); };
-    actions.insertBefore(btn, actions.firstChild);
   }
+  window.kcManualRefreshAppNow = function() { smoothInPlaceRefresh(true); };
 
   var _origRenderHomePushBanner = window.renderHomePushSetupBanner;
   window.renderHomePushSetupBanner = function() {

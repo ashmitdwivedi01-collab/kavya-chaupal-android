@@ -1873,7 +1873,7 @@
         "</div>" +
         "<video id=\"kcs18-review-video-el\" class=\"kcs16-review-video\" src=\"" + safeEsc(st.lastRecordedUrl) + "\" controls playsinline preload=\"metadata\"></video>" +
         "<div class=\"field\" style=\"margin-bottom:9px;\"><label>वीडियो शीर्षक</label><input id=\"kcs18-pub-title\" value=\"" + safeEsc(st.lowerThirdPoem || "काव्य चौपाल प्रस्तुति") + "\" /></div>" +
-        "<div id=\"kcs18-review-prog-wrap\" style=\"display:none; margin-bottom:9px; padding:8px 10px; border-radius:10px; background:rgba(91,17,24,0.14); border:1px solid var(--gold);\">" +
+        "<div id=\"kcs18-review-prog-wrap\" style=\"display:none; margin-bottom:9px; padding:8px 10px; border-radius:10px; background:rgba(12,30,62,0.14); border:1px solid var(--gold);\">" +
           "<div id=\"kcs18-review-prog-txt\" style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:5px;\"></div>" +
           "<div class=\"kcs16-prog-track\"><div id=\"kcs18-review-prog-fill\" style=\"height:100%; width:6%; background:linear-gradient(90deg,#C6922C,#F6DA86); transition:width 0.12s linear;\"></div></div>" +
         "</div>" +
@@ -2373,7 +2373,7 @@
       oc.lineWidth = 5;
       drawOverlayRoundRect(oc, pad, pad, W - pad * 2, H - pad * 2, 18);
       oc.stroke();
-      oc.strokeStyle = "rgba(123, 22, 32, 0.72)";
+      oc.strokeStyle = "rgba(18, 42, 86, 0.72)";
       oc.lineWidth = 3;
       drawOverlayRoundRect(oc, pad + 6, pad + 6, W - (pad + 6) * 2, H - (pad + 6) * 2, 14);
       oc.stroke();
@@ -2387,7 +2387,7 @@
       drawOverlayRoundRect(oc, pad + 7, pad + 7, W - (pad + 7) * 2, H - (pad + 7) * 2, 15);
       oc.stroke();
     } else if (frId === "tv_news") {
-      oc.strokeStyle = "#7B1620";
+      oc.strokeStyle = "#122A56";
       oc.lineWidth = 14;
       oc.strokeRect(7, 7, W - 14, H - 14);
       oc.strokeStyle = "#F7DC8B";
@@ -2460,7 +2460,7 @@
       var bh = Math.round(minS * 0.062);
       var bx = (frId === "kavi_sammelan") ? ((W - bw) / 2) : (pad + 14);
       var by = pad + 16;
-      oc.fillStyle = frId === "tv_news" ? "#DC2626" : (frId === "mehfil_night" ? "#312E81" : (frId === "lotus_grace" ? "#9D174D" : "rgba(91, 17, 24, 0.90)"));
+      oc.fillStyle = frId === "tv_news" ? "#DC2626" : (frId === "mehfil_night" ? "#312E81" : (frId === "lotus_grace" ? "#9D174D" : "rgba(12, 30, 62, 0.90)"));
       drawOverlayRoundRect(oc, bx, by, bw, bh, bh / 2);
       oc.fill();
       oc.strokeStyle = "#FDE047"; oc.lineWidth = 2; oc.stroke();
@@ -2575,7 +2575,7 @@
       var cnt = list.length;
       var ly = s.layoutMode || (cnt === 2 ? "split" : (cnt === 3 ? "trio" : "grid"));
 
-      mgCtx.fillStyle = "#120306";
+      mgCtx.fillStyle = "#030815";
       mgCtx.fillRect(0, 0, W, H);
 
       if (cnt === 1 || ly === "solo") {
@@ -3706,7 +3706,7 @@
     }
     var showItems = res.items.slice(0, 40);
     return "<div style=\"border-radius:10px; background:rgba(24,6,10,0.92); border:1.5px solid rgba(247,220,139,0.72); margin:4px 0; overflow:hidden;\">" +
-      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; background:rgba(91,17,24,0.92); border-bottom:1px solid rgba(247,220,139,0.35);\">" +
+      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; padding:5px 8px; background:rgba(12,30,62,0.92); border-bottom:1px solid rgba(247,220,139,0.35);\">" +
         "<span style=\"font-size:11px; color:#FDE047; font-weight:800;\">✅ " + res.items.length + (res.isPartial ? " मिलती-जुलती रचनाएँ" : " रचनाएँ मिलीं") + " — टैप कर चुनें</span>" +
         "<button type=\"button\" onclick=\"kcCloseStudioTpHits(false)\" style=\"border:1px solid rgba(247,220,139,0.75); background:rgba(0,0,0,0.45); color:#FEF08A; border-radius:7px; padding:2px 8px; font-size:11px; font-weight:800; cursor:pointer; flex-shrink:0;\">✕ बंद</button>" +
       "</div>" +
@@ -3844,7 +3844,7 @@
           (!st.isGuestRoomOpen
             ? "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 13px; font-size:12px;\" onclick=\"kcs16Action('openGuestRoom')\">✨ अतिथि रूम खोलें</button>"
             : "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px; border-color:#DC2626; color:#DC2626;\" onclick=\"kcs16Action('closeGuestRoom')\">⏹️ रूम बंद करें</button>") +
-          "<span class=\"kcs18-pill\" style=\"background:#7B1620;\">कोड: " + safeEsc(st.guestRoomCode) + "</span>" +
+          "<span class=\"kcs18-pill\" style=\"background:#122A56;\">कोड: " + safeEsc(st.guestRoomCode) + "</span>" +
           "<button type=\"button\" class=\"kcs18-chip\" onclick=\"kcs16Action('copyGuestInvite')\">📋 कोड कॉपी</button>" +
           "<button type=\"button\" class=\"kcs18-chip\" style=\"border-color:#15803D; color:#15803D;\" onclick=\"kcs16Action('waGuestInvite')\">📲 WhatsApp निमंत्रण</button>" +
         "</div>" +
@@ -3986,7 +3986,7 @@
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v1.0.0 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v1.0.1 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"background:rgba(255,255,255,0.16); color:#FFF9EC; border-color:rgba(247,220,139,0.55);\" onclick=\"openManchSub('videos')\">🎬 वीडियो गैलरी</button>" +
@@ -5274,7 +5274,7 @@
                 : (ytId ? "<span style=\"position:absolute;top:8px;left:8px;padding:3px 9px;border-radius:99px;background:rgba(185,28,28,0.92);color:#fff;font-size:10.5px;font-weight:800;\">📺 YouTube</span>" : ""));
             var fallbackThumb = isFb
               ? "<div style=\"width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(145deg,#1877F2,#0C3E8C);color:#FFF;font-weight:800;\"><span style=\"font-size:30px;\">📘</span><span style=\"font-size:12px;\">" + (isFbReel ? "Facebook रील" : "Facebook वीडियो") + "</span></div>"
-              : "<div style=\"width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(145deg,#5B1118,#1B060A);color:#F7DC8B;font-size:32px;\">🎬</div>";
+              : "<div style=\"width:100%;height:100%;display:grid;place-items:center;background:linear-gradient(145deg,#0C1E3E,#1B060A);color:#F7DC8B;font-size:32px;\">🎬</div>";
             return "<article class=\"video-card\" data-vid-id=\"" + safeEsc(v.id) + "\" onclick=\"openVideoPlayer(dec('" + safeArg(v.id) + "'))\">" +
               "<div class=\"video-thumb-wrap\">" +
                 (thumb ? ("<img src=\"" + safeEsc(thumb) + "\" alt=\"" + safeEsc(v.title) + "\" loading=\"lazy\" decoding=\"async\" onerror=\"this.style.display='none'\">") : fallbackThumb) +

@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#5B1118" />
+  <meta name="theme-color" content="#0C1E3E" />
   <title>काव्य चौपाल — साहित्य का सारस्वत उत्सव</title>
-  <style id="kc-instant-bg-shield">html,body{background:#2B070D;margin:0;padding:0;}</style>
+  <style id="kc-instant-bg-shield">html,body{background:#050E22;margin:0;padding:0;}</style>
 
   <!-- Single Source of Truth for App Version, APK Build Epoch & Native Revision -->
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000026;
+    window.KC_BUILD_EPOCH = 1801400000028;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -41,44 +41,13 @@
 <body>
 
 
-  <!-- ================= CINEMATIC OPENING SPLASH ================= -->
-  <div id="splash-screen" onclick="this.classList.add('hide');this.style.display='none';try{sessionStorage.setItem('kc_splash_seen_v1','1');}catch(e){}">
-    <div class="splash-border"></div>
-    <div class="splash-content">
-      <div class="diya-emblem" id="splash-logo-wrap" aria-hidden="true"><img src="./icon-512.png" onerror="if(window.KC_LOGO_FALLBACK_DATA_URL&amp;&amp;this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;" alt="काव्य चौपाल" /></div>
-      <div class="splash-kicker">हिंदी साहित्य का गौरवशाली सारस्वत मंच</div>
-      <h1 class="splash-title" id="splash-app-name">काव्य चौपाल</h1>
-      <div class="splash-ornament"><span></span>✦<span></span></div>
-      <p class="splash-couplet" id="splash-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
-      <button type="button" class="splash-btn" onclick="event.stopPropagation();try{if(typeof dismissSplash==='function')dismissSplash();}catch(e){}var s=document.getElementById('splash-screen');if(s){s.classList.add('hide');s.style.display='none';}">प्रवेश करें →</button>
-      <div class="splash-progress"><div class="splash-progress-bar" id="splash-bar"></div></div>
-    </div>
-  </div>
+  <!-- Instant Zero-Wait App Launch (Splash removed so Deep-Links & Calls open in <1s!) -->
+  <div id="splash-screen" class="hide" style="display:none !important;" aria-hidden="true"></div>
   <script id="kc-instant-splash-guard-v100">
   (function(){
-    try {
-      var sp = document.getElementById("splash-screen");
-      if (!sp) return;
-      var isCall = !!(window.KCNativeNotify && typeof window.KCNativeNotify.hasPendingCallAction === "function" && window.KCNativeNotify.hasPendingCallAction());
-      if (!isCall && location.search && /callRoom=|answer_call/i.test(location.search)) isCall = true;
-      window.kcMarkFirstPaintReady = function() {
-        window.__KC_FIRST_PAINT_DONE__ = true;
-        try { sessionStorage.setItem("kc_splash_seen_v1", "1"); } catch (e) {}
-        if (sp && !sp.classList.contains("hide")) {
-          sp.classList.add("hide");
-          setTimeout(function() { if (sp.classList.contains("hide")) sp.style.display = "none"; }, 140);
-        }
-      };
-      if (isCall) {
-        sp.classList.add("hide");
-        sp.style.display = "none";
-      } else {
-        // Safety ceiling only — real hide fires immediately the instant Home Screen paints (ZERO bare/blank screen flash!)
-        setTimeout(function() {
-          if (!window.__KC_FIRST_PAINT_DONE__) window.kcMarkFirstPaintReady();
-        }, 1600);
-      }
-    } catch (e) {}
+    window.__KC_FIRST_PAINT_DONE__ = true;
+    try { sessionStorage.setItem("kc_splash_seen_v1", "1"); } catch (e) {}
+    window.kcMarkFirstPaintReady = function() { window.__KC_FIRST_PAINT_DONE__ = true; };
   })();
   </script>
 
@@ -197,11 +166,11 @@
       <div class="kc-gateway-card">
         <div class="kc-gateway-hdr">
           <span class="font-royal" style="font-size:16.5px; color:var(--primary);">🏛️ प्रमुख प्रकोष्ठ (त्वरित प्रवेश)</span>
-          <button type="button" class="sm-btn" style="background:linear-gradient(135deg,#7B1620,#9E530B); color:#FFE7A3; border-color:var(--gold); border-radius:999px; padding:4px 11px; font-size:11.5px;" onclick="openMahaShabdakoshModal()">📖 महा-शब्दकोश</button>
+          <button type="button" class="sm-btn" style="background:linear-gradient(135deg,#122A56,#9E530B); color:#FFE7A3; border-color:var(--gold); border-radius:999px; padding:4px 11px; font-size:11.5px;" onclick="openMahaShabdakoshModal()">📖 महा-शब्दकोश</button>
         </div>
         <div class="quick-grid" style="margin-bottom:10px;">
-          <div class="quick-tile featured-tile" onclick="openSwarSabhaLobby()" style="border:2px solid #F7DC8B !important; background:linear-gradient(155deg, rgba(123,22,32,0.16) 0%, rgba(204,132,12,0.28) 100%) !important;">
-            <div class="quick-ic" style="background:linear-gradient(135deg,#7B1620,#C6922C); color:#FFF9EC;">🪔</div>
+          <div class="quick-tile featured-tile" onclick="openSwarSabhaLobby()" style="border:2px solid #F7DC8B !important; background:linear-gradient(155deg, rgba(18,42,86,0.16) 0%, rgba(204,132,12,0.28) 100%) !important;">
+            <div class="quick-ic" style="background:linear-gradient(135deg,#122A56,#C6922C); color:#FFF9EC;">🪔</div>
             <div class="quick-lbl" style="color:var(--primary);">स्वर-सभा<br/>ध्वनि-मण्डप</div>
           </div>
           <div class="quick-tile featured-tile" onclick="openChaupalSocial()">
@@ -442,7 +411,7 @@
             <span class="kc-mgc-desc">सजीव कवि सम्मेलन, प्रस्तुतियाँ व काव्य रील्स</span>
           </button>
           <button type="button" class="kc-manch-grand-card" data-sub="events" onclick="kcOpenManchSection('events')">
-            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#7B1620,#C6922C);">📅</span>
+            <span class="kc-mgc-ic" style="background:linear-gradient(135deg,#122A56,#C6922C);">📅</span>
             <span class="kc-mgc-title font-royal">आगामी कार्यक्रम</span>
             <span class="kc-mgc-desc">काव्य गोष्ठी, कार्यशाला व लाइव आयोजन सूची</span>
           </button>
@@ -509,8 +478,8 @@
     <!-- TAB 5: ABOUT (काव्य चौपाल परिचय) -->
     <section id="tab-about" class="tab-view">
       <div class="about-banner">
-        <div class="about-logo-circle" id="about-logo-wrap"><img src="./icon-512.png" onerror="if(window.KC_LOGO_FALLBACK_DATA_URL&amp;&amp;this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;" alt="काव्य चौपाल लोगो" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" /></div>
-        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.0</span></div>
+        <div class="about-logo-circle" id="about-logo-wrap" onclick="if(typeof kcHandleSecretAdminTap==='function')kcHandleSecretAdminTap()"><img src="./icon-512.png" onerror="if(window.KC_LOGO_FALLBACK_DATA_URL&amp;&amp;this.src!==window.KC_LOGO_FALLBACK_DATA_URL)this.src=window.KC_LOGO_FALLBACK_DATA_URL;" alt="काव्य चौपाल लोगो" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" /></div>
+        <div style="font-size:12px; letter-spacing:2px; color:#F3D47E; margin-bottom:4px;"><span id="about-app-ver-badge">साहित्यिक परिवार एवं मंच • संस्करण v1.0.1</span></div>
         <h2 class="font-royal" style="font-size:34px; margin:0; color:#F7DC8B;" id="about-title">काव्य चौपाल</h2>
         <p class="font-literary" style="margin:8px 0 16px; color:#FFF4DC; font-size:15px;" id="about-tagline">शब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…</p>
         <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
@@ -550,7 +519,7 @@
         <h3 class="section-title" style="margin-bottom:6px;">🔄 ऐप संस्करण एवं अपडेट जानकारी</h3>
         <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:8px;">
           <div style="font-size:13.5px; color:var(--text);">
-            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.0</strong>
+            वर्तमान संस्करण: <strong id="kc-about-ver-num" style="color:var(--primary);">v1.0.1</strong>
           </div>
           <span id="kc-about-upd-badge" style="padding:3px 10px; border-radius:999px; font-size:11.5px; font-weight:700; background:rgba(34,197,94,0.14); color:#15803D; border:1px solid rgba(34,197,94,0.4);">सक्रिय</span>
         </div>
@@ -825,7 +794,7 @@
   <div id="dad-burst-layer"></div>
     <!-- इनकमिंग कॉल रिंगिंग पॉपअप ओवरले (पूरी स्क्रीन के ऊपर) -->
 <div id="global-incoming-call-overlay" style="display:none; position:fixed; inset:0; z-index:999995; background:rgba(15,6,9,0.86); align-items:center; justify-content:center; padding:18px;">
-  <div id="global-incoming-call-card" style="width:100%; max-width:420px; border-radius:24px; padding:26px 20px; text-align:center; background:linear-gradient(155deg, #5B1118 0%, #24090E 100%); color:#FFF9EC; border:2.5px solid #F7DC8B; box-shadow:0 24px 60px rgba(0,0,0,0.65);"></div>
+  <div id="global-incoming-call-card" style="width:100%; max-width:420px; border-radius:24px; padding:26px 20px; text-align:center; background:linear-gradient(155deg, #0C1E3E 0%, #24090E 100%); color:#FFF9EC; border:2.5px solid #F7DC8B; box-shadow:0 24px 60px rgba(0,0,0,0.65);"></div>
 </div>
   <div id="toast"></div>
 

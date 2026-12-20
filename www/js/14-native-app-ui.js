@@ -35,6 +35,7 @@
   function syncLoggedInStateAndHeaderAvatar() {
     var logged = !!(window.state && state.currentUser && state.currentUser.email);
     document.body.classList.toggle("kc-user-logged-in", logged);
+    if (typeof window.kcSyncAdminVisibility === "function") window.kcSyncAdminVisibility();
     var avEl = document.getElementById("kc-hdr-av-inner");
     if (!avEl) return;
     if (!logged) {
@@ -317,6 +318,8 @@
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof openChaupalSocial===\'function\')openChaupalSocial();"><span class="kc-menu-tile-ic">📞</span><span>चौपाल सोशल कॉल</span></button>' +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof openNotificationsModal===\'function\')openNotificationsModal();"><span class="kc-menu-tile-ic">🔔</span><span>अलर्ट व सूचनाएँ</span></button>' +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof toggleTheme===\'function\')toggleTheme();"><span class="kc-menu-tile-ic">🌓</span><span>दिन / रात्रि थीम</span></button>' +
+        '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof kcManualRefreshAppNow===\'function\')kcManualRefreshAppNow();"><span class="kc-menu-tile-ic">🔄</span><span>डेटा रिफ्रेश करें</span></button>' +
+        ((typeof window.kcIsUserVerifiedAdmin === 'function' && window.kcIsUserVerifiedAdmin()) ? '<button type="button" class="kc-menu-tile kc-admin-only" onclick="kcCloseNativeMenuSheet(); if(typeof openAdminStudio===\'function\')openAdminStudio();"><span class="kc-menu-tile-ic">👑</span><span>एडमिन स्टूडियो</span></button>' : '') +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof switchTab===\'function\')switchTab(\'about\');"><span class="kc-menu-tile-ic">⚙️</span><span>ऐप परिचय व नीतियाँ</span></button>' +
       '</div>' +
       '<div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">' +

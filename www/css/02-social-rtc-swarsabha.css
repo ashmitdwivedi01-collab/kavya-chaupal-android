@@ -35,13 +35,13 @@
 }
 
 .call-stage-card {
-  background: linear-gradient(155deg, #4B0D14 0%, #1F0D09 100%);
+  background: linear-gradient(155deg, #0A1936 0%, #1F0D09 100%);
   color: #FFF8EA;
   border: 2px solid var(--gold, #C88A14);
   border-radius: 20px;
   padding: 16px;
   margin-bottom: 14px;
-  box-shadow: 0 18px 42px rgba(74, 11, 18, 0.18);
+  box-shadow: 0 18px 42px rgba(9, 23, 50, 0.18);
 }
 
 .call-stage-card.is-call-fullscreen {
@@ -203,7 +203,7 @@
   border-radius: 18px;
   border: 2px solid #F7DC8B;
   box-shadow: 0 14px 36px rgba(0,0,0,0.65);
-  background: linear-gradient(135deg, #5B1118 0%, #24080D 100%);
+  background: linear-gradient(135deg, #0C1E3E 0%, #050D1E 100%);
 }
 #kc-persistent-call-overlay.minimized .kc-call-body,
 #kc-persistent-call-overlay.minimized .kc-call-ringing-bar,
@@ -410,7 +410,7 @@
   width: 66px;
   height: 66px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7B1620, #CC840C);
+  background: linear-gradient(135deg, #122A56, #CC840C);
   border: 2.5px solid #F7DC8B;
   color: #FFF9EC;
   display: grid;
@@ -622,7 +622,7 @@
   padding: 12px 15px; border-radius: 18px;
   background: radial-gradient(circle at 12% 50%, rgba(250, 204, 21, 0.25), transparent 55%),
               linear-gradient(135deg, #6B0F1A 0%, #3F070E 55%, #1F060C 100%);
-  border: 2px solid #F7DC8B; color: #FFF9EC; box-shadow: 0 12px 30px rgba(74, 11, 18, 0.32); cursor: pointer;
+  border: 2px solid #F7DC8B; color: #FFF9EC; box-shadow: 0 12px 30px rgba(9, 23, 50, 0.32); cursor: pointer;
 }
 .ss-live-pulse {
   display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
@@ -637,8 +637,8 @@
 #kc-swarsabha-overlay {
   position: fixed; inset: 0; z-index: 10060; display: none; flex-direction: column;
   background: radial-gradient(circle at 50% 0%, rgba(204, 132, 12, 0.25), transparent 46%),
-              radial-gradient(circle at 15% 88%, rgba(168, 32, 46, 0.32), transparent 52%),
-              linear-gradient(165deg, #3D0810 0%, #1C060B 52%, #0D0407 100%);
+              radial-gradient(circle at 15% 88%, rgba(28, 62, 122, 0.32), transparent 52%),
+              linear-gradient(165deg, #07132A 0%, #040B1B 52%, #030814 100%);
   color: #FFF9EC; font-family: 'Noto Sans Devanagari', sans-serif; overflow: hidden;
 }
 #kc-swarsabha-overlay.open { display: flex; }
@@ -664,7 +664,7 @@
   cursor: pointer; font-family: inherit;
 }
 .ss-hdr-pill.danger { background: #B91C1C; border-color: #FCA5A5; color: #FFF; }
-.ss-hdr-pill.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+.ss-hdr-pill.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #050D1E; border-color: #FFFBEB; }
 
 .ss-autoplay-bar {
   display: none; padding: 8px 14px; text-align: center; background: #B45309; color: #FFFBEB;
@@ -696,7 +696,7 @@
 }
 .ss-avatar-ring {
   width: 60px; height: 60px; border-radius: 50%; overflow: hidden;
-  border: 2.5px solid #F7DC8B; background: linear-gradient(135deg, #7B1620, #C6922C);
+  border: 2.5px solid #F7DC8B; background: linear-gradient(135deg, #122A56, #C6922C);
   color: #FFFDF7; display: grid; place-items: center; font-weight: 900; font-size: 20px; margin-bottom: 5px;
 }
 .ss-avatar-tile.speaking .ss-avatar-ring { border-color: #4ADE80; box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.4); }
@@ -709,7 +709,7 @@
   display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 9.8px; font-weight: 800;
   background: rgba(247, 220, 139, 0.16); color: #FCE49C; border: 1px solid rgba(247, 220, 139, 0.42); margin-bottom: 3px;
 }
-.ss-role-tag.host { background: linear-gradient(135deg, #F6DA86, #D97706); color: #26070B; border-color: #FFF; }
+.ss-role-tag.host { background: linear-gradient(135deg, #F6DA86, #D97706); color: #050D1E; border-color: #FFF; }
 .ss-role-tag.cohost { background: rgba(168, 85, 247, 0.35); color: #F3E8FF; border-color: #D8B4FE; }
 .ss-tile-name { font-size: 11.8px; font-weight: 700; color: #FFFDF7; max-width: 92px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -722,7 +722,7 @@
 .ss-listener-chip.hand-up { border-color: #FACC15; background: rgba(250, 204, 21, 0.18); color: #FEF08A; }
 
 .ss-pinned-poem {
-  background: #FFF9EE; color: #2B070C; border: 2px solid #E5B95C; border-radius: 16px;
+  background: #FFF9EE; color: #050E22; border: 2px solid #E5B95C; border-radius: 16px;
   padding: 12px 14px; margin-bottom: 11px;
 }
 .ss-pinned-poem-text {
@@ -758,7 +758,7 @@
   background: rgba(255, 255, 255, 0.10); color: #FFF9EC; font-family: inherit;
   font-size: 12px; font-weight: 800; cursor: pointer;
 }
-.ss-ctrl-btn.active-gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+.ss-ctrl-btn.active-gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #050D1E; border-color: #FFFBEB; }
 .ss-ctrl-btn.muted { background: #B91C1C; border-color: #FCA5A5; color: #FFF; }
 
 /* Participant Action Sheet & End Confirmation Modal inside Swar-Sabha */
@@ -778,7 +778,7 @@
   font-size: 13px; font-weight: 800; text-align: left; cursor: pointer;
 }
 .ss-sheet-btn.danger { background: rgba(185, 28, 28, 0.42); border-color: #FCA5A5; color: #FEE2E2; }
-.ss-sheet-btn.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
+.ss-sheet-btn.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #050D1E; border-color: #FFFBEB; }
 
 .ss-archive-card {
   padding: 11px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07);
@@ -819,7 +819,7 @@
   .kc-ss-opt-btn:active { transform: scale(0.98); }
   .kc-ss-opt-ico {
     width: 38px; height: 38px; border-radius: 11px;
-    background: linear-gradient(135deg, #7B1620, #C6922C);
+    background: linear-gradient(135deg, #122A56, #C6922C);
     color: #FFF8EB; display: grid; place-items: center;
     font-size: 18px; flex-shrink: 0;
   }
@@ -827,7 +827,7 @@
     position: fixed; top: 10px; left: 50%; transform: translateX(-50%);
     z-index: 999997; display: flex; align-items: center; gap: 8px;
     padding: 6px 12px; border-radius: 999px;
-    background: rgba(123, 22, 32, 0.94); color: #FEF08A;
+    background: rgba(18, 42, 86, 0.94); color: #FEF08A;
     border: 1.5px solid #FDE047; font-size: 12px; font-weight: 800;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   }
@@ -836,8 +836,8 @@
 #kc-ss24-overlay {
   position: fixed; inset: 0; z-index: 10060; display: none; flex-direction: column;
   background: radial-gradient(circle at 50% 0%, rgba(204, 132, 12, 0.25), transparent 46%),
-              radial-gradient(circle at 15% 88%, rgba(168, 32, 46, 0.32), transparent 52%),
-              linear-gradient(165deg, #3D0810 0%, #1C060B 52%, #0D0407 100%);
+              radial-gradient(circle at 15% 88%, rgba(28, 62, 122, 0.32), transparent 52%),
+              linear-gradient(165deg, #07132A 0%, #040B1B 52%, #030814 100%);
   color: #FFF9EC; font-family: 'Noto Sans Devanagari', sans-serif; overflow: hidden;
 }
 #kc-ss24-overlay.open { display: flex; }
@@ -884,7 +884,7 @@
   gap: 6px;
   padding: 6px 13px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(123, 22, 32, 0.94), rgba(180, 108, 12, 0.94));
+  background: linear-gradient(135deg, rgba(18, 42, 86, 0.94), rgba(180, 108, 12, 0.94));
   border: 1.5px solid #FEF08A;
   color: #FFFDF7;
   font-size: 13px;
@@ -939,7 +939,7 @@ body.kc-native-pip-mode #kc-persistent-call-overlay {
   border: 2px solid #F7DC8B !important;
   border-radius: 12px !important;
   z-index: 99999 !important;
-  background: radial-gradient(circle at 50% 25%, #5B1118 0%, #140407 100%) !important;
+  background: radial-gradient(circle at 50% 25%, #0C1E3E 0%, #140407 100%) !important;
   overflow: hidden !important;
 }
 body.kc-native-pip-mode #kc-persistent-call-overlay .kc-call-header {
@@ -1151,7 +1151,7 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   max-height: 58dvh !important;
   overflow: hidden !important;
   padding: 0 !important;
-  background: linear-gradient(180deg, #2C070E 0%, #170408 100%) !important;
+  background: linear-gradient(180deg, #2C070E 0%, #040A18 100%) !important;
   border-top: 2px solid #F7DC8B;
   box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.65);
 }
@@ -1166,7 +1166,7 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   gap: 6px;
   flex-wrap: wrap;
   padding: 9px 12px;
-  background: rgba(91, 17, 24, 0.94);
+  background: rgba(12, 30, 62, 0.94);
   border-bottom: 1px solid rgba(247, 220, 139, 0.35);
 }
 .ss-drawer-scroll {
@@ -1219,6 +1219,6 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   margin-top: 8px;
   padding: 6px 8px;
   border-radius: 12px;
-  background: rgba(91, 17, 24, 0.55);
+  background: rgba(12, 30, 62, 0.55);
   border: 1px solid rgba(247, 220, 139, 0.4);
 }

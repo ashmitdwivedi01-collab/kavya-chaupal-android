@@ -82,7 +82,7 @@ header.kc-native-appbar .brand-sync-pip {
   height: 36px;
   border-radius: 50%;
   border: 2px solid #FFE599;
-  background: linear-gradient(135deg, #5B1118, #C6922C);
+  background: linear-gradient(135deg, #0C1E3E, #C6922C);
   color: #FFF7E0;
   padding: 0;
   cursor: pointer;
@@ -120,7 +120,7 @@ header.kc-native-appbar .brand-sync-pip {
   height: 10px;
   border-radius: 50%;
   background: #22C55E;
-  border: 2px solid #4A0B12;
+  border: 2px solid #091732;
 }
 body.kc-user-logged-in .kc-hdr-online-dot { display: block; }
 
@@ -199,8 +199,8 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #CC840C, #7B1620);
-  box-shadow: 0 3px 10px rgba(90, 17, 24, 0.16);
+  background: linear-gradient(135deg, #CC840C, #122A56);
+  box-shadow: 0 3px 10px rgba(12, 30, 62, 0.16);
 }
 .kc-story-item.is-live .kc-story-ring { background: linear-gradient(135deg, #EF4444, #D97706, #991B1B); }
 .kc-story-item.is-rose .kc-story-ring { background: linear-gradient(135deg, #E11D48, #F59E0B); }
@@ -324,7 +324,7 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   white-space: nowrap;
 }
 .kc-inline-filter-chip.is-open {
-  background: linear-gradient(135deg, #7B1620, #9E530B);
+  background: linear-gradient(135deg, #122A56, #9E530B);
   color: #FFF4D4;
   border-color: var(--gold);
 }
@@ -398,13 +398,13 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   padding: 11px 16px;
   border-radius: 999px;
   border: 1.5px solid #F7DC8B;
-  background: linear-gradient(135deg, #7B1620 0%, #A84A12 100%);
+  background: linear-gradient(135deg, #122A56 0%, #A84A12 100%);
   color: #FFF7DF;
   font-family: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(74, 11, 18, 0.36);
+  box-shadow: 0 6px 20px rgba(9, 23, 50, 0.36);
   transition: transform 0.16s ease, opacity 0.18s ease;
 }
 .kc-native-fab:active { transform: scale(0.93); }
@@ -431,7 +431,7 @@ nav.bottom-nav .nav-btn.active::before {
   width: 28px;
   height: 3px;
   border-radius: 0 0 4px 4px;
-  background: linear-gradient(90deg, #7B1620, #CC840C);
+  background: linear-gradient(90deg, #122A56, #CC840C);
 }
 [data-theme="night"] nav.bottom-nav .nav-btn.active::before {
   background: linear-gradient(90deg, #F0B43A, #FFE6A3);
@@ -472,7 +472,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
   height: 50px;
   border-radius: 50%;
   border: 2px solid var(--gold);
-  background: linear-gradient(135deg, #7B1620, #C6922C);
+  background: linear-gradient(135deg, #122A56, #C6922C);
   color: #FFF7DF;
   font-size: 18px;
   font-weight: 800;
@@ -612,7 +612,7 @@ header.app-header, header.app-header.kc-native-appbar {
 /* v26.05 Visual & Aesthetic Refinement */
 .poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card {
   border-color: rgba(204, 132, 12, 0.36);
-  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.09);
+  box-shadow: 0 12px 28px rgba(9, 23, 50, 0.09);
 }
 .section-title {
   letter-spacing: 0.2px;
@@ -649,13 +649,13 @@ body {
 .poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card, .kc-folder-card {
   border-radius: 18px !important;
   border-color: rgba(204, 132, 12, 0.34) !important;
-  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.08) !important;
+  box-shadow: 0 10px 26px rgba(9, 23, 50, 0.08) !important;
 }
 .bottom-nav {
   box-shadow: 0 -6px 24px rgba(46, 8, 14, 0.10) !important;
 }
 .nav-btn.active {
-  background: linear-gradient(135deg, rgba(204, 132, 12, 0.22), rgba(123, 22, 32, 0.10)) !important;
+  background: linear-gradient(135deg, rgba(204, 132, 12, 0.22), rgba(18, 42, 86, 0.10)) !important;
   box-shadow: inset 0 0 0 1px rgba(204, 132, 12, 0.36);
 }
 /* Real Full-Screen Ring Light Visual Boost */
@@ -714,7 +714,7 @@ header.kc-native-appbar #sync-label {
 /* Grand Royal Manch Hub Cards */
 .kc-manch-hub-hero {
   background: radial-gradient(circle at 88% 14%, rgba(252, 226, 154, 0.28), transparent 48%),
-              linear-gradient(145deg, #68101A 0%, #8E490A 56%, #3D0810 100%);
+              linear-gradient(145deg, #0F244B 0%, #8E490A 56%, #07132A 100%);
   border: 2px solid #F3D47E;
   border-radius: 22px;
   padding: 16px 16px 15px;
@@ -755,9 +755,9 @@ header.kc-native-appbar #sync-label {
   padding: 16px 15px;
   gap: 14px;
   border: 2px solid var(--gold);
-  background: linear-gradient(135deg, #5F1018 0%, #8A470B 60%, #3E0910 100%);
+  background: linear-gradient(135deg, #0D2042 0%, #8A470B 60%, #07142B 100%);
   color: #FFF9EC;
-  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.24);
+  box-shadow: 0 12px 28px rgba(9, 23, 50, 0.24);
 }
 @media (min-width: 640px) {
   .kc-manch-grand-card.is-featured { grid-column: span 2; }
@@ -800,7 +800,7 @@ header.kc-native-appbar #sync-label {
   padding: 10px 12px;
   margin-bottom: 12px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #5F1018 0%, #8A470B 100%);
+  background: linear-gradient(135deg, #0D2042 0%, #8A470B 100%);
   border: 1.5px solid #F3D47E;
   color: #FFF9EC;
   box-shadow: var(--shadow);
@@ -939,4 +939,313 @@ header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
   header.kc-native-appbar .kc-native-hdr-actions .icon-btn,
   header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn { width: 35px !important; height: 35px !important; min-width: 35px !important; font-size: 15.5px !important; }
   header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn { width: 36px !important; height: 36px !important; min-width: 36px !important; }
+}
+
+/* ==================== IDEAL FLAGSHIP POLISH: 4-ICON HEADER, DECLUTTERED HOME & CHAUPAL SAHITYA CORNER ==================== */
+/* 1. Move Theme Toggle to Profile Menu Sheet -> Clean Spacious 4-Icon Header (Search, Notif, Admin, Profile) */
+header.kc-native-appbar #theme-toggle-btn {
+  display: none !important;
+}
+
+/* 2. Remove redundant duplicate 4-tile Gateway grid on Home (Story Rings already provide 1-tap access!) -> Poems appear higher above the fold! */
+#tab-poems .kc-gateway-card .kc-gateway-hdr,
+#tab-poems .kc-gateway-card .quick-grid {
+  display: none !important;
+}
+#tab-poems .kc-gateway-card {
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  margin-bottom: 10px !important;
+}
+
+/* 3. Ideal Chaupal Sahitya Editorial Corner (Content Above the Fold!) */
+#tab-sahitya > .back-bar {
+  display: none !important;
+}
+.kc-sahitya-topbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #0E2247 0%, #07142B 62%, #040B1A 100%);
+  border: 1.5px solid #F3D47E;
+  box-shadow: 0 8px 22px rgba(9, 23, 50, 0.22);
+  margin-bottom: 10px;
+}
+.kc-sahitya-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(247, 220, 139, 0.65);
+  background: rgba(255, 255, 255, 0.12);
+  color: #FEF08A;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.kc-sahitya-manage-btn {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #FDE047;
+  background: linear-gradient(135deg, #F6DA86, #C6922C);
+  color: #050D1E;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.kc-sahitya-av-bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  overflow-x: auto;
+  padding: 4px 2px 8px;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.kc-sahitya-av-bar::-webkit-scrollbar { display: none; }
+.kc-sahitya-av-item {
+  flex: 0 0 auto;
+  width: 68px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+}
+.kc-sahitya-av-ring {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  padding: 2.5px;
+  background: linear-gradient(135deg, rgba(198, 146, 44, 0.45), rgba(18, 42, 86, 0.45));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.kc-sahitya-av-item.active .kc-sahitya-av-ring {
+  background: linear-gradient(135deg, #FDE047, #C6922C, #991B1B);
+  box-shadow: 0 4px 14px rgba(198, 146, 44, 0.45);
+  transform: scale(1.05);
+}
+.kc-sahitya-av-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  border: 2px solid var(--bg);
+  display: block;
+}
+.kc-sahitya-av-core,
+.kc-sahitya-av-init {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #122A56, #A85B10);
+  border: 2px solid var(--bg);
+  color: #FEF08A;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 800;
+}
+.kc-sahitya-av-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: center;
+  line-height: 1.2;
+  max-width: 68px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kc-sahitya-av-item.active .kc-sahitya-av-name {
+  color: var(--primary);
+  font-weight: 900;
+}
+.kc-sahitya-active-poet-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 7px 11px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  font-size: 12px;
+  color: var(--primary);
+}
+.kc-sahitya-genre-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  scrollbar-width: none;
+}
+.kc-sahitya-genre-strip::-webkit-scrollbar { display: none; }
+.kc-sahitya-gpill {
+  flex: 0 0 auto;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kc-sahitya-gpill.active {
+  background: linear-gradient(135deg, #122A56, #9E530B);
+  color: #FEF08A;
+  border-color: var(--gold);
+}
+
+/* ==================== STRICT ADMIN-ONLY VISIBILITY & ZERO-WAIT INSTANT LAUNCH ==================== */
+body:not(.kc-is-admin) #kc-hdr-admin-btn,
+body:not(.kc-is-admin) .kc-admin-only {
+  display: none !important;
+}
+#splash-screen {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* ==================== SIGNATURE ROYAL SARASWAT VISUAL SIGNATURE (UNIQUE & LUXURIOUS) ==================== */
+/* 1. Bespoke Midnight Sapphire & Sovereign Gold Header with Hairline Gold Rim */
+header.app-header.kc-native-appbar {
+  background: linear-gradient(108deg, #061236 0%, #0E244F 54%, #18366B 100%) !important;
+  border-bottom: 1.5px solid rgba(245, 202, 99, 0.62) !important;
+  box-shadow: 0 6px 24px rgba(6, 18, 54, 0.28) !important;
+}
+header.kc-native-appbar .brand-seal {
+  background: #FFFFFF !important;
+  border: 2px solid #F5CA63 !important;
+  box-shadow: 0 0 0 2px rgba(210, 126, 6, 0.32), 0 4px 12px rgba(0, 0, 0, 0.35) !important;
+}
+header.kc-native-appbar .kc-appbar-title {
+  background: linear-gradient(180deg, #FFF7DB 0%, #F5CA63 62%, #D98A12 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.45));
+}
+
+/* 2. Bespoke Royal Darbar Hero & Spotlight with Luminous Golden Filigree Glow */
+#tab-poems .kc-royal-darbar-hero,
+.kc-royal-darbar-hero {
+  background: radial-gradient(circle at 86% 14%, rgba(235, 168, 39, 0.24), transparent 44%),
+              radial-gradient(circle at 12% 92%, rgba(210, 126, 6, 0.16), transparent 48%),
+              linear-gradient(135deg, #071436 0%, #102755 56%, #183870 100%) !important;
+  border: 1.5px solid rgba(245, 202, 99, 0.65) !important;
+  box-shadow: 0 12px 30px rgba(6, 18, 54, 0.24), inset 0 1px 0 rgba(255, 244, 204, 0.28) !important;
+}
+.spotlight-card,
+.jayanti-card,
+.about-banner,
+.profile-hero {
+  background: radial-gradient(circle at 88% 12%, rgba(235, 168, 39, 0.22), transparent 45%),
+              linear-gradient(142deg, #061233 0%, #0F2652 58%, #18376D 100%) !important;
+  border: 1.5px solid rgba(245, 202, 99, 0.58) !important;
+  box-shadow: 0 12px 28px rgba(6, 18, 54, 0.22) !important;
+}
+
+/* 3. Story Rings with Official Saraswat Navy + Gold Aura */
+.kc-story-ring {
+  background: linear-gradient(135deg, #F6CE6B 0%, #D27E06 50%, #0D224A 100%) !important;
+  box-shadow: 0 4px 12px rgba(6, 18, 54, 0.20) !important;
+}
+.kc-story-item.is-live .kc-story-ring {
+  background: linear-gradient(135deg, #F59E0B 0%, #EF4444 55%, #0D224A 100%) !important;
+}
+
+/* 4. Signature Elevated Poem Poster Cards & Smooth Tactile Feel */
+.kc-cine-card {
+  border: 1px solid rgba(210, 126, 6, 0.30) !important;
+  box-shadow: 0 8px 22px rgba(6, 18, 54, 0.09) !important;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+}
+.kc-cine-card:active {
+  transform: scale(0.982) !important;
+}
+.kc-poster-genre-pill {
+  background: rgba(6, 18, 54, 0.84) !important;
+  border: 1px solid rgba(245, 202, 99, 0.65) !important;
+  color: #FEF08A !important;
+}
+
+/* 5. Refined Glassmorphic Bottom Nav with Golden Active Indicator */
+.bottom-nav {
+  border-top: 1.5px solid rgba(210, 126, 6, 0.34) !important;
+  box-shadow: 0 -6px 24px rgba(6, 18, 54, 0.10) !important;
+}
+.bottom-nav .nav-item.active {
+  color: var(--primary) !important;
+}
+.bottom-nav .nav-item.active::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 3px;
+  margin: 2px auto 0;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #D27E06, #F5CA63);
+}
+
+/* 6. Floating Compose FAB in Royal Navy & Sovereign Gold */
+#kc-native-fab,
+.kc-native-fab {
+  background: linear-gradient(135deg, #0D224A 0%, #1B3E78 52%, #D27E06 100%) !important;
+  border: 2px solid #F6CE6B !important;
+  box-shadow: 0 10px 26px rgba(6, 18, 54, 0.36) !important;
+}
+
+/* 7. Jayanti / Tribute Artistic Emblem Avatar (Zero Ugly 2-Letter Circles!) */
+.jayanti-bday-avatar.kc-emblem-crest {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, #FFF2C2, #EBA827, #D27E06, #0D224A);
+  box-shadow: 0 6px 20px rgba(6, 18, 54, 0.45), 0 0 0 2px rgba(245, 202, 99, 0.38);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+.jayanti-bday-avatar.kc-emblem-crest img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: #FFFFFF;
+}
+.jayanti-bday-avatar.kc-tribute-diya {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #1D3B73 0%, #091732 68%, #040B1A 100%);
+  border: 2.5px solid #F5CA63;
+  box-shadow: 0 6px 20px rgba(6, 18, 54, 0.52), inset 0 0 18px rgba(245, 202, 99, 0.34);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }

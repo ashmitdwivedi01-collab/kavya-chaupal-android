@@ -52,7 +52,7 @@ try {
 }
 
 var MOOD_OPTIONS = [
-  { id: "प्रेम व श्रृंगार", label: "🌹 प्रेम व श्रृंगार", pal1: "#7B1620", pal2: "#2C070E", accent: "#F7DC8B", text: "#FFF8EA", motif: "🌹" },
+  { id: "प्रेम व श्रृंगार", label: "🌹 प्रेम व श्रृंगार", pal1: "#122A56", pal2: "#2C070E", accent: "#F7DC8B", text: "#FFF8EA", motif: "🌹" },
   { id: "विरह, तन्हाई व स्मृति", label: "🥀 विरह, तन्हाई व स्मृति", pal1: "#2E1730", pal2: "#120814", accent: "#F3D47E", text: "#FAF0F5", motif: "🥀" },
   { id: "करुणा व संवेदना", label: "🕯️ करुणा व संवेदना", pal1: "#2A1E3D", pal2: "#120D1F", accent: "#F3D47E", text: "#F6EFE2", motif: "🕯️" },
   { id: "माँ, ममता व मातृत्व", label: "🤱 माँ, ममता व मातृत्व", pal1: "#6D2818", pal2: "#2B0E07", accent: "#FDE68A", text: "#FFF9EC", motif: "🤱" },
@@ -66,9 +66,9 @@ var MOOD_OPTIONS = [
   { id: "जीवन-संघर्ष व आशा", label: "🏔️ जीवन-संघर्ष व आशा", pal1: "#1E3A5F", pal2: "#0B192C", accent: "#FCD34D", text: "#F0F9FF", motif: "🏔️" },
   { id: "प्रेरणा व दर्शन", label: "☀️ प्रेरणा व दर्शन", pal1: "#78350F", pal2: "#3B1706", accent: "#FCD34D", text: "#FFFBEB", motif: "☀️" },
   { id: "विचार, चिन्तन व आत्ममंथन", label: "🤔 विचार, चिन्तन व आत्ममंथन", pal1: "#27374D", pal2: "#0F172A", accent: "#E2E8F0", text: "#F8FAFC", motif: "💭" },
-  { id: "कवि, कविता व काव्य-मंच", label: "✒️ कवि, कविता व काव्य-मंच", pal1: "#5B1118", pal2: "#220509", accent: "#F7DC8B", text: "#FFF8EA", motif: "✒️" },
+  { id: "कवि, कविता व काव्य-मंच", label: "✒️ कवि, कविता व काव्य-मंच", pal1: "#0C1E3E", pal2: "#220509", accent: "#F7DC8B", text: "#FFF8EA", motif: "✒️" },
   { id: "गुरु, शिक्षक व मित्रता", label: "🤝 गुरु, शिक्षक व मित्रता", pal1: "#4A2E14", pal2: "#1E1207", accent: "#FDE68A", text: "#FFFBEB", motif: "🤝" },
-  { id: "भक्ति व आध्यात्म", label: "🙏 भक्ति व आध्यात्म", pal1: "#6B111B", pal2: "#3E0B14", accent: "#F7DC8B", text: "#FFF7E6", motif: "🛕" },
+  { id: "भक्ति व आध्यात्म", label: "🙏 भक्ति व आध्यात्म", pal1: "#6B111B", pal2: "#08152D", accent: "#F7DC8B", text: "#FFF7E6", motif: "🛕" },
   { id: "श्री राम-सीता भक्ति", label: "🏹 श्री राम-सीता भक्ति", pal1: "#92400E", pal2: "#3B1604", accent: "#FDE047", text: "#FFFBEB", motif: "🏹" },
   { id: "श्री कृष्ण-राधा भक्ति", label: "🪈 श्री कृष्ण-राधा भक्ति", pal1: "#1E3A8A", pal2: "#0D1B44", accent: "#FDE047", text: "#EFF6FF", motif: "🪈" },
   { id: "शिव, हनुमान व शक्ति भक्ति", label: "🔱 शिव, हनुमान व शक्ति भक्ति", pal1: "#581C3E", pal2: "#210716", accent: "#FDBA74", text: "#FFF7ED", motif: "🔱" },
@@ -2173,7 +2173,7 @@ function queueEmailAlertInCloud(recipientEmail, subjectText, bodyText, refId) {
       subject: appNm + " — " + (subjectText || "नई सूचना"),
       text: (bodyText || "") + "\n\n— " + appNm,
       html: "<div style=\"font-family:sans-serif; padding:16px; border:1px solid #C6922C; border-radius:12px;\">" +
-              "<h3 style=\"color:#7B1620; margin:0 0 8px;\">" + esc(subjectText || "नई सूचना") + "</h3>" +
+              "<h3 style=\"color:#122A56; margin:0 0 8px;\">" + esc(subjectText || "नई सूचना") + "</h3>" +
               "<p style=\"margin:0 0 12px; line-height:1.6;\">" + esc(bodyText || "").replace(/\n/g, "<br>") + "</p>" +
               "<div style=\"font-size:12px; color:#6C5547;\">— " + esc(appNm) + "</div>" +
             "</div>"
@@ -2302,7 +2302,7 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
 
   // Subtle decorative lotus / mandala rings
   ctx.save();
-  ctx.strokeStyle = isLight ? "rgba(123, 22, 32, 0.08)" : "rgba(247, 220, 139, 0.12)";
+  ctx.strokeStyle = isLight ? "rgba(18, 42, 86, 0.08)" : "rgba(247, 220, 139, 0.12)";
   ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(W / 2, H * 0.52, 390, 0, Math.PI * 2); ctx.stroke();
   ctx.beginPath(); ctx.arc(W / 2, H * 0.52, 305, 0, Math.PI * 2); ctx.stroke();
@@ -2313,7 +2313,7 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
   ctx.lineWidth = 7;
   ctx.strokeRect(32, 32, W - 64, H - 64);
 
-  ctx.strokeStyle = isLight ? "rgba(123, 22, 32, 0.32)" : "rgba(247, 220, 139, 0.42)";
+  ctx.strokeStyle = isLight ? "rgba(18, 42, 86, 0.32)" : "rgba(247, 220, 139, 0.42)";
   ctx.lineWidth = 2;
   ctx.strokeRect(50, 50, W - 100, H - 100);
 
@@ -2340,8 +2340,8 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
   var pillW = Math.min(W - 180, ctx.measureText(pillText).width + 52);
   var pillX = (W - pillW) / 2;
   var pillY = 138;
-  ctx.fillStyle = isLight ? "rgba(123, 22, 32, 0.08)" : "rgba(255, 248, 234, 0.10)";
-  ctx.strokeStyle = isLight ? "rgba(123, 22, 32, 0.35)" : "rgba(247, 220, 139, 0.45)";
+  ctx.fillStyle = isLight ? "rgba(18, 42, 86, 0.08)" : "rgba(255, 248, 234, 0.10)";
+  ctx.strokeStyle = isLight ? "rgba(18, 42, 86, 0.35)" : "rgba(247, 220, 139, 0.45)";
   ctx.lineWidth = 1.5;
   ctx.beginPath();
   if (ctx.roundRect) {
@@ -2352,7 +2352,7 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
   ctx.fill();
   ctx.stroke();
 
-  ctx.fillStyle = isLight ? "#7B1620" : "#FCE49C";
+  ctx.fillStyle = isLight ? "#122A56" : "#FCE49C";
   ctx.fillText(pillText, W / 2, pillY + 28);
 
   // Optional Poem Title just above the inner verse card
@@ -3494,7 +3494,7 @@ function renderGlobalActiveCallBanner() {
     var cs = chaupalSocialState.activeCallSession;
     b.style.display = "block";
     b.innerHTML =
-      "<div style=\"padding:11px 14px; border-radius:16px; background:linear-gradient(135deg, #5B1118 0%, #2B080D 100%); color:#FFF9EC; border:1.5px solid #F7DC8B; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
+      "<div style=\"padding:11px 14px; border-radius:16px; background:linear-gradient(135deg, #0C1E3E 0%, #050E22 100%); color:#FFF9EC; border:1.5px solid #F7DC8B; display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
         "<div style=\"cursor:pointer;\" onclick=\"chaupalSocialState.subTab=\'call\'; switchTab(\'social\')\"><div style=\"font-size:11.5px; color:#FCE49C; font-weight:700;\">" + (cs.type === "audio" ? "🎙️ ऑडियो कॉन्फ्रेंस सक्रिय" : "🎥 वीडियो कॉन्फ्रेंस सक्रिय") + "</div><div style=\"font-size:13.5px; font-weight:700;\">" + esc(cs.target) + "</div></div>" +
         "<div style=\"display:flex; gap:7px;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"chaupalSocialState.subTab=\'call\'; switchTab(\'social\')\">📺 कॉल स्क्रीन खोलें</button><button type=\"button\" class=\"action-btn danger\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"stopChaupalCallSession()\">📞 काटें</button></div>" +
       "</div>";
@@ -3836,9 +3836,9 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
     ov.style.cssText = "position:fixed;inset:0;z-index:999999;background:rgba(12,4,8,0.88);display:flex;align-items:center;justify-content:center;padding:16px;";
     ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
     ov.innerHTML =
-      '<div style="width:100%;max-width:400px;background:#FFF9EE;color:#2B070C;border-radius:20px;padding:16px;border:2px solid #D97706;text-align:center;max-height:92vh;overflow-y:auto;">' +
+      '<div style="width:100%;max-width:400px;background:#FFF9EE;color:#050E22;border-radius:20px;padding:16px;border:2px solid #D97706;text-align:center;max-height:92vh;overflow-y:auto;">' +
         '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">' +
-          '<strong style="font-size:14.5px;color:#7B1620;">📥 HD कार्ड फ़ोन में सेव करें</strong>' +
+          '<strong style="font-size:14.5px;color:#122A56;">📥 HD कार्ड फ़ोन में सेव करें</strong>' +
           '<button type="button" id="kc-hds-close" style="border:none;background:#FDE68A;color:#451A03;border-radius:999px;width:28px;height:28px;font-weight:900;cursor:pointer;">✕</button>' +
         '</div>' +
         '<img src="' + dataUrl + '" alt="HD कार्ड" style="width:100%;max-height:52vh;object-fit:contain;border-radius:14px;border:2px solid #D97706;margin-bottom:10px;background:#1A0408;" />' +
@@ -3848,7 +3848,7 @@ window.kcOpenCardSaveFallbackSheet = function(dataUrl, fileName, shareTitle, sha
         '</div>' +
         '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
           '<button type="button" id="kc-hds-wa" style="padding:9px 14px;border-radius:12px;border:none;background:#15803D;color:#FFF;font-size:12.5px;font-weight:800;cursor:pointer;">📲 WhatsApp पर भेजें</button>' +
-          '<button type="button" id="kc-hds-ok" style="padding:9px 14px;border-radius:12px;border:1.5px solid #D97706;background:#FFF;color:#7B1620;font-size:12.5px;font-weight:800;cursor:pointer;">ठीक है</button>' +
+          '<button type="button" id="kc-hds-ok" style="padding:9px 14px;border-radius:12px;border:1.5px solid #D97706;background:#FFF;color:#122A56;font-size:12.5px;font-weight:800;cursor:pointer;">ठीक है</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(ov);
@@ -4072,7 +4072,7 @@ function kcHarmonizePortraitToBackdrop(portraitImg, targetSize, bgHexInner, bgHe
     try { imgData = octx.getImageData(0, 0, sz, sz); } catch (eCors) { imgData = null; }
 
     var parseHex = function(hx) {
-      var h = String(hx || "#5B1118").replace("#", "");
+      var h = String(hx || "#0C1E3E").replace("#", "");
       if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
       var n = parseInt(h, 16) || 0x5B1118;
       return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
@@ -4294,18 +4294,35 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
   var drawPortraitMedallion = function(cx, cy, r, bgIn, bgOut, ringColor1, ringColor2) {
     ctx.save();
-    var halo = ctx.createRadialGradient(cx, cy, r * 0.78, cx, cy, r + 34);
-    halo.addColorStop(0, "rgba(216, 168, 85, 0.34)");
-    halo.addColorStop(1, "rgba(216, 168, 85, 0)");
+    var halo = ctx.createRadialGradient(cx, cy, r * 0.72, cx, cy, r + 42);
+    halo.addColorStop(0, "rgba(235, 168, 39, 0.38)");
+    halo.addColorStop(1, "rgba(235, 168, 39, 0)");
     ctx.fillStyle = halo;
     ctx.beginPath();
-    ctx.arc(cx, cy, r + 34, 0, Math.PI * 2);
+    ctx.arc(cx, cy, r + 42, 0, Math.PI * 2);
     ctx.fill();
+
+    // Decorative 16-petal outer golden lotus filigree around medallion
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.strokeStyle = ringColor1;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 2;
+    for (var lp = 0; lp < 16; lp++) {
+      ctx.rotate((Math.PI * 2) / 16);
+      ctx.beginPath();
+      ctx.moveTo(0, -(r + 6));
+      ctx.quadraticCurveTo(14, -(r + 22), 0, -(r + 30));
+      ctx.quadraticCurveTo(-14, -(r + 22), 0, -(r + 6));
+      ctx.stroke();
+    }
+    ctx.restore();
 
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.clip();
+
     if (portraitImg && portraitImg.naturalWidth > 0) {
       var hCvs = kcHarmonizePortraitToBackdrop(portraitImg, Math.round(r * 2), bgIn, bgOut);
       if (hCvs) {
@@ -4315,17 +4332,130 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
         var side = Math.min(iw, ih);
         ctx.drawImage(portraitImg, (iw - side) / 2, Math.max(0, (ih - side) * 0.2), side, side, cx - r, cy - r, r * 2, r * 2);
       }
-    } else {
-      var mBg = ctx.createRadialGradient(cx, cy - 20, 12, cx, cy, r);
-      mBg.addColorStop(0, bgIn);
-      mBg.addColorStop(1, bgOut);
-      ctx.fillStyle = mBg;
+    } else if (isDeath) {
+      // MUSEUM-GRADE SACRED GOLDEN DIYA & PEARL LOTUS TRIBUTE MEDALLION (ZERO ugly 2-letter initials!)
+      var tBg = ctx.createRadialGradient(cx, cy - r * 0.15, 10, cx, cy, r);
+      tBg.addColorStop(0, "#1D3C75");
+      tBg.addColorStop(0.58, "#0A1B3D");
+      tBg.addColorStop(1, "#040B1C");
+      ctx.fillStyle = tBg;
       ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
-      ctx.fillStyle = ringColor1;
+
+      var flGlow = ctx.createRadialGradient(cx, cy - r * 0.18, 4, cx, cy - r * 0.12, r * 0.72);
+      flGlow.addColorStop(0, "rgba(255, 241, 178, 0.85)");
+      flGlow.addColorStop(0.4, "rgba(235, 168, 39, 0.34)");
+      flGlow.addColorStop(1, "rgba(235, 168, 39, 0)");
+      ctx.fillStyle = flGlow;
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.12, r * 0.72, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = "rgba(245, 202, 99, 0.28)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.68, 0, Math.PI * 2); ctx.stroke();
+
+      for (var pi = -2; pi <= 2; pi++) {
+        ctx.save();
+        ctx.translate(cx, cy + r * 0.36);
+        ctx.rotate(pi * 0.30);
+        var petG = ctx.createLinearGradient(0, -r * 0.34, 0, 12);
+        petG.addColorStop(0, "rgba(255, 250, 238, 0.92)");
+        petG.addColorStop(1, "rgba(235, 192, 118, 0.55)");
+        ctx.fillStyle = petG;
+        ctx.beginPath();
+        ctx.moveTo(0, 6);
+        ctx.quadraticCurveTo(r * 0.18, -r * 0.18, 0, -r * 0.34);
+        ctx.quadraticCurveTo(-r * 0.18, -r * 0.18, 0, 6);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      var bowlG = ctx.createLinearGradient(cx - r * 0.44, cy + r * 0.08, cx + r * 0.44, cy + r * 0.36);
+      bowlG.addColorStop(0, "#B46708");
+      bowlG.addColorStop(0.45, "#F6CE6B");
+      bowlG.addColorStop(1, "#9E5606");
+      ctx.fillStyle = bowlG;
+      ctx.beginPath();
+      ctx.moveTo(cx - r * 0.42, cy + r * 0.12);
+      ctx.quadraticCurveTo(cx, cy + r * 0.46, cx + r * 0.42, cy + r * 0.12);
+      ctx.quadraticCurveTo(cx, cy + r * 0.22, cx - r * 0.42, cy + r * 0.12);
+      ctx.closePath();
+      ctx.fill();
+
+      var flOuter = ctx.createLinearGradient(cx, cy - r * 0.52, cx, cy + r * 0.10);
+      flOuter.addColorStop(0, "#FFFDF0");
+      flOuter.addColorStop(0.45, "#FCD34D");
+      flOuter.addColorStop(1, "#D97706");
+      ctx.fillStyle = flOuter;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.52);
+      ctx.bezierCurveTo(cx + r * 0.22, cy - r * 0.16, cx + r * 0.18, cy + r * 0.12, cx, cy + r * 0.14);
+      ctx.bezierCurveTo(cx - r * 0.18, cy + r * 0.12, cx - r * 0.22, cy - r * 0.16, cx, cy - r * 0.52);
+      ctx.fill();
+      ctx.fillStyle = "#FFFDF7";
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.30);
+      ctx.bezierCurveTo(cx + r * 0.09, cy - r * 0.08, cx + r * 0.07, cy + r * 0.08, cx, cy + r * 0.10);
+      ctx.bezierCurveTo(cx - r * 0.07, cy + r * 0.08, cx - r * 0.09, cy - r * 0.08, cx, cy - r * 0.30);
+      ctx.fill();
+
+      ctx.fillStyle = "rgba(6, 18, 54, 0.84)";
+      ctx.fillRect(cx - r, cy + r * 0.54, r * 2, r * 0.46);
+      ctx.strokeStyle = "rgba(245, 202, 99, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.54); ctx.lineTo(cx + r, cy + r * 0.54); ctx.stroke();
+      ctx.fillStyle = "#F6CE6B";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = "700 80px 'Yatra One', serif";
-      ctx.fillText((typeof initials === "function" ? initials(poetName) : poetName.slice(0, 2)), cx, cy + 4);
+      ctx.font = "700 " + Math.round(r * 0.145) + "px 'Noto Sans Devanagari', sans-serif";
+      ctx.fillText("✦ सादर श्रद्धांजलि ✦", cx, cy + r * 0.72);
+    } else {
+      // MUSEUM-GRADE ROYAL SARASWAT CREST MEDALLION FOR EXTERNAL JAYANTI / BIRTHDAY POETS (ZERO ugly 2-letter initials!)
+      var jBg = ctx.createRadialGradient(cx, cy - r * 0.1, 14, cx, cy, r);
+      jBg.addColorStop(0, "#FFFDF7");
+      jBg.addColorStop(0.76, "#F7EEDB");
+      jBg.addColorStop(1, "#E5CFA2");
+      ctx.fillStyle = jBg;
+      ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+
+      if (logoImg && logoImg.naturalWidth > 0) {
+        var lw = logoImg.naturalWidth, lh = logoImg.naturalHeight;
+        var cropS = Math.round(Math.min(lw, lh) * 0.74);
+        var sxL = Math.round((lw - cropS) / 2);
+        var syL = Math.round(lh * 0.015);
+        ctx.drawImage(logoImg, sxL, syL, cropS, cropS, cx - r * 0.92, cy - r * 0.96, r * 1.84, r * 1.84);
+      } else {
+        var fBg = ctx.createRadialGradient(cx, cy - 16, 12, cx, cy, r);
+        fBg.addColorStop(0, "#1D3B73");
+        fBg.addColorStop(1, "#061236");
+        ctx.fillStyle = fBg;
+        ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+        ctx.strokeStyle = "#F5CA63";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.42, cy + r * 0.25);
+        ctx.quadraticCurveTo(cx - r * 0.18, cy + r * 0.08, cx, cy + r * 0.24);
+        ctx.quadraticCurveTo(cx + r * 0.18, cy + r * 0.08, cx + r * 0.42, cy + r * 0.25);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(cx - r * 0.12, cy + r * 0.18);
+        ctx.quadraticCurveTo(cx + r * 0.15, cy - r * 0.22, cx + r * 0.34, cy - r * 0.46);
+        ctx.quadraticCurveTo(cx + r * 0.04, cy - r * 0.32, cx - r * 0.12, cy + r * 0.18);
+        ctx.fillStyle = "#F5CA63";
+        ctx.fill();
+      }
+
+      ctx.fillStyle = "rgba(6, 18, 54, 0.90)";
+      ctx.fillRect(cx - r, cy + r * 0.56, r * 2, r * 0.44);
+      ctx.strokeStyle = "#F5CA63";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(cx - r, cy + r * 0.56); ctx.lineTo(cx + r, cy + r * 0.56); ctx.stroke();
+      ctx.fillStyle = "#FEF08A";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "700 " + Math.round(r * 0.145) + "px 'Noto Sans Devanagari', sans-serif";
+      ctx.fillText("✦ सारस्वत वन्दन ✦", cx, cy + r * 0.73);
     }
     ctx.restore();
 
@@ -4334,13 +4464,13 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     rg.addColorStop(0.5, ringColor2);
     rg.addColorStop(1, ringColor1);
     ctx.strokeStyle = rg;
-    ctx.lineWidth = 7;
+    ctx.lineWidth = 7.5;
     ctx.beginPath();
     ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.strokeStyle = ringColor1;
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.50;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(cx, cy, r + 14, 0, Math.PI * 2);
@@ -4350,21 +4480,21 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
   var logoGold = ctx.createLinearGradient(0, 0, W, H);
   logoGold.addColorStop(0, "#FFF2C2");
-  logoGold.addColorStop(0.35, "#E2B15B");
-  logoGold.addColorStop(0.7, "#B7833E");
-  logoGold.addColorStop(1, "#F7DC8B");
+  logoGold.addColorStop(0.35, "#EBA827");
+  logoGold.addColorStop(0.7, "#D27E06");
+  logoGold.addColorStop(1, "#F6CE6B");
 
   if (th === "swarna_pandulipi") {
     var bg2 = ctx.createRadialGradient(W * 0.5, H * 0.28, 60, W * 0.5, H * 0.5, 900);
     bg2.addColorStop(0, "#FFFFFF");
-    bg2.addColorStop(0.55, "#F5EFE2");
-    bg2.addColorStop(1, "#DFCEB0");
+    bg2.addColorStop(0.55, "#F7F1E3");
+    bg2.addColorStop(1, "#E5D3AF");
     ctx.fillStyle = bg2;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
     ctx.translate(W / 2, 430);
-    ctx.strokeStyle = "rgba(183, 131, 62, 0.16)";
+    ctx.strokeStyle = "rgba(210, 126, 6, 0.18)";
     ctx.lineWidth = 2;
     for (var p2 = 0; p2 < 20; p2++) {
       ctx.rotate((Math.PI * 2) / 20);
@@ -4376,16 +4506,16 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     }
     ctx.restore();
 
-    ctx.strokeStyle = "#1F2233";
-    ctx.lineWidth = 6;
+    ctx.strokeStyle = "#0B1B3B";
+    ctx.lineWidth = 6.5;
     kcDrawRoundRect(ctx, 32, 32, W - 64, H - 64, 34);
     ctx.stroke();
-    ctx.strokeStyle = "#B7833E";
+    ctx.strokeStyle = "#D27E06";
     ctx.lineWidth = 2.5;
     kcDrawRoundRect(ctx, 48, 48, W - 96, H - 96, 26);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(183, 131, 62, 0.65)";
+    ctx.strokeStyle = "rgba(210, 126, 6, 0.65)";
     ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.moveTo(92, 230);
@@ -4393,55 +4523,55 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.quadraticCurveTo(W - 92, 84, W - 92, 230);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#1F2233", "#8E5E24", dateStr);
-    drawPortraitMedallion(W / 2, 445, 162, "#F5EFE2", "#C9AE82", "#B7833E", "#1F2233");
+    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#0B1B3B", "#B56808", dateStr);
+    drawPortraitMedallion(W / 2, 445, 162, "#F7F1E3", "#D8BE8B", "#D27E06", "#0B1B3B");
 
-    ctx.fillStyle = "#1F2233";
-    kcDrawRoundRect(ctx, W / 2 - 270, 636, 540, 54, 27);
+    ctx.fillStyle = "#0B1B3B";
+    kcDrawRoundRect(ctx, W / 2 - 275, 636, 550, 54, 27);
     ctx.fill();
-    ctx.strokeStyle = "#B7833E";
+    ctx.strokeStyle = "#EBA827";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    ctx.fillStyle = "#FFF5D6";
+    ctx.fillStyle = "#FFF4CE";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "700 28px 'Yatra One', serif";
     ctx.fillText("🪔 जन्मदिन की हार्दिक मंगलकामनाएँ 🪔", W / 2, 664);
 
-    ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.fillStyle = "rgba(255, 255, 255, 0.88)";
     kcDrawRoundRect(ctx, 94, 728, W - 188, 300, 26);
     ctx.fill();
-    ctx.strokeStyle = "#B7833E";
+    ctx.strokeStyle = "#D27E06";
     ctx.lineWidth = 2.2;
     ctx.stroke();
-    ctx.fillStyle = "rgba(183, 131, 62, 0.35)";
+    ctx.fillStyle = "rgba(210, 126, 6, 0.35)";
     ctx.font = "700 84px Georgia, serif";
     ctx.textAlign = "left";
     ctx.fillText("“", 118, 796);
     ctx.textAlign = "right";
     ctx.fillText("”", W - 118, 1006);
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 270, 32, "#0B1B3B");
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#7B1620";
+    ctx.fillStyle = "#0D224A";
     ctx.font = "700 50px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1110);
-    ctx.fillStyle = "#4A3A28";
+    ctx.fillStyle = "#B56808";
     ctx.font = "700 24px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1162);
 
-    ctx.fillStyle = "#1F2233";
+    ctx.fillStyle = "#0B1B3B";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 86);
 
   } else if (th === "pushpa_toran") {
-    ctx.fillStyle = "#FCFBF8";
+    ctx.fillStyle = "#FCFBF7";
     ctx.fillRect(0, 0, W, H);
 
     var lowG = ctx.createLinearGradient(0, 620, 0, H);
-    lowG.addColorStop(0, "#7B1620");
-    lowG.addColorStop(0.55, "#4E0B14");
-    lowG.addColorStop(1, "#1F2233");
+    lowG.addColorStop(0, "#153264");
+    lowG.addColorStop(0.55, "#0B1D40");
+    lowG.addColorStop(1, "#050E24");
     ctx.fillStyle = lowG;
     ctx.beginPath();
     ctx.moveTo(0, 668);
@@ -4461,12 +4591,12 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     for (var ti = 0; ti < 13; ti++) {
       var tx = 66 + ti * 79;
       var ty = 52 + Math.round(Math.sin((ti / 12) * Math.PI) * 26);
-      ctx.fillStyle = "#15803D";
+      ctx.fillStyle = "#166534";
       ctx.beginPath();
       ctx.ellipse(tx - 16, ty + 14, 15, 24, -0.35, 0, Math.PI * 2);
       ctx.ellipse(tx + 16, ty + 14, 15, 24, 0.35, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = (ti % 2 === 0) ? "#F59E0B" : "#EA580C";
+      ctx.fillStyle = (ti % 2 === 0) ? "#EBA827" : "#D27E06";
       ctx.beginPath();
       ctx.arc(tx, ty + 6, 18, 0, Math.PI * 2);
       ctx.fill();
@@ -4476,27 +4606,27 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
       ctx.fill();
     }
 
-    kcDrawLogoCrestHeader(ctx, W, 146, logoImg, "#1F2233", "#B7833E", dateStr);
-    drawPortraitMedallion(300, 442, 158, "#F5EFE2", "#D0BEA2", "#B7833E", "#7B1620");
+    kcDrawLogoCrestHeader(ctx, W, 146, logoImg, "#0B1B3B", "#D27E06", dateStr);
+    drawPortraitMedallion(300, 442, 158, "#F7F1E3", "#D8BE8B", "#D27E06", "#0D224A");
 
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#B7833E";
+    ctx.fillStyle = "#D27E06";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("✨ विशेष उत्सव दिवस ✨", 510, 344);
-    ctx.fillStyle = "#7B1620";
+    ctx.fillStyle = "#0D224A";
     ctx.font = "700 54px 'Yatra One', serif";
     ctx.fillText("जन्मदिन की", 510, 412);
-    ctx.fillStyle = "#1F2233";
+    ctx.fillStyle = "#C67608";
     ctx.fillText("मंगलकामनाएँ!", 510, 478);
-    ctx.fillStyle = "#5B4A3A";
+    ctx.fillStyle = "#3E4E6C";
     ctx.font = "600 21px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु व", 510, 540);
     ctx.fillText("यशस्वी काव्य-साधना प्रदान करें।", 510, 570);
 
     kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 686, 300, W - 180, 34, "#FFFDF7");
 
-    ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
+    ctx.strokeStyle = "rgba(246, 206, 107, 0.5)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(W / 2 - 200, 1020);
@@ -4504,33 +4634,33 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.stroke();
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 52px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1094);
-    ctx.fillStyle = "#F0EBE0";
+    ctx.fillStyle = "#E8DFC8";
     ctx.font = "600 24px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1146);
 
-    ctx.fillStyle = "rgba(247, 220, 139, 0.85)";
+    ctx.fillStyle = "rgba(246, 206, 107, 0.88)";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
 
-    ctx.strokeStyle = "#B7833E";
+    ctx.strokeStyle = "#D27E06";
     ctx.lineWidth = 6;
     kcDrawRoundRect(ctx, 22, 22, W - 44, H - 44, 30);
     ctx.stroke();
 
   } else if (th === "suryoday_gaurav") {
     var sGr = ctx.createLinearGradient(0, 0, 0, H);
-    sGr.addColorStop(0, "#F8E3B0");
-    sGr.addColorStop(0.32, "#C88A32");
-    sGr.addColorStop(0.62, "#6E131E");
-    sGr.addColorStop(1, "#1F2233");
+    sGr.addColorStop(0, "#F6D98C");
+    sGr.addColorStop(0.32, "#D27E06");
+    sGr.addColorStop(0.62, "#132D5E");
+    sGr.addColorStop(1, "#061230");
     ctx.fillStyle = sGr;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
-    ctx.fillStyle = "rgba(31, 34, 51, 0.86)";
+    ctx.fillStyle = "rgba(6, 18, 48, 0.90)";
     ctx.beginPath();
     ctx.moveTo(64, H - 56);
     ctx.lineTo(64, 340);
@@ -4544,19 +4674,19 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.stroke();
     ctx.restore();
 
-    kcDrawLogoCrestHeader(ctx, W, 152, logoImg, "#F7DC8B", "#F0EBE0", dateStr);
-    drawPortraitMedallion(W / 2, 462, 160, "#8E5A22", "#1F2233", "#FFF2C2", "#B7833E");
+    kcDrawLogoCrestHeader(ctx, W, 152, logoImg, "#F6CE6B", "#EFE7D6", dateStr);
+    drawPortraitMedallion(W / 2, 462, 160, "#1C3B72", "#07142E", "#FFF2C2", "#D27E06");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 44px 'Yatra One', serif";
     ctx.fillText("जन्मदिन की अनंत शुभकामनाएँ", W / 2, 676);
 
-    ctx.fillStyle = "rgba(255, 253, 247, 0.09)";
+    ctx.fillStyle = "rgba(255, 253, 247, 0.08)";
     kcDrawRoundRect(ctx, 110, 730, W - 220, 290, 24);
     ctx.fill();
-    ctx.strokeStyle = "rgba(247, 220, 139, 0.52)";
+    ctx.strokeStyle = "rgba(246, 206, 107, 0.55)";
     ctx.lineWidth = 2;
     ctx.stroke();
     kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 746, 256, W - 270, 32, "#FFFDF7");
@@ -4564,25 +4694,25 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fillStyle = "#FFF2C2";
     ctx.font = "700 50px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1104);
-    ctx.fillStyle = "#D0BEA2";
+    ctx.fillStyle = "#D4C8AF";
     ctx.font = "600 24px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1154);
 
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 94);
 
   } else if (th === "kavya_sandhya" || th === "serenity") {
     var nGr = ctx.createRadialGradient(W * 0.5, H * 0.30, 50, W * 0.5, H * 0.55, 920);
-    nGr.addColorStop(0, isDeath ? "#31243E" : "#2D324D");
-    nGr.addColorStop(0.55, "#1F2233");
-    nGr.addColorStop(1, "#0E101B");
+    nGr.addColorStop(0, isDeath ? "#1A3260" : "#1D3B73");
+    nGr.addColorStop(0.55, "#0B1B3B");
+    nGr.addColorStop(1, "#040A1A");
     ctx.fillStyle = nGr;
     ctx.fillRect(0, 0, W, H);
 
     ctx.save();
     [[145,155],[215,112],[855,126],[942,190],[132,370],[948,342],[152,650],[922,670],[260,240],[820,255]].forEach(function(pt, i) {
-      ctx.fillStyle = (i % 2 === 0) ? "rgba(247, 220, 139, 0.72)" : "rgba(255, 255, 255, 0.55)";
+      ctx.fillStyle = (i % 2 === 0) ? "rgba(246, 206, 107, 0.78)" : "rgba(255, 255, 255, 0.58)";
       ctx.beginPath();
       ctx.arc(pt[0], pt[1], (i % 3 === 0) ? 4 : 2.5, 0, Math.PI * 2);
       ctx.fill();
@@ -4593,7 +4723,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineWidth = 5;
     kcDrawRoundRect(ctx, 30, 30, W - 60, H - 60, 32);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(216, 168, 85, 0.45)";
+    ctx.strokeStyle = "rgba(235, 168, 39, 0.45)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(80, H - 80);
@@ -4603,24 +4733,24 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineTo(W - 80, H - 80);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 128, logoImg, "#F7DC8B", "#D0BEA2", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
-    drawPortraitMedallion(W / 2, 444, 166, "#363C5A", "#141726", "#FFF2C2", "#B7833E");
+    kcDrawLogoCrestHeader(ctx, W, 128, logoImg, "#F6CE6B", "#D8C9AB", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
+    drawPortraitMedallion(W / 2, 444, 166, "#1B3669", "#07122A", "#FFF2C2", "#D27E06");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 42px 'Yatra One', serif";
     ctx.fillText(isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : "जन्मदिन की अनंत मंगलकामनाएँ", W / 2, 666);
 
-    ctx.fillStyle = "#D0BEA2";
+    ctx.fillStyle = "#D8C9AB";
     ctx.font = "600 22px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(isDeath ? "आपकी कालजयी रचनाएँ सदैव साहित्य-जगत को आलोकित करती रहेंगी।" : "ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु और यशस्वी काव्य-साधना प्रदान करें।", W / 2, 712);
 
     [762, 1044].forEach(function(ry) {
       var rg2 = ctx.createLinearGradient(160, 0, W - 160, 0);
-      rg2.addColorStop(0, "rgba(216,168,85,0)");
-      rg2.addColorStop(0.5, "#E2B15B");
-      rg2.addColorStop(1, "rgba(216,168,85,0)");
+      rg2.addColorStop(0, "rgba(235,168,39,0)");
+      rg2.addColorStop(0.5, "#EBA827");
+      rg2.addColorStop(1, "rgba(235,168,39,0)");
       ctx.strokeStyle = rg2;
       ctx.lineWidth = 2.5;
       ctx.beginPath();
@@ -4630,82 +4760,82 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     });
     kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 774, 258, W - 210, 33, "#FFFDF7");
 
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 50px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1118);
-    ctx.fillStyle = "#D0BEA2";
+    ctx.fillStyle = "#D8C9AB";
     ctx.font = "600 23px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1168);
 
-    ctx.fillStyle = "rgba(247, 220, 139, 0.8)";
+    ctx.fillStyle = "rgba(246, 206, 107, 0.85)";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
+    ctx.fillText((isDeath ? "विनम्र श्रद्धांजलि" : "सादर मंगलकामनाएँ") + " — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
 
   } else if (th === "rajasi_makhmal") {
     var mGr = ctx.createLinearGradient(0, 0, W, H);
-    mGr.addColorStop(0, "#7B1620");
-    mGr.addColorStop(0.5, "#4A0B12");
-    mGr.addColorStop(1, "#1F2233");
+    mGr.addColorStop(0, "#1A386E");
+    mGr.addColorStop(0.5, "#0B1C3E");
+    mGr.addColorStop(1, "#050D22");
     ctx.fillStyle = mGr;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.fillStyle = "#FCFBF8";
+    ctx.fillStyle = "#FCFBF7";
     kcDrawRoundRect(ctx, 56, 224, W - 112, H - 294, 34);
     ctx.fill();
     ctx.strokeStyle = logoGold;
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 94, logoImg, "#FFF2C2", "#F7DC8B", "");
-    drawPortraitMedallion(W / 2, 340, 152, "#F0EBE0", "#C8B18A", "#B7833E", "#7B1620");
+    kcDrawLogoCrestHeader(ctx, W, 94, logoImg, "#FFF2C2", "#F6CE6B", "");
+    drawPortraitMedallion(W / 2, 340, 152, "#F5EFE2", "#D4B67B", "#D27E06", "#0D224A");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#B7833E";
+    ctx.fillStyle = "#C67608";
     ctx.font = "700 21px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(dateStr, W / 2, 536);
 
-    ctx.fillStyle = "#7B1620";
+    ctx.fillStyle = "#0D224A";
     ctx.font = "700 46px 'Yatra One', serif";
     ctx.fillText("जन्मदिन की हार्दिक शुभकामनाएँ", W / 2, 594);
 
-    ctx.fillStyle = "#F5EFE2";
+    ctx.fillStyle = "#F7F1E3";
     kcDrawRoundRect(ctx, 114, 650, W - 228, 300, 24);
     ctx.fill();
-    ctx.strokeStyle = "#D0BEA2";
+    ctx.strokeStyle = "#DFC389";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 270, 32, "#0B1B3B");
 
-    ctx.fillStyle = "#1F2233";
+    ctx.fillStyle = "#0B1B3B";
     ctx.font = "700 52px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1036);
-    ctx.fillStyle = "#7B1620";
+    ctx.fillStyle = "#B56808";
     ctx.font = "700 24px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1090);
 
-    ctx.fillStyle = "#1F2233";
+    ctx.fillStyle = "#0B1B3B";
     kcDrawRoundRect(ctx, 130, 1142, W - 260, 56, 28);
     ctx.fill();
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल साहित्य परिवार", W / 2, 1170);
 
-    ctx.fillStyle = "#F0EBE0";
+    ctx.fillStyle = "#E8DFC8";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("📱 " + cleanUrlDisp, W / 2, H - 34);
 
   } else {
     var dGr = ctx.createRadialGradient(W * 0.72, H * 0.28, 60, W * 0.5, H * 0.5, 960);
-    dGr.addColorStop(0, "#313654");
-    dGr.addColorStop(0.52, "#1F2233");
-    dGr.addColorStop(1, "#111320");
+    dGr.addColorStop(0, "#1D3C75");
+    dGr.addColorStop(0.52, "#0B1D42");
+    dGr.addColorStop(1, "#050D22");
     ctx.fillStyle = dGr;
     ctx.fillRect(0, 0, W, H);
 
-    var gOrb = ctx.createRadialGradient(730, 440, 20, 730, 440, 320);
-    gOrb.addColorStop(0, "rgba(183, 131, 62, 0.34)");
-    gOrb.addColorStop(1, "rgba(183, 131, 62, 0)");
+    var gOrb = ctx.createRadialGradient(730, 440, 20, 730, 440, 340);
+    gOrb.addColorStop(0, "rgba(210, 126, 6, 0.36)");
+    gOrb.addColorStop(1, "rgba(210, 126, 6, 0)");
     ctx.fillStyle = gOrb;
     ctx.fillRect(0, 0, W, H);
 
@@ -4713,12 +4843,12 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineWidth = 7;
     kcDrawRoundRect(ctx, 28, 28, W - 56, H - 56, 36);
     ctx.stroke();
-    ctx.strokeStyle = "rgba(208, 190, 162, 0.36)";
+    ctx.strokeStyle = "rgba(246, 206, 107, 0.38)";
     ctx.lineWidth = 2;
     kcDrawRoundRect(ctx, 48, 48, W - 96, H - 96, 26);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#F7DC8B", "#D0BEA2", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#F6CE6B", "#D8C9AB", dateStr);
 
     ctx.fillStyle = logoGold;
     kcDrawRoundRect(ctx, 96, 294, 8, 286, 4);
@@ -4726,33 +4856,33 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = "#E2B15B";
+    ctx.fillStyle = "#EBA827";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("शुभ जन्मोत्सव", 126, 316);
 
     ctx.fillStyle = "#FCFBF8";
     ctx.font = "700 56px 'Yatra One', serif";
     ctx.fillText("जन्मदिन की", 126, 384);
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.fillText("हार्दिक", 126, 448);
     ctx.fillStyle = "#FCFBF8";
     ctx.fillText("शुभकामनाएँ", 126, 512);
 
-    ctx.fillStyle = "#D0BEA2";
+    ctx.fillStyle = "#D8C9AB";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("उत्तम स्वास्थ्य, दीर्घायु और यशस्वी", 126, 562);
     ctx.fillText("काव्य-साधना की मंगलकामना।", 126, 590);
 
-    drawPortraitMedallion(748, 446, 174, "#3A3F61", "#161929", "#FFF2C2", "#B7833E");
+    drawPortraitMedallion(748, 446, 174, "#1C3B72", "#07132D", "#FFF2C2", "#D27E06");
 
     ctx.fillStyle = "rgba(252, 251, 248, 0.06)";
     kcDrawRoundRect(ctx, 88, 668, W - 176, 318, 26);
     ctx.fill();
-    ctx.strokeStyle = "rgba(226, 177, 91, 0.56)";
+    ctx.strokeStyle = "rgba(235, 168, 39, 0.58)";
     ctx.lineWidth = 2.2;
     ctx.stroke();
 
-    ctx.fillStyle = "rgba(247, 220, 139, 0.48)";
+    ctx.fillStyle = "rgba(246, 206, 107, 0.52)";
     ctx.font = "700 84px Georgia, serif";
     ctx.textAlign = "left";
     ctx.fillText("“", 112, 738);
@@ -4762,21 +4892,21 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 688, 276, W - 250, 33, "#FCFBF8");
 
     ctx.textAlign = "center";
-    ctx.fillStyle = "#F7DC8B";
+    ctx.fillStyle = "#F6CE6B";
     ctx.font = "700 54px 'Yatra One', serif";
     ctx.fillText(poetName, W / 2, 1074);
-    ctx.fillStyle = "#D0BEA2";
+    ctx.fillStyle = "#D8C9AB";
     ctx.font = "600 25px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText(cityLine, W / 2, 1130);
 
-    ctx.strokeStyle = "rgba(226, 177, 91, 0.42)";
+    ctx.strokeStyle = "rgba(235, 168, 39, 0.44)";
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(130, 1192);
     ctx.lineTo(W - 130, 1192);
     ctx.stroke();
 
-    ctx.fillStyle = "#F0EBE0";
+    ctx.fillStyle = "#EFE7D6";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
     ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, 1236);
   }
@@ -4792,7 +4922,8 @@ window.kcBdayCardTheme = window.kcBdayCardTheme || "logo_darbar";
 
 window.generateBirthdayTributeCardAsync = function(person, themeId) {
   if (!person) return Promise.resolve("");
-  var logoSrc = (window.state && state.settings && state.settings.logo) || (typeof DEFAULT_SETTINGS !== "undefined" && DEFAULT_SETTINGS.logo) || "";
+  var logoSrc = "./icon-512.png";
+  if (window.state && state.settings && state.settings.logo && String(state.settings.logo).indexOf("data:image/") === 0) logoSrc = state.settings.logo;
   var photoSrc = person.photo || "";
   return Promise.all([
     kcLoadCanvasImageSafe(photoSrc, 2200),
@@ -5011,6 +5142,7 @@ function renderActiveLiveBroadcastBanner() {
 }
 
 function renderAll() {
+  if (typeof window.kcSyncAdminVisibility === "function") window.kcSyncAdminVisibility();
   if (isUserTypingInForm()) return;
   reconcileAllPoetAdminLinks();
   var hdrTitle = document.getElementById("hdr-title");
@@ -5222,9 +5354,7 @@ function renderChaupalSahityaCorner() {
         "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (state.poems ? state.poems.length : 0) + "</div><div class=\"corner-stat-lbl\">कुल उपलब्ध रचनाएँ</div></div>" +
         "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (isAdm ? "सक्रिय" : "पाठक") + "</div><div class=\"corner-stat-lbl\">चयन अधिकार</div></div>" +
       "</div>" +
-      (!isAdm
-        ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"openAdminStudio()\">👑 एडमिन लॉगिन से चयन करें</button>")
-        : "") +
+      "" +
     "</div>";
 
   var curatedListHtml =
@@ -5286,7 +5416,7 @@ function renderSpotlight(shouldFlash) {
   var ptPhotoSp = (ptObjSp && ptObjSp.photo) ? ptObjSp.photo : "";
   var ptAvSp = ptPhotoSp
     ? ("<img src=\"" + esc(ptPhotoSp) + "\" alt=\"\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;flex-shrink:0;\" />")
-    : ("<span style=\"width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-size:12px;font-weight:800;border:1.5px solid #FDE047;flex-shrink:0;\">" + esc(String(feat.poet || "क").charAt(0)) + "</span>");
+    : ("<span style=\"width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#122A56;color:#FEF08A;font-size:12px;font-weight:800;border:1.5px solid #FDE047;flex-shrink:0;\">" + esc(String(feat.poet || "क").charAt(0)) + "</span>");
   var spotHidden = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(feat.poet) : false;
 
   var posterOverlayHtml =
@@ -5347,7 +5477,7 @@ function renderSpotlight(shouldFlash) {
         "<div class=\"spotlight-actions\">" +
           "<button class=\"spot-mini-btn\" onclick=\"openChaupalSahityaCorner()\">📖 चौपाल साहित्य</button>" +
           "<button class=\"spot-mini-btn\" onclick=\"openBhavStudio(dec('" + arg(feat.id) + "'))\">🎨 भाव-कार्ड</button>" +
-          "<button class=\"spot-mini-btn\" style=\"background:#F7DC8B; color:#2B080D; font-weight:800;\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">संपूर्ण पढ़ें →</button>" +
+          "<button class=\"spot-mini-btn\" style=\"background:#F7DC8B; color:#050E22; font-weight:800;\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">संपूर्ण पढ़ें →</button>" +
         "</div>" +
       "</div>" +
     "</div>";
@@ -5549,7 +5679,7 @@ function renderPoetsDirectory() {
     var vBadgePt = !pt.hideViews ? ("<span class=\"mini-badge\" data-kc-views-ptid=\"" + esc(pt.id) + "\">👁️ " + kcFormatViewsCompact(pt.views || 0) + "</span>") : "";
     var flwrsCnt = getFollowersForPoet(pt).length;
     var isActDirPt = isPersonCurrentlyActive(pt);
-    var roleTag = poems.length > 0 ? "<span class=\"mini-badge\" style=\"background:rgba(123,22,32,0.12); color:var(--primary); font-weight:800;\">✒️ कवि</span>" : "<span class=\"mini-badge\" style=\"background:rgba(204,132,12,0.14); color:#92400E;\">📖 पाठक</span>";
+    var roleTag = poems.length > 0 ? "<span class=\"mini-badge\" style=\"background:rgba(18,42,86,0.12); color:var(--primary); font-weight:800;\">✒️ कवि</span>" : "<span class=\"mini-badge\" style=\"background:rgba(204,132,12,0.14); color:#92400E;\">📖 पाठक</span>";
     var flwBtnHtml = buildFollowActionBtnHTML(pt.name, pt.id, "padding:4px 10px; font-size:11.5px; border-radius:99px;");
     return "<div class=\"person-card\" data-kc-imp-type=\"poet\" data-kc-imp-id=\"" + esc(pt.id || pt.name) + "\" data-kc-imp-name=\"" + esc(pt.name) + "\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\" style=\"position:relative;\">" + av + (isActDirPt ? "<span title=\"सक्रिय\" style=\"position:absolute; right:-3px; bottom:-3px; width:13px; height:13px; border-radius:50%; background:#2563EB; border:2px solid #fff; box-shadow:0 0 8px #2563EB;\"></span>" : "") + "</div><div class=\"person-info\"><div style=\"display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;\"><div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\"><h3 class=\"person-name\" style=\"margin:0;\">" + esc(pt.name) + "</h3>" + roleTag + activeBlueDotHTML(isActDirPt, "सक्रिय") + "</div>" + flwBtnHtml + "</div>" + (pt.occupation ? ("<div class=\"person-role\">" + esc(pt.occupation) + "</div>") : "") + "<div class=\"person-meta\"><span>📍 " + esc(pt.city || "भारत") + "</span></div><div class=\"person-meta\" style=\"margin-top:6px;\">" + (poems.length > 0 ? ("<span class=\"mini-badge\">📜 " + poems.length + " रचनाएँ</span>") : "") + "<span class=\"mini-badge\">👥 " + flwrsCnt + " फ़ॉलोअर्स</span>" + vBadgePt + "</div></div></div>";
   }).join("") || "<div class=\"empty-box\" style=\"grid-column:1/-1;\">" + (mode === "readers" ? "कोई पाठक सदस्य नहीं मिला।" : "कोई प्रकाशित कवि नहीं मिला।") + "</div>";
@@ -5726,33 +5856,10 @@ function renderPoetDetail(poetName) {
       }).join("") + "</div>") : "<div class=\"empty-box\">अभी किसी को फ़ॉलो नहीं किया गया है।</div>");
   } else {
     bottomContentHtml =
-      "<div class=\"section-head\"><h3 class=\"section-title\">✦ इनकी समस्त रचनाएँ — संक्षिप्त से विस्तार (" + allPoems.length + ")</h3><span class=\"section-hint\">विस्तार के लिए खोलें</span></div>" +
+      "<div class=\"section-head\"><h3 class=\"section-title\">✦ इनकी समस्त रचनाएँ (" + allPoems.length + ")</h3><span class=\"section-hint\">पढ़ने हेतु टैप करें</span></div>" +
       (allPoems.length
-        ? ("<div class=\"cards-grid two-col\" style=\"margin-top:8px;\">" + allPoems.map(function(p) {
-            var isExp = !!expandedPoetPoemIds[p.id];
-            var linesArr = String(p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
-            var briefTxt = linesArr.slice(0, 2).join("\n");
-            var hasMore = linesArr.length > 2 || String(p.content || "").length > 130;
-            return "<article class=\"poem-card\" style=\"cursor:default;\">" +
-              "<div class=\"poem-card-top\">" +
-                "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
-                  "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
-                  (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
-                "</div>" +
-                "<span class=\"mini-badge\">" + (isExp ? "विस्तृत पाठ" : "संक्षिप्त झलक") + "</span>" +
-              "</div>" +
-              "<img class=\"poem-bhav-banner\" data-kc-poem-id=\"" + esc(p.id) + "\" src=\"" + esc((typeof kcGetOrCreatePoemCover === "function" ? kcGetOrCreatePoemCover(p, false, true) : "") || p.customCover || p.aiBhavImage || p.bhavImage || "") + "\" alt=\"भाव चित्र\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" onclick=\"openReader(dec('" + arg(p.id) + "'))\" style=\"cursor:pointer;\" />" +
-              "<h3 class=\"poem-card-title\" style=\"cursor:pointer;\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" + esc(p.title) + "</h3>" +
-              "<div style=\"font-family:'Noto Serif Devanagari',serif; font-size:14.5px; line-height:1.82; white-space:pre-line; background:var(--bg); padding:11px 12px; border-radius:12px; border:1px solid var(--border); margin:8px 0 10px;\">" +
-                esc(isExp ? p.content : briefTxt) +
-              "</div>" +
-              "<div style=\"display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; border-top:1px dashed var(--border); padding-top:9px;\">" +
-                (hasMore
-                  ? ("<button type=\"button\" class=\"sm-btn\" onclick=\"togglePoetPoemExpand(dec('" + arg(p.id) + "'), dec('" + arg(pt.name) + "'))\">" + (isExp ? "▲ संक्षिप्त करें" : "▼ विस्तार से पढ़ें") + "</button>")
-                  : "<span></span>") +
-                "<button type=\"button\" class=\"action-btn gold\" style=\"padding:6px 12px; font-size:12px;\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">पूरा पाठ खोलें →</button>" +
-              "</div>" +
-            "</article>";
+        ? ("<div class=\"cards-grid two-col kc-poems-grid\" style=\"margin-top:8px;\">" + allPoems.map(function(p) {
+            return (typeof window.poemCardHTML === "function") ? window.poemCardHTML(p) : "";
           }).join("") + "</div>")
         : "<div class=\"empty-box\">अभी इस रचनाकार की कोई रचना प्रकाशित नहीं है।</div>");
   }
@@ -6076,7 +6183,7 @@ function openVideoPlayer(id) {
   var ltHtml = "";
   if (ltPoet || ltPoem || ltGuest) {
     ltHtml =
-      "<div style=\"padding:10px 14px; border-radius:14px; margin-bottom:12px; background:linear-gradient(90deg, rgba(91,17,24,0.95), rgba(142,75,10,0.92)); border:1.5px solid #F7DC8B; color:#FFF9EC;\">" +
+      "<div style=\"padding:10px 14px; border-radius:14px; margin-bottom:12px; background:linear-gradient(90deg, rgba(12,30,62,0.95), rgba(142,75,10,0.92)); border:1.5px solid #F7DC8B; color:#FFF9EC;\">" +
         "<div style=\"font-size:15px; font-weight:800; color:#F7DC8B;\">✒️ " + esc(ltPoet || "काव्य चौपाल") + (ltCity ? (" <span style='font-size:12px; color:#FFFDF7;'>(" + esc(ltCity) + ")</span>") : "") + "</div>" +
         "<div style=\"font-size:12.5px; color:#FCE49C;\">📜 " + esc(ltPoem || "सजीव काव्य पाठ") + (ltGuest ? (" • 🤝 सह-कवि: " + esc(ltGuest)) : "") + "</div>" +
       "</div>";
@@ -6097,7 +6204,7 @@ function openVideoPlayer(id) {
       "</div>";
   } else if (v.isLive) {
     playerHtml =
-      "<div style=\"padding:12px; border-radius:18px; background:linear-gradient(155deg, #2B070D 0%, #140B08 100%); border:2px solid #F7DC8B; color:#FFF9EC; margin-bottom:12px; text-align:center;\">" +
+      "<div style=\"padding:12px; border-radius:18px; background:linear-gradient(155deg, #050E22 0%, #140B08 100%); border:2px solid #F7DC8B; color:#FFF9EC; margin-bottom:12px; text-align:center;\">" +
         "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">" +
           "<span style=\"display:inline-flex; align-items:center; gap:7px; padding:4px 12px; border-radius:999px; background:rgba(239,68,68,0.24); border:1px solid #FCA5A5; color:#FCA5A5; font-size:12px; font-weight:800;\"><span style=\"width:9px; height:9px; border-radius:50%; background:#EF4444; animation:livePulse 1.2s infinite; display:inline-block;\"></span>LIVE • सजीव प्रसारण</span>" +
           "<span id=\"viewer-live-stream-quality\" style=\"font-size:11.5px; padding:3px 10px; border-radius:999px; background:rgba(247,220,139,0.16); border:1px solid rgba(247,220,139,0.5); color:#FCE49C; font-weight:700;\">⚡ HD स्ट्रीम जुड़ रहा है…</span>" +
@@ -6105,7 +6212,7 @@ function openVideoPlayer(id) {
         "<div id=\"viewer-live-stage-container\" style=\"position:relative; width:100%; aspect-ratio:16/9; max-height:72vh; min-height:240px; border-radius:14px; overflow:hidden; background:#090607; border:1.5px solid #F7DC8B; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;\">" +
           "<video id=\"viewer-live-rtc-video\" autoplay playsinline controls style=\"position:absolute; inset:0; z-index:5; width:100%; height:100%; object-fit:contain; background:#090607; display:none;\"></video>" +
           "<img id=\"viewer-live-relay-img\" alt=\"लाइव फ़ीड\" style=\"position:absolute; inset:0; z-index:2; width:100%; height:100%; object-fit:contain; background:#090607; display:none;\" />" +
-          "<button id=\"viewer-unmute-btn\" type=\"button\" onclick=\"unmuteViewerLiveVideo()\" style=\"display:none; position:absolute; top:12px; right:12px; z-index:20; padding:7px 13px; border-radius:999px; background:rgba(123,22,32,0.94); color:#F7DC8B; border:1.5px solid #F7DC8B; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);\">🔊 आवाज़ चालू करें</button>" +
+          "<button id=\"viewer-unmute-btn\" type=\"button\" onclick=\"unmuteViewerLiveVideo()\" style=\"display:none; position:absolute; top:12px; right:12px; z-index:20; padding:7px 13px; border-radius:999px; background:rgba(18,42,86,0.94); color:#F7DC8B; border:1.5px solid #F7DC8B; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);\">🔊 आवाज़ चालू करें</button>" +
           "<div id=\"viewer-live-rtc-placeholder\" style=\"padding:16px; font-size:13px; color:#FCE49C; line-height:1.55;\">📡 होस्ट के कैमरे व माइक से स्मूद HD स्ट्रीम जुड़ रहा है…<br/><span style=\"font-size:11.5px; color:rgba(255,249,236,0.75);\">(2–4 सेकंड में सीधा ऑडियो व वीडियो प्रारंभ होगा)</span></div>" +
         "</div>" +
         "<div class=\"font-royal\" style=\"font-size:19px; color:#F7DC8B; margin-bottom:5px;\">" + esc(v.title || "सजीव काव्य प्रसारण") + "</div>" +
@@ -6185,7 +6292,7 @@ function renderEbooksPane() {
   box.innerHTML =
     "<div class=\"section-head\" style=\"margin-top:0;\">" +
       "<h2 class=\"section-title\">📚 पुस्तक एवं PDF लाइब्रेरी</h2>" +
-      "<button class=\"sm-btn\" onclick=\"openAdminStudio(); setAdminTab(\'ebooks\')\">+ PDF पुस्तक जोड़ें</button>" +
+      (window.kcIsUserVerifiedAdmin() ? "<button class=\"sm-btn kc-admin-only\" onclick=\"openAdminStudio(); setAdminTab(\'ebooks\')\">+ PDF पुस्तक जोड़ें</button>" : "") +
     "</div>" +
     "<div class=\"field\"><select onchange=\"state.ebookCategoryFilter=this.value; renderEbooksPane()\">" +
       cats.map(function(c) { return "<option value=\"" + esc(c) + "\" " + (state.ebookCategoryFilter === c ? "selected" : "") + ">" + (c === "सभी" ? "📚 सभी श्रेणियाँ (ड्रॉप-डाउन)" : ("📖 श्रेणी: " + esc(c))) + "</option>"; }).join("") +
@@ -6496,6 +6603,44 @@ function isMasterAdminEmail(em) {
   var e = String(em || "").toLowerCase().trim();
   return e === MASTER_UNRESTRICTED_ADMIN_EMAIL || e === EXEMPT_DIRECT_CALL_EMAIL;
 }
+
+window.kcIsUserVerifiedAdmin = function() {
+  try {
+    if (window.state && state.adminUnlocked) return true;
+    var em = String((window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+    if (!em) return false;
+    if (isMasterAdminEmail(em)) return true;
+    if (typeof window.isMainOrMasterAdmin === "function" && window.isMainOrMasterAdmin(em)) return true;
+    if (typeof isCurrentUserAdmin === "function" && isCurrentUserAdmin()) return true;
+    if (window.state && Array.isArray(state.admins)) {
+      return state.admins.some(function(a) {
+        return a && (String(a.ownerEmail || a.email || "").toLowerCase().trim() === em);
+      });
+    }
+  } catch (e) {}
+  return false;
+};
+
+window.kcSyncAdminVisibility = function() {
+  try {
+    var isAdm = window.kcIsUserVerifiedAdmin();
+    document.body.classList.toggle("kc-is-admin", !!isAdm);
+    var hdrBtn = document.getElementById("kc-hdr-admin-btn");
+    if (hdrBtn) hdrBtn.style.display = isAdm ? "" : "none";
+  } catch (e) {}
+};
+
+var _kcSecretAdmTaps = 0;
+var _kcSecretAdmTimer = null;
+window.kcHandleSecretAdminTap = function() {
+  _kcSecretAdmTaps += 1;
+  if (_kcSecretAdmTimer) clearTimeout(_kcSecretAdmTimer);
+  _kcSecretAdmTimer = setTimeout(function() { _kcSecretAdmTaps = 0; }, 2200);
+  if (_kcSecretAdmTaps >= 5) {
+    _kcSecretAdmTaps = 0;
+    if (typeof openAdminStudio === "function") openAdminStudio();
+  }
+};
 
 var MY_CALL_SESSION_ID = "v153_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
 
@@ -7225,7 +7370,7 @@ function renderCallStageDrawerContent() {
     "</div>" +
     "<div style=\"display:flex; gap:6px; margin-bottom:8px;\">" +
       "<select id=\"kc-stage-poem-select\" style=\"flex:1; padding:7px 9px; border-radius:10px; background:#2A0C12; color:#FFF9EC; border:1px solid #F7DC8B; font-family:inherit; font-size:12px;\">" + optsHtml + "</select>" +
-      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#24080D;\" onclick=\"shareSelectedPoemToCall()\">स्टेज पर दिखाएँ</button>" +
+      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#050D1E;\" onclick=\"shareSelectedPoemToCall()\">स्टेज पर दिखाएँ</button>" +
     "</div>" +
     "<div style=\"display:flex; gap:6px;\">" +
       "<input id=\"kc-stage-custom-input\" type=\"text\" placeholder=\"या कोई पंक्ति / शेर / दोहा लिखकर तुरंत साझा करें...\" style=\"flex:1; padding:7px 10px; border-radius:10px; background:#2A0C12; color:#FFF9EC; border:1px solid rgba(247,220,139,0.5); font-family:inherit; font-size:12px;\" />" +
@@ -7358,8 +7503,8 @@ function renderSharedPoemStageDOM() {
   var imgHtml = sp.image ? "<img src=\"" + esc(sp.image) + "\" class=\"kc-shared-stage-img\" alt=\"साझा चित्र\" />" : "";
   var txtHtml = sp.content ? "<div class=\"kc-shared-poem-text\" style=\"font-size:" + fs + "px;\">" + esc(sp.content) + "</div>" : "";
   box.innerHTML =
-    "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px dashed rgba(123,22,32,0.25); padding-bottom:5px;\">" +
-      "<div><strong style=\"color:#7B1620; font-size:13.5px;\">" + esc(sp.title || "साझा प्रस्तुति") + "</strong>" +
+    "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; border-bottom:1px dashed rgba(18,42,86,0.25); padding-bottom:5px;\">" +
+      "<div><strong style=\"color:#122A56; font-size:13.5px;\">" + esc(sp.title || "साझा प्रस्तुति") + "</strong>" +
       "<span style=\"font-size:11px; color:#6B5342; margin-left:6px;\">• " + esc(sp.poet || sp.sharedBy || "") + "</span></div>" +
       "<div style=\"display:flex; gap:4px;\">" +
         (sp.content ? "<button type=\"button\" class=\"kc-tile-btn\" style=\"color:#24130C; background:rgba(204,132,12,0.2);\" onclick=\"adjustSharedPoemFont(-2)\">A-</button>" +
@@ -7395,7 +7540,7 @@ function renderCallChatDrawerContent() {
     "<div id=\"kc-call-chat-scroll\" class=\"kc-call-chat-list\">" + listHtml + "</div>" +
     "<div style=\"display:flex; gap:6px;\">" +
       "<input id=\"kc-call-chat-input\" type=\"text\" placeholder=\"कॉल में संदेश लिखें...\" onkeydown=\"if(event.key==='Enter')sendLiveCallChatMessage()\" style=\"flex:1; padding:7px 10px; border-radius:10px; background:#2A0C12; color:#FFF9EC; border:1px solid #F7DC8B; font-family:inherit; font-size:12.5px;\" />" +
-      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#24080D;\" onclick=\"sendLiveCallChatMessage()\">भेजें</button>" +
+      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#050D1E;\" onclick=\"sendLiveCallChatMessage()\">भेजें</button>" +
     "</div>";
   var sc = document.getElementById("kc-call-chat-scroll");
   if (sc) sc.scrollTop = sc.scrollHeight;
@@ -7531,7 +7676,7 @@ function renderCallInviteDrawerContent() {
     "</div>" +
     "<div style=\"display:flex; gap:6px; margin-bottom:8px;\">" +
       "<select id=\"active-call-invite-select\" style=\"flex:1; padding:7px 9px; border-radius:10px; background:#2A0C12; color:#FFF9EC; border:1px solid #F7DC8B; font-family:inherit; font-size:12px;\">" + optsHtml + "</select>" +
-      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#24080D;\" onclick=\"inviteSelectedMemberFromDropdown()\">🔔 घंटी भेजें</button>" +
+      "<button type=\"button\" class=\"kc-tile-btn\" style=\"background:#C6922C; color:#050D1E;\" onclick=\"inviteSelectedMemberFromDropdown()\">🔔 घंटी भेजें</button>" +
     "</div>" +
     "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" + quickBtns + "</div>";
 }
@@ -10822,10 +10967,10 @@ function drawBhavCardCanvas(triggerDownload) {
   var p = state.poems.find(function(x) { return x.id === state.bhavPoemId; }); if (!p) return;
   var canvas = document.getElementById("bhav-canvas");
   var PAL_MAP = {
-    parchment: { bg1: "#FDF5E4", bg2: "#E8CA96", hd: "#7B1620", tx: "#24120B", light: true },
+    parchment: { bg1: "#FDF5E4", bg2: "#E8CA96", hd: "#122A56", tx: "#24120B", light: true },
     royal_crimson: { bg1: "#68111B", bg2: "#22060D", hd: "#F7DC8B", tx: "#FFF8EA", light: false },
     night_mehfil: { bg1: "#182142", bg2: "#080B1A", hd: "#FCE29A", tx: "#F6EFE2", light: false },
-    swarna_darbar: { bg1: "#FFFDF6", bg2: "#F2DFB6", hd: "#7B1620", tx: "#26140D", light: true }
+    swarna_darbar: { bg1: "#FFFDF6", bg2: "#F2DFB6", hd: "#122A56", tx: "#26140D", light: true }
   };
   var PAL = PAL_MAP[state.bhavTheme] || PAL_MAP.royal_crimson;
   var url = renderAdaptiveRoyalPosterToCanvas(canvas, {
@@ -11006,6 +11151,23 @@ function handlePdfUpload(input) {
   if (lbl) lbl.textContent = "✅ चुना गया: " + file.name + " (" + state.tempEbookPdfSizeKb + " KB)";
   showToast("PDF फ़ाइल (" + state.tempEbookPdfSizeKb + " KB) तैयार है 📖");
 }
+
+window.kcFilterAdminListInPlace = function(val, containerId, countId) {
+  var box = document.getElementById(containerId);
+  if (!box) return;
+  var q = String(val || "").trim();
+  var items = box.querySelectorAll(".admin-list-item");
+  var vis = 0;
+  for (var i = 0; i < items.length; i++) {
+    var el = items[i];
+    var hay = el.textContent || "";
+    var ok = !q || ((typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1));
+    el.style.display = ok ? "" : "none";
+    if (ok) vis++;
+  }
+  var cEl = countId ? document.getElementById(countId) : null;
+  if (cEl) cEl.textContent = vis + " / " + items.length;
+};
 
 function renderAdminStudio() {
   var body = document.getElementById("admin-body"); if (!body) return;
@@ -11194,11 +11356,12 @@ function renderAdminStudio() {
           (ep ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoemId=null; state.tempAdminPoemCover=''; renderAdminStudio()\">रद्द करें</button>") : "") +
         "</div>" +
       "</div>" +
-      "<h4 class=\"section-title\">प्रकाशित रचनाएँ (" + state.poems.length + ")</h4>" +
-      state.poems.map(function(p) {
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">प्रकाशित रचनाएँ</h4><span id=\"adm-poems-cnt\" class=\"mini-badge\">" + state.poems.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"रचना का शीर्षक, कवि या विधा खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-poems-list','adm-poems-cnt')\" /></div>" +
+      "<div id=\"adm-poems-list\">" + state.poems.map(function(p) {
         var isPicked = sahityaIds.indexOf(p.id) !== -1;
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre) + "</span>" + (isPicked ? " <span class=\"mini-badge\">✦ चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">✒️ " + esc(p.poet) + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (isPicked ? "sm-btn del" : "sm-btn") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "')); renderAdminStudio();\">" + (isPicked ? "चौपाल साहित्य से हटाएँ" : "+ चौपाल साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoem(dec('" + arg(p.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoem(dec('" + arg(p.id) + "'))\">हटाएँ</button></div></div>";
-      }).join("");
+      }).join("") + "</div>";
   } else if (state.adminTab === "poets") {
     var ept = state.editingPoetId ? state.poets.find(function(x) { return x.id === state.editingPoetId; }) : null;
     var curPtPhoto = state.tempPoetPhoto || (ept ? ept.photo : "");
@@ -11231,11 +11394,13 @@ function renderAdminStudio() {
         "<div class=\"field\"><label style=\"display:inline-flex; align-items:center; gap:7px; cursor:pointer;\"><input type=\"checkbox\" id=\"f-poet-hide-views\" style=\"width:auto;\" " + (ept && ept.hideViews ? "checked" : "") + " /> पाठक दृश्य संख्या (Views) छिपाएँ</label></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"savePoetForm()\">" + (ept ? "अपडेट करें" : "सहेजें") + "</button>" + (ept ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoetId=null; state.tempPoetPhoto=''; renderAdminStudio()\">रद्द करें</button>") : "") + "</div>" +
       "</div>" +
-      state.poets.map(function(pt) {
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">सभी कवि प्रोफ़ाइल</h4><span id=\"adm-poets-cnt\" class=\"mini-badge\">" + state.poets.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कवि का नाम या शहर खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-poets-list','adm-poets-cnt')\" /></div>" +
+      "<div id=\"adm-poets-list\">" + state.poets.map(function(pt) {
         var normPp = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
         var inCs = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normPp(x) === normPp(pt.name); });
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + (inCs ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">📖 चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (inCs ? "sm-btn del" : "btn-approve") + "\" style=\"padding:5px 9px;font-size:11.5px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (inCs ? "📖 ✓ हटाएँ" : "📖 + साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
-      }).join("");
+      }).join("") + "</div>";
   } else if (state.adminTab === "admins") {
     var ead = state.editingAdminId ? state.admins.find(function(x) { return x.id === state.editingAdminId; }) : null;
     var curAdmPhoto = state.tempAdminPhoto || (ead ? ead.photo : "");
@@ -11254,9 +11419,11 @@ function renderAdminStudio() {
         "</div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveAdminMemberForm()\">" + (ead ? "अपडेट करें" : "सहेजें") + "</button>" + (ead ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingAdminId=null; state.tempAdminPhoto=''; state.tempAdminPhotoCleared=false; renderAdminStudio()\">रद्द करें</button>") : "") + "</div>" +
       "</div>" +
-      state.admins.map(function(a) {
-        var _ap = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(null, a, a.ownerEmail || "") : (a.photo || ""); return "<div class=\"admin-list-item\"><div class=\"admin-item-info\" style=\"display:flex;align-items:center;gap:10px;\"><div style=\"width:38px;height:38px;border-radius:11px;overflow:hidden;border:1.5px solid var(--gold);background:linear-gradient(135deg,#7B1620,#C6922C);color:#FFF7E6;display:grid;place-items:center;font-weight:800;flex-shrink:0;\">" + (_ap ? ("<img src=\"" + _ap + "\" style=\"width:100%;height:100%;object-fit:cover;\" />") : esc(initials(a.name))) + "</div><div style=\"min-width:0;\"><div class=\"admin-item-title\">" + esc(a.name) + "</div><div class=\"admin-item-sub\">" + esc(a.designation) + " • " + esc(a.city || "") + "</div></div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"editAdminMember(dec('" + arg(a.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteAdminMember(dec('" + arg(a.id) + "'))\">हटाएँ</button></div></div>";
-      }).join("");
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">एडमिन मण्डल</h4><span id=\"adm-admins-cnt\" class=\"mini-badge\">" + state.admins.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"एडमिन का नाम, पद या शहर खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-admins-list','adm-admins-cnt')\" /></div>" +
+      "<div id=\"adm-admins-list\">" + state.admins.map(function(a) {
+        var _ap = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(null, a, a.ownerEmail || "") : (a.photo || ""); return "<div class=\"admin-list-item\"><div class=\"admin-item-info\" style=\"display:flex;align-items:center;gap:10px;\"><div style=\"width:38px;height:38px;border-radius:11px;overflow:hidden;border:1.5px solid var(--gold);background:linear-gradient(135deg,#122A56,#C6922C);color:#FFF7E6;display:grid;place-items:center;font-weight:800;flex-shrink:0;\">" + (_ap ? ("<img src=\"" + _ap + "\" style=\"width:100%;height:100%;object-fit:cover;\" />") : esc(initials(a.name))) + "</div><div style=\"min-width:0;\"><div class=\"admin-item-title\">" + esc(a.name) + "</div><div class=\"admin-item-sub\">" + esc(a.designation) + " • " + esc(a.city || "") + "</div></div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"editAdminMember(dec('" + arg(a.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteAdminMember(dec('" + arg(a.id) + "'))\">हटाएँ</button></div></div>";
+      }).join("") + "</div>";
   } else if (state.adminTab === "ebooks") {
     var eeb = state.editingEbookId ? state.ebooks.find(function(x) { return x.id === state.editingEbookId; }) : null;
     contentHtml =
@@ -11272,9 +11439,11 @@ function renderAdminStudio() {
         "<div class=\"field\"><label>विवरण</label><textarea id=\"f-eb-desc\">" + esc(eeb ? (eeb.description || "") : "") + "</textarea></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveEbookForm()\">" + (eeb ? "💾 पुस्तक अपडेट करें" : "📚 पुस्तक जोड़ें") + "</button>" + (eeb ? "<button type=\"button\" class=\"action-btn\" onclick=\"state.editingEbookId=null; renderAdminStudio()\">रद्द करें</button>" : "") + "</div>" +
       "</div>" +
-      state.ebooks.map(function(b) {
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">पुस्तक लाइब्रेरी</h4><span id=\"adm-ebooks-cnt\" class=\"mini-badge\">" + state.ebooks.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"पुस्तक या लेखक खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-ebooks-list','adm-ebooks-cnt')\" /></div>" +
+      "<div id=\"adm-ebooks-list\">" + state.ebooks.map(function(b) {
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(b.title) + "</div><div class=\"admin-item-sub\">" + esc(b.author) + (b.category ? (" • " + esc(b.category)) : "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('admin-modal'); openPdfReader(dec('" + arg(b.id) + "'))\">📖 पढ़ें</button><button type=\"button\" class=\"sm-btn\" onclick=\"editEbook(dec('" + arg(b.id) + "'))\">✏️ एडिट</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteEbook(dec('" + arg(b.id) + "'))\">🗑️ हटाएँ</button></div></div>";
-      }).join("");
+      }).join("") + "</div>";
   } else if (state.adminTab === "events") {
     var eev = state.editingEventId ? state.events.find(function(x) { return x.id === state.editingEventId; }) : null;
     contentHtml =
@@ -11285,9 +11454,11 @@ function renderAdminStudio() {
         "<div class=\"field\"><label>विवरण</label><textarea id=\"f-evt-desc\">" + esc(eev ? (eev.description || "") : "") + "</textarea></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveEventForm()\">" + (eev ? "💾 कार्यक्रम अपडेट करें" : "📅 कार्यक्रम जोड़ें") + "</button>" + (eev ? "<button type=\"button\" class=\"action-btn\" onclick=\"state.editingEventId=null; renderAdminStudio()\">रद्द करें</button>" : "") + "</div>" +
       "</div>" +
-      state.events.map(function(ev) {
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">आगामी व विगत कार्यक्रम</h4><span id=\"adm-events-cnt\" class=\"mini-badge\">" + state.events.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कार्यक्रम खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-events-list','adm-events-cnt')\" /></div>" +
+      "<div id=\"adm-events-list\">" + state.events.map(function(ev) {
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(ev.title) + "</div><div class=\"admin-item-sub\">" + esc(ev.date || "") + " • " + esc(ev.time || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"sm-btn\" onclick=\"editEvent(dec('" + arg(ev.id) + "'))\">✏️ संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deleteEvent(dec('" + arg(ev.id) + "'))\">🗑️ हटाएँ</button></div></div>";
-      }).join("");
+      }).join("") + "</div>";
   } else if (state.adminTab === "videos") {
     var evd = state.editingVideoId ? state.videos.find(function(x) { return x.id === state.editingVideoId; }) : null;
     contentHtml =
@@ -11308,7 +11479,9 @@ function renderAdminStudio() {
         "<div class=\"field\"><label style=\"display:inline-flex; align-items:center; gap:7px; cursor:pointer;\"><input type=\"checkbox\" id=\"f-vid-islive\" style=\"width:auto;\" " + (evd && evd.isLive ? "checked" : "") + " /> 🔴 इसे ‘अभी लाइव’ के रूप में होम पर दिखाएँ</label></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"saveVideoForm()\">" + (evd ? "💾 वीडियो अपडेट करें" : "🎬 वीडियो जोड़ें") + "</button>" + (evd ? "<button type=\"button\" class=\"action-btn\" onclick=\"state.editingVideoId=null; state.tempAdminVideoFile=null; renderAdminStudio()\">रद्द करें</button>" : "") + "</div>" +
       "</div>" +
-      state.videos.map(function(v) {
+      "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">वीडियो व लाइव संग्रह</h4><span id=\"adm-videos-cnt\" class=\"mini-badge\">" + state.videos.length + "</span></div>" +
+      "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"वीडियो शीर्षक या कवि खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-videos-list','adm-videos-cnt')\" /></div>" +
+      "<div id=\"adm-videos-list\">" + state.videos.map(function(v) {
         var isFbV = window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(v.url || "");
         var isYtV = typeof extractYouTubeId === "function" && !!extractYouTubeId(v.url || "");
         var isDlV = !isYtV && !isFbV && (v.hasLocalBlob || v.cloudMode === "storage" || v.cloudMode === "firestore_chunks" || (v.url && (v.url.indexOf("firebasestorage") !== -1 || /\.(mp4|webm|ogg|m4v)(\?|$)/i.test(v.url))));
@@ -11319,7 +11492,7 @@ function renderAdminStudio() {
           "<button type=\"button\" class=\"sm-btn\" onclick=\"editVideo(dec('" + arg(v.id) + "'))\">✏️ एडिट</button>" +
           "<button type=\"button\" class=\"sm-btn del\" onclick=\"deleteVideo(dec('" + arg(v.id) + "'))\">🗑️ हटाएँ</button>" +
         "</div></div>";
-      }).join("");
+      }).join("") + "</div>";
   } else if (state.adminTab === "competition") {
     var c = state.competition || DEFAULT_COMPETITION;
     contentHtml =
@@ -11370,7 +11543,7 @@ function renderAdminStudio() {
           "</div>" +
           "<div id=\"kc-storage-diag-result\" style=\"display:none; margin-top:10px; padding:10px 12px; border-radius:12px; background:var(--bg); border:1.5px solid var(--gold);\"></div>" +
         "</div>" +
-        "<div class=\"field\" style=\"padding:12px; border-radius:14px; background:rgba(123,22,32,0.06); border:1.5px solid var(--gold);\">" +
+        "<div class=\"field\" style=\"padding:12px; border-radius:14px; background:rgba(18,42,86,0.06); border:1.5px solid var(--gold);\">" +
           "<label style=\"color:var(--primary);\">🎨 लाइफटाइम फ़्री AI भाव-चित्र इंजन (अधिकतम क्षमता • बिना कार्ड)</label>" +
           "<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">Cloudflare (10,000/दिन) के साथ <strong>Hugging Face फ़्री FLUX टोकन</strong> व <strong>AI Horde फ़्री बैकअप</strong> जोड़ें (कॉमा से कई फ़्री टोकन जोड़ सकते हैं)। एक बार चित्र बनते ही स्थायी सेव हो जाता है — दोबारा कोटा नहीं कटता।</div>" +
           "<div class=\"field\" style=\"margin-bottom:6px;\"><label style=\"font-size:11.5px;\">Hugging Face फ़्री Token(s) (बिना कार्ड — कई टोकन कॉमा से जोड़ें)</label><input id=\"f-set-hf-tokens\" value=\"" + esc(s.hfApiTokens || "") + "\" placeholder=\"hf_xxxx1, hf_xxxx2 (वैकल्पिक — असीमित बैकअप हेतु)\" /></div>" +
@@ -12418,7 +12591,7 @@ function renderSubmitModal() {
         "<div style=\"font-size:44px;\">🙏✨</div>" +
         "<h3 class=\"font-royal\" style=\"color:var(--primary);\">प्रविष्टि सहेजी गई!</h3>" +
         "<p class=\"font-literary\">" + esc(state.submitSuccessMsg) + "</p>" +
-        (function(){ if (!lastPoem) return ""; var _lpc = lastPoem.customCover || lastPoem.aiBhavImage || lastPoem.bhavImage || ""; if ((!_lpc || String(_lpc).indexOf("data:image/svg+xml") === 0) && typeof kcGetOrCreatePoemCover === "function") { _lpc = kcGetOrCreatePoemCover(lastPoem, false, true); } if (!_lpc) return ""; var _lLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(lastPoem) : String(lastPoem.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2); var _lPt = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === lastPoem.poet;}) : null; var _lPtImg = (_lPt && _lPt.photo) ? _lPt.photo : ""; var _lAvHtml = _lPtImg ? ("<img src=\"" + esc(_lPtImg) + "\" alt=\"\" style=\"width:22px;height:22px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;\" />") : ("<span style=\"width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:10px;font-weight:800;border:1.5px solid #FDE047;\">" + esc(String(lastPoem.poet || "क").charAt(0)) + "</span>"); var _lQHtml = _lLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:11px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 5px #000;margin:4px auto 6px;padding:4px 8px;border-radius:9px;background:rgba(16,5,9,0.62);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" + _lLines.map(function(ln, idx){return "<div>" + (idx===0?"“":"") + esc(ln) + (idx===_lLines.length-1?"”":"") + "</div>";}).join("") + "</div>") : ""; return "<div style=\"margin:12px auto;\"><div style=\"font-size:12px; color:var(--primary); font-weight:700; margin-bottom:6px;\">🎨 आपकी रचना का फ़ाइनल भाव-चित्र:</div>" + "<div class=\"kc-reader-real-cover-box\" style=\"max-width:225px; margin:0 auto;\">" + "<img class=\"reader-bhav-img\" src=\"" + esc(_lpc) + "\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(lastPoem.id) + "')\" />" + "<div class=\"kc-reader-real-cover-scrim\"></div>" + "<div class=\"kc-reader-real-cover-caption\">" + "<div class=\"kc-reader-real-cover-title\" style=\"font-size:15px;\">" + esc(lastPoem.title || "") + "</div>" + _lQHtml + "<div style=\"display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px 2.5px 3.5px;border-radius:999px;background:rgba(16,5,9,0.86);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:10.5px;font-weight:800;\">" + _lAvHtml + "<span>" + esc(lastPoem.poet || "काव्य चौपाल") + "</span></div>" + "</div>" + "</div></div>"; })() +
+        (function(){ if (!lastPoem) return ""; var _lpc = lastPoem.customCover || lastPoem.aiBhavImage || lastPoem.bhavImage || ""; if ((!_lpc || String(_lpc).indexOf("data:image/svg+xml") === 0) && typeof kcGetOrCreatePoemCover === "function") { _lpc = kcGetOrCreatePoemCover(lastPoem, false, true); } if (!_lpc) return ""; var _lLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(lastPoem) : String(lastPoem.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2); var _lPt = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === lastPoem.poet;}) : null; var _lPtImg = (_lPt && _lPt.photo) ? _lPt.photo : ""; var _lAvHtml = _lPtImg ? ("<img src=\"" + esc(_lPtImg) + "\" alt=\"\" style=\"width:22px;height:22px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;\" />") : ("<span style=\"width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#122A56;color:#FFE8A3;font-size:10px;font-weight:800;border:1.5px solid #FDE047;\">" + esc(String(lastPoem.poet || "क").charAt(0)) + "</span>"); var _lQHtml = _lLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:11px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 5px #000;margin:4px auto 6px;padding:4px 8px;border-radius:9px;background:rgba(16,5,9,0.62);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" + _lLines.map(function(ln, idx){return "<div>" + (idx===0?"“":"") + esc(ln) + (idx===_lLines.length-1?"”":"") + "</div>";}).join("") + "</div>") : ""; return "<div style=\"margin:12px auto;\"><div style=\"font-size:12px; color:var(--primary); font-weight:700; margin-bottom:6px;\">🎨 आपकी रचना का फ़ाइनल भाव-चित्र:</div>" + "<div class=\"kc-reader-real-cover-box\" style=\"max-width:225px; margin:0 auto;\">" + "<img class=\"reader-bhav-img\" src=\"" + esc(_lpc) + "\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(lastPoem.id) + "')\" />" + "<div class=\"kc-reader-real-cover-scrim\"></div>" + "<div class=\"kc-reader-real-cover-caption\">" + "<div class=\"kc-reader-real-cover-title\" style=\"font-size:15px;\">" + esc(lastPoem.title || "") + "</div>" + _lQHtml + "<div style=\"display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px 2.5px 3.5px;border-radius:999px;background:rgba(16,5,9,0.86);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:10.5px;font-weight:800;\">" + _lAvHtml + "<span>" + esc(lastPoem.poet || "काव्य चौपाल") + "</span></div>" + "</div>" + "</div></div>"; })() +
         "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\">" +
           (lastPoem ? ("<button class=\"action-btn gold\" onclick=\"closeModal(\'submit-modal\'); openReader(dec(\'" + arg(lastPoem.id) + "\'))\">📜 रचना व भाव-चित्र देखें</button>") : "") +
           "<button class=\"action-btn primary\" onclick=\"closeModal(\'submit-modal\'); openMyCorner()\">🏛️ मेरा कॉर्नर खोलें</button>" +
@@ -15291,7 +15464,7 @@ function drawCertificateCanvas(triggerDownload) {
     ctx.fillText("हिंदी साहित्य, छंद एवं सृजन का गरिमामय डिजिटल मंच", W / 2, yCur + 32);
 
     var divY = yCur + 56;
-    ctx.fillStyle = "#5B1118"; ctx.font = "700 52px 'Yatra One', serif";
+    ctx.fillStyle = "#0C1E3E"; ctx.font = "700 52px 'Yatra One', serif";
     ctx.fillText(title, W / 2, divY + 66);
 
     ctx.fillStyle = "#4A2C1D"; ctx.font = "600 25px 'Noto Serif Devanagari', serif";
@@ -15351,7 +15524,7 @@ var aiBusy = false;
 function injectPWAManifest() {
   try {
     if (document.querySelector('link[rel="manifest"]')) return;
-    var manifest = { name: "काव्य चौपाल", short_name: "काव्य चौपाल", start_url: ".", display: "standalone", background_color: "#2B070D", theme_color: "#5B1118" };
+    var manifest = { name: "काव्य चौपाल", short_name: "काव्य चौपाल", start_url: ".", display: "standalone", background_color: "#050E22", theme_color: "#0C1E3E" };
     var blob = new Blob([JSON.stringify(manifest)], { type: "application/manifest+json" });
     var link = document.createElement("link"); link.rel = "manifest"; link.href = URL.createObjectURL(blob); document.head.appendChild(link);
   } catch (e) {}
@@ -15577,10 +15750,10 @@ window.addEventListener("beforeunload", function() {
       var isPencil = (themeId === "colored_pencil");
       var isCine = (themeId === "cinematic_real");
       var pals = {
-        colored_pencil: { c1: "#FBF3E4", c2: "#E7CFA4", border: "#8C4A08", title: "#5E1019", body: "#23120B", badge: "#7B1620", light: true },
+        colored_pencil: { c1: "#FBF3E4", c2: "#E7CFA4", border: "#8C4A08", title: "#5E1019", body: "#23120B", badge: "#122A56", light: true },
         cinematic_real: { c1: "#3E0A12", c2: "#160409", border: "#F7DC8B", title: "#FFF4CC", body: "#FFFDF7", badge: "#FDE047", light: false },
         royal_crimson:  { c1: "#6B0F1A", c2: "#24050B", border: "#F7DC8B", title: "#FFE8A3", body: "#FFF9EC", badge: "#F7DC8B", light: false },
-        parchment:      { c1: "#FDF5E4", c2: "#E6C285", border: "#8C4A08", title: "#6B111A", body: "#24120B", badge: "#7B1620", light: true },
+        parchment:      { c1: "#FDF5E4", c2: "#E6C285", border: "#8C4A08", title: "#6B111A", body: "#24120B", badge: "#122A56", light: true },
         night_mehfil:   { c1: "#182246", c2: "#080B18", border: "#E8C068", title: "#FCE29A", body: "#F6EFE2", badge: "#E8C068", light: false }
       };
       var pal = pals[themeId] || pals.colored_pencil;
@@ -15680,7 +15853,7 @@ window.addEventListener("beforeunload", function() {
       // 7. Bottom Poet Mini Circular Portrait + Poet Name Bar
       var barY = 868;
       ctx.save();
-      ctx.fillStyle = pal.light ? "rgba(123, 22, 32, 0.92)" : "rgba(16, 4, 8, 0.84)";
+      ctx.fillStyle = pal.light ? "rgba(18, 42, 86, 0.92)" : "rgba(16, 4, 8, 0.84)";
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(170, barY, 740, 96, 48);
       else ctx.rect(170, barY, 740, 96);
@@ -15699,7 +15872,7 @@ window.addEventListener("beforeunload", function() {
       } else {
         ctx.fillStyle = "#C6922C";
         ctx.beginPath(); ctx.arc(avCx, avCy, avR, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = "#2B070D";
+        ctx.fillStyle = "#050E22";
         ctx.font = "bold 34px 'Yatra One', serif";
         ctx.fillText(poetStr.charAt(0) || "क", avCx, avCy + 12);
       }

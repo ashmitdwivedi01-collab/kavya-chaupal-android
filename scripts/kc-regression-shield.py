@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""
+Kavya Chaupal — Permanent Anti-Regression & Quality Shield
+Runs automatically in GitHub Actions (Step 6C) before EVERY APK / Play Store AAB build.
+Blocks ANY commit that re-introduces a previously fixed bug, breaks inline handler scopes,
+causes Android keyboard focus-loss, or violates Google Play compliance invariants.
+"""
+
+import glob
+import os
+import re
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(rel):
+    p = os.path.join(ROOT, rel)
+    if not os.path.exists(p):
+        return ""
+    with open(p, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def main():
+    failures = []
+    checks_run = 0
+
+    def check(cond, msg):
+        nonlocal checks_run
+        checks_run += 1
+        if not cond:
+            failures.append(msg)
+
+    idx = read("www/index.html")
+    j01 = read("www/js/01-core-app.js")
+    j02 = read("www/js/02-studio-pro.js")
+    j04 = read("www/js/04-chhand-matra-engine.js")
+    j08 = read("www/js/08-covers-neuroai-reader.js")
+    j09 = read("www/js/09-swarsabha-and-engagement.js")
+    j11 = read("www/js/11-auth-ota-admin-back.js")
+    j12 = read("www/js/12-rtc-calling-screenshare.js")
+    wrk = read("cloudflare-worker/worker.js")
+    fcf = read("firebase-cloud-function/index.js")
+    yml = read(".github/workflows/build-apk.yml")
+    css05 = read("www/css/05-native-app-ui.css")
+
+    js_files = {}
+    for fp in sorted(glob.glob(os.path.join(ROOT, "www/js/*.js"))):
+        js_files[os.path.basename(fp)] = open(fp, "r", encoding="utf-8").read()
+
+    # 1. Version & Metadata Consistency
+    check('window.KC_APP_VERSION = "1.0.1";' in idx, "www/index.html missing KC_APP_VERSION = 1.0.1")
+    check("window.KC_ANDROID_VERSION_CODE = 2;" in idx, "www/index.html missing KC_ANDROID_VERSION_CODE = 2")
+    check("संस्करण v1.0.0" not in idx, "Stale visible v1.0.0 label found in www/index.html")
+    check("KC-STUDIO PRO v1.0.0" not in j02, "Stale visible v1.0.0 label found in 02-studio-pro.js")
+
+    # 2. Zero Android Keyboard Focus-Loss Traps (oninput calling full DOM re-render)
+    for fn, txt in js_files.items():
+        for i, ln in enumerate(txt.splitlines(), 1):
+            if "oninput=" in ln and any(r in ln for r in [
+                "renderAdminStudio(", "renderSwarSabhaDrawer(", "renderStudioPane(",
+                "renderAll(", "renderChaupalSahityaCorner("
+            ]):
+                failures.append(f"FOCUS-LOSS TRAP in {fn}:{i}: oninput triggers full DOM re-render!")
+    checks_run += 1
+
+    # 3. Zero IIFE-Trapped / Undefined Inline Event Handlers in Critical Modules
+    all_comb = "\n".join(js_files.values())
+    w_exp = set(re.findall(r"window\.([A-Za-z_$][A-Za-z0-9_$]*)\s*=", all_comb))
+    t_fn = set(re.findall(r"^(?:async\s+)?function\s+([A-Za-z_$][A-Za-z0-9_$]*)\s*\(", all_comb, re.M))
+    g_ok = w_exp | t_fn | {
+        "window", "document", "event", "this", "state", "console", "setTimeout", "clearTimeout",
+        "alert", "confirm", "dec", "arg", "kcSafeDec", "kcSafeArg", "open", "close",
+        "Math", "Date", "Number", "String", "Boolean", "Array", "Object", "JSON",
+        "encodeURIComponent", "decodeURIComponent", "parseInt", "parseFloat",
+        "history", "location", "navigator", "localStorage", "rgba", "var", "HD", "vEsc"
+    }
+    for fn in ["01-core-app.js", "02-studio-pro.js", "04-chhand-matra-engine.js", "08-covers-neuroai-reader.js", "09-swarsabha-and-engagement.js"]:
+        for i, ln in enumerate(js_files.get(fn, "").splitlines(), 1):
+            for m in re.finditer(r'(?:onclick|oninput|onchange|ontouchstart|onkeydown)=\\?"([^"\\]*(?:\\.[^"\\]*)*)\\?"', ln):
+                h = m.group(1).replace("\\'", "'").replace('\\"', '"')
+                for cm in re.finditer(r'(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(', h):
+                    f = cm.group(1)
+                    if f not in g_ok and f not in {"if", "for", "while", "switch", "return", "typeof", "function", "new", "void", "try", "catch"}:
+                        failures.append(f"IIFE/MISSING HANDLER in {fn}:{i}: `{f}()` is not globally exported!")
+    checks_run += 1
+
+    # 4. Phase 1 & 2 Invariants (Zero-Poem-Loss, Edge Purge, Dictionary Accuracy)
+    check('listPlain(p,tk,"kavya_chaupal_data/poems/items",24,300' in wrk, "worker.js poems pagination regressed below 24 pages!")
+    check("kcPersistFullCatalogToIdb" in j01 and "suspectTruncP" in j01, "01-core-app.js missing Zero-Poem-Loss IDB & truncation shield!")
+    check('section === "core" || section === "extra"' in j01, "01-core-app.js kcPurgeEdgeCatalog lost core/extra direct support!")
+
+    # 5. Phase 3 Studio Zero-Freeze & Clean-Voice Invariants
+    rec_start = j02.find("function beginHardwareRecording")
+    rec_end = j02.find("function pauseResumeRecording", rec_start)
+    rec_blk = j02[rec_start:rec_end] if rec_start != -1 and rec_end != -1 else ""
+    check("startOngoingCall" not in rec_blk, "REGRESSION: startOngoingCall returned inside Studio recording (causes Android Camera2 freeze)!")
+    check("requestData" not in rec_blk, "REGRESSION: studioRecorder.requestData() returned (causes encoder freeze)!")
+    check("stopMicVuMeter();" in rec_blk, "REGRESSION: Single-AudioContext stopMicVuMeter() guard missing in beginHardwareRecording!")
+    check("noiseSuppression: true" in j02 and "voiceNoiseGate: true" in j02, "REGRESSION: Studio Clean-Voice DSP / Noise Gate missing!")
+    check("kcs18-review-overlay" in j02 and "kcs18-review-prog-wrap" in j02, "REGRESSION: Top-Layer Studio Review Overlay or Save Progress Bar missing!")
+
+    # 6. Phase 4 Calling, Ghost Calls, Camera Flip & Deep-Link Invariants
+    check("kcNavigateToNotificationTarget" in j01, "REGRESSION: Unified deep-link notification router missing!")
+    check("kcIsCallRoomDismissed" in j01 and "kcIsCallRoomDismissed" in j11, "REGRESSION: Zero-Ghost-Call dismissed room shield missing!")
+    check("600000L" not in yml, "REGRESSION: 10-minute ghost-call FCM staleness window returned in build-apk.yml!")
+    check("_kcCallFlipBusy" in j01 and "vidSender.replaceTrack(newVidTrack)" in j01, "REGRESSION: Zero-Audio-Drop Conference Camera Flip missing!")
+    check("framesDecoded" in j12, "REGRESSION: 2-tier video freeze detector missing in 12-rtc!")
+
+    # 7. Phase 5 Swar-Sabha Audio Recording, Recitation, Music & 7-Day Expiry Invariants
+    rec_bus_s = j09.find("function addClonedTrackToRecBus")
+    rec_bus_e = j09.find("function removeClonedTrackFromRecBus", rec_bus_s)
+    rec_bus_blk = j09[rec_bus_s:rec_bus_e] if rec_bus_s != -1 and rec_bus_e != -1 else ""
+    check(".clone()" not in rec_bus_blk, "REGRESSION: Silent Android aTr.clone() returned inside Swar-Sabha recording bus!")
+    check("window.renderSwarSabhaDrawer = renderSwarSabhaDrawer;" in j09, "REGRESSION: window.renderSwarSabhaDrawer export missing (breaks music UI)!")
+    check("ssToggleRealMusic" in j09 and "ssStopRealMusic" in j09, "REGRESSION: Clean Swar-Sabha music toggle/stop handlers missing!")
+    check("kc-reader-top-recit-bar" in j09, "REGRESSION: Top-of-Reader public poem recitation player missing!")
+    check("/swarsabha/cleanup-expired" in wrk and "async scheduled(" in wrk, "REGRESSION: 7-day Swar-Sabha expiry cleanup missing in worker.js!")
+
+    # 8. Ideal Flagship UX & Chaupal Sahitya Invariants
+    check("getChaupalSahityaPoems" in j04, "REGRESSION: Home renderPoemsGrid stopped reading poet-based Chaupal Sahitya!")
+    check("kcOpenSahityaPoetModal" in j08 and "kcSafeRemoveSahityaPoet" in j08, "REGRESSION: Ideal Chaupal Sahitya Modal & safe removal missing!")
+    check("kcFilterAdminListInPlace" in j01, "REGRESSION: Universal Admin Studio in-place search missing!")
+    check("window.poemCardHTML(p)" in j01, "REGRESSION: Poet Profile stopped using unified window.poemCardHTML!")
+    check("#theme-toggle-btn" in css05 and "kc-sahitya-topbar" in css05, "REGRESSION: Clean 4-icon header / Ideal Chaupal Sahitya CSS missing!")
+
+    # 9. Google Play Store Step 9B Policy Invariants
+    check('android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove"' in yml, "REGRESSION: Play Store BOOT_COMPLETED removal missing in build-apk.yml!")
+    check('com.google.android.gms.permission.AD_ID" tools:node="remove"' in yml, "REGRESSION: Play Store AD_ID removal missing in build-apk.yml!")
+    check("maven-central.storage-download.googleapis.com" in yml, "REGRESSION: Google Maven Central Mirror missing in build-apk.yml!")
+
+
+    # 10. Strict Admin-Only Visibility, Zero-Splash Launch, Logo Navy/Gold Theme & No-Photo Emblem Invariants
+    check("body:not(.kc-is-admin) #kc-hdr-admin-btn" in css05, "REGRESSION: Admin crown icon is not hidden from non-admins!")
+    check("window.kcIsUserVerifiedAdmin = function()" in j01 and "window.kcSyncAdminVisibility = function()" in j01, "REGRESSION: Centralized Admin visibility guard missing!")
+    check("window.kcIsUserVerifiedAdmin() ? \"<button class=\\\"sm-btn kc-admin-only\\\" onclick=\\\"openAdminStudio(); setAdminTab(\\'ebooks\\')\\\">" in j01, "REGRESSION: Ebooks '+ PDF पुस्तक जोड़ें' button exposed to non-admins!")
+    check("window.__KC_FIRST_PAINT_DONE__ = true;" in idx and 'id="splash-screen" class="hide"' in idx, "REGRESSION: Blocking splash screen returned!")
+    check("--primary: #0D224A;" in read("www/css/01-core-theme-layout.css") and "--gold: #D27E06;" in read("www/css/01-core-theme-layout.css"), "REGRESSION: Official Logo Navy & Gold theme tokens missing!")
+    check("80px 'Yatra One'" not in j01 and "✦ सारस्वत वन्दन ✦" in j01 and "✦ सादर श्रद्धांजलि ✦" in j01, "REGRESSION: Ugly 2-letter monogram returned in Birthday/Tribute poster!")
+
+    if failures:
+        print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
+        for f in failures:
+            print(f"  - {f}")
+        return 1
+
+    print(f"✅ KAVYA CHAUPAL REGRESSION SHIELD PASSED ALL {checks_run} INVARIANT & QUALITY CHECKS!")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
