@@ -117,10 +117,22 @@
         var k = _normFn(pm.poet);
         if (k) _pCntByNorm[k] = (_pCntByNorm[k] || 0) + 1;
       });
+      var _kkCountCache = {};
+      var getKoshPoemCnt = function(pt) {
+        var key = String((pt && (pt.id || pt.name)) || "");
+        if (_kkCountCache[key] !== undefined) return _kkCountCache[key];
+        var c = _pCntByNorm[_normFn(pt.name)] || 0;
+        if (c < 1 && typeof window.kcGetPoemsForAuthor === "function") {
+          var lAdm = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+          c = window.kcGetPoemsForAuthor(pt, lAdm).length;
+        }
+        _kkCountCache[key] = c;
+        return c;
+      };
       var poetsList = getAllPoetObjects().filter(function(pt) {
         if (!pt || !pt.name) return false;
         if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
-        if ((_pCntByNorm[_normFn(pt.name)] || 0) < 1) return false;
+        if (getKoshPoemCnt(pt) < 1) return false;
         if (!qPoet) return true;
         return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || ""), qPoet) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1);
       });
@@ -134,7 +146,7 @@
       if (kavyaKoshSubMode !== "poets") return;
       var _kkPoetsHtml = poetsList.length
         ? poetsList.map(function(pt) {
-            var count = _pCntByNorm[_normFn(pt.name)] || 0;
+            var count = getKoshPoemCnt(pt);
             var _ptPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") : ((pt.photo && !kcIsEmailAvatarUrl(pt.photo)) ? pt.photo : "");
             var av = _ptPh ? ("<img src=\"" + esc(_ptPh) + "\" alt=\"" + esc(pt.name) + "\" loading=\"lazy\" decoding=\"async\">") : esc(initials(pt.name));
             return "<div class=\"person-card\" onclick=\"openPoetProfile(dec('" + arg(pt.name) + "'))\">" +
@@ -5270,15 +5282,15 @@
     var avHtml = cur.photo
       ? ("<div class=\"jayanti-bday-avatar\"><img src=\"" + esc(cur.photo) + "\" alt=\"" + esc(cur.name) + "\" /></div>")
       : (cur.isTributeDeath
-          ? "<div class=\"jayanti-bday-avatar kc-tribute-diya\" title=\"सादर श्रद्धांजलि\"><span style=\"font-size:28px;line-height:1;filter:drop-shadow(0 0 8px rgba(250,204,21,0.85));\">🪔</span><span style=\"font-size:8.5px;color:#F6CE6B;font-weight:800;margin-top:2px;letter-spacing:0.4px;\">नमन</span></div>"
+          ? "<div class=\"jayanti-bday-avatar kc-tribute-diya\" title=\"सादर श्रद्धांजलि\"><span style=\"font-size:28px;line-height:1;filter:drop-shadow(0 0 8px rgba(250,204,21,0.85));\">🪔</span><span style=\"font-size:8.5px;color:#F7DC8B;font-weight:800;margin-top:2px;letter-spacing:0.4px;\">नमन</span></div>"
           : "<div class=\"jayanti-bday-avatar kc-emblem-crest\" title=\"सारस्वत वन्दन\"><img src=\"./icon-512.png\" alt=\"काव्य चौपाल\" /></div>");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "royal_velvet", lbl: "👑 स्वर्ण-मुकुट राजसी" },
-      { id: "swarna_diya", lbl: "📜 स्वर्ण पांडुलिपि" },
-      { id: "pushpa_toran", lbl: "🌼 पुष्प-तोरण स्वर्ण" },
-      { id: "kesariya_utsav", lbl: "🌅 केसरिया सूर्योदय" },
-      { id: "sindoori_shringaar", lbl: "🪔 स्वर्ण-दरबार उत्सव" },
+      { id: "royal_velvet", lbl: "🪔 सारस्वत लोगो-मंच" },
+      { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
+      { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
+      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
+      { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
       { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];
     var themeRowHtml = !cur.isTributeDeath
@@ -5287,7 +5299,7 @@
           "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
             BDAY_STYLE_CHIPS.map(function(tc) {
               var isOn = (curTh === tc.id);
-              return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#261102;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
+              return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#2B070C;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
             }).join("") +
           "</div>" +
         "</div>")
@@ -5317,7 +5329,7 @@
           "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"showBirthdayCardPreview()\">" + btnLabel + "</button>" +
           "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#86EFAC; color:#FEF08A; background:rgba(21,128,61,0.42);\" onclick=\"kcShareBirthdayWishWhatsApp()\">📲 WhatsApp बधाई + लिंक</button>" +
           "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 12px; font-size:12.5px;\" onclick=\"kcDownloadBirthdayCardNow()\">⬇️ HD कार्ड सेव करें</button>" +
-          "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#FDE047; color:#FFFDF7; background:rgba(180,98,8,0.55);\" onclick=\"kcShareBirthdayCardImageNow()\">📤 कार्ड साझा करें</button>" +
+          "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#FDE047; color:#FFFDF7; background:rgba(123,22,32,0.55);\" onclick=\"kcShareBirthdayCardImageNow()\">📤 कार्ड साझा करें</button>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"padding:7px 11px; font-size:12px; border-color:rgba(247,220,139,0.65); color:#FEF08A; background:rgba(0,0,0,0.28);\" onclick=\"kcShareBirthdayEmailNow()\">✉️ ईमेल बधाई</button>" +
         "</div>" +
       "</div>";

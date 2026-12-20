@@ -131,13 +131,15 @@ def main():
     check("maven-central.storage-download.googleapis.com" in yml, "REGRESSION: Google Maven Central Mirror missing in build-apk.yml!")
 
 
-    # 10. Strict Admin-Only Visibility, Zero-Splash Launch, Logo Navy/Gold Theme & No-Photo Emblem Invariants
+    # 10. Strict Admin-Only Visibility, Zero-Splash Launch, Restored Royal Maroon/Gold Theme, No-Photo Emblem & Zero Brand Leaks
     check("body:not(.kc-is-admin) #kc-hdr-admin-btn" in css05, "REGRESSION: Admin crown icon is not hidden from non-admins!")
     check("window.kcIsUserVerifiedAdmin = function()" in j01 and "window.kcSyncAdminVisibility = function()" in j01, "REGRESSION: Centralized Admin visibility guard missing!")
     check("window.kcIsUserVerifiedAdmin() ? \"<button class=\\\"sm-btn kc-admin-only\\\" onclick=\\\"openAdminStudio(); setAdminTab(\\'ebooks\\')\\\">" in j01, "REGRESSION: Ebooks '+ PDF पुस्तक जोड़ें' button exposed to non-admins!")
     check("window.__KC_FIRST_PAINT_DONE__ = true;" in idx and 'id="splash-screen" class="hide"' in idx, "REGRESSION: Blocking splash screen returned!")
-    check("--primary: #9E5104;" in read("www/css/01-core-theme-layout.css") and "--gold: #DF8F0A;" in read("www/css/01-core-theme-layout.css"), "REGRESSION: Sovereign Crown Gold theme tokens missing!")
+    check("--primary: #7B1620;" in read("www/css/01-core-theme-layout.css") and "--gold: #C6922C;" in read("www/css/01-core-theme-layout.css"), "REGRESSION: Restored Royal Maroon & Antique Gold tokens missing!")
     check("80px 'Yatra One'" not in j01 and "✦ सारस्वत वन्दन ✦" in j01 and "✦ सादर श्रद्धांजलि ✦" in j01, "REGRESSION: Ugly 2-letter monogram returned in Birthday/Tribute poster!")
+    check("getKoshPoemCnt" in j04, "REGRESSION: Pen-name accurate Poet vs Reader filtering missing in Kavya Kosh!")
+    check(not re.search(r"twitter\s*space|ट्विटर\s*स्पेस|ट्वीटर\s*स्पेस", j09, re.I), "REGRESSION: Third-party Twitter Space term found in 09-swarsabha!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

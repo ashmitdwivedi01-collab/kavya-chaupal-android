@@ -147,7 +147,7 @@
       id: "royal_ghazal_mehfil", label: "महफ़िल व ग़ज़ल", icon: "🖋️",
       rx: /महफ़िल|महफिल|परवाना|जाम|साक़ी|साकी|ग़ज़ल|गजल|दरबार|नज़्म|क़लम|कलम|स्याही|काग़ज़|शेर|शायरी|गीत लिखूँ|लिखूँ|काव्य|कविता/,
       palettes: [
-        { sky: ["#24050B", "#8A4304", "#8F251E", "#C87D23"], fog: "#FDE68A", accent: "#FCE29A", glow: "#F59E0B", hill1: "#3A0910", hill2: "#1E0408", snow: "#FFFBEB" },
+        { sky: ["#24050B", "#5B1118", "#8F251E", "#C87D23"], fog: "#FDE68A", accent: "#FCE29A", glow: "#F59E0B", hill1: "#3A0910", hill2: "#1E0408", snow: "#FFFBEB" },
         { sky: ["#1A0B24", "#46184D", "#7D244B", "#C97A3E"], fog: "#F5D0FE", accent: "#FDE68A", glow: "#FDBA74", hill1: "#2E0F36", hill2: "#16071B", snow: "#FDF4FF" }
       ]
     },
@@ -1019,7 +1019,7 @@
       kcDrawSunRays(ctx, W * 0.2, 0, W, H, 6, "#FDE047", rng);
       kcDrawSunRays(ctx, W * 0.8, 0, W, H, 6, "#F472B6", rng);
       ctx.save();
-      ctx.fillStyle = "rgba(128, 66, 6, 0.72)";
+      ctx.fillStyle = "rgba(91, 17, 24, 0.72)";
       ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(W * 0.28, 0); ctx.quadraticCurveTo(W * 0.12, H * 0.38, 0, H * 0.68); ctx.closePath(); ctx.fill();
       ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.72, 0); ctx.quadraticCurveTo(W * 0.88, H * 0.38, W, H * 0.68); ctx.closePath(); ctx.fill();
       ctx.restore();
@@ -1165,8 +1165,8 @@
   }
 
   function kcBuildInstantSvgCover(dna, artOnly) {
-    var pal = (dna && dna.palette) || { sky: ["#662F03", "#A45406", "#261102", "#140902"], accent: "#F7DC8B", glow: "#FDE68A" };
-    var sk = pal.sky || ["#662F03", "#A45406", "#261102", "#140902"];
+    var pal = (dna && dna.palette) || { sky: ["#4A0E17", "#7B1620", "#2B070D", "#120306"], accent: "#F7DC8B", glow: "#FDE68A" };
+    var sk = pal.sky || ["#4A0E17", "#7B1620", "#2B070D", "#120306"];
     var acc = pal.accent || "#F7DC8B";
     var glw = pal.glow || "#FDE68A";
     var sceneId = (dna && dna.scene && dna.scene.id) || "royal_ghazal_mehfil";
@@ -1236,7 +1236,7 @@
       (l1 ? '<text x="240" y="445" text-anchor="middle" fill="#FFF8E8" font-family="Tiro Devanagari Hindi,Noto Serif Devanagari,serif" font-size="15.5">“' + escX(l1) + (l2 ? '' : '”') + '</text>' : '') +
       (l2 ? '<text x="240" y="473" text-anchor="middle" fill="#FCE8B2" font-family="Tiro Devanagari Hindi,Noto Serif Devanagari,serif" font-size="15.5">' + escX(l2) + '”</text>' : '') +
       '<rect x="86" y="516" width="308" height="50" rx="25" fill="rgba(18,5,10,0.86)" stroke="' + acc + '" stroke-width="1.4"/>' +
-      '<circle cx="115" cy="541" r="18" fill="' + (sk[1] || "#A45406") + '" stroke="' + acc + '" stroke-width="1.8"/>' +
+      '<circle cx="115" cy="541" r="18" fill="' + (sk[1] || "#7B1620") + '" stroke="' + acc + '" stroke-width="1.8"/>' +
       '<text x="115" y="547" text-anchor="middle" fill="#FFE8A3" font-family="Yatra One,serif" font-size="16" font-weight="700">' + escX(pInit) + '</text>' +
       '<text x="255" y="547" text-anchor="middle" fill="#FFE8A3" font-family="Noto Sans Devanagari,sans-serif" font-size="15" font-weight="700">✒️ ' + escX(rawPoet.slice(0, 24)) + '</text>' +
       '</svg>';
@@ -1251,6 +1251,12 @@
     }
     if (!forceFresh && poem.customCover && !kcIsBrokenExternalImage(poem.customCover)) {
       return poem.customCover;
+    }
+    if (!forceFresh && poem.aiBhavImage && /^https?:\/\//i.test(String(poem.aiBhavImage).trim()) && !kcIsBrokenExternalImage(poem.aiBhavImage)) {
+      return String(poem.aiBhavImage).trim();
+    }
+    if (!forceFresh && poem.bhavImage && /^https?:\/\//i.test(String(poem.bhavImage).trim()) && !kcIsBrokenExternalImage(poem.bhavImage)) {
+      return String(poem.bhavImage).trim();
     }
     if (!forceFresh && poem.bhavImage && !kcIsBrokenExternalImage(poem.bhavImage) && poem.bhavImage.indexOf("data:image/") === 0 && poem.isCustomUploadedCover) {
       return poem.bhavImage;
@@ -2389,7 +2395,7 @@
   };
   function kcBuildPosterPreviewHtml(prefix, url, fallbackQuote) {
     if (!url) {
-      return "<div style=\"font-size:11.5px; color:var(--text-muted); padding:8px 10px; border-radius:10px; background:rgba(180,98,8,0.05); border:1px dashed rgba(204,132,12,0.45); line-height:1.55;\">✨ <strong>स्वतः भाव-चित्र सक्रिय:</strong> यदि आप कोई चित्र नहीं चुनेंगे, तो रचना प्रकाशित होते ही <strong>कविता के मुखड़े</strong> के अनुसार सजीव भाव-चित्र स्वतः लग जाएगा।</div>";
+      return "<div style=\"font-size:11.5px; color:var(--text-muted); padding:8px 10px; border-radius:10px; background:rgba(123,22,32,0.05); border:1px dashed rgba(204,132,12,0.45); line-height:1.55;\">✨ <strong>स्वतः भाव-चित्र सक्रिय:</strong> यदि आप कोई चित्र नहीं चुनेंगे, तो रचना प्रकाशित होते ही <strong>कविता के मुखड़े</strong> के अनुसार सजीव भाव-चित्र स्वतः लग जाएगा।</div>";
     }
     var pv = kcReadFormPreviewLines(prefix, fallbackQuote);
     var selCat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
@@ -4289,7 +4295,7 @@
         : esc(typeof initials === "function" ? initials(pt.name) : String(pt.name || "क").slice(0, 2));
       return "<div class=\"admin-list-item\" style=\"padding:9px 10px;\">" +
         "<div class=\"admin-item-info\" style=\"display:flex;align-items:center;gap:10px;\">" +
-          "<div style=\"width:38px;height:38px;border-radius:50%;overflow:hidden;border:1.5px solid var(--gold);background:linear-gradient(135deg,#A45406,#C6922C);color:#FFF7E6;display:grid;place-items:center;font-weight:800;font-size:12px;flex-shrink:0;\">" + avHtml + "</div>" +
+          "<div style=\"width:38px;height:38px;border-radius:50%;overflow:hidden;border:1.5px solid var(--gold);background:linear-gradient(135deg,#7B1620,#C6922C);color:#FFF7E6;display:grid;place-items:center;font-weight:800;font-size:12px;flex-shrink:0;\">" + avHtml + "</div>" +
           "<div style=\"min-width:0;\">" +
             "<div class=\"admin-item-title\">" + esc(pt.name) + (isPicked ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">✦ चयनित</span>" : "") + "</div>" +
             "<div class=\"admin-item-sub\">📍 " + esc(pt.city || "भारत") + " • 📜 " + cnt + " रचनाएँ</div>" +

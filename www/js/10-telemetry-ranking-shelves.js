@@ -1658,6 +1658,18 @@
           return _origDaadInt.apply(this, arguments);
         };
       }
+      var _origFavInt = window.toggleFavorite;
+      if (typeof _origFavInt === "function") {
+        window.toggleFavorite = function(pid) {
+          try {
+            var pm = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
+            if (pm && window.state && Array.isArray(state.favorites) && state.favorites.indexOf(pid) === -1) {
+              window.kcRecordUserInterest(pm, 4);
+            }
+          } catch (e) {}
+          return _origFavInt.apply(this, arguments);
+        };
+      }
     }
     var userInt = { g: {}, m: {}, p: {} };
     try { userInt = Object.assign(userInt, JSON.parse(localStorage.getItem(KC_INT_KEY) || "{}") || {}); } catch (e) {}

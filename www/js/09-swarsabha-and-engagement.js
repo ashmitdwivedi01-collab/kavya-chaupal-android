@@ -418,7 +418,7 @@
     if (bestAudioSrc) {
       var topBar = document.createElement("div");
       topBar.id = "kc-reader-top-recit-bar";
-      topBar.style.cssText = "margin:0 0 12px; padding:10px 12px; border-radius:14px; background:linear-gradient(135deg,rgba(180,98,8,0.12),rgba(198,146,44,0.16)); border:1.5px solid var(--gold); text-align:left;";
+      topBar.style.cssText = "margin:0 0 12px; padding:10px 12px; border-radius:14px; background:linear-gradient(135deg,rgba(123,22,32,0.12),rgba(198,146,44,0.16)); border:1.5px solid var(--gold); text-align:left;";
       topBar.innerHTML =
         "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;\">" +
           "<strong style=\"font-size:13px; color:var(--primary);\">🎧 इस कविता का स्वर-पाठ सुनें</strong>" +
@@ -1906,6 +1906,11 @@
       if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
         ssState.recAudioCtx.resume().catch(function() {});
       }
+      if (db && ssState.activeRoomId && ssState.myPeerId) {
+        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+          .collection("participants").doc(ssState.myPeerId)
+          .set({ lastSeen: Date.now(), role: ssState.myRole, muted: ssState.muted }, { merge: true }).catch(function() {});
+      }
     }
   });
 
@@ -2113,7 +2118,7 @@
     if (ssState.lastEndedReplay) {
       var lr = ssState.lastEndedReplay;
       justEndedHtml =
-        '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:rgba(180,98,8,0.45);">' +
+        '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:rgba(123,22,32,0.45);">' +
           '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">' +
             '<strong style="font-size:15px; color:#FEF08A;">🎉 स्वर-सभा रिकॉर्डिंग तैयार! (' + ssFmtSec(lr.durSec) + ')</strong>' +
             '<button type="button" class="ss-hdr-pill" onclick="ssDismissJustEndedReplay()">✕</button>' +
@@ -2201,7 +2206,7 @@
         '<div class="two-fields" style="margin-bottom:9px;">' +
           '<div class="field" style="margin:0;">' +
             '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
-            '<select id="ss-create-net" style="background:#241002 !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
+            '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
               '<option value="2g">📶 कम-नेट (24k)</option>' +
               '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
               '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
@@ -2461,7 +2466,7 @@
             var pd = Object.assign({ peerId: d.id }, d.data() || {});
             // Skip participants who explicitly left (leftAt > joinedAt), and tolerate clock skew up to 5 mins!
             var hasLeft = (Number(pd.leftAt || 0) > 0 && Number(pd.leftAt || 0) >= Number(pd.joinedAt || 0));
-            if (!hasLeft && (!pd.lastSeen || (now - Number(pd.lastSeen) < 300000))) {
+            if (!hasLeft && (!pd.lastSeen || (now - Number(pd.lastSeen) < 900000))) {
               // Ensure room host ALWAYS has role="host" on every viewer's screen too!
               if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) pd.role = "host";
               map[d.id] = pd;
@@ -3563,7 +3568,7 @@
         '<span>❌ कोई मिलान रचना नहीं मिली</span><button type="button" class="ss-hdr-pill" onclick="window.ssClearReadSearch()">✕ बंद</button></div>';
     }
     return '<div style="border-radius:10px;background:rgba(16,4,8,0.92);border:1px solid rgba(247,220,139,0.65);margin-bottom:7px;overflow:hidden;">' +
-      '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:rgba(128,66,6,0.9);font-size:11px;color:#FDE047;font-weight:800;">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;padding:4px 8px;background:rgba(91,17,24,0.9);font-size:11px;color:#FDE047;font-weight:800;">' +
         '<span>✅ ' + list.length + ' रचनाएँ मिलीं — टैप कर पढ़ें</span>' +
         '<button type="button" class="ss-hdr-pill" style="padding:2px 7px;font-size:10.5px;" onclick="window.ssClearReadSearch()">✕ बंद</button>' +
       '</div>' +
@@ -3816,7 +3821,7 @@
       pinnedHTML =
         '<div class="ss-pinned-poem">' +
           '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">' +
-            '<strong style="color:#A45406; font-size:13.5px;">📜 ' + ssEsc(room.pinnedTitle || "काव्य-पट्ट") + (room.pinnedPoet ? " — " + ssEsc(room.pinnedPoet) : "") + '</strong>' +
+            '<strong style="color:#7B1620; font-size:13.5px;">📜 ' + ssEsc(room.pinnedTitle || "काव्य-पट्ट") + (room.pinnedPoet ? " — " + ssEsc(room.pinnedPoet) : "") + '</strong>' +
             (canMod ? '<button type="button" class="sm-btn del" onclick="ssClearPinnedPoem()">✕ हटाएँ</button>' : '') +
           '</div>' +
           '<div class="ss-pinned-poem-text">' + ssEsc(room.pinnedText) + '</div>' +
@@ -3868,7 +3873,7 @@
           var lPhoto = ssResolveAvatarForParticipant(ls);
           var lAv = lPhoto
             ? '<img src="' + ssEsc(lPhoto) + '" alt="" referrerpolicy="no-referrer" style="width:24px;height:24px;border-radius:50%;object-fit:cover;border:1.5px solid #F7DC8B;flex-shrink:0;" />'
-            : '<span style="width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:#A45406;color:#FEF08A;font-size:10px;font-weight:800;border:1.5px solid #F7DC8B;flex-shrink:0;">' + ssEsc((ls.name || "श").trim().slice(0, 1)) + '</span>';
+            : '<span style="width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-size:10px;font-weight:800;border:1.5px solid #F7DC8B;flex-shrink:0;">' + ssEsc((ls.name || "श").trim().slice(0, 1)) + '</span>';
           var invBadge = (ls.stageInviteRole && (!ls.stageInviteAt || (Date.now() - Number(ls.stageInviteAt) < 120000)))
             ? '<span style="font-size:9.5px; background:rgba(250,204,21,0.22); color:#FDE047; padding:1px 5px; border-radius:99px;">📩 आमन्त्रित</span>'
             : '';
@@ -3885,7 +3890,7 @@
     var inviteBannerHTML = "";
     if (!amSpeaker && ssState.stageInvite && ssState.stageInvite.role) {
       inviteBannerHTML =
-        '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:linear-gradient(135deg,rgba(180,83,9,0.52),rgba(180,98,8,0.72));">' +
+        '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:linear-gradient(135deg,rgba(180,83,9,0.52),rgba(123,22,32,0.72));">' +
           '<div style="font-size:13.5px; font-weight:900; color:#FEF08A; margin-bottom:4px;">📩 मंच पर आमन्त्रण प्राप्त हुआ!</div>' +
           '<div style="font-size:12px; color:#FFF9EC; margin-bottom:9px; line-height:1.45;"><strong>' + ssEsc(ssState.stageInvite.by || "सूत्रधार") + '</strong> ने आपको ' + (ssState.stageInvite.role === "cohost" ? "सह-सूत्रधार (Co-Host)" : "काव्य-वाचक (Speaker)") + ' के रूप में मंच पर आमन्त्रित किया है। मंच पर आपका माइक पहले बंद रहेगा।</div>' +
           '<div style="display:flex; gap:8px; flex-wrap:wrap;">' +
@@ -4108,7 +4113,7 @@
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div class="ss-drawer-scroll">' +
-          '<select id="ss-pin-poem-select" onchange="ssOnPinPoemSelected(this.value)" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#241002; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:6px;">' +
+          '<select id="ss-pin-poem-select" onchange="ssOnPinPoemSelected(this.value)" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:6px;">' +
             '<option value="">— ऐप की कोई कविता चुनें —</option>' +
             poems.slice(0, 80).map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
           '</select>' +
@@ -4148,7 +4153,7 @@
                 '<button type="button" class="ss-hdr-pill ' + (ssState.myReadOnlyMine ? 'gold' : '') + '" onclick="window.ssToggleReadOnlyMine()">⭐ मेरी</button>' +
               '</div>' +
               '<div id="ss-read-hits-box">' + ssBuildReadHitsHtml(filtP, qR) + '</div>' +
-              '<select id="ss-read-poem-sel" onchange="window.ssPickReadPoem(this.value)" style="width:100%; padding:7px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#241002; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:7px;">' +
+              '<select id="ss-read-poem-sel" onchange="window.ssPickReadPoem(this.value)" style="width:100%; padding:7px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:7px;">' +
                 '<option value="">— ऐप से रचना चुनें (कुल ' + filtP.length + ') —</option>' +
                 filtP.slice(0, 120).map(function(p) { return '<option value="' + ssEsc(p.id) + '"' + (ssState.myReadPoemId === p.id ? ' selected' : '') + '>' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
               '</select>')

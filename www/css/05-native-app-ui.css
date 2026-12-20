@@ -82,7 +82,7 @@ header.kc-native-appbar .brand-sync-pip {
   height: 36px;
   border-radius: 50%;
   border: 2px solid #FFE599;
-  background: linear-gradient(135deg, #8A4304, #C6922C);
+  background: linear-gradient(135deg, #5B1118, #C6922C);
   color: #FFF7E0;
   padding: 0;
   cursor: pointer;
@@ -120,7 +120,7 @@ header.kc-native-appbar .brand-sync-pip {
   height: 10px;
   border-radius: 50%;
   background: #22C55E;
-  border: 2px solid #5C2A02;
+  border: 2px solid #4A0B12;
 }
 body.kc-user-logged-in .kc-hdr-online-dot { display: block; }
 
@@ -199,8 +199,8 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #CC840C, #A45406);
-  box-shadow: 0 3px 10px rgba(128, 66, 6, 0.16);
+  background: linear-gradient(135deg, #CC840C, #7B1620);
+  box-shadow: 0 3px 10px rgba(90, 17, 24, 0.16);
 }
 .kc-story-item.is-live .kc-story-ring { background: linear-gradient(135deg, #EF4444, #D97706, #991B1B); }
 .kc-story-item.is-rose .kc-story-ring { background: linear-gradient(135deg, #E11D48, #F59E0B); }
@@ -324,7 +324,7 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   white-space: nowrap;
 }
 .kc-inline-filter-chip.is-open {
-  background: linear-gradient(135deg, #A45406, #9E530B);
+  background: linear-gradient(135deg, #7B1620, #9E530B);
   color: #FFF4D4;
   border-color: var(--gold);
 }
@@ -398,13 +398,13 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   padding: 11px 16px;
   border-radius: 999px;
   border: 1.5px solid #F7DC8B;
-  background: linear-gradient(135deg, #A45406 0%, #A84A12 100%);
+  background: linear-gradient(135deg, #7B1620 0%, #A84A12 100%);
   color: #FFF7DF;
   font-family: inherit;
   font-size: 13px;
   font-weight: 800;
   cursor: pointer;
-  box-shadow: 0 6px 20px rgba(96, 46, 4, 0.36);
+  box-shadow: 0 6px 20px rgba(74, 11, 18, 0.36);
   transition: transform 0.16s ease, opacity 0.18s ease;
 }
 .kc-native-fab:active { transform: scale(0.93); }
@@ -431,7 +431,7 @@ nav.bottom-nav .nav-btn.active::before {
   width: 28px;
   height: 3px;
   border-radius: 0 0 4px 4px;
-  background: linear-gradient(90deg, #A45406, #CC840C);
+  background: linear-gradient(90deg, #7B1620, #CC840C);
 }
 [data-theme="night"] nav.bottom-nav .nav-btn.active::before {
   background: linear-gradient(90deg, #F0B43A, #FFE6A3);
@@ -472,7 +472,7 @@ nav.bottom-nav .nav-btn.active .nav-ic {
   height: 50px;
   border-radius: 50%;
   border: 2px solid var(--gold);
-  background: linear-gradient(135deg, #A45406, #C6922C);
+  background: linear-gradient(135deg, #7B1620, #C6922C);
   color: #FFF7DF;
   font-size: 18px;
   font-weight: 800;
@@ -612,7 +612,7 @@ header.app-header, header.app-header.kc-native-appbar {
 /* v26.05 Visual & Aesthetic Refinement */
 .poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card {
   border-color: rgba(204, 132, 12, 0.36);
-  box-shadow: 0 12px 28px rgba(96, 46, 4, 0.09);
+  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.09);
 }
 .section-title {
   letter-spacing: 0.2px;
@@ -649,13 +649,13 @@ body {
 .poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card, .kc-folder-card {
   border-radius: 18px !important;
   border-color: rgba(204, 132, 12, 0.34) !important;
-  box-shadow: 0 10px 26px rgba(96, 46, 4, 0.08) !important;
+  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.08) !important;
 }
 .bottom-nav {
   box-shadow: 0 -6px 24px rgba(46, 8, 14, 0.10) !important;
 }
 .nav-btn.active {
-  background: linear-gradient(135deg, rgba(204, 132, 12, 0.22), rgba(180, 98, 8, 0.10)) !important;
+  background: linear-gradient(135deg, rgba(204, 132, 12, 0.22), rgba(123, 22, 32, 0.10)) !important;
   box-shadow: inset 0 0 0 1px rgba(204, 132, 12, 0.36);
 }
 /* Real Full-Screen Ring Light Visual Boost */
@@ -714,7 +714,7 @@ header.kc-native-appbar #sync-label {
 /* Grand Royal Manch Hub Cards */
 .kc-manch-hub-hero {
   background: radial-gradient(circle at 88% 14%, rgba(252, 226, 154, 0.28), transparent 48%),
-              linear-gradient(145deg, #8F4804 0%, #8E490A 56%, #361803 100%);
+              linear-gradient(145deg, #68101A 0%, #8E490A 56%, #3D0810 100%);
   border: 2px solid #F3D47E;
   border-radius: 22px;
   padding: 16px 16px 15px;
@@ -755,9 +755,9 @@ header.kc-native-appbar #sync-label {
   padding: 16px 15px;
   gap: 14px;
   border: 2px solid var(--gold);
-  background: linear-gradient(135deg, #7C3B03 0%, #8A470B 60%, #3D1B03 100%);
+  background: linear-gradient(135deg, #5F1018 0%, #8A470B 60%, #3E0910 100%);
   color: #FFF9EC;
-  box-shadow: 0 12px 28px rgba(96, 46, 4, 0.24);
+  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.24);
 }
 @media (min-width: 640px) {
   .kc-manch-grand-card.is-featured { grid-column: span 2; }
@@ -800,7 +800,7 @@ header.kc-native-appbar #sync-label {
   padding: 10px 12px;
   margin-bottom: 12px;
   border-radius: 16px;
-  background: linear-gradient(135deg, #7C3B03 0%, #8A470B 100%);
+  background: linear-gradient(135deg, #5F1018 0%, #8A470B 100%);
   border: 1.5px solid #F3D47E;
   color: #FFF9EC;
   box-shadow: var(--shadow);
@@ -970,9 +970,9 @@ header.kc-native-appbar #theme-toggle-btn {
   gap: 10px;
   padding: 11px 13px;
   border-radius: 18px;
-  background: linear-gradient(135deg, #8F4904 0%, #3D1B03 62%, #1D0D03 100%);
+  background: linear-gradient(135deg, #631119 0%, #3E0910 62%, #240509 100%);
   border: 1.5px solid #F3D47E;
-  box-shadow: 0 8px 22px rgba(96, 46, 4, 0.22);
+  box-shadow: 0 8px 22px rgba(74, 11, 18, 0.22);
   margin-bottom: 10px;
 }
 .kc-sahitya-back-btn {
@@ -994,7 +994,7 @@ header.kc-native-appbar #theme-toggle-btn {
   border-radius: 999px;
   border: 1.5px solid #FDE047;
   background: linear-gradient(135deg, #F6DA86, #C6922C);
-  color: #241002;
+  color: #26070B;
   font-family: inherit;
   font-size: 12px;
   font-weight: 800;
@@ -1030,7 +1030,7 @@ header.kc-native-appbar #theme-toggle-btn {
   height: 54px;
   border-radius: 50%;
   padding: 2.5px;
-  background: linear-gradient(135deg, rgba(198, 146, 44, 0.45), rgba(180, 98, 8, 0.45));
+  background: linear-gradient(135deg, rgba(198, 146, 44, 0.45), rgba(123, 22, 32, 0.45));
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1054,7 +1054,7 @@ header.kc-native-appbar #theme-toggle-btn {
   width: 100%;
   height: 100%;
   border-radius: 50%;
-  background: linear-gradient(135deg, #A45406, #A85B10);
+  background: linear-gradient(135deg, #7B1620, #A85B10);
   border: 2px solid var(--bg);
   color: #FEF08A;
   display: grid;
@@ -1112,7 +1112,7 @@ header.kc-native-appbar #theme-toggle-btn {
   cursor: pointer;
 }
 .kc-sahitya-gpill.active {
-  background: linear-gradient(135deg, #A45406, #9E530B);
+  background: linear-gradient(135deg, #7B1620, #9E530B);
   color: #FEF08A;
   border-color: var(--gold);
 }
@@ -1128,100 +1128,64 @@ body:not(.kc-is-admin) .kc-admin-only {
   pointer-events: none !important;
 }
 
-/* ==================== SIGNATURE SOVEREIGN CROWN GOLD VISUAL SIGNATURE ==================== */
-/* 1. Radiant Sovereign Crown Gold App Bar (Exact Crown Color from गौरव-स्तंभ & Logo!) */
+/* ==================== ENHANCED ROYAL MAROON & ANTIQUE GOLD LUXURY CHARM ==================== */
+/* 1. Rich Velvet Crimson Header with Champagne Gold Rim & Shimmer Brand Title */
 header.app-header.kc-native-appbar {
-  background: linear-gradient(108deg, #8A4403 0%, #BD6B07 48%, #E49914 100%) !important;
-  border-bottom: 1.5px solid #FCE48A !important;
-  box-shadow: 0 6px 24px rgba(138, 68, 3, 0.28) !important;
+  background: linear-gradient(112deg, #560E17 0%, #7B1620 48%, #9A3B12 100%) !important;
+  border-bottom: 1.5px solid rgba(247, 220, 139, 0.72) !important;
+  box-shadow: 0 6px 24px rgba(74, 11, 18, 0.28) !important;
 }
 header.kc-native-appbar .brand-seal {
   background: #FFFFFF !important;
-  border: 2px solid #FFF0B3 !important;
-  box-shadow: 0 0 0 2px rgba(255, 224, 130, 0.42), 0 4px 12px rgba(92, 42, 2, 0.35) !important;
+  border: 2px solid #F7DC8B !important;
+  box-shadow: 0 0 0 2px rgba(198, 146, 44, 0.35), 0 4px 12px rgba(0, 0, 0, 0.32) !important;
 }
 header.kc-native-appbar .kc-appbar-title {
-  background: linear-gradient(180deg, #FFFFFF 0%, #FFF3C4 62%, #FDE084 100%);
+  background: linear-gradient(180deg, #FFFDF5 0%, #FCE6A2 62%, #E5B24C 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 4px rgba(68, 30, 2, 0.48));
+  filter: drop-shadow(0 1px 4px rgba(42, 4, 8, 0.50));
 }
 
-/* 2. Luminous Sovereign Crown Gold Darbar Hero & Editorial Cards */
+/* 2. Luminous Royal Darbar Hero, Spotlight, Profile & Editorial Bars with Inner Gold Highlight */
 #tab-poems .kc-royal-darbar-hero,
 .kc-royal-darbar-hero {
-  background: radial-gradient(circle at 86% 12%, rgba(255, 238, 168, 0.38), transparent 46%),
-              radial-gradient(circle at 12% 90%, rgba(244, 184, 58, 0.24), transparent 50%),
-              linear-gradient(135deg, #7A3B03 0%, #B86407 52%, #E29714 100%) !important;
-  border: 1.5px solid #FAD972 !important;
-  box-shadow: 0 12px 30px rgba(122, 59, 3, 0.24), inset 0 1px 0 rgba(255, 248, 220, 0.42) !important;
-}
-#tab-poems .kc-royal-darbar-hero .kc-darbar-title,
-#tab-poems .kc-royal-darbar-hero .kc-home-kicker,
-#tab-poems .kc-royal-darbar-hero .kc-darbar-sub {
-  color: #FFFDF7 !important;
-  text-shadow: 0 1px 4px rgba(70, 32, 2, 0.38);
-}
-#tab-poems .kc-royal-darbar-hero .kc-metric-pill {
-  background: rgba(58, 25, 2, 0.28) !important;
-  border: 1px solid rgba(255, 235, 165, 0.45) !important;
-}
-#tab-poems .kc-royal-darbar-hero .kc-metric-num {
-  color: #FFF5CC !important;
-}
-#tab-poems .kc-royal-darbar-hero .kc-metric-lbl {
-  color: rgba(255, 249, 232, 0.92) !important;
+  background: radial-gradient(circle at 86% 14%, rgba(247, 220, 139, 0.24), transparent 46%),
+              radial-gradient(circle at 12% 90%, rgba(198, 146, 44, 0.18), transparent 50%),
+              linear-gradient(138deg, #4E0C14 0%, #7B1620 56%, #943414 100%) !important;
+  border: 1.5px solid rgba(243, 212, 126, 0.72) !important;
+  box-shadow: 0 12px 30px rgba(74, 11, 18, 0.24), inset 0 1px 0 rgba(255, 246, 214, 0.34) !important;
 }
 .spotlight-card,
 .jayanti-card,
 .about-banner,
 .profile-hero {
-  background: radial-gradient(circle at 88% 12%, rgba(255, 234, 152, 0.32), transparent 46%),
-              radial-gradient(circle at 10% 88%, rgba(226, 151, 20, 0.22), transparent 48%),
-              linear-gradient(142deg, #6E3403 0%, #A85806 54%, #D88A10 100%) !important;
-  border: 1.5px solid #FAD972 !important;
-  box-shadow: 0 12px 28px rgba(110, 52, 3, 0.24) !important;
+  box-shadow: 0 12px 28px rgba(74, 11, 18, 0.22), inset 0 1px 0 rgba(255, 244, 204, 0.28) !important;
+  border-color: rgba(243, 212, 126, 0.72) !important;
 }
 .kc-sahitya-topbar {
-  background: linear-gradient(135deg, #7A3B03 0%, #B56207 55%, #DF9112 100%) !important;
-  border: 1.5px solid #FAD972 !important;
-  box-shadow: 0 8px 22px rgba(122, 59, 3, 0.24) !important;
+  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.26), inset 0 1px 0 rgba(255, 244, 204, 0.28) !important;
 }
 
-/* 3. Story Rings in Pure Shimmering Crown Gold */
-.kc-story-ring {
-  background: linear-gradient(135deg, #FFE680 0%, #EBA418 52%, #AD5B05 100%) !important;
-  box-shadow: 0 4px 12px rgba(173, 91, 5, 0.24) !important;
-}
-.kc-story-item.is-live .kc-story-ring {
-  background: linear-gradient(135deg, #FCD34D 0%, #EF4444 55%, #B45309 100%) !important;
-}
-
-/* 4. Elevated Poem Poster Cards & Warm Gold Accents */
+/* 3. Refined Elevated Poem Cards with Crisp Gold Rim & Tactile Feedback */
 .kc-cine-card {
-  border: 1px solid rgba(223, 143, 10, 0.34) !important;
-  box-shadow: 0 8px 22px rgba(122, 59, 3, 0.09) !important;
+  border: 1px solid rgba(198, 146, 44, 0.34) !important;
+  box-shadow: 0 8px 22px rgba(74, 11, 18, 0.09) !important;
   transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
 }
 .kc-cine-card:active {
   transform: scale(0.982) !important;
 }
 .kc-poster-genre-pill {
-  background: rgba(94, 44, 3, 0.86) !important;
-  border: 1px solid rgba(252, 226, 138, 0.72) !important;
-  color: #FFF4CC !important;
+  background: rgba(74, 11, 18, 0.86) !important;
+  border: 1px solid rgba(247, 220, 139, 0.68) !important;
+  color: #FEF08A !important;
 }
 
-/* 5. Refined Glassmorphic Bottom Nav with Crown Gold Active Indicator */
+/* 4. Glassmorphic Bottom Navigation with Royal Maroon & Golden Active Indicator */
 .bottom-nav {
-  border-top: 1.5px solid rgba(223, 143, 10, 0.36) !important;
-  box-shadow: 0 -6px 24px rgba(122, 59, 3, 0.10) !important;
-}
-.bottom-nav .nav-item.active {
-  color: #9E5104 !important;
-}
-[data-theme="night"] .bottom-nav .nav-item.active {
-  color: #F5BC38 !important;
+  border-top: 1.5px solid rgba(198, 146, 44, 0.34) !important;
+  box-shadow: 0 -6px 24px rgba(74, 11, 18, 0.10) !important;
 }
 .bottom-nav .nav-item.active::after {
   content: "";
@@ -1230,26 +1194,29 @@ header.kc-native-appbar .kc-appbar-title {
   height: 3px;
   margin: 2px auto 0;
   border-radius: 99px;
-  background: linear-gradient(90deg, #B86407, #F5BC38);
+  background: linear-gradient(90deg, #7B1620, #D99B26);
+}
+[data-theme="night"] .bottom-nav .nav-item.active::after {
+  background: linear-gradient(90deg, #D9A74A, #FCE29A);
 }
 
-/* 6. Floating Compose FAB in Radiant Sovereign Crown Gold */
+/* 5. Jewel-Like Royal Maroon & Gold Floating Compose Button */
 #kc-native-fab,
 .kc-native-fab {
-  background: linear-gradient(135deg, #A85705 0%, #DB8B0E 55%, #F5BC38 100%) !important;
+  background: linear-gradient(135deg, #631119 0%, #8C1D28 54%, #C68B22 100%) !important;
   color: #FFFDF7 !important;
-  border: 2px solid #FFF0B3 !important;
-  box-shadow: 0 10px 26px rgba(168, 87, 5, 0.42) !important;
+  border: 2px solid #F7DC8B !important;
+  box-shadow: 0 10px 26px rgba(91, 17, 24, 0.38) !important;
 }
 
-/* 7. Jayanti / Tribute Artistic Emblem Avatar (Zero Ugly 2-Letter Circles!) */
+/* 6. Jayanti / Tribute Artistic Emblem Avatar (Zero Ugly 2-Letter Circles!) */
 .jayanti-bday-avatar.kc-emblem-crest {
   width: 70px;
   height: 70px;
   border-radius: 50%;
   padding: 3px;
-  background: linear-gradient(135deg, #FFF5C8, #F5BC38, #D27E06, #8F4704);
-  box-shadow: 0 6px 20px rgba(96, 44, 3, 0.42), 0 0 0 2px rgba(255, 232, 152, 0.55);
+  background: linear-gradient(135deg, #FFF2C2, #F3D47E, #C6922C, #7B1620);
+  box-shadow: 0 6px 20px rgba(74, 11, 18, 0.45), 0 0 0 2px rgba(247, 220, 139, 0.45);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -1266,9 +1233,9 @@ header.kc-native-appbar .kc-appbar-title {
   width: 70px;
   height: 70px;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #6B360A 0%, #361905 68%, #1C0C02 100%);
-  border: 2.5px solid #FAD972;
-  box-shadow: 0 6px 20px rgba(68, 30, 3, 0.50), inset 0 0 18px rgba(252, 224, 132, 0.36);
+  background: radial-gradient(circle at 50% 35%, #5C121D 0%, #2D070D 68%, #160306 100%);
+  border: 2.5px solid #F7DC8B;
+  box-shadow: 0 6px 20px rgba(42, 4, 8, 0.55), inset 0 0 18px rgba(247, 220, 139, 0.34);
   display: flex;
   flex-direction: column;
   align-items: center;

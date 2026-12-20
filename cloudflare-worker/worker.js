@@ -658,7 +658,7 @@ async function handleSmartDeepLinkPage(req, env, path) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#8A4304" />
+  <meta name="theme-color" content="#5B1118" />
   <title>${kcEscHtml(pageTitle)}</title>
   <meta name="description" content="${kcEscHtml(pageDesc)}" />
   <meta property="og:type" content="website" />
@@ -673,15 +673,15 @@ async function handleSmartDeepLinkPage(req, env, path) {
   <meta name="twitter:image" content="${kcEscHtml(ogImageUrl)}" />
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 10%,rgba(247,220,139,.25),transparent 52%),linear-gradient(155deg,#8A4304 0%,#261102 56%,#160A02 100%);color:#FFF9EC}
+    body{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 50% 10%,rgba(247,220,139,.25),transparent 52%),linear-gradient(155deg,#5B1118 0%,#2B070D 56%,#120408 100%);color:#FFF9EC}
     .card{width:100%;max-width:440px;background:rgba(32,9,14,.92);border:2px solid #F3D47E;border-radius:26px;padding:24px 20px 20px;text-align:center;box-shadow:0 22px 54px rgba(0,0,0,.55)}
-    .logo{width:84px;height:84px;border-radius:50%;border:2.5px solid #F7DC8B;object-fit:cover;margin:0 auto 12px;display:block;background:#5C2A02;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+    .logo{width:84px;height:84px;border-radius:50%;border:2.5px solid #F7DC8B;object-fit:cover;margin:0 auto 12px;display:block;background:#4A0B12;box-shadow:0 8px 24px rgba(0,0,0,.4)}
     .badge{display:inline-block;padding:4px 13px;border-radius:999px;background:rgba(247,220,139,.16);border:1px solid rgba(247,220,139,.65);color:#FCE49C;font-size:12px;font-weight:800;margin-bottom:10px}
     h1{font-size:22px;line-height:1.35;color:#FFFDF7;margin-bottom:6px}
     .sub{font-size:13.5px;color:#F7DC8B;font-weight:700;margin-bottom:10px}
     .desc{font-size:13px;line-height:1.65;color:rgba(255,249,236,.86);background:rgba(255,255,255,.06);border:1px dashed rgba(247,220,139,.35);border-radius:14px;padding:10px 12px;margin-bottom:16px}
     .status{font-size:12px;color:#86EFAC;margin-bottom:12px;min-height:18px}
-    .btn-open{display:block;width:100%;padding:13px 16px;border-radius:15px;border:none;background:linear-gradient(135deg,#F6DA86 0%,#C6922C 100%);color:#241002;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer;margin-bottom:10px;box-shadow:0 10px 24px rgba(198,146,44,.32)}
+    .btn-open{display:block;width:100%;padding:13px 16px;border-radius:15px;border:none;background:linear-gradient(135deg,#F6DA86 0%,#C6922C 100%);color:#26070B;font-size:15px;font-weight:800;text-decoration:none;cursor:pointer;margin-bottom:10px;box-shadow:0 10px 24px rgba(198,146,44,.32)}
     .btn-install{display:block;width:100%;padding:13px 16px;border-radius:15px;border:1.5px solid #86EFAC;background:linear-gradient(135deg,#15803D 0%,#166534 100%);color:#FFFFFF;font-size:14.5px;font-weight:800;text-decoration:none;cursor:pointer;margin-bottom:10px}
     .btn-sec{display:block;width:100%;padding:10px 14px;border-radius:13px;border:1px solid rgba(247,220,139,.45);background:rgba(255,255,255,.08);color:#FCE49C;font-size:12.5px;font-weight:700;text-decoration:none;margin-bottom:8px}
     .hint{font-size:11.5px;color:rgba(255,249,236,.72);line-height:1.5;margin-top:8px}
@@ -813,7 +813,7 @@ function handleLegalPage(req, env, kind) {
         <li>आपका सदस्य लॉगिन प्रोफ़ाइल, ईमेल, प्रोफ़ाइल फ़ोटो, पुश नोटिफ़िकेशन (FCM) टोकन, ऑनलाइन उपस्थिति और व्यक्तिगत संदेश स्थायी रूप से हटा दिए जाते हैं।</li>
       </ul>`;
   }
-  const pageHtml = `<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>${kcEscHtml(titleMap[kind] || "काव्य चौपाल")}</title><style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;background:#FCF6E8;color:#26160D;margin:0;padding:18px;line-height:1.75}.wrap{max-width:740px;margin:0 auto;background:#FFFDF7;border:1.5px solid #CC840C;border-radius:20px;padding:24px 20px;box-shadow:0 12px 32px rgba(128,66,6,.1)}h1{color:#A45406;font-size:23px;margin:0 0 6px}h2{color:#8C4A08;font-size:17px;margin:18px 0 6px}.meta{font-size:12.5px;color:#6B5342;margin-bottom:14px;padding-bottom:10px;border-bottom:1px dashed rgba(204,132,12,.4)}ul,ol{padding-left:20px}a{color:#A45406;font-weight:700}.nav{margin-top:22px;padding-top:14px;border-top:1px solid rgba(204,132,12,.3);display:flex;gap:14px;flex-wrap:wrap;font-size:13px}</style></head><body><main class="wrap">${bodyHtml}<div class="nav"><a href="${kcEscHtml(u.origin)}/open">🪔 काव्य चौपाल ऐप खोलें</a><a href="${kcEscHtml(u.origin)}/privacy">गोपनीयता नीति</a><a href="${kcEscHtml(u.origin)}/terms">सेवा की शर्तें</a><a href="${kcEscHtml(u.origin)}/delete-account">खाता हटाएँ</a><a href="${kcEscHtml(u.origin)}/child-safety">बाल सुरक्षा (CSAE)</a></div></main></body></html>`;
+  const pageHtml = `<!DOCTYPE html><html lang="hi"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width,initial-scale=1.0" /><title>${kcEscHtml(titleMap[kind] || "काव्य चौपाल")}</title><style>*{box-sizing:border-box}body{font-family:system-ui,-apple-system,"Noto Sans Devanagari",sans-serif;background:#FCF6E8;color:#26160D;margin:0;padding:18px;line-height:1.75}.wrap{max-width:740px;margin:0 auto;background:#FFFDF7;border:1.5px solid #CC840C;border-radius:20px;padding:24px 20px;box-shadow:0 12px 32px rgba(90,17,24,.1)}h1{color:#7B1620;font-size:23px;margin:0 0 6px}h2{color:#8C4A08;font-size:17px;margin:18px 0 6px}.meta{font-size:12.5px;color:#6B5342;margin-bottom:14px;padding-bottom:10px;border-bottom:1px dashed rgba(204,132,12,.4)}ul,ol{padding-left:20px}a{color:#7B1620;font-weight:700}.nav{margin-top:22px;padding-top:14px;border-top:1px solid rgba(204,132,12,.3);display:flex;gap:14px;flex-wrap:wrap;font-size:13px}</style></head><body><main class="wrap">${bodyHtml}<div class="nav"><a href="${kcEscHtml(u.origin)}/open">🪔 काव्य चौपाल ऐप खोलें</a><a href="${kcEscHtml(u.origin)}/privacy">गोपनीयता नीति</a><a href="${kcEscHtml(u.origin)}/terms">सेवा की शर्तें</a><a href="${kcEscHtml(u.origin)}/delete-account">खाता हटाएँ</a><a href="${kcEscHtml(u.origin)}/child-safety">बाल सुरक्षा (CSAE)</a></div></main></body></html>`;
   return new Response(pageHtml, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }
 
@@ -1999,7 +1999,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-crown-gold-v1-0-13",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-royal-maroon-v1-0-14",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
