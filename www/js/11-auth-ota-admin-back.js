@@ -2421,31 +2421,33 @@
         db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(roomId).get().then(function(docSnap) {
           if (docSnap && docSnap.exists) {
             var roomObj = Object.assign({ id: docSnap.id }, docSnap.data() || {});
-            if (roomObj.status === "ended" || roomObj.status === "declined") {
-              closePreConnectingStage("यह कॉल समाप्त हो चुकी है");
+            var rAge = Date.now() - Number(roomObj.createdAt || roomObj.updatedAt || 0);
+            if (roomObj.status === "ended" || roomObj.status === "declined" || (roomObj.status === "ringing" && rAge > 55000)) {
+              if (typeof window.kcMarkCallRoomDismissed === "function") window.kcMarkCallRoomDismissed(roomId);
+              closePreConnectingStage("यह कॉल समाप्त हो चुकी है (मिस्ड कॉल)");
               return;
             }
             if (typeof window.hideIncomingCallOverlay === "function") window.hideIncomingCallOverlay();
-            if (typeof window.openChaupalSocial === "function") window.openChaupalSocial();
             if (typeof window.rejoinActiveRoomSession === "function") {
               window.rejoinActiveRoomSession(roomObj, callType !== "video");
             }
           } else if (triesLeft > 0) {
-            setTimeout(function() { attemptJoin(triesLeft - 1); }, 160);
+            setTimeout(function() { attemptJoin(triesLeft - 1); }, 200);
           } else {
             closePreConnectingStage("कॉल कक्ष उपलब्ध नहीं है या समाप्त हो चुका है");
           }
         }).catch(function() {
-          if (triesLeft > 0) setTimeout(function() { attemptJoin(triesLeft - 1); }, 160);
+          if (triesLeft > 0) setTimeout(function() { attemptJoin(triesLeft - 1); }, 200);
           else closePreConnectingStage("नेटवर्क त्रुटि — कॉल जोड़ी नहीं जा सकी");
         });
       };
-      attemptJoin(16);
+      attemptJoin(30);
       return;
     }
 
     if (act === "decline_call") {
       try { if (window.KCNativeNotify && window.KCNativeNotify.stopIncomingCallRing) window.KCNativeNotify.stopIncomingCallRing(); } catch (e) {}
+      if (roomId && typeof window.kcMarkCallRoomDismissed === "function") window.kcMarkCallRoomDismissed(roomId);
       if (!roomId || roomId === "test_call_demo" || !window.db || typeof ROOT_COL === "undefined") return;
       var meDec = kcResolveCurrentLoginEmail("");
       if (meDec && typeof window.kcWriteAtomicPeerState === "function") {
@@ -2470,34 +2472,10 @@
     }
 
     if (act === "open_notif") {
-      var nt = String(data.notifType || "");
+      var nt = String(data.notifType || "info");
       var tid = String(data.targetId || "").trim();
-      if (nt === "app_update" || tid.indexOf("app_update_") === 0) {
-        if (typeof window.switchTab === "function") window.switchTab("about");
-        setTimeout(function() { checkForAppUpdate(true); }, 350);
-      } else if ((nt === "social_chat" || nt === "chat") && typeof window.openChaupalSocial === "function") {
-        window.openChaupalSocial("chat");
-      } else if (nt === "swar_sabha" && typeof window.openSwarSabhaLobby === "function") {
-        window.openSwarSabhaLobby();
-      } else if ((nt === "poem" || nt === "comment" || nt === "daad") && tid && typeof window.openReader === "function") {
-        setTimeout(function() { window.openReader(tid); }, 220);
-      } else if ((nt === "video" || tid.indexOf("vid_") === 0) && typeof window.openManchSub === "function") {
-        window.openManchSub("videos");
-        if (tid && typeof window.openVideoPlayer === "function") setTimeout(function() { window.openVideoPlayer(tid); }, 260);
-      } else if ((nt === "ebook" || tid.indexOf("eb_") === 0) && typeof window.openManchSub === "function") {
-        window.openManchSub("ebooks");
-        if (tid && typeof window.openPdfReader === "function") setTimeout(function() { window.openPdfReader(tid); }, 260);
-      } else if (nt === "event" && typeof window.openManchSub === "function") {
-        window.openManchSub("events");
-      } else if (nt === "competition" && typeof window.openManchSub === "function") {
-        window.openManchSub("competition");
-      } else if (nt === "reply" && typeof window.openMyCorner === "function") {
-        window.openMyCorner("messages");
-      } else if (nt === "approval" && typeof window.openAdminStudio === "function") {
-        window.openAdminStudio();
-        if (window.state && state.adminUnlocked && typeof window.setAdminTab === "function") setAdminTab("approvals");
-      } else if (nt === "call" && typeof window.openChaupalSocial === "function") {
-        window.openChaupalSocial("call");
+      if (typeof window.kcNavigateToNotificationTarget === "function") {
+        window.kcNavigateToNotificationTarget(nt, tid);
       } else if (typeof window.openNotificationsModal === "function") {
         window.openNotificationsModal();
       }
@@ -2750,7 +2728,7 @@
         var t = (notif && notif.title) || data.title || "काव्य चौपाल";
         var b = (notif && notif.body) || data.body || "";
         var ch = (data.type === "social_chat") ? "kc_chat_messages_v3" : "kc_high_alerts_v3";
-        sendNativeNotification(t, b, [280, 140, 280], ch);
+        sendNativeNotification(t, b, [280, 140, 280], ch, { notifType: data.type || "info", targetId: data.targetId || data.notifId || data.callerEmail || "" });
       });
 
       Push.addListener("pushNotificationActionPerformed", function(act) {
@@ -2775,9 +2753,27 @@
     }
   }
 
-  function sendNativeNotification(title, body, vibratePattern, channelId) {
+  var _kcLocalNotifListenerBound = false;
+  function bindLocalNotifTapListenerOnce() {
+    if (_kcLocalNotifListenerBound) return;
+    if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+      _kcLocalNotifListenerBound = true;
+      try {
+        window.Capacitor.Plugins.LocalNotifications.addListener("localNotificationActionPerformed", function(ev) {
+          var ex = (ev && ev.notification && ev.notification.extra) || {};
+          if (ex.notifType || ex.targetId) {
+            window.kcHandleNativeAction({ action: "open_notif", notifType: ex.notifType || "info", targetId: ex.targetId || "" });
+          }
+        });
+      } catch (eLn) {}
+    }
+  }
+  bindLocalNotifTapListenerOnce();
+
+  function sendNativeNotification(title, body, vibratePattern, channelId, extraMeta) {
     try { if (navigator.vibrate) navigator.vibrate(vibratePattern || [250, 120, 250]); } catch (e) {}
     if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) {
+      bindLocalNotifTapListenerOnce();
       var LN = window.Capacitor.Plugins.LocalNotifications;
       var idNum = (_notifSeq++) % 2000000000;
       LN.schedule({
@@ -2787,7 +2783,8 @@
           body: body || "नई सूचना प्राप्त हुई है।",
           channelId: channelId || "kc_high_alerts_v3",
           schedule: { at: new Date(Date.now() + 150) },
-          smallIcon: "ic_launcher"
+          smallIcon: "ic_launcher",
+          extra: extraMeta || {}
         }]
       }).catch(function() {});
       return true;
@@ -2808,8 +2805,10 @@
         var ringingDoc = null;
         snap.forEach(function(doc) {
           var d = Object.assign({ id: doc.id }, doc.data() || {});
-          var created = Number(d.createdAt || d.updatedAt || 0);
-          if (created && (nowTs - created) > 600000) return;
+          var created = Number(d.updatedAt || d.createdAt || 0);
+          // [ZERO GHOST CALL SHIELD] Reject any call invite older than 50 seconds or already locally dismissed!
+          if (!created || (nowTs - created) > 50000) return;
+          if (typeof window.kcIsCallRoomDismissed === "function" && window.kcIsCallRoomDismissed(d.id)) return;
           if (d.status === "ended" || d.status === "declined") return;
           var callee = normEm(d.calleeEmail);
           var caller = normEm(d.callerEmail);

@@ -203,7 +203,7 @@
         if (typeof pc.getStats === "function") {
           pc.getStats().then(function(report) {
             if (!report) return;
-            var rttMs = 0, lostDelta = 0, recvDelta = 0;
+            var rttMs = 0, lostDelta = 0, recvDelta = 0, vidFramesDecoded = -1;
             report.forEach(function(st) {
               if (st.type === "candidate-pair" && (st.state === "succeeded" || st.nominated) && typeof st.currentRoundTripTime === "number" && st.currentRoundTripTime > 0) {
                 rttMs = Math.round(st.currentRoundTripTime * 1000);
@@ -214,8 +214,20 @@
                 recvDelta += Math.max(0, r - Number(meta._hPrevRecv || 0));
                 meta._hPrevLost = l;
                 meta._hPrevRecv = r;
+                if (st.kind === "video" && typeof st.framesDecoded === "number") {
+                  vidFramesDecoded = st.framesDecoded;
+                }
               }
             });
+            if (vidFramesDecoded >= 0) {
+              var prevF = Number(meta._hPrevVidFrames != null ? meta._hPrevVidFrames : -1);
+              if (prevF >= 0 && vidFramesDecoded === prevF) {
+                meta._vidFreezeStrikes = Number(meta._vidFreezeStrikes || 0) + 1;
+              } else {
+                meta._vidFreezeStrikes = 0;
+              }
+              meta._hPrevVidFrames = vidFramesDecoded;
+            }
             var lossPct = (lostDelta + recvDelta) > 0 ? Math.round((lostDelta / (lostDelta + recvDelta)) * 100) : 0;
             if (!cs.peerNetStats) cs.peerNetStats = {};
             cs.peerNetStats[peerEm] = { rttMs: rttMs, lossPct: lossPct, updatedAt: now };
@@ -232,11 +244,23 @@
           var pObj = partsList.find(function(x) { return x && String(x.email || "").toLowerCase().trim() === peerEm; });
           var expectVideo = (cs.type === "video" && cs.networkMode !== "audio_only" && !(pObj && pObj.videoMuted));
           var hasZeroFrames = !!(remVid && remVid.videoWidth === 0);
+          var isSurfaceFrozen = Number(meta._vidFreezeStrikes || 0) >= 2;
           var hasNoLiveVidTrack = !(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled; }));
-          if (expectVideo && (hasZeroFrames || hasNoLiveVidTrack)) {
+          if (expectVideo && (hasZeroFrames || hasNoLiveVidTrack || isSurfaceFrozen)) {
+            if (isSurfaceFrozen && remVid && rStream && !hasNoLiveVidTrack && Number(meta._vidFreezeStrikes) === 2) {
+              var liveVt = rStream.getVideoTracks().find(function(t) { return t && t.readyState === "live"; });
+              if (liveVt) {
+                try {
+                  remVid.srcObject = null;
+                  remVid.srcObject = new MediaStream([liveVt]);
+                  remVid.play().catch(function() {});
+                } catch (eUnf) {}
+              }
+            }
             if (!meta._zeroFrameSince) meta._zeroFrameSince = now;
-            if ((now - meta._zeroFrameSince > 5500) && (now - (meta._lastVidKickAt || 0) > 9000)) {
+            if ((now - meta._zeroFrameSince > 5500 || Number(meta._vidFreezeStrikes || 0) >= 3) && (now - (meta._lastVidKickAt || 0) > 9500)) {
               meta._lastVidKickAt = now;
+              meta._vidFreezeStrikes = 0;
               if (typeof window.attachAllLocalTracksToPeer === "function") window.attachAllLocalTracksToPeer(pc, peerEm);
               if (typeof window.attachMediaStreamsToStage === "function") window.attachMediaStreamsToStage();
               if (typeof window.kcRequestOrSendPairOffer === "function") window.kcRequestOrSendPairOffer(roomId, peerEm, false, false);

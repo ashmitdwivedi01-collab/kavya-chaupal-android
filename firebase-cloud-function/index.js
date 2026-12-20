@@ -161,6 +161,8 @@ exports.onIncomingCallPush = functions.firestore
     }
 
     // B) New call created OR new ringing participant added to conference -> ring phone continuously!
+    const callTs = Number(after.updatedAt || after.createdAt || 0);
+    if (callTs && (Date.now() - callTs) > 55000) return null;
     const afterTargets = collectRingingTargets(after);
     const beforeSet = new Set(before ? collectRingingTargets(before) : []);
     const newlyRinging = before
@@ -251,7 +253,7 @@ exports.onNewNotificationPush = functions.firestore
     const d = snap.data() || {};
     const entries = d.targetEmail
       ? await getTokenEntriesForEmails([d.targetEmail])
-      : await getAllTokenEntries("");
+      : await getAllTokenEntries(d.excludeEmail || "");
 
     if (!entries.length) return null;
 

@@ -2188,9 +2188,26 @@ function queueEmailAlertInCloud(recipientEmail, subjectText, bodyText, refId) {
   }
 }
 
+function kcResolvePoemOwnerEmail(poemObj) {
+  if (!poemObj) return "";
+  var em = String(poemObj.ownerEmail || poemObj.email || "").toLowerCase().trim();
+  if (em) return em;
+  if (poemObj.poet && typeof getAllPoetObjects === "function") {
+    var normFn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(s) { return String(s || "").trim().toLowerCase(); };
+    var pKey = normFn(poemObj.poet);
+    var pt = getAllPoetObjects().find(function(x) { return x && normFn(x.name) === pKey && (x.ownerEmail || x.email); });
+    if (pt) return String(pt.ownerEmail || pt.email || "").toLowerCase().trim();
+  }
+  return "";
+}
+window.kcResolvePoemOwnerEmail = kcResolvePoemOwnerEmail;
+
 function pushNotification(title, body, type, targetId, targetEmail) {
   var id = "notif_" + Date.now() + "_" + Math.floor(Math.random() * 999);
   var normTarget = (targetEmail || "").toLowerCase().trim();
+  var senderEm = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
+  // Never send a targeted notification to yourself (except missed_call local log)
+  if (normTarget && senderEm && normTarget === senderEm && type !== "missed_call") return;
   var item = {
     id: id,
     title: title,
@@ -2198,6 +2215,7 @@ function pushNotification(title, body, type, targetId, targetEmail) {
     type: type || "info",
     targetId: targetId || "",
     targetEmail: normTarget,
+    excludeEmail: normTarget ? "" : senderEm,
     createdAt: Date.now()
   };
   state.notifications.unshift(item);
@@ -6420,10 +6438,30 @@ function openPdfReader(id) {
   });
 }
 
+var _kcNotifiedLikeMap = {};
 function toggleFavorite(id) {
   var idx = state.favorites.indexOf(id);
-  if (idx >= 0) state.favorites.splice(idx, 1); else { state.favorites.push(id); try { recordPoemView(id, "interact"); } catch (e) {} }
+  var addedLike = false;
+  if (idx >= 0) state.favorites.splice(idx, 1);
+  else {
+    state.favorites.push(id);
+    addedLike = true;
+    try { recordPoemView(id, "interact"); } catch (e) {}
+  }
   try { localStorage.setItem(FAV_KEY, JSON.stringify(state.favorites)); } catch (e) {}
+  if (addedLike && !_kcNotifiedLikeMap[id]) {
+    _kcNotifiedLikeMap[id] = true;
+    try {
+      var lp = (state.poems || []).find(function(x) { return x && x.id === id; });
+      var ownerEm = kcResolvePoemOwnerEmail(lp);
+      var myEmL = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+      if (lp && ownerEm && ownerEm !== myEmL) {
+        var mePr = myEmL ? (getPoetByEmail(myEmL) || getPendingPoetByEmail(myEmL)) : null;
+        var likerNm = (mePr && mePr.name) || (state.currentUser && state.currentUser.displayName) || "एक पाठक";
+        pushNotification("❤️ आपकी रचना को पसंद किया गया", likerNm + " ने आपकी रचना “" + (lp.title || "रचना") + "” को पसंद किया।", "like", id, ownerEm);
+      }
+    } catch (eLk) {}
+  }
   renderAll(); var _rmFav = document.getElementById("reader-modal"); if (_rmFav && _rmFav.classList.contains("open") && state.currentReaderPoemId === id) openReader(id);
 }
 function renderFavorites() {
@@ -7839,7 +7877,12 @@ function attachMediaStreamsToStage() {
       remEl.volume = 0;
       remEl.playsInline = true;
       var curVId = remEl.getAttribute("data-vtrack-id") || "";
-      if (!remEl.srcObject || curVId !== vTracks[0].id) {
+      var boundEnded = false;
+      try {
+        var bTrs = remEl.srcObject && remEl.srcObject.getVideoTracks ? remEl.srcObject.getVideoTracks() : [];
+        if (bTrs.length && bTrs[0].readyState !== "live") boundEnded = true;
+      } catch (eB) {}
+      if (!remEl.srcObject || curVId !== vTracks[0].id || boundEnded) {
         remEl.setAttribute("data-vtrack-id", vTracks[0].id);
         remEl.srcObject = new MediaStream([vTracks[0]]);
       }
@@ -7984,22 +8027,99 @@ async function setupLocalMedia(callType, facingOverride) {
   }
 }
 
+var _kcCallFlipBusy = false;
 async function flipCallCameraFacing() {
+  if (_kcCallFlipBusy) return;
   if (!localMediaStream) { showToast("कैमरा अभी सक्रिय नहीं है"); return; }
   if (chaupalSocialState.isScreenSharing) {
     showToast("स्क्रीन शेयर बंद करके कैमरा फ़्लिप करें");
     return;
   }
-  var nextFacing = (chaupalSocialState.cameraFacingMode === "environment") ? "user" : "environment";
-  chaupalSocialState.cameraFacingMode = nextFacing;
-  isVideoMuted = false;
-  await setupLocalMedia("video", nextFacing);
+  _kcCallFlipBusy = true;
+  var prevFacing = chaupalSocialState.cameraFacingMode || "user";
+  var nextFacing = (prevFacing === "environment") ? "user" : "environment";
   var cs = chaupalSocialState.activeCallSession;
-  var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
-  var myEm = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
-  if (cs && cs.roomId && myEm) kcWriteAtomicPeerState(cs.roomId, myEm, { videoMuted: false });
-  syncPersistentCallStageDOM();
-  showToast(nextFacing === "environment" ? "📷 बैक कैमरा चालू" : "🤳 फ्रंट कैमरा चालू");
+  try {
+    // STEP 1: Release ONLY old video track(s) FIRST while keeping live microphone audio 100% uninterrupted!
+    var oldVidTracks = localMediaStream.getVideoTracks ? localMediaStream.getVideoTracks().slice() : [];
+    oldVidTracks.forEach(function(vt) {
+      try { vt.stop(); } catch (e) {}
+      try { localMediaStream.removeTrack(vt); } catch (e) {}
+    });
+    await new Promise(function(res) { setTimeout(res, 90); });
+
+    // STEP 2: Acquire ONLY the new camera video track (never touch/re-acquire microphone audio!)
+    var newVidStream = null;
+    var vidAttempts = [
+      { video: kcGetVideoConstraintsForMode(nextFacing), audio: false },
+      { video: { facingMode: { ideal: nextFacing }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24 } }, audio: false },
+      { video: { facingMode: nextFacing }, audio: false },
+      { video: { facingMode: prevFacing }, audio: false },
+      { video: true, audio: false }
+    ];
+    for (var ai = 0; ai < vidAttempts.length; ai++) {
+      try {
+        newVidStream = await navigator.mediaDevices.getUserMedia(vidAttempts[ai]);
+        if (newVidStream && newVidStream.getVideoTracks && newVidStream.getVideoTracks().length) {
+          if (ai === 3) nextFacing = prevFacing;
+          break;
+        }
+      } catch (eTry) {}
+    }
+    var newVidTrack = (newVidStream && newVidStream.getVideoTracks) ? newVidStream.getVideoTracks()[0] : null;
+    if (!newVidTrack) {
+      showToast("⚠️ दूसरा कैमरा खुल नहीं सका — कृपया पुनः प्रयास करें");
+      return;
+    }
+
+    chaupalSocialState.cameraFacingMode = nextFacing;
+    isVideoMuted = false;
+    newVidTrack.enabled = true;
+    localMediaStream.addTrack(newVidTrack);
+
+    // STEP 3: Seamlessly swap ONLY the video sender track across ALL conference peers (ZERO audio drop, ZERO SDP glare!)
+    var swapJobs = [];
+    Object.keys(chaupalSocialState.peerConnections || {}).forEach(function(pe) {
+      var pc = chaupalSocialState.peerConnections[pe];
+      if (!pc || pc.signalingState === "closed") return;
+      var senders = pc.getSenders ? pc.getSenders() : [];
+      var vidSender = senders.find(function(s) { return s.track && s.track.kind === "video"; })
+        || (pc.getTransceivers ? (pc.getTransceivers().find(function(tr) { return tr && tr.sender && tr.receiver && tr.receiver.track && tr.receiver.track.kind === "video"; }) || {}).sender : null);
+      if (vidSender && typeof vidSender.replaceTrack === "function") {
+        swapJobs.push(
+          vidSender.replaceTrack(newVidTrack).then(function() {
+            if (typeof window.tuneRtpSenders === "function") window.tuneRtpSenders(pc, pe);
+          }).catch(function() {
+            attachAllLocalTracksToPeer(pc, pe);
+            if (cs && cs.roomId) kcRequestOrSendPairOffer(cs.roomId, pe, false, false);
+          })
+        );
+      } else {
+        attachAllLocalTracksToPeer(pc, pe);
+        if (cs && cs.roomId) kcRequestOrSendPairOffer(cs.roomId, pe, false, false);
+      }
+    });
+    if (swapJobs.length) await Promise.all(swapJobs);
+
+    // STEP 4: Re-bind local video element cleanly with fresh srcObject & correct mirror state
+    var locEl = document.getElementById("local-rtc-video");
+    if (locEl) {
+      locEl.srcObject = null;
+      locEl.srcObject = localMediaStream;
+      locEl.classList.toggle("mirror-cam", nextFacing !== "environment");
+      locEl.play().catch(function() {});
+    }
+    var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
+    var myEm = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
+    if (cs && cs.roomId && myEm) kcWriteAtomicPeerState(cs.roomId, myEm, { videoMuted: false });
+    attachMediaStreamsToStage();
+    syncPersistentCallStageDOM();
+    showToast(nextFacing === "environment" ? "📷 बैक कैमरा चालू (सभी को दिख रहा है) ✓" : "🤳 फ्रंट कैमरा चालू ✓");
+  } catch (flipErr) {
+    showToast("⚠️ कैमरा पलटने में त्रुटि — कृपया पुनः प्रयास करें");
+  } finally {
+    _kcCallFlipBusy = false;
+  }
 }
 
 async function toggleCallScreenShare() {
@@ -8714,12 +8834,23 @@ function stopCallHealthWatchdog() {
   kcStopVadLoop();
 }
 
+var _kcDismissedCallRooms = {};
+var _kcOutgoingRingTimeout = null;
+window.kcMarkCallRoomDismissed = function(roomId) {
+  if (!roomId) return;
+  _kcDismissedCallRooms[String(roomId)] = Date.now();
+};
+window.kcIsCallRoomDismissed = function(roomId) {
+  if (!roomId) return false;
+  var ts = _kcDismissedCallRooms[String(roomId)] || 0;
+  return !!(ts && (Date.now() - ts) < 600000);
+};
+
 function listenForIncomingCalls(myEmail) {
   var me = normConfEmail(myEmail);
   if (!db || !me) return;
   if (incomingCallsUnsub) { try { incomingCallsUnsub(); } catch (e) {} incomingCallsUnsub = null; }
 
-  var floorTs = Date.now() - 120000;
   incomingCallsUnsub = db.collection(ROOT_COL).doc("live_calls").collection("rooms")
     .where("status", "in", ["ringing", "connected"])
     .onSnapshot(function(snap) {
@@ -8731,6 +8862,7 @@ function listenForIncomingCalls(myEmail) {
       snap.forEach(function(doc) {
         var d = Object.assign({ id: doc.id }, doc.data() || {});
         var created = Number(d.createdAt || d.updatedAt || 0);
+        var updated = Number(d.updatedAt || d.createdAt || 0);
         if (created && (nowTs - created) > 10800000) return;
 
         var parts = kcExtractParticipantsFromRoomDoc(d);
@@ -8740,18 +8872,21 @@ function listenForIncomingCalls(myEmail) {
         if (!myPart && !isCallee && !isCaller) return;
 
         var mySt = myPart ? myPart.status : (isCallee ? (d.status || "ringing") : "connected");
-        if (mySt === "left" || mySt === "declined" || mySt === "removed") return;
+        if (mySt === "left" || mySt === "declined" || mySt === "removed" || mySt === "missed") return;
 
         if (mySt === "connected" || mySt === "accepted") {
           var hasActivePeer = parts.some(function(p) {
             var pe = normConfEmail(p.email);
-            return pe && pe !== me && (p.status === "connected" || p.status === "accepted" || p.status === "ringing");
+            return pe && pe !== me && (p.status === "connected" || p.status === "accepted" || (p.status === "ringing" && (nowTs - Number(p.updatedAt || created || 0)) < 55000));
           });
           if (hasActivePeer && (persistedRoomId === d.id || isCaller || (nowTs - created < 900000))) {
             activeRoom = d;
           }
         } else if (mySt === "ringing" && d.status !== "ended" && d.status !== "declined") {
-          if (!created || created >= floorTs || (nowTs - created < 120000)) {
+          // [ZERO GHOST CALL SHIELD] Strict 50s freshness window + never re-ring locally dismissed/ended rooms!
+          var inviteTs = Number((myPart && myPart.updatedAt) || updated || created || 0);
+          var isFreshInvite = !!(inviteTs && (nowTs - inviteTs) <= 50000);
+          if (isFreshInvite && !window.kcIsCallRoomDismissed(d.id)) {
             ringingRoom = d;
           }
         }
@@ -8792,6 +8927,7 @@ function listenForIncomingCalls(myEmail) {
           if (pSt === "connected" || pSt === "accepted") {
             if (mediaReadyForPeer) {
               curCs.status = "connected";
+              if (_kcOutgoingRingTimeout) { clearTimeout(_kcOutgoingRingTimeout); _kcOutgoingRingTimeout = null; }
               stopOutgoingRingbackSynth();
               createOrGetPerfectPeer(curCs.roomId, pe, pt.name || pe, pt.sessionId || "", false, false);
             }
@@ -8847,7 +8983,7 @@ function showIncomingCallOverlay(callDoc) {
   if (_ringTimeoutId) clearTimeout(_ringTimeoutId);
   _ringTimeoutId = setTimeout(function() {
     if (chaupalSocialState.incomingCallDoc && chaupalSocialState.incomingCallDoc.id === callDoc.id) {
-      declineIncomingCall();
+      declineIncomingCall(true);
     }
   }, 45000);
 }
@@ -9033,6 +9169,20 @@ async function startChaupalCallSession(callType, label, peerEmail, peerName, ext
   startCallHealthWatchdog();
   subscribeConfRoomSignals(roomId, me);
   startOutgoingRingbackSynth();
+  if (_kcOutgoingRingTimeout) clearTimeout(_kcOutgoingRingTimeout);
+  _kcOutgoingRingTimeout = setTimeout(function() {
+    _kcOutgoingRingTimeout = null;
+    var actCs = chaupalSocialState.activeCallSession;
+    if (!actCs || actCs.roomId !== roomId) return;
+    var anyJoined = (actCs.participants || []).some(function(p) {
+      var pe = normConfEmail(p && p.email);
+      return pe && pe !== me && (p.status === "connected" || p.status === "accepted");
+    });
+    if (!anyJoined) {
+      showToast("📵 कोई उत्तर नहीं मिला — मिस्ड कॉल सूचना भेज दी गई");
+      stopChaupalCallSession(false, "missed");
+    }
+  }, 45000);
   showToast(targetList.length > 1 ? ("📞 " + targetList.length + " सदस्यों को कॉन्फ्रेंस रिंग जा रही है...") : ("📞 " + stageTitle + " को कॉल किया जा रहा है..."));
 }
 
@@ -9051,6 +9201,10 @@ async function rejoinActiveRoomSession(callDoc, audioOnlyAnswer) {
   chaupalSocialState.callChatMsgs = [];
   chaupalSocialState.unreadCallChat = 0;
 
+  if (typeof window.kcMarkCallRoomDismissed === "function") window.kcMarkCallRoomDismissed(callDoc.id);
+  if (typeof window.kcSendFreePush === "function" && me) {
+    window.kcSendFreePush({ type: "call_answered", roomId: callDoc.id || "", targetEmails: [me] });
+  }
   var parts = kcExtractParticipantsFromRoomDoc(callDoc);
   var nowTs = Date.now();
   var myRec = {
@@ -9132,20 +9286,33 @@ async function acceptIncomingCall(audioOnlyAnswer) {
   await rejoinActiveRoomSession(callDoc, !!audioOnlyAnswer);
 }
 
-function declineIncomingCall() {
+function declineIncomingCall(isMissedTimeout) {
   var callDoc = chaupalSocialState.incomingCallDoc;
   hideIncomingCallOverlay();
   chaupalSocialState.incomingCallDoc = null;
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var me = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
+  if (callDoc && callDoc.id && typeof window.kcMarkCallRoomDismissed === "function") {
+    window.kcMarkCallRoomDismissed(callDoc.id);
+  }
   if (callDoc && db && me) {
-    kcWriteAtomicPeerState(callDoc.id, me, { status: "declined" });
+    kcWriteAtomicPeerState(callDoc.id, me, { status: isMissedTimeout ? "missed" : "declined" });
     var parts = kcExtractParticipantsFromRoomDoc(callDoc);
     if (parts.length <= 2) {
-      db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(callDoc.id).set({ status: "declined" }, { merge: true }).catch(function() {});
+      db.collection(ROOT_COL).doc("live_calls").collection("rooms").doc(callDoc.id).set({
+        status: isMissedTimeout ? "ended" : "declined",
+        endedReason: isMissedTimeout ? "missed" : "declined",
+        endedAt: Date.now()
+      }, { merge: true }).catch(function() {});
     }
     if (typeof window.kcSendFreePush === "function") {
       window.kcSendFreePush({ type: "call_cancelled", roomId: callDoc.id || "", targetEmails: [me] });
+    }
+    if (isMissedTimeout) {
+      var cNm = callDoc.callerName || callDoc.callerEmail || "काव्य चौपाल सदस्य";
+      var cEm = normConfEmail(callDoc.callerEmail || "");
+      var kLbl = (callDoc.callType === "video") ? "वीडियो" : "ऑडियो";
+      pushNotification("📵 मिस्ड " + kLbl + " कॉल: " + cNm, "वापस कॉल या संदेश भेजने के लिए टैप करें।", "missed_call", cEm, me);
     }
   }
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
@@ -9263,7 +9430,8 @@ async function toggleCallVideoMute() {
   showToast(isVideoMuted ? "📷 वीडियो बंद" : "📷 वीडियो चालू");
 }
 
-function stopChaupalCallSession(skipRemoteUpdate) {
+function stopChaupalCallSession(skipRemoteUpdate, endReason) {
+  if (_kcOutgoingRingTimeout) { clearTimeout(_kcOutgoingRingTimeout); _kcOutgoingRingTimeout = null; }
   stopRingtoneSynth();
   stopOutgoingRingbackSynth();
   stopCallTimer();
@@ -9275,7 +9443,11 @@ function stopChaupalCallSession(skipRemoteUpdate) {
   var cs = chaupalSocialState.activeCallSession;
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var me = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
+  var myNmS = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || (me ? me.split("@")[0] : "सदस्य");
   persistActiveCallRoomId("", me);
+  if (cs && cs.roomId && typeof window.kcMarkCallRoomDismissed === "function") {
+    window.kcMarkCallRoomDismissed(cs.roomId);
+  }
 
   if (!skipRemoteUpdate && cs && cs.roomId && db) {
     var roomRef = getConfRoomRef(cs.roomId);
@@ -9285,6 +9457,10 @@ function stopChaupalCallSession(skipRemoteUpdate) {
         var pe = normConfEmail(p && p.email);
         return pe && pe !== me && (p.status === "connected" || p.status === "accepted" || p.status === "ringing");
       });
+      var unansweredRinging = parts.filter(function(p) {
+        var pe = normConfEmail(p && p.email);
+        return pe && pe !== me && (p.status === "ringing" || chaupalSocialState.peerStatuses[pe] === "ringing");
+      });
       if (activeOthers.length <= 1 || kcIsHostOrAdminForActiveCall()) {
         if (typeof window.kcSendFreePush === "function") {
           var endTargets = parts.map(function(p) { return normConfEmail(p && p.email); }).filter(function(em) { return em && em !== me; });
@@ -9292,7 +9468,27 @@ function stopChaupalCallSession(skipRemoteUpdate) {
             window.kcSendFreePush({ type: "call_ended", roomId: cs.roomId, targetEmails: endTargets });
           }
         }
-        roomRef.set({ status: "ended", endedAt: Date.now() }, { merge: true }).catch(function() {});
+        var hadMissed = (unansweredRinging.length > 0 && (cs.isCaller || endReason === "missed"));
+        roomRef.set({
+          status: "ended",
+          endedReason: hadMissed ? "missed" : (endReason || "hangup"),
+          endedAt: Date.now()
+        }, { merge: true }).catch(function() {});
+        if (hadMissed && me) {
+          var callKindHi = (cs.type === "video") ? "वीडियो" : "ऑडियो";
+          unansweredRinging.forEach(function(up) {
+            var uEm = normConfEmail(up && up.email);
+            if (uEm && uEm !== me) {
+              pushNotification(
+                "📵 मिस्ड " + callKindHi + " कॉल: " + myNmS,
+                myNmS + " ने आपको " + callKindHi + " कॉल किया था — वापस कॉल/चैट के लिए टैप करें।",
+                "missed_call",
+                me,
+                uEm
+              );
+            }
+          });
+        }
       } else if (me) {
         kcWriteAtomicPeerState(cs.roomId, me, { status: "left" });
       }
@@ -9343,6 +9539,20 @@ function stopChaupalCallSession(skipRemoteUpdate) {
   syncPersistentCallStageDOM();
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
 }
+
+window.addEventListener("pagehide", function() {
+  try {
+    var cs = chaupalSocialState && chaupalSocialState.activeCallSession;
+    if (!cs || !cs.roomId || !cs.isCaller || cs.status !== "ringing") return;
+    if (db) getConfRoomRef(cs.roomId).set({ status: "ended", endedReason: "aborted", endedAt: Date.now() }, { merge: true }).catch(function() {});
+    var me = normConfEmail((state.currentUser && state.currentUser.email) || "");
+    var targets = (cs.participants || []).map(function(p) { return normConfEmail(p && p.email); }).filter(function(e) { return e && e !== me; });
+    if (targets.length && navigator.sendBeacon) {
+      var wUrl = ((state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+      navigator.sendBeacon(wUrl, new Blob([JSON.stringify({ type: "call_ended", roomId: cs.roomId, targetEmails: targets })], { type: "application/json" }));
+    }
+  } catch (ePh) {}
+});
 
 function renderActiveCallStageHTML() {
   var cs = chaupalSocialState.activeCallSession;
@@ -10193,9 +10403,10 @@ function openNotificationsModal() {
 function renderNotificationsModal() {
   var body = document.getElementById("notif-modal-body");
   if (!body) return;
-  var myEmail = (state.currentUser && state.currentUser.email) || "";
+  var myEmail = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
   var list = state.notifications.filter(function(n) {
-    return !n.targetEmail || n.targetEmail === myEmail;
+    var te = String((n && n.targetEmail) || "").toLowerCase().trim();
+    return !te || (myEmail && te === myEmail);
   });
   body.innerHTML =
     (("Notification" in window && Notification.permission !== "granted")
@@ -10210,8 +10421,9 @@ function renderNotificationsModal() {
     "</div>" +
     (list.length ? list.map(function(n) {
       var isUnread = state.readNotifIds.indexOf(n.id) === -1;
-      var ic = n.type === "comment" ? "💬" : (n.type === "poem" ? "📜" : (n.type === "reply" ? "✉️" : "🪔"));
-      return "<div class=\"notif-card " + (isUnread ? "unread" : "") + "\" onclick=\"handleNotifClick(dec(\'" + arg(n.id) + "\'))\">" +
+      var icMap = { comment: "💬", poem: "📜", daad: "👏", like: "❤️", admin_edit: "✏️", poet_profile: "✒️", missed_call: "📵", call: "📞", social_chat: "💬", chat: "💬", swar_sabha: "🎙️", approval: "✅", reply: "✉️", video: "🎬", ebook: "📚", event: "📅", competition: "🏆" };
+      var ic = icMap[n.type] || "🪔";
+      return "<div class=\"notif-card " + (isUnread ? "unread" : "") + "\" onclick=\"handleNotifClick(dec('" + arg(n.id) + "'))\">" +
         "<div class=\"notif-ic\">" + ic + "</div>" +
         "<div style=\"flex:1; min-width:0;\">" +
           "<div style=\"font-weight:700; font-size:13.5px; color:var(--primary);\">" + esc(n.title) + "</div>" +
@@ -10231,6 +10443,93 @@ function markAllNotifsRead() {
   renderNotificationsModal();
 }
 
+window.kcNavigateToNotificationTarget = function(type, targetId) {
+  var nt = String(type || "").trim().toLowerCase();
+  var tid = String(targetId || "").trim();
+  if (nt === "app_update" || tid.indexOf("app_update_") === 0) {
+    switchTab("about");
+    if (typeof window.kcCheckAppUpdateFromAbout === "function") setTimeout(window.kcCheckAppUpdateFromAbout, 220);
+    return;
+  }
+  if ((nt === "poem" || nt === "comment" || nt === "daad" || nt === "like" || nt === "admin_edit") && tid) {
+    var openPoemWhenReady = function(tries) {
+      var found = (state.poems || []).find(function(x) { return x && x.id === tid; });
+      if (found) {
+        openReader(tid);
+        if (nt === "comment") {
+          setTimeout(function() {
+            var cmtSec = document.querySelector("#reader-body .comments-section");
+            if (cmtSec && cmtSec.scrollIntoView) cmtSec.scrollIntoView({ behavior: "smooth", block: "start" });
+          }, 260);
+        }
+        return;
+      }
+      if (tries === 3 && db) {
+        db.collection(ROOT_COL).doc("poems").collection("items").doc(tid).get().then(function(sn) {
+          if (sn && sn.exists) {
+            var docP = Object.assign({ id: sn.id }, sn.data() || {});
+            state.poems = kcDedupeListById([docP].concat(state.poems || []));
+            openReader(tid);
+          }
+        }).catch(function() {});
+      }
+      if (tries > 0) setTimeout(function() { openPoemWhenReady(tries - 1); }, 260);
+    };
+    openPoemWhenReady(12);
+    return;
+  }
+  if (nt === "poet_profile" && tid) {
+    if (typeof openPoetProfile === "function") setTimeout(function() { openPoetProfile(tid); }, 180);
+    return;
+  }
+  if (nt === "missed_call" || nt === "call") {
+    if (tid && tid.indexOf("@") !== -1) chaupalSocialState.selectedPeerEmail = tid.toLowerCase();
+    if (typeof window.openChaupalSocial === "function") window.openChaupalSocial("call");
+    else { chaupalSocialState.subTab = "call"; switchTab("social"); }
+    if (nt === "call" && typeof rejoinLastCallRoom === "function" && !chaupalSocialState.activeCallSession) {
+      setTimeout(rejoinLastCallRoom, 250);
+    }
+    return;
+  }
+  if (nt === "social_chat" || nt === "chat") {
+    if (tid && tid.indexOf("@") !== -1 && typeof window.openDirectChatWithPerson === "function") {
+      window.openDirectChatWithPerson(tid.toLowerCase(), "");
+      return;
+    }
+    if (typeof window.openChaupalSocial === "function") window.openChaupalSocial("chat");
+    else { chaupalSocialState.subTab = "chat"; switchTab("social"); }
+    return;
+  }
+  if (nt === "swar_sabha") {
+    if (tid && typeof window.ssJoinRoomById === "function") window.ssJoinRoomById(tid);
+    else if (typeof window.openSwarSabhaLobby === "function") window.openSwarSabhaLobby();
+    return;
+  }
+  if (nt === "video" || tid.indexOf("vid_") === 0) {
+    openManchSub("videos");
+    if (tid && typeof openVideoPlayer === "function") setTimeout(function() { openVideoPlayer(tid); }, 240);
+    return;
+  }
+  if (nt === "ebook" || tid.indexOf("eb_") === 0) {
+    openManchSub("ebooks");
+    if (tid && typeof openPdfReader === "function") setTimeout(function() { openPdfReader(tid); }, 240);
+    return;
+  }
+  if (nt === "event") { openManchSub("events"); return; }
+  if (nt === "competition") { openManchSub("competition"); return; }
+  if (nt === "reply") { openMyCorner("messages"); return; }
+  if (nt === "approval") {
+    if (state.adminUnlocked || (typeof window.isMainOrMasterAdmin === "function" && state.currentUser && window.isMainOrMasterAdmin(state.currentUser.email))) {
+      openAdminStudio();
+      if (state.adminUnlocked && typeof setAdminTab === "function") setAdminTab("approvals");
+    } else {
+      openMyCorner("poems");
+    }
+    return;
+  }
+  openNotificationsModal();
+};
+
 function handleNotifClick(id) {
   if (state.readNotifIds.indexOf(id) === -1) {
     state.readNotifIds.push(id);
@@ -10240,38 +10539,7 @@ function handleNotifClick(id) {
   closeModal("notif-modal");
   renderAll();
   if (!n) return;
-  if ((n.type === "comment" || n.type === "poem" || n.type === "daad") && n.targetId) {
-    openReader(n.targetId);
-  } else if (n.type === "swar_sabha") {
-    if (typeof window.openSwarSabhaLobby === "function") window.openSwarSabhaLobby();
-  } else if (n.type === "event") {
-    openManchSub("events");
-  } else if (n.type === "competition") {
-    openManchSub("competition");
-  } else if (n.type === "reply") {
-    openMyCorner("messages");
-  } else if (n.type === "chat" || n.type === "social_chat") {
-    chaupalSocialState.subTab = "chat";
-    switchTab("social");
-  } else if (n.type === "call") {
-    chaupalSocialState.subTab = "call";
-    switchTab("social");
-    if (typeof rejoinLastCallRoom === "function" && !chaupalSocialState.activeCallSession) {
-      rejoinLastCallRoom();
-    }
-  } else if (n.type === "approval") {
-    openAdminStudio();
-    if (state.adminUnlocked) setAdminTab("approvals");
-  } else if ((n.type === "video" || (n.targetId && String(n.targetId).indexOf("vid_") === 0)) && n.targetId) {
-    openManchSub("videos");
-    if (typeof openVideoPlayer === "function") setTimeout(function() { openVideoPlayer(n.targetId); }, 120);
-  } else if (n.targetId && String(n.targetId).indexOf("eb_") === 0) {
-    openManchSub("ebooks");
-    if (typeof openPdfReader === "function") setTimeout(function() { openPdfReader(n.targetId); }, 120);
-  } else if (n.type === "app_update" || (n.targetId && String(n.targetId).indexOf("app_update_") === 0)) {
-    switchTab("about");
-    if (typeof window.kcCheckAppUpdateFromAbout === "function") setTimeout(window.kcCheckAppUpdateFromAbout, 220);
-  }
+  window.kcNavigateToNotificationTarget(n.type || "info", n.targetId || "");
 }
 
 /* ================= READER, DAAD & COMMENTS ================= */
@@ -10285,6 +10553,7 @@ function burstCelebration(emoji) {
     layer.appendChild(sp); (function(node) { setTimeout(function() { node.remove(); }, 1800); })(sp);
   }
 }
+var _kcNotifiedDaadMap = {};
 function givePoemDaad(id, type) {
   var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return;
   try { recordPoemView(id, "interact"); } catch (e) {}
@@ -10296,6 +10565,20 @@ function givePoemDaad(id, type) {
     var incObj = { daad: {} };
     incObj.daad[type] = firebase.firestore.FieldValue.increment(1);
     db.collection(ROOT_COL).doc("poems").collection("items").doc(id).set(incObj, { merge: true }).catch(function() {});
+  }
+  var dKey = id + "|" + type;
+  if (!_kcNotifiedDaadMap[dKey]) {
+    _kcNotifiedDaadMap[dKey] = true;
+    try {
+      var ownerEm = kcResolvePoemOwnerEmail(p);
+      var myEmD = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+      if (ownerEm && ownerEm !== myEmD) {
+        var mePr = myEmD ? (getPoetByEmail(myEmD) || getPendingPoetByEmail(myEmD)) : null;
+        var fanNm = (mePr && mePr.name) || (state.currentUser && state.currentUser.displayName) || "एक सहृदय पाठक";
+        var dLbl = type === "wah" ? "👏 वाह-वाह" : (type === "naman" ? "🪔 नमन" : "🌹 अद्भुत");
+        pushNotification(dLbl + " की दाद मिली: “" + (p.title || "रचना") + "”", fanNm + " ने आपकी रचना की सराहना की है।", "daad", id, ownerEm);
+      }
+    } catch (eDd) {}
   }
 }
 
@@ -10465,12 +10748,13 @@ function postPoemComment(poemId) {
   state.comments.unshift(item);
   try { recordPoemView(poemId, "interact"); } catch (e) {}
   cloudSaveDoc("comments", id, item).then(function() {
+    var cmtTargetEm = kcResolvePoemOwnerEmail(p);
     pushNotification(
-      "रचना पर नई टिप्पणी: “" + p.title + "”",
+      "💬 रचना पर नई टिप्पणी: “" + p.title + "”",
       authorName + ": " + (text.length > 60 ? (text.slice(0, 58) + "…") : text),
       "comment",
       poemId,
-      p.ownerEmail || ""
+      cmtTargetEm
     );
     renderAll();
     openReader(poemId);
@@ -11116,7 +11400,14 @@ function savePoemForm() {
   cloudSaveDoc("poems", id, item).then(function() {
     state.editingPoemId = null;
     state.tempAdminPoemCover = ""; state.tempAdminPoemCoverCleared = false;
-    if (!ex) pushNotification("नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
+    if (!ex) {
+      pushNotification("📜 नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
+    } else {
+      var edOwnerEm = kcResolvePoemOwnerEmail(item);
+      if (edOwnerEm) {
+        pushNotification("✏️ आपकी रचना में एडमिन संशोधन: “" + title + "”", "एडमिन मण्डल द्वारा आपकी रचना अद्यतन की गई है — देखने के लिए टैप करें।", "admin_edit", id, edOwnerEm);
+      }
+    }
     if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") { var _ab = window.kcDataUrlToBlob(pickedAdmCov); if (_ab) window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){}); } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350); }
     renderAll();
     closeModal("admin-modal");
@@ -11229,6 +11520,9 @@ function savePoetForm() {
     var pdv = document.getElementById("poet-detail-view");
     if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
       try { renderPoetDetail(name); } catch (e) {}
+    }
+    if (existed && item.ownerEmail) {
+      pushNotification("✏️ आपकी कवि प्रोफ़ाइल अद्यतन हुई", "एडमिन मण्डल ने आपकी कवि प्रोफ़ाइल संपादित की है — देखने के लिए टैप करें।", "poet_profile", item.name, item.ownerEmail);
     }
     renderAll();
     renderAdminStudio();
@@ -12459,7 +12753,12 @@ function approvePendingPoem(id) {
   }
   state.pendingPoems = state.pendingPoems.filter(function(x) { return x.id !== id; });
   Promise.all([cloudSaveDoc("poems", newId, pub), cloudDeleteDoc("pending_poems", id)]).then(function() {
-    pushNotification("रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", pub.poet, "poem", newId, pub.ownerEmail || "");
+    if (pub.ownerEmail) {
+      pushNotification("✅ आपकी रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", "आपकी रचना काव्य चौपाल पर प्रकाशित हो चुकी है — पढ़ने के लिए टैप करें।", "poem", newId, pub.ownerEmail);
+    }
+    if (!exPub) {
+      pushNotification("📜 नई रचना प्रकाशित: “" + pub.title + "”", pub.poet + " (" + (pub.genre || "काव्य") + ")", "poem", newId, "");
+    }
     if (!_lockedCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
     renderAll(); renderAdminStudio(); showToast("रचना प्रकाशित हुई ✅");
   });
@@ -12501,7 +12800,7 @@ function approvePendingPoet(id) {
   syncPoetToLinkedAdmin(pub);
   Promise.all([cloudSaveDoc("poets", tid, pub), cloudDeleteDoc("pending_poets", id)]).then(function() {
     if (pub.ownerEmail) {
-      pushNotification("आपकी कवि प्रोफ़ाइल स्वीकृत हुई ✅", pub.name + " जी, आपकी प्रोफ़ाइल व चित्र काव्य चौपाल पर प्रकाशित हो चुके हैं।", "approval", tid, pub.ownerEmail);
+      pushNotification("आपकी कवि प्रोफ़ाइल स्वीकृत हुई ✅", pub.name + " जी, आपकी प्रोफ़ाइल व चित्र काव्य चौपाल पर प्रकाशित हो चुके हैं।", "poet_profile", pub.name, pub.ownerEmail);
     }
     renderAll(); renderAdminStudio(); showToast("कवि प्रोफ़ाइल प्रकाशित हुई ✅");
   });

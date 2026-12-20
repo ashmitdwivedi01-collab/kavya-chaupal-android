@@ -536,8 +536,12 @@
         } else if (msg.action === "decline") {
           if (typeof declineIncomingCall === "function") declineIncomingCall();
         }
-      } else if (msg.type === "KC_NOTIF_CLICK" && msg.notifId) {
-        if (typeof handleNotifClick === "function") handleNotifClick(msg.notifId);
+      } else if (msg.type === "KC_NOTIF_CLICK") {
+        if (msg.notifType && typeof window.kcNavigateToNotificationTarget === "function") {
+          window.kcNavigateToNotificationTarget(msg.notifType, msg.targetId || msg.notifId || "");
+        } else if (msg.notifId && typeof handleNotifClick === "function") {
+          handleNotifClick(msg.notifId);
+        }
       }
     });
   }
