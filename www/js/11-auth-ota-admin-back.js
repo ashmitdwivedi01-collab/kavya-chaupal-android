@@ -3613,6 +3613,16 @@
       window.kcExitModalVideoFullscreen();
       return;
     }
+    var tpHitsEl = document.getElementById("kcs18-tp-live-hits");
+    if (tpHitsEl && tpHitsEl.innerHTML && tpHitsEl.innerHTML.trim() && typeof window.kcCloseStudioTpHits === "function") {
+      try { window.kcCloseStudioTpHits(false); return; } catch (e) {}
+    }
+    if (document.getElementById("kcs18-tp-editor-wrap") && typeof window.kcToggleStudioTpEditor === "function") {
+      try { window.kcToggleStudioTpEditor(false); return; } catch (e) {}
+    }
+    if (window.chaupalStudioState && chaupalStudioState.reviewOpen && typeof window.kcs16Action === "function") {
+      try { window.kcs16Action("closeReview"); return; } catch (e) {}
+    }
     if (window.chaupalStudioState && chaupalStudioState.liveStageDrawer && typeof window.kcs16Action === "function") {
       try { window.kcs16Action("liveDrawer", ""); return; } catch (e) {}
     }
@@ -3627,6 +3637,7 @@
     }
 
     var topDynamicIds = [
+      "kcs18-mic-check-ov",
       "kc-inapp-confirm-modal",
       "kc-global-search-modal",
       "kc-inapp-policy-modal",

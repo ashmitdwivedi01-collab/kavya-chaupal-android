@@ -929,8 +929,14 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ADE80; display: inline-block; }
 .kcs18-dot.red { background: #FFF; box-shadow: 0 0 6px #FFF; }
 .kcs18-dot.amber { background: #FACC15; }
-.kcs18-vu-bar { width: 38px; height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); overflow: hidden; display: inline-block; }
-#kcs18-vu-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #4ADE80, #FACC15, #EF4444); transform-origin: left center; transform: scaleX(0.08);  }
+.kcs18-vu-pill { cursor: pointer; transition: border-color 0.2s, background 0.2s; }
+.kcs18-vu-pill.vu-live { border-color: rgba(74, 222, 128, 0.85); }
+.kcs18-vu-pill.vu-muted { background: rgba(153, 27, 27, 0.90); border-color: #FCA5A5; }
+.kcs18-vu-pill.vu-err { background: rgba(185, 28, 28, 0.95); border-color: #FDE047; }
+.kcs18-vu-bar { width: 42px; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); overflow: hidden; display: inline-block; vertical-align: middle; }
+#kcs18-vu-fill { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #4ADE80 0%, #FACC15 72%, #EF4444 100%); transform-origin: left center; transform: scaleX(0.08); transition: transform 0.08s linear; }
+#kcs18-mic-check-ov { position: fixed; inset: 0; z-index: 9998; background: rgba(12, 3, 6, 0.78); display: flex; align-items: center; justify-content: center; padding: 18px; backdrop-filter: blur(4px); }
+.kcs18-mic-chk-card { width: 100%; max-width: 360px; background: linear-gradient(160deg, #4A0B12, #23060A); border: 2px solid #F7DC8B; border-radius: 20px; padding: 18px 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65); }
 
 .kcs18-rail { position: absolute; right: 9px; top: 50px; z-index: 9; display: flex; flex-direction: column; gap: 7px; }
 .kcs18-rail-btn { width: 38px; height: 38px; border-radius: 50%; border: 1.5px solid rgba(247, 220, 139, 0.6); background: rgba(14, 5, 9, 0.86); color: #FFF9EC; font-size: 15px; display: grid; place-items: center; cursor: pointer; }
@@ -946,7 +952,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 #kcs18-stage.ori-horizontal #kcs18-tp-box.editor-open { max-height: 82% !important; }
 .kcs18-tp-btn { border: 1px solid rgba(247, 220, 139, 0.55); background: rgba(0, 0, 0, 0.4); color: #FFF8EA; border-radius: 7px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
 .kcs18-tp-btn.on { background: #15803D; border-color: #86EFAC; }
-#kcs18-tp-scroll { padding: 10px 12px 44px; overflow-y: auto; color: #FFFDF7; font-family: 'Noto Serif Devanagari', serif; line-height: 1.75; white-space: pre-line; text-align: center; }
+#kcs18-tp-scroll { padding: 18px 12px 96px; overflow-y: auto; scroll-behavior: auto !important; will-change: scroll-position; -webkit-overflow-scrolling: touch; color: #FFFDF7; font-family: 'Noto Serif Devanagari', serif; line-height: 1.82; white-space: pre-line; text-align: center; background-image: linear-gradient(180deg, rgba(247,220,139,0.08) 0px, rgba(247,220,139,0.08) 46px, transparent 47px); }
 
 .kcs18-lower-third { position: absolute; left: 12px; right: 54px; bottom: 66px; z-index: 7; padding: 7px 11px; border-radius: 12px; background: linear-gradient(90deg, rgba(64, 10, 18, 0.90), rgba(20, 5, 9, 0.80)); border-left: 3.5px solid #F7DC8B; color: #FFF9EC; pointer-events: none; display: none; }
 .kcs18-lower-third.show { display: block; }

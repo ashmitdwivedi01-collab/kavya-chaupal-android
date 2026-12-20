@@ -4701,12 +4701,19 @@
               "</summary>" +
               "<div class=\"kc-reader-cover-full-wrap\">" +
                 "<img class=\"reader-bhav-img\" style=\"aspect-ratio:3/4; max-width:250px; width:100%; object-fit:cover; border-radius:16px; margin:0 auto 10px;\" src=\"" + coverUrl + "\" alt=\"सिनेमाई भाव चित्र\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" />" +
-                "<div style=\"display:flex; gap:7px; justify-content:center; flex-wrap:wrap;\">" +
-                  "<button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ गैलरी में सेव</button>" +
-                  "<button type=\"button\" class=\"sm-btn\" onclick=\"kcSharePoemCoverById(dec('" + arg(p.id) + "'))\">📲 शेयर</button>" +
-                  "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); background:var(--gold-soft); color:var(--primary); font-weight:800;\" onclick=\"kcGenerateTrueAiBhavCover(dec('" + arg(p.id) + "'), { force: true })\">✨ असली AI भाव-चित्र</button>" +
-                  "<button type=\"button\" class=\"sm-btn\" onclick=\"openCoverStudioForPoem(dec('" + arg(p.id) + "'))\">🎨 कवर स्टूडियो</button>" +
-                "</div>" +
+                (function() {
+                  var myEmR = String((state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+                  var pEmR = String(p.ownerEmail || p.email || "").toLowerCase().trim();
+                  var canEditCov = kcCheckAdminPerm() || (myEmR && pEmR && myEmR === pEmR);
+                  return "<div style=\"display:flex; gap:7px; justify-content:center; flex-wrap:wrap;\">" +
+                    "<button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ गैलरी में सेव</button>" +
+                    "<button type=\"button\" class=\"sm-btn\" onclick=\"kcSharePoemCoverById(dec('" + arg(p.id) + "'))\">📲 शेयर</button>" +
+                    (canEditCov
+                      ? ("<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); background:var(--gold-soft); color:var(--primary); font-weight:800;\" onclick=\"kcGenerateTrueAiBhavCover(dec('" + arg(p.id) + "'), { force: true })\">✨ नया AI चित्र</button>" +
+                         "<button type=\"button\" class=\"sm-btn\" onclick=\"openCoverStudioForPoem(dec('" + arg(p.id) + "'))\">🎨 कवर स्टूडियो</button>")
+                      : "") +
+                  "</div>";
+                })() +
               "</div>" +
             "</details>")
           : "";
@@ -4738,6 +4745,17 @@
               "<span>📜 <strong>काव्य चौपाल</strong> • मौलिक साहित्य प्रकाशन</span>" +
               "<span>✒️ " + esc(p.poet) + "</span>" +
             "</div>" +
+            (function() {
+              var allListR = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+              var curIdxR = allListR.findIndex(function(x) { return x && x.id === p.id; });
+              if (curIdxR === -1 || allListR.length < 2) return "";
+              var prevP = (curIdxR > 0) ? allListR[curIdxR - 1] : null;
+              var nextP = (curIdxR < allListR.length - 1) ? allListR[curIdxR + 1] : null;
+              return "<div style=\"display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:12px; padding-top:10px; border-top:1px dashed rgba(204,132,12,0.38); flex-wrap:wrap;\">" +
+                (prevP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:left;\" onclick=\"openReader(dec('" + arg(prevP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">◀ " + esc(String(prevP.title || "पिछली रचना").slice(0, 20)) + "</button>") : "<span></span>") +
+                (nextP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:right; border-color:var(--gold); color:var(--primary); font-weight:800;\" onclick=\"openReader(dec('" + arg(nextP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">" + esc(String(nextP.title || "अगली रचना").slice(0, 20)) + " ▶</button>") : "<span></span>") +
+              "</div>";
+            })() +
           "</div>";
 
         paperOld.parentNode.replaceChild(newPaperWrap, paperOld);

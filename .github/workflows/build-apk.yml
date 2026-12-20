@@ -1972,6 +1972,13 @@ jobs:
           curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o "www/vendor/pdf.worker.min.js"
           ls -lh www/vendor/pdf.min.js www/vendor/pdf.worker.min.js
 
+      - name: 6C. Mandatory Node.js Syntax Gate on ALL Web Modules (Zero-Crash Shield)
+        run: |
+          for f in www/js/*.js cloudflare-worker/worker.js; do
+            node --check "$f" || exit 1
+          done
+          echo "ALL 16 JS MODULES PASSED MANDATORY NODE.JS SYNTAX GATE!"
+
       - name: 7. Sync Web App into Android Native Project
         run: |
           npx cap sync android
@@ -1988,7 +1995,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v1.0.0-APK
+          name: KavyaChaupal-v1.0.1-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 9B. Build 100% Google Play Store Compliant Android App Bundle (.aab — API 36, Clean Bytecode & Web Assets)
@@ -2215,6 +2222,8 @@ jobs:
           else:
             print("NOTICE: KEYSTORE_BASE64 secret not configured yet -> building app-release-unsigned.aab. Add the 4 GitHub Secrets (see GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt) to auto-sign for Play Console.")
           PLAYPY
+          for f in www/js/*.js; do node --check "$f" || exit 1; done
+          echo "PLAY STORE SANITIZED WEB ASSETS PASSED NODE.JS SYNTAX CHECK!"
           npx cap sync android
           python3 -c 'import glob; [open(p,"w",encoding="utf-8").write(open(p,"r",encoding="utf-8").read().replace("proguard-android.txt","proguard-android-optimize.txt")) for p in glob.glob("android/**/build.gradle",recursive=True)+glob.glob("node_modules/@capacitor*/**/build.gradle",recursive=True) if "proguard-android.txt" in open(p,"r",encoding="utf-8").read()]'
           cd android

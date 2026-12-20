@@ -3782,6 +3782,12 @@ window.kcDownloadImageDataUrl = function(dataUrl, fileName, shareTitle, shareTex
     if (typeof showToast === "function") showToast("⚠️ पहले कार्ड तैयार करें");
     return Promise.resolve(false);
   }
+  if ((dataUrl.indexOf("blob:") === 0 || dataUrl.indexOf("http") === 0) && typeof window.kcResolveImageToDataUrl === "function") {
+    return window.kcResolveImageToDataUrl(dataUrl).then(function(resolved) {
+      if (!resolved) { if (typeof showToast === "function") showToast("⚠️ चित्र डेटा तैयार नहीं हो सका"); return false; }
+      return window.kcDownloadImageDataUrl(resolved, fileName, shareTitle, shareText);
+    });
+  }
   var safeName = String(fileName || ("kavya_chaupal_card_" + Date.now() + ".jpg")).replace(/[^a-zA-Z0-9._-]/g, "_");
   var isPng = dataUrl.indexOf("data:image/png") === 0 || /\.png$/i.test(safeName);
   var mime = isPng ? "image/png" : "image/jpeg";
@@ -10214,21 +10220,54 @@ function givePoemDaad(id, type) {
   }
 }
 
-var teleprompterTimer = null, teleprompterSpeed = 0;
-function stopTeleprompter() { teleprompterSpeed = 0; clearInterval(teleprompterTimer); teleprompterTimer = null; var b = document.getElementById("tp-toggle-btn"); if (b) { b.classList.remove("on"); b.textContent = "📜 मंच पाठ"; } }
+var teleprompterTimer = null, teleprompterSpeed = 0, _kcReaderTpFloatY = 0, _kcReaderTpLastTs = 0, _kcReaderTpHold = false, _kcReaderTpResumeAt = 0;
+var KC_READER_TP_SPEEDS = [0, 0.5, 0.8, 1.0, 1.5, 2.0];
+function stopTeleprompter() {
+  teleprompterSpeed = 0;
+  if (teleprompterTimer) { try { cancelAnimationFrame(teleprompterTimer); } catch (e) {} clearInterval(teleprompterTimer); teleprompterTimer = null; }
+  _kcReaderTpLastTs = 0;
+  var b = document.getElementById("tp-toggle-btn");
+  if (b) { b.classList.remove("on"); b.textContent = "📜 मंच पाठ"; }
+}
 function toggleTeleprompter() {
   var body = document.getElementById("reader-body"); if (!body) return;
-  teleprompterSpeed = (teleprompterSpeed + 1) % 4; clearInterval(teleprompterTimer); teleprompterTimer = null;
+  teleprompterSpeed = (teleprompterSpeed + 1) % KC_READER_TP_SPEEDS.length;
+  if (teleprompterTimer) { try { cancelAnimationFrame(teleprompterTimer); } catch (e) {} clearInterval(teleprompterTimer); teleprompterTimer = null; }
   var b = document.getElementById("tp-toggle-btn");
-  if (teleprompterSpeed === 0) { if (b) { b.classList.remove("on"); b.textContent = "📜 मंच पाठ"; } return; }
-  var sp = [0, 1, 2, 3][teleprompterSpeed];
-  if (b) { b.classList.add("on"); b.textContent = "📜 गति " + teleprompterSpeed + "x"; }
-  if (teleprompterTimer) clearInterval(teleprompterTimer);
-  teleprompterTimer = setInterval(function() {
-    var _rmTp = document.getElementById("reader-modal"); if (!_rmTp || !_rmTp.classList.contains("open")) { stopTeleprompter(); return; }
-    body.scrollTop += sp;
-    if (body.scrollTop + body.clientHeight >= body.scrollHeight - 2) stopTeleprompter();
-  }, 45);
+  var mult = KC_READER_TP_SPEEDS[teleprompterSpeed] || 0;
+  if (!mult) { stopTeleprompter(); return; }
+  if (b) { b.classList.add("on"); b.textContent = "📜 गति " + mult + "x"; }
+  if (!body._kcRTpTouchBound) {
+    body._kcRTpTouchBound = true;
+    body.addEventListener("touchstart", function() { _kcReaderTpHold = true; }, { passive: true });
+    var onUpR = function() { _kcReaderTpHold = false; _kcReaderTpFloatY = body.scrollTop; _kcReaderTpLastTs = 0; _kcReaderTpResumeAt = Date.now() + 300; };
+    body.addEventListener("touchend", onUpR, { passive: true });
+    body.addEventListener("touchcancel", onUpR, { passive: true });
+  }
+  _kcReaderTpFloatY = body.scrollTop;
+  _kcReaderTpLastTs = 0;
+  var stepReaderTp = function(ts) {
+    var _rmTp = document.getElementById("reader-modal");
+    if (!_rmTp || !_rmTp.classList.contains("open") || !teleprompterSpeed) { stopTeleprompter(); return; }
+    if (_kcReaderTpHold || Date.now() < _kcReaderTpResumeAt) {
+      _kcReaderTpFloatY = body.scrollTop;
+      _kcReaderTpLastTs = ts;
+      teleprompterTimer = requestAnimationFrame(stepReaderTp);
+      return;
+    }
+    if (!_kcReaderTpLastTs) { _kcReaderTpLastTs = ts; _kcReaderTpFloatY = body.scrollTop; }
+    else {
+      var dt = Math.min(48, Math.max(0, ts - _kcReaderTpLastTs));
+      _kcReaderTpLastTs = ts;
+      var curMult = KC_READER_TP_SPEEDS[teleprompterSpeed] || 1;
+      _kcReaderTpFloatY += dt * 0.022 * curMult;
+      var maxS = Math.max(0, body.scrollHeight - body.clientHeight);
+      if (_kcReaderTpFloatY >= maxS - 0.5) { body.scrollTop = maxS; stopTeleprompter(); return; }
+      body.scrollTop = _kcReaderTpFloatY;
+    }
+    teleprompterTimer = requestAnimationFrame(stepReaderTp);
+  };
+  teleprompterTimer = requestAnimationFrame(stepReaderTp);
 }
 
 var mehfilAudioCtx = null, mehfilAudioTimer = null, mehfilPlaying = false;
@@ -10369,7 +10408,8 @@ function deletePoemComment(cmtId, poemId) {
   });
 }
 
-function adjustReaderFont(delta) { state.readerFontSize = Math.max(14, Math.min(28, state.readerFontSize + delta)); var el = document.getElementById("reader-poem-text"); if (el) el.style.fontSize = state.readerFontSize + "px"; }
+(function(){ try { var savedFs = parseFloat(localStorage.getItem("kc_reader_font_size_v1") || ""); if (savedFs >= 14 && savedFs <= 28 && window.state) state.readerFontSize = savedFs; } catch (e) {} })();
+function adjustReaderFont(delta) { state.readerFontSize = Math.max(14, Math.min(28, Number(state.readerFontSize || 19) + delta)); try { localStorage.setItem("kc_reader_font_size_v1", String(state.readerFontSize)); } catch (e) {} var el = document.getElementById("reader-poem-text"); if (el) el.style.fontSize = state.readerFontSize + "px"; }
 function copyPoem(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; window.kcCopyTextUniversal("*" + p.title + "*\n\n" + p.content + "\n\n— " + p.poet, "कविता कॉपी हो गई 📋"); }
 function shareWhatsApp(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; var _appLnk = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("poem", p.id, { t: p.title, sub: p.poet }) : window.kcGetAppShareUrl(); window.open("https://wa.me/?text=" + encodeURIComponent("*" + p.title + "*\n\n" + p.content + "\n\n— *" + p.poet + "*\n🪔 काव्य चौपाल ऐप में सीधे पढ़ें (या इंस्टॉल करें):\n" + _appLnk), "_blank"); }
 

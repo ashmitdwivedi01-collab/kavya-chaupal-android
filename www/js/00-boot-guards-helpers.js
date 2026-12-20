@@ -35,7 +35,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     if (!urlOrData) return Promise.resolve("");
     var s = String(urlOrData);
     if (s.indexOf("data:image") === 0) return Promise.resolve(s);
-    if (s.indexOf("http") === 0 && typeof fetch === "function") {
+    if ((s.indexOf("http") === 0 || s.indexOf("blob:") === 0) && typeof fetch === "function") {
       return fetch(s).then(function(r) { return r.ok ? r.blob() : null; }).then(function(b) {
         if (!b) return "";
         return new Promise(function(res) {
@@ -351,7 +351,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         }
         return;
       }
-      var coverUrl = (p.customCover || p.bhavImage || "");
+      var coverUrl = (typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(p) : "") || p.customCover || p.aiBhavImage || p.bhavImage || "";
       if ((!coverUrl || coverUrl.indexOf("data:image/svg+xml") === 0) && typeof window.kcGetOrCreatePoemCover === "function") {
         try { coverUrl = window.kcGetOrCreatePoemCover(p, true) || coverUrl; } catch (e) {}
       }
@@ -379,7 +379,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         window.kcShareImageCardWithText(hdDataUrl, fname, p.title || "काव्य चौपाल", shareTxt);
         return;
       }
-      var coverUrl = (p.customCover || p.bhavImage || "");
+      var coverUrl = (typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(p) : "") || p.customCover || p.aiBhavImage || p.bhavImage || "";
       if ((!coverUrl || coverUrl.indexOf("data:image/svg+xml") === 0) && typeof window.kcGetOrCreatePoemCover === "function") {
         try { coverUrl = window.kcGetOrCreatePoemCover(p, true) || coverUrl; } catch (e) {}
       }
