@@ -3256,6 +3256,7 @@ function sendMemberPresenceHeartbeat(isLeaving) {
 function startPresenceHeartbeatLoop() {
   if (_chaupalHeartbeatTimer) return; // Already running — do NOT reset or double-write!
   _chaupalHeartbeatTimer = setInterval(function() {
+    if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
     if (document.visibilityState === "visible" && state.currentUser && state.currentUser.email) {
       sendMemberPresenceHeartbeat(false);
     }

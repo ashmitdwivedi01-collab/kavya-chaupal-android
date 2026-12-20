@@ -94,10 +94,16 @@ jobs:
                 rtxt = re.sub(r"(repositories\s*\{\s*)", r"\1" + g_mirror + "\n        ", rtxt)
             with open(root_gradle, "w", encoding="utf-8") as rgf:
                 rgf.write(rtxt)
+            # Also add global Gradle init script so subprojects & plugin repos NEVER hit Maven Central 429!
             init_d = os.path.expanduser("~/.gradle/init.d")
             os.makedirs(init_d, exist_ok=True)
             with open(os.path.join(init_d, "kc-maven-mirror.gradle"), "w", encoding="utf-8") as igf:
-                igf.write('allprojects {\n    buildscript { repositories { maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") } } }\n    repositories { maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") } }\n}\n')
+                igf.write(
+                    'allprojects {\n'
+                    '    buildscript { repositories { maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") } } }\n'
+                    '    repositories { maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") } }\n'
+                    '}\n'
+                )
             print("Upgraded android/build.gradle -> AGP 8.9.1 + google-services 4.4.2")
 
           wrap_props = "android/gradle/wrapper/gradle-wrapper.properties"
@@ -2005,7 +2011,7 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug || (sleep 12 && ./gradlew assembleDebug)
+          ./gradlew assembleDebug || (echo "Retrying assembleDebug after transient network/mirror hiccup..." && sleep 12 && ./gradlew assembleDebug)
           echo "=== Verifying Built APK Signature SHA-1 ==="
           keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
 
@@ -2244,7 +2250,7 @@ jobs:
           npx cap sync android
           python3 -c 'import glob; [open(p,"w",encoding="utf-8").write(open(p,"r",encoding="utf-8").read().replace("proguard-android.txt","proguard-android-optimize.txt")) for p in glob.glob("android/**/build.gradle",recursive=True)+glob.glob("node_modules/@capacitor*/**/build.gradle",recursive=True) if "proguard-android.txt" in open(p,"r",encoding="utf-8").read()]'
           cd android
-          ./gradlew bundleRelease || (sleep 12 && ./gradlew bundleRelease)
+          ./gradlew bundleRelease || (echo "Retrying bundleRelease after transient network/mirror hiccup..." && sleep 12 && ./gradlew bundleRelease)
           if [ -f "app/build/outputs/bundle/release/app-release.aab" ]; then
             echo "=== Verifying Play Store Release AAB Signature ==="
             jarsigner -verify app/build/outputs/bundle/release/app-release.aab || true

@@ -2958,7 +2958,7 @@
   // [v25.29] Zero-waste safety interval (5 min; only polls calls if real-time listener is absent)
   setTimeout(function() { checkForAppUpdate(false); window.kcSyncNativeFcmTokenNow(); }, 2200);
   setInterval(function() {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" || (window.kcIsMediaBusy && window.kcIsMediaBusy())) return;
     window.kcSyncNativeFcmTokenNow();
     if (!window.incomingCallsUnsub) checkRingingCallsNow();
   }, 300000);

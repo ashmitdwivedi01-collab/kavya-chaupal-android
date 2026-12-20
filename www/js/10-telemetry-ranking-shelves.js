@@ -779,7 +779,7 @@
 
   // Refresh relative "X minutes ago" labels every 45 seconds (paused when app is backgrounded)
   setInterval(function() {
-    if (document.hidden) return;
+    if (document.hidden || (window.kcIsMediaBusy && window.kcIsMediaBusy())) return;
     renderLiveVisitorTicker(false);
     refreshAdminMonitorIfOpen();
   }, 45000);

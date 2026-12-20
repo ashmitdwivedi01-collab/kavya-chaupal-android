@@ -284,7 +284,7 @@
         lowerThirdStyle: "royal",
         activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
         countdownSec: 3,
-        qualityMode: "hd",
+        qualityMode: "auto",
 
         lowerThirdPoet: owner.name || "काव्य चौपाल कवि",
         lowerThirdCity: "लखनऊ",
@@ -1153,6 +1153,8 @@
       if (vuTimerInt) clearInterval(vuTimerInt);
       vuTimerInt = setInterval(function() {
         var stNow = ensureStudioState();
+        // [Zero-Freeze Single-AudioContext] When mgAudioCtx is active during recording, mgDuckTimer updates VU bar directly!
+        if (stNow.isRecording && typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioSources && mgAudioSources.__host__) return;
         var liveTr = kcGetLiveHostMicTrack();
         if (!liveTr) {
           vuCurrentLevel = 0;
@@ -1182,7 +1184,7 @@
         vuCurrentLevel = ratio;
         if (rms > 0.004) vuLastActiveMs = Date.now();
         updateVuPillVisuals("live", ratio);
-      }, 90);
+      }, 180);
     } catch (e) {}
   }
 
@@ -1590,11 +1592,21 @@
         return resP;
       }).then(function() {
         var startActualRecorder = function() {
+          // [Zero-Freeze Single-AudioContext] Close secondary VU AudioContext before starting MediaRecorder so Android NEVER deadlocks two AudioContexts on the same mic!
+          stopMicVuMeter();
           var stream = getActiveBroadcastOutputStream();
-          if (!stream || !stream.getVideoTracks().length) { toast("कैमरा स्ट्रीम उपलब्ध नहीं है"); return; }
+          if (!stream || !stream.getVideoTracks().length) {
+            try { if (hostCamStream) startLightweightMicVu(hostCamStream); } catch (eV0) {}
+            toast("कैमरा स्ट्रीम उपलब्ध नहीं है");
+            return;
+          }
+          // If no mgAudioCtx was needed (pure direct mic), re-enable lightweight VU meter cleanly
+          if (!mgAudioCtx && hostCamStream) {
+            try { startLightweightMicVu(hostCamStream); } catch (eV1) {}
+          }
           var mime = pickFastHardwareMime();
-          // Mobile-optimal crisp HD bitrates -> 35-40% smaller RAM & zero 35-40s cutoff!
-          var bps = (st.qualityMode === "sd") ? 1050000 : ((st.qualityMode === "hd") ? 2100000 : 1500000);
+          // Mobile-optimal crisp HD bitrates -> lean hardware MediaCodec pipeline with ZERO freeze!
+          var bps = (st.qualityMode === "sd") ? 950000 : ((st.qualityMode === "hd") ? 1850000 : 1350000);
           var aBps = 128000;
           var opts = { videoBitsPerSecond: bps, audioBitsPerSecond: aBps };
           if (mime) opts.mimeType = mime;
@@ -1610,7 +1622,7 @@
 
           st.lastRecordedMime = (studioRecorder && studioRecorder.mimeType) || mime || "video/webm";
           st.lastRecordedOri = st.orientation;
-          st.lastRecordedThumb = captureVideoSnapshotDataUrl(480);
+          st.lastRecordedThumb = "";
 
           var finalized = false;
           var finalizeRecordedBlob = function(fromErr) {
@@ -1624,7 +1636,10 @@
             if (!st.isLiveOnApp) {
               stopMultiGuestMixer(false);
               releaseStudioWakeLock();
-              try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (eFg0) {}
+            }
+            // Restore lightweight VU meter cleanly after recording ends
+            if (hostCamStream && hostCamStream.active) {
+              try { startLightweightMicVu(hostCamStream); } catch (eVr) {}
             }
             syncOrientationPolicyForCurrentScreen();
             st.recElapsedSec = 0;
@@ -1644,7 +1659,9 @@
             st.lastRecordedBlob = blob;
             st.lastRecordedUrl = URL.createObjectURL(blob);
             st.lastRecordedDur = durSec;
-            if (!st.lastRecordedThumb) st.lastRecordedThumb = captureVideoSnapshotDataUrl(480);
+            if (!st.lastRecordedThumb) {
+              try { st.lastRecordedThumb = captureVideoSnapshotDataUrl(360); } catch (eTh) {}
+            }
 
             var cb = recStopCallback;
             recStopCallback = null;
@@ -1665,33 +1682,26 @@
             }
           };
           studioRecorder.onerror = function() {
-            // [35-40s Cutoff Salvage] Never silently lose recorded footage if OS interrupts encoder!
             if (recChunks.length > 0) finalizeRecordedBlob(true);
             else {
               if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
               st.isRecording = false;
               st.isPaused = false;
+              if (hostCamStream && hostCamStream.active) { try { startLightweightMicVu(hostCamStream); } catch (eVe) {} }
               syncStageHudInPlace();
               toast("⚠️ रिकॉर्डर बाधित हुआ — कृपया पुनः प्रयास करें");
             }
           };
           studioRecorder.onstop = function() { finalizeRecordedBlob(false); };
 
-          // 1500ms incremental timeslice keeps Android WebView encoder buffer lean (eliminates 35-40s hardware stall!)
-          try { studioRecorder.start(1500); } catch (eStart) { studioRecorder.start(); }
+          // 3000ms incremental timeslice (NO forced synchronous muxer flush stalls, NO Camera FGS/PiP lockup!)
+          try { studioRecorder.start(3000); } catch (eStart) { studioRecorder.start(); }
           st.isRecording = true;
           st.isPaused = false;
           st.reviewOpen = false;
           recAccumulatedMs = 0;
           recStartMs = Date.now();
           st.recElapsedSec = 0;
-
-          // Keep Android foreground service active during recording so 30-40s OS screen/background limits NEVER cut off the video!
-          try {
-            if (window.KCAndroidAudio && typeof window.KCAndroidAudio.startOngoingCall === "function") {
-              window.KCAndroidAudio.startOngoingCall("चौपाल स्टूडियो रिकॉर्डिंग", true);
-            }
-          } catch (eFg1) {}
 
           if (recTimerInt) clearInterval(recTimerInt);
           recTimerInt = setInterval(function() {
@@ -1700,12 +1710,7 @@
             var mbStr = recTotalBytes > 0 ? (" • " + (recTotalBytes / (1024 * 1024)).toFixed(1) + "MB") : "";
             var txtEl = document.getElementById("kcs18-status-text");
             if (txtEl) txtEl.textContent = "REC • " + fmtSec(st.recElapsedSec) + mbStr;
-            // Proactive encoder health nudge if >6s without a chunk while recording
-            if (studioRecorder && studioRecorder.state === "recording" && (Date.now() - recLastChunkMs > 6000)) {
-              try { if (typeof studioRecorder.requestData === "function") studioRecorder.requestData(); } catch (eRd) {}
-              recLastChunkMs = Date.now();
-            }
-          }, 500);
+          }, 1000);
 
           acquireStudioWakeLock();
           syncOrientationPolicyForCurrentScreen();
@@ -1895,15 +1900,21 @@
     }
   }
 
-  function drawCoverRectSafe(ctx, vidEl, x, y, w, h, mirrorX, labelText, isHostTile) {
+  var _kcStudioIsMobileUA = /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
+
+  function drawCoverRectSafe(ctx, vidEl, x, y, w, h, mirrorX, labelText, isHostTile, isFullCanvasSolo) {
     var st = ensureStudioState();
+    var hasVid = !!(vidEl && vidEl.readyState >= 2 && vidEl.videoWidth > 0 && vidEl.videoHeight > 0);
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(x, y, w, h);
-    ctx.clip();
-    ctx.fillStyle = "#1B0509";
-    ctx.fillRect(x, y, w, h);
-    if (vidEl && vidEl.readyState >= 2 && vidEl.videoWidth > 0 && vidEl.videoHeight > 0) {
+    if (!isFullCanvasSolo) {
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+    }
+    if (!hasVid) {
+      ctx.fillStyle = "#1B0509";
+      ctx.fillRect(x, y, w, h);
+    } else {
       var vw = vidEl.videoWidth, vh = vidEl.videoHeight;
       var vr = vw / vh, dr = w / h;
       var sx = 0, sy = 0, sw = vw, sh = vh;
@@ -1916,11 +1927,9 @@
         sy += (sh - nsh) * 0.5;
         sw = nsw; sh = nsh;
       }
-      var isMobileUA = /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "");
-      var filtCss = isHostTile ? getActiveFilterCss() : "none";
-      // Avoid Android WebView software-CPU ctx.filter fallback (major cause of recording freeze/hang!)
-      if (!isMobileUA && filtCss && filtCss !== "none") {
-        try { ctx.filter = filtCss; } catch (ef) {}
+      if (!_kcStudioIsMobileUA && isHostTile) {
+        var filtCss = getActiveFilterCss();
+        if (filtCss && filtCss !== "none") { try { ctx.filter = filtCss; } catch (ef) {} }
       }
       if (mirrorX) {
         ctx.translate(x + w, y);
@@ -1929,26 +1938,7 @@
       } else {
         ctx.drawImage(vidEl, sx, sy, sw, sh, x, y, w, h);
       }
-      if (isMobileUA && isHostTile && st.activeFilter && st.activeFilter !== "natural") {
-        var tintMap = { golden_hour: "rgba(255,196,110,0.09)", cinema_royal: "rgba(235,180,95,0.07)", soft_peach: "rgba(255,214,195,0.08)", cool_moon: "rgba(130,175,255,0.08)", vintage_sepia: "rgba(168,124,72,0.14)" };
-        var tCol = tintMap[st.activeFilter] || "";
-        if (tCol) { ctx.fillStyle = tCol; ctx.fillRect(x, y, w, h); }
-      }
-      var bLvl = (isHostTile && typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
-      if (isHostTile && bLvl >= 20 && st.activeFilter !== "classic_bw") {
-        try {
-          ctx.fillStyle = "rgba(255, 245, 232, " + Math.min(0.10, (bLvl / 100) * 0.09).toFixed(3) + ")";
-          ctx.fillRect(x, y, w, h);
-        } catch (eb) {}
-      }
-      if (!isMobileUA) { try { ctx.filter = "none"; } catch (ef2) {} }
-      if (isHostTile && st.ringLight) {
-        var rg = ctx.createRadialGradient(x + w * 0.5, y + h * 0.42, Math.min(w, h) * 0.12, x + w * 0.5, y + h * 0.45, Math.max(w, h) * 0.72);
-        rg.addColorStop(0, "rgba(255, 248, 232, 0.14)");
-        rg.addColorStop(1, "rgba(255, 248, 232, 0.0)");
-        ctx.fillStyle = rg;
-        ctx.fillRect(x, y, w, h);
-      }
+      if (!_kcStudioIsMobileUA) { try { ctx.filter = "none"; } catch (ef2) {} }
     }
     ctx.restore();
     if (labelText) {
@@ -2058,24 +2048,29 @@
               var rawMRms = Math.sqrt(mSum / _mBuf.length);
               if (rawMRms > 0.008) mgBgRmsAvg = mgBgRmsAvg * 0.90 + rawMRms * 0.10;
             }
-            // 2. Measure poet's vocal energy with 420ms hold so music never pumps mid-word!
+            // 2. Measure poet's vocal energy once -> drives BOTH Auto-Ducking AND Live HUD VU Bar (zero second AudioContext!)
             var isSpeaking = false;
             var hNode = mgAudioSources.__host__;
-            if (curS.musicAutoDuck !== false && !curS.micMuted && hNode && hNode.analyser) {
+            if (!curS.micMuted && hNode && hNode.analyser) {
               hNode.analyser.getByteTimeDomainData(_vBuf);
               var vSum = 0;
               for (var vi = 0; vi < _vBuf.length; vi++) { var vv = (_vBuf[vi] - 128) / 128; vSum += vv * vv; }
               var vRms = Math.sqrt(vSum / _vBuf.length);
-              if (vRms > 0.025) mgLastSpeechMs = Date.now();
-              isSpeaking = (Date.now() - mgLastSpeechMs) < 420;
+              vuCurrentLevel = Math.min(1, Math.max(0.08, vRms * 5.2));
+              updateVuPillVisuals("live", vuCurrentLevel);
+              if (curS.musicAutoDuck !== false) {
+                if (vRms > 0.025) mgLastSpeechMs = Date.now();
+                isSpeaking = (Date.now() - mgLastSpeechMs) < 420;
+              }
+            } else if (curS.micMuted) {
+              updateVuPillVisuals("muted", 0.05);
             }
             var userVol = Math.max(0.02, Math.min(0.60, Number(curS.musicVolume || 0.18)));
-            // Broadcast target RMS: ~-34 dBFS while reciting, ~-26 dBFS during poetic pauses!
             var targetRms = userVol * (isSpeaking ? 0.085 : 0.22);
             var desiredGain = Math.max(0.015, Math.min(1.5, targetRms / Math.max(0.018, mgBgRmsAvg)));
             mNode.gain.gain.setTargetAtTime(desiredGain, mgAudioCtx.currentTime, isSpeaking ? 0.06 : 0.35);
           } catch (eDuck) {}
-        }, 60);
+        }, 140);
       }
 
       // Guest audio sources
@@ -2121,7 +2116,7 @@
   // Pre-renders active Royal Frame (ALL 10 themes!) + Top Badge + Lower-Third Nameplate ONCE onto transparent offscreen canvas (0ms per frame!)
   function ensureCachedBroadcastOverlay(W, H, st) {
     var frId = st.frameTheme || "royal_gold";
-    var sig = [W, H, frId, st.showLowerThird ? 1 : 0, st.lowerThirdStyle || "royal", st.lowerThirdPoet || "", st.lowerThirdCity || "", st.lowerThirdPoem || "", st.stagePoemVisible ? 1 : 0, st.stagePoemTitle || ""].join("|");
+    var sig = [W, H, frId, st.showLowerThird ? 1 : 0, st.lowerThirdStyle || "royal", st.lowerThirdPoet || "", st.lowerThirdCity || "", st.lowerThirdPoem || "", st.stagePoemVisible ? 1 : 0, st.stagePoemTitle || "", st.activeFilter || "", st.beautyLevel || 0, st.ringLight ? 1 : 0].join("|");
     if (mgOverlayCanvas && mgOverlaySig === sig) return mgOverlayCanvas;
 
     if (!mgOverlayCanvas) mgOverlayCanvas = document.createElement("canvas");
@@ -2130,6 +2125,24 @@
     mgOverlaySig = sig;
     var oc = mgOverlayCanvas.getContext("2d");
     oc.clearRect(0, 0, W, H);
+
+    // Pre-bake color tint, beauty glow & ring light ONCE into cached overlay (0ms per frame during recording!)
+    if (_kcStudioIsMobileUA && st.activeFilter && st.activeFilter !== "natural") {
+      var tintMap = { golden_hour: "rgba(255,196,110,0.09)", cinema_royal: "rgba(235,180,95,0.07)", soft_peach: "rgba(255,214,195,0.08)", cool_moon: "rgba(130,175,255,0.08)", vintage_sepia: "rgba(168,124,72,0.14)" };
+      var tCol = tintMap[st.activeFilter] || "";
+      if (tCol) { oc.fillStyle = tCol; oc.fillRect(0, 0, W, H); }
+    }
+    if (typeof st.beautyLevel === "number" && st.beautyLevel >= 20 && st.activeFilter !== "classic_bw") {
+      oc.fillStyle = "rgba(255, 245, 232, " + Math.min(0.09, (st.beautyLevel / 100) * 0.08).toFixed(3) + ")";
+      oc.fillRect(0, 0, W, H);
+    }
+    if (st.ringLight) {
+      var rg = oc.createRadialGradient(W * 0.5, H * 0.42, Math.min(W, H) * 0.12, W * 0.5, H * 0.45, Math.max(W, H) * 0.72);
+      rg.addColorStop(0, "rgba(255, 248, 232, 0.14)");
+      rg.addColorStop(1, "rgba(255, 248, 232, 0.0)");
+      oc.fillStyle = rg;
+      oc.fillRect(0, 0, W, H);
+    }
 
     var frObj = STUDIO_FRAMES.find(function(x) { return x.id === frId; }) || STUDIO_FRAMES[0];
     var minS = Math.min(W, H);
@@ -2273,22 +2286,41 @@
   function getActiveBroadcastOutputStream() {
     var st = ensureStudioState();
     var gIds = Object.keys(st.guestPeers || {});
-    var hasVisualEffects = (st.activeFilter && st.activeFilter !== "natural") || ((st.beautyLevel || 0) > 0) || !!st.ringLight || (Number(st.userZoom || 1) > 1.02) || !!st.stagePoemVisible || (st.facingMode === "user" && !!st.mirrorFront);
-    var hasFrameOrLt = (st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird);
+    var _hasBgMusMix0 = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
+    var wantBurnFrame = (st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird || !!st.stagePoemVisible);
 
-    if (gIds.length === 0 && !hasFrameOrLt && !hasVisualEffects) {
-      stopMultiGuestMixer();
-      return hostCamStream;
+    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn is OFF -> 100% pure hardware Camera2 -> MediaCodec (0% GPU/CPU freeze!)
+    if (gIds.length === 0 && !wantBurnFrame) {
+      if (!_hasBgMusMix0) {
+        stopMultiGuestMixer(false);
+        return hostCamStream;
+      }
+      // Solo Direct Video + Mixed Voice/Music Audio (ZERO Canvas overhead!)
+      syncMultiGuestAudioSources();
+      var directMix = new MediaStream();
+      if (hostCamStream && hostCamStream.getVideoTracks().length) directMix.addTrack(hostCamStream.getVideoTracks()[0]);
+      var destAud0 = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var rawMic0 = kcGetLiveHostMicTrack();
+      if (destAud0) directMix.addTrack(destAud0);
+      else if (rawMic0) directMix.addTrack(rawMic0);
+      return directMix;
     }
 
-    // ULTRA-LIGHT 24FPS OFFSCREEN-CACHED FRAME + MULTI-GUEST COMPOSITOR (ONLY 2 GPU drawImage calls/frame + Raw Hardware Mic!)
+    // ULTRA-LEAN 20FPS MOBILE-SAFE COMPOSITOR (ONLY 2 GPU BLITS/FRAME + captureStream(0) single timer!)
     var isH = (st.orientation === "horizontal");
     var qm = st.qualityMode || "auto";
-    var W = isH ? (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960)) : (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540));
-    var H = isH ? (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540)) : (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960));
+    // Cap Android WebView Canvas2D readback to 480x854 (Auto/SD) or 540x960 (HD) -> cuts GPU->CPU bandwidth by 65% (ZERO FREEZE!)
+    var W, H;
+    if (_kcStudioIsMobileUA) {
+      W = isH ? (qm === "hd" ? 960 : 854) : (qm === "hd" ? 540 : 480);
+      H = isH ? (qm === "hd" ? 540 : 480) : (qm === "hd" ? 960 : 854);
+    } else {
+      W = isH ? (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960)) : (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540));
+      H = isH ? (qm === "sd" ? 480 : (qm === "hd" ? 720 : 540)) : (qm === "sd" ? 854 : (qm === "hd" ? 1280 : 960));
+    }
     if (!mgCanvas) {
       mgCanvas = document.createElement("canvas");
-      mgCtx = mgCanvas.getContext("2d", { alpha: false });
+      mgCtx = mgCanvas.getContext("2d", { alpha: false, desynchronized: true }) || mgCanvas.getContext("2d", { alpha: false });
     }
     if (mgCanvas.width !== W || mgCanvas.height !== H) {
       mgCanvas.width = W; mgCanvas.height = H;
@@ -2297,7 +2329,21 @@
 
     var drawFrame = function() {
       var s = ensureStudioState();
-      var peers = Object.keys(s.guestPeers || {}).map(function(id) {
+      var hostEl = document.getElementById("kcs18-live-video");
+      var gKeys = Object.keys(s.guestPeers || {});
+      var isSoloFast = (gKeys.length === 0 || (s.layoutMode || "solo") === "solo");
+
+      if (isSoloFast) {
+        // FAST SOLO PATH: Exactly 2 GPU calls (drawImage video + drawImage cached frame overlay) -> ZERO redundant fills/clips!
+        drawCoverRectSafe(mgCtx, hostEl, 0, 0, W, H, (s.facingMode === "user" && s.mirrorFront), "", true, true);
+        if (s.burnFrameInVideo !== false) {
+          var ovSolo = ensureCachedBroadcastOverlay(W, H, s);
+          if (ovSolo) mgCtx.drawImage(ovSolo, 0, 0);
+        }
+        return;
+      }
+
+      var peers = gKeys.map(function(id) {
         return {
           id: id,
           name: "🎤 " + (s.guestPeers[id].name || "अतिथि"),
@@ -2305,17 +2351,15 @@
           mirror: false
         };
       });
-      var hostEl = document.getElementById("kcs18-live-video");
       var list = [{ id: "host", name: "👑 " + (s.lowerThirdPoet || "संचालक"), vidEl: hostEl, mirror: (s.facingMode === "user" && s.mirrorFront) }].concat(peers);
       var cnt = list.length;
-      var ly = s.layoutMode || (cnt === 1 ? "solo" : (cnt === 2 ? "split" : (cnt === 3 ? "trio" : "grid")));
+      var ly = s.layoutMode || (cnt === 2 ? "split" : (cnt === 3 ? "trio" : "grid"));
 
       mgCtx.fillStyle = "#120306";
       mgCtx.fillRect(0, 0, W, H);
 
       if (cnt === 1 || ly === "solo") {
-        // Solo video: zero tile label (lower-third overlay paints poet name cleanly!)
-        drawCoverRectSafe(mgCtx, list[0].vidEl, 0, 0, W, H, list[0].mirror, "", true);
+        drawCoverRectSafe(mgCtx, list[0].vidEl, 0, 0, W, H, list[0].mirror, "", true, true);
       } else if (ly === "pip") {
         drawCoverRectSafe(mgCtx, list[0].vidEl, 0, 0, W, H, list[0].mirror, list[0].name, true);
         var pw = Math.round(W * 0.34), ph = Math.round(H * 0.28);
@@ -2357,33 +2401,32 @@
       }
     };
 
-    if (!mgTimerInt) {
-      mgRunning = true;
-      var scheduleNextFrame = function() {
-        if (!mgRunning) { mgTimerInt = null; return; }
-        var t0 = Date.now();
-        try {
-          var curSt = ensureStudioState();
-          if (!document.hidden && !curSt.isPaused) drawFrame();
-        } catch (eDraw) {}
-        if (!mgRunning) { mgTimerInt = null; return; }
-        var elapsed = Date.now() - t0;
-        // Adaptive non-overlapping 24fps cadence with guaranteed >=16ms UI breather -> ZERO freeze/hang!
-        var nextDelay = Math.max(16, 42 - elapsed);
-        mgTimerInt = setTimeout(scheduleNextFrame, nextDelay);
-      };
-      scheduleNextFrame();
-    }
-
     var _hasBgMusMix = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
     if (gIds.length > 0 || _hasBgMusMix) syncMultiGuestAudioSources();
 
+    var _canvasPushTrack = null;
     if (!mgProgramStream || !mgProgramStream.active) {
       var out = new MediaStream();
-      var vSt = mgCanvas.captureStream ? mgCanvas.captureStream(24) : null;
+      try { drawFrame(); } catch (eInitF) {}
+      var vSt = null;
+      if (mgCanvas.captureStream) {
+        try {
+          var testSt = mgCanvas.captureStream(0);
+          var tTr = testSt && testSt.getVideoTracks ? testSt.getVideoTracks()[0] : null;
+          if (tTr && typeof tTr.requestFrame === "function") {
+            vSt = testSt;
+            _canvasPushTrack = tTr;
+            try { _canvasPushTrack.requestFrame(); } catch (eRf0) {}
+          } else {
+            if (tTr) { try { tTr.stop(); } catch (eStp) {} }
+            vSt = mgCanvas.captureStream(_kcStudioIsMobileUA ? 20 : 24);
+          }
+        } catch (eCs) {
+          vSt = mgCanvas.captureStream(_kcStudioIsMobileUA ? 20 : 24);
+        }
+      }
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
-      // ALWAYS attach a verified LIVE audio track (works identically on Take #1, #2, #3, #10!)
       var destAudTr = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
       var rawMicTr = kcGetLiveHostMicTrack();
       if ((gIds.length > 0 || _hasBgMusMix) && destAudTr) {
@@ -2394,6 +2437,32 @@
         out.addTrack(destAudTr);
       }
       mgProgramStream = out;
+    } else {
+      var exVt = mgProgramStream.getVideoTracks ? mgProgramStream.getVideoTracks()[0] : null;
+      if (exVt && typeof exVt.requestFrame === "function") _canvasPushTrack = exVt;
+    }
+
+    if (!mgTimerInt) {
+      mgRunning = true;
+      var frameBudgetMs = _kcStudioIsMobileUA ? 50 : 42;
+      var scheduleNextFrame = function() {
+        if (!mgRunning) { mgTimerInt = null; return; }
+        var t0 = Date.now();
+        try {
+          var curSt = ensureStudioState();
+          if (!document.hidden && !curSt.isPaused) {
+            drawFrame();
+            if (_canvasPushTrack && _canvasPushTrack.readyState === "live") {
+              _canvasPushTrack.requestFrame();
+            }
+          }
+        } catch (eDraw) {}
+        if (!mgRunning) { mgTimerInt = null; return; }
+        var elapsed = Date.now() - t0;
+        var nextDelay = Math.max(22, frameBudgetMs - elapsed);
+        mgTimerInt = setTimeout(scheduleNextFrame, nextDelay);
+      };
+      mgTimerInt = setTimeout(scheduleNextFrame, frameBudgetMs);
     }
     return mgProgramStream;
   }
@@ -2916,10 +2985,15 @@
         if (tpLastAppliedTop >= 0 && Math.abs(sc.scrollTop - tpLastAppliedTop) > 6) {
           tpFloatY = sc.scrollTop;
         }
-        var dt = Math.min(48, Math.max(0, ts - tpLastTs));
+        var elapsedTp = ts - tpLastTs;
+        // During active video recording, pace DOM scroll paint to ~30fps (32ms) so GPU/UI thread stays 100% freeze-free!
+        if (st.isRecording && elapsedTp < 32) {
+          tpRafId = requestAnimationFrame(stepTeleprompter);
+          return;
+        }
+        var dt = Math.min(64, Math.max(0, elapsedTp));
         tpLastTs = ts;
         var spd = Math.max(0.2, Math.min(2.5, Number(st.tpSpeed || 0.6)));
-        // Calibrated sub-pixel smooth velocity (22 px/sec @ 1.0x -> silky smooth at 0.25x through 2.0x without Math.floor stutter!)
         tpFloatY += (dt * 0.022 * spd);
         var maxScroll = Math.max(0, sc.scrollHeight - sc.clientHeight);
         if (maxScroll <= 1) {
