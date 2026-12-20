@@ -268,3 +268,47 @@ exports.onNewNotificationPush = functions.firestore
       }
     });
   });
+
+// 5. Scheduled 7-Day Swar-Sabha Audio Recording Warning (24h before) & Auto-Delete
+exports.cleanupExpiredSwarSabhaRecordings = functions.pubsub
+  .schedule("every 6 hours")
+  .onRun(async () => {
+    const now = Date.now();
+    const SEVEN_D = 7 * 24 * 60 * 60 * 1000;
+    const ONE_D = 24 * 60 * 60 * 1000;
+    const snap = await db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items")
+      .where("active", "==", false).limit(60).get().catch(() => null);
+    if (!snap || snap.empty) return null;
+    for (const doc of snap.docs) {
+      const r = doc.data() || {};
+      if (r.audioExpiredDeletedAt) continue;
+      if (!(r.hasRecording || r.audioUrl || Number(r.audioChunkCount || 0) > 0)) continue;
+      const baseTs = Number(r.endedAt || r.createdAt || 0);
+      if (!baseTs) continue;
+      const expAt = Number(r.audioExpiresAt || (baseTs + SEVEN_D));
+      const rem = expAt - now;
+      if (rem > 0 && rem <= ONE_D && !r.audioWarningSent) {
+        await doc.ref.set({ audioWarningSent: true, audioWarningSentAt: now, audioExpiresAt: expAt }, { merge: true }).catch(() => {});
+        const em = normEmail(r.hostEmail || "ashmitdwivedi01@gmail.com");
+        const entries = await getTokenEntriesForEmails([em]);
+        if (entries.length) {
+          await sendMulticastAndPrune(entries, {
+            android: { priority: "high", ttl: 86400000 },
+            data: {
+              type: "swar_sabha_archive",
+              title: "⏳ स्वर-सभा रिकॉर्डिंग 24 घंटे में स्वतः हटेगी",
+              body: `“${String(r.title || "स्वर-सभा")}” की ऑडियो रिकॉर्डिंग कल स्वतः हट जाएगी — अभी डाउनलोड कर लें।`,
+              targetId: String(doc.id)
+            }
+          });
+        }
+      } else if (rem <= 0) {
+        const chSnap = await db.collection(ROOT_COL).doc("swarsabha_audio_chunks").collection(doc.id).get().catch(() => null);
+        if (chSnap && !chSnap.empty) {
+          await Promise.all(chSnap.docs.map((c) => c.ref.delete().catch(() => {})));
+        }
+        await doc.ref.set({ hasRecording: false, audioUrl: "", audioChunkCount: 0, audioExpiredDeletedAt: now }, { merge: true }).catch(() => {});
+      }
+    }
+    return null;
+  });

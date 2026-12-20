@@ -1,0 +1,40 @@
+# Kavya Chaupal — Automatic Zero-Wipe Cloudflare Worker Deployment
+name: Auto-Deploy Cloudflare Worker
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'cloudflare-worker/worker.js'
+      - 'scripts/deploy-cloudflare-worker.py'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: kc-cloudflare-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 22 (Mandatory JS Syntax Gate)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 3. Verify worker.js Syntax Before Deploying
+        run: |
+          node --check cloudflare-worker/worker.js
+          echo "worker.js passed strict Node.js syntax check!"
+
+      - name: 4. Zero-Wipe Deploy to Cloudflare Workers + Verify Live Bindings & Cron
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_WORKER_NAME: kavya-chaupal-push
+          CLOUDFLARE_WORKER_URL: https://kavya-chaupal-push.ashmitdwivedi01.workers.dev
+        run: python3 scripts/deploy-cloudflare-worker.py

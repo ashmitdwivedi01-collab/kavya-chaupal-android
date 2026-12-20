@@ -10421,7 +10421,7 @@ function renderNotificationsModal() {
     "</div>" +
     (list.length ? list.map(function(n) {
       var isUnread = state.readNotifIds.indexOf(n.id) === -1;
-      var icMap = { comment: "💬", poem: "📜", daad: "👏", like: "❤️", admin_edit: "✏️", poet_profile: "✒️", missed_call: "📵", call: "📞", social_chat: "💬", chat: "💬", swar_sabha: "🎙️", approval: "✅", reply: "✉️", video: "🎬", ebook: "📚", event: "📅", competition: "🏆" };
+      var icMap = { comment: "💬", poem: "📜", daad: "👏", like: "❤️", admin_edit: "✏️", poet_profile: "✒️", missed_call: "📵", call: "📞", social_chat: "💬", chat: "💬", swar_sabha: "🎙️", swar_sabha_archive: "⏳", approval: "✅", reply: "✉️", video: "🎬", ebook: "📚", event: "📅", competition: "🏆" };
       var ic = icMap[n.type] || "🪔";
       return "<div class=\"notif-card " + (isUnread ? "unread" : "") + "\" onclick=\"handleNotifClick(dec('" + arg(n.id) + "'))\">" +
         "<div class=\"notif-ic\">" + ic + "</div>" +
@@ -10498,6 +10498,10 @@ window.kcNavigateToNotificationTarget = function(type, targetId) {
     }
     if (typeof window.openChaupalSocial === "function") window.openChaupalSocial("chat");
     else { chaupalSocialState.subTab = "chat"; switchTab("social"); }
+    return;
+  }
+  if (nt === "swar_sabha_archive") {
+    if (typeof window.openSwarSabhaLobby === "function") window.openSwarSabhaLobby("archive");
     return;
   }
   if (nt === "swar_sabha") {

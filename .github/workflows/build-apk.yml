@@ -4,6 +4,14 @@ name: Build Kavya Chaupal APK
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - 'cloudflare-worker/**'
+      - 'firebase-cloud-function/**'
+      - 'scripts/deploy-cloudflare-worker.py'
+      - '.github/workflows/deploy-worker.yml'
+      - 'README_HINDI.txt'
+      - 'ARCHITECTURE_HINDI.txt'
+      - 'GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt'
   workflow_dispatch:
 
 permissions:

@@ -47,3 +47,28 @@ v1.0.0 — स्मार्ट डीप-लिंक एवं Google Play St
    बस! हर शेयर किया लिंक जिनके फ़ोन में ऐप है उनका ऐप सीधे उसी कविता/स्वर-सभा
    पर खोलेगा और जिनके पास ऐप नहीं है उन्हें Play Store इंस्टॉल पेज पर ले जाएगा।
 ================================================================================
+
+================================================================================
+ऑटो-डिप्लॉय सेटअप (कॉपी-पेस्ट हमेशा के लिए खत्म — केवल 1 बार का 2-मिनट सेटअप)
+================================================================================
+अब cloudflare-worker/worker.js को GitHub पर पुश करते ही 15 सेकंड में Cloudflare
+Worker अपने-आप अपडेट हो जाएगा (और सभी KV, R2, AI, Secrets व 6-घंटे का Cron
+Trigger 100% सुरक्षित रहेंगे):
+
+1. Cloudflare API Token बनाएँ:
+   • https://dash.cloudflare.com/profile/api-tokens खोलें
+   • 'Create Token' → 'Edit Cloudflare Workers' के सामने 'Use template' दबाएँ
+   • Account Resources में अपना अकाउंट चुनें → 'Continue to summary' → 'Create Token'
+   • मिला हुआ Token कॉपी करें
+
+2. Cloudflare Account ID कॉपी करें:
+   • https://dash.cloudflare.com → Workers & Pages → दाईं ओर लिखा 'Account ID' कॉपी करें
+
+3. GitHub में ये 2 Secrets जोड़ें:
+   • GitHub Repo (kavya-chaupal-android) → Settings → Secrets and variables → Actions → New repository secret:
+     (1) Name: CLOUDFLARE_API_TOKEN   | Secret: चरण 1 वाला Token
+     (2) Name: CLOUDFLARE_ACCOUNT_ID  | Secret: चरण 2 वाला Account ID
+
+4. GitHub → Actions → 'Auto-Deploy Cloudflare Worker' → 'Run workflow' (एक बार दबाएँ)
+   इसके बाद जब भी आप Codespaces में नई ZIP पुश करेंगे, Worker और Android ऐप दोनों
+   अपने-आप लाइव हो जाएँगे — कभी एक लाइन कॉपी-पेस्ट नहीं करनी पड़ेगी!
