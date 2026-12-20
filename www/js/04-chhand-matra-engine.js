@@ -5274,12 +5274,12 @@
           : "<div class=\"jayanti-bday-avatar kc-emblem-crest\" title=\"सारस्वत वन्दन\"><img src=\"./icon-512.png\" alt=\"काव्य चौपाल\" /></div>");
 
     var BDAY_STYLE_CHIPS = [
-      { id: "royal_velvet", lbl: "🪔 सारस्वत नील-स्वर्ण" },
+      { id: "royal_velvet", lbl: "👑 स्वर्ण-मुकुट राजसी" },
       { id: "swarna_diya", lbl: "📜 स्वर्ण पांडुलिपि" },
-      { id: "pushpa_toran", lbl: "🌼 पुष्प-तोरण नील" },
-      { id: "kesariya_utsav", lbl: "🌅 स्वर्ण-सूर्योदय" },
-      { id: "sindoori_shringaar", lbl: "👑 राजसी नील-मखमल" },
-      { id: "sanjh_mehfil", lbl: "✨ चाँदनी संध्या" }
+      { id: "pushpa_toran", lbl: "🌼 पुष्प-तोरण स्वर्ण" },
+      { id: "kesariya_utsav", lbl: "🌅 केसरिया सूर्योदय" },
+      { id: "sindoori_shringaar", lbl: "🪔 स्वर्ण-दरबार उत्सव" },
+      { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];
     var themeRowHtml = !cur.isTributeDeath
       ? ("<div style=\"margin:8px 0 10px;\">" +
@@ -5287,7 +5287,7 @@
           "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
             BDAY_STYLE_CHIPS.map(function(tc) {
               var isOn = (curTh === tc.id);
-              return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#050E22;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
+              return "<button type=\"button\" class=\"spot-mini-btn\" style=\"" + (isOn ? "background:#FEF08A;color:#261102;font-weight:900;border-color:#FFF;" : "") + "\" onclick=\"kcSetBdayCardTheme('" + tc.id + "')\">" + tc.lbl + "</button>";
             }).join("") +
           "</div>" +
         "</div>")
@@ -5317,7 +5317,7 @@
           "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"showBirthdayCardPreview()\">" + btnLabel + "</button>" +
           "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#86EFAC; color:#FEF08A; background:rgba(21,128,61,0.42);\" onclick=\"kcShareBirthdayWishWhatsApp()\">📲 WhatsApp बधाई + लिंक</button>" +
           "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 12px; font-size:12.5px;\" onclick=\"kcDownloadBirthdayCardNow()\">⬇️ HD कार्ड सेव करें</button>" +
-          "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#FDE047; color:#FFFDF7; background:rgba(18,42,86,0.55);\" onclick=\"kcShareBirthdayCardImageNow()\">📤 कार्ड साझा करें</button>" +
+          "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12.5px; border-color:#FDE047; color:#FFFDF7; background:rgba(180,98,8,0.55);\" onclick=\"kcShareBirthdayCardImageNow()\">📤 कार्ड साझा करें</button>" +
           "<button type=\"button\" class=\"sm-btn\" style=\"padding:7px 11px; font-size:12px; border-color:rgba(247,220,139,0.65); color:#FEF08A; background:rgba(0,0,0,0.28);\" onclick=\"kcShareBirthdayEmailNow()\">✉️ ईमेल बधाई</button>" +
         "</div>" +
       "</div>";
