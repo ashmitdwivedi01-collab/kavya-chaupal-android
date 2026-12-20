@@ -3384,6 +3384,211 @@
     renderStudioPane();
   }
 
+
+  /* ---------------- NATIVE HARDWARE RTMP / RTMPS SIMULCAST ENGINE (YouTube + Facebook) ---------------- */
+  var KC_RTMP_PREFS_KEY = "kc_rtmp_local_prefs_v1";
+
+  function kcLoadRtmpPrefs() {
+    var def = {
+      ytEnabled: true,
+      ytUrl: "rtmps://a.rtmps.youtube.com/live2/",
+      ytKey: "",
+      fbEnabled: false,
+      fbUrl: "rtmps://live-api-s.facebook.com:443/rtmp/",
+      fbKey: "",
+      customEnabled: false,
+      customUrl: "",
+      customKey: "",
+      quality: "720p",
+      sendTeleprompter: true,
+      publicWatchUrl: "",
+      announceInApp: true
+    };
+    try {
+      var saved = JSON.parse(localStorage.getItem(KC_RTMP_PREFS_KEY) || "{}") || {};
+      return Object.assign(def, saved);
+    } catch (e) { return def; }
+  }
+
+  function kcSaveRtmpPrefs(p) {
+    try {
+      // Strictly device-local storage ONLY — NEVER uploaded to Firestore!
+      localStorage.setItem(KC_RTMP_PREFS_KEY, JSON.stringify({
+        ytEnabled: !!p.ytEnabled,
+        ytUrl: String(p.ytUrl || "rtmps://a.rtmps.youtube.com/live2/").trim(),
+        ytKey: String(p.ytKey || "").trim(),
+        fbEnabled: !!p.fbEnabled,
+        fbUrl: String(p.fbUrl || "rtmps://live-api-s.facebook.com:443/rtmp/").trim(),
+        fbKey: String(p.fbKey || "").trim(),
+        customEnabled: !!p.customEnabled,
+        customUrl: String(p.customUrl || "").trim(),
+        customKey: String(p.customKey || "").trim(),
+        quality: String(p.quality || "720p"),
+        sendTeleprompter: p.sendTeleprompter !== false,
+        publicWatchUrl: String(p.publicWatchUrl || "").trim(),
+        announceInApp: p.announceInApp !== false
+      }));
+    } catch (e) {}
+  }
+
+  window.kcUpdateRtmpField = function(field, val) {
+    var p = kcLoadRtmpPrefs();
+    p[field] = val;
+    kcSaveRtmpPrefs(p);
+    if (field === "ytEnabled" || field === "fbEnabled" || field === "customEnabled" || field === "showKeys") {
+      if (field === "showKeys") window._kcRtmpShowKeys = !!val;
+      var dLS = document.getElementById("kcs18-dock-body");
+      if (dLS) dLS.innerHTML = buildDockBodyHTML();
+    }
+  };
+
+  window.kcValidateRtmpTarget = function(url, key, label) {
+    var u = String(url || "").trim();
+    var k = String(key || "").trim();
+    if (!u || !/^rtmps?:\/\/.+/i.test(u)) return label + " का सर्वर पता rtmp:// या rtmps:// से शुरू होना चाहिए।";
+    var hasPathKey = /^rtmps?:\/\/[^\/]+\/[^\/]+\/.+/i.test(u.replace(/\/+$/, ""));
+    if (!k && !hasPathKey) return label + " की Stream Key दर्ज करें।";
+    return "";
+  };
+
+  window.kcStartNativeRtmpLiveNow = function() {
+    var st = ensureStudioState();
+    var p = kcLoadRtmpPrefs();
+    var targets = [];
+    if (p.ytEnabled) {
+      var ey = window.kcValidateRtmpTarget(p.ytUrl, p.ytKey, "YouTube Live");
+      if (ey) { toast("⚠️ " + ey); return; }
+      targets.push({ id: "youtube", label: "YouTube", serverUrl: p.ytUrl, streamKey: p.ytKey });
+    }
+    if (p.fbEnabled) {
+      var ef = window.kcValidateRtmpTarget(p.fbUrl, p.fbKey, "Facebook Live");
+      if (ef) { toast("⚠️ " + ef); return; }
+      targets.push({ id: "facebook", label: "Facebook", serverUrl: p.fbUrl, streamKey: p.fbKey });
+    }
+    if (p.customEnabled) {
+      var ec = window.kcValidateRtmpTarget(p.customUrl, p.customKey, "कस्टम RTMP");
+      if (ec) { toast("⚠️ " + ec); return; }
+      targets.push({ id: "custom", label: "RTMP", serverUrl: p.customUrl, streamKey: p.customKey });
+    }
+    if (!targets.length) { toast("⚠️ कृपया कम-से-कम एक प्लेटफ़ॉर्म चुनें।"); return; }
+
+    var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    if (!hasNative) {
+      toast("ℹ️ सीधा YouTube/FB हार्डवेयर RTMP लाइव Android APK में चलता है। ब्राउज़र में '▶️ लिंक जोड़ें' या vMix उपयोग करें।");
+      return;
+    }
+
+    try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
+
+    var liveTitle = String(st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण").trim();
+    if (p.announceInApp && p.publicWatchUrl && /^https?:\/\//i.test(p.publicWatchUrl)) {
+      var bId = genId("rtmp_live");
+      window._kcActiveRtmpAnnounceId = bId;
+      var owner = getCurrentOwnerInfo();
+      var liveRec = {
+        id: bId, broadcastId: bId, title: liveTitle, url: p.publicWatchUrl,
+        category: "🔴 LIVE • YouTube / FB सीधा लाइव", date: "अभी सजीव (LIVE)",
+        orientation: st.orientation || "vertical", thumb: "",
+        ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
+      };
+      if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
+      if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", bId, liveRec);
+    }
+
+    var cfg = {
+      title: liveTitle,
+      orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
+      quality: p.quality || "720p",
+      camera: (st.facingMode === "environment") ? "back" : "front",
+      teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
+      targets: targets
+    };
+    setTimeout(function() {
+      try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
+      catch (ex) { toast("⚠️ नेटिव लाइव खोलने में त्रुटि"); }
+    }, 180);
+  };
+
+  window.kcOnNativeRtmpEvent = function(rawJson) {
+    try {
+      var res = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+      if (!res) return;
+      var dur = Number(res.durationSec || 0);
+      var mb = (Number(res.bytesSent || 0) / (1024 * 1024)).toFixed(1);
+      var msg = "🔴 लाइव समाप्त (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB)";
+      window._kcLastRtmpSummary = msg;
+      if (window._kcActiveRtmpAnnounceId) {
+        var oldId = window._kcActiveRtmpAnnounceId;
+        window._kcActiveRtmpAnnounceId = "";
+        if (typeof state !== "undefined" && Array.isArray(state.videos)) {
+          var idx = state.videos.findIndex(function(v) { return v && v.id === oldId; });
+          if (idx !== -1) state.videos.splice(idx, 1);
+        }
+        if (typeof cloudDeleteDoc === "function") cloudDeleteDoc("videos", oldId);
+      }
+      toast(msg);
+      renderStudioPane();
+    } catch (e) {}
+  };
+
+  function buildNativeRtmpDockHtml() {
+    var p = kcLoadRtmpPrefs();
+    var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.isAvailable === "function" && window.KCAndroidRtmpLive.isAvailable());
+    var inpType = window._kcRtmpShowKeys ? "text" : "password";
+    return "" +
+      "<div style=\"padding:9px 11px; border-radius:12px; background:" + (hasNative ? "rgba(21,128,61,0.12)" : "rgba(217,119,6,0.12)") + "; border:1.5px solid " + (hasNative ? "#16A34A" : "#D97706") + "; font-size:11.5px; margin-bottom:9px; line-height:1.45;\">" +
+        (hasNative
+          ? "<strong>✅ हार्डवेयर RTMP/RTMPS इंजन तैयार:</strong> एक साथ YouTube और Facebook दोनों पर सीधा लाइव (Camera2 + H.264/AAC + ऑटो-रिकनेक्ट)। आपकी Stream Key <strong>केवल इसी फ़ोन में सुरक्षित</strong> रहती है।"
+          : "<strong>ℹ️ ब्राउज़र पूर्वावलोकन:</strong> सीधा YouTube/FB RTMP पुश Android APK में सक्रिय होता है। यहाँ सेटिंग्स सहेजें या ‘▶️ लिंक जोड़ें’ चुनें।") +
+      "</div>" +
+      (window._kcLastRtmpSummary ? ("<div style=\"margin-bottom:8px; font-size:11.5px; font-weight:800; color:var(--primary);\">" + safeEsc(window._kcLastRtmpSummary) + "</div>") : "") +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:7px;\">" +
+        "<label style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer; font-weight:800; font-size:12.5px; margin-bottom:" + (p.ytEnabled ? "6px" : "0") + ";\">" +
+          "<span style=\"display:inline-flex; align-items:center; gap:6px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.ytEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('ytEnabled',this.checked)\" /> ▶️ YouTube Live</span>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"padding:2px 7px;font-size:10.5px;\" onclick=\"event.preventDefault();window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">Studio खोलें ↗</button>" +
+        "</label>" +
+        (p.ytEnabled
+          ? "<input style=\"margin-bottom:5px;font-size:11.5px;\" value=\"" + safeEsc(p.ytUrl) + "\" placeholder=\"rtmps://a.rtmps.youtube.com/live2/\" oninput=\"kcUpdateRtmpField('ytUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.ytKey) + "\" placeholder=\"YouTube Stream Key पेस्ट करें…\" oninput=\"kcUpdateRtmpField('ytKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:7px;\">" +
+        "<label style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer; font-weight:800; font-size:12.5px; margin-bottom:" + (p.fbEnabled ? "6px" : "0") + ";\">" +
+          "<span style=\"display:inline-flex; align-items:center; gap:6px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.fbEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('fbEnabled',this.checked)\" /> 📘 Facebook Live</span>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"padding:2px 7px;font-size:10.5px;\" onclick=\"event.preventDefault();window.open('https://www.facebook.com/live/producer','_blank')\">Producer खोलें ↗</button>" +
+        "</label>" +
+        (p.fbEnabled
+          ? "<input style=\"margin-bottom:5px;font-size:11.5px;\" value=\"" + safeEsc(p.fbUrl) + "\" placeholder=\"rtmps://live-api-s.facebook.com:443/rtmp/\" oninput=\"kcUpdateRtmpField('fbUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.fbKey) + "\" placeholder=\"Facebook Stream Key पेस्ट करें…\" oninput=\"kcUpdateRtmpField('fbKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:8px;\">" +
+        "<label style=\"display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:800; font-size:12px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.customEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('customEnabled',this.checked)\" /> 🔗 कस्टम RTMP / Restream सर्वर (वैकल्पिक)</label>" +
+        (p.customEnabled
+          ? "<input style=\"margin:6px 0 5px;font-size:11.5px;\" value=\"" + safeEsc(p.customUrl) + "\" placeholder=\"rtmps://... या rtmp://...\" oninput=\"kcUpdateRtmpField('customUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.customKey) + "\" placeholder=\"कस्टम Stream Key…\" oninput=\"kcUpdateRtmpField('customKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div class=\"two-fields\" style=\"margin-bottom:7px;\">" +
+        "<div class=\"field\" style=\"margin:0;\"><label>क्वालिटी व बिटरेट</label><select onchange=\"kcUpdateRtmpField('quality',this.value)\">" +
+          "<option value=\"480p\" " + (p.quality === "480p" ? "selected" : "") + ">📶 480p स्मूद (1.5 Mbps • कम डेटा)</option>" +
+          "<option value=\"720p\" " + (p.quality === "720p" ? "selected" : "") + ">⚡ 720p HD (2.5 Mbps • अनुशंसित)</option>" +
+          "<option value=\"1080p\" " + (p.quality === "1080p" ? "selected" : "") + ">✨ 1080p Full HD (4.0 Mbps • Wi-Fi/5G)</option>" +
+        "</select></div>" +
+        "<div class=\"field\" style=\"margin:0;\"><label>ओरिएंटेशन (आकार)</label><select onchange=\"kcs16Action('orientation',this.value)\">" +
+          "<option value=\"vertical\" " + (ensureStudioState().orientation !== "horizontal" ? "selected" : "") + ">📱 वर्टिकल 9:16 (Shorts/Reels)</option>" +
+          "<option value=\"horizontal\" " + (ensureStudioState().orientation === "horizontal" ? "selected" : "") + ">📺 हॉरिज़ॉन्टल 16:9 (Full Live)</option>" +
+        "</select></div>" +
+      "</div>" +
+      "<div style=\"display:flex; gap:10px; flex-wrap:wrap; margin-bottom:7px; font-size:11.5px;\">" +
+        "<label style=\"display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (window._kcRtmpShowKeys ? "checked" : "") + " onchange=\"kcUpdateRtmpField('showKeys',this.checked)\" /> 👁️ Stream Key दिखाएँ</label>" +
+        "<label style=\"display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.sendTeleprompter ? "checked" : "") + " onchange=\"kcUpdateRtmpField('sendTeleprompter',this.checked)\" /> 📜 सीक्रेट टेलीप्रॉम्प्टर</label>" +
+      "</div>" +
+      "<div class=\"field\" style=\"margin-bottom:8px;\"><label>ऐप दर्शकों हेतु सार्वजनिक वॉच लिंक (वैकल्पिक — सुरक्षित)</label><input value=\"" + safeEsc(p.publicWatchUrl) + "\" placeholder=\"https://youtube.com/live/... (यहाँ Stream Key न डालें)\" oninput=\"kcUpdateRtmpField('publicWatchUrl',this.value)\" /></div>" +
+      "<button type=\"button\" class=\"action-btn primary\" style=\"width:100%; justify-content:center; padding:11px 14px; font-size:13.5px;\" onclick=\"kcStartNativeRtmpLiveNow()\">🚀 सीधा YouTube / FB लाइव शुरू करें (RTMP)</button>" +
+      "<div style=\"font-size:10.5px; color:var(--text-muted); margin-top:6px; line-height:1.4;\">ℹ️ लाइव स्क्रीन पर माइक म्यूट, फ़्रंट/बैक कैमरा फ़्लिप (बिना रुकावट), फ़्रेम कोण (↻), मिरर फ़िक्स (🪞) और ऑटो-स्क्रॉल सीक्रेट टेलीप्रॉम्प्टर सीधे उपलब्ध रहेंगे।</div>";
+  }
+
   function finalizeStudioLive(saveToGallery) {
     var st = ensureStudioState();
     var bId = st.liveBroadcastId; var dur = st.liveElapsedSec || 1;
@@ -3947,12 +4152,15 @@
     return "" +
       "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📡 ऐप व सोशल मीडिया लाइव प्रसारण केंद्र</div>" +
       "<div class=\"kcs18-chip-row\" style=\"margin-bottom:9px;\">" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "rtmp" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','rtmp')\">🚀 सीधा YT + FB (RTMP)</button>" +
         "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "app" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','app')\">🎥 ऐप कैमरा लाइव</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ YouTube / FB लाइव जोड़ें</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ vMix / OBS लिंक</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ लिंक जोड़ें</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ vMix / OBS</button>" +
       "</div>" +
       "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव प्रसारण शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
-      (st.liveSourceMode !== "app"
+      (st.liveSourceMode === "rtmp"
+        ? buildNativeRtmpDockHtml()
+        : (st.liveSourceMode !== "app"
         ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook / vMix लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
            "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px;\">" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Live खोलें</button>" +
@@ -3973,7 +4181,7 @@
             "<button type=\"button\" class=\"kcs18-chip\" onclick=\"sendStudioStageDaad('🪔 सादर नमन')\">🪔 नमन</button>" +
           "</div>" +
           "<div style=\"margin-top:8px;\"><div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:4px;\">💬 सजीव दर्शक संदेश</div><div id=\"kcs18-host-chat-list\" class=\"kcs16-viewer-chat-box\"></div></div>"
-        : "");
+        : ""));
   }
 
   function renderStudioPane() {

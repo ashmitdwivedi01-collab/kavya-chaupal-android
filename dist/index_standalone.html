@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000031;
+    window.KC_BUILD_EPOCH = 1801400000033;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -14089,11 +14089,8 @@ function renderActivePresenceBar() {
   var activeList = getCurrentlyActiveMembers(me.email);
   el.style.display = "block";
   if (!activeList.length) {
-    el.innerHTML =
-      "<div style=\"padding:8px 12px; border-radius:13px; background:var(--bg-elevated); border:1px solid var(--border); font-size:12px; color:var(--text-muted); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\">" +
-        "<span>🔵 <strong>सक्रिय सदस्य:</strong> अभी आपके अतिरिक्त अन्य कोई सदस्य ऑनलाइन नहीं है (आप सक्रिय हैं)।</span>" +
-        "<button type=\"button\" class=\"sm-btn\" onclick=\"sendMemberPresenceHeartbeat(false); renderActivePresenceBar()\">↻ रिफ्रेश</button>" +
-      "</div>";
+    el.style.display = "none";
+    el.innerHTML = "";
     return;
   }
   el.innerHTML =
@@ -14909,12 +14906,21 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var ctx = canvas.getContext("2d");
 
   var isDeath = !!person.isTributeDeath;
+  var isDeceasedLegend = !!(isDeath || (person.death && String(person.death).trim()) || /\b(18|19|20)\d{2}\s*[–-]\s*(18|19|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
+  var hasRealPhoto = !!(portraitImg && portraitImg.naturalWidth > 0);
+  var crestHeaderLogo = hasRealPhoto ? logoImg : null;
+  var wishHeadlineShort = isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : (isDeceasedLegend ? "साहित्यकार जयंती पर सादर नमन" : "जन्मदिन की हार्दिक मंगलकामनाएँ");
+  var wishHeadlineLine1 = isDeath ? "विनम्र" : (isDeceasedLegend ? "जन्म-जयंती पर" : "जन्मदिन की");
+  var wishHeadlineLine2 = isDeath ? "श्रद्धांजलि" : (isDeceasedLegend ? "सादर नमन!" : "मंगलकामनाएँ!");
+  var wishSubLine1 = isDeath ? "आपकी कालजयी रचनाएँ सदैव" : (isDeceasedLegend ? "आपकी कालजयी कृतियाँ सदैव" : "ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु व");
+  var wishSubLine2 = isDeath ? "साहित्य-जगत को आलोकित करेंगी।" : (isDeceasedLegend ? "हिंदी साहित्य को आलोकित करती रहेंगी।" : "यशस्वी काव्य-साधना प्रदान करें।");
+  var footerSign = isDeceasedLegend ? "सादर नमन — काव्य चौपाल साहित्य परिवार" : "सादर मंगलकामनाएँ — काव्य चौपाल परिवार";
   var aliasMap = {
     royal_velvet: "logo_darbar",
     swarna_diya: "swarna_pandulipi",
     chandni_mehfil: "kavya_sandhya",
     kesariya_utsav: "suryoday_gaurav",
-    chandan_kashi: "swarna_pandulipi",
+    chandan_kashi: "pushpa_toran",
     sindoori_shringaar: "rajasi_makhmal",
     sanjh_mehfil: "kavya_sandhya"
   };
@@ -15144,7 +15150,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.quadraticCurveTo(W - 92, 84, W - 92, 230);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#1F2233", "#8E5E24", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 118, crestHeaderLogo, "#1F2233", "#8E5E24", dateStr);
     drawPortraitMedallion(W / 2, 445, 162, "#F5EFE2", "#C9AE82", "#B7833E", "#1F2233");
 
     ctx.fillStyle = "#1F2233";
@@ -15157,7 +15163,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "700 28px 'Yatra One', serif";
-    ctx.fillText("🪔 जन्मदिन की हार्दिक मंगलकामनाएँ 🪔", W / 2, 664);
+    ctx.fillText("🪔 " + wishHeadlineShort + " 🪔", W / 2, 664);
 
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     kcDrawRoundRect(ctx, 94, 728, W - 188, 300, 26);
@@ -15171,7 +15177,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fillText("“", 118, 796);
     ctx.textAlign = "right";
     ctx.fillText("”", W - 118, 1006);
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 240, 40, "#1F2233");
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#7B1620";
@@ -15183,7 +15189,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#1F2233";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 86);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 86);
 
   } else if (th === "pushpa_toran") {
     ctx.fillStyle = "#FCFBF8";
@@ -15227,7 +15233,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
       ctx.fill();
     }
 
-    kcDrawLogoCrestHeader(ctx, W, 146, logoImg, "#1F2233", "#B7833E", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 146, crestHeaderLogo, "#1F2233", "#B7833E", dateStr);
     drawPortraitMedallion(300, 442, 158, "#F5EFE2", "#D0BEA2", "#B7833E", "#7B1620");
 
     ctx.textAlign = "left";
@@ -15237,15 +15243,15 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fillText("✨ विशेष उत्सव दिवस ✨", 510, 344);
     ctx.fillStyle = "#7B1620";
     ctx.font = "700 54px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 510, 412);
+    ctx.fillText(wishHeadlineLine1, 510, 412);
     ctx.fillStyle = "#1F2233";
-    ctx.fillText("मंगलकामनाएँ!", 510, 478);
+    ctx.fillText(wishHeadlineLine2, 510, 478);
     ctx.fillStyle = "#5B4A3A";
     ctx.font = "600 21px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु व", 510, 540);
-    ctx.fillText("यशस्वी काव्य-साधना प्रदान करें।", 510, 570);
+    ctx.fillText(wishSubLine1, 510, 540);
+    ctx.fillText(wishSubLine2, 510, 570);
 
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 686, 300, W - 180, 34, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 686, 300, W - 180, 40, "#FFFDF7");
 
     ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
     ctx.lineWidth = 2;
@@ -15264,7 +15270,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "rgba(247, 220, 139, 0.85)";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 84);
 
     ctx.strokeStyle = "#B7833E";
     ctx.lineWidth = 6;
@@ -15295,14 +15301,14 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.stroke();
     ctx.restore();
 
-    kcDrawLogoCrestHeader(ctx, W, 152, logoImg, "#F7DC8B", "#F0EBE0", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 152, crestHeaderLogo, "#F7DC8B", "#F0EBE0", dateStr);
     drawPortraitMedallion(W / 2, 462, 160, "#8E5A22", "#1F2233", "#FFF2C2", "#B7833E");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 44px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की अनंत शुभकामनाएँ", W / 2, 676);
+    ctx.fillText(wishHeadlineShort, W / 2, 676);
 
     ctx.fillStyle = "rgba(255, 253, 247, 0.09)";
     kcDrawRoundRect(ctx, 110, 730, W - 220, 290, 24);
@@ -15310,7 +15316,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.strokeStyle = "rgba(247, 220, 139, 0.52)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 746, 256, W - 270, 32, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 746, 256, W - 240, 40, "#FFFDF7");
 
     ctx.fillStyle = "#FFF2C2";
     ctx.font = "700 50px 'Yatra One', serif";
@@ -15321,7 +15327,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 94);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 94);
 
   } else if (th === "kavya_sandhya" || th === "serenity") {
     var nGr = ctx.createRadialGradient(W * 0.5, H * 0.30, 50, W * 0.5, H * 0.55, 920);
@@ -15354,14 +15360,14 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineTo(W - 80, H - 80);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 128, logoImg, "#F7DC8B", "#D0BEA2", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 128, crestHeaderLogo, "#F7DC8B", "#D0BEA2", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
     drawPortraitMedallion(W / 2, 444, 166, "#363C5A", "#141726", "#FFF2C2", "#B7833E");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 42px 'Yatra One', serif";
-    ctx.fillText(isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : "जन्मदिन की अनंत मंगलकामनाएँ", W / 2, 666);
+    ctx.fillText(wishHeadlineShort, W / 2, 666);
 
     ctx.fillStyle = "#D0BEA2";
     ctx.font = "600 22px 'Noto Sans Devanagari', sans-serif";
@@ -15379,7 +15385,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
       ctx.lineTo(W - 160, ry);
       ctx.stroke();
     });
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 774, 258, W - 210, 33, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 774, 258, W - 200, 40, "#FFFDF7");
 
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 50px 'Yatra One', serif";
@@ -15390,7 +15396,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "rgba(247, 220, 139, 0.8)";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 84);
 
   } else if (th === "rajasi_makhmal") {
     var mGr = ctx.createLinearGradient(0, 0, W, H);
@@ -15407,7 +15413,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 94, logoImg, "#FFF2C2", "#F7DC8B", "");
+    kcDrawLogoCrestHeader(ctx, W, 94, crestHeaderLogo, "#FFF2C2", "#F7DC8B", "");
     drawPortraitMedallion(W / 2, 340, 152, "#F0EBE0", "#C8B18A", "#B7833E", "#7B1620");
 
     ctx.textAlign = "center";
@@ -15418,7 +15424,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#7B1620";
     ctx.font = "700 46px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की हार्दिक शुभकामनाएँ", W / 2, 594);
+    ctx.fillText(wishHeadlineShort, W / 2, 594);
 
     ctx.fillStyle = "#F5EFE2";
     kcDrawRoundRect(ctx, 114, 650, W - 228, 300, 24);
@@ -15426,7 +15432,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.strokeStyle = "#D0BEA2";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 240, 40, "#1F2233");
 
     ctx.fillStyle = "#1F2233";
     ctx.font = "700 52px 'Yatra One', serif";
@@ -15440,7 +15446,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fill();
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल साहित्य परिवार", W / 2, 1170);
+    ctx.fillText(footerSign, W / 2, 1170);
 
     ctx.fillStyle = "#F0EBE0";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
@@ -15469,7 +15475,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     kcDrawRoundRect(ctx, 48, 48, W - 96, H - 96, 26);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#F7DC8B", "#D0BEA2", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 118, crestHeaderLogo, "#F7DC8B", "#D0BEA2", dateStr);
 
     ctx.fillStyle = logoGold;
     kcDrawRoundRect(ctx, 96, 294, 8, 286, 4);
@@ -15479,15 +15485,15 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#E2B15B";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("शुभ जन्मोत्सव", 126, 316);
+    ctx.fillText(isDeceasedLegend ? "साहित्यिक स्मरण" : "शुभ जन्मोत्सव", 126, 316);
 
     ctx.fillStyle = "#FCFBF8";
-    ctx.font = "700 56px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 126, 384);
+    ctx.font = "700 52px 'Yatra One', serif";
+    ctx.fillText(wishHeadlineLine1, 126, 388);
     ctx.fillStyle = "#F7DC8B";
-    ctx.fillText("हार्दिक", 126, 448);
+    ctx.fillText(isDeceasedLegend ? "सादर" : "हार्दिक", 126, 452);
     ctx.fillStyle = "#FCFBF8";
-    ctx.fillText("शुभकामनाएँ", 126, 512);
+    ctx.fillText(isDeceasedLegend ? "नमन!" : "शुभकामनाएँ", 126, 514);
 
     ctx.fillStyle = "#D0BEA2";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
@@ -15510,7 +15516,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textAlign = "right";
     ctx.fillText("”", W - 112, 962);
 
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 688, 276, W - 250, 33, "#FCFBF8");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 688, 276, W - 220, 40, "#FCFBF8");
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#F7DC8B";
@@ -15529,7 +15535,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#F0EBE0";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, 1236);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, 1236);
   }
 
   try {
@@ -20358,11 +20364,12 @@ function toggleSocialLiveBroadcast(activeFlag) {
   var isAct = (typeof activeFlag === "boolean") ? activeFlag : !chaupalSocialState.isLiveActive;
   chaupalSocialState.livePlatform = plat;
   chaupalSocialState.liveStreamKey = skey;
+  try { if (skey) localStorage.setItem("kc_local_stream_key_v1", skey); } catch (e) {}
   chaupalSocialState.isLiveActive = isAct;
+  // [SECURITY FIX] NEVER write private YouTube/Facebook streamKey into public Firestore!
   db.collection(ROOT_COL).doc("live_broadcast").set({
     active: isAct,
     platform: plat,
-    streamKey: skey,
     hostEmail: me,
     hostName: (meObj && meObj.name) || me,
     updatedAt: Date.now()
@@ -20755,16 +20762,75 @@ function renderChaupalSocial() {
       return (sEm === me.email && rEm === activePeerEm) || (sEm === activePeerEm && rEm === me.email);
     });
 
+    window.kcFilterSocialChatMembersInPlace = function(val) {
+      chaupalSocialState.chatMemberSearch = String(val || "");
+      var q = chaupalSocialState.chatMemberSearch.trim();
+      var listEl = document.getElementById("kc-soc-chat-member-list");
+      var cntEl = document.getElementById("kc-soc-chat-member-cnt");
+      if (!listEl) return;
+      var items = listEl.querySelectorAll(".kc-soc-member-row");
+      var vis = 0;
+      for (var i = 0; i < items.length; i++) {
+        var hay = items[i].getAttribute("data-hay") || items[i].textContent || "";
+        var ok = !q || ((typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1));
+        items[i].style.display = ok ? "flex" : "none";
+        if (ok) vis++;
+      }
+      if (cntEl) cntEl.textContent = vis + " / " + items.length;
+    };
+    window.kcPickSocialChatPeer = function(emVal) {
+      chaupalSocialState.selectedPeerEmail = String(emVal || "").toLowerCase().trim();
+      chaupalSocialState.chatPickerOpen = false;
+      renderChaupalSocial();
+    };
+    window.kcToggleSocialChatPicker = function() {
+      chaupalSocialState.chatPickerOpen = !chaupalSocialState.chatPickerOpen;
+      renderChaupalSocial();
+    };
+    var chatQ = String(chaupalSocialState.chatMemberSearch || "");
+    var showChatList = !!(chaupalSocialState.chatPickerOpen || !activePeerEm || chatQ.trim());
+    var sortedChatMembers = members.slice().sort(function(a, b) {
+      var aAct = isPersonCurrentlyActive(a) ? 1 : 0;
+      var bAct = isPersonCurrentlyActive(b) ? 1 : 0;
+      if (aAct !== bAct) return bAct - aAct;
+      return String(a.name || "").localeCompare(String(b.name || ""), "hi");
+    });
+    var chatMemberPickerHtml =
+      "<div style=\"margin-bottom:10px;\">" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;\">" +
+          "<label style=\"margin:0; font-size:12.5px; font-weight:800; color:var(--primary);\">💬 सदस्य चुनें (चैट व कॉल • <span id=\"kc-soc-chat-member-cnt\">" + sortedChatMembers.length + "</span>)</label>" +
+          (activePeerObj ? ("<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"kcToggleSocialChatPicker()\">" + (showChatList ? "▲ सूची समेटें" : "🔍 दूसरा सदस्य खोजें") + "</button>") : "") +
+        "</div>" +
+        (activePeerObj && !showChatList
+          ? ("<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 11px; border-radius:12px; background:var(--gold-soft); border:1.5px solid var(--gold); margin-bottom:6px;\">" +
+              "<div style=\"min-width:0;\"><strong style=\"color:var(--primary); font-size:14px;\">👤 " + esc(activePeerObj.name) + "</strong>" + (activePeerObj.city ? (" <span style=\"font-size:11.5px; color:var(--text-muted);\">• " + esc(activePeerObj.city) + "</span>") : "") + "</div>" +
+              "<span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">चयनित</span>" +
+            "</div>")
+          : ("<div class=\"search-box\" style=\"margin:0 0 7px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" value=\"" + esc(chatQ) + "\" placeholder=\"नाम, शहर या ईमेल से सदस्य तुरंत खोजें…\" oninput=\"kcFilterSocialChatMembersInPlace(this.value)\" /></div>" +
+             "<div id=\"kc-soc-chat-member-list\" style=\"display:flex; flex-direction:column; gap:5px; max-height:215px; overflow-y:auto; padding:6px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
+               (sortedChatMembers.length ? sortedChatMembers.map(function(pt) {
+                 var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
+                 var isSel = (pem === activePeerEm);
+                 var isAct = isPersonCurrentlyActive(pt);
+                 var hay = (pt.name || "") + " " + (pt.city || "") + " " + pem;
+                 return "<div class=\"kc-soc-member-row\" data-hay=\"" + esc(hay) + "\" onclick=\"kcPickSocialChatPeer(dec('" + arg(pem) + "'))\" style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; border-radius:10px; cursor:pointer; background:" + (isSel ? "var(--gold-soft)" : "var(--bg-elevated)") + "; border:1px solid " + (isSel ? "var(--gold)" : "var(--border)") + ";\">" +
+                   "<div style=\"min-width:0; flex:1;\">" +
+                     "<div style=\"font-size:13px; font-weight:800; color:var(--primary); display:flex; align-items:center; gap:5px;\">" + (isAct ? "<span style=\"width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;flex-shrink:0;\"></span>" : "") + "<span>" + esc(pt.name) + "</span></div>" +
+                     (pt.city ? ("<div style=\"font-size:11px; color:var(--text-muted);\">📍 " + esc(pt.city) + "</div>") : "") +
+                   "</div>" +
+                   "<div style=\"display:flex; gap:4px; flex-shrink:0;\" onclick=\"event.stopPropagation()\">" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"kcPickSocialChatPeer(dec('" + arg(pem) + "'))\">💬</button>" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"startChaupalCallSession('audio', dec('" + arg(pt.name || pem) + "'), dec('" + arg(pem) + "'), dec('" + arg(pt.name || "") + "'))\">🎙️</button>" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"startChaupalCallSession('video', dec('" + arg(pt.name || pem) + "'), dec('" + arg(pem) + "'), dec('" + arg(pt.name || "") + "'))\">🎥</button>" +
+                   "</div>" +
+                 "</div>";
+               }).join("") : "<div style=\"padding:10px; font-size:12.5px; color:var(--text-muted);\">कोई सदस्य उपलब्ध नहीं है।</div>") +
+             "</div>")) +
+      "</div>";
+
     paneHtml = reqBoxes +
       "<div class=\"form-box\">" +
-        "<div class=\"field\"><label>सदस्य चुनें (1-ऑन-1 चैट व कॉल)</label>" +
-          "<select onchange=\"chaupalSocialState.selectedPeerEmail=this.value; renderChaupalSocial()\">" +
-            (members.length ? members.map(function(pt) {
-              var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
-              return "<option value=\"" + esc(pem) + "\" " + (pem === activePeerEm ? "selected" : "") + ">" + esc(pt.name) + (pt.city ? (" • " + esc(pt.city)) : "") + "</option>";
-            }).join("") : "<option value=\"\">सभी सदस्य या सीधा चौपाल संवाद</option>") +
-          "</select>" +
-        "</div>" +
+        chatMemberPickerHtml +
         ((activePeerEm && approvedPeer) || isMasterAdminEmail(me.email)
           ? ("<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">" +
                "<span class=\"mini-badge\">" + (isMasterAdminEmail(me.email) ? "👑 मुख्य एडमिन सीधी पहुँच" : "✅ अनुमति स्वीकृत") + "</span>" +
@@ -20835,13 +20901,30 @@ function renderChaupalSocial() {
     chaupalSocialState.selectedConfEmails = chaupalSocialState.selectedConfEmails.filter(function(em) { return validMemberEmails.indexOf(em) !== -1; });
     var selCountNow = chaupalSocialState.selectedConfEmails.length;
 
+    window.kcFilterSocialConfMembersInPlace = function(val) {
+      var q = String(val || "").trim();
+      var wrap = document.getElementById("kc-soc-conf-cb-list");
+      var cnt = document.getElementById("kc-soc-conf-match-cnt");
+      if (!wrap) return;
+      var rows = wrap.querySelectorAll(".kc-soc-conf-row");
+      var vis = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var hay = rows[i].getAttribute("data-hay") || rows[i].textContent || "";
+        var ok = !q || ((typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1));
+        rows[i].style.display = ok ? "flex" : "none";
+        if (ok) vis++;
+      }
+      if (cnt) cnt.textContent = vis + " / " + rows.length;
+    };
     var checkboxesHtml = members.length
-      ? ("<div style=\"display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
+      ? ("<div class=\"search-box\" style=\"margin:0 0 7px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कॉन्फ्रेंस हेतु सदस्य का नाम या शहर खोजें…\" oninput=\"kcFilterSocialConfMembersInPlace(this.value)\" /><span id=\"kc-soc-conf-match-cnt\" style=\"font-size:11px; color:var(--text-muted); font-weight:700; padding-right:8px; white-space:nowrap;\">" + members.length + "</span></div>" +
+         "<div id=\"kc-soc-conf-cb-list\" style=\"display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
           members.map(function(pt) {
             var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
             var checked = chaupalSocialState.selectedConfEmails.indexOf(pem) !== -1;
             var isActCb = isPersonCurrentlyActive(pt);
-            return "<label style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0; padding:3px 2px;\">" +
+            var hayC = (pt.name || "") + " " + (pt.city || "") + " " + pem;
+            return "<label class=\"kc-soc-conf-row\" data-hay=\"" + esc(hayC) + "\" style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0; padding:3px 2px;\">" +
               "<input type=\"checkbox\" class=\"soc-multi-call-cb\" value=\"" + esc(pem) + "\" data-name=\"" + esc(pt.name || pem) + "\" onchange=\"toggleConfMemberSelection(this.value, this.checked)\" " + (checked ? "checked" : "") + " style=\"width:auto; margin:0;\" />" +
               "<span style=\"display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;\">" + (isActCb ? "<span title=\"सक्रिय\" style=\"width:9px; height:9px; border-radius:50%; background:#2563EB; box-shadow:0 0 7px #2563EB; display:inline-block;\"></span>" : "") + "<strong>" + esc(pt.name) + "</strong>" + (isActCb ? "<span style=\"color:#2563EB; font-size:11px; font-weight:700;\">(सक्रिय)</span>" : "") + (pt.city ? (" • <span style=\"color:var(--text-muted);\">" + esc(pt.city) + "</span>") : "") + "</span>" +
             "</label>";
@@ -29929,6 +30012,211 @@ window.addEventListener("beforeunload", function() {
     renderStudioPane();
   }
 
+
+  /* ---------------- NATIVE HARDWARE RTMP / RTMPS SIMULCAST ENGINE (YouTube + Facebook) ---------------- */
+  var KC_RTMP_PREFS_KEY = "kc_rtmp_local_prefs_v1";
+
+  function kcLoadRtmpPrefs() {
+    var def = {
+      ytEnabled: true,
+      ytUrl: "rtmps://a.rtmps.youtube.com/live2/",
+      ytKey: "",
+      fbEnabled: false,
+      fbUrl: "rtmps://live-api-s.facebook.com:443/rtmp/",
+      fbKey: "",
+      customEnabled: false,
+      customUrl: "",
+      customKey: "",
+      quality: "720p",
+      sendTeleprompter: true,
+      publicWatchUrl: "",
+      announceInApp: true
+    };
+    try {
+      var saved = JSON.parse(localStorage.getItem(KC_RTMP_PREFS_KEY) || "{}") || {};
+      return Object.assign(def, saved);
+    } catch (e) { return def; }
+  }
+
+  function kcSaveRtmpPrefs(p) {
+    try {
+      // Strictly device-local storage ONLY — NEVER uploaded to Firestore!
+      localStorage.setItem(KC_RTMP_PREFS_KEY, JSON.stringify({
+        ytEnabled: !!p.ytEnabled,
+        ytUrl: String(p.ytUrl || "rtmps://a.rtmps.youtube.com/live2/").trim(),
+        ytKey: String(p.ytKey || "").trim(),
+        fbEnabled: !!p.fbEnabled,
+        fbUrl: String(p.fbUrl || "rtmps://live-api-s.facebook.com:443/rtmp/").trim(),
+        fbKey: String(p.fbKey || "").trim(),
+        customEnabled: !!p.customEnabled,
+        customUrl: String(p.customUrl || "").trim(),
+        customKey: String(p.customKey || "").trim(),
+        quality: String(p.quality || "720p"),
+        sendTeleprompter: p.sendTeleprompter !== false,
+        publicWatchUrl: String(p.publicWatchUrl || "").trim(),
+        announceInApp: p.announceInApp !== false
+      }));
+    } catch (e) {}
+  }
+
+  window.kcUpdateRtmpField = function(field, val) {
+    var p = kcLoadRtmpPrefs();
+    p[field] = val;
+    kcSaveRtmpPrefs(p);
+    if (field === "ytEnabled" || field === "fbEnabled" || field === "customEnabled" || field === "showKeys") {
+      if (field === "showKeys") window._kcRtmpShowKeys = !!val;
+      var dLS = document.getElementById("kcs18-dock-body");
+      if (dLS) dLS.innerHTML = buildDockBodyHTML();
+    }
+  };
+
+  window.kcValidateRtmpTarget = function(url, key, label) {
+    var u = String(url || "").trim();
+    var k = String(key || "").trim();
+    if (!u || !/^rtmps?:\/\/.+/i.test(u)) return label + " का सर्वर पता rtmp:// या rtmps:// से शुरू होना चाहिए।";
+    var hasPathKey = /^rtmps?:\/\/[^\/]+\/[^\/]+\/.+/i.test(u.replace(/\/+$/, ""));
+    if (!k && !hasPathKey) return label + " की Stream Key दर्ज करें।";
+    return "";
+  };
+
+  window.kcStartNativeRtmpLiveNow = function() {
+    var st = ensureStudioState();
+    var p = kcLoadRtmpPrefs();
+    var targets = [];
+    if (p.ytEnabled) {
+      var ey = window.kcValidateRtmpTarget(p.ytUrl, p.ytKey, "YouTube Live");
+      if (ey) { toast("⚠️ " + ey); return; }
+      targets.push({ id: "youtube", label: "YouTube", serverUrl: p.ytUrl, streamKey: p.ytKey });
+    }
+    if (p.fbEnabled) {
+      var ef = window.kcValidateRtmpTarget(p.fbUrl, p.fbKey, "Facebook Live");
+      if (ef) { toast("⚠️ " + ef); return; }
+      targets.push({ id: "facebook", label: "Facebook", serverUrl: p.fbUrl, streamKey: p.fbKey });
+    }
+    if (p.customEnabled) {
+      var ec = window.kcValidateRtmpTarget(p.customUrl, p.customKey, "कस्टम RTMP");
+      if (ec) { toast("⚠️ " + ec); return; }
+      targets.push({ id: "custom", label: "RTMP", serverUrl: p.customUrl, streamKey: p.customKey });
+    }
+    if (!targets.length) { toast("⚠️ कृपया कम-से-कम एक प्लेटफ़ॉर्म चुनें।"); return; }
+
+    var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    if (!hasNative) {
+      toast("ℹ️ सीधा YouTube/FB हार्डवेयर RTMP लाइव Android APK में चलता है। ब्राउज़र में '▶️ लिंक जोड़ें' या vMix उपयोग करें।");
+      return;
+    }
+
+    try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
+
+    var liveTitle = String(st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण").trim();
+    if (p.announceInApp && p.publicWatchUrl && /^https?:\/\//i.test(p.publicWatchUrl)) {
+      var bId = genId("rtmp_live");
+      window._kcActiveRtmpAnnounceId = bId;
+      var owner = getCurrentOwnerInfo();
+      var liveRec = {
+        id: bId, broadcastId: bId, title: liveTitle, url: p.publicWatchUrl,
+        category: "🔴 LIVE • YouTube / FB सीधा लाइव", date: "अभी सजीव (LIVE)",
+        orientation: st.orientation || "vertical", thumb: "",
+        ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
+      };
+      if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
+      if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", bId, liveRec);
+    }
+
+    var cfg = {
+      title: liveTitle,
+      orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
+      quality: p.quality || "720p",
+      camera: (st.facingMode === "environment") ? "back" : "front",
+      teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
+      targets: targets
+    };
+    setTimeout(function() {
+      try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
+      catch (ex) { toast("⚠️ नेटिव लाइव खोलने में त्रुटि"); }
+    }, 180);
+  };
+
+  window.kcOnNativeRtmpEvent = function(rawJson) {
+    try {
+      var res = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
+      if (!res) return;
+      var dur = Number(res.durationSec || 0);
+      var mb = (Number(res.bytesSent || 0) / (1024 * 1024)).toFixed(1);
+      var msg = "🔴 लाइव समाप्त (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB)";
+      window._kcLastRtmpSummary = msg;
+      if (window._kcActiveRtmpAnnounceId) {
+        var oldId = window._kcActiveRtmpAnnounceId;
+        window._kcActiveRtmpAnnounceId = "";
+        if (typeof state !== "undefined" && Array.isArray(state.videos)) {
+          var idx = state.videos.findIndex(function(v) { return v && v.id === oldId; });
+          if (idx !== -1) state.videos.splice(idx, 1);
+        }
+        if (typeof cloudDeleteDoc === "function") cloudDeleteDoc("videos", oldId);
+      }
+      toast(msg);
+      renderStudioPane();
+    } catch (e) {}
+  };
+
+  function buildNativeRtmpDockHtml() {
+    var p = kcLoadRtmpPrefs();
+    var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.isAvailable === "function" && window.KCAndroidRtmpLive.isAvailable());
+    var inpType = window._kcRtmpShowKeys ? "text" : "password";
+    return "" +
+      "<div style=\"padding:9px 11px; border-radius:12px; background:" + (hasNative ? "rgba(21,128,61,0.12)" : "rgba(217,119,6,0.12)") + "; border:1.5px solid " + (hasNative ? "#16A34A" : "#D97706") + "; font-size:11.5px; margin-bottom:9px; line-height:1.45;\">" +
+        (hasNative
+          ? "<strong>✅ हार्डवेयर RTMP/RTMPS इंजन तैयार:</strong> एक साथ YouTube और Facebook दोनों पर सीधा लाइव (Camera2 + H.264/AAC + ऑटो-रिकनेक्ट)। आपकी Stream Key <strong>केवल इसी फ़ोन में सुरक्षित</strong> रहती है।"
+          : "<strong>ℹ️ ब्राउज़र पूर्वावलोकन:</strong> सीधा YouTube/FB RTMP पुश Android APK में सक्रिय होता है। यहाँ सेटिंग्स सहेजें या ‘▶️ लिंक जोड़ें’ चुनें।") +
+      "</div>" +
+      (window._kcLastRtmpSummary ? ("<div style=\"margin-bottom:8px; font-size:11.5px; font-weight:800; color:var(--primary);\">" + safeEsc(window._kcLastRtmpSummary) + "</div>") : "") +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:7px;\">" +
+        "<label style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer; font-weight:800; font-size:12.5px; margin-bottom:" + (p.ytEnabled ? "6px" : "0") + ";\">" +
+          "<span style=\"display:inline-flex; align-items:center; gap:6px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.ytEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('ytEnabled',this.checked)\" /> ▶️ YouTube Live</span>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"padding:2px 7px;font-size:10.5px;\" onclick=\"event.preventDefault();window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">Studio खोलें ↗</button>" +
+        "</label>" +
+        (p.ytEnabled
+          ? "<input style=\"margin-bottom:5px;font-size:11.5px;\" value=\"" + safeEsc(p.ytUrl) + "\" placeholder=\"rtmps://a.rtmps.youtube.com/live2/\" oninput=\"kcUpdateRtmpField('ytUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.ytKey) + "\" placeholder=\"YouTube Stream Key पेस्ट करें…\" oninput=\"kcUpdateRtmpField('ytKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:7px;\">" +
+        "<label style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer; font-weight:800; font-size:12.5px; margin-bottom:" + (p.fbEnabled ? "6px" : "0") + ";\">" +
+          "<span style=\"display:inline-flex; align-items:center; gap:6px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.fbEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('fbEnabled',this.checked)\" /> 📘 Facebook Live</span>" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"padding:2px 7px;font-size:10.5px;\" onclick=\"event.preventDefault();window.open('https://www.facebook.com/live/producer','_blank')\">Producer खोलें ↗</button>" +
+        "</label>" +
+        (p.fbEnabled
+          ? "<input style=\"margin-bottom:5px;font-size:11.5px;\" value=\"" + safeEsc(p.fbUrl) + "\" placeholder=\"rtmps://live-api-s.facebook.com:443/rtmp/\" oninput=\"kcUpdateRtmpField('fbUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.fbKey) + "\" placeholder=\"Facebook Stream Key पेस्ट करें…\" oninput=\"kcUpdateRtmpField('fbKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div style=\"padding:8px 10px; border-radius:11px; border:1px solid var(--border); background:var(--bg); margin-bottom:8px;\">" +
+        "<label style=\"display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:800; font-size:12px;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.customEnabled ? "checked" : "") + " onchange=\"kcUpdateRtmpField('customEnabled',this.checked)\" /> 🔗 कस्टम RTMP / Restream सर्वर (वैकल्पिक)</label>" +
+        (p.customEnabled
+          ? "<input style=\"margin:6px 0 5px;font-size:11.5px;\" value=\"" + safeEsc(p.customUrl) + "\" placeholder=\"rtmps://... या rtmp://...\" oninput=\"kcUpdateRtmpField('customUrl',this.value)\" />" +
+            "<input type=\"" + inpType + "\" style=\"font-size:12px;\" value=\"" + safeEsc(p.customKey) + "\" placeholder=\"कस्टम Stream Key…\" oninput=\"kcUpdateRtmpField('customKey',this.value)\" />"
+          : "") +
+      "</div>" +
+      "<div class=\"two-fields\" style=\"margin-bottom:7px;\">" +
+        "<div class=\"field\" style=\"margin:0;\"><label>क्वालिटी व बिटरेट</label><select onchange=\"kcUpdateRtmpField('quality',this.value)\">" +
+          "<option value=\"480p\" " + (p.quality === "480p" ? "selected" : "") + ">📶 480p स्मूद (1.5 Mbps • कम डेटा)</option>" +
+          "<option value=\"720p\" " + (p.quality === "720p" ? "selected" : "") + ">⚡ 720p HD (2.5 Mbps • अनुशंसित)</option>" +
+          "<option value=\"1080p\" " + (p.quality === "1080p" ? "selected" : "") + ">✨ 1080p Full HD (4.0 Mbps • Wi-Fi/5G)</option>" +
+        "</select></div>" +
+        "<div class=\"field\" style=\"margin:0;\"><label>ओरिएंटेशन (आकार)</label><select onchange=\"kcs16Action('orientation',this.value)\">" +
+          "<option value=\"vertical\" " + (ensureStudioState().orientation !== "horizontal" ? "selected" : "") + ">📱 वर्टिकल 9:16 (Shorts/Reels)</option>" +
+          "<option value=\"horizontal\" " + (ensureStudioState().orientation === "horizontal" ? "selected" : "") + ">📺 हॉरिज़ॉन्टल 16:9 (Full Live)</option>" +
+        "</select></div>" +
+      "</div>" +
+      "<div style=\"display:flex; gap:10px; flex-wrap:wrap; margin-bottom:7px; font-size:11.5px;\">" +
+        "<label style=\"display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (window._kcRtmpShowKeys ? "checked" : "") + " onchange=\"kcUpdateRtmpField('showKeys',this.checked)\" /> 👁️ Stream Key दिखाएँ</label>" +
+        "<label style=\"display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;\"><input type=\"checkbox\" style=\"width:auto;margin:0;\" " + (p.sendTeleprompter ? "checked" : "") + " onchange=\"kcUpdateRtmpField('sendTeleprompter',this.checked)\" /> 📜 सीक्रेट टेलीप्रॉम्प्टर</label>" +
+      "</div>" +
+      "<div class=\"field\" style=\"margin-bottom:8px;\"><label>ऐप दर्शकों हेतु सार्वजनिक वॉच लिंक (वैकल्पिक — सुरक्षित)</label><input value=\"" + safeEsc(p.publicWatchUrl) + "\" placeholder=\"https://youtube.com/live/... (यहाँ Stream Key न डालें)\" oninput=\"kcUpdateRtmpField('publicWatchUrl',this.value)\" /></div>" +
+      "<button type=\"button\" class=\"action-btn primary\" style=\"width:100%; justify-content:center; padding:11px 14px; font-size:13.5px;\" onclick=\"kcStartNativeRtmpLiveNow()\">🚀 सीधा YouTube / FB लाइव शुरू करें (RTMP)</button>" +
+      "<div style=\"font-size:10.5px; color:var(--text-muted); margin-top:6px; line-height:1.4;\">ℹ️ लाइव स्क्रीन पर माइक म्यूट, फ़्रंट/बैक कैमरा फ़्लिप (बिना रुकावट), फ़्रेम कोण (↻), मिरर फ़िक्स (🪞) और ऑटो-स्क्रॉल सीक्रेट टेलीप्रॉम्प्टर सीधे उपलब्ध रहेंगे।</div>";
+  }
+
   function finalizeStudioLive(saveToGallery) {
     var st = ensureStudioState();
     var bId = st.liveBroadcastId; var dur = st.liveElapsedSec || 1;
@@ -30492,12 +30780,15 @@ window.addEventListener("beforeunload", function() {
     return "" +
       "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:6px;\">📡 ऐप व सोशल मीडिया लाइव प्रसारण केंद्र</div>" +
       "<div class=\"kcs18-chip-row\" style=\"margin-bottom:9px;\">" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "rtmp" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','rtmp')\">🚀 सीधा YT + FB (RTMP)</button>" +
         "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "app" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','app')\">🎥 ऐप कैमरा लाइव</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ YouTube / FB लाइव जोड़ें</button>" +
-        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ vMix / OBS लिंक</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "external" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','external')\">▶️ लिंक जोड़ें</button>" +
+        "<button type=\"button\" class=\"kcs18-chip " + (st.liveSourceMode === "vmix" ? "active" : "") + "\" onclick=\"kcs16Action('liveSrc','vmix')\">🎛️ vMix / OBS</button>" +
       "</div>" +
       "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव प्रसारण शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
-      (st.liveSourceMode !== "app"
+      (st.liveSourceMode === "rtmp"
+        ? buildNativeRtmpDockHtml()
+        : (st.liveSourceMode !== "app"
         ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook / vMix लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
            "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px;\">" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Live खोलें</button>" +
@@ -30518,7 +30809,7 @@ window.addEventListener("beforeunload", function() {
             "<button type=\"button\" class=\"kcs18-chip\" onclick=\"sendStudioStageDaad('🪔 सादर नमन')\">🪔 नमन</button>" +
           "</div>" +
           "<div style=\"margin-top:8px;\"><div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:4px;\">💬 सजीव दर्शक संदेश</div><div id=\"kcs18-host-chat-list\" class=\"kcs16-viewer-chat-box\"></div></div>"
-        : "");
+        : ""));
   }
 
   function renderStudioPane() {
@@ -38717,7 +39008,7 @@ window.addEventListener("beforeunload", function() {
       { id: "royal_velvet", lbl: "🪔 सारस्वत लोगो-मंच" },
       { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
       { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
-      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
+      { id: "chandan_kashi", lbl: "🌼 पुष्प-तोरण उत्सव" },
       { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
       { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];
@@ -42161,7 +42452,7 @@ window.addEventListener("beforeunload", function() {
     "12112": "मुफ़ाअलतुन", "2221": "मफ़ऊलातु", "21": "फ़अ", "2": "फ़े"
   };
 
-  var RAW_BAHARS = [["rb_hazaj_musamman_salim", "हज़ज", "बह्र-ए-हज़ज मुसम्मन सालिम", "मफ़ाईलुन × 4", ["1222", "1222", "1222", "1222"], false, 100, "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"], ["rb_hazaj_musamman_akhrab_makfoof_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु मफ़ाईलु फ़ऊलुन", ["221", "1221", "1221", "122"], false, 100, "रंजिश ही सही दिल ही दुखाने के लिए आ\nआ फिर से मुझे छोड़ के जाने के लिए आ"], ["rb_hazaj_musamman_akhrab_makfoof_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु मफ़ाईलु मफ़ाईलु मफ़ाईल", ["221", "1221", "1221", "1221"], false, 92, ""], ["rb_hazaj_musamman_akhrab", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब", "मफ़ऊलु मफ़ाईलुन × 2", ["221", "1222", "221", "1222"], false, 98, "शामों में’ तिरी यादें आँखों में’ सवेरा है\nदिल में’ तो उजाला है बाहर ही अँधेरा है"], ["rb_hazaj_musamman_ashtar", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अशतर", "फ़ाइलुन मफ़ाईलुन × 2", ["212", "1222", "212", "1222"], false, 92, ""], ["rb_hazaj_musamman_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन महज़ूफ़", "मफ़ाईलुन × 3 फ़ऊलुन", ["1222", "1222", "1222", "122"], false, 95, ""], ["rb_hazaj_musamman_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसम्मन मक़सूर", "मफ़ाईलुन × 3 मफ़ाईल", ["1222", "1222", "1222", "1221"], false, 88, ""], ["rb_hazaj_musamman_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसम्मन मक़बूज़", "मफ़ाइलुन × 4", ["1212", "1212", "1212", "1212"], false, 92, ""], ["rb_hazaj_musamman_akhrab_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मक़बूज़", "मफ़ऊलु मफ़ाइलुन × 2", ["221", "1212", "221", "1212"], false, 88, ""], ["rb_hazaj_musamman_akhrab_maqbooz_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मक़बूज़ महज़ूफ़", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़अल", ["221", "1212", "1222", "12"], false, 82, ""], ["rb_hazaj_musamman_akhram_ashtar", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रम अशतर", "मफ़ऊलुन फ़ाइलुन × 2", ["222", "212", "222", "212"], false, 84, ""], ["rb_hazaj_musaddas_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस महज़ूफ़", "मफ़ाईलुन मफ़ाईलुन फ़ऊलुन", ["1222", "1222", "122"], false, 100, "अजब अपना सफ़र है कुछ न पूछो\nइधर भी है उधर भी है ज़माना"], ["rb_hazaj_musaddas_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मक़सूर", "मफ़ाईलुन मफ़ाईलुन मफ़ाईल", ["1222", "1222", "1221"], false, 92, ""], ["rb_hazaj_musaddas_salim", "हज़ज", "बह्र-ए-हज़ज मुसद्दस सालिम", "मफ़ाईलुन × 3", ["1222", "1222", "1222"], false, 96, ""], ["rb_hazaj_musaddas_akhrab_maqbooz_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मक़बूज़ महज़ूफ़", "मफ़ऊलु मफ़ाइलुन फ़ऊलुन", ["221", "1212", "122"], false, 98, "आँखों में’ तिरे बिना अँधेरा\nसाँसों में’ बसा हुआ सवेरा"], ["rb_hazaj_musaddas_akhrab_maqbooz_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मक़बूज़ मक़सूर", "मफ़ऊलु मफ़ाइलुन मफ़ाईल", ["221", "1212", "1221"], false, 90, ""], ["rb_hazaj_musaddas_akhrab_makfoof_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ऊलुन", ["221", "1221", "122"], false, 92, ""], ["rb_hazaj_musaddas_akhrab_makfoof_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु मफ़ाईलु मफ़ाईल", ["221", "1221", "1221"], false, 86, ""], ["rb_hazaj_musaddas_akhram_ashtar_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रम अशतर महज़ूफ़", "मफ़ऊलुन फ़ाइलुन फ़ऊलुन", ["222", "212", "122"], false, 88, ""], ["rb_hazaj_musaddas_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मक़बूज़", "मफ़ाइलुन × 3", ["1212", "1212", "1212"], false, 88, ""], ["rb_hazaj_murabba_salim", "हज़ज", "बह्र-ए-हज़ज मुरब्बा सालिम", "मफ़ाईलुन × 2", ["1222", "1222"], false, 94, ""], ["rb_hazaj_murabba_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुरब्बा महज़ूफ़", "मफ़ाईलुन फ़ऊलुन", ["1222", "122"], false, 86, ""], ["rb_ramal_musamman_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन महज़ूफ़", "फ़ाइलातुन × 3 फ़ाइलुन", ["2122", "2122", "2122", "212"], false, 100, "हो गई है पीर पर्वत सी पिघलनी चाहिए\nइस हिमालय से कोई गंगा निकलनी चाहिए"], ["rb_ramal_musamman_maqsoor", "रमल", "बह्र-ए-रमल मुसम्मन मक़सूर", "फ़ाइलातुन × 3 फ़ाइलान", ["2122", "2122", "2122", "2121"], false, 94, ""], ["rb_ramal_musamman_salim", "रमल", "बह्र-ए-रमल मुसम्मन सालिम", "फ़ाइलातुन × 4", ["2122", "2122", "2122", "2122"], false, 98, ""], ["rb_ramal_musamman_makhboon_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलुन", ["2122", "1122", "1122", "112"], false, 100, "और भी दुख हैं ज़माने में मोहब्बत के सिवा\nराहतें और भी हैं वस्ल की राहत के सिवा"], ["rb_ramal_musamman_makhboon_maqtoo", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़ेलुन", ["2122", "1122", "1122", "22"], false, 100, "आह को चाहिए इक उम्र असर होने तक\nकौन जीता है तिरी ज़ुल्फ़ के सर होने तक"], ["rb_ramal_musamman_makhboon_adi_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलातुन फ़इलुन", ["1122", "1122", "1122", "112"], false, 96, ""], ["rb_ramal_musamman_makhboon_adi_maqtoo", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलातुन फ़ेलुन", ["1122", "1122", "1122", "22"], false, 96, ""], ["rb_ramal_musamman_makhboon_maqsoor", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मक़सूर", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलान", ["2122", "1122", "1122", "1121"], false, 92, ""], ["rb_ramal_musamman_makhboon_musabbagh", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मुसब्बग़", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़ेलान", ["2122", "1122", "1122", "221"], false, 92, ""], ["rb_ramal_musamman_makhboon_salim", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून सालिम", "फ़इलातुन × 4", ["1122", "1122", "1122", "1122"], false, 92, ""], ["rb_ramal_musamman_makhboon_salim_adi", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून सालिम (आदि फ़ाइलातुन)", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलातुन", ["2122", "1122", "1122", "1122"], false, 90, ""], ["rb_ramal_musamman_mashkool", "रमल", "बह्र-ए-रमल मुसम्मन मशकूल", "फ़इलातु फ़ाइलातुन × 2", ["1121", "2122", "1121", "2122"], false, 98, "ये न थी हमारी क़िस्मत कि विसाल-ए-यार होता\nअगर और जीते रहते यही इंतज़ार होता"], ["rb_ramal_musamman_mashkool_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मशकूल महज़ूफ़", "फ़इलातु फ़ाइलातुन फ़इलातु फ़ाइलुन", ["1121", "2122", "1121", "212"], false, 88, ""], ["rb_ramal_musamman_makfoof_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मकफ़ूफ़ महज़ूफ़", "फ़ाइलातु × 3 फ़ाइलुन", ["2121", "2121", "2121", "212"], false, 84, ""], ["rb_ramal_musaddas_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस महज़ूफ़", "फ़ाइलातुन फ़ाइलातुन फ़ाइलुन", ["2122", "2122", "212"], false, 100, "चाँद तारे आज भी हैं रोशनी\nदिल की धड़कन आज भी है ज़िन्दगी"], ["rb_ramal_musaddas_maqsoor", "रमल", "बह्र-ए-रमल मुसद्दस मक़सूर", "फ़ाइलातुन फ़ाइलातुन फ़ाइलान", ["2122", "2122", "2121"], false, 92, ""], ["rb_ramal_musaddas_salim", "रमल", "बह्र-ए-रमल मुसद्दस सालिम", "फ़ाइलातुन × 3", ["2122", "2122", "2122"], false, 96, ""], ["rb_ramal_musaddas_makhboon_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून महज़ूफ़", "फ़ाइलातुन फ़इलातुन फ़इलुन", ["2122", "1122", "112"], false, 98, ""], ["rb_ramal_musaddas_makhboon_maqtoo", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन फ़इलातुन फ़ेलुन", ["2122", "1122", "22"], false, 98, ""], ["rb_ramal_musaddas_makhboon_adi_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलुन", ["1122", "1122", "112"], false, 94, ""], ["rb_ramal_musaddas_makhboon_adi_maqtoo", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़ेलुन", ["1122", "1122", "22"], false, 92, ""], ["rb_ramal_musaddas_makhboon_maqsoor", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून मक़सूर", "फ़ाइलातुन फ़इलातुन फ़इलान", ["2122", "1122", "1121"], false, 88, ""], ["rb_ramal_murabba_salim", "रमल", "बह्र-ए-रमल मुरब्बा सालिम", "फ़ाइलातुन × 2", ["2122", "2122"], false, 94, ""], ["rb_ramal_murabba_mahzoof", "रमल", "बह्र-ए-रमल मुरब्बा महज़ूफ़", "फ़ाइलातुन फ़ाइलुन", ["2122", "212"], false, 88, ""], ["rb_mujtas_musamman_makhboon_mahzoof", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून महज़ूफ़", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़इलुन", ["1212", "1122", "1212", "112"], false, 100, "कहाँ तो तय था चराग़ाँ हर एक घर के लिए\nकहाँ चराग़ मयस्सर नहीं शहर के लिए"], ["rb_mujtas_musamman_makhboon_maqtoo", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून महज़ूफ़ मक़तूअ", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़ेलुन", ["1212", "1122", "1212", "22"], false, 100, ""], ["rb_mujtas_musamman_makhboon_maqsoor", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून मक़सूर", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़इलान", ["1212", "1122", "1212", "1121"], false, 92, ""], ["rb_mujtas_musamman_makhboon_musabbagh", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून मुसब्बग़", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़ेलान", ["1212", "1122", "1212", "221"], false, 92, ""], ["rb_mujtas_musamman_makhboon_salim", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून सालिम", "मफ़ाइलुन फ़इलातुन × 2", ["1212", "1122", "1212", "1122"], false, 94, ""], ["rb_mujtas_musamman_salim", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन सालिम", "मुस्तफ़इलुन फ़ाइलातुन × 2", ["2212", "2122", "2212", "2122"], false, 88, ""], ["rb_mujtas_musaddas_makhboon", "मुज्तस", "बह्र-ए-मुज्तस मुसद्दस मख़बून", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन", ["1212", "1122", "1212"], false, 86, ""], ["rb_mujtas_murabba_makhboon", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा मख़बून", "मफ़ाइलुन फ़इलातुन", ["1212", "1122"], false, 86, ""], ["rb_mujtas_murabba_makhboon_mahzoof", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा मख़बून महज़ूफ़", "मफ़ाइलुन फ़इलुन", ["1212", "112"], false, 82, ""], ["rb_mujtas_murabba_salim", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा सालिम", "मुस्तफ़इलुन फ़ाइलातुन", ["2212", "2122"], false, 82, ""], ["rb_muzare_musamman_akhrab_makfoof_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलुन", ["221", "2121", "1221", "212"], false, 100, "ज़ुल्मत-कदे में मेरे शब-ए-ग़म का जोश है\nइक शमा है दलील-ए-सहर सो ख़मोश है"], ["rb_muzare_musamman_akhrab_makfoof_maqsoor", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलान", ["221", "2121", "1221", "2121"], false, 92, ""], ["rb_muzare_musamman_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब", "मफ़ऊलु फ़ाइलातुन × 2", ["221", "2122", "221", "2122"], false, 100, "सारे जहाँ से अच्छा हिन्दोस्ताँ हमारा\nहम बुलबुलें हैं इस की ये गुलसिताँ हमारा"], ["rb_muzare_musamman_akhrab_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब महज़ूफ़", "मफ़ऊलु फ़ाइलातुन मफ़ऊलु फ़ाइलुन", ["221", "2122", "221", "212"], false, 92, ""], ["rb_muzare_musamman_akhrab_maqsoor", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मक़सूर", "मफ़ऊलु फ़ाइलातुन मफ़ऊलु फ़ाइलान", ["221", "2122", "221", "2121"], false, 86, ""], ["rb_muzare_musamman_akhrab_makfoof_salim", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलातुन", ["221", "2121", "1221", "2122"], false, 86, ""], ["rb_muzare_musamman_salim", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन सालिम", "मफ़ाईलुन फ़ाइलातुन × 2", ["1222", "2122", "1222", "2122"], false, 88, ""], ["rb_muzare_musaddas_akhrab_makfoof_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु फ़ाइलातु फ़ऊलुन", ["221", "2121", "122"], false, 88, ""], ["rb_muzare_musaddas_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुसद्दस अख़रब", "मफ़ऊलु फ़ाइलातुन मफ़ऊलुन", ["221", "2122", "222"], false, 84, ""], ["rb_muzare_murabba_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुरब्बा अख़रब", "मफ़ऊलु फ़ाइलातुन", ["221", "2122"], false, 84, ""], ["rb_khafeef_musaddas_makhboon_mahzoof", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून महज़ूफ़", "फ़ाइलातुन मफ़ाइलुन फ़इलुन", ["2122", "1212", "112"], false, 100, ""], ["rb_khafeef_musaddas_makhboon_maqtoo", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन मफ़ाइलुन फ़ेलुन", ["2122", "1212", "22"], false, 100, "दिल-ए-नादाँ तुझे हुआ क्या है\nआख़िर इस दर्द की दवा क्या है"], ["rb_khafeef_musaddas_makhboon_adi_mahzoof", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून (आदि फ़इलातुन)", "फ़इलातुन मफ़ाइलुन फ़इलुन", ["1122", "1212", "112"], false, 94, ""], ["rb_khafeef_musaddas_makhboon_adi_maqtoo", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन मफ़ाइलुन फ़ेलुन", ["1122", "1212", "22"], false, 94, ""], ["rb_khafeef_musaddas_makhboon_maqsoor", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मक़सूर", "फ़ाइलातुन मफ़ाइलुन फ़इलान", ["2122", "1212", "1121"], false, 90, ""], ["rb_khafeef_musaddas_makhboon_musabbagh", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मुसब्बग़", "फ़ाइलातुन मफ़ाइलुन फ़ेलान", ["2122", "1212", "221"], false, 90, ""], ["rb_khafeef_musaddas_salim", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस सालिम", "फ़ाइलातुन मुस्तफ़इलुन फ़ाइलातुन", ["2122", "2212", "2122"], false, 86, ""], ["rb_khafeef_murabba_makhboon", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुरब्बा मख़बून", "फ़ाइलातुन मफ़ाइलुन", ["2122", "1212"], false, 84, ""], ["rb_khafeef_musamman_makhboon", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसम्मन मख़बून", "फ़ाइलातुन मफ़ाइलुन × 2", ["2122", "1212", "2122", "1212"], false, 84, ""], ["rb_mutaqarib_musamman_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन सालिम", "फ़ऊलुन × 4", ["122", "122", "122", "122"], false, 100, "सितारों से आगे जहाँ और भी हैं\nअभी इश्क़ के इम्तिहाँ और भी हैं"], ["rb_mutaqarib_musamman_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन महज़ूफ़", "फ़ऊलुन × 3 फ़अल", ["122", "122", "122", "12"], false, 98, ""], ["rb_mutaqarib_musamman_maqsoor", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़सूर", "फ़ऊलुन × 3 फ़ऊल", ["122", "122", "122", "121"], false, 94, ""], ["rb_mutaqarib_musamman_aslam", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन अस्लम", "फ़ेलुन फ़ऊलुन × 2", ["22", "122", "22", "122"], false, 96, ""], ["rb_mutaqarib_musamman_aslam_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन अस्लम महज़ूफ़", "फ़ेलुन फ़ऊलुन फ़ेलुन फ़अल", ["22", "122", "22", "12"], false, 90, ""], ["rb_mutaqarib_musamman_maqbooz", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़बूज़", "फ़ऊलु फ़ऊलुन × 2", ["121", "122", "121", "122"], false, 90, ""], ["rb_mutaqarib_musamman_maqbooz_aslam", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़बूज़ अस्लम", "फ़ऊलु फ़ेलुन × 2", ["121", "22", "121", "22"], false, 86, ""], ["rb_mutaqarib_musaddas_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस सालिम", "फ़ऊलुन × 3", ["122", "122", "122"], false, 92, ""], ["rb_mutaqarib_musaddas_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस महज़ूफ़", "फ़ऊलुन फ़ऊलुन फ़अल", ["122", "122", "12"], false, 88, ""], ["rb_mutaqarib_musaddas_maqsoor", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस मक़सूर", "फ़ऊलुन फ़ऊलुन फ़ऊल", ["122", "122", "121"], false, 86, ""], ["rb_mutaqarib_murabba_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुरब्बा सालिम", "फ़ऊलुन × 2", ["122", "122"], false, 84, ""], ["rb_mutaqarib_muzaaf_16", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुज़ाफ़ (8 रुकन)", "फ़ऊलुन × 8", ["122", "122", "122", "122", "122", "122", "122", "122"], false, 88, ""], ["rb_mutaqarib_muzaaf_12", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुज़ाफ़ (6 रुकन)", "फ़ऊलुन × 6", ["122", "122", "122", "122", "122", "122"], false, 86, ""], ["rb_mutadarik_musamman_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन सालिम", "फ़ाइलुन × 4", ["212", "212", "212", "212"], true, 96, "हर तरफ़ हर जगह बेशुमार आदमी\nफिर भी तन्हाइयों का शिकार आदमी"], ["rb_mutadarik_musamman_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मख़बून", "फ़इलुन × 4", ["112", "112", "112", "112"], true, 94, ""], ["rb_mutadarik_musamman_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मक़तूअ (तस्कीन)", "फ़ेलुन × 4 (11↔2)", ["22", "22", "22", "22"], true, 92, ""], ["rb_mutadarik_musamman_makhboon_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मख़बून मक़तूअ", "फ़इलुन फ़ेलुन × 2", ["112", "22", "112", "22"], true, 90, ""], ["rb_mutadarik_musamman_maqtoo_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मक़तूअ मख़बून", "फ़ेलुन फ़इलुन × 2", ["22", "112", "22", "112"], true, 90, ""], ["rb_mutadarik_musaddas_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस सालिम", "फ़ाइलुन × 3", ["212", "212", "212"], true, 90, ""], ["rb_mutadarik_musaddas_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस मख़बून", "फ़इलुन × 3", ["112", "112", "112"], true, 88, ""], ["rb_mutadarik_musaddas_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस मक़तूअ", "फ़ेलुन × 3", ["22", "22", "22"], true, 86, ""], ["rb_mutadarik_murabba_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुरब्बा सालिम", "फ़ाइलुन × 2", ["212", "212"], true, 84, ""], ["rb_mutadarik_muzaaf", "मुतदारिक", "बह्र-ए-मुतदारिक मुज़ाफ़ (फ़ाइलुन × 6)", "फ़ाइलुन × 6", ["212", "212", "212", "212", "212", "212"], true, 86, ""], ["rb_rajaz_musamman_salim", "रजज़", "बह्र-ए-रजज़ मुसम्मन सालिम", "मुस्तफ़इलुन × 4", ["2212", "2212", "2212", "2212"], false, 98, "यादों भरी शामें मिलीं, बातों भरा मेला सजा\nआँखों भरी रातें खिलीं, गीतों भरा रेला सजा"], ["rb_rajaz_musaddas_salim", "रजज़", "बह्र-ए-रजज़ मुसद्दस सालिम", "मुस्तफ़इलुन × 3", ["2212", "2212", "2212"], false, 94, ""], ["rb_rajaz_murabba_salim", "रजज़", "बह्र-ए-रजज़ मुरब्बा सालिम", "मुस्तफ़इलुन × 2", ["2212", "2212"], false, 92, ""], ["rb_rajaz_musamman_matwi_makhboon", "रजज़", "बह्र-ए-रजज़ मुसम्मन मतवी मख़बून", "मुफ़्तइलुन मफ़ाइलुन × 2", ["2112", "1212", "2112", "1212"], false, 98, "चाँदनी रात में तुझे याद किया हज़ार बार\nदिल ने तिरे ख़याल को आज जिया हज़ार बार"], ["rb_rajaz_musamman_makhboon_matwi", "रजज़", "बह्र-ए-रजज़ मुसम्मन मख़बून मतवी", "मफ़ाइलुन मुफ़्तइलुन × 2", ["1212", "2112", "1212", "2112"], false, 92, ""], ["rb_rajaz_musamman_matwi", "रजज़", "बह्र-ए-रजज़ मुसम्मन मतवी", "मुफ़्तइलुन × 4", ["2112", "2112", "2112", "2112"], false, 92, ""], ["rb_rajaz_musamman_makhboon", "रजज़", "बह्र-ए-रजज़ मुसम्मन मख़बून", "मफ़ाइलुन × 4", ["1212", "1212", "1212", "1212"], false, 86, ""], ["rb_rajaz_musaddas_matwi", "रजज़", "बह्र-ए-रजज़ मुसद्दस मतवी", "मुफ़्तइलुन × 3", ["2112", "2112", "2112"], false, 88, ""], ["rb_rajaz_musaddas_makhboon", "रजज़", "बह्र-ए-रजज़ मुसद्दस मख़बून", "मफ़ाइलुन × 3", ["1212", "1212", "1212"], false, 84, ""], ["rb_rajaz_murabba_matwi", "रजज़", "बह्र-ए-रजज़ मुरब्बा मतवी", "मुफ़्तइलुन × 2", ["2112", "2112"], false, 84, ""], ["rb_rajaz_musamman_salim_maqtoo", "रजज़", "बह्र-ए-रजज़ मुसम्मन मक़तूअ", "मुस्तफ़इलुन × 3 मफ़ऊलुन", ["2212", "2212", "2212", "222"], false, 86, ""], ["rb_kamil_musamman_salim", "कामिल", "बह्र-ए-कामिल मुसम्मन सालिम", "मुतफ़ाइलुन × 4", ["11212", "11212", "11212", "11212"], true, 98, "न किसी की आँख का नूर हूँ न किसी के दिल का क़रार हूँ\nजो किसी के काम न आ सके मैं वो एक मुश्त-ए-ग़ुबार हूँ"], ["rb_kamil_musaddas_salim", "कामिल", "बह्र-ए-कामिल मुसद्दस सालिम", "मुतफ़ाइलुन × 3", ["11212", "11212", "11212"], true, 94, ""], ["rb_kamil_murabba_salim", "कामिल", "बह्र-ए-कामिल मुरब्बा सालिम", "मुतफ़ाइलुन × 2", ["11212", "11212"], true, 90, ""], ["rb_kamil_musamman_muzmar", "कामिल", "बह्र-ए-कामिल मुसम्मन मुज़मर", "मुस्तफ़इलुन मुतफ़ाइलुन × 2", ["2212", "11212", "2212", "11212"], true, 90, ""], ["rb_kamil_musamman_ahazz", "कामिल", "बह्र-ए-कामिल मुसम्मन अहज़्ज़", "मुतफ़ाइलुन × 3 फ़इलुन", ["11212", "11212", "11212", "112"], true, 88, ""], ["rb_kamil_musaddas_ahazz", "कामिल", "बह्र-ए-कामिल मुसद्दस अहज़्ज़", "मुतफ़ाइलुन मुतफ़ाइलुन फ़इलुन", ["11212", "11212", "112"], true, 86, ""], ["rb_kamil_musamman_maqtoo", "कामिल", "बह्र-ए-कामिल मुसम्मन मक़तूअ", "मुतफ़ाइलुन × 3 फ़इलातुन", ["11212", "11212", "11212", "1122"], true, 86, ""], ["rb_kamil_murabba_muraffal", "कामिल", "बह्र-ए-कामिल मुरब्बा मुरफ़्फ़ल", "मुतफ़ाइलुन मुतफ़ाइलातुन", ["11212", "112122"], true, 82, ""], ["rb_wafir_musamman_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुसम्मन सालिम", "मुफ़ाअलतुन × 4", ["12112", "12112", "12112", "12112"], false, 92, ""], ["rb_wafir_musaddas_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुसद्दस सालिम", "मुफ़ाअलतुन × 3", ["12112", "12112", "12112"], false, 88, ""], ["rb_wafir_musaddas_maqtoof", "वाफ़िर", "बह्र-ए-वाफ़िर मुसद्दस मक़तूफ़", "मुफ़ाअलतुन मुफ़ाअलतुन फ़ऊलुन", ["12112", "12112", "122"], false, 88, ""], ["rb_wafir_musamman_maqtoof", "वाफ़िर", "बह्र-ए-वाफ़िर मुसम्मन मक़तूफ़", "मुफ़ाअलतुन × 3 फ़ऊलुन", ["12112", "12112", "12112", "122"], false, 86, ""], ["rb_wafir_murabba_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुरब्बा सालिम", "मुफ़ाअलतुन × 2", ["12112", "12112"], false, 84, ""], ["rb_munsarih_musamman_matwi_maksoof", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन × 2", ["2112", "212", "2112", "212"], false, 96, ""], ["rb_munsarih_musamman_matwi_manhoor", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मन्हूर", "मुफ़्तइलुन फ़ाइलातु मुफ़्तइलुन फ़े", ["2112", "2121", "2112", "2"], false, 92, ""], ["rb_munsarih_musamman_matwi_mauqoof", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मूक़ूफ़", "मुफ़्तइलुन फ़ाइलान × 2", ["2112", "2121", "2112", "2121"], false, 86, ""], ["rb_munsarih_musamman_salim", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन सालिम", "मुस्तफ़इलुन मफ़ऊलातु × 2", ["2212", "2221", "2212", "2221"], false, 84, ""], ["rb_munsarih_musaddas_matwi", "मुंसरिह", "बह्र-ए-मुंसरिह मुसद्दस मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन मुफ़्तइलुन", ["2112", "212", "2112"], false, 84, ""], ["rb_munsarih_murabba_matwi", "मुंसरिह", "बह्र-ए-मुंसरिह मुरब्बा मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन", ["2112", "212"], false, 82, ""], ["rb_saree_musaddas_matwi_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मतवी मक्सूफ़", "मुफ़्तइलुन मुफ़्तइलुन फ़ाइलुन", ["2112", "2112", "212"], false, 94, ""], ["rb_saree_musaddas_matwi_mauqoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मतवी मूक़ूफ़", "मुफ़्तइलुन मुफ़्तइलुन फ़ाइलान", ["2112", "2112", "2121"], false, 88, ""], ["rb_saree_musaddas_makhboon_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मख़बून मक्सूफ़", "मफ़ाइलुन मफ़ाइलुन फ़ाइलुन", ["1212", "1212", "212"], false, 88, ""], ["rb_saree_musaddas_salim", "सरीअ", "बह्र-ए-सरीअ मुसद्दस सालिम", "मुस्तफ़इलुन मुस्तफ़इलुन मफ़ऊलातु", ["2212", "2212", "2221"], false, 84, ""], ["rb_saree_musaddas_salim_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मक्सूफ़", "मुस्तफ़इलुन मुस्तफ़इलुन फ़ाइलुन", ["2212", "2212", "212"], false, 86, ""], ["rb_saree_murabba_matwi", "सरीअ", "बह्र-ए-सरीअ मुरब्बा मतवी", "मुफ़्तइलुन फ़ाइलुन", ["2112", "212"], false, 80, ""], ["rb_muqtazab_musamman_matwi", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन मतवी", "फ़ाइलातु मुफ़्तइलुन × 2", ["2121", "2112", "2121", "2112"], false, 90, ""], ["rb_muqtazab_musamman_matwi_maqtoo", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन मतवी मक़तूअ", "फ़ाइलातु मफ़ऊलुन × 2", ["2121", "222", "2121", "222"], false, 84, ""], ["rb_muqtazab_murabba_matwi", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुरब्बा मतवी", "फ़ाइलातु मुफ़्तइलुन", ["2121", "2112"], false, 84, ""], ["rb_muqtazab_musamman_salim", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन सालिम", "मफ़ऊलातु मुस्तफ़इलुन × 2", ["2221", "2212", "2221", "2212"], false, 82, ""], ["rb_baseet_musamman_salim", "बसीत", "बह्र-ए-बसीत मुसम्मन सालिम", "मुस्तफ़इलुन फ़ाइलुन × 2", ["2212", "212", "2212", "212"], false, 92, ""], ["rb_baseet_musamman_makhboon", "बसीत", "बह्र-ए-बसीत मुसम्मन मख़बून", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन फ़इलुन", ["2212", "212", "2212", "112"], false, 88, ""], ["rb_baseet_musamman_makhboon_maqtoo", "बसीत", "बह्र-ए-बसीत मुसम्मन मख़बून मक़तूअ", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन फ़ेलुन", ["2212", "212", "2212", "22"], false, 88, ""], ["rb_baseet_musaddas_salim", "बसीत", "बह्र-ए-बसीत मुसद्दस सालिम", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन", ["2212", "212", "2212"], false, 86, ""], ["rb_baseet_musaddas_makhboon", "बसीत", "बह्र-ए-बसीत मुसद्दस मख़बून", "मफ़ाइलुन फ़इलुन मफ़ाइलुन", ["1212", "112", "1212"], false, 84, ""], ["rb_taweel_musamman_salim", "तवील", "बह्र-ए-तवील मुसम्मन सालिम", "फ़ऊलुन मफ़ाईलुन × 2", ["122", "1222", "122", "1222"], false, 94, ""], ["rb_taweel_musamman_maqbooz", "तवील", "बह्र-ए-तवील मुसम्मन मक़बूज़", "फ़ऊलुन मफ़ाइलुन × 2", ["122", "1212", "122", "1212"], false, 90, ""], ["rb_taweel_musamman_mahzoof", "तवील", "बह्र-ए-तवील मुसम्मन महज़ूफ़", "फ़ऊलुन मफ़ाईलुन फ़ऊलुन फ़ऊलुन", ["122", "1222", "122", "122"], false, 86, ""], ["rb_taweel_musaddas_salim", "तवील", "बह्र-ए-तवील मुसद्दस सालिम", "फ़ऊलुन मफ़ाईलुन फ़ऊलुन", ["122", "1222", "122"], false, 86, ""], ["rb_madeed_musamman_salim", "मदीद", "बह्र-ए-मदीद मुसम्मन सालिम", "फ़ाइलातुन फ़ाइलुन × 2", ["2122", "212", "2122", "212"], false, 94, ""], ["rb_madeed_musamman_mahzoof", "मदीद", "बह्र-ए-मदीद मुसम्मन महज़ूफ़", "फ़ाइलातुन फ़ाइलुन फ़ाइलातुन फ़ेलुन", ["2122", "212", "2122", "22"], false, 88, ""], ["rb_madeed_musaddas_salim", "मदीद", "बह्र-ए-मदीद मुसद्दस सालिम", "फ़ाइलातुन फ़ाइलुन फ़ाइलातुन", ["2122", "212", "2122"], false, 90, ""], ["rb_madeed_musaddas_mahzoof", "मदीद", "बह्र-ए-मदीद मुसद्दस महज़ूफ़", "फ़ाइलातुन फ़ाइलुन फ़ाइलुन", ["2122", "212", "212"], false, 86, ""], ["rb_qareeb_musaddas_akhrab_makfoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस अख़रब मकफ़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ाइलातुन", ["221", "1221", "2122"], false, 88, ""], ["rb_qareeb_musaddas_akhrab_makfoof_mahzoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ाइलुन", ["221", "1221", "212"], false, 86, ""], ["rb_qareeb_musaddas_salim", "क़रीब", "बह्र-ए-क़रीब मुसद्दस सालिम", "मफ़ाईलुन मफ़ाईलुन फ़ाइलातुन", ["1222", "1222", "2122"], false, 86, ""], ["rb_qareeb_musaddas_makfoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस मकफ़ूफ़", "मफ़ाईलु मफ़ाईलु फ़ाइलातुन", ["1221", "1221", "2122"], false, 84, ""], ["rb_jadeed_musaddas_makhboon", "जदीद", "बह्र-ए-जदीद मुसद्दस मख़बून", "फ़इलातुन फ़इलातुन मफ़ाइलुन", ["1122", "1122", "1212"], false, 88, ""], ["rb_jadeed_musaddas_makhboon_adi", "जदीद", "बह्र-ए-जदीद मुसद्दस मख़बून (आदि फ़ाइलातुन)", "फ़ाइलातुन फ़इलातुन मफ़ाइलुन", ["2122", "1122", "1212"], false, 88, ""], ["rb_jadeed_musaddas_salim", "जदीद", "बह्र-ए-जदीद मुसद्दस सालिम", "फ़ाइलातुन फ़ाइलातुन मुस्तफ़इलुन", ["2122", "2122", "2212"], false, 86, ""], ["rb_jadeed_murabba_makhboon", "जदीद", "बह्र-ए-जदीद मुरब्बा मख़बून", "फ़इलातुन मफ़ाइलुन", ["1122", "1212"], false, 82, ""], ["rb_mushakil_musaddas_makfoof_mahzoof", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस मकफ़ूफ़ महज़ूफ़", "फ़ाइलातु मफ़ाईलु फ़ऊलुन", ["2121", "1221", "122"], false, 86, ""], ["rb_mushakil_musaddas_makfoof_maqsoor", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस मकफ़ूफ़ मक़सूर", "फ़ाइलातु मफ़ाईलु मफ़ाईल", ["2121", "1221", "1221"], false, 84, ""], ["rb_mushakil_musaddas_salim", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस सालिम", "फ़ाइलातुन मफ़ाईलुन मफ़ाईलुन", ["2122", "1222", "1222"], false, 84, ""], ["rb_rubai_akhrab_1", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ अबतर)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़े", ["221", "1212", "1222", "2"], false, 92, ""], ["rb_rubai_akhrab_2", "रुबाई", "बह्र-ए-रुबाई (अख़रब मकफ़ूफ़ मक़सूर)", "मफ़ऊलु मफ़ाईलु मफ़ाईलु फ़ऊल", ["221", "1221", "1221", "121"], false, 90, ""], ["rb_rubai_akhrab_3", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ मक़सूर)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़अ", ["221", "1212", "1222", "21"], false, 88, ""], ["rb_rubai_akhrab_4", "रुबाई", "बह्र-ए-रुबाई (अख़रब मकफ़ूफ़ अबतर)", "मफ़ऊलु मफ़ाईलु मफ़ाईलुन फ़े", ["221", "1221", "1222", "2"], false, 88, ""], ["rb_rubai_akhrab_5", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ मुसब्बग़)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलु फ़ऊल", ["221", "1212", "1221", "121"], false, 86, ""], ["rb_rubai_akhrab_6", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ महज़ूफ़)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलु फ़अल", ["221", "1212", "1221", "12"], false, 86, ""], ["rb_rubai_akhram_1", "रुबाई", "बह्र-ए-रुबाई (अख़रम अस्लम अबतर)", "मफ़ऊलुन फ़ाइलुन मफ़ाईलुन फ़े", ["222", "212", "1222", "2"], false, 88, ""], ["rb_rubai_akhram_2", "रुबाई", "बह्र-ए-रुबाई (अख़रम मक़बूज़ महज़ूफ़)", "मफ़ऊलुन फ़ाइलुन मफ़ाईलु फ़अल", ["222", "212", "1221", "12"], false, 86, ""], ["rb_rubai_akhram_3", "रुबाई", "बह्र-ए-रुबाई (अख़रम मकफ़ूफ़ अबतर)", "मफ़ऊलुन मफ़ऊलु मफ़ाईलुन फ़े", ["222", "221", "1222", "2"], false, 84, ""], ["rb_rubai_akhram_4", "रुबाई", "बह्र-ए-रुबाई (अख़रम मकफ़ूफ़ महज़ूफ़)", "मफ़ऊलुन मफ़ऊलु मफ़ाईलु फ़अल", ["222", "221", "1221", "12"], false, 84, ""], ["rb_mir_30", "मीर / हिंदी", "बह्र-ए-मीर (30 मात्रा • प्रसिद्ध हिंदी बहर)", "फ़ेलुन × 7 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "22", "22", "2"], true, 72, "पत्ता पत्ता बूटा बूटा हाल हमारा जाने है\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है"], ["rb_mir_32", "मीर / हिंदी", "बह्र-ए-मीर मुज़ाफ़ (32 मात्रा)", "फ़ेलुन × 8 (11↔2)", ["22", "22", "22", "22", "22", "22", "22", "22"], true, 68, ""], ["rb_mir_28", "मीर / हिंदी", "हिंदी बहर / मीर (28 मात्रा)", "फ़ेलुन × 7 (11↔2)", ["22", "22", "22", "22", "22", "22", "22"], true, 66, ""], ["rb_mir_26", "मीर / हिंदी", "हिंदी बहर / मीर (26 मात्रा)", "फ़ेलुन × 6 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "22", "2"], true, 64, ""], ["rb_mir_24", "मीर / हिंदी", "हिंदी बहर (24 मात्रा)", "फ़ेलुन × 6 (11↔2)", ["22", "22", "22", "22", "22", "22"], true, 64, ""], ["rb_mir_22", "मीर / हिंदी", "हिंदी बहर (22 मात्रा)", "फ़ेलुन × 5 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "2"], true, 62, ""], ["rb_mir_20", "मीर / हिंदी", "हिंदी बहर (20 मात्रा)", "फ़ेलुन × 5 (11↔2)", ["22", "22", "22", "22", "22"], true, 62, ""], ["rb_mir_18", "मीर / हिंदी", "हिंदी बहर (18 मात्रा)", "फ़ेलुन × 4 + फ़े (11↔2)", ["22", "22", "22", "22", "2"], true, 60, ""], ["rb_mir_16", "मीर / हिंदी", "हिंदी बहर (16 मात्रा • चौपाई-लय)", "फ़ेलुन × 4 (11↔2)", ["22", "22", "22", "22"], true, 60, ""], ["rb_hindi_212_long", "मीर / हिंदी", "हिंदी-उर्दू मिश्रित (२१२२ × 2 + २१२)", "फ़ाइलातुन फ़ाइलातुन फ़ाइलुन (तस्कीन)", ["2122", "2122", "212"], true, 84, ""], ["rb_hazaj_musamman_akhrab_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब महज़ूफ़", "मफ़ऊलु मफ़ाईलुन मफ़ऊलु फ़ऊलुन", ["221", "1222", "221", "122"], false, 94, ""], ["rb_hazaj_musaddas_akhrab_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब महज़ूफ़", "मफ़ऊलु मफ़ाईलुन फ़ऊलुन", ["221", "1222", "122"], false, 92, ""], ["rb_hazaj_musaddas_majboob", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मज्बूब", "मफ़ाईलुन मफ़ाईलुन फ़अल", ["1222", "1222", "12"], 0, 88, "राहत इंदौरी की विख्यात ‘बुलाती है मगर जाने का नईं’ इसी मधुर लघु-अंत हज़ज बहर में है।"]];
+  var RAW_BAHARS = [["rb_hazaj_musamman_salim", "हज़ज", "बह्र-ए-हज़ज मुसम्मन सालिम", "मफ़ाईलुन × 4", ["1222", "1222", "1222", "1222"], false, 100, "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले\nबहुत निकले मिरे अरमान लेकिन फिर भी कम निकले"], ["rb_hazaj_musamman_akhrab_makfoof_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु मफ़ाईलु फ़ऊलुन", ["221", "1221", "1221", "122"], false, 100, "रंजिश ही सही दिल ही दुखाने के लिए आ\nआ फिर से मुझे छोड़ के जाने के लिए आ"], ["rb_hazaj_musamman_akhrab_makfoof_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु मफ़ाईलु मफ़ाईलु मफ़ाईल", ["221", "1221", "1221", "1221"], false, 92, ""], ["rb_hazaj_musamman_akhrab", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब", "मफ़ऊलु मफ़ाईलुन × 2", ["221", "1222", "221", "1222"], false, 98, "शामों में’ तिरी यादें आँखों में’ सवेरा है\nदिल में’ तो उजाला है बाहर ही अँधेरा है"], ["rb_hazaj_musamman_ashtar", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अशतर", "फ़ाइलुन मफ़ाईलुन × 2", ["212", "1222", "212", "1222"], false, 92, ""], ["rb_hazaj_musamman_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन महज़ूफ़", "मफ़ाईलुन × 3 फ़ऊलुन", ["1222", "1222", "1222", "122"], false, 95, ""], ["rb_hazaj_musamman_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसम्मन मक़सूर", "मफ़ाईलुन × 3 मफ़ाईल", ["1222", "1222", "1222", "1221"], false, 88, ""], ["rb_hazaj_musamman_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसम्मन मक़बूज़", "मफ़ाइलुन × 4", ["1212", "1212", "1212", "1212"], false, 92, ""], ["rb_hazaj_musamman_akhrab_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मक़बूज़", "मफ़ऊलु मफ़ाइलुन × 2", ["221", "1212", "221", "1212"], false, 88, ""], ["rb_hazaj_musamman_akhrab_maqbooz_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब मक़बूज़ महज़ूफ़", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़अल", ["221", "1212", "1222", "12"], false, 82, ""], ["rb_hazaj_musamman_akhram_ashtar", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रम अशतर", "मफ़ऊलुन फ़ाइलुन × 2", ["222", "212", "222", "212"], false, 84, ""], ["rb_hazaj_musaddas_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस महज़ूफ़", "मफ़ाईलुन मफ़ाईलुन फ़ऊलुन", ["1222", "1222", "122"], false, 100, "अजब अपना सफ़र है कुछ न पूछो\nइधर भी है उधर भी है ज़माना"], ["rb_hazaj_musaddas_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मक़सूर", "मफ़ाईलुन मफ़ाईलुन मफ़ाईल", ["1222", "1222", "1221"], false, 92, ""], ["rb_hazaj_musaddas_salim", "हज़ज", "बह्र-ए-हज़ज मुसद्दस सालिम", "मफ़ाईलुन × 3", ["1222", "1222", "1222"], false, 96, ""], ["rb_hazaj_musaddas_akhrab_maqbooz_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मक़बूज़ महज़ूफ़", "मफ़ऊलु मफ़ाइलुन फ़ऊलुन", ["221", "1212", "122"], false, 98, "आँखों में’ तिरे बिना अँधेरा\nसाँसों में’ बसा हुआ सवेरा"], ["rb_hazaj_musaddas_akhrab_maqbooz_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मक़बूज़ मक़सूर", "मफ़ऊलु मफ़ाइलुन मफ़ाईल", ["221", "1212", "1221"], false, 90, ""], ["rb_hazaj_musaddas_akhrab_makfoof_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ऊलुन", ["221", "1221", "122"], false, 92, ""], ["rb_hazaj_musaddas_akhrab_makfoof_maqsoor", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु मफ़ाईलु मफ़ाईल", ["221", "1221", "1221"], false, 86, ""], ["rb_hazaj_musaddas_akhram_ashtar_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रम अशतर महज़ूफ़", "मफ़ऊलुन फ़ाइलुन फ़ऊलुन", ["222", "212", "122"], false, 88, ""], ["rb_hazaj_musaddas_maqbooz", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मक़बूज़", "मफ़ाइलुन × 3", ["1212", "1212", "1212"], false, 88, ""], ["rb_hazaj_murabba_salim", "हज़ज", "बह्र-ए-हज़ज मुरब्बा सालिम", "मफ़ाईलुन × 2", ["1222", "1222"], false, 94, ""], ["rb_hazaj_murabba_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुरब्बा महज़ूफ़", "मफ़ाईलुन फ़ऊलुन", ["1222", "122"], false, 86, ""], ["rb_ramal_musamman_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन महज़ूफ़", "फ़ाइलातुन × 3 फ़ाइलुन", ["2122", "2122", "2122", "212"], false, 100, "हो गई है पीर पर्वत सी पिघलनी चाहिए\nइस हिमालय से कोई गंगा निकलनी चाहिए"], ["rb_ramal_musamman_maqsoor", "रमल", "बह्र-ए-रमल मुसम्मन मक़सूर", "फ़ाइलातुन × 3 फ़ाइलान", ["2122", "2122", "2122", "2121"], false, 94, ""], ["rb_ramal_musamman_salim", "रमल", "बह्र-ए-रमल मुसम्मन सालिम", "फ़ाइलातुन × 4", ["2122", "2122", "2122", "2122"], false, 98, ""], ["rb_ramal_musamman_makhboon_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलुन", ["2122", "1122", "1122", "112"], false, 100, "और भी दुख हैं ज़माने में मोहब्बत के सिवा\nराहतें और भी हैं वस्ल की राहत के सिवा"], ["rb_ramal_musamman_makhboon_maqtoo", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़ेलुन", ["2122", "1122", "1122", "22"], false, 100, "आह को चाहिए इक उम्र असर होने तक\nकौन जीता है तिरी ज़ुल्फ़ के सर होने तक"], ["rb_ramal_musamman_makhboon_adi_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलातुन फ़इलुन", ["1122", "1122", "1122", "112"], false, 96, ""], ["rb_ramal_musamman_makhboon_adi_maqtoo", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलातुन फ़ेलुन", ["1122", "1122", "1122", "22"], false, 96, ""], ["rb_ramal_musamman_makhboon_maqsoor", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मक़सूर", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलान", ["2122", "1122", "1122", "1121"], false, 92, ""], ["rb_ramal_musamman_makhboon_musabbagh", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून मुसब्बग़", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़ेलान", ["2122", "1122", "1122", "221"], false, 92, ""], ["rb_ramal_musamman_makhboon_salim", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून सालिम", "फ़इलातुन × 4", ["1122", "1122", "1122", "1122"], false, 92, ""], ["rb_ramal_musamman_makhboon_salim_adi", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून सालिम (आदि फ़ाइलातुन)", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़इलातुन", ["2122", "1122", "1122", "1122"], false, 90, ""], ["rb_ramal_musamman_mashkool", "रमल", "बह्र-ए-रमल मुसम्मन मशकूल", "फ़इलातु फ़ाइलातुन × 2", ["1121", "2122", "1121", "2122"], false, 98, "ये न थी हमारी क़िस्मत कि विसाल-ए-यार होता\nअगर और जीते रहते यही इंतज़ार होता"], ["rb_ramal_musamman_mashkool_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मशकूल महज़ूफ़", "फ़इलातु फ़ाइलातुन फ़इलातु फ़ाइलुन", ["1121", "2122", "1121", "212"], false, 88, ""], ["rb_ramal_musamman_makfoof_mahzoof", "रमल", "बह्र-ए-रमल मुसम्मन मकफ़ूफ़ महज़ूफ़", "फ़ाइलातु × 3 फ़ाइलुन", ["2121", "2121", "2121", "212"], false, 84, ""], ["rb_ramal_musaddas_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस महज़ूफ़", "फ़ाइलातुन फ़ाइलातुन फ़ाइलुन", ["2122", "2122", "212"], false, 100, "चाँद तारे आज भी हैं रोशनी\nदिल की धड़कन आज भी है ज़िन्दगी"], ["rb_ramal_musaddas_maqsoor", "रमल", "बह्र-ए-रमल मुसद्दस मक़सूर", "फ़ाइलातुन फ़ाइलातुन फ़ाइलान", ["2122", "2122", "2121"], false, 92, ""], ["rb_ramal_musaddas_salim", "रमल", "बह्र-ए-रमल मुसद्दस सालिम", "फ़ाइलातुन × 3", ["2122", "2122", "2122"], false, 96, ""], ["rb_ramal_musaddas_makhboon_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून महज़ूफ़", "फ़ाइलातुन फ़इलातुन फ़इलुन", ["2122", "1122", "112"], false, 98, ""], ["rb_ramal_musaddas_makhboon_maqtoo", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन फ़इलातुन फ़ेलुन", ["2122", "1122", "22"], false, 98, ""], ["rb_ramal_musaddas_makhboon_adi_mahzoof", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़इलुन", ["1122", "1122", "112"], false, 94, ""], ["rb_ramal_musaddas_makhboon_adi_maqtoo", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन फ़इलातुन फ़ेलुन", ["1122", "1122", "22"], false, 92, ""], ["rb_ramal_musaddas_makhboon_maqsoor", "रमल", "बह्र-ए-रमल मुसद्दस मख़बून मक़सूर", "फ़ाइलातुन फ़इलातुन फ़इलान", ["2122", "1122", "1121"], false, 88, ""], ["rb_ramal_murabba_salim", "रमल", "बह्र-ए-रमल मुरब्बा सालिम", "फ़ाइलातुन × 2", ["2122", "2122"], false, 94, ""], ["rb_ramal_murabba_mahzoof", "रमल", "बह्र-ए-रमल मुरब्बा महज़ूफ़", "फ़ाइलातुन फ़ाइलुन", ["2122", "212"], false, 88, ""], ["rb_mujtas_musamman_makhboon_mahzoof", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून महज़ूफ़", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़इलुन", ["1212", "1122", "1212", "112"], false, 100, "कहाँ तो तय था चराग़ाँ हर एक घर के लिए\nकहाँ चराग़ मयस्सर नहीं शहर के लिए"], ["rb_mujtas_musamman_makhboon_maqtoo", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून महज़ूफ़ मक़तूअ", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़ेलुन", ["1212", "1122", "1212", "22"], false, 100, ""], ["rb_mujtas_musamman_makhboon_maqsoor", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून मक़सूर", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़इलान", ["1212", "1122", "1212", "1121"], false, 92, ""], ["rb_mujtas_musamman_makhboon_musabbagh", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून मुसब्बग़", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन फ़ेलान", ["1212", "1122", "1212", "221"], false, 92, ""], ["rb_mujtas_musamman_makhboon_salim", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन मख़बून सालिम", "मफ़ाइलुन फ़इलातुन × 2", ["1212", "1122", "1212", "1122"], false, 94, ""], ["rb_mujtas_musamman_salim", "मुज्तस", "बह्र-ए-मुज्तस मुसम्मन सालिम", "मुस्तफ़इलुन फ़ाइलातुन × 2", ["2212", "2122", "2212", "2122"], false, 88, ""], ["rb_mujtas_musaddas_makhboon", "मुज्तस", "बह्र-ए-मुज्तस मुसद्दस मख़बून", "मफ़ाइलुन फ़इलातुन मफ़ाइलुन", ["1212", "1122", "1212"], false, 86, ""], ["rb_mujtas_murabba_makhboon", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा मख़बून", "मफ़ाइलुन फ़इलातुन", ["1212", "1122"], false, 86, ""], ["rb_mujtas_murabba_makhboon_mahzoof", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा मख़बून महज़ूफ़", "मफ़ाइलुन फ़इलुन", ["1212", "112"], false, 82, ""], ["rb_mujtas_murabba_salim", "मुज्तस", "बह्र-ए-मुज्तस मुरब्बा सालिम", "मुस्तफ़इलुन फ़ाइलातुन", ["2212", "2122"], false, 82, ""], ["rb_muzare_musamman_akhrab_makfoof_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलुन", ["221", "2121", "1221", "212"], false, 100, "ज़ुल्मत-कदे में मेरे शब-ए-ग़म का जोश है\nइक शमा है दलील-ए-सहर सो ख़मोश है"], ["rb_muzare_musamman_akhrab_makfoof_maqsoor", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़ मक़सूर", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलान", ["221", "2121", "1221", "2121"], false, 92, ""], ["rb_muzare_musamman_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब", "मफ़ऊलु फ़ाइलातुन × 2", ["221", "2122", "221", "2122"], false, 100, "सारे जहाँ से अच्छा हिन्दोस्ताँ हमारा\nहम बुलबुलें हैं इस की ये गुलसिताँ हमारा"], ["rb_muzare_musamman_akhrab_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब महज़ूफ़", "मफ़ऊलु फ़ाइलातुन मफ़ऊलु फ़ाइलुन", ["221", "2122", "221", "212"], false, 92, ""], ["rb_muzare_musamman_akhrab_maqsoor", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मक़सूर", "मफ़ऊलु फ़ाइलातुन मफ़ऊलु फ़ाइलान", ["221", "2122", "221", "2121"], false, 86, ""], ["rb_muzare_musamman_akhrab_makfoof_salim", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन अख़रब मकफ़ूफ़", "मफ़ऊलु फ़ाइलातु मफ़ाईलु फ़ाइलातुन", ["221", "2121", "1221", "2122"], false, 86, ""], ["rb_muzare_musamman_salim", "मुज़ारे", "बह्र-ए-मुज़ारे मुसम्मन सालिम", "मफ़ाईलुन फ़ाइलातुन × 2", ["1222", "2122", "1222", "2122"], false, 88, ""], ["rb_muzare_musaddas_akhrab_makfoof_mahzoof", "मुज़ारे", "बह्र-ए-मुज़ारे मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु फ़ाइलातु फ़ऊलुन", ["221", "2121", "122"], false, 88, ""], ["rb_muzare_musaddas_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुसद्दस अख़रब", "मफ़ऊलु फ़ाइलातुन मफ़ऊलुन", ["221", "2122", "222"], false, 84, ""], ["rb_muzare_murabba_akhrab", "मुज़ारे", "बह्र-ए-मुज़ारे मुरब्बा अख़रब", "मफ़ऊलु फ़ाइलातुन", ["221", "2122"], false, 84, ""], ["rb_khafeef_musaddas_makhboon_mahzoof", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून महज़ूफ़", "फ़ाइलातुन मफ़ाइलुन फ़इलुन", ["2122", "1212", "112"], false, 100, ""], ["rb_khafeef_musaddas_makhboon_maqtoo", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून महज़ूफ़ मक़तूअ", "फ़ाइलातुन मफ़ाइलुन फ़ेलुन", ["2122", "1212", "22"], false, 100, "दिल-ए-नादाँ तुझे हुआ क्या है\nआख़िर इस दर्द की दवा क्या है"], ["rb_khafeef_musaddas_makhboon_adi_mahzoof", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून (आदि फ़इलातुन)", "फ़इलातुन मफ़ाइलुन फ़इलुन", ["1122", "1212", "112"], false, 94, ""], ["rb_khafeef_musaddas_makhboon_adi_maqtoo", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मक़तूअ (आदि फ़इलातुन)", "फ़इलातुन मफ़ाइलुन फ़ेलुन", ["1122", "1212", "22"], false, 94, ""], ["rb_khafeef_musaddas_makhboon_maqsoor", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मक़सूर", "फ़ाइलातुन मफ़ाइलुन फ़इलान", ["2122", "1212", "1121"], false, 90, ""], ["rb_khafeef_musaddas_makhboon_musabbagh", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस मख़बून मुसब्बग़", "फ़ाइलातुन मफ़ाइलुन फ़ेलान", ["2122", "1212", "221"], false, 90, ""], ["rb_khafeef_musaddas_salim", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसद्दस सालिम", "फ़ाइलातुन मुस्तफ़इलुन फ़ाइलातुन", ["2122", "2212", "2122"], false, 86, ""], ["rb_khafeef_murabba_makhboon", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुरब्बा मख़बून", "फ़ाइलातुन मफ़ाइलुन", ["2122", "1212"], false, 84, ""], ["rb_khafeef_musamman_makhboon", "ख़फ़ीफ़", "बह्र-ए-ख़फ़ीफ़ मुसम्मन मख़बून", "फ़ाइलातुन मफ़ाइलुन × 2", ["2122", "1212", "2122", "1212"], false, 84, ""], ["rb_mutaqarib_musamman_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन सालिम", "फ़ऊलुन × 4", ["122", "122", "122", "122"], false, 100, "सितारों से आगे जहाँ और भी हैं\nअभी इश्क़ के इम्तिहाँ और भी हैं"], ["rb_mutaqarib_musamman_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन महज़ूफ़", "फ़ऊलुन × 3 फ़अल", ["122", "122", "122", "12"], false, 98, ""], ["rb_mutaqarib_musamman_maqsoor", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़सूर", "फ़ऊलुन × 3 फ़ऊल", ["122", "122", "122", "121"], false, 94, ""], ["rb_mutaqarib_musamman_aslam", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन अस्लम", "फ़ेलुन फ़ऊलुन × 2", ["22", "122", "22", "122"], false, 96, ""], ["rb_mutaqarib_musamman_aslam_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन अस्लम महज़ूफ़", "फ़ेलुन फ़ऊलुन फ़ेलुन फ़अल", ["22", "122", "22", "12"], false, 90, ""], ["rb_mutaqarib_musamman_maqbooz", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़बूज़", "फ़ऊलु फ़ऊलुन × 2", ["121", "122", "121", "122"], false, 90, ""], ["rb_mutaqarib_musamman_maqbooz_aslam", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसम्मन मक़बूज़ अस्लम", "फ़ऊलु फ़ेलुन × 2", ["121", "22", "121", "22"], false, 86, ""], ["rb_mutaqarib_musaddas_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस सालिम", "फ़ऊलुन × 3", ["122", "122", "122"], false, 92, ""], ["rb_mutaqarib_musaddas_mahzoof", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस महज़ूफ़", "फ़ऊलुन फ़ऊलुन फ़अल", ["122", "122", "12"], false, 88, ""], ["rb_mutaqarib_musaddas_maqsoor", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुसद्दस मक़सूर", "फ़ऊलुन फ़ऊलुन फ़ऊल", ["122", "122", "121"], false, 86, ""], ["rb_mutaqarib_murabba_salim", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुरब्बा सालिम", "फ़ऊलुन × 2", ["122", "122"], false, 84, ""], ["rb_mutaqarib_muzaaf_16", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुज़ाफ़ (8 रुकन)", "फ़ऊलुन × 8", ["122", "122", "122", "122", "122", "122", "122", "122"], false, 88, ""], ["rb_mutaqarib_muzaaf_12", "मुतक़ारिब", "बह्र-ए-मुतक़ारिब मुज़ाफ़ (6 रुकन)", "फ़ऊलुन × 6", ["122", "122", "122", "122", "122", "122"], false, 86, ""], ["rb_mutadarik_musamman_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन सालिम", "फ़ाइलुन × 4", ["212", "212", "212", "212"], true, 96, "हर तरफ़ हर जगह बेशुमार आदमी\nफिर भी तन्हाइयों का शिकार आदमी"], ["rb_mutadarik_musamman_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मख़बून", "फ़इलुन × 4", ["112", "112", "112", "112"], true, 94, ""], ["rb_mutadarik_musamman_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मक़तूअ (तस्कीन)", "फ़ेलुन × 4 (11↔2)", ["22", "22", "22", "22"], true, 92, ""], ["rb_mutadarik_musamman_makhboon_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मख़बून मक़तूअ", "फ़इलुन फ़ेलुन × 2", ["112", "22", "112", "22"], true, 90, ""], ["rb_mutadarik_musamman_maqtoo_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसम्मन मक़तूअ मख़बून", "फ़ेलुन फ़इलुन × 2", ["22", "112", "22", "112"], true, 90, ""], ["rb_mutadarik_musaddas_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस सालिम", "फ़ाइलुन × 3", ["212", "212", "212"], true, 90, ""], ["rb_mutadarik_musaddas_makhboon", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस मख़बून", "फ़इलुन × 3", ["112", "112", "112"], true, 88, ""], ["rb_mutadarik_musaddas_maqtoo", "मुतदारिक", "बह्र-ए-मुतदारिक मुसद्दस मक़तूअ", "फ़ेलुन × 3", ["22", "22", "22"], true, 86, ""], ["rb_mutadarik_murabba_salim", "मुतदारिक", "बह्र-ए-मुतदारिक मुरब्बा सालिम", "फ़ाइलुन × 2", ["212", "212"], true, 84, ""], ["rb_mutadarik_muzaaf", "मुतदारिक", "बह्र-ए-मुतदारिक मुज़ाफ़ (फ़ाइलुन × 6)", "फ़ाइलुन × 6", ["212", "212", "212", "212", "212", "212"], true, 86, ""], ["rb_rajaz_musamman_salim", "रजज़", "बह्र-ए-रजज़ मुसम्मन सालिम", "मुस्तफ़इलुन × 4", ["2212", "2212", "2212", "2212"], false, 98, "यादों भरी शामें मिलीं, बातों भरा मेला सजा\nआँखों भरी रातें खिलीं, गीतों भरा रेला सजा"], ["rb_rajaz_musaddas_salim", "रजज़", "बह्र-ए-रजज़ मुसद्दस सालिम", "मुस्तफ़इलुन × 3", ["2212", "2212", "2212"], false, 94, ""], ["rb_rajaz_murabba_salim", "रजज़", "बह्र-ए-रजज़ मुरब्बा सालिम", "मुस्तफ़इलुन × 2", ["2212", "2212"], false, 92, ""], ["rb_rajaz_musamman_matwi_makhboon", "रजज़", "बह्र-ए-रजज़ मुसम्मन मतवी मख़बून", "मुफ़्तइलुन मफ़ाइलुन × 2", ["2112", "1212", "2112", "1212"], false, 98, "चाँदनी रात में तुझे याद किया हज़ार बार\nदिल ने तिरे ख़याल को आज जिया हज़ार बार"], ["rb_rajaz_musamman_makhboon_matwi", "रजज़", "बह्र-ए-रजज़ मुसम्मन मख़बून मतवी", "मफ़ाइलुन मुफ़्तइलुन × 2", ["1212", "2112", "1212", "2112"], false, 92, ""], ["rb_rajaz_musamman_matwi", "रजज़", "बह्र-ए-रजज़ मुसम्मन मतवी", "मुफ़्तइलुन × 4", ["2112", "2112", "2112", "2112"], false, 92, ""], ["rb_rajaz_musamman_makhboon", "रजज़", "बह्र-ए-रजज़ मुसम्मन मख़बून", "मफ़ाइलुन × 4", ["1212", "1212", "1212", "1212"], false, 86, ""], ["rb_rajaz_musaddas_matwi", "रजज़", "बह्र-ए-रजज़ मुसद्दस मतवी", "मुफ़्तइलुन × 3", ["2112", "2112", "2112"], false, 88, ""], ["rb_rajaz_musaddas_makhboon", "रजज़", "बह्र-ए-रजज़ मुसद्दस मख़बून", "मफ़ाइलुन × 3", ["1212", "1212", "1212"], false, 84, ""], ["rb_rajaz_murabba_matwi", "रजज़", "बह्र-ए-रजज़ मुरब्बा मतवी", "मुफ़्तइलुन × 2", ["2112", "2112"], false, 84, ""], ["rb_rajaz_musamman_salim_maqtoo", "रजज़", "बह्र-ए-रजज़ मुसम्मन मक़तूअ", "मुस्तफ़इलुन × 3 मफ़ऊलुन", ["2212", "2212", "2212", "222"], false, 86, ""], ["rb_kamil_musamman_salim", "कामिल", "बह्र-ए-कामिल मुसम्मन सालिम", "मुतफ़ाइलुन × 4", ["11212", "11212", "11212", "11212"], true, 98, "न किसी की आँख का नूर हूँ न किसी के दिल का क़रार हूँ\nजो किसी के काम न आ सके मैं वो एक मुश्त-ए-ग़ुबार हूँ"], ["rb_kamil_musaddas_salim", "कामिल", "बह्र-ए-कामिल मुसद्दस सालिम", "मुतफ़ाइलुन × 3", ["11212", "11212", "11212"], true, 94, ""], ["rb_kamil_murabba_salim", "कामिल", "बह्र-ए-कामिल मुरब्बा सालिम", "मुतफ़ाइलुन × 2", ["11212", "11212"], true, 90, ""], ["rb_kamil_musamman_muzmar", "कामिल", "बह्र-ए-कामिल मुसम्मन मुज़मर", "मुस्तफ़इलुन मुतफ़ाइलुन × 2", ["2212", "11212", "2212", "11212"], true, 90, ""], ["rb_kamil_musamman_ahazz", "कामिल", "बह्र-ए-कामिल मुसम्मन अहज़्ज़", "मुतफ़ाइलुन × 3 फ़इलुन", ["11212", "11212", "11212", "112"], true, 88, ""], ["rb_kamil_musaddas_ahazz", "कामिल", "बह्र-ए-कामिल मुसद्दस अहज़्ज़", "मुतफ़ाइलुन मुतफ़ाइलुन फ़इलुन", ["11212", "11212", "112"], true, 86, ""], ["rb_kamil_musamman_maqtoo", "कामिल", "बह्र-ए-कामिल मुसम्मन मक़तूअ", "मुतफ़ाइलुन × 3 फ़इलातुन", ["11212", "11212", "11212", "1122"], true, 86, ""], ["rb_kamil_murabba_muraffal", "कामिल", "बह्र-ए-कामिल मुरब्बा मुरफ़्फ़ल", "मुतफ़ाइलुन मुतफ़ाइलातुन", ["11212", "112122"], true, 82, ""], ["rb_wafir_musamman_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुसम्मन सालिम", "मुफ़ाअलतुन × 4", ["12112", "12112", "12112", "12112"], false, 92, ""], ["rb_wafir_musaddas_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुसद्दस सालिम", "मुफ़ाअलतुन × 3", ["12112", "12112", "12112"], false, 88, ""], ["rb_wafir_musaddas_maqtoof", "वाफ़िर", "बह्र-ए-वाफ़िर मुसद्दस मक़तूफ़", "मुफ़ाअलतुन मुफ़ाअलतुन फ़ऊलुन", ["12112", "12112", "122"], false, 88, ""], ["rb_wafir_musamman_maqtoof", "वाफ़िर", "बह्र-ए-वाफ़िर मुसम्मन मक़तूफ़", "मुफ़ाअलतुन × 3 फ़ऊलुन", ["12112", "12112", "12112", "122"], false, 86, ""], ["rb_wafir_murabba_salim", "वाफ़िर", "बह्र-ए-वाफ़िर मुरब्बा सालिम", "मुफ़ाअलतुन × 2", ["12112", "12112"], false, 84, ""], ["rb_munsarih_musamman_matwi_maksoof", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन × 2", ["2112", "212", "2112", "212"], false, 96, ""], ["rb_munsarih_musamman_matwi_manhoor", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मन्हूर", "मुफ़्तइलुन फ़ाइलातु मुफ़्तइलुन फ़े", ["2112", "2121", "2112", "2"], false, 92, ""], ["rb_munsarih_musamman_matwi_mauqoof", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन मतवी मूक़ूफ़", "मुफ़्तइलुन फ़ाइलान × 2", ["2112", "2121", "2112", "2121"], false, 86, ""], ["rb_munsarih_musamman_salim", "मुंसरिह", "बह्र-ए-मुंसरिह मुसम्मन सालिम", "मुस्तफ़इलुन मफ़ऊलातु × 2", ["2212", "2221", "2212", "2221"], false, 84, ""], ["rb_munsarih_musaddas_matwi", "मुंसरिह", "बह्र-ए-मुंसरिह मुसद्दस मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन मुफ़्तइलुन", ["2112", "212", "2112"], false, 84, ""], ["rb_munsarih_murabba_matwi", "मुंसरिह", "बह्र-ए-मुंसरिह मुरब्बा मतवी मक्सूफ़", "मुफ़्तइलुन फ़ाइलुन", ["2112", "212"], false, 82, ""], ["rb_saree_musaddas_matwi_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मतवी मक्सूफ़", "मुफ़्तइलुन मुफ़्तइलुन फ़ाइलुन", ["2112", "2112", "212"], false, 94, ""], ["rb_saree_musaddas_matwi_mauqoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मतवी मूक़ूफ़", "मुफ़्तइलुन मुफ़्तइलुन फ़ाइलान", ["2112", "2112", "2121"], false, 88, ""], ["rb_saree_musaddas_makhboon_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मख़बून मक्सूफ़", "मफ़ाइलुन मफ़ाइलुन फ़ाइलुन", ["1212", "1212", "212"], false, 88, ""], ["rb_saree_musaddas_salim", "सरीअ", "बह्र-ए-सरीअ मुसद्दस सालिम", "मुस्तफ़इलुन मुस्तफ़इलुन मफ़ऊलातु", ["2212", "2212", "2221"], false, 84, ""], ["rb_saree_musaddas_salim_maksoof", "सरीअ", "बह्र-ए-सरीअ मुसद्दस मक्सूफ़", "मुस्तफ़इलुन मुस्तफ़इलुन फ़ाइलुन", ["2212", "2212", "212"], false, 86, ""], ["rb_saree_murabba_matwi", "सरीअ", "बह्र-ए-सरीअ मुरब्बा मतवी", "मुफ़्तइलुन फ़ाइलुन", ["2112", "212"], false, 80, ""], ["rb_muqtazab_musamman_matwi", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन मतवी", "फ़ाइलातु मुफ़्तइलुन × 2", ["2121", "2112", "2121", "2112"], false, 90, ""], ["rb_muqtazab_musamman_matwi_maqtoo", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन मतवी मक़तूअ", "फ़ाइलातु मफ़ऊलुन × 2", ["2121", "222", "2121", "222"], false, 84, ""], ["rb_muqtazab_murabba_matwi", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुरब्बा मतवी", "फ़ाइलातु मुफ़्तइलुन", ["2121", "2112"], false, 84, ""], ["rb_muqtazab_musamman_salim", "मुक्तज़ब", "बह्र-ए-मुक्तज़ब मुसम्मन सालिम", "मफ़ऊलातु मुस्तफ़इलुन × 2", ["2221", "2212", "2221", "2212"], false, 82, ""], ["rb_baseet_musamman_salim", "बसीत", "बह्र-ए-बसीत मुसम्मन सालिम", "मुस्तफ़इलुन फ़ाइलुन × 2", ["2212", "212", "2212", "212"], false, 92, ""], ["rb_baseet_musamman_makhboon", "बसीत", "बह्र-ए-बसीत मुसम्मन मख़बून", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन फ़इलुन", ["2212", "212", "2212", "112"], false, 88, ""], ["rb_baseet_musamman_makhboon_maqtoo", "बसीत", "बह्र-ए-बसीत मुसम्मन मख़बून मक़तूअ", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन फ़ेलुन", ["2212", "212", "2212", "22"], false, 88, ""], ["rb_baseet_musaddas_salim", "बसीत", "बह्र-ए-बसीत मुसद्दस सालिम", "मुस्तफ़इलुन फ़ाइलुन मुस्तफ़इलुन", ["2212", "212", "2212"], false, 86, ""], ["rb_baseet_musaddas_makhboon", "बसीत", "बह्र-ए-बसीत मुसद्दस मख़बून", "मफ़ाइलुन फ़इलुन मफ़ाइलुन", ["1212", "112", "1212"], false, 84, ""], ["rb_taweel_musamman_salim", "तवील", "बह्र-ए-तवील मुसम्मन सालिम", "फ़ऊलुन मफ़ाईलुन × 2", ["122", "1222", "122", "1222"], false, 94, ""], ["rb_taweel_musamman_maqbooz", "तवील", "बह्र-ए-तवील मुसम्मन मक़बूज़", "फ़ऊलुन मफ़ाइलुन × 2", ["122", "1212", "122", "1212"], false, 90, ""], ["rb_taweel_musamman_mahzoof", "तवील", "बह्र-ए-तवील मुसम्मन महज़ूफ़", "फ़ऊलुन मफ़ाईलुन फ़ऊलुन फ़ऊलुन", ["122", "1222", "122", "122"], false, 86, ""], ["rb_taweel_musaddas_salim", "तवील", "बह्र-ए-तवील मुसद्दस सालिम", "फ़ऊलुन मफ़ाईलुन फ़ऊलुन", ["122", "1222", "122"], false, 86, ""], ["rb_madeed_musamman_salim", "मदीद", "बह्र-ए-मदीद मुसम्मन सालिम", "फ़ाइलातुन फ़ाइलुन × 2", ["2122", "212", "2122", "212"], false, 94, ""], ["rb_madeed_musamman_mahzoof", "मदीद", "बह्र-ए-मदीद मुसम्मन महज़ूफ़", "फ़ाइलातुन फ़ाइलुन फ़ाइलातुन फ़ेलुन", ["2122", "212", "2122", "22"], false, 88, ""], ["rb_madeed_musaddas_salim", "मदीद", "बह्र-ए-मदीद मुसद्दस सालिम", "फ़ाइलातुन फ़ाइलुन फ़ाइलातुन", ["2122", "212", "2122"], false, 90, ""], ["rb_madeed_musaddas_mahzoof", "मदीद", "बह्र-ए-मदीद मुसद्दस महज़ूफ़", "फ़ाइलातुन फ़ाइलुन फ़ाइलुन", ["2122", "212", "212"], false, 86, ""], ["rb_qareeb_musaddas_akhrab_makfoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस अख़रब मकफ़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ाइलातुन", ["221", "1221", "2122"], false, 88, ""], ["rb_qareeb_musaddas_akhrab_makfoof_mahzoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस अख़रब मकफ़ूफ़ महज़ूफ़", "मफ़ऊलु मफ़ाईलु फ़ाइलुन", ["221", "1221", "212"], false, 86, ""], ["rb_qareeb_musaddas_salim", "क़रीब", "बह्र-ए-क़रीब मुसद्दस सालिम", "मफ़ाईलुन मफ़ाईलुन फ़ाइलातुन", ["1222", "1222", "2122"], false, 86, ""], ["rb_qareeb_musaddas_makfoof", "क़रीब", "बह्र-ए-क़रीब मुसद्दस मकफ़ूफ़", "मफ़ाईलु मफ़ाईलु फ़ाइलातुन", ["1221", "1221", "2122"], false, 84, ""], ["rb_jadeed_musaddas_makhboon", "जदीद", "बह्र-ए-जदीद मुसद्दस मख़बून", "फ़इलातुन फ़इलातुन मफ़ाइलुन", ["1122", "1122", "1212"], false, 88, ""], ["rb_jadeed_musaddas_makhboon_adi", "जदीद", "बह्र-ए-जदीद मुसद्दस मख़बून (आदि फ़ाइलातुन)", "फ़ाइलातुन फ़इलातुन मफ़ाइलुन", ["2122", "1122", "1212"], false, 88, ""], ["rb_jadeed_musaddas_salim", "जदीद", "बह्र-ए-जदीद मुसद्दस सालिम", "फ़ाइलातुन फ़ाइलातुन मुस्तफ़इलुन", ["2122", "2122", "2212"], false, 86, ""], ["rb_jadeed_murabba_makhboon", "जदीद", "बह्र-ए-जदीद मुरब्बा मख़बून", "फ़इलातुन मफ़ाइलुन", ["1122", "1212"], false, 82, ""], ["rb_mushakil_musaddas_makfoof_mahzoof", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस मकफ़ूफ़ महज़ूफ़", "फ़ाइलातु मफ़ाईलु फ़ऊलुन", ["2121", "1221", "122"], false, 86, ""], ["rb_mushakil_musaddas_makfoof_maqsoor", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस मकफ़ूफ़ मक़सूर", "फ़ाइलातु मफ़ाईलु मफ़ाईल", ["2121", "1221", "1221"], false, 84, ""], ["rb_mushakil_musaddas_salim", "मुशाकिल", "बह्र-ए-मुशाकिल मुसद्दस सालिम", "फ़ाइलातुन मफ़ाईलुन मफ़ाईलुन", ["2122", "1222", "1222"], false, 84, ""], ["rb_rubai_akhrab_1", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ अबतर)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़े", ["221", "1212", "1222", "2"], false, 92, ""], ["rb_rubai_akhrab_2", "रुबाई", "बह्र-ए-रुबाई (अख़रब मकफ़ूफ़ मक़सूर)", "मफ़ऊलु मफ़ाईलु मफ़ाईलु फ़ऊल", ["221", "1221", "1221", "121"], false, 90, ""], ["rb_rubai_akhrab_3", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ मक़सूर)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलुन फ़अ", ["221", "1212", "1222", "21"], false, 88, ""], ["rb_rubai_akhrab_4", "रुबाई", "बह्र-ए-रुबाई (अख़रब मकफ़ूफ़ अबतर)", "मफ़ऊलु मफ़ाईलु मफ़ाईलुन फ़े", ["221", "1221", "1222", "2"], false, 88, ""], ["rb_rubai_akhrab_5", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ मुसब्बग़)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलु फ़ऊल", ["221", "1212", "1221", "121"], false, 86, ""], ["rb_rubai_akhrab_6", "रुबाई", "बह्र-ए-रुबाई (अख़रब मक़बूज़ महज़ूफ़)", "मफ़ऊलु मफ़ाइलुन मफ़ाईलु फ़अल", ["221", "1212", "1221", "12"], false, 86, ""], ["rb_rubai_akhram_1", "रुबाई", "बह्र-ए-रुबाई (अख़रम अस्लम अबतर)", "मफ़ऊलुन फ़ाइलुन मफ़ाईलुन फ़े", ["222", "212", "1222", "2"], false, 88, ""], ["rb_rubai_akhram_2", "रुबाई", "बह्र-ए-रुबाई (अख़रम मक़बूज़ महज़ूफ़)", "मफ़ऊलुन फ़ाइलुन मफ़ाईलु फ़अल", ["222", "212", "1221", "12"], false, 86, ""], ["rb_rubai_akhram_3", "रुबाई", "बह्र-ए-रुबाई (अख़रम मकफ़ूफ़ अबतर)", "मफ़ऊलुन मफ़ऊलु मफ़ाईलुन फ़े", ["222", "221", "1222", "2"], false, 84, ""], ["rb_rubai_akhram_4", "रुबाई", "बह्र-ए-रुबाई (अख़रम मकफ़ूफ़ महज़ूफ़)", "मफ़ऊलुन मफ़ऊलु मफ़ाईलु फ़अल", ["222", "221", "1221", "12"], false, 84, ""], ["rb_mir_30", "मीर / हिंदी", "बह्र-ए-मीर (30 मात्रा • प्रसिद्ध हिंदी बहर)", "फ़ेलुन × 7 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "22", "22", "2"], true, 72, "पत्ता पत्ता बूटा बूटा हाल हमारा जाने है\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है"], ["rb_mir_32", "मीर / हिंदी", "बह्र-ए-मीर मुज़ाफ़ (32 मात्रा)", "फ़ेलुन × 8 (11↔2)", ["22", "22", "22", "22", "22", "22", "22", "22"], true, 68, ""], ["rb_mir_28", "मीर / हिंदी", "हिंदी बहर / मीर (28 मात्रा)", "फ़ेलुन × 7 (11↔2)", ["22", "22", "22", "22", "22", "22", "22"], true, 66, ""], ["rb_mir_26", "मीर / हिंदी", "हिंदी बहर / मीर (26 मात्रा)", "फ़ेलुन × 6 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "22", "2"], true, 64, ""], ["rb_mir_24", "मीर / हिंदी", "हिंदी बहर (24 मात्रा)", "फ़ेलुन × 6 (11↔2)", ["22", "22", "22", "22", "22", "22"], true, 64, ""], ["rb_mir_22", "मीर / हिंदी", "हिंदी बहर (22 मात्रा)", "फ़ेलुन × 5 + फ़े (11↔2)", ["22", "22", "22", "22", "22", "2"], true, 62, ""], ["rb_mir_20", "मीर / हिंदी", "हिंदी बहर (20 मात्रा)", "फ़ेलुन × 5 (11↔2)", ["22", "22", "22", "22", "22"], true, 62, ""], ["rb_mir_18", "मीर / हिंदी", "हिंदी बहर (18 मात्रा)", "फ़ेलुन × 4 + फ़े (11↔2)", ["22", "22", "22", "22", "2"], true, 60, ""], ["rb_mir_16", "मीर / हिंदी", "हिंदी बहर (16 मात्रा • चौपाई-लय)", "फ़ेलुन × 4 (11↔2)", ["22", "22", "22", "22"], true, 60, ""], ["rb_hindi_212_long", "मीर / हिंदी", "हिंदी-उर्दू मिश्रित (२१२२ × 2 + २१२)", "फ़ाइलातुन फ़ाइलातुन फ़ाइलुन (तस्कीन)", ["2122", "2122", "212"], true, 84, ""], ["rb_hazaj_musamman_akhrab_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अख़रब महज़ूफ़", "मफ़ऊलु मफ़ाईलुन मफ़ऊलु फ़ऊलुन", ["221", "1222", "221", "122"], false, 94, ""], ["rb_hazaj_musaddas_akhrab_mahzoof", "हज़ज", "बह्र-ए-हज़ज मुसद्दस अख़रब महज़ूफ़", "मफ़ऊलु मफ़ाईलुन फ़ऊलुन", ["221", "1222", "122"], false, 92, ""], ["rb_hazaj_musaddas_majboob", "हज़ज", "बह्र-ए-हज़ज मुसद्दस मज्बूब", "मफ़ाईलुन मफ़ाईलुन फ़अल", ["1222", "1222", "12"], 0, 88, "राहत इंदौरी की विख्यात ‘बुलाती है मगर जाने का नईं’ इसी मधुर लघु-अंत हज़ज बहर में है।"], ["rb_ramal_musamman_abtar_fa", "रमल", "बह्र-ए-रमल मुसम्मन अबतर (२३ मात्रा)", "फ़ाइलातुन फ़ाइलातुन फ़ाइलातुन फ़ा", ["2122", "2122", "2122", "2"], false, 99, "आदमी की हर कहानी भूल कर देखा\nआज हमने इश्क को पहचान कर देखा"], ["rb_ramal_musamman_maqtoo_felun", "रमल", "बह्र-ए-रमल मुसम्मन मक़्तूअ (२५ मात्रा)", "फ़ाइलातुन फ़ाइलातुन फ़ाइलातुन फ़ेलुन", ["2122", "2122", "2122", "22"], false, 96, ""], ["rb_ramal_musamman_makhboon_abtar", "रमल", "बह्र-ए-रमल मुसम्मन मख़बून अबतर (२१ मात्रा)", "फ़ाइलातुन फ़इलातुन फ़इलातुन फ़ा", ["2122", "1122", "1122", "2"], false, 94, ""], ["rb_ramal_musaddas_abtar_fa", "रमल", "बह्र-ए-रमल मुसद्दस अबतर (१६ मात्रा)", "फ़ाइलातुन फ़ाइलातुन फ़ा", ["2122", "2122", "2"], false, 95, ""], ["rb_hazaj_musamman_abtar_fa", "हज़ज", "बह्र-ए-हज़ज मुसम्मन अबतर (२३ मात्रा)", "मफ़ाईलुन मफ़ाईलुन मफ़ाईलुन फ़ा", ["1222", "1222", "1222", "2"], false, 95, ""], ["rb_hazaj_musamman_maqtoo_felun", "हज़ज", "बह्र-ए-हज़ज मुसम्मन मक़्तूअ (२५ मात्रा)", "मफ़ाईलुन मफ़ाईलुन मफ़ाईलुन फ़ेलुन", ["1222", "1222", "1222", "22"], false, 93, ""]];
   var AROOZ_LEX = {"मैं": ["d"], "मै": ["d"], "हैं": ["d"], "है": ["d"], "हूँ": ["d"], "हूं": ["d"], "था": ["d"], "थी": ["d"], "थे": ["d"], "थीं": ["d"], "हो": ["d"], "ही": ["d"], "भी": ["d"], "तो": ["d"], "से": ["d"], "मे": ["d"], "में": ["d"], "पे": ["d"], "को": ["d"], "का": ["d"], "के": ["d"], "की": ["d"], "ने": ["d"], "ना": ["d"], "न": ["1"], "कि": ["1"], "कीं": ["d"], "सी": ["d"], "सा": ["d"], "सीं": ["d"], "ये": ["d"], "यह": ["d", "1"], "वो": ["d"], "वह": ["d", "1"], "जो": ["d"], "सो": ["d"], "क्या": ["d"], "क्यों": ["d"], "क्योंकि": ["21"], "या": ["d"], "ए": ["d"], "ऐ": ["d"], "ओ": ["d"], "व": ["1"], "और": ["21", "2"], "इक": ["2"], "एक": ["21", "2"], "दो": ["d"], "तुम": ["2"], "हम": ["2"], "तुझ": ["2"], "मुझ": ["2"], "इस": ["2"], "उस": ["2"], "इन": ["2"], "उन": ["2"], "सब": ["2"], "कब": ["2"], "अब": ["2"], "जब": ["2"], "तब": ["2"], "रब": ["2"], "तुझे": ["1d"], "मुझे": ["1d"], "उसे": ["1d"], "इसे": ["1d"], "किसे": ["1d"], "जिसे": ["1d"], "हमें": ["1d"], "तुम्हें": ["1d"], "उन्हें": ["1d"], "इन्हें": ["1d"], "मेरा": ["2d", "1d"], "मेरे": ["2d", "1d"], "मेरी": ["2d", "1d"], "मिरा": ["1d"], "मिरे": ["1d"], "मिरी": ["1d"], "तेरा": ["2d", "1d"], "तेरे": ["2d", "1d"], "तेरी": ["2d", "1d"], "तिरा": ["1d"], "तिरे": ["1d"], "तिरी": ["1d"], "तुम्हारा": ["12d"], "तुम्हारे": ["12d"], "तुम्हारी": ["12d"], "हमारा": ["12d"], "हमारे": ["12d"], "हमारी": ["12d"], "कोई": ["2d", "1d"], "सोई": ["2d"], "खोई": ["2d"], "रोई": ["2d"], "धोई": ["2d"], "हुआ": ["1d"], "हुई": ["1d"], "हुए": ["1d"], "हुये": ["1d"], "गया": ["1d"], "गई": ["1d"], "गए": ["1d"], "गये": ["1d"], "नहीं": ["1d"], "नही": ["1d"], "कहीं": ["1d"], "यहीं": ["1d"], "वहीं": ["1d"], "अभी": ["1d"], "कभी": ["1d"], "सभी": ["1d"], "तभी": ["1d"], "यही": ["1d"], "वही": ["1d"], "सही": ["1d"], "यहाँ": ["1d"], "वहाँ": ["1d"], "कहाँ": ["1d"], "जहाँ": ["1d"], "रहा": ["1d"], "रही": ["1d"], "रहे": ["1d"], "कहा": ["1d"], "कही": ["1d"], "कहे": ["1d"], "बहा": ["1d"], "सहा": ["1d"], "लिए": ["1d"], "लिये": ["1d"], "दिए": ["1d"], "दिये": ["1d"], "किए": ["1d"], "किये": ["1d"], "पिए": ["1d"], "जिए": ["1d"], "ले": ["d"], "लो": ["d"], "दे": ["d"], "जा": ["d"], "आ": ["d"], "खा": ["d"], "पी": ["d"], "जी": ["d"], "रो": ["d"], "कौन": ["21", "2"], "मौन": ["21"], "मौत": ["21"], "फौज": ["21"], "शौक": ["21"], "शौक़": ["21"], "दौर": ["21"], "ग़ौर": ["21"], "तौर": ["21"], "ख़्वाब": ["21"], "ख्वाब": ["21"], "ख़्वाबों": ["2d"], "ख्वाबों": ["2d"], "ख़्वाहिश": ["22"], "ख्वाहिश": ["22"], "ख़्वाहिशें": ["21d"], "ख्वाहिशें": ["21d"], "ख़्वार": ["21"], "ख्वार": ["21"], "ख़्वाजा": ["2d"], "ख़्वाह": ["21"], "ख़ुद": ["2"], "खुद": ["2"], "ख़ुदा": ["1d"], "खुदा": ["1d"], "ख़ुशी": ["1d"], "खुशी": ["1d"], "ख़ुशियाँ": ["11d"], "ख़ुशबू": ["2d"], "खुशबू": ["2d"], "ख़ामोश": ["221", "121"], "खामोश": ["221", "121"], "ख़मोश": ["121"], "खमोश": ["121"], "ख़याल": ["121"], "खयाल": ["121"], "ख्याल": ["121", "21"], "ख़यालों": ["12d"], "ख़यालात": ["1221"], "ज़्यादा": ["2d"], "ज्यादा": ["2d"], "ज़िन्दगी": ["21d"], "ज़िंदगी": ["21d"], "जिंदगी": ["21d"], "जिन्दगी": ["21d"], "बंदगी": ["21d"], "गंदगी": ["21d"], "ताज़गी": ["21d"], "सादगी": ["21d"], "मोहब्बत": ["122"], "मुहब्बत": ["122"], "मुरव्वत": ["122"], "तसव्वुर": ["122"], "तअल्लुक़": ["122"], "तअल्लुक": ["122"], "तबस्सुम": ["122"], "तरन्नुम": ["122"], "तग़ाफ़ुल": ["122"], "तकल्लुफ़": ["122"], "तसल्ली": ["12d"], "तजल्ली": ["12d"], "तमन्ना": ["12d"], "तमाशा": ["12d"], "तमाशे": ["12d"], "तबाही": ["12d"], "तबाह": ["121"], "इश्क़": ["21"], "इश्क": ["21"], "रश्क": ["21"], "मश्क़": ["21"], "अश्क": ["21"], "हुस्न": ["21"], "चश्म": ["21"], "ज़ख़्म": ["21"], "जख्म": ["21"], "रस्म": ["21"], "कस्म": ["21"], "बज़्म": ["21"], "नज़्म": ["21"], "रक़्स": ["21"], "नक़्श": ["21"], "वक़्त": ["21"], "वक्त": ["21"], "तख़्त": ["21"], "बख़्त": ["21"], "सख़्त": ["21"], "दोस्त": ["21", "2"], "दोस्ती": ["21d", "2d"], "गोश्त": ["21", "2"], "दश्त": ["21"], "मस्त": ["21"], "पस्त": ["21"], "दस्त": ["21"], "हस्त": ["21"], "वस्ल": ["21"], "फ़स्ल": ["21"], "अस्ल": ["21"], "नस्ल": ["21"], "क़त्ल": ["21"], "अक़्ल": ["21"], "शक्ल": ["21"], "नक़्ल": ["21"], "जुल्म": ["21"], "ज़ुल्म": ["21"], "इल्म": ["21"], "हिल्म": ["21"], "फ़िल्म": ["21"], "उम्र": ["21"], "क़ब्र": ["21"], "सब्र": ["21"], "ज़िक्र": ["21"], "फ़िक्र": ["21"], "शुक्र": ["21"], "मक्र": ["21"], "हिज्र": ["21"], "फ़ज्र": ["21"], "क़द्र": ["21"], "बद्र": ["21"], "सद्र": ["21"], "ज़ुल्फ़": ["21"], "जुल्फ": ["21"], "लुत्फ़": ["21"], "सिर्फ़": ["21"], "सिर्फ": ["21"], "हर्फ़": ["21"], "बर्फ़": ["21"], "ज़र्फ़": ["21"], "सर्फ़": ["21"], "ग़र्क़": ["21"], "फ़र्क़": ["21"], "दर्द": ["21"], "सर्द": ["21"], "मर्द": ["21"], "गर्द": ["21"], "ज़र्द": ["21"], "फ़र्द": ["21"], "अर्ज़": ["21"], "फ़र्ज़": ["21"], "क़र्ज़": ["21"], "मर्ज़": ["21"], "तर्ज़": ["21"], "ख़र्च": ["21"], "अर्श": ["21"], "फ़र्श": ["21"], "कर्ज़": ["21"], "मुश्त": ["21"], "ख़िश्त": ["21"], "उम्मीद": ["221", "121"], "उमीद": ["121"], "ज़माना": ["12d"], "ज़माने": ["12d"], "जमाने": ["12d"], "जमाना": ["12d"], "ज़मीन": ["121"], "ज़मीं": ["1d"], "जमीं": ["1d"], "दुनिया": ["2d", "11d"], "दरिया": ["2d", "11d"], "वगरना": ["12d"], "वरना": ["2d"], "वजूद": ["121"], "होकर": ["22"], "रुलाता": ["12d"], "तैराक": ["221"], "झील": ["21"], "आंखों": ["2d"], "आँखों": ["2d"], "आंख": ["21"], "आँख": ["21"], "आकर": ["2d"], "जाकर": ["2d"], "पाकर": ["2d"], "खोकर": ["2d"], "रोकर": ["2d"], "डूब": ["21"], "खूब": ["21"], "ख़ूब": ["21"], "अश्क़": ["21"], "मुश्किल": ["22"], "महफ़िल": ["22"], "महफिल": ["22"], "क़ातिल": ["22"], "कातिल": ["22"], "मंज़िल": ["22"], "मंजिल": ["22"], "हासिल": ["22"], "साहिल": ["22"], "दिलबर": ["22"], "हमदम": ["22"], "मौसम": ["22"], "शबनम": ["22"], "आलम": ["22"], "परचम": ["22"], "मरहम": ["22"], "रौशन": ["22"], "रोशन": ["22"], "मंज़र": ["22"], "ख़ंजर": ["22"], "पत्थर": ["22"], "ठोकर": ["22"], "अक्सर": ["22"], "बेहतर": ["22"], "कमतर": ["22"], "बदतर": ["22"], "जबकि": ["21"], "बल्कि": ["21"], "यानी": ["2d"], "यानि": ["21"], "फ़क़त": ["12"], "फ़कत": ["12"], "ग़लत": ["12"], "गलत": ["12"], "मदद": ["12"], "अदद": ["12"], "सनम": ["12"], "करम": ["12", "21"], "धरम": ["12", "21"], "भरम": ["12"], "क़सम": ["12"], "कसम": ["12"], "क़दम": ["12"], "कदम": ["12"], "अहम": ["12"], "कफ़न": ["12"], "चमन": ["12"], "बदन": ["12"], "वतन": ["12"], "तन्हाई": ["22d"], "तन्हा": ["2d"], "तन्हाइयों": ["221d"], "बेवफ़ा": ["d1d"], "बेख़ुदी": ["d1d"], "बेशुमार": ["d121"], "बेताब": ["d21"], "बेचैन": ["d21"], "बेज़ार": ["d21"], "बेक़रार": ["d121"], "बेकरार": ["d121"], "बेमिसाल": ["d121"], "बेहिसाब": ["d121"], "इंतज़ार": ["2121"], "इंतिज़ार": ["2121"], "इम्तिहान": ["2121"], "इम्तिहाँ": ["21d"], "इख़्तियार": ["2121"], "इंक़लाब": ["2121"], "इंकलाब": ["2121"], "इज़्तिराब": ["2121"], "इल्तिजा": ["21d"], "इब्तिदा": ["21d"], "इंतिहा": ["21d"], "एतबार": ["2121"], "ऐतबार": ["2121"], "एहसास": ["221"], "अहसास": ["221"], "एहसान": ["221"], "अहसान": ["221"], "इंसान": ["221"], "इंसाँ": ["2d"], "मुलाक़ात": ["1221"], "मुंतज़िर": ["212"], "मुसलसल": ["122"], "मुक़द्दर": ["122"], "मुकद्दर": ["122"], "मुकम्मल": ["122"], "मयस्सर": ["122"], "मुनासिब": ["122"], "मुसाफ़िर": ["122"], "मुहैया": ["12d"], "मुक़ाबिल": ["122"], "मसाइल": ["122"], "मशाइख़": ["122"], "हिन्दोस्ताँ": ["221d", "22d"], "हिंदोस्ताँ": ["221d", "22d"], "हिन्दुस्ताँ": ["221d", "22d"], "हिन्दुस्तान": ["22121", "2221"], "गुलसिताँ": ["21d"], "गुलिस्ताँ": ["12d"], "दास्ताँ": ["21d", "2d"], "आसमाँ": ["21d", "2d"], "आसमान": ["2121", "221"], "कारवाँ": ["21d"], "दरमियाँ": ["21d"], "मेहरबाँ": ["21d"], "मेहमाँ": ["21d"], "नौजवाँ": ["21d"], "बाग़बाँ": ["21d"], "पासबाँ": ["21d"], "राज़दाँ": ["21d"], "क़द्रदाँ": ["21d"], "नग़्मा": ["2d"], "नग़मा": ["2d"], "नग़्मे": ["2d"], "नग़मे": ["2d"], "लम्हा": ["2d"], "लम्हे": ["2d"], "लम्हों": ["2d"], "रस्ता": ["2d"], "रस्ते": ["2d"], "रास्ता": ["2d"], "रास्ते": ["2d"], "रिश्ता": ["2d"], "रिश्ते": ["2d"], "फ़रिश्ता": ["12d"], "फ़रिश्ते": ["12d"], "क़िस्मत": ["22"], "किस्मत": ["22"], "जन्नत": ["22"], "हिम्मत": ["22"], "शौहरत": ["22"], "दौलत": ["22"], "हसरत": ["22"], "नफ़रत": ["22"], "राहत": ["22"], "राहतें": ["21d"], "चाहत": ["22"], "चाहतें": ["21d"], "आदत": ["22"], "सूरत": ["22"], "मूरत": ["22"], "सीरत": ["22"], "ग़फ़लत": ["22"], "ज़ुल्मत": ["22"], "फ़ितरत": ["22"], "इज़्ज़त": ["22"], "उल्फ़त": ["22"], "ख़ल्वत": ["22"], "क़ीमत": ["22"], "रौनक़": ["22"], "हसरतें": ["21d"], "आशिक़": ["22"], "आशिक़ी": ["21d"], "दीवानगी": ["221d"], "आवारगी": ["221d"], "शाइस्तगी": ["221d"], "पाकीज़गी": ["221d"], "अफ़सुर्दगी": ["221d"], "चाहिए": ["21d"], "चाहिये": ["21d"], "कीजिए": ["21d"], "लीजिए": ["21d"], "दीजिए": ["21d"], "कीजे": ["2d"], "लीजे": ["2d"], "दीजे": ["2d"], "समझिए": ["11d", "21d"], "दिल": ["2"], "ग़म": ["2"], "गम": ["2"], "शब": ["2"], "लब": ["2"], "दम": ["2"], "कम": ["2"], "नम": ["2"], "तक": ["2"], "हर": ["2"], "पर": ["2"], "कर": ["2"], "मर": ["2"], "सर": ["2"], "घर": ["2"], "डर": ["2"], "बर": ["2"], "भर": ["2"], "दर": ["2"], "गुल": ["2"], "दिलकश": ["22"], "दिलदार": ["221"], "नादाँ": ["2d"], "नादान": ["221"], "दीवाना": ["22d"], "दीवाने": ["22d"], "परवाना": ["22d"], "परवाने": ["22d"], "अफ़साना": ["22d"], "अफ़साने": ["22d"], "वीराना": ["22d"], "वीराने": ["22d"], "मैख़ाना": ["22d"], "पैमाना": ["22d"], "बहाना": ["12d"], "बहाने": ["12d"], "ठिकाना": ["12d"], "नज़राना": ["22d"], "विसाल": ["121"], "विशाल": ["121"], "जमाल": ["121"], "कमाल": ["121"], "सवाल": ["121"], "जवाब": ["121"], "शबाब": ["121"], "हिसाब": ["121"], "किताब": ["121"], "नक़ाब": ["121"], "शराब": ["121"], "ख़राब": ["121"], "गुलाब": ["121"], "गुबार": ["121"], "ग़ुबार": ["121"], "क़रार": ["121"], "करार": ["121"], "बहार": ["121"], "चराग़": ["121"], "चिराग़": ["121"], "चराग़ाँ": ["12d"], "चिराग़ाँ": ["12d"], "नौबहार": ["2121"], "मकाँ": ["1d"], "मकान": ["121"], "जवाँ": ["1d"], "जवान": ["121"], "बयाँ": ["1d"], "बयान": ["121"], "निशाँ": ["1d"], "निशान": ["121"], "गुमाँ": ["1d"], "गुमान": ["121"], "ज़बाँ": ["1d"], "ज़बान": ["121"], "दलील": ["121"], "ख़लील": ["121"], "जलील": ["121"], "अज़ीज़": ["121"], "लज़ीज़": ["121"], "मरीज़": ["121"], "नसीब": ["121"], "क़रीब": ["121"], "हबीब": ["121"], "ग़रीब": ["121"], "रक़ीब": ["121"], "अजीब": ["121"], "हसीन": ["121"], "हसीं": ["1d"], "यकीन": ["121"], "यक़ीन": ["121"], "जुनूँ": ["1d"], "जुनून": ["121"], "सुकूँ": ["1d"], "सुकून": ["121"], "फ़ुसूँ": ["1d"], "रंजिश": ["22"], "साज़िश": ["22"], "कोशिश": ["22"], "बारिश": ["22"], "गर्दिश": ["22"], "बंदिश": ["22"], "ख़लिश": ["12"], "तपिश": ["12"], "कशिश": ["12"], "रविश": ["12"], "शायद": ["22"], "लेकिन": ["22"], "मगर": ["12"], "अगर": ["12"], "फ़िर": ["2"], "फिर": ["2"], "बहुत": ["12"], "अजब": ["12"], "ग़ज़ब": ["12"], "तलब": ["12"], "अदब": ["12"], "सबब": ["12"], "समझ": ["12"], "सफ़र": ["12"], "असर": ["12"], "ख़बर": ["12"], "नज़र": ["12"], "शजर": ["12"], "क़मर": ["12"], "सहर": ["12"], "बशर": ["12"], "इधर": ["12"], "उधर": ["12"], "जिधर": ["12"], "किधर": ["12"], "ग़ज़ल": ["12"], "अज़ल": ["12"], "कँवल": ["12"], "निकल": ["12"], "बदल": ["12"], "संभल": ["12"], "तरफ़": ["12"], "जगह": ["12"], "वजह": ["12", "2"], "तरह": ["12", "2"], "सुबह": ["12", "2"], "सुब्ह": ["21", "2"], "शहर": ["21", "12"], "बहर": ["21", "12"], "ज़हर": ["21", "12"], "क़हर": ["21", "12"], "लहर": ["12"], "नहर": ["12"], "पहर": ["12"], "ठहर": ["12"], "शमा": ["21", "1d"], "शम्अ": ["21"], "प्यार": ["21"], "यार": ["21"], "याद": ["21"], "रात": ["21"], "बात": ["21"], "शाम": ["21"], "जाम": ["21"], "नाम": ["21"], "काम": ["21"], "दाम": ["21"], "आम": ["21"], "चाँद": ["21"], "साँस": ["21"], "खाक": ["21"], "ख़ाक": ["21"], "पाक": ["21"], "चाक": ["21"], "आग": ["21"], "बाग़": ["21"], "दाग़": ["21"], "राग": ["21"], "जाल": ["21"], "हाल": ["21"], "साल": ["21"], "चाल": ["21"], "काल": ["21"], "हाथ": ["21"], "साथ": ["21"], "ताज": ["21"], "राज": ["21"], "राज़": ["21"], "साज़": ["21"], "नाज़": ["21"], "आज": ["21"], "चीज़": ["21"], "चीज": ["21"], "पीर": ["21"], "तीर": ["21"], "नीर": ["21"], "मीर": ["21"], "धीर": ["21"], "भीड़": ["21"], "नींद": ["21"], "धूप": ["21"], "रूप": ["21"], "ख़ून": ["21"], "नूर": ["21"], "दूर": ["21"], "चूर": ["21"], "हवा": ["1d"], "दवा": ["1d"], "दुआ": ["1d"], "वफ़ा": ["1d"], "सज़ा": ["1d"], "अदा": ["1d"], "फ़िज़ा": ["1d"], "रज़ा": ["1d"], "क़ज़ा": ["1d"], "सदा": ["1d"], "सिवा": ["1d"], "घना": ["1d"], "बना": ["1d"], "सुना": ["1d"], "चुना": ["1d"], "गुनाह": ["121"], "पनाह": ["121"], "निगाह": ["121"], "सियाह": ["121"], "रंग": ["21", "2"], "संग": ["21", "2"], "तंग": ["21", "2"], "जंग": ["21", "2"], "ढंग": ["21", "2"], "अंग": ["21", "2"], "चाँदनी": ["21d"], "रोशनी": ["21d"], "रौशनी": ["21d"], "शाइरी": ["21d"], "शायरी": ["21d"], "आदमी": ["21d"], "आँसू": ["2d"], "आँखें": ["2d"], "साँसें": ["2d"], "बातें": ["2d"], "रातें": ["2d"], "यादें": ["2d"], "राहें": ["2d"], "बाँहें": ["2d"], "दुख": ["2"], "सुख": ["2"], "मुख": ["2"], "रुख़": ["2"], "आह": ["21"], "राह": ["21"], "चाह": ["21"], "वाह": ["21"], "माह": ["21"], "होश": ["21"], "जोश": ["21"], "दोश": ["21"], "कोश": ["21"], "बाद": ["21"], "शाद": ["21"], "दाद": ["21"], "तय": ["2"], "मय": ["2"], "नय": ["2"], "जय": ["2"], "लय": ["2"], "दिन": ["2"], "बिन": ["2"], "गिन": ["2"], "छिन": ["2"], "मिल": ["2"], "खिल": ["2"], "सिल": ["2"], "होने": ["2d"], "जाने": ["2d"], "आने": ["2d"], "रोने": ["2d"], "सोने": ["2d"], "खोने": ["2d"], "पाने": ["2d"], "लाने": ["2d"], "गाने": ["2d"], "देने": ["2d"], "लेने": ["2d"], "जीने": ["2d"], "पीने": ["2d"], "सीने": ["2d"], "होता": ["2d"], "होती": ["2d"], "होते": ["2d"], "आता": ["2d"], "आती": ["2d"], "आते": ["2d"], "जाता": ["2d"], "जाती": ["2d"], "जाते": ["2d"], "आए": ["2d"], "जाए": ["2d"], "लाए": ["2d"], "पाए": ["2d"], "गाए": ["2d"], "आओ": ["2d"], "जाओ": ["2d"], "लाओ": ["2d"], "पाओ": ["2d"], "जीते": ["2d"], "रहते": ["2d"], "कहते": ["2d"], "बहते": ["2d"], "सहते": ["2d"], "लड़ते": ["2d"], "मरते": ["2d"], "करते": ["2d"], "डरते": ["2d"], "चलते": ["2d"], "जलते": ["2d"], "मिलते": ["2d"], "खिलते": ["2d"], "चले": ["1d"], "मिले": ["1d"], "मिलें": ["1d"], "जले": ["1d"], "ढले": ["1d"], "गले": ["1d"], "करे": ["1d"], "भरे": ["1d"], "डरे": ["1d"], "मरे": ["1d"], "धरे": ["1d"], "सके": ["1d"], "बने": ["1d"], "सुने": ["1d"], "रुके": ["1d"], "झुके": ["1d"], "उठे": ["1d"], "कदे": ["1d"], "हँसे": ["1d"], "बसे": ["1d"], "फँसे": ["1d"], "पत्ता": ["2d"], "बूटा": ["2d"], "सारा": ["2d"], "सारे": ["2d"], "सारी": ["2d"], "आगे": ["2d"], "पीछे": ["2d"], "नीचे": ["2d"], "ऊपर": ["22"], "ऐसा": ["2d"], "ऐसी": ["2d"], "ऐसे": ["2d"], "वैसा": ["2d"], "वैसी": ["2d"], "कैसा": ["2d"], "कैसी": ["2d"], "जैसा": ["2d"], "जैसी": ["2d"], "अच्छा": ["2d"], "अच्छे": ["2d"], "सच्चा": ["2d"], "कच्चा": ["2d"], "बच्चा": ["2d"], "बच्चे": ["2d"], "हज़ारों": ["12d"], "लाखों": ["2d"], "करोड़ों": ["12d"], "गुलों": ["1d"], "दिलों": ["1d"], "लबों": ["1d"], "ग़मों": ["1d"], "शबों": ["1d"], "सितारों": ["12d"], "किनारों": ["12d"], "इशारों": ["12d"], "सहारों": ["12d"], "सितारे": ["12d"], "किनारे": ["12d"], "इशारे": ["12d"], "सहारे": ["12d"], "नज़ारे": ["12d"], "बहारें": ["12d"], "पुकारें": ["12d"], "पर्वत": ["22"], "हिमालय": ["122"], "गंगा": ["2d"], "पिघलनी": ["12d"], "निकलनी": ["12d"], "बदलनी": ["12d"], "संभलनी": ["12d"], "निकलना": ["12d"], "निकले": ["2d"], "बिछड़े": ["2d"], "दुखाने": ["12d"], "जगाने": ["12d"], "सुनाने": ["12d"], "दिखाने": ["12d"], "भुलाने": ["12d"], "मनाने": ["12d"], "बनाने": ["12d"], "छुपाने": ["12d"], "बचाने": ["12d"], "उठाने": ["12d"], "मिटाने": ["12d"], "लगाने": ["12d"], "सजाने": ["12d"], "जलाने": ["12d"], "चुकाने": ["12d"], "बुलबुलें": ["21d"], "बुलबुल": ["22"], "गुलशन": ["22"], "कारोबार": ["2221", "2121"], "अरमान": ["221"], "अरमाँ": ["2d"], "तलवार": ["221"], "तलबगार": ["1221"], "ख़रीदार": ["1221"], "बाज़ार": ["221"], "आख़िर": ["22"], "आखिर": ["22"], "ग़ालिब": ["22"], "साया": ["2d"], "साये": ["2d"], "देखा": ["2d"], "देखे": ["2d"], "देखी": ["2d"], "आया": ["2d"], "आयी": ["2d"], "आये": ["2d"], "पाया": ["2d"], "लाया": ["2d"], "गाया": ["2d"], "छोड़": ["21"], "तोड़": ["21"], "मोड़": ["21"], "जोड़": ["21"], "वालों": ["2d"], "वाले": ["2d"], "वाली": ["2d"], "वाला": ["2d"], "कितना": ["2d"], "कितने": ["2d"], "कितनी": ["2d"], "अपना": ["2d"], "अपने": ["2d"], "अपनी": ["2d"], "सपना": ["2d"], "सपने": ["2d"], "चुपके": ["2d"], "काग़ज़": ["22"], "कश्ती": ["2d"], "पानी": ["2d"], "रानी": ["2d"], "कहानी": ["12d"], "निशानी": ["12d"], "जवानी": ["12d"], "दीवानी": ["22d"], "बचपन": ["22"], "धड़कन": ["22"], "उलझन": ["22"], "अनबन": ["22"], "सावन": ["22"], "आँगन": ["22"], "जीवन": ["22"], "दर्पण": ["22"], "अर्पण": ["22"], "सपनों": ["2d"], "अपनों": ["2d"], "आरज़ू": ["21d"], "गुफ़्तगू": ["21d"], "रू": ["d"], "ब": ["1"], "शिकार": ["121"], "गुज़र": ["12"], "गुज़रा": ["2d"], "गुज़रे": ["2d"], "गुज़री": ["2d"], "किसी": ["1d"], "इसी": ["1d"], "उसी": ["1d"], "जिसकी": ["2d"], "इसकी": ["2d"], "उसकी": ["2d"], "उनकी": ["2d"], "इनकी": ["2d"], "तुमको": ["2d"], "हमको": ["2d"], "मुझको": ["2d"], "तुझको": ["2d"], "उसको": ["2d"], "इसको": ["2d"], "सबको": ["2d"], "चेहरा": ["2d"], "चेहरे": ["2d"], "पहरा": ["2d"], "गहरा": ["2d"], "गहरे": ["2d"], "सहरा": ["2d"], "पर्दा": ["2d"], "पर्दे": ["2d"], "मुर्दा": ["2d"], "चर्चा": ["2d"], "कतरा": ["2d"], "क़तरा": ["2d"], "क़तरे": ["2d"], "नख़रा": ["2d"], "सदमा": ["2d"], "सदमे": ["2d"], "रुक़्आ": ["2d"], "क़िस्सा": ["2d"], "क़िस्से": ["2d"], "हिस्सा": ["2d"], "हिस्से": ["2d"], "ग़ुस्सा": ["2d"], "ग़ुस्से": ["2d"], "गुज़ारा": ["12d"], "ज़िम्मा": ["2d"], "सूद": ["21"], "उधार": ["121"], "क़र्ज़दार": ["2121"], "सरकार": ["221"], "इज़हार": ["221"], "इक़रार": ["221"], "इंकार": ["221"], "दीदार": ["221"], "बीमार": ["221"], "लाचार": ["221"], "ग़मख़्वार": ["221"], "ग़मगीन": ["221"], "रंगीन": ["221"], "संगीन": ["221"], "नमकीन": ["221"], "तसकीन": ["221"], "तस्कीन": ["221"], "आग़ाज़": ["221"], "अंजाम": ["221"], "पैग़ाम": ["221"], "बदनाम": ["221"], "आराम": ["221"], "इल्ज़ाम": ["221"], "एहराम": ["221"], "तक़दीर": ["221"], "तस्वीर": ["221"], "तदबीर": ["221"], "तहरीर": ["221"], "तहक़ीर": ["221"], "तासीर": ["221"], "जागीर": ["221"], "ज़ंजीर": ["221"], "शमशीर": ["221"], "तक्सीर": ["221"], "मशहूर": ["221"], "मजबूर": ["221"], "मंसूर": ["221"], "मग़रूर": ["221"], "दस्तूर": ["221"], "मंज़ूर": ["221"], "नासूर": ["221"], "भरपूर": ["221"], "ग़मग़ुसार": ["2121"], "फ़रियाद": ["221"], "फ़रियादी": ["22d"], "अतफ़ाल": ["221"], "बाज़ीचा": ["22d"], "दुनियादारी": ["222d", "1122d"], "वफ़ादारी": ["122d"], "ईमानदारी": ["222d", "2212d"], "ख़ूबसूरत": ["2122"], "ख़ुशनसीब": ["2121"], "बदनसीब": ["2121"], "हमनशीं": ["21d"], "हमसफ़र": ["212"], "हमनवा": ["21d"], "हमज़बाँ": ["21d"], "हमख़याल": ["2121"], "हमराज़": ["221"], "बेज़बाँ": ["d1d"], "बेनिशाँ": ["d1d"], "बेगुनाह": ["d121"], "बेपनाह": ["d121"], "मेहरबान": ["2121"], "आशना": ["21d"], "दास्तान": ["2121", "221"], "गुलिस्तान": ["1221"], "रेगिस्तान": ["2221", "2121"], "क़ब्रिस्तान": ["2221", "2121"], "पाकिस्तान": ["2221", "2121"], "मुस्कान": ["221"], "इम्कान": ["221"], "तूफ़ान": ["221"], "तूफ़ाँ": ["2d"], "शीशा": ["2d"], "शीशे": ["2d"], "मीठा": ["2d"], "मीठे": ["2d"], "सूखा": ["2d"], "सूखे": ["2d"], "भूखा": ["2d"], "जूठा": ["2d"], "झूठा": ["2d"], "झूठे": ["2d"], "टूटा": ["2d"], "टूटे": ["2d"], "छूटा": ["2d"], "छूटे": ["2d"], "रूठा": ["2d"], "रूठे": ["2d"], "लूटा": ["2d"], "फूटा": ["2d"], "बैठा": ["2d"], "बैठे": ["2d"], "बैठी": ["2d"], "खड़ा": ["1d"], "खड़े": ["1d"], "खड़ी": ["1d"], "पड़ा": ["1d"], "पड़े": ["1d"], "पड़ी": ["1d"], "बड़ा": ["1d"], "बड़े": ["1d"], "बड़ी": ["1d"], "चला": ["1d"], "चली": ["1d"], "मिला": ["1d"], "मिली": ["1d"], "खिला": ["1d"], "खिली": ["1d"], "जला": ["1d"], "जली": ["1d"], "ढला": ["1d"], "ढली": ["1d"], "हुईं": ["1d"], "रहीं": ["1d"], "गईं": ["1d"], "चलीं": ["1d"], "मिलीं": ["1d"], "फकत": ["12"], "खुशियाँ": ["11d"], "खुशियां": ["11d"], "मुलाकात": ["1221"], "आरजू": ["21d"], "हिन्दोस्तान": ["22121", "2221"], "सँभल": ["12"], "संभलना": ["12d"], "सँभलना": ["12d"], "संवरना": ["12d"], "सँवरना": ["12d"], "अंधेरा": ["12d"], "अँधेरा": ["12d"], "अंधेरे": ["12d"], "अँधेरे": ["12d"], "हंसना": ["2d", "1d"], "हँसना": ["1d"], "फंसना": ["2d", "1d"], "फँसना": ["1d"], "गरम": ["12", "21"], "नरम": ["12", "21"], "शरम": ["12", "21"], "उमर": ["12", "21"], "खतम": ["12", "21"], "ख़त्म": ["21"], "खत्म": ["21"], "सबर": ["21", "12"], "कबर": ["21"], "जिकर": ["21"], "फिकर": ["21"], "शुकर": ["21"], "अकल": ["21"], "शकल": ["21"], "नकल": ["21"], "हुसन": ["21"], "जखम": ["21"], "रसम": ["21"], "फरज": ["21"], "करज": ["21"], "अरज": ["21"], "दरद": ["21"], "सरद": ["21"], "मरद": ["21"], "बरफ": ["21"], "वकत": ["21"], "तखत": ["21"], "सखत": ["21"], "जुलम": ["21"], "इलम": ["21"], "रिवाज": ["121"], "रिवाज़": ["121"], "रिवाजे": ["12d"], "रिवाज़े": ["12d"], "दरख़्त": ["121"], "दरख़्तों": ["12d"], "दरख्तों": ["12d"], "खूबसूरत": ["2122"], "सुकूत": ["121"], "ख़िज़ाँ": ["1d"], "रंज": ["21"], "सख़्ती": ["2d"], "हस्ती": ["2d"], "बस्ती": ["2d"], "मस्ती": ["2d"], "जिन्हें": ["1d"], "किन्हें": ["1d"], "उन्होंने": ["12d"], "इन्होंने": ["12d"], "जिन्होंने": ["12d"], "किन्होंने": ["12d"], "कन्हैया": ["12d"], "नन्हा": ["1d"], "नन्हे": ["1d"], "नन्ही": ["1d"], "कुम्हार": ["121"], "दुल्हन": ["22"], "मल्हार": ["121"], "अल्हड़": ["22"], "लम्हात": ["221"], "फ़रहाद": ["221"], "फरहाद": ["221"], "असद": ["12"], "जुज़": ["2"], "मर्ग": ["21"], "इलाज": ["121"], "उम्मीदें": ["22d", "12d"], "उम्मीदों": ["22d", "12d"], "ख़ामोशी": ["22d", "12d"], "खामोशी": ["22d", "12d"], "ख़मोशी": ["12d"], "खमोशी": ["12d"], "कैसे": ["2d"], "जैसे": ["2d"], "वैसे": ["2d"], "प्यारे": ["2d"], "प्यारी": ["2d"], "प्यारा": ["2d"], "जितने": ["2d"], "उतने": ["2d"], "अज़ीयत": ["122"], "तबीयत": ["122"], "नसीहत": ["122"], "वसीयत": ["122"], "कयामत": ["122"], "क़यामत": ["122"], "इनायत": ["122"], "हिदायत": ["122"], "शिकायत": ["122"], "मनाया": ["12d"], "निभाया": ["12d"], "सुनाया": ["12d"], "दिखाया": ["12d"], "भुलाया": ["12d"], "बनाया": ["12d"], "जगाया": ["12d"], "लगाया": ["12d"], "सजाया": ["12d"], "बचाया": ["12d"], "छुपाया": ["12d"], "गिराया": ["12d"], "उठाया": ["12d"], "गँवाया": ["12d"], "कमाया": ["12d"], "हँसाया": ["12d"], "रुलाया": ["12d"], "अधूरी": ["12d"], "अधूरा": ["12d"], "अधूरे": ["12d"], "ज़रूरी": ["12d"], "जरूरी": ["12d"], "ज़रूरत": ["122"], "जरूरत": ["122"], "सवेरा": ["12d"], "सवेरे": ["12d"], "बसेरा": ["12d"], "बसेरे": ["12d"], "किराया": ["12d"], "पराया": ["12d"], "पराये": ["12d"], "यूँ": ["d"], "ज्यूँ": ["d"], "त्यों": ["d"], "लगती": ["2d"], "लगता": ["2d"], "लगते": ["2d"], "चलती": ["2d"], "चलता": ["2d"], "उनसे": ["2d"], "इनसे": ["2d"], "हमसे": ["2d"], "तुमसे": ["2d"], "मुझसे": ["2d"], "तुझसे": ["2d"], "उससे": ["2d"], "इससे": ["2d"], "जिससे": ["2d"], "किससे": ["2d"], "उनने": ["2d"], "हमने": ["2d"], "तुमने": ["2d"], "उसने": ["2d"], "इसने": ["2d"], "जिसने": ["2d"], "किसने": ["2d"], "सबने": ["2d"], "उनमें": ["2d"], "इनमें": ["2d"], "हममें": ["2d"], "तुममें": ["2d"], "उसमें": ["2d"], "इसमें": ["2d"], "जिसमें": ["2d"], "किसमें": ["2d"], "उनपर": ["22"], "इनपर": ["22"], "हमपर": ["22"], "तुमपर": ["22"], "उसपर": ["22"], "इसपर": ["22"], "दौलतें": ["21d"], "सूरतें": ["21d"], "आदतें": ["21d"], "बरस": ["12"], "चमक": ["12"], "शामों": ["2d"], "बाहर": ["22"], "उजाला": ["12d"], "किया": ["1d"], "जिया": ["1d"], "दिया": ["1d"], "लिया": ["1d"], "पिया": ["1d"], "गली": ["1d"], "कली": ["1d"], "हज़ार": ["121"], "हजार": ["121"], "बार": ["21"], "नासेह": ["22"], "नासिह": ["22"], "नईं": ["2"], "नइ": ["2"], "नइँ": ["2"], "चारासाज़": ["2121"], "चारासाज": ["2121"], "ग़मगुसार": ["2121"], "गमगुसार": ["2121"], "गुसार": ["121"], "दिलजू": ["2d"], "नुमाइश": ["122"], "सराब": ["121"], "हबाब": ["121"], "हक़ीक़त": ["122"], "हकीकत": ["122"], "मालूम": ["221"], "पामाल": ["221"], "उजाले": ["12d"], "दुकाँ": ["1d"], "रस्तों": ["2d"], "छोटा": ["2d"], "सितम": ["12"], "लोग": ["21"], "माँ": ["d"], "बुलाती": ["12d"], "बुलाता": ["12d"], "बुलाते": ["12d"], "रखने": ["2d"], "चखने": ["2d"], "लिखने": ["2d"], "जाएँगे": ["21d"], "जाएंगे": ["21d"], "आएँगे": ["21d"], "आएंगे": ["21d"], "पाएँगे": ["21d"], "पाएंगे": ["21d"], "रोएँगे": ["21d"], "सोएँगे": ["21d"], "खोएँगे": ["21d"], "होएँगे": ["21d"], "गाएँगे": ["21d"], "लाएँगे": ["21d"], "खाएँगे": ["21d"], "बनाएँगे": ["121d"], "दिखाएँगे": ["121d"], "सुनाएँगे": ["121d"], "भुलाएँगे": ["121d"], "मनाएँगे": ["121d"], "निभाएँगे": ["121d"], "जलाएँगे": ["121d"], "चलाएँगे": ["121d"], "चुराएँगे": ["121d"], "उठाएँगे": ["121d"], "सजाएँगे": ["121d"]};
 
   var DEV_DIGITS = ["०","१","२","३","४","५","६","७","८","९"];
@@ -45040,6 +45331,28 @@ window.addEventListener("beforeunload", function() {
       if (nk) NORM_INDEX[nk] = w;
       if (ALL_KEYS.indexOf(w) === -1) ALL_KEYS.push(w);
     });
+    var KC_CURATED_LITERARY_WORDS = [
+      ["शृंखला", "क्रमबद्ध कड़ी, लड़ी, सिलसिला, माला, तारतम्य", "हिं", ["कड़ी", "लड़ी", "क्रम", "माला", "श्रेणी", "अनुक्रम", "परम्परा"], ["सिलसिला", "तसल्सुल", "ज़ंजीर", "कतार"], "विच्छेद", "212", ["शृङ्खला", "श्रृंखला", "श्रेणि", "आवलि", "परम्परा"]],
+      ["श्रृंखला", "क्रमबद्ध कड़ी, लड़ी, सिलसिला, माला, तारतम्य", "हिं", ["शृंखला", "कड़ी", "लड़ी", "क्रम", "माला", "श्रेणी"], ["सिलसिला", "तसल्सुल", "ज़ंजीर"], "विच्छेद", "212", ["शृङ्खला", "आवलि", "श्रेणि", "परम्परा"]],
+      ["चंदन", "सुगंधित शीतल वृक्ष व उसका सुवासित लेप; पवित्रता व शीतलता का काव्य-प्रतीक", "हिं", ["चन्दन", "मलयाचल", "श्रीखंड", "सुगंध-काष्ठ"], ["संदल", "संदली", "अबीर"], "दाह / ताप", "211", ["चन्दनम्", "श्रीखण्ड", "मलयज", "गन्धसार", "हरिचन्दन"]],
+      ["चन्दन", "सुगंधित शीतल वृक्ष व उसका सुवासित लेप; पवित्रता व शीतलता का काव्य-प्रतीक", "हिं", ["चंदन", "श्रीखंड", "मलयज", "गंधसार"], ["संदल", "संदली"], "दाह / ताप", "211", ["चन्दनम्", "श्रीखण्ड", "मलयज", "गन्धसार", "हरिचन्दन"]],
+      ["संवेदना", "गहरी अनुभूति, सहानुभूति, हृदय की कोमल पीड़ा या स्पंदन", "हिं", ["अनुभूति", "करुणा", "सहानुभूति", "भावुकता", "मर्म"], ["एहसास", "जज़्बात", "दर्द-ए-दिल", "रक़्क़त"], "संवेदनहीनता", "2212", ["सम्वेदना", "अनुकम्पा", "करुणा", "सहृदयता"]],
+      ["सृजन", "नव-निर्माण, रचना करना, कला या काव्य की उत्पत्ति", "हिं", ["निर्माण", "रचना", "उत्पत्ति", "आविष्कार"], ["तख़्लीक़", "ईजाद", "तामीर"], "ध्वंस / विनाश", "111", ["सृष्टि", "सर्जना", "निर्माणम्", "उद्भव"]],
+      ["सौंदर्य", "सुंदरता, लावण्य, शोभा, मनमोहक रूप-माधुरी", "हिं", ["सुंदरता", "शोभा", "छवि", "माधुर्य", "कांति"], ["हुस्न", "जमाल", "ख़ूबसूरती", "ज़ेबाई"], "कुरूपता", "221", ["सौन्दर्यम्", "लावण्यम्", "चारुता", "सुषमा", "कान्ति"]],
+      ["अभिव्यक्ति", "मन के भावों व विचारों को वाणी, लेखनी या कला से प्रकट करना", "हिं", ["प्रकटीकरण", "कथन", "बयान", "प्रकाश"], ["इज़हार", "बयाँ", "ताबीर"], "मौन / गोपन", "1121", ["अभिव्यञ्जन", "प्रकाशनम्", "वाग्व्यक्ति"]],
+      ["पैरहन", "वस्त्र, कपड़ा, पोशाक, लिबास, परिधान", "उ", ["वस्त्र", "कपड़ा", "परिधान", "पहनावा", "वेश"], ["लिबास", "पोशाक", "जामा", "क़बा"], "नग्नता", "212", ["वसनम्", "अम्बरम्", "परिधानम्", "चीरम्"]],
+      ["प्रकृति", "निसर्ग, कुदरत, सृष्टि का स्वाभाविक रूप या स्वभाव", "हिं", ["निसर्ग", "सृष्टि", "स्वभाव", "धरा-रूप"], ["क़ुदरत", "फ़ितरत", "कायनात"], "विकृति", "111", ["निसर्गः", "स्वभावः", "सृष्टिः", "जगत्"]],
+      ["कविता", "छंदोबद्ध या लययुक्त भावपूर्ण साहित्यिक रचना", "हिं", ["काव्य", "पद्य", "गीत", "छंद", "रचना"], ["शायरी", "नज़्म", "कलाम", "सुख़न"], "गद्य", "112", ["काव्यम्", "पद्यम्", "कवित्तम्", "सूक्तिः"]],
+      ["आदमी", "मनुष्य, मानव, व्यक्ति, नर", "उ", ["मनुष्य", "मानव", "इंसान", "व्यक्ति", "नर"], ["इंसान", "बशर", "शख़्स", "बंदा"], "", "212", ["मनुष्यः", "मानवः", "नरः", "पुरुषः"]],
+      ["कहानी", "कथा, आख्यान, वृत्तांत, किस्सा", "हिं", ["कथा", "गाथा", "वृत्तांत", "आख्यान"], ["क़िस्सा", "दास्तान", "अफ़साना", "फ़साना"], "", "122", ["कथा", "आख्यायिका", "वृत्तान्तः", "गाथा"]]
+    ];
+    KC_CURATED_LITERARY_WORDS.forEach(function(cw) {
+      var wKey = cw[0];
+      DICT[wKey] = { word: wKey, m: cw[1], l: cw[2], h: cw[3] || [], u: cw[4] || [], a: cw[5] || "", w: cw[6] || "", s: cw[7] || [], src: "काव्य चौपाल प्रामाणिक साहित्य-कोश", verified: true };
+      var nkC = stripNuqta(wKey);
+      if (nkC) NORM_INDEX[nkC] = wKey;
+      if (ALL_KEYS.indexOf(wKey) === -1) ALL_KEYS.push(wKey);
+    });
     if (typeof window.kcEnsureExtraDictMerged === "function") { try { window.kcEnsureExtraDictMerged(); } catch (e) {} }
     if (!_guruSynced2579 && window.KC_GURU_HOOKS) {
       _guruSynced2579 = true;
@@ -45137,10 +45450,24 @@ window.addEventListener("beforeunload", function() {
     ensureDictHydrated();
     var q = String(rawQuery || "").replace(/[।॥,|!?;:"“”‘’'~⌄ˇ•…()—–\[\]]+/g, "").trim();
     if (!q) return null;
+    var normOrtho = function(s) {
+      return String(s || "").trim()
+        .replace(/श्रृ/g, "शृ")
+        .replace(/ङ्(?=[कखगघ])/g, "ं")
+        .replace(/ञ्(?=[चछजझ])/g, "ं")
+        .replace(/ण्(?=[टठडढ])/g, "ं")
+        .replace(/न्(?=[तथदध])/g, "ं")
+        .replace(/म्(?=[पफबभ])/g, "ं");
+    };
+    var qNorm = normOrtho(q);
     if (DICT[q]) return DICT[q];
+    if (qNorm !== q && DICT[qNorm]) return Object.assign({}, DICT[qNorm], { matchedFrom: q });
     var nk = stripNuqta(q);
+    var nkO = stripNuqta(qNorm);
     if (nk && NORM_INDEX[nk] && DICT[NORM_INDEX[nk]]) return DICT[NORM_INDEX[nk]];
-    if (idbMemCache[nk || q.toLowerCase()]) return idbMemCache[nk || q.toLowerCase()];
+    if (nkO && NORM_INDEX[nkO] && DICT[NORM_INDEX[nkO]]) return Object.assign({}, DICT[NORM_INDEX[nkO]], { matchedFrom: q });
+    var cachedHit = idbMemCache[nk || q.toLowerCase()] || idbMemCache[nkO || qNorm.toLowerCase()];
+    if (cachedHit && cachedHit.m && !/https?:\/\/|www\.|sanskritexam|archive\.org/i.test(cachedHit.m)) return cachedHit;
 
     var cands = [];
     if (q.length >= 4) {
@@ -45214,11 +45541,12 @@ window.addEventListener("beforeunload", function() {
       var t = ln.trim();
       if (/^==+.*(?:पर्यायवाची|समानार्थी|पर्यायः|समानार्थक).*==+/.test(t)) { mode = "s"; return; }
       if (/^==+.*(?:विलोम|विपरीतार्थी|विरुद्धार्थक).*==+/.test(t)) { mode = "a"; return; }
-      if (/^==+.*(?:अनुवाद|उच्चारण|संदर्भ|सन्दर्भ|व्युत्पत्ति|अन्यभाषासु).*==+/.test(t)) { mode = "x"; return; }
+      if (/^==+.*(?:अनुवाद|उच्चारण|संदर्भ|सन्दर्भ|व्युत्पत्ति|अन्यभाषा|बाह्य|बाहरी|स्रोत|इन्हें भी|सम्बन्धित|उदाहरण|प्रयोग).*==+/.test(t)) { mode = "x"; return; }
       if (/^==+/.test(t)) { mode = "d"; return; }
       if (mode === "d" && (/^#(?![*:#])/.test(t) || (isSanskrit && /^\*(?!\*)/.test(t))) && defs.length < 4) {
-        var c = kcCleanWikiMarkupClient(t.replace(/^[#*]+\s*/, ""));
-        if (c.length >= 2 && c.length <= 220 && /[ऀ-ॿ]/.test(c)) defs.push(c);
+        if (/https?:\/\/|www\.|\.com|\.org|\.html|archive\.org/i.test(t)) return;
+        var c = kcCleanWikiMarkupClient(t.replace(/^[#*]+\s*/, "")).replace(/\[https?:\/\/[^\]]+\]/gi, "").trim();
+        if (c.length >= 2 && c.length <= 220 && /[ऀ-ॿ]/.test(c) && !/https?:\/\/|www\.|\.com|\.org/i.test(c)) defs.push(c);
       } else if ((mode === "s" || mode === "a") && (t.indexOf("*") === 0 || t.indexOf("[[") !== -1)) {
         var reL = /\[\[(?:[^|\]]*\|)?([^\]#]+)\]\]/g, mL;
         while ((mL = reL.exec(t)) !== null) {
@@ -45435,10 +45763,30 @@ window.addEventListener("beforeunload", function() {
       ? ("<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:5px;\">मूल शब्द रूप: <strong>" + esc(entry.matchedFrom) + " → " + esc(entry.word) + "</strong></div>")
       : "";
 
-    var hChips = (entry.h || []).length
-      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिंदी पर्यायवाची (" + entry.h.length + "):</div>" +
+    var isTatsamWord = function(w) {
+      return /(?:क्ष|त्र|ज्ञ|श्र|शृ|ऋ|ृ|ष|ः|म्$|्य|्व|्र|्न|्त|्ण|्क|्प|श|ण)/.test(String(w || ""));
+    };
+    var sList = Array.isArray(entry.s) ? entry.s.slice() : [];
+    var hRawList = Array.isArray(entry.h) ? entry.h.slice() : [];
+    if (!sList.length && hRawList.length) {
+      hRawList.forEach(function(sw) { if (isTatsamWord(sw) && sList.indexOf(sw) === -1) sList.push(sw); });
+    }
+    var hList = hRawList.filter(function(sw) { return sList.indexOf(sw) === -1; });
+    if (!hList.length && hRawList.length) hList = hRawList;
+
+    var sChips = sList.length
+      ? ("<div class=\"kc-dict-syn-lbl\">📿 संस्कृत / तत्सम पर्याय (" + sList.length + "):</div>" +
          "<div class=\"kc-dict-syn-wrap\">" +
-           entry.h.map(function(sw) {
+           sList.map(function(sw) {
+             return "<button type=\"button\" class=\"kc-dict-syn-chip\" style=\"border-color:#D97706; background:rgba(217,119,6,0.12);\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
+           }).join("") +
+         "</div>")
+      : "";
+
+    var hChips = hList.length
+      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिंदी समानार्थी (" + hList.length + "):</div>" +
+         "<div class=\"kc-dict-syn-wrap\">" +
+           hList.map(function(sw) {
              return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
            }).join("") +
          "</div>")
@@ -45467,7 +45815,7 @@ window.addEventListener("beforeunload", function() {
       "</div>" +
       matchedNote +
       "<div class=\"kc-dict-meaning\">" + esc(entry.m) + "</div>" +
-      hChips + uChips + antHtml +
+      sChips + hChips + uChips + antHtml +
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); font-size:11px; color:var(--text-muted);\">" +
         "<span>📚 स्रोत: " + esc(srcLabel) + " <span style=\"opacity:0.8;\">(CC BY-SA / पब्लिक डोमेन)</span></span>" +
         "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m) + "')\">📋 अर्थ कॉपी</button>" +
@@ -56613,28 +56961,23 @@ window.addEventListener("beforeunload", function() {
     var todEl = document.getElementById("kc-vt-today-num");
     var onlEl = document.getElementById("kc-vt-online-num");
     var motEl = document.getElementById("kc-vt-motion-btn");
-    if (totEl && todEl && onlEl && motEl) {
+    if (totEl && todEl && onlEl) {
       if (totEl.textContent !== totalStr) totEl.textContent = totalStr;
       if (todEl.textContent !== todayStr) todEl.textContent = todayStr;
       if (onlEl.textContent !== String(onlineCnt)) onlEl.textContent = String(onlineCnt);
-      var mTxt = tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद";
-      if (motEl.textContent !== mTxt) motEl.textContent = mTxt;
+      if (motEl) { var mTxt = tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद"; if (motEl.textContent !== mTxt) motEl.textContent = mTxt; }
       return;
     }
 
     el.innerHTML =
-      "<div class=\"kc-vt-group\">" +
-        "<span class=\"kc-vt-main-pill\" title=\"ऐप खुलने पर हर बार रियल-टाइम गणना बढ़ती है\">" +
+      "<div class=\"kc-vt-group\" style=\"width:100%; justify-content:space-between; flex-wrap:nowrap; gap:6px;\">" +
+        "<span style=\"display:inline-flex; align-items:center; gap:5px; font-weight:800; color:#FEF08A;\">" +
           "<span class=\"kc-vt-dot\"></span>" +
-          "<span>🪔 कुल विजिट्स:</span>" +
-          "<span id=\"kc-vt-total-num\" class=\"kc-vt-num\">" + totalStr + "</span>" +
+          "<span>🪔 विजिट्स: <strong id=\"kc-vt-total-num\">" + totalStr + "</strong></span>" +
         "</span>" +
-        "<span class=\"kc-vt-sub-pill\">📅 आज: <strong id=\"kc-vt-today-num\">" + todayStr + "</strong></span>" +
-        "<span class=\"kc-vt-sub-pill\">🟢 सक्रिय: <strong id=\"kc-vt-online-num\">" + onlineCnt + "</strong></span>" +
-      "</div>" +
-      "<button type=\"button\" id=\"kc-vt-motion-btn\" class=\"kc-motion-toggle-btn\" onclick=\"kcToggleRoyalMotion()\">" +
-        (tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद") +
-      "</button>";
+        "<span style=\"opacity:0.92; font-weight:700;\">आज: <strong id=\"kc-vt-today-num\">" + todayStr + "</strong></span>" +
+        "<span style=\"color:#86EFAC; font-weight:800;\">🟢 सक्रिय: <strong id=\"kc-vt-online-num\">" + onlineCnt + "</strong></span>" +
+      "</div>";
   }
 
   // Royal Motion Visuals Engine
@@ -64257,6 +64600,7 @@ window.addEventListener("beforeunload", function() {
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof openChaupalSocial===\'function\')openChaupalSocial();"><span class="kc-menu-tile-ic">📞</span><span>चौपाल सोशल कॉल</span></button>' +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof openNotificationsModal===\'function\')openNotificationsModal();"><span class="kc-menu-tile-ic">🔔</span><span>अलर्ट व सूचनाएँ</span></button>' +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof toggleTheme===\'function\')toggleTheme();"><span class="kc-menu-tile-ic">🌓</span><span>दिन / रात्रि थीम</span></button>' +
+        '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof kcToggleRoyalMotion===\'function\')kcToggleRoyalMotion();"><span class="kc-menu-tile-ic">✨</span><span>रॉयल मोशन प्रभाव</span></button>' +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof kcManualRefreshAppNow===\'function\')kcManualRefreshAppNow();"><span class="kc-menu-tile-ic">🔄</span><span>डेटा रिफ्रेश करें</span></button>' +
         ((typeof window.kcIsUserVerifiedAdmin === 'function' && window.kcIsUserVerifiedAdmin()) ? '<button type="button" class="kc-menu-tile kc-admin-only" onclick="kcCloseNativeMenuSheet(); if(typeof openAdminStudio===\'function\')openAdminStudio();"><span class="kc-menu-tile-ic">👑</span><span>एडमिन स्टूडियो</span></button>' : '') +
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof switchTab===\'function\')switchTab(\'about\');"><span class="kc-menu-tile-ic">⚙️</span><span>ऐप परिचय व नीतियाँ</span></button>' +

@@ -78,8 +78,15 @@ def main():
     }
     for fn in ["01-core-app.js", "02-studio-pro.js", "04-chhand-matra-engine.js", "08-covers-neuroai-reader.js", "09-swarsabha-and-engagement.js"]:
         for i, ln in enumerate(js_files.get(fn, "").splitlines(), 1):
-            for m in re.finditer(r'(?:onclick|oninput|onchange|ontouchstart|onkeydown)=\\?"([^"\\]*(?:\\.[^"\\]*)*)\\?"', ln):
-                h = m.group(1).replace("\\'", "'").replace('\\"', '"')
+            # Match JS-escaped \"...\" attributes and raw "..." attributes separately so closing delimiter never overflows!
+            _attr_hits = [m.group(1) for m in re.finditer(r'(?:onclick|oninput|onchange|ontouchstart|onkeydown)=\\"((?:(?!\\").)*)\\"', ln)]
+            if not _attr_hits:
+                _attr_hits = [m.group(1) for m in re.finditer(r'(?:onclick|oninput|onchange|ontouchstart|onkeydown)="([^"]*)"', ln)]
+            for _raw_h in _attr_hits:
+                # Strip JS build-time concatenations like `" + safeArg(x) + "` so only true runtime DOM calls are checked!
+                _rt_h = re.sub(r'"\s*\+.*?\+\s*"', 'VAL', _raw_h)
+                _rt_h = re.sub(r"'\s*\+.*?\+\s*'", 'VAL', _rt_h)
+                h = _rt_h.replace("\\'", "'").replace('\\"', '"')
                 for cm in re.finditer(r'(?<![.\w$])([A-Za-z_$][A-Za-z0-9_$]*)\s*\(', h):
                     f = cm.group(1)
                     if f not in g_ok and f not in {"if", "for", "while", "switch", "return", "typeof", "function", "new", "void", "try", "catch"}:
@@ -140,6 +147,20 @@ def main():
     check("80px 'Yatra One'" not in j01 and "✦ सारस्वत वन्दन ✦" in j01 and "✦ सादर श्रद्धांजलि ✦" in j01, "REGRESSION: Ugly 2-letter monogram returned in Birthday/Tribute poster!")
     check("getKoshPoemCnt" in j04, "REGRESSION: Pen-name accurate Poet vs Reader filtering missing in Kavya Kosh!")
     check(not re.search(r"twitter\s*space|ट्विटर\s*स्पेस|ट्वीटर\s*स्पेस", j09, re.I), "REGRESSION: Third-party Twitter Space term found in 09-swarsabha!")
+
+    check("rb_ramal_musamman_abtar_fa" in read("www/js/05-arooz-taqti-and-guru.js"), "REGRESSION: 23-matra Ramal (2122x3+2) Bahar missing in 05-arooz!")
+    check("sanskritexam" in read("www/js/06-maha-shabdakosh.js") and "archive\\.org" in wrk, "REGRESSION: Wiktionary URL garbage filter missing in dictionary!")
+    check("chandan_kashi: \"pushpa_toran\"" in j01 and "isDeceasedLegend" in j01, "REGRESSION: Duplicate poster theme or deceased-legend wording missing in 01-core!")
+    check("kcFilterSocialChatMembersInPlace" in j01 and "kcFilterSocialConfMembersInPlace" in j01, "REGRESSION: Instant search missing in Chaupal Social Chat/Conference Call!")
+
+
+    # 11. Native Pure-Java RTMP/RTMPS Simulcast Engine & Stream-Key Security Invariants
+    check("KavyaRtmpPublisher.java" in yml and "KavyaRtmpLiveActivity.java" in yml and "KavyaGlEncoderBridge.java" in yml and "KavyaRtmpLiveService.java" in yml, "REGRESSION: Native RTMP/RTMPS Simulcast classes missing in build-apk.yml!")
+    check("KCAndroidRtmpLive" in yml and "kcStartNativeRtmpLiveNow" in j02 and "kcOnNativeRtmpEvent" in j02, "REGRESSION: KCAndroidRtmpLive bridge or Studio RTMP UI missing!")
+    check("streamKey: skey" not in j01, "SECURITY REGRESSION: Private streamKey leaked into public Firestore write!")
+    check('android:name=".KavyaRtmpLiveActivity"' in yml and 'android:name=".KavyaRtmpLiveService"' in yml, "REGRESSION: RTMP Activity/Service missing from AndroidManifest template!")
+    check("rtmps://live-api-s.facebook.com:443/rtmp/" in j02 and "rtmps://a.rtmps.youtube.com/live2/" in j02, "REGRESSION: Official YouTube/Facebook RTMPS default endpoints missing!")
+    check("0x12, 0x08" in yml and "PARAMETER_KEY_REQUEST_SYNC_FRAME" in yml, "REGRESSION: AAC AudioSpecificConfig or IDR sync-frame recovery missing in RTMP engine!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

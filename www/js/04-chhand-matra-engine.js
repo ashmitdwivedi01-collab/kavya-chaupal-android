@@ -5289,7 +5289,7 @@
       { id: "royal_velvet", lbl: "🪔 सारस्वत लोगो-मंच" },
       { id: "swarna_diya", lbl: "🪔 स्वर्ण पांडुलिपि" },
       { id: "kesariya_utsav", lbl: "🌅 अम्बर-स्वर्ण उत्सव" },
-      { id: "chandan_kashi", lbl: "🏛️ चंदन-क्रीम राजसी" },
+      { id: "chandan_kashi", lbl: "🌼 पुष्प-तोरण उत्सव" },
       { id: "sindoori_shringaar", lbl: "🌺 सिंदूरी साहित्य" },
       { id: "sanjh_mehfil", lbl: "✨ संध्या-दीपोत्सव" }
     ];

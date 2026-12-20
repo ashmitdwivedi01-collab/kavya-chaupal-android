@@ -323,28 +323,23 @@
     var todEl = document.getElementById("kc-vt-today-num");
     var onlEl = document.getElementById("kc-vt-online-num");
     var motEl = document.getElementById("kc-vt-motion-btn");
-    if (totEl && todEl && onlEl && motEl) {
+    if (totEl && todEl && onlEl) {
       if (totEl.textContent !== totalStr) totEl.textContent = totalStr;
       if (todEl.textContent !== todayStr) todEl.textContent = todayStr;
       if (onlEl.textContent !== String(onlineCnt)) onlEl.textContent = String(onlineCnt);
-      var mTxt = tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद";
-      if (motEl.textContent !== mTxt) motEl.textContent = mTxt;
+      if (motEl) { var mTxt = tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद"; if (motEl.textContent !== mTxt) motEl.textContent = mTxt; }
       return;
     }
 
     el.innerHTML =
-      "<div class=\"kc-vt-group\">" +
-        "<span class=\"kc-vt-main-pill\" title=\"ऐप खुलने पर हर बार रियल-टाइम गणना बढ़ती है\">" +
+      "<div class=\"kc-vt-group\" style=\"width:100%; justify-content:space-between; flex-wrap:nowrap; gap:6px;\">" +
+        "<span style=\"display:inline-flex; align-items:center; gap:5px; font-weight:800; color:#FEF08A;\">" +
           "<span class=\"kc-vt-dot\"></span>" +
-          "<span>🪔 कुल विजिट्स:</span>" +
-          "<span id=\"kc-vt-total-num\" class=\"kc-vt-num\">" + totalStr + "</span>" +
+          "<span>🪔 विजिट्स: <strong id=\"kc-vt-total-num\">" + totalStr + "</strong></span>" +
         "</span>" +
-        "<span class=\"kc-vt-sub-pill\">📅 आज: <strong id=\"kc-vt-today-num\">" + todayStr + "</strong></span>" +
-        "<span class=\"kc-vt-sub-pill\">🟢 सक्रिय: <strong id=\"kc-vt-online-num\">" + onlineCnt + "</strong></span>" +
-      "</div>" +
-      "<button type=\"button\" id=\"kc-vt-motion-btn\" class=\"kc-motion-toggle-btn\" onclick=\"kcToggleRoyalMotion()\">" +
-        (tele.motionEnabled ? "✨ मोशन: चालू" : "✨ मोशन: बंद") +
-      "</button>";
+        "<span style=\"opacity:0.92; font-weight:700;\">आज: <strong id=\"kc-vt-today-num\">" + todayStr + "</strong></span>" +
+        "<span style=\"color:#86EFAC; font-weight:800;\">🟢 सक्रिय: <strong id=\"kc-vt-online-num\">" + onlineCnt + "</strong></span>" +
+      "</div>";
   }
 
   // Royal Motion Visuals Engine

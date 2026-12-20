@@ -160,6 +160,28 @@
       if (nk) NORM_INDEX[nk] = w;
       if (ALL_KEYS.indexOf(w) === -1) ALL_KEYS.push(w);
     });
+    var KC_CURATED_LITERARY_WORDS = [
+      ["शृंखला", "क्रमबद्ध कड़ी, लड़ी, सिलसिला, माला, तारतम्य", "हिं", ["कड़ी", "लड़ी", "क्रम", "माला", "श्रेणी", "अनुक्रम", "परम्परा"], ["सिलसिला", "तसल्सुल", "ज़ंजीर", "कतार"], "विच्छेद", "212", ["शृङ्खला", "श्रृंखला", "श्रेणि", "आवलि", "परम्परा"]],
+      ["श्रृंखला", "क्रमबद्ध कड़ी, लड़ी, सिलसिला, माला, तारतम्य", "हिं", ["शृंखला", "कड़ी", "लड़ी", "क्रम", "माला", "श्रेणी"], ["सिलसिला", "तसल्सुल", "ज़ंजीर"], "विच्छेद", "212", ["शृङ्खला", "आवलि", "श्रेणि", "परम्परा"]],
+      ["चंदन", "सुगंधित शीतल वृक्ष व उसका सुवासित लेप; पवित्रता व शीतलता का काव्य-प्रतीक", "हिं", ["चन्दन", "मलयाचल", "श्रीखंड", "सुगंध-काष्ठ"], ["संदल", "संदली", "अबीर"], "दाह / ताप", "211", ["चन्दनम्", "श्रीखण्ड", "मलयज", "गन्धसार", "हरिचन्दन"]],
+      ["चन्दन", "सुगंधित शीतल वृक्ष व उसका सुवासित लेप; पवित्रता व शीतलता का काव्य-प्रतीक", "हिं", ["चंदन", "श्रीखंड", "मलयज", "गंधसार"], ["संदल", "संदली"], "दाह / ताप", "211", ["चन्दनम्", "श्रीखण्ड", "मलयज", "गन्धसार", "हरिचन्दन"]],
+      ["संवेदना", "गहरी अनुभूति, सहानुभूति, हृदय की कोमल पीड़ा या स्पंदन", "हिं", ["अनुभूति", "करुणा", "सहानुभूति", "भावुकता", "मर्म"], ["एहसास", "जज़्बात", "दर्द-ए-दिल", "रक़्क़त"], "संवेदनहीनता", "2212", ["सम्वेदना", "अनुकम्पा", "करुणा", "सहृदयता"]],
+      ["सृजन", "नव-निर्माण, रचना करना, कला या काव्य की उत्पत्ति", "हिं", ["निर्माण", "रचना", "उत्पत्ति", "आविष्कार"], ["तख़्लीक़", "ईजाद", "तामीर"], "ध्वंस / विनाश", "111", ["सृष्टि", "सर्जना", "निर्माणम्", "उद्भव"]],
+      ["सौंदर्य", "सुंदरता, लावण्य, शोभा, मनमोहक रूप-माधुरी", "हिं", ["सुंदरता", "शोभा", "छवि", "माधुर्य", "कांति"], ["हुस्न", "जमाल", "ख़ूबसूरती", "ज़ेबाई"], "कुरूपता", "221", ["सौन्दर्यम्", "लावण्यम्", "चारुता", "सुषमा", "कान्ति"]],
+      ["अभिव्यक्ति", "मन के भावों व विचारों को वाणी, लेखनी या कला से प्रकट करना", "हिं", ["प्रकटीकरण", "कथन", "बयान", "प्रकाश"], ["इज़हार", "बयाँ", "ताबीर"], "मौन / गोपन", "1121", ["अभिव्यञ्जन", "प्रकाशनम्", "वाग्व्यक्ति"]],
+      ["पैरहन", "वस्त्र, कपड़ा, पोशाक, लिबास, परिधान", "उ", ["वस्त्र", "कपड़ा", "परिधान", "पहनावा", "वेश"], ["लिबास", "पोशाक", "जामा", "क़बा"], "नग्नता", "212", ["वसनम्", "अम्बरम्", "परिधानम्", "चीरम्"]],
+      ["प्रकृति", "निसर्ग, कुदरत, सृष्टि का स्वाभाविक रूप या स्वभाव", "हिं", ["निसर्ग", "सृष्टि", "स्वभाव", "धरा-रूप"], ["क़ुदरत", "फ़ितरत", "कायनात"], "विकृति", "111", ["निसर्गः", "स्वभावः", "सृष्टिः", "जगत्"]],
+      ["कविता", "छंदोबद्ध या लययुक्त भावपूर्ण साहित्यिक रचना", "हिं", ["काव्य", "पद्य", "गीत", "छंद", "रचना"], ["शायरी", "नज़्म", "कलाम", "सुख़न"], "गद्य", "112", ["काव्यम्", "पद्यम्", "कवित्तम्", "सूक्तिः"]],
+      ["आदमी", "मनुष्य, मानव, व्यक्ति, नर", "उ", ["मनुष्य", "मानव", "इंसान", "व्यक्ति", "नर"], ["इंसान", "बशर", "शख़्स", "बंदा"], "", "212", ["मनुष्यः", "मानवः", "नरः", "पुरुषः"]],
+      ["कहानी", "कथा, आख्यान, वृत्तांत, किस्सा", "हिं", ["कथा", "गाथा", "वृत्तांत", "आख्यान"], ["क़िस्सा", "दास्तान", "अफ़साना", "फ़साना"], "", "122", ["कथा", "आख्यायिका", "वृत्तान्तः", "गाथा"]]
+    ];
+    KC_CURATED_LITERARY_WORDS.forEach(function(cw) {
+      var wKey = cw[0];
+      DICT[wKey] = { word: wKey, m: cw[1], l: cw[2], h: cw[3] || [], u: cw[4] || [], a: cw[5] || "", w: cw[6] || "", s: cw[7] || [], src: "काव्य चौपाल प्रामाणिक साहित्य-कोश", verified: true };
+      var nkC = stripNuqta(wKey);
+      if (nkC) NORM_INDEX[nkC] = wKey;
+      if (ALL_KEYS.indexOf(wKey) === -1) ALL_KEYS.push(wKey);
+    });
     if (typeof window.kcEnsureExtraDictMerged === "function") { try { window.kcEnsureExtraDictMerged(); } catch (e) {} }
     if (!_guruSynced2579 && window.KC_GURU_HOOKS) {
       _guruSynced2579 = true;
@@ -257,10 +279,24 @@
     ensureDictHydrated();
     var q = String(rawQuery || "").replace(/[।॥,|!?;:"“”‘’'~⌄ˇ•…()—–\[\]]+/g, "").trim();
     if (!q) return null;
+    var normOrtho = function(s) {
+      return String(s || "").trim()
+        .replace(/श्रृ/g, "शृ")
+        .replace(/ङ्(?=[कखगघ])/g, "ं")
+        .replace(/ञ्(?=[चछजझ])/g, "ं")
+        .replace(/ण्(?=[टठडढ])/g, "ं")
+        .replace(/न्(?=[तथदध])/g, "ं")
+        .replace(/म्(?=[पफबभ])/g, "ं");
+    };
+    var qNorm = normOrtho(q);
     if (DICT[q]) return DICT[q];
+    if (qNorm !== q && DICT[qNorm]) return Object.assign({}, DICT[qNorm], { matchedFrom: q });
     var nk = stripNuqta(q);
+    var nkO = stripNuqta(qNorm);
     if (nk && NORM_INDEX[nk] && DICT[NORM_INDEX[nk]]) return DICT[NORM_INDEX[nk]];
-    if (idbMemCache[nk || q.toLowerCase()]) return idbMemCache[nk || q.toLowerCase()];
+    if (nkO && NORM_INDEX[nkO] && DICT[NORM_INDEX[nkO]]) return Object.assign({}, DICT[NORM_INDEX[nkO]], { matchedFrom: q });
+    var cachedHit = idbMemCache[nk || q.toLowerCase()] || idbMemCache[nkO || qNorm.toLowerCase()];
+    if (cachedHit && cachedHit.m && !/https?:\/\/|www\.|sanskritexam|archive\.org/i.test(cachedHit.m)) return cachedHit;
 
     var cands = [];
     if (q.length >= 4) {
@@ -334,11 +370,12 @@
       var t = ln.trim();
       if (/^==+.*(?:पर्यायवाची|समानार्थी|पर्यायः|समानार्थक).*==+/.test(t)) { mode = "s"; return; }
       if (/^==+.*(?:विलोम|विपरीतार्थी|विरुद्धार्थक).*==+/.test(t)) { mode = "a"; return; }
-      if (/^==+.*(?:अनुवाद|उच्चारण|संदर्भ|सन्दर्भ|व्युत्पत्ति|अन्यभाषासु).*==+/.test(t)) { mode = "x"; return; }
+      if (/^==+.*(?:अनुवाद|उच्चारण|संदर्भ|सन्दर्भ|व्युत्पत्ति|अन्यभाषा|बाह्य|बाहरी|स्रोत|इन्हें भी|सम्बन्धित|उदाहरण|प्रयोग).*==+/.test(t)) { mode = "x"; return; }
       if (/^==+/.test(t)) { mode = "d"; return; }
       if (mode === "d" && (/^#(?![*:#])/.test(t) || (isSanskrit && /^\*(?!\*)/.test(t))) && defs.length < 4) {
-        var c = kcCleanWikiMarkupClient(t.replace(/^[#*]+\s*/, ""));
-        if (c.length >= 2 && c.length <= 220 && /[ऀ-ॿ]/.test(c)) defs.push(c);
+        if (/https?:\/\/|www\.|\.com|\.org|\.html|archive\.org/i.test(t)) return;
+        var c = kcCleanWikiMarkupClient(t.replace(/^[#*]+\s*/, "")).replace(/\[https?:\/\/[^\]]+\]/gi, "").trim();
+        if (c.length >= 2 && c.length <= 220 && /[ऀ-ॿ]/.test(c) && !/https?:\/\/|www\.|\.com|\.org/i.test(c)) defs.push(c);
       } else if ((mode === "s" || mode === "a") && (t.indexOf("*") === 0 || t.indexOf("[[") !== -1)) {
         var reL = /\[\[(?:[^|\]]*\|)?([^\]#]+)\]\]/g, mL;
         while ((mL = reL.exec(t)) !== null) {
@@ -555,10 +592,30 @@
       ? ("<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:5px;\">मूल शब्द रूप: <strong>" + esc(entry.matchedFrom) + " → " + esc(entry.word) + "</strong></div>")
       : "";
 
-    var hChips = (entry.h || []).length
-      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिंदी पर्यायवाची (" + entry.h.length + "):</div>" +
+    var isTatsamWord = function(w) {
+      return /(?:क्ष|त्र|ज्ञ|श्र|शृ|ऋ|ृ|ष|ः|म्$|्य|्व|्र|्न|्त|्ण|्क|्प|श|ण)/.test(String(w || ""));
+    };
+    var sList = Array.isArray(entry.s) ? entry.s.slice() : [];
+    var hRawList = Array.isArray(entry.h) ? entry.h.slice() : [];
+    if (!sList.length && hRawList.length) {
+      hRawList.forEach(function(sw) { if (isTatsamWord(sw) && sList.indexOf(sw) === -1) sList.push(sw); });
+    }
+    var hList = hRawList.filter(function(sw) { return sList.indexOf(sw) === -1; });
+    if (!hList.length && hRawList.length) hList = hRawList;
+
+    var sChips = sList.length
+      ? ("<div class=\"kc-dict-syn-lbl\">📿 संस्कृत / तत्सम पर्याय (" + sList.length + "):</div>" +
          "<div class=\"kc-dict-syn-wrap\">" +
-           entry.h.map(function(sw) {
+           sList.map(function(sw) {
+             return "<button type=\"button\" class=\"kc-dict-syn-chip\" style=\"border-color:#D97706; background:rgba(217,119,6,0.12);\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
+           }).join("") +
+         "</div>")
+      : "";
+
+    var hChips = hList.length
+      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिंदी समानार्थी (" + hList.length + "):</div>" +
+         "<div class=\"kc-dict-syn-wrap\">" +
+           hList.map(function(sw) {
              return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
            }).join("") +
          "</div>")
@@ -587,7 +644,7 @@
       "</div>" +
       matchedNote +
       "<div class=\"kc-dict-meaning\">" + esc(entry.m) + "</div>" +
-      hChips + uChips + antHtml +
+      sChips + hChips + uChips + antHtml +
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); font-size:11px; color:var(--text-muted);\">" +
         "<span>📚 स्रोत: " + esc(srcLabel) + " <span style=\"opacity:0.8;\">(CC BY-SA / पब्लिक डोमेन)</span></span>" +
         "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m) + "')\">📋 अर्थ कॉपी</button>" +

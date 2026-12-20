@@ -3451,11 +3451,8 @@ function renderActivePresenceBar() {
   var activeList = getCurrentlyActiveMembers(me.email);
   el.style.display = "block";
   if (!activeList.length) {
-    el.innerHTML =
-      "<div style=\"padding:8px 12px; border-radius:13px; background:var(--bg-elevated); border:1px solid var(--border); font-size:12px; color:var(--text-muted); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\">" +
-        "<span>🔵 <strong>सक्रिय सदस्य:</strong> अभी आपके अतिरिक्त अन्य कोई सदस्य ऑनलाइन नहीं है (आप सक्रिय हैं)।</span>" +
-        "<button type=\"button\" class=\"sm-btn\" onclick=\"sendMemberPresenceHeartbeat(false); renderActivePresenceBar()\">↻ रिफ्रेश</button>" +
-      "</div>";
+    el.style.display = "none";
+    el.innerHTML = "";
     return;
   }
   el.innerHTML =
@@ -4271,12 +4268,21 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var ctx = canvas.getContext("2d");
 
   var isDeath = !!person.isTributeDeath;
+  var isDeceasedLegend = !!(isDeath || (person.death && String(person.death).trim()) || /\b(18|19|20)\d{2}\s*[–-]\s*(18|19|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
+  var hasRealPhoto = !!(portraitImg && portraitImg.naturalWidth > 0);
+  var crestHeaderLogo = hasRealPhoto ? logoImg : null;
+  var wishHeadlineShort = isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : (isDeceasedLegend ? "साहित्यकार जयंती पर सादर नमन" : "जन्मदिन की हार्दिक मंगलकामनाएँ");
+  var wishHeadlineLine1 = isDeath ? "विनम्र" : (isDeceasedLegend ? "जन्म-जयंती पर" : "जन्मदिन की");
+  var wishHeadlineLine2 = isDeath ? "श्रद्धांजलि" : (isDeceasedLegend ? "सादर नमन!" : "मंगलकामनाएँ!");
+  var wishSubLine1 = isDeath ? "आपकी कालजयी रचनाएँ सदैव" : (isDeceasedLegend ? "आपकी कालजयी कृतियाँ सदैव" : "ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु व");
+  var wishSubLine2 = isDeath ? "साहित्य-जगत को आलोकित करेंगी।" : (isDeceasedLegend ? "हिंदी साहित्य को आलोकित करती रहेंगी।" : "यशस्वी काव्य-साधना प्रदान करें।");
+  var footerSign = isDeceasedLegend ? "सादर नमन — काव्य चौपाल साहित्य परिवार" : "सादर मंगलकामनाएँ — काव्य चौपाल परिवार";
   var aliasMap = {
     royal_velvet: "logo_darbar",
     swarna_diya: "swarna_pandulipi",
     chandni_mehfil: "kavya_sandhya",
     kesariya_utsav: "suryoday_gaurav",
-    chandan_kashi: "swarna_pandulipi",
+    chandan_kashi: "pushpa_toran",
     sindoori_shringaar: "rajasi_makhmal",
     sanjh_mehfil: "kavya_sandhya"
   };
@@ -4506,7 +4512,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.quadraticCurveTo(W - 92, 84, W - 92, 230);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#1F2233", "#8E5E24", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 118, crestHeaderLogo, "#1F2233", "#8E5E24", dateStr);
     drawPortraitMedallion(W / 2, 445, 162, "#F5EFE2", "#C9AE82", "#B7833E", "#1F2233");
 
     ctx.fillStyle = "#1F2233";
@@ -4519,7 +4525,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.font = "700 28px 'Yatra One', serif";
-    ctx.fillText("🪔 जन्मदिन की हार्दिक मंगलकामनाएँ 🪔", W / 2, 664);
+    ctx.fillText("🪔 " + wishHeadlineShort + " 🪔", W / 2, 664);
 
     ctx.fillStyle = "rgba(255, 255, 255, 0.85)";
     kcDrawRoundRect(ctx, 94, 728, W - 188, 300, 26);
@@ -4533,7 +4539,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fillText("“", 118, 796);
     ctx.textAlign = "right";
     ctx.fillText("”", W - 118, 1006);
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 748, 260, W - 240, 40, "#1F2233");
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#7B1620";
@@ -4545,7 +4551,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#1F2233";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 86);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 86);
 
   } else if (th === "pushpa_toran") {
     ctx.fillStyle = "#FCFBF8";
@@ -4589,7 +4595,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
       ctx.fill();
     }
 
-    kcDrawLogoCrestHeader(ctx, W, 146, logoImg, "#1F2233", "#B7833E", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 146, crestHeaderLogo, "#1F2233", "#B7833E", dateStr);
     drawPortraitMedallion(300, 442, 158, "#F5EFE2", "#D0BEA2", "#B7833E", "#7B1620");
 
     ctx.textAlign = "left";
@@ -4599,15 +4605,15 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fillText("✨ विशेष उत्सव दिवस ✨", 510, 344);
     ctx.fillStyle = "#7B1620";
     ctx.font = "700 54px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 510, 412);
+    ctx.fillText(wishHeadlineLine1, 510, 412);
     ctx.fillStyle = "#1F2233";
-    ctx.fillText("मंगलकामनाएँ!", 510, 478);
+    ctx.fillText(wishHeadlineLine2, 510, 478);
     ctx.fillStyle = "#5B4A3A";
     ctx.font = "600 21px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("ईश्वर आपको उत्तम स्वास्थ्य, दीर्घायु व", 510, 540);
-    ctx.fillText("यशस्वी काव्य-साधना प्रदान करें।", 510, 570);
+    ctx.fillText(wishSubLine1, 510, 540);
+    ctx.fillText(wishSubLine2, 510, 570);
 
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 686, 300, W - 180, 34, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 686, 300, W - 180, 40, "#FFFDF7");
 
     ctx.strokeStyle = "rgba(247, 220, 139, 0.45)";
     ctx.lineWidth = 2;
@@ -4626,7 +4632,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "rgba(247, 220, 139, 0.85)";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 84);
 
     ctx.strokeStyle = "#B7833E";
     ctx.lineWidth = 6;
@@ -4657,14 +4663,14 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.stroke();
     ctx.restore();
 
-    kcDrawLogoCrestHeader(ctx, W, 152, logoImg, "#F7DC8B", "#F0EBE0", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 152, crestHeaderLogo, "#F7DC8B", "#F0EBE0", dateStr);
     drawPortraitMedallion(W / 2, 462, 160, "#8E5A22", "#1F2233", "#FFF2C2", "#B7833E");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 44px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की अनंत शुभकामनाएँ", W / 2, 676);
+    ctx.fillText(wishHeadlineShort, W / 2, 676);
 
     ctx.fillStyle = "rgba(255, 253, 247, 0.09)";
     kcDrawRoundRect(ctx, 110, 730, W - 220, 290, 24);
@@ -4672,7 +4678,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.strokeStyle = "rgba(247, 220, 139, 0.52)";
     ctx.lineWidth = 2;
     ctx.stroke();
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 746, 256, W - 270, 32, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 746, 256, W - 240, 40, "#FFFDF7");
 
     ctx.fillStyle = "#FFF2C2";
     ctx.font = "700 50px 'Yatra One', serif";
@@ -4683,7 +4689,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 94);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 94);
 
   } else if (th === "kavya_sandhya" || th === "serenity") {
     var nGr = ctx.createRadialGradient(W * 0.5, H * 0.30, 50, W * 0.5, H * 0.55, 920);
@@ -4716,14 +4722,14 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineTo(W - 80, H - 80);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 128, logoImg, "#F7DC8B", "#D0BEA2", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 128, crestHeaderLogo, "#F7DC8B", "#D0BEA2", isDeath ? "✦ भावभीनी श्रद्धांजलि एवं स्मरण ✦" : dateStr);
     drawPortraitMedallion(W / 2, 444, 166, "#363C5A", "#141726", "#FFF2C2", "#B7833E");
 
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 42px 'Yatra One', serif";
-    ctx.fillText(isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : "जन्मदिन की अनंत मंगलकामनाएँ", W / 2, 666);
+    ctx.fillText(wishHeadlineShort, W / 2, 666);
 
     ctx.fillStyle = "#D0BEA2";
     ctx.font = "600 22px 'Noto Sans Devanagari', sans-serif";
@@ -4741,7 +4747,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
       ctx.lineTo(W - 160, ry);
       ctx.stroke();
     });
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 774, 258, W - 210, 33, "#FFFDF7");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 774, 258, W - 200, 40, "#FFFDF7");
 
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 50px 'Yatra One', serif";
@@ -4752,7 +4758,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "rgba(247, 220, 139, 0.8)";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, H - 84);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, H - 84);
 
   } else if (th === "rajasi_makhmal") {
     var mGr = ctx.createLinearGradient(0, 0, W, H);
@@ -4769,7 +4775,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.lineWidth = 5;
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 94, logoImg, "#FFF2C2", "#F7DC8B", "");
+    kcDrawLogoCrestHeader(ctx, W, 94, crestHeaderLogo, "#FFF2C2", "#F7DC8B", "");
     drawPortraitMedallion(W / 2, 340, 152, "#F0EBE0", "#C8B18A", "#B7833E", "#7B1620");
 
     ctx.textAlign = "center";
@@ -4780,7 +4786,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#7B1620";
     ctx.font = "700 46px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की हार्दिक शुभकामनाएँ", W / 2, 594);
+    ctx.fillText(wishHeadlineShort, W / 2, 594);
 
     ctx.fillStyle = "#F5EFE2";
     kcDrawRoundRect(ctx, 114, 650, W - 228, 300, 24);
@@ -4788,7 +4794,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.strokeStyle = "#D0BEA2";
     ctx.lineWidth = 2.5;
     ctx.stroke();
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 270, 32, "#1F2233");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 666, 268, W - 240, 40, "#1F2233");
 
     ctx.fillStyle = "#1F2233";
     ctx.font = "700 52px 'Yatra One', serif";
@@ -4802,7 +4808,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.fill();
     ctx.fillStyle = "#F7DC8B";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल साहित्य परिवार", W / 2, 1170);
+    ctx.fillText(footerSign, W / 2, 1170);
 
     ctx.fillStyle = "#F0EBE0";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
@@ -4831,7 +4837,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     kcDrawRoundRect(ctx, 48, 48, W - 96, H - 96, 26);
     ctx.stroke();
 
-    kcDrawLogoCrestHeader(ctx, W, 118, logoImg, "#F7DC8B", "#D0BEA2", dateStr);
+    kcDrawLogoCrestHeader(ctx, W, 118, crestHeaderLogo, "#F7DC8B", "#D0BEA2", dateStr);
 
     ctx.fillStyle = logoGold;
     kcDrawRoundRect(ctx, 96, 294, 8, 286, 4);
@@ -4841,15 +4847,15 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textBaseline = "middle";
     ctx.fillStyle = "#E2B15B";
     ctx.font = "700 22px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("शुभ जन्मोत्सव", 126, 316);
+    ctx.fillText(isDeceasedLegend ? "साहित्यिक स्मरण" : "शुभ जन्मोत्सव", 126, 316);
 
     ctx.fillStyle = "#FCFBF8";
-    ctx.font = "700 56px 'Yatra One', serif";
-    ctx.fillText("जन्मदिन की", 126, 384);
+    ctx.font = "700 52px 'Yatra One', serif";
+    ctx.fillText(wishHeadlineLine1, 126, 388);
     ctx.fillStyle = "#F7DC8B";
-    ctx.fillText("हार्दिक", 126, 448);
+    ctx.fillText(isDeceasedLegend ? "सादर" : "हार्दिक", 126, 452);
     ctx.fillStyle = "#FCFBF8";
-    ctx.fillText("शुभकामनाएँ", 126, 512);
+    ctx.fillText(isDeceasedLegend ? "नमन!" : "शुभकामनाएँ", 126, 514);
 
     ctx.fillStyle = "#D0BEA2";
     ctx.font = "600 19px 'Noto Sans Devanagari', sans-serif";
@@ -4872,7 +4878,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
     ctx.textAlign = "right";
     ctx.fillText("”", W - 112, 962);
 
-    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 688, 276, W - 250, 33, "#FCFBF8");
+    kcDrawPoeticLinesCentered(ctx, person.line || "", W / 2, 688, 276, W - 220, 40, "#FCFBF8");
 
     ctx.textAlign = "center";
     ctx.fillStyle = "#F7DC8B";
@@ -4891,7 +4897,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
     ctx.fillStyle = "#F0EBE0";
     ctx.font = "600 20px 'Noto Sans Devanagari', sans-serif";
-    ctx.fillText("सादर मंगलकामनाएँ — काव्य चौपाल परिवार • " + cleanUrlDisp, W / 2, 1236);
+    ctx.fillText(footerSign + " • " + cleanUrlDisp, W / 2, 1236);
   }
 
   try {
@@ -9720,11 +9726,12 @@ function toggleSocialLiveBroadcast(activeFlag) {
   var isAct = (typeof activeFlag === "boolean") ? activeFlag : !chaupalSocialState.isLiveActive;
   chaupalSocialState.livePlatform = plat;
   chaupalSocialState.liveStreamKey = skey;
+  try { if (skey) localStorage.setItem("kc_local_stream_key_v1", skey); } catch (e) {}
   chaupalSocialState.isLiveActive = isAct;
+  // [SECURITY FIX] NEVER write private YouTube/Facebook streamKey into public Firestore!
   db.collection(ROOT_COL).doc("live_broadcast").set({
     active: isAct,
     platform: plat,
-    streamKey: skey,
     hostEmail: me,
     hostName: (meObj && meObj.name) || me,
     updatedAt: Date.now()
@@ -10117,16 +10124,75 @@ function renderChaupalSocial() {
       return (sEm === me.email && rEm === activePeerEm) || (sEm === activePeerEm && rEm === me.email);
     });
 
+    window.kcFilterSocialChatMembersInPlace = function(val) {
+      chaupalSocialState.chatMemberSearch = String(val || "");
+      var q = chaupalSocialState.chatMemberSearch.trim();
+      var listEl = document.getElementById("kc-soc-chat-member-list");
+      var cntEl = document.getElementById("kc-soc-chat-member-cnt");
+      if (!listEl) return;
+      var items = listEl.querySelectorAll(".kc-soc-member-row");
+      var vis = 0;
+      for (var i = 0; i < items.length; i++) {
+        var hay = items[i].getAttribute("data-hay") || items[i].textContent || "";
+        var ok = !q || ((typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1));
+        items[i].style.display = ok ? "flex" : "none";
+        if (ok) vis++;
+      }
+      if (cntEl) cntEl.textContent = vis + " / " + items.length;
+    };
+    window.kcPickSocialChatPeer = function(emVal) {
+      chaupalSocialState.selectedPeerEmail = String(emVal || "").toLowerCase().trim();
+      chaupalSocialState.chatPickerOpen = false;
+      renderChaupalSocial();
+    };
+    window.kcToggleSocialChatPicker = function() {
+      chaupalSocialState.chatPickerOpen = !chaupalSocialState.chatPickerOpen;
+      renderChaupalSocial();
+    };
+    var chatQ = String(chaupalSocialState.chatMemberSearch || "");
+    var showChatList = !!(chaupalSocialState.chatPickerOpen || !activePeerEm || chatQ.trim());
+    var sortedChatMembers = members.slice().sort(function(a, b) {
+      var aAct = isPersonCurrentlyActive(a) ? 1 : 0;
+      var bAct = isPersonCurrentlyActive(b) ? 1 : 0;
+      if (aAct !== bAct) return bAct - aAct;
+      return String(a.name || "").localeCompare(String(b.name || ""), "hi");
+    });
+    var chatMemberPickerHtml =
+      "<div style=\"margin-bottom:10px;\">" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px; flex-wrap:wrap;\">" +
+          "<label style=\"margin:0; font-size:12.5px; font-weight:800; color:var(--primary);\">💬 सदस्य चुनें (चैट व कॉल • <span id=\"kc-soc-chat-member-cnt\">" + sortedChatMembers.length + "</span>)</label>" +
+          (activePeerObj ? ("<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"kcToggleSocialChatPicker()\">" + (showChatList ? "▲ सूची समेटें" : "🔍 दूसरा सदस्य खोजें") + "</button>") : "") +
+        "</div>" +
+        (activePeerObj && !showChatList
+          ? ("<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 11px; border-radius:12px; background:var(--gold-soft); border:1.5px solid var(--gold); margin-bottom:6px;\">" +
+              "<div style=\"min-width:0;\"><strong style=\"color:var(--primary); font-size:14px;\">👤 " + esc(activePeerObj.name) + "</strong>" + (activePeerObj.city ? (" <span style=\"font-size:11.5px; color:var(--text-muted);\">• " + esc(activePeerObj.city) + "</span>") : "") + "</div>" +
+              "<span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">चयनित</span>" +
+            "</div>")
+          : ("<div class=\"search-box\" style=\"margin:0 0 7px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" value=\"" + esc(chatQ) + "\" placeholder=\"नाम, शहर या ईमेल से सदस्य तुरंत खोजें…\" oninput=\"kcFilterSocialChatMembersInPlace(this.value)\" /></div>" +
+             "<div id=\"kc-soc-chat-member-list\" style=\"display:flex; flex-direction:column; gap:5px; max-height:215px; overflow-y:auto; padding:6px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
+               (sortedChatMembers.length ? sortedChatMembers.map(function(pt) {
+                 var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
+                 var isSel = (pem === activePeerEm);
+                 var isAct = isPersonCurrentlyActive(pt);
+                 var hay = (pt.name || "") + " " + (pt.city || "") + " " + pem;
+                 return "<div class=\"kc-soc-member-row\" data-hay=\"" + esc(hay) + "\" onclick=\"kcPickSocialChatPeer(dec('" + arg(pem) + "'))\" style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; padding:7px 9px; border-radius:10px; cursor:pointer; background:" + (isSel ? "var(--gold-soft)" : "var(--bg-elevated)") + "; border:1px solid " + (isSel ? "var(--gold)" : "var(--border)") + ";\">" +
+                   "<div style=\"min-width:0; flex:1;\">" +
+                     "<div style=\"font-size:13px; font-weight:800; color:var(--primary); display:flex; align-items:center; gap:5px;\">" + (isAct ? "<span style=\"width:8px;height:8px;border-radius:50%;background:#16A34A;display:inline-block;flex-shrink:0;\"></span>" : "") + "<span>" + esc(pt.name) + "</span></div>" +
+                     (pt.city ? ("<div style=\"font-size:11px; color:var(--text-muted);\">📍 " + esc(pt.city) + "</div>") : "") +
+                   "</div>" +
+                   "<div style=\"display:flex; gap:4px; flex-shrink:0;\" onclick=\"event.stopPropagation()\">" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"kcPickSocialChatPeer(dec('" + arg(pem) + "'))\">💬</button>" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"startChaupalCallSession('audio', dec('" + arg(pt.name || pem) + "'), dec('" + arg(pem) + "'), dec('" + arg(pt.name || "") + "'))\">🎙️</button>" +
+                     "<button type=\"button\" class=\"sm-btn\" style=\"padding:4px 8px; font-size:11.5px;\" onclick=\"startChaupalCallSession('video', dec('" + arg(pt.name || pem) + "'), dec('" + arg(pem) + "'), dec('" + arg(pt.name || "") + "'))\">🎥</button>" +
+                   "</div>" +
+                 "</div>";
+               }).join("") : "<div style=\"padding:10px; font-size:12.5px; color:var(--text-muted);\">कोई सदस्य उपलब्ध नहीं है।</div>") +
+             "</div>")) +
+      "</div>";
+
     paneHtml = reqBoxes +
       "<div class=\"form-box\">" +
-        "<div class=\"field\"><label>सदस्य चुनें (1-ऑन-1 चैट व कॉल)</label>" +
-          "<select onchange=\"chaupalSocialState.selectedPeerEmail=this.value; renderChaupalSocial()\">" +
-            (members.length ? members.map(function(pt) {
-              var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
-              return "<option value=\"" + esc(pem) + "\" " + (pem === activePeerEm ? "selected" : "") + ">" + esc(pt.name) + (pt.city ? (" • " + esc(pt.city)) : "") + "</option>";
-            }).join("") : "<option value=\"\">सभी सदस्य या सीधा चौपाल संवाद</option>") +
-          "</select>" +
-        "</div>" +
+        chatMemberPickerHtml +
         ((activePeerEm && approvedPeer) || isMasterAdminEmail(me.email)
           ? ("<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">" +
                "<span class=\"mini-badge\">" + (isMasterAdminEmail(me.email) ? "👑 मुख्य एडमिन सीधी पहुँच" : "✅ अनुमति स्वीकृत") + "</span>" +
@@ -10197,13 +10263,30 @@ function renderChaupalSocial() {
     chaupalSocialState.selectedConfEmails = chaupalSocialState.selectedConfEmails.filter(function(em) { return validMemberEmails.indexOf(em) !== -1; });
     var selCountNow = chaupalSocialState.selectedConfEmails.length;
 
+    window.kcFilterSocialConfMembersInPlace = function(val) {
+      var q = String(val || "").trim();
+      var wrap = document.getElementById("kc-soc-conf-cb-list");
+      var cnt = document.getElementById("kc-soc-conf-match-cnt");
+      if (!wrap) return;
+      var rows = wrap.querySelectorAll(".kc-soc-conf-row");
+      var vis = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var hay = rows[i].getAttribute("data-hay") || rows[i].textContent || "";
+        var ok = !q || ((typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1));
+        rows[i].style.display = ok ? "flex" : "none";
+        if (ok) vis++;
+      }
+      if (cnt) cnt.textContent = vis + " / " + rows.length;
+    };
     var checkboxesHtml = members.length
-      ? ("<div style=\"display:flex; flex-direction:column; gap:6px; max-height:210px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
+      ? ("<div class=\"search-box\" style=\"margin:0 0 7px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कॉन्फ्रेंस हेतु सदस्य का नाम या शहर खोजें…\" oninput=\"kcFilterSocialConfMembersInPlace(this.value)\" /><span id=\"kc-soc-conf-match-cnt\" style=\"font-size:11px; color:var(--text-muted); font-weight:700; padding-right:8px; white-space:nowrap;\">" + members.length + "</span></div>" +
+         "<div id=\"kc-soc-conf-cb-list\" style=\"display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
           members.map(function(pt) {
             var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();
             var checked = chaupalSocialState.selectedConfEmails.indexOf(pem) !== -1;
             var isActCb = isPersonCurrentlyActive(pt);
-            return "<label style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0; padding:3px 2px;\">" +
+            var hayC = (pt.name || "") + " " + (pt.city || "") + " " + pem;
+            return "<label class=\"kc-soc-conf-row\" data-hay=\"" + esc(hayC) + "\" style=\"display:flex; align-items:center; gap:8px; cursor:pointer; font-size:13px; color:var(--text); margin:0; padding:3px 2px;\">" +
               "<input type=\"checkbox\" class=\"soc-multi-call-cb\" value=\"" + esc(pem) + "\" data-name=\"" + esc(pt.name || pem) + "\" onchange=\"toggleConfMemberSelection(this.value, this.checked)\" " + (checked ? "checked" : "") + " style=\"width:auto; margin:0;\" />" +
               "<span style=\"display:inline-flex; align-items:center; gap:5px; flex-wrap:wrap;\">" + (isActCb ? "<span title=\"सक्रिय\" style=\"width:9px; height:9px; border-radius:50%; background:#2563EB; box-shadow:0 0 7px #2563EB; display:inline-block;\"></span>" : "") + "<strong>" + esc(pt.name) + "</strong>" + (isActCb ? "<span style=\"color:#2563EB; font-size:11px; font-weight:700;\">(सक्रिय)</span>" : "") + (pt.city ? (" • <span style=\"color:var(--text-muted);\">" + esc(pt.city) + "</span>") : "") + "</span>" +
             "</label>";
