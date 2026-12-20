@@ -3620,7 +3620,7 @@
     if (document.getElementById("kcs18-tp-editor-wrap") && typeof window.kcToggleStudioTpEditor === "function") {
       try { window.kcToggleStudioTpEditor(false); return; } catch (e) {}
     }
-    if (window.chaupalStudioState && chaupalStudioState.reviewOpen && typeof window.kcs16Action === "function") {
+    if ((document.getElementById("kcs18-review-overlay") || (window.chaupalStudioState && chaupalStudioState.reviewOpen)) && typeof window.kcs16Action === "function") {
       try { window.kcs16Action("closeReview"); return; } catch (e) {}
     }
     if (window.chaupalStudioState && chaupalStudioState.liveStageDrawer && typeof window.kcs16Action === "function") {

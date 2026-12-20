@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000020;
+    window.KC_BUILD_EPOCH = 1801400000022;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -6367,7 +6367,9 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-guest-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); margin-top: 7px; }
 
 .kcs16-review-card { background: var(--bg-elevated); border: 2px solid var(--gold); border-radius: 18px; padding: 13px; box-shadow: var(--shadow-strong); }
-.kcs16-review-video { width: 100%; max-height: 440px; border-radius: 13px; background: #000; display: block; margin-bottom: 10px; }
+.kcs16-review-video { width: 100%; max-height: 46vh; border-radius: 13px; background: #000; display: block; margin-bottom: 10px; object-fit: contain; }
+#kcs18-review-overlay { position: fixed; inset: 0; z-index: 100020; background: rgba(12, 3, 6, 0.88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#kcs18-review-overlay .kcs16-review-card { width: 100%; max-width: 460px; max-height: 92dvh; overflow-y: auto; margin: auto; }
 .kcs16-viewer-wrap { position: relative; width: 100%; margin: 0 auto 10px; border-radius: 16px; overflow: hidden; background: #050203; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; }
 .kcs16-viewer-wrap.ori-vertical { max-width: 360px; aspect-ratio: 9 / 16; }
 .kcs16-viewer-wrap.ori-horizontal { aspect-ratio: 16 / 9; }
@@ -26017,14 +26019,25 @@ window.addEventListener("beforeunload", function() {
     var box = document.getElementById("kcs16-upload-banner");
     var txt = document.getElementById("kcs16-upload-text");
     var fill = document.getElementById("kcs16-upload-fill");
-    if (!box) return;
+    var rvBox = document.getElementById("kcs18-review-prog-wrap");
+    var rvTxt = document.getElementById("kcs18-review-prog-txt");
+    var rvFill = document.getElementById("kcs18-review-prog-fill");
     if (!text) {
-      box.classList.remove("show");
+      if (box) box.classList.remove("show");
+      if (rvBox) rvBox.style.display = "none";
       return;
     }
-    box.classList.add("show");
-    if (txt) txt.textContent = text;
-    if (fill && typeof pct === "number") fill.style.width = Math.max(4, Math.min(100, pct)) + "%";
+    var wPct = (typeof pct === "number") ? (Math.max(4, Math.min(100, pct)) + "%") : "";
+    if (box) {
+      box.classList.add("show");
+      if (txt) txt.textContent = text;
+      if (fill && wPct) fill.style.width = wPct;
+    }
+    if (rvBox) {
+      rvBox.style.display = "block";
+      if (rvTxt) rvTxt.textContent = text;
+      if (rvFill && wPct) rvFill.style.width = wPct;
+    }
   }
 
   function blobToBase64Raw(blob) {
@@ -26744,6 +26757,8 @@ window.addEventListener("beforeunload", function() {
 
   function startLightweightMicVu(stream) {
     stopMicVuMeter();
+    // [Zero-Freeze Stop Fix] NEVER create a 2nd AudioContext when mgAudioCtx already holds the hardware mic track!
+    if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state !== "closed") return;
     try {
       var AC = window.AudioContext || window.webkitAudioContext;
       var aTr = (stream && stream.getAudioTracks) ? stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
@@ -27052,7 +27067,14 @@ window.addEventListener("beforeunload", function() {
 
       bindStreamsToStageGrid();
       syncStageHudInPlace();
-      try { startLightweightMicVu(stream); } catch (e) {}
+      try {
+        if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state !== "closed") {
+          if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
+          syncMultiGuestAudioSources();
+        } else {
+          startLightweightMicVu(stream);
+        }
+      } catch (e) {}
       try { syncOrientationPolicyForCurrentScreen(); } catch (e) {}
       if (!silent) {
         var noAud = !stream.getAudioTracks().length;
@@ -27239,20 +27261,29 @@ window.addEventListener("beforeunload", function() {
           var finalizeRecordedBlob = function(fromErr) {
             if (finalized) return;
             finalized = true;
+            if (recStopWatchdog) { clearTimeout(recStopWatchdog); recStopWatchdog = null; }
+            activeFinalizeFn = null;
             if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
             var totalMs = recAccumulatedMs + (st.isPaused ? 0 : (Date.now() - recStartMs));
             var durSec = Math.max(1, Math.round(totalMs / 1000));
             st.isRecording = false;
             st.isPaused = false;
+            st.tpScrolling = false;
+            st.liveStageDrawer = "";
+            // Pause background music cleanly so user hears their recorded video clearly during review!
+            try { if (studioRealAudioEl && !studioRealAudioEl.paused) studioRealAudioEl.pause(); } catch (eMp) {}
             if (!st.isLiveOnApp) {
               stopMultiGuestMixer(false);
+              // Suspend persistent mgAudioCtx during review (ZERO dual-AudioContext deadlock with vuAudioCtx!)
+              if (mgAudioCtx && mgAudioCtx.state === "running") {
+                try { mgAudioCtx.suspend().catch(function() {}); } catch (eSusp) {}
+              }
               releaseStudioWakeLock();
             }
-            // Restore lightweight VU meter cleanly after recording ends
-            if (hostCamStream && hostCamStream.active) {
+            // Only start lightweight VU if mgAudioCtx is NOT present
+            if (!mgAudioCtx && hostCamStream && hostCamStream.active) {
               try { startLightweightMicVu(hostCamStream); } catch (eVr) {}
             }
-            syncOrientationPolicyForCurrentScreen();
             st.recElapsedSec = 0;
 
             var rawMime = String(st.lastRecordedMime || "video/mp4");
@@ -27262,7 +27293,9 @@ window.addEventListener("beforeunload", function() {
             recChunks = [];
             recTotalBytes = 0;
             if (blob.size < 512) {
-              renderStudioPane();
+              syncStageHudInPlace();
+              syncTpInPlace();
+              syncLiveStageDrawerInPlace();
               toast("⚠️ रिकॉर्डिंग डेटा खाली रह गया — कृपया पुनः प्रयास करें");
               return;
             }
@@ -27270,20 +27303,35 @@ window.addEventListener("beforeunload", function() {
             st.lastRecordedBlob = blob;
             st.lastRecordedUrl = URL.createObjectURL(blob);
             st.lastRecordedDur = durSec;
-            if (!st.lastRecordedThumb) {
-              try { st.lastRecordedThumb = captureVideoSnapshotDataUrl(360); } catch (eTh) {}
+
+            // Update stage HUD, teleprompter & drawers IN-PLACE (NEVER destroy/rebuild #kcs18-live-video DOM on Stop!)
+            if (st.liveFullscreen) {
+              st.liveFullscreen = false;
+              st.cleanFocus = false;
+              syncFullscreenChrome(false);
+              var stgEl = document.getElementById("kcs18-stage");
+              if (stgEl) { stgEl.classList.remove("stage-fullscreen", "focus-clean"); }
             }
+            syncOrientationPolicyForCurrentScreen();
+            syncStageHudInPlace();
+            syncTpInPlace();
+            syncLiveStageDrawerInPlace();
 
             var cb = recStopCallback;
             recStopCallback = null;
             if (typeof cb === "function") cb(blob, durSec);
             else {
               st.reviewOpen = true;
-              renderStudioPane();
+              // Yield 120ms so Android MediaCodec finishes flushing cleanly before opening top-layer Review Overlay -> ZERO FREEZE!
               var fmtTag = bareMime.indexOf("mp4") !== -1 ? "MP4 HD" : "WEBM HD";
-              toast((fromErr ? "🛡️ वीडियो सुरक्षित बचाया गया — " : "🎬 ") + fmtTag + " तैयार (" + fmtSec(durSec) + " • " + (blob.size / (1024 * 1024)).toFixed(1) + " MB) ✓");
+              var szStr = (blob.size / (1024 * 1024)).toFixed(1);
+              setTimeout(function() {
+                openStudioReviewOverlay();
+                toast((fromErr ? "🛡️ वीडियो सुरक्षित बचाया गया — " : "🎬 ") + fmtTag + " तैयार (" + fmtSec(durSec) + " • " + szStr + " MB) ✓");
+              }, 120);
             }
           };
+          activeFinalizeFn = finalizeRecordedBlob;
 
           studioRecorder.ondataavailable = function(ev) {
             if (ev && ev.data && ev.data.size > 0) {
@@ -27295,10 +27343,12 @@ window.addEventListener("beforeunload", function() {
           studioRecorder.onerror = function() {
             if (recChunks.length > 0) finalizeRecordedBlob(true);
             else {
+              if (recStopWatchdog) { clearTimeout(recStopWatchdog); recStopWatchdog = null; }
+              activeFinalizeFn = null;
               if (recTimerInt) { clearInterval(recTimerInt); recTimerInt = null; }
               st.isRecording = false;
               st.isPaused = false;
-              if (hostCamStream && hostCamStream.active) { try { startLightweightMicVu(hostCamStream); } catch (eVe) {} }
+              if (!mgAudioCtx && hostCamStream && hostCamStream.active) { try { startLightweightMicVu(hostCamStream); } catch (eVe) {} }
               syncStageHudInPlace();
               toast("⚠️ रिकॉर्डर बाधित हुआ — कृपया पुनः प्रयास करें");
             }
@@ -27358,12 +27408,91 @@ window.addEventListener("beforeunload", function() {
     } catch (e) { toast("इस डिवाइस पर पॉज़ समर्थित नहीं है"); }
   }
 
+  var recStopWatchdog = null;
+  var activeFinalizeFn = null;
+
+  function openStudioReviewOverlay() {
+    var st = ensureStudioState();
+    if (!st.lastRecordedUrl) return;
+    closeStudioReviewOverlay(true);
+    // Gently pause live camera preview while Review modal is open -> 100% dedicated hardware decoder for recorded video playback!
+    try {
+      var lv = document.getElementById("kcs18-live-video");
+      if (lv && !lv.paused) lv.pause();
+    } catch (eLv) {}
+    var szMb = st.lastRecordedBlob ? (st.lastRecordedBlob.size / (1024 * 1024)).toFixed(1) : "0";
+    var ov = document.createElement("div");
+    ov.id = "kcs18-review-overlay";
+    ov.innerHTML =
+      "<div class=\"kcs16-review-card\">" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;\">" +
+          "<div class=\"font-royal\" style=\"font-size:18px; color:var(--primary);\">🎬 HD रिकॉर्डिंग तैयार (" + fmtSec(st.lastRecordedDur) + " • " + szMb + " MB)</div>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"kcs16Action('closeReview')\">✕ बंद करें</button>" +
+        "</div>" +
+        "<video id=\"kcs18-review-video-el\" class=\"kcs16-review-video\" src=\"" + safeEsc(st.lastRecordedUrl) + "\" controls playsinline preload=\"metadata\"></video>" +
+        "<div class=\"field\" style=\"margin-bottom:9px;\"><label>वीडियो शीर्षक</label><input id=\"kcs18-pub-title\" value=\"" + safeEsc(st.lowerThirdPoem || "काव्य चौपाल प्रस्तुति") + "\" /></div>" +
+        "<div id=\"kcs18-review-prog-wrap\" style=\"display:none; margin-bottom:9px; padding:8px 10px; border-radius:10px; background:rgba(91,17,24,0.14); border:1px solid var(--gold);\">" +
+          "<div id=\"kcs18-review-prog-txt\" style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:5px;\"></div>" +
+          "<div class=\"kcs16-prog-track\"><div id=\"kcs18-review-prog-fill\" style=\"height:100%; width:6%; background:linear-gradient(90deg,#C6922C,#F6DA86); transition:width 0.12s linear;\"></div></div>" +
+        "</div>" +
+        "<div style=\"display:flex; gap:7px; flex-wrap:wrap; justify-content:center;\">" +
+          "<button type=\"button\" class=\"action-btn primary\" onclick=\"kcs16Action('publishRec')\">☁️ वीडियो गैलरी में प्रकाशित करें</button>" +
+          "<button type=\"button\" class=\"action-btn gold\" onclick=\"kcs16Action('downloadRec')\">⬇️ फ़ोन में सेव</button>" +
+          "<button type=\"button\" class=\"action-btn\" style=\"border-color:var(--gold);\" onclick=\"kcs16Action('shareRec')\">📤 सीधे शेयर करें</button>" +
+          "<button type=\"button\" class=\"action-btn\" onclick=\"kcs16Action('retakeRec')\">🔄 नया टेक</button>" +
+        "</div>" +
+      "</div>";
+    document.body.appendChild(ov);
+  }
+  window.openStudioReviewOverlay = openStudioReviewOverlay;
+
+  function closeStudioReviewOverlay(keepPaused) {
+    var ex = document.getElementById("kcs18-review-overlay");
+    if (ex) {
+      try {
+        var rv = ex.querySelector("video");
+        if (rv) { rv.pause(); rv.removeAttribute("src"); rv.load(); }
+      } catch (eRv) {}
+      ex.remove();
+    }
+    if (!keepPaused) {
+      // Instantly resume live camera preview + keep single-AudioContext VU meter alive without any DOM rebuild!
+      try {
+        var lv = document.getElementById("kcs18-live-video");
+        if (lv && hostCamStream && hostCamStream.active) {
+          if (lv.srcObject !== hostCamStream) lv.srcObject = hostCamStream;
+          lv.play().catch(function() {});
+        }
+        if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state !== "closed") {
+          if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
+          syncMultiGuestAudioSources();
+        } else if (hostCamStream && hostCamStream.active) {
+          startLightweightMicVu(hostCamStream);
+        }
+      } catch (eLv2) {}
+    }
+  }
+  window.closeStudioReviewOverlay = closeStudioReviewOverlay;
+
   function stopStudioRecording(onDone) {
     var st = ensureStudioState();
     if (!st.isLiveOnApp) releaseStudioWakeLock();
     recStopCallback = onDone || null;
     if (studioRecorder && (studioRecorder.state === "recording" || studioRecorder.state === "paused")) {
-      try { studioRecorder.stop(); } catch (e) {}
+      // Immediate visual feedback so Stop button NEVER feels frozen while MediaCodec flushes final frame!
+      var stopBtn = document.querySelector("#kcs18-hud-bottom .kcs18-shutter-btn");
+      if (stopBtn) { stopBtn.textContent = "⏳ तैयार हो रहा है…"; stopBtn.disabled = true; }
+      // Stop canvas push loop first so encoder immediately receives EOS without waiting for new frames!
+      mgRunning = false;
+      if (mgTimerInt) { clearTimeout(mgTimerInt); clearInterval(mgTimerInt); mgTimerInt = null; }
+      if (recStopWatchdog) clearTimeout(recStopWatchdog);
+      recStopWatchdog = setTimeout(function() {
+        recStopWatchdog = null;
+        if (typeof activeFinalizeFn === "function") activeFinalizeFn(true);
+      }, 2800);
+      try { studioRecorder.stop(); } catch (e) {
+        if (typeof activeFinalizeFn === "function") activeFinalizeFn(true);
+      }
     } else if (typeof onDone === "function") {
       onDone(st.lastRecordedBlob, st.lastRecordedDur || 0);
     }
@@ -28941,7 +29070,15 @@ window.addEventListener("beforeunload", function() {
     }
     var stgH = document.getElementById("kcs18-stage");
     if (stgH) {
+      stgH.classList.toggle("stage-fullscreen", !!st.liveFullscreen);
       stgH.classList.toggle("focus-clean", !!(st.liveFullscreen && st.cleanFocus));
+    }
+    var fsB = document.getElementById("kcs18-fs-btn");
+    if (fsB) fsB.textContent = st.liveFullscreen ? "↙ छोटा" : "⛶ फुल";
+    var fcB = document.getElementById("kcs18-focus-btn");
+    if (fcB) {
+      fcB.style.display = st.liveFullscreen ? "inline-flex" : "none";
+      fcB.textContent = st.cleanFocus ? "👁️ टूल्स" : "🎯 फोकस";
     }
   }
 
@@ -29000,6 +29137,7 @@ window.addEventListener("beforeunload", function() {
   window.kcStopIdleStudioIfAway = function() {
     var st = ensureStudioState();
     if (!st.isRecording && !st.isLiveOnApp && !st.isGuestRoomOpen && !st.joinedAsGuestRoom) {
+      closeStudioReviewOverlay(true);
       stopMultiGuestMixer(true);
       stopStudioCamera();
     }
@@ -29227,7 +29365,7 @@ window.addEventListener("beforeunload", function() {
         "</div>" +
         "<div class=\"kcs18-chip-row\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "saver" ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">💾 कॉम्पैक्ट HD (~8MB/मि)</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">💾 कॉम्पैक्ट HD (~8MB/मि)</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">✨ अल्ट्रा HD 720p</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">⚡ 480p तेज़</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
@@ -29566,22 +29704,7 @@ window.addEventListener("beforeunload", function() {
 
     var reviewHtml = "";
     if (st.reviewOpen && st.lastRecordedUrl) {
-      var szMb = st.lastRecordedBlob ? (st.lastRecordedBlob.size / (1024 * 1024)).toFixed(1) : "0";
-      reviewHtml =
-        "<div class=\"kcs16-review-card\">" +
-          "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;\">" +
-            "<div class=\"font-royal\" style=\"font-size:18px; color:var(--primary);\">🎬 HD रिकॉर्डिंग तैयार (" + fmtSec(st.lastRecordedDur) + " • " + szMb + " MB)</div>" +
-            "<button type=\"button\" class=\"sm-btn\" onclick=\"kcs16Action('closeReview')\">✕ बंद करें</button>" +
-          "</div>" +
-          "<video class=\"kcs16-review-video\" src=\"" + safeEsc(st.lastRecordedUrl) + "\" controls playsinline></video>" +
-          "<div class=\"field\" style=\"margin-bottom:9px;\"><label>वीडियो शीर्षक</label><input id=\"kcs18-pub-title\" value=\"" + safeEsc(st.lowerThirdPoem || "काव्य चौपाल प्रस्तुति") + "\" /></div>" +
-          "<div style=\"display:flex; gap:7px; flex-wrap:wrap; justify-content:center;\">" +
-            "<button type=\"button\" class=\"action-btn primary\" onclick=\"kcs16Action('publishRec')\">☁️ वीडियो गैलरी में प्रकाशित करें</button>" +
-            "<button type=\"button\" class=\"action-btn gold\" onclick=\"kcs16Action('downloadRec')\">⬇️ फ़ोन में सेव</button>" +
-            "<button type=\"button\" class=\"action-btn\" style=\"border-color:var(--gold);\" onclick=\"kcs16Action('shareRec')\">📤 सीधे शेयर करें</button>" +
-            "<button type=\"button\" class=\"action-btn\" onclick=\"kcs16Action('retakeRec')\">🔄 नया टेक</button>" +
-          "</div>" +
-        "</div>";
+      setTimeout(openStudioReviewOverlay, 40);
     }
 
     var oriCls = (st.orientation === "horizontal") ? "ori-horizontal" : "ori-vertical";
@@ -29611,8 +29734,8 @@ window.addEventListener("beforeunload", function() {
             "</div>" +
             "<div style=\"display:flex; align-items:center; gap:5px;\">" +
               "<button type=\"button\" id=\"kcs18-vu-pill\" class=\"kcs18-pill kcs18-vu-pill " + (st.micMuted ? "vu-muted" : "vu-live") + "\" title=\"माइक सिग्नल जाँच / अनम्यूट\" onclick=\"kcTapStudioVuPill()\">🎙️ <span class=\"kcs18-vu-bar\"><span id=\"kcs18-vu-fill\"></span></span> <span id=\"kcs18-vu-lbl\">" + (st.micMuted ? "म्यूट" : "OK") + "</span></button>" +
-              (st.liveFullscreen ? ("<button type=\"button\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleCleanFocus')\">" + (st.cleanFocus ? "👁️ टूल्स" : "🎯 फोकस") + "</button>") : "") +
-              "<button type=\"button\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleFullscreen')\">" + (st.liveFullscreen ? "↙ छोटा" : "⛶ फुल") + "</button>" +
+              "<button type=\"button\" id=\"kcs18-focus-btn\" class=\"kcs18-pill\" style=\"cursor:pointer; display:" + (st.liveFullscreen ? "inline-flex" : "none") + ";\" onclick=\"kcs16Action('toggleCleanFocus')\">" + (st.cleanFocus ? "👁️ टूल्स" : "🎯 फोकस") + "</button>" +
+              "<button type=\"button\" id=\"kcs18-fs-btn\" class=\"kcs18-pill\" style=\"cursor:pointer;\" onclick=\"kcs16Action('toggleFullscreen')\">" + (st.liveFullscreen ? "↙ छोटा" : "⛶ फुल") + "</button>" +
             "</div>" +
           "</div>" +
           "<div class=\"kcs18-rail\">" +
@@ -29739,7 +29862,7 @@ window.addEventListener("beforeunload", function() {
     st.lastRecordedOri = st.orientation || "vertical";
     st.lastRecordedDur = 0;
     st.reviewOpen = true;
-    renderStudioPane();
+    openStudioReviewOverlay();
     toast("🎬 फ़ोन के मूल कैमरे से रिकॉर्डेड HD वीडियो तैयार है ✓");
   };
 
@@ -30049,8 +30172,8 @@ window.addEventListener("beforeunload", function() {
     if (act === "startRec") { beginHardwareRecording(false); return; }
     if (act === "pauseRec") { pauseResumeRecording(); return; }
     if (act === "stopRec") { stopStudioRecording(); return; }
-    if (act === "closeReview") { st.reviewOpen = false; renderStudioPane(); return; }
-    if (act === "retakeRec") { st.reviewOpen = false; renderStudioPane(); setTimeout(function() { beginHardwareRecording(false); }, 150); return; }
+    if (act === "closeReview") { st.reviewOpen = false; closeStudioReviewOverlay(false); syncStageHudInPlace(); return; }
+    if (act === "retakeRec") { st.reviewOpen = false; closeStudioReviewOverlay(false); syncStageHudInPlace(); setTimeout(function() { beginHardwareRecording(false); }, 180); return; }
     if (act === "downloadRec") {
       if (!st.lastRecordedBlob) { toast("रिकॉर्डेड फ़ाइल उपलब्ध नहीं है"); return; }
       var ext = (st.lastRecordedMime || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
@@ -30076,7 +30199,7 @@ window.addEventListener("beforeunload", function() {
     if (act === "publishRec") {
       var tIn = document.getElementById("kcs18-pub-title");
       var pubT = (tIn ? tIn.value.trim() : "") || st.lowerThirdPoem || "काव्य चौपाल प्रस्तुति";
-      st.reviewOpen = false; renderStudioPane();
+      st.reviewOpen = false; closeStudioReviewOverlay(false); syncStageHudInPlace();
       publishRecordedBlobToApp(st.lastRecordedBlob, st.lastRecordedDur, pubT); return;
     }
     if (act === "openGuestRoom") { openHostGuestRoom(); return; }
@@ -59748,7 +59871,7 @@ window.addEventListener("beforeunload", function() {
     if (document.getElementById("kcs18-tp-editor-wrap") && typeof window.kcToggleStudioTpEditor === "function") {
       try { window.kcToggleStudioTpEditor(false); return; } catch (e) {}
     }
-    if (window.chaupalStudioState && chaupalStudioState.reviewOpen && typeof window.kcs16Action === "function") {
+    if ((document.getElementById("kcs18-review-overlay") || (window.chaupalStudioState && chaupalStudioState.reviewOpen)) && typeof window.kcs16Action === "function") {
       try { window.kcs16Action("closeReview"); return; } catch (e) {}
     }
     if (window.chaupalStudioState && chaupalStudioState.liveStageDrawer && typeof window.kcs16Action === "function") {

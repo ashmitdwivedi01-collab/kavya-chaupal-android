@@ -981,7 +981,9 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-guest-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: var(--bg); border: 1px solid var(--border); margin-top: 7px; }
 
 .kcs16-review-card { background: var(--bg-elevated); border: 2px solid var(--gold); border-radius: 18px; padding: 13px; box-shadow: var(--shadow-strong); }
-.kcs16-review-video { width: 100%; max-height: 440px; border-radius: 13px; background: #000; display: block; margin-bottom: 10px; }
+.kcs16-review-video { width: 100%; max-height: 46vh; border-radius: 13px; background: #000; display: block; margin-bottom: 10px; object-fit: contain; }
+#kcs18-review-overlay { position: fixed; inset: 0; z-index: 100020; background: rgba(12, 3, 6, 0.88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#kcs18-review-overlay .kcs16-review-card { width: 100%; max-width: 460px; max-height: 92dvh; overflow-y: auto; margin: auto; }
 .kcs16-viewer-wrap { position: relative; width: 100%; margin: 0 auto 10px; border-radius: 16px; overflow: hidden; background: #050203; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; }
 .kcs16-viewer-wrap.ori-vertical { max-width: 360px; aspect-ratio: 9 / 16; }
 .kcs16-viewer-wrap.ori-horizontal { aspect-ratio: 16 / 9; }
