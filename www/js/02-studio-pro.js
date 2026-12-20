@@ -3614,12 +3614,34 @@
       }
     }
 
+    var allRealTracks = (typeof window.kcGetAllRealMusicTracks === "function" ? window.kcGetAllRealMusicTracks() : [])
+      .filter(function(t) { return t && t.url && /^https?:\/\//i.test(t.url); })
+      .map(function(t) { return { id: t.id, name: t.name, url: t.url }; });
+    var activeMusId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+    var activeMusObj = activeMusId ? allRealTracks.find(function(t) { return t.id === activeMusId; }) : null;
+    try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (eMs) {}
+
     var cfg = {
       title: liveTitle,
       orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
       quality: p.quality || "720p",
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
+      frameTheme: st.frameTheme || "royal_gold",
+      showLowerThird: st.showLowerThird !== false,
+      lowerThirdStyle: st.lowerThirdStyle || "royal",
+      lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
+      lowerThirdCity: st.lowerThirdCity || "",
+      lowerThirdPoem: st.lowerThirdPoem || liveTitle,
+      stagePoemVisible: !!st.stagePoemVisible,
+      stagePoemTitle: st.stagePoemTitle || "",
+      stagePoemText: st.stagePoemText || "",
+      activeMusicId: activeMusObj ? activeMusObj.id : "",
+      activeMusicName: activeMusObj ? activeMusObj.name : "",
+      activeMusicUrl: activeMusObj ? activeMusObj.url : "",
+      musicVolume: Number(st.musicVolume || 0.20),
+      musicAutoDuck: st.musicAutoDuck !== false,
+      musicTracks: allRealTracks,
       targets: targets
     };
     setTimeout(function() {
@@ -3762,12 +3784,66 @@
     toast("🚨 तुरंत सुरक्षित लाइव + ऑटो-रिकॉर्डिंग शुरू (₹0 फ्री व अनलिमिटेड)!");
   };
 
+  window.kcStartNativeHdLocalRecordNow = function(qualOverride) {
+    var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    if (!hasNative) {
+      toast("ℹ️ 1080p नेटिव हार्डवेयर रिकॉर्डिंग Android APK में चलती है — वेब रिकॉर्डर शुरू हो रहा है!");
+      beginHardwareRecording(false, false);
+      return;
+    }
+    var st = ensureStudioState();
+    var p = kcLoadRtmpPrefs();
+    try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
+    try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (eMs) {}
+    var allRealTracks = (typeof window.kcGetAllRealMusicTracks === "function" ? window.kcGetAllRealMusicTracks() : [])
+      .filter(function(t) { return t && t.url && /^https?:\/\//i.test(t.url); })
+      .map(function(t) { return { id: t.id, name: t.name, url: t.url }; });
+    var activeMusId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+    var activeMusObj = activeMusId ? allRealTracks.find(function(t) { return t.id === activeMusId; }) : null;
+    var cfg = {
+      mode: "local_record",
+      title: String(st.lowerThirdPoem || st.liveTitle || "काव्य चौपाल स्टूडियो HD").trim(),
+      orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
+      quality: qualOverride || "1080p",
+      camera: (st.facingMode === "environment") ? "back" : "front",
+      teleprompterText: String(st.teleprompterText || ""),
+      frameTheme: st.frameTheme || "royal_gold",
+      showLowerThird: st.showLowerThird !== false,
+      lowerThirdStyle: st.lowerThirdStyle || "royal",
+      lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
+      lowerThirdCity: st.lowerThirdCity || "",
+      lowerThirdPoem: st.lowerThirdPoem || "स्वरचित काव्य पाठ",
+      stagePoemVisible: !!st.stagePoemVisible,
+      stagePoemTitle: st.stagePoemTitle || "",
+      stagePoemText: st.stagePoemText || "",
+      activeMusicId: activeMusObj ? activeMusObj.id : "",
+      activeMusicName: activeMusObj ? activeMusObj.name : "",
+      activeMusicUrl: activeMusObj ? activeMusObj.url : "",
+      musicVolume: Number(st.musicVolume || 0.20),
+      musicAutoDuck: st.musicAutoDuck !== false,
+      musicTracks: allRealTracks,
+      targets: []
+    };
+    setTimeout(function() {
+      try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
+      catch (ex) { toast("⚠️ 1080p स्टूडियो रिकॉर्डर खोलने में त्रुटि"); }
+    }, 180);
+  };
+
   window.kcOnNativeRtmpEvent = function(rawJson) {
     try {
       var res = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
       if (!res) return;
       var dur = Number(res.durationSec || 0);
       var mb = (Number(res.bytesSent || 0) / (1024 * 1024)).toFixed(1);
+      if (res.mode === "local_record") {
+        var gPath = res.galleryName || "Movies/KavyaChaupal";
+        var rMsg = "✅ 1080p HD वीडियो गैलरी में सेव (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB • " + gPath + ")";
+        window._kcLastRtmpSummary = rMsg;
+        toast(rMsg);
+        renderStudioPane();
+        return;
+      }
       var msg = "🔴 लाइव समाप्त (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB)";
       window._kcLastRtmpSummary = msg;
 
@@ -3897,9 +3973,9 @@
         "<div style=\"margin-top:9px;\">" +
           "<div class=\"two-fields\" style=\"margin-bottom:7px;\">" +
             "<div class=\"field\" style=\"margin:0;\"><label>क्वालिटी व बिटरेट</label><select onchange=\"kcUpdateRtmpField('quality',this.value)\">" +
-              "<option value=\"480p\" " + (p.quality === "480p" ? "selected" : "") + ">📶 480p स्मूद (कम डेटा)</option>" +
-              "<option value=\"720p\" " + (p.quality === "720p" ? "selected" : "") + ">⚡ 720p HD (अनुशंसित)</option>" +
-              "<option value=\"1080p\" " + (p.quality === "1080p" ? "selected" : "") + ">✨ 1080p Full HD</option>" +
+              "<option value=\"480p\" " + (p.quality === "480p" ? "selected" : "") + ">📶 480p स्मूद (1.8 Mbps)</option>" +
+              "<option value=\"720p\" " + (p.quality === "720p" ? "selected" : "") + ">⚡ 720p TV HD (3.2 Mbps • अनुशंसित)</option>" +
+              "<option value=\"1080p\" " + (p.quality === "1080p" ? "selected" : "") + ">✨ 1080p Full TV HD (4.5 Mbps • High Profile)</option>" +
             "</select></div>" +
             "<div class=\"field\" style=\"margin:0;\"><label>ओरिएंटेशन (आकार)</label><select onchange=\"kcs16Action('orientation',this.value)\">" +
               "<option value=\"vertical\" " + (ensureStudioState().orientation !== "horizontal" ? "selected" : "") + ">📱 वर्टिकल 9:16</option>" +
@@ -4541,6 +4617,9 @@
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "live" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','live')\">🔴 अल्ट्रा HD लाइव</button>" +
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "guest" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','guest')\">🤝 अतिथि जुड़ें</button>" +
         "</div>" +
+        (st.subMode === "record"
+          ? "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center; margin-top:7px; padding:8px 12px; font-size:12.5px;\" onclick=\"kcStartNativeHdLocalRecordNow('1080p')\">✨ 1080p TV-HD नेटिव रिकॉर्ड (ज़ीरो-फ़्रीज़ • सीधे गैलरी MP4 • फ़्रेम+संगीत)</button>"
+          : "") +
       "</div>";
 
     if (st.subMode === "guest") {
@@ -5690,7 +5769,7 @@
         url: url || (ex && ex.url) || "",
         desc: desc,
         description: desc,
-        lowerThirdPoet: poet || owner.name || (ex && ex.lowerThirdPoet) || "",
+        lowerThirdPoet: poet || (ex && ex.lowerThirdPoet) || owner.name || "",
         category: finalCat,
         isLive: isLive,
         date: (ex && ex.date) || new Date().toLocaleDateString("hi-IN", { day: "numeric", month: "short", year: "numeric" }),

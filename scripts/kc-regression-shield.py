@@ -167,6 +167,25 @@ def main():
     check("end_live_video" in j02, "REGRESSION: Facebook automatic end_live_video cleanup missing!")
     check("fbPageToken" not in j01 and "cloudSaveDoc(\"live_videos\"" not in j02, "SECURITY REGRESSION: Facebook Page Access Token must stay device-local!")
 
+    check("KavyaBroadcastOverlayRenderer.java" in yml and "KavyaBroadcastAudioMixer.java" in yml, "REGRESSION: TV Broadcast Overlay Renderer or Audio Mixer missing in build-apk.yml!")
+    check("AVCProfileHigh" in yml and "BITRATE_MODE_CBR" in yml and "EDGE_MODE_HIGH_QUALITY" in yml, "REGRESSION: TV-grade High Profile CBR / Camera2 HQ tuning missing!")
+    check("GL_SRC_ALPHA" in yml and "GLUtils.texImage2D" in yml and "uFilterMode" in yml, "REGRESSION: GPU Overlay alpha-blending or Studio Color Grading shader missing!")
+    check("mixIntoMicPcm" in yml and "musicTracks: allRealTracks" in j02, "REGRESSION: Live Background Music Mixing into RTMP AAC stream missing!")
+
+
+    # 12. All-9 Production Stability Invariants (LongPolling, Admin Worker Fallback, Permanent Covers, Swar-Sabha Multi-Clip/VAD/Hands, 1080p MediaMuxer)
+    check("experimentalAutoDetectLongPolling: true" in j01, "REGRESSION: Firestore experimentalAutoDetectLongPolling missing in 01-core!")
+    check("/admin/save-doc" in wrk and "kcTryAdminWorkerSaveDoc" in j01 and "kcGetPermanentCoverUrl" in j01, "REGRESSION: Verified-Admin save fallback or permanent cover guard missing!")
+    check("kc_ss_ended_rooms_v1" in j09 and "ssWriteRoomEndedReliable" in j09, "REGRESSION: Persistent endedRoomIds or 3x retry end guard missing in 09-swarsabha!")
+    check("ssPlayClipById" in j09 and "remoteVadAnalysers" in j09 and "ss-live-speaking-pill" in j09, "REGRESSION: Swar-Sabha Multi-Clip Recording or Remote Speaker VAD missing!")
+    check("callFullscreenOpen" in read("www/js/00-boot-guards-helpers.js") and "kc-boot-skel" in idx, "REGRESSION: Minimized PiP Chaupal Sahitya guard or zero-white-screen skeleton missing!")
+    check("MediaMuxer" in yml and "saveMp4ToPhoneGallery" in yml and "kcStartNativeHdLocalRecordNow" in j02, "REGRESSION: Native 1080p Full HD MediaMuxer local recording missing!")
+
+    check("purgeCatalogPart" not in wrk and "_mc[part]={b:\"\",t:0};" in wrk, "REGRESSION: Undefined purgeCatalogPart returned in worker.js!")
+    check("kcFilterSelectOptionsInPlace" in j01 and "active-call-invite-select" in j01 and "soc-grp-invite-sel" in j01, "REGRESSION: Active Call or Group Invite search missing!")
+    check("इस सभा के रिकॉर्डेड काव्यपाठ" in j09 and "_amAlreadyOnStage" in j09, "REGRESSION: In-room recorded clips panel or Speaker Raise Hand bypass missing!")
+    check("muxGotFirstVideoKey" in yml and "muxLastVideoPtsUs" in yml, "REGRESSION: MediaMuxer IDR keyframe gate or monotonic PTS guard missing!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:

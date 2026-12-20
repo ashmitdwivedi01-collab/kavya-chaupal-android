@@ -562,6 +562,7 @@
     for (var i = 6; i >= 0; i--) {
       var dk = getTodayKey(-i);
       var val = Number(tele.dailyMap[dk] || 0);
+      if (i === 0) val = Math.max(val, Number(tele.todayVisits || 0));
       if (val > maxV) maxV = val;
       days.push({ key: dk, label: i === 0 ? "आज" : getShortHindiDayLabel(dk), val: val });
     }
@@ -1759,6 +1760,10 @@
   if (typeof _origRenderAll1670 === "function") {
     window.renderAll = function() {
       _origRenderAll1670.apply(this, arguments);
+      var gEmpty = document.getElementById("poems-grid");
+      if (gEmpty && !gEmpty.querySelector(".kc-vidha-shelf") && window.state && Array.isArray(state.poems) && state.poems.length) {
+        try { buildGenreWiseHorizontalShelves(); } catch (eG) {}
+      }
       if (window.kcIsMediaBusy()) return;
       var t = (window.state && state.activeTab) || "poems";
       if (t === "poems" || t === "kosh" || t === "favorites" || t === "sahitya") {

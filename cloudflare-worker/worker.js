@@ -196,6 +196,89 @@ async function handleCatalog(part,req,env,ctx){
     fin(bs);return resp;
   }catch(e){fin("");return await serveStaleOn429([String((e&&e.message)||e)]);}finally{fin("");}
 }
+
+function kcJsToFsValue(v){
+  if(v===null||v===undefined)return{nullValue:null};
+  if(typeof v==="boolean")return{booleanValue:v};
+  if(typeof v==="number"){
+    if(!Number.isFinite(v))return{integerValue:"0"};
+    if(Number.isInteger(v)&&Math.abs(v)<=9007199254740991)return{integerValue:String(v)};
+    return{doubleValue:v};
+  }
+  if(typeof v==="string")return{stringValue:v};
+  if(Array.isArray(v))return{arrayValue:{values:v.map(kcJsToFsValue)}};
+  if(typeof v==="object"){
+    const f={};
+    for(const [k,val] of Object.entries(v)){
+      if(val===undefined)continue;
+      f[k]=kcJsToFsValue(val);
+    }
+    return{mapValue:{fields:f}};
+  }
+  return{stringValue:String(v)};
+}
+
+async function kcVerifyFirebaseIdTokenEmail(idToken, apiKey){
+  if(!idToken||idToken.length<40||!apiKey)return"";
+  try{
+    const r=await fTo(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({idToken:String(idToken)})
+    },6000);
+    if(!r.ok)return"";
+    const d=await r.json().catch(()=>null);
+    const u=d&&Array.isArray(d.users)&&d.users[0];
+    return u&&u.email?String(u.email).trim().toLowerCase():"";
+  }catch(e){return"";}
+}
+
+const KC_ADMIN_SAVE_ALLOWED_SECS={poems:1,poets:1,videos:1,admins:1,events:1,ebooks:1,settings:1,competition:1,pending_poems:1,pending_poets:1};
+
+async function handleAdminSaveDoc(req,env,ctx){
+  if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
+  let b={};
+  try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}
+  const section=String(b.section||"").trim();
+  const id=String(b.id||"").trim();
+  const data=b.data;
+  if(!KC_ADMIN_SAVE_ALLOWED_SECS[section]||!data||typeof data!=="object")return jr({ok:false,error:"invalid_section_or_data"},400);
+  if(section!=="settings"&&section!=="competition"&&(!id||id.includes("/")))return jr({ok:false,error:"invalid_id"},400);
+
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String(b.idToken||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm||!(await kcVerifyAdminEmail(env,verifiedEm))){
+    return jr({ok:false,error:"admin_auth_required"},403);
+  }
+
+  const sa=getSA(env),tk=await getTok(sa);
+  const fields={};
+  for(const [k,v] of Object.entries(data)){
+    if(v===undefined)continue;
+    fields[k]=kcJsToFsValue(v);
+  }
+  const docPath=(section==="settings"||section==="competition")
+    ?`kavya_chaupal_data/${section}`
+    :`kavya_chaupal_data/${section}/items/${encodeURIComponent(id)}`;
+  const r=await fTo(`${fsBase(sa.project_id)}${docPath}`,{
+    method:"PATCH",
+    headers:{Authorization:`Bearer ${tk}`,"Content-Type":"application/json"},
+    body:JSON.stringify({fields})
+  },8000);
+  if(!r.ok){
+    const errTxt=await r.text().catch(()=>"");
+    return jr({ok:false,error:"firestore_write_failed",status:r.status,detail:errTxt.slice(0,160)},502);
+  }
+  const coreSecs={settings:1,poems:1,poets:1,admins:1};
+  const part=coreSecs[section]?"core":"extra";
+  const originBase=new URL(req.url).origin;
+  _mc[part]={b:"",t:0};
+  try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
+  return jr({ok:true,section,id:id||section,verifiedBy:verifiedEm,via:"worker_admin_bridge"});
+}
+
 async function handlePurge(req){
   let tgt="both";try{const b=await req.json();if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;}catch(e){}
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
@@ -419,10 +502,11 @@ async function handleApkManifest(req,ctx){
 async function lookupDict(req,env,ctx){
   const q=normNuq(new URL(req.url).searchParams.get("q")||"").replace(/[।॥,|!?;:"“”‘’()—–\[\]\/\\.]+/g,"").trim().slice(0,60);
   if(!q)return jr({ok:false,error:"empty_query"},400);
-  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=9&q="+encodeURIComponent(q.toLowerCase());
+  const qNorm=q.replace(/श्रृ/g,"शृ").replace(/ङ्(?=[कखगघ])/g,"ं").replace(/ञ्(?=[चछजझ])/g,"ं").replace(/ण्(?=[टठडढ])/g,"ं").replace(/न्(?=[तथदध])/g,"ं").replace(/म्(?=[पफबभ])/g,"ं");
+  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=10&q="+encodeURIComponent(qNorm.toLowerCase());
   const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
   if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=604800","X-KC-Dict-Cache":"HIT-EDGE"})});}
-  const nn=normNuq(q).replace(/\u093C/g,""),isLat=/^[a-zA-Z\s'-]+$/.test(q),isAr=/[\u0600-\u06FF]/.test(q),stem=stemHiUr(q);
+  const nn=normNuq(qNorm).replace(/\u093C/g,""),isLat=/^[a-zA-Z\s'-]+$/.test(q),isAr=/[\u0600-\u06FF]/.test(q),stem=stemHiUr(qNorm);
   try{
     const sa=getSA(env),tk=await getTok(sa),fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
     if(fd&&fd.meaning&&(!fd.autoDiscovered||fd.adminVerified)){
@@ -432,8 +516,8 @@ async function lookupDict(req,env,ctx){
     }
   }catch(e){}
   const[w1,w2,urW,saW,ew,wk,fda]=await Promise.all([
-    !isAr?getWt("hi.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
-    (!isAr&&nn!==q)?getWt("hi.wiktionary.org",nn).catch(()=>""):Promise.resolve(""),
+    !isAr?getWt("hi.wiktionary.org",qNorm,true).catch(()=>""):Promise.resolve(""),
+    (!isAr&&nn!==qNorm)?getWt("hi.wiktionary.org",nn).catch(()=>""):Promise.resolve(""),
     isAr?getWt("ur.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     (!isLat&&!isAr)?getWt("sa.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     getWt("en.wiktionary.org",q).catch(()=>""),
@@ -1998,12 +2082,13 @@ export default{
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
+      if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-ideal-verified-v1-0-15",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-perfection-v1-0-17",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

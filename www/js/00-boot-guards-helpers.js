@@ -17,8 +17,11 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   window.kcIsMediaBusy = function() {
     var ssOv = document.getElementById("kc-ss24-overlay");
     var ssFullscreenOpen = !!(ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized"));
+    var callOv = document.getElementById("kc-persistent-call-overlay");
+    var callFullscreenOpen = !!(window.chaupalSocialState && chaupalSocialState.activeCallSession &&
+                                callOv && callOv.classList.contains("open") && !callOv.classList.contains("minimized"));
     return !!((window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) ||
-              (window.chaupalSocialState && chaupalSocialState.activeCallSession) ||
+              callFullscreenOpen ||
               ssFullscreenOpen);
   };
 
