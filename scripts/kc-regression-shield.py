@@ -211,7 +211,15 @@ def main():
     check('.orderBy("lastActiveAt", "desc").limit(60)' in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Live Monitor Firestore free-quota limit(60) shield missing!")
     check("hasNativeHdRec" in j02 and "🎬 1080p TV-HD रिकॉर्ड" in j02, "REGRESSION: Unified flagship Studio Record shutter bar missing in 02-studio!")
     check("kc-studio-1080p-dup-removed" != "" and "1080p TV-HD नेटिव रिकॉर्ड (ज़ीरो-फ़्रीज़" not in j02, "REGRESSION: Duplicate Studio topbar record button returned!")
-    check("kavya-chaupal-mature-v1-0-18" in wrk, "REGRESSION: worker.js version tag did not advance to v1-0-18!")
+
+
+    # 15. Cloudflare Realtime Global SFU & Edge Lobby Scale Invariants
+    check("rtc.live.cloudflare.com/v1/apps/" in wrk and "handleSfuRoute" in wrk and "CF_CALLS_API_TOKEN" in wrk, "REGRESSION: Cloudflare Realtime SFU proxy missing in worker.js!")
+    check('path==="/swarsabha/lobby"' in wrk and 'path==="/swarsabha/lobby-purge"' in wrk, "REGRESSION: Edge-cached Swar-Sabha lobby endpoints missing in worker.js!")
+    check("ssInitSfuSession" in j09 and "ssSyncSfuTracks" in j09 and 'bundlePolicy: "max-bundle"' in j09, "REGRESSION: Cloudflare Realtime SFU client engine missing in 09-swarsabha!")
+    check("if (ssState.sfuActive && remotePeer.sfuActive) return false;" in j09, "REGRESSION: SFU peers still opening redundant P2P connections!")
+    check("SS_MAX_STAGE_SPEAKERS = 12" in j09 and "existingMine" in j09, "REGRESSION: 12-speaker cap or 1-room-per-creator anti-spam guard missing!")
+    check("kavya-chaupal-cloudflare-sfu-v1-0-19" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-19!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

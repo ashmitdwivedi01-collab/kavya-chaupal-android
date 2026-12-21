@@ -1,7 +1,7 @@
 // KC_BUILD_2026_12_10_V1_0_0_PLAYSTORE_READY
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
 const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=600e3,EDGE_TTL=600;
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
+const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
 const jr=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({},CORS,h||{})});
 const ne=e=>String(e||"").trim().toLowerCase();
 const fsBase=p=>`https://firestore.googleapis.com/v1/projects/${p}/databases/(default)/documents/`;
@@ -1989,6 +1989,107 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
 }
 
 
+
+// ==================== CLOUDFLARE REALTIME SFU PROXY + 12s EDGE LOBBY (SCALES TO THOUSANDS!) ====================
+let _ssLobbyMem = { b: "", t: 0 };
+const SS_LOBBY_TTL_MS = 12000;
+
+function kcGetSfuCreds(env) {
+  const appId = env && env.CF_CALLS_APP_ID ? String(env.CF_CALLS_APP_ID).trim() : "";
+  const token = env && env.CF_CALLS_API_TOKEN ? String(env.CF_CALLS_API_TOKEN).trim() : "";
+  return { ok: Boolean(appId && token), appId, token };
+}
+
+function kcIsValidSfuSessionId(sid) {
+  return typeof sid === "string" && /^[a-zA-Z0-9_-]{8,140}$/.test(sid);
+}
+
+async function kcProxyCfRealtimeSfu(env, method, subPath, bodyObj) {
+  const c = kcGetSfuCreds(env);
+  if (!c.ok) return jr({ ok: false, sfuEnabled: false, error: "CF_CALLS_APP_ID / CF_CALLS_API_TOKEN not configured" }, 503, { "Cache-Control": "no-store" });
+  const url = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(c.appId)}${subPath}`;
+  const init = {
+    method,
+    headers: {
+      Authorization: `Bearer ${c.token}`,
+      "Content-Type": "application/json"
+    }
+  };
+  if (bodyObj !== undefined && method !== "GET") {
+    init.body = JSON.stringify(bodyObj);
+  }
+  const r = await fTo(url, init, 10000);
+  const txt = await r.text().catch(() => "");
+  let data = {};
+  try { data = txt ? JSON.parse(txt) : {}; } catch (e) { data = { raw: txt.slice(0, 240) }; }
+  if (!r.ok) {
+    return jr(Object.assign({ ok: false, sfuEnabled: true, cfStatus: r.status }, data), r.status >= 400 && r.status < 600 ? r.status : 502, { "Cache-Control": "no-store" });
+  }
+  return jr(Object.assign({ ok: true, sfuEnabled: true }, data), 200, { "Cache-Control": "no-store" });
+}
+
+async function handleSfuRoute(req, env, path) {
+  if (path === "/sfu/status") {
+    const c = kcGetSfuCreds(env);
+    return jr({ ok: true, sfuEnabled: c.ok, provider: "cloudflare_realtime_sfu" }, 200, { "Cache-Control": "public, max-age=60" });
+  }
+  let b = {};
+  try { b = await req.json(); } catch (e) { b = {}; }
+  if (path === "/sfu/sessions/new") {
+    const payload = (b && b.sessionDescription && b.sessionDescription.sdp)
+      ? { sessionDescription: b.sessionDescription }
+      : {};
+    return await kcProxyCfRealtimeSfu(env, "POST", "/sessions/new", payload);
+  }
+  const sid = String((b && b.sessionId) || "").trim();
+  if (!kcIsValidSfuSessionId(sid)) return jr({ ok: false, error: "invalid_session_id" }, 400, { "Cache-Control": "no-store" });
+
+  if (path === "/sfu/tracks/new") {
+    const payload = { tracks: Array.isArray(b.tracks) ? b.tracks : [] };
+    if (b.sessionDescription && b.sessionDescription.sdp) payload.sessionDescription = b.sessionDescription;
+    return await kcProxyCfRealtimeSfu(env, "POST", `/sessions/${encodeURIComponent(sid)}/tracks/new`, payload);
+  }
+  if (path === "/sfu/renegotiate") {
+    if (!b.sessionDescription || !b.sessionDescription.sdp) return jr({ ok: false, error: "sessionDescription_required" }, 400, { "Cache-Control": "no-store" });
+    return await kcProxyCfRealtimeSfu(env, "PUT", `/sessions/${encodeURIComponent(sid)}/renegotiate`, { sessionDescription: b.sessionDescription });
+  }
+  if (path === "/sfu/tracks/close") {
+    const payload = {
+      tracks: Array.isArray(b.tracks) ? b.tracks : [],
+      force: b.force !== false
+    };
+    if (!payload.force && b.sessionDescription && b.sessionDescription.sdp) payload.sessionDescription = b.sessionDescription;
+    return await kcProxyCfRealtimeSfu(env, "PUT", `/sessions/${encodeURIComponent(sid)}/tracks/close`, payload);
+  }
+  return jr({ ok: false, error: "unknown_sfu_route" }, 404, { "Cache-Control": "no-store" });
+}
+
+async function handleSwarSabhaLobbyEdge(req, env, ctx) {
+  const now = Date.now();
+  const force = new URL(req.url).searchParams.get("fresh") === "1";
+  if (!force && _ssLobbyMem.b && (now - _ssLobbyMem.t) < SS_LOBBY_TTL_MS) {
+    return new Response(_ssLobbyMem.b, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "HIT-MEM" }) });
+  }
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/swarsabha_rooms/items", 2, 120).catch(() => []);
+    const live = [];
+    for (const d of docs) {
+      if (!d || !d.id) continue;
+      if (d.active === true && !d.endedAt && d.status !== "ended" && (!d.updatedAt || (now - Number(d.updatedAt) < 10800000))) {
+        live.push(d);
+      }
+    }
+    live.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
+    const c = kcGetSfuCreds(env);
+    const body = JSON.stringify({ ok: true, sfuEnabled: c.ok, rooms: live, ts: now });
+    _ssLobbyMem = { b: body, t: now };
+    return new Response(body, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "FRESH" }) });
+  } catch (e) {
+    return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
+  }
+}
+
 async function runSwarSabhaRetentionSweep(env) {
   const sa = getSA(env), tk = await getTok(sa), p = sa.project_id;
   const now = Date.now(), SEVEN_D = 7 * 86400000, ONE_D = 86400000, ZOMBIE_MS = 3 * 3600000;
@@ -2098,11 +2199,14 @@ export default{
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
+      if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
+      if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
+      if((req.method==="GET"||req.method==="POST"||req.method==="PUT")&&path.startsWith("/sfu/"))return await handleSfuRoute(req,env,path);
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-mature-v1-0-18",edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-cloudflare-sfu-v1-0-19",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
