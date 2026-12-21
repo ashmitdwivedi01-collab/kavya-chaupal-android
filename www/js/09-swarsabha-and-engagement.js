@@ -1027,7 +1027,7 @@
       blobToDataUrl(blob).then(function(dUrl) {
         var res = window.KCAndroidMedia.saveAudioBase64(dUrl, safeFile, finalMime);
         if (res && String(res).indexOf("OK:") === 0) {
-          ssToast("✅ स्वर-सभा रिकॉर्डिंग फ़ोन (Music/KavyaChaupal) में सेव हो गई ✨");
+          ssToast("✅ स्वर-सभा रिकॉर्डिंग फ़ोन (" + (ext === "m4a" ? "Music/KavyaChaupal" : "Downloads/KavyaChaupal") + ") में सेव हो गई ✨");
         } else {
           ssToast("⚠️ सेव त्रुटि — साझा करें विकल्प आज़माएँ");
         }
@@ -1274,7 +1274,7 @@
 
   function pickBestAudioRecMime() {
     if (typeof MediaRecorder === "undefined") return "";
-    var cands = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/ogg;codecs=opus"];
+    var cands = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
     for (var i = 0; i < cands.length; i++) {
       try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
     }
@@ -2670,6 +2670,14 @@
     }
   };
 
+  window.kcPauseOtherReplayAudios = function(activeEl) {
+    try {
+      document.querySelectorAll("audio.ss-replay-audio").forEach(function(a) {
+        if (a !== activeEl && !a.paused) { try { a.pause(); } catch (e) {} }
+      });
+    } catch (eAll) {}
+  };
+
   function renderSwarSabhaLobby() {
     var body = document.getElementById("ss24-body");
     var dock = document.getElementById("ss24-footer-dock");
@@ -2704,7 +2712,7 @@
             '<button type="button" class="ss-hdr-pill" onclick="ssDismissJustEndedReplay()">✕</button>' +
           '</div>' +
           '<div style="font-size:12.5px; color:#FFF9EC; margin-bottom:6px;">🪔 ' + ssEsc(lr.title) + '</div>' +
-          (lr.blobUrl ? '<audio class="ss-replay-audio" controls src="' + ssEsc(lr.blobUrl) + '"></audio>' : '') +
+          (lr.blobUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(lr.blobUrl) + '"></audio>' : '') +
           '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:9px;">' +
             '<button type="button" class="ss-hdr-pill gold" onclick="ssDownloadArchiveById(kcSafeDec(\'' + kcSafeArg(lr.roomId) + '\'))">⬇️ ऑडियो डाउनलोड करें</button>' +
             '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.55); border-color:#86EFAC;" onclick="ssShareSpaceLink(kcSafeDec(\'' + kcSafeArg(lr.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(lr.hostName || '') + '\'), true)">📲 WhatsApp शेयर</button>' +
@@ -2760,12 +2768,13 @@
                         '<button type="button" class="ss-hdr-pill" style="padding:3px 8px; font-size:11px;" onclick="ssDownloadClipById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">⬇️</button>' +
                       '</div>' +
                     '</div>' +
-                    (cPlayUrl ? '<audio class="ss-replay-audio" controls autoplay src="' + ssEsc(cPlayUrl) + '" style="margin-top:5px;"></audio>' : '') +
+                    (cPlayUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(cPlayUrl) + '" style="margin-top:5px;"></audio>' : '') +
                   '</div>';
                 }).join("") +
               '</div>')
             : '';
-          var activeAudioUrl = ssState.replayUrlsById[ar.id] || "";
+          var isShownInJustEnded = !!(ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === ar.id && ssState.lastEndedReplay.blobUrl);
+          var activeAudioUrl = isShownInJustEnded ? "" : (ssState.replayUrlsById[ar.id] || "");
           var expMeta = hasRec ? kcFormatArchiveExpiryMeta(ar) : null;
           var syncSt = ssState.cloudSyncStatusById[ar.id] || (ar.audioUrl || ar.audioChunkCount > 0 ? "☁️ क्लाउड सुरक्षित ✓" : "");
           return '<div class="ss-archive-card">' +
@@ -2784,7 +2793,7 @@
                 (canDel ? '<button type="button" class="ss-hdr-pill danger" onclick="ssDeleteArchivedSabha(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'))">🗑️</button>' : '') +
               '</div>' +
             '</div>' +
-            (activeAudioUrl ? '<audio class="ss-replay-audio" controls autoplay src="' + ssEsc(activeAudioUrl) + '"></audio>' : '') +
+            (activeAudioUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(activeAudioUrl) + '"></audio>' : '') +
             clipsHtml +
             (!hasRec && !ar.youtubeId ? '<div style="font-size:11px; color:rgba(255,249,236,0.62); margin-top:5px;">(बिना ऑडियो रिकॉर्डिंग वाली विगत सभा)</div>' : '') +
           '</div>';
@@ -4096,6 +4105,26 @@
     }, 500);
   }
 
+  window.ssFilterPinPoemsInPlace = function(rawQ) {
+    var sel = document.getElementById("ss-pin-poem-select");
+    var cntEl = document.getElementById("ss-pin-poem-cnt");
+    if (!sel) return;
+    var q = String(rawQ || "").trim();
+    var allP = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+    var filtered = !q ? allP : allP.filter(function(p) {
+      if (!p) return false;
+      var hay = (p.title || "") + " " + (p.poet || "") + " " + (p.genre || "");
+      return (typeof window.kcSmartHindiMatch === "function")
+        ? window.kcSmartHindiMatch(hay, q)
+        : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+    });
+    sel.innerHTML = '<option value="">— ' + (q ? ('मिलती कविताएँ (' + filtered.length + ') चुनें') : ('ऐप की कोई कविता चुनें (' + allP.length + ')')) + ' —</option>' +
+      filtered.map(function(p) {
+        return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + (p.genre ? (' (' + ssEsc(p.genre) + ')') : '') + '</option>';
+      }).join("");
+    if (cntEl) cntEl.textContent = String(filtered.length);
+  };
+
   window.ssOnPinPoemSelected = function(poemId) {
     var customTxt = document.getElementById("ss-pin-custom-text");
     var prevInfo = document.getElementById("ss-pin-sel-info");
@@ -4750,7 +4779,7 @@
                     '<button type="button" class="ss-hdr-pill" style="padding:3px 8px; font-size:11px;" onclick="ssDownloadClipById(kcSafeDec(\'' + kcSafeArg(room.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">⬇️</button>' +
                   '</div>' +
                 '</div>' +
-                (cUrl ? '<audio class="ss-replay-audio" controls src="' + ssEsc(cUrl) + '" style="margin-top:5px;"></audio>' : '') +
+                (cUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(cUrl) + '" style="margin-top:5px;"></audio>' : '') +
               '</div>';
             }).join("") +
           '</div>' +
@@ -4941,13 +4970,17 @@
       var curPinTxt = (ssState.activeRoom && ssState.activeRoom.pinnedText) ? ssState.activeRoom.pinnedText : "";
       drawer.innerHTML =
         '<div class="ss-drawer-head">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">📜 मंच पर काव्य-पट्ट</strong>' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">📜 मंच पर काव्य-पट्ट (' + poems.length + ' रचनाएँ)</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div class="ss-drawer-scroll">' +
+          '<div style="display:flex; align-items:center; gap:6px; margin-bottom:6px;">' +
+            '<input id="ss-pin-poem-search" type="search" placeholder="🔍 कविता का शीर्षक, कवि या विधा खोजें…" oninput="ssFilterPinPoemsInPlace(this.value)" style="flex:1; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:rgba(0,0,0,0.42); color:#FFF9EC; font-family:inherit; font-size:12.5px;" />' +
+            '<span id="ss-pin-poem-cnt" style="font-size:11px; font-weight:800; color:#FDE047; white-space:nowrap;">' + poems.length + '</span>' +
+          '</div>' +
           '<select id="ss-pin-poem-select" onchange="ssOnPinPoemSelected(this.value)" style="width:100%; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.55); background:#24080D; color:#FFF9EC; font-family:inherit; font-size:12.5px; margin-bottom:6px;">' +
-            '<option value="">— ऐप की कोई कविता चुनें —</option>' +
-            poems.slice(0, 80).map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + '</option>'; }).join("") +
+            '<option value="">— ऐप की कोई कविता चुनें (' + poems.length + ') —</option>' +
+            poems.map(function(p) { return '<option value="' + ssEsc(p.id) + '">' + ssEsc(p.title) + ' — ' + ssEsc(p.poet) + (p.genre ? (' (' + ssEsc(p.genre) + ')') : '') + '</option>'; }).join("") +
           '</select>' +
           '<div id="ss-pin-sel-info" style="font-size:11.5px; color:#86EFAC; font-weight:700; margin-bottom:6px;"></div>' +
           '<textarea id="ss-pin-custom-text" placeholder="या गोष्ठी का विषय / चुनिंदा पंक्तियाँ यहाँ लिखें..." style="width:100%; min-height:74px; padding:8px 10px; border-radius:10px; border:1.5px solid rgba(247,220,139,0.5); background:rgba(255,255,255,0.10); color:#FFF9EC; font-family:inherit; font-size:13px; margin-bottom:8px;">' + ssEsc(curPinTxt) + '</textarea>' +

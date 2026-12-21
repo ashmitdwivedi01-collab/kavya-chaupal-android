@@ -2008,14 +2008,10 @@ async function kcProxyCfRealtimeSfu(env, method, subPath, bodyObj) {
   const c = kcGetSfuCreds(env);
   if (!c.ok) return jr({ ok: false, sfuEnabled: false, error: "CF_CALLS_APP_ID / CF_CALLS_API_TOKEN not configured" }, 503, { "Cache-Control": "no-store" });
   const url = `https://rtc.live.cloudflare.com/v1/apps/${encodeURIComponent(c.appId)}${subPath}`;
-  const init = {
-    method,
-    headers: {
-      Authorization: `Bearer ${c.token}`,
-      "Content-Type": "application/json"
-    }
-  };
-  if (bodyObj !== undefined && method !== "GET") {
+  const headers = { Authorization: `Bearer ${c.token}` };
+  const init = { method, headers };
+  if (bodyObj !== undefined && bodyObj !== null && method !== "GET") {
+    headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(bodyObj);
   }
   const r = await fTo(url, init, 10000);
@@ -2038,7 +2034,7 @@ async function handleSfuRoute(req, env, path) {
   if (path === "/sfu/sessions/new") {
     const payload = (b && b.sessionDescription && b.sessionDescription.sdp)
       ? { sessionDescription: b.sessionDescription }
-      : {};
+      : undefined;
     return await kcProxyCfRealtimeSfu(env, "POST", "/sessions/new", payload);
   }
   const sid = String((b && b.sessionId) || "").trim();
@@ -2206,7 +2202,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-cloudflare-sfu-v1-0-19",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-cinema-sfu-v1-0-20",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

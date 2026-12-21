@@ -209,7 +209,7 @@ def main():
     check("ssStartRecWithChoice" in j09 and "आपकी सहमति के बिना माइक चालू नहीं किया जाता" in j09, "REGRESSION: Privacy-first recording mic consent prompt missing in 09-swarsabha!")
     check("ZOMBIE_MS = 3 * 3600000" in wrk and "autoEndedZombie" in wrk, "REGRESSION: Server-side 3-hour zombie Swar-Sabha auto-end sweep missing in worker.js!")
     check('.orderBy("lastActiveAt", "desc").limit(60)' in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Live Monitor Firestore free-quota limit(60) shield missing!")
-    check("hasNativeHdRec" in j02 and "🎬 1080p TV-HD रिकॉर्ड" in j02, "REGRESSION: Unified flagship Studio Record shutter bar missing in 02-studio!")
+    check("hasNativeHdRec" in j02 and "👑 मैक्स HD रिकॉर्ड" in j02, "REGRESSION: Unified flagship Studio Record shutter bar missing in 02-studio!")
     check("kc-studio-1080p-dup-removed" != "" and "1080p TV-HD नेटिव रिकॉर्ड (ज़ीरो-फ़्रीज़" not in j02, "REGRESSION: Duplicate Studio topbar record button returned!")
 
 
@@ -219,7 +219,21 @@ def main():
     check("ssInitSfuSession" in j09 and "ssSyncSfuTracks" in j09 and 'bundlePolicy: "max-bundle"' in j09, "REGRESSION: Cloudflare Realtime SFU client engine missing in 09-swarsabha!")
     check("if (ssState.sfuActive && remotePeer.sfuActive) return false;" in j09, "REGRESSION: SFU peers still opening redundant P2P connections!")
     check("SS_MAX_STAGE_SPEAKERS = 12" in j09 and "existingMine" in j09, "REGRESSION: 12-speaker cap or 1-room-per-creator anti-spam guard missing!")
-    check("kavya-chaupal-cloudflare-sfu-v1-0-19" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-19!")
+
+
+    # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-cinema-sfu-v1-0-20" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
+    check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
+    check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
+    check("MediaStore.Downloads.EXTERNAL_CONTENT_URI" in yml, "REGRESSION: Android Downloads MediaStore fallback for .webm audio save missing!")
+    check("kcPauseOtherReplayAudios" in j09 and "isShownInJustEnded" in j09, "REGRESSION: Swar-Sabha double replay echo mutex missing!")
+    check("ssFilterPinPoemsInPlace" in j09 and "ss-pin-poem-search" in j09, "REGRESSION: मंच काव्य-पट्ट (pin drawer) poem search missing!")
+    check("kcSaveOwnLocalProfileByEmail" in j01 and "kcFetchOwnPendingProfileFromCloud" in j01, "REGRESSION: New-user profile local+cloud persistence missing in 01-core!")
+    check("diffSec <= 300" in read("www/js/10-telemetry-ranking-shelves.js") and "<= 300000" in read("www/js/10-telemetry-ranking-shelves.js") and "}, 90000);" in j01, "REGRESSION: 90s heartbeat / 5-min online window alignment missing!")
+    check("kcStartNativeHdLocalRecordNow('auto_max')" in j02, "REGRESSION: Studio auto_max native cinema shutter routing missing!")
+    check("if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }" in yml, "REGRESSION: Zero-GC local recording skip-RTMP guard missing!")
+    check("GL_FRAGMENT_PRECISION_HIGH" in yml, "REGRESSION: Safe GLES fragment precision guard missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

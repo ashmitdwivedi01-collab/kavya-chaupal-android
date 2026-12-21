@@ -3838,7 +3838,8 @@
       var mb = (Number(res.bytesSent || 0) / (1024 * 1024)).toFixed(1);
       if (res.mode === "local_record") {
         var gPath = res.galleryName || "Movies/KavyaChaupal";
-        var rMsg = "✅ 1080p HD वीडियो गैलरी में सेव (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB • " + gPath + ")";
+        var qTag = res.qualityBadge || "HD";
+        var rMsg = "✅ " + qTag + " वीडियो गैलरी में सेव (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB • " + gPath + ")";
         window._kcLastRtmpSummary = rMsg;
         toast(rMsg);
         renderStudioPane();
@@ -4078,7 +4079,7 @@
     var hasNativeHdRec = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
     if (!st.isCameraReady && st.subMode === "record") {
       return (hasNativeHdRec
-        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('1080p')\">🎬 1080p TV-HD रिकॉर्ड</button>" +
+        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">👑 मैक्स HD रिकॉर्ड</button>" +
           "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('startCam')\">🎥 प्रीव्यू</button>"
         : "<button type=\"button\" class=\"kcs18-shutter-btn is-gold\" onclick=\"kcs16Action('startCam')\">🎥 अल्ट्रा-HD कैमरा खोलें</button>");
     }
@@ -4096,8 +4097,11 @@
              "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('snapshot')\">📸 फ़ोटो</button>";
     }
     if (!st.isRecording) {
+      var hasNat1080 = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
       return "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('cycleCountdown')\">⏱️ " + (st.countdownSec || 0) + "s</button>" +
-             "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcs16Action('startRec')\">⏺️ रिकॉर्डिंग शुरू करें</button>" +
+             (hasNat1080
+               ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">🎬 मैक्स HD रिकॉर्ड</button>"
+               : "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcs16Action('startRec')\">⏺️ रिकॉर्डिंग शुरू करें</button>") +
              "<button type=\"button\" class=\"kcs18-ctrl-btn " + (st.micMuted ? "danger" : "") + "\" onclick=\"kcs16Action('toggleMic')\">" + (st.micMuted ? "🔇 म्यूट" : "🎙️ माइक") + "</button>";
     }
     return "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('pauseRec')\">" + (st.isPaused ? "▶️ जारी" : "⏸️ रोकें") + "</button>" +

@@ -866,8 +866,8 @@ if (cached) {
   if (Array.isArray(cached.videos) && cached.videos.length) state.videos = cached.videos;
   if (cached.competition) state.competition = Object.assign({}, DEFAULT_COMPETITION, cached.competition);
   if (Array.isArray(cached.ebooks) && cached.ebooks.length) state.ebooks = cached.ebooks;
-  state.pendingPoems = [];
-  state.pendingPoets = [];
+  state.pendingPoems = Array.isArray(cached.pendingPoems) ? cached.pendingPoems : [];
+  state.pendingPoets = Array.isArray(cached.pendingPoets) ? cached.pendingPoets : [];
   if (Array.isArray(cached.comments)) state.comments = cached.comments;
   if (Array.isArray(cached.follows)) state.follows = cached.follows;
   if (Array.isArray(cached.chaupalSahityaIds)) state.chaupalSahityaIds = cached.chaupalSahityaIds;
@@ -3211,10 +3211,65 @@ function getPoetByEmail(email, fallbackName) {
     return false;
   }) || null;
 }
+function kcSaveOwnLocalProfileByEmail(email, profileObj) {
+  try {
+    var em = String(email || "").toLowerCase().trim();
+    if (!em || !profileObj) return;
+    var map = JSON.parse(localStorage.getItem("kc_own_profile_by_email_v1") || "{}") || {};
+    var slim = Object.assign({}, profileObj);
+    if (typeof slim.photo === "string" && slim.photo.indexOf("data:") === 0 && slim.photo.length > 12000) slim.photo = "";
+    map[em] = slim;
+    localStorage.setItem("kc_own_profile_by_email_v1", JSON.stringify(map));
+  } catch (e) {}
+}
+function kcReadOwnLocalProfileByEmail(email) {
+  try {
+    var em = String(email || "").toLowerCase().trim();
+    if (!em) return null;
+    var map = JSON.parse(localStorage.getItem("kc_own_profile_by_email_v1") || "{}") || {};
+    return map[em] || null;
+  } catch (e) { return null; }
+}
+function kcFetchOwnPendingProfileFromCloud(email) {
+  var em = String(email || "").toLowerCase().trim();
+  if (!em || !db || typeof ROOT_COL === "undefined") return;
+  var rootRef = db.collection(ROOT_COL);
+  Promise.all([
+    rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().catch(function() { return null; }),
+    rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().catch(function() { return null; })
+  ]).then(function(res) {
+    var changed = false;
+    if (res[0] && !res[0].empty) {
+      res[0].forEach(function(d) {
+        var obj = Object.assign({ id: d.id }, d.data() || {});
+        var ix = (state.pendingPoets || []).findIndex(function(x) { return x && x.id === obj.id; });
+        if (ix >= 0) state.pendingPoets[ix] = obj; else state.pendingPoets.unshift(obj);
+        kcSaveOwnLocalProfileByEmail(em, obj);
+        changed = true;
+      });
+    }
+    if (res[1] && !res[1].empty) {
+      res[1].forEach(function(d) {
+        var obj = Object.assign({ id: d.id }, d.data() || {});
+        var ix = (state.poets || []).findIndex(function(x) { return x && x.id === obj.id; });
+        if (ix >= 0) state.poets[ix] = obj; else state.poets.push(obj);
+        kcSaveOwnLocalProfileByEmail(em, obj);
+        changed = true;
+      });
+    }
+    if (changed) {
+      var sm = document.getElementById("submit-modal");
+      if (sm && sm.classList.contains("open") && typeof renderSubmitModal === "function") renderSubmitModal();
+      if (state.activeTab === "corner" && typeof renderMyCorner === "function") renderMyCorner();
+    }
+  });
+}
 function getPendingPoetByEmail(email) {
   var em = (email || "").toLowerCase().trim();
   if (!em) return null;
-  return (state.pendingPoets || []).find(function(pt) { return pt && (pt.ownerEmail || "").toLowerCase().trim() === em; }) || null;
+  var inMem = (state.pendingPoets || []).find(function(pt) { return pt && (pt.ownerEmail || "").toLowerCase().trim() === em; }) || null;
+  if (inMem) return inMem;
+  return kcReadOwnLocalProfileByEmail(em);
 }
 function getAdminByEmail(email, fallbackName) {
   var em = (email || "").toLowerCase().trim();
@@ -3303,8 +3358,8 @@ function sendMemberPresenceHeartbeat(isLeaving) {
   var uObj = state.currentUser;
   if (!uObj || !uObj.email) return;
   var nowTs = Date.now();
-  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 90000)) {
-    return; // Strict 15s rate-limit prevents any Firestore write storm!
+  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 45000)) {
+    return; // 45s rate-limit keeps presence live & Firestore writes light!
   }
   _kcLastHeartbeatSentAt = nowTs;
   var em = uObj.email.toLowerCase().trim();
@@ -3339,7 +3394,7 @@ function startPresenceHeartbeatLoop() {
     if (document.visibilityState === "visible" && state.currentUser && state.currentUser.email) {
       sendMemberPresenceHeartbeat(false);
     }
-  }, 180000);
+  }, 90000);
   if (!window._chaupalPresenceHooksBound) {
     window._chaupalPresenceHooksBound = true;
     document.addEventListener("visibilitychange", function() {
@@ -12469,6 +12524,9 @@ function openSubmitModal(tab) {
   state.tempPublicPoetPhoto = "";
   state.tempPublicPoemCover = ""; state.tempPublicPoemCoverCleared = false;
   document.getElementById("submit-modal").classList.add("open");
+  if (state.currentUser && state.currentUser.email && !getPoetByEmail(state.currentUser.email)) {
+    kcFetchOwnPendingProfileFromCloud(state.currentUser.email);
+  }
   renderSubmitModal();
 }
 function setSubmitTab(tab) { state.submitTab = tab; renderSubmitModal(); }
@@ -13036,14 +13094,17 @@ function submitPublicPoet() {
   var pendItem = Object.assign({}, item, { id: pendId, submittedAt: Date.now() });
   var pIdx = state.pendingPoets.findIndex(function(x) { return x.id === pendId; });
   if (pIdx >= 0) state.pendingPoets[pIdx] = pendItem; else state.pendingPoets.unshift(pendItem);
+  kcSaveOwnLocalProfileByEmail(userEmail, pendItem);
+  saveLocalCache(true);
   state.lastPublishedPoemId = "";
+  state.tempPublicPoetPhoto = "";
+  state.submitSuccessMsg = name + " जी, आपकी प्रोफ़ाइल सहेजी गई और एडमिन स्वीकृति हेतु भेज दी गई है — अब आप तुरंत ‘📜 रचना पोस्ट करें’ टैब से अपनी कविता लिख सकते हैं!";
+  state.submitTab = "poem";
+  renderAll();
+  renderSubmitModal();
+  showToast("✅ प्रोफ़ाइल बन गई — अब आप तुरंत रचना पोस्ट कर सकते हैं ✨");
   cloudSaveDoc("pending_poets", pendId, pendItem).then(function() {
-    state.tempPublicPoetPhoto = "";
     pushNotification("नया कवि परिचय स्वीकृति हेतु प्राप्त: " + name, (item.occupation || "रचनाकार") + " • " + city, "approval", pendId, "");
-    state.submitSuccessMsg = name + " जी, आपकी प्रोफ़ाइल व कवि चित्र एडमिन मण्डल के पास प्रिव्यू एवं स्वीकृति हेतु भेज दिए गए हैं।";
-    renderAll();
-    renderSubmitModal();
-    showToast("प्रोफ़ाइल स्वीकृति हेतु भेजी गई ⏳");
   });
 }
 

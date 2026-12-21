@@ -90,7 +90,7 @@
       return { text: "सक्रियता उपलब्ध नहीं", cls: "away", online: false };
     }
     var diffSec = Math.max(0, Math.floor((Date.now() - num) / 1000));
-    if (!isOfflineFlag && diffSec <= 135) {
+    if (!isOfflineFlag && diffSec <= 300) {
       return { text: "🟢 अभी ऑनलाइन", cls: "online", online: true };
     }
     if (diffSec < 60) {
@@ -151,7 +151,13 @@
       if (!k || seen[k]) return;
       seen[k] = true;
       var ts = Number(u.lastActiveAt || u.updatedAt || 0);
-      if (!u.isOffline && (now - ts) <= 135000) cnt++;
+      if (!u.isOffline && (now - ts) <= 300000) cnt++;
+    });
+    (window._kcLiveSabhaPresenceMembers || []).forEach(function(sp) {
+      var k2 = (sp.email || sp.name || "").toLowerCase().trim();
+      if (!k2 || seen[k2]) return;
+      seen[k2] = true;
+      cnt++;
     });
     return Math.max(1, cnt);
   }
@@ -343,6 +349,18 @@
       if (showDoneToast && typeof showToast === "function") showToast("🔄 लाइव विजिट्स, ऑनलाइन सदस्य व स्वर-सभा उपस्थिति ताज़ा हुई ✓");
     }).catch(function() {});
   };
+
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") {
+      try {
+        var lastH = Number(localStorage.getItem("kc_last_visit_hit_ts") || 0);
+        if (lastH && (Date.now() - lastH) > 600000) {
+          tele.visitRecordedThisLoad = false;
+          recordAppVisitHit();
+        }
+      } catch (eVr) {}
+    }
+  });
 
   function initTelemetryCloudSync() {
     setTimeout(function() {
@@ -619,7 +637,7 @@
       "<div class=\"kc-mon-chart-box\">" +
         "<div style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; flex-wrap:wrap; gap:6px;\">" +
           "<strong style=\"font-size:13.5px; color:var(--primary);\">📈 पिछले 7 दिनों के विजिट्स (रीयल-टाइम)</strong>" +
-          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-size:11px; padding:3px 9px;\" onclick=\"kcRefreshLiveTelemetryFromCloud(true)\">↻ अभी ताज़ा करें</button>" +
+          "<span style=\"font-size:11px; color:var(--text-muted);\">हर बार ऐप खुलने पर +1</span>" +
         "</div>" +
         "<div class=\"kc-bar-chart\">" +
           days.map(function(d) {
