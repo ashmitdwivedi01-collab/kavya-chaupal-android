@@ -279,6 +279,82 @@ async function handleAdminSaveDoc(req,env,ctx){
   return jr({ok:true,section,id:id||section,verifiedBy:verifiedEm,via:"worker_admin_bridge"});
 }
 
+
+const KC_MEMBER_SAVE_ALLOWED_SECS={poems:1,poets:1,pending_poems:1,pending_poets:1,social_users:1};
+
+async function handleMemberSaveDoc(req,env,ctx){
+  if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
+  let b={};
+  try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}
+  const section=String(b.section||"").trim();
+  const id=String(b.id||"").trim();
+  const data=b.data;
+  if(!KC_MEMBER_SAVE_ALLOWED_SECS[section]||!data||typeof data!=="object"||!id||id.includes("/"))return jr({ok:false,error:"invalid_request"},400);
+
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String(b.idToken||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
+
+  const claimedEm=ne(section==="social_users"?(data.email||data.ownerEmail):(data.ownerEmail||data.email));
+  if(!claimedEm||claimedEm!==verifiedEm)return jr({ok:false,error:"ownership_mismatch"},403);
+
+  const sa=getSA(env),tk=await getTok(sa);
+  const docPath=`kavya_chaupal_data/${section}/items/${encodeURIComponent(id)}`;
+  // Verify we never overwrite another member's existing document!
+  const exDoc=await getDoc(sa.project_id,tk,docPath).catch(()=>null);
+  if(exDoc){
+    const exOwner=ne(section==="social_users"?(exDoc.email||exDoc.ownerEmail):(exDoc.ownerEmail||exDoc.email));
+    if(exOwner&&exOwner!==verifiedEm)return jr({ok:false,error:"cannot_edit_other_member_doc"},403);
+  }
+
+  const safeCopy=Object.assign({},data);
+  if(section==="social_users")safeCopy.email=verifiedEm;
+  else safeCopy.ownerEmail=verifiedEm;
+  safeCopy.updatedAt=Date.now();
+  const fields={};
+  for(const [k,v] of Object.entries(safeCopy)){
+    if(v===undefined)continue;
+    fields[k]=kcJsToFsValue(v);
+  }
+  const r=await fTo(`${fsBase(sa.project_id)}${docPath}`,{
+    method:"PATCH",
+    headers:{Authorization:`Bearer ${tk}`,"Content-Type":"application/json"},
+    body:JSON.stringify({fields})
+  },8000);
+  if(!r.ok){
+    const errTxt=await r.text().catch(()=>"");
+    return jr({ok:false,error:"firestore_write_failed",status:r.status,detail:errTxt.slice(0,160)},502);
+  }
+  const part=(section==="poems"||section==="poets")?"core":"extra";
+  const originBase=new URL(req.url).origin;
+  _mc[part]={b:"",t:0};
+  try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
+  return jr({ok:true,section,id,verifiedBy:verifiedEm,via:"worker_member_bridge"});
+}
+
+async function handleMemberDeletePending(req,env){
+  if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
+  let b={};
+  try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}
+  const section=String(b.section||"").trim();
+  const id=String(b.id||"").trim();
+  if((section!=="pending_poets"&&section!=="pending_poems")||!id||id.includes("/"))return jr({ok:false,error:"invalid_request"},400);
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String(b.idToken||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
+  const sa=getSA(env),tk=await getTok(sa);
+  const docPath=`kavya_chaupal_data/${section}/items/${encodeURIComponent(id)}`;
+  const exDoc=await getDoc(sa.project_id,tk,docPath).catch(()=>null);
+  if(!exDoc)return jr({ok:true,deleted:false});
+  if(ne(exDoc.ownerEmail||exDoc.email)!==verifiedEm)return jr({ok:false,error:"ownership_mismatch"},403);
+  await fTo(`${fsBase(sa.project_id)}${docPath}`,{method:"DELETE",headers:{Authorization:`Bearer ${tk}`}},6500).catch(()=>{});
+  return jr({ok:true,deleted:true});
+}
+
 async function handlePurge(req){
   let tgt="both";try{const b=await req.json();if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;}catch(e){}
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
@@ -2194,6 +2270,8 @@ export default{
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
+      if(req.method==="POST"&&path==="/member/save-doc")return await handleMemberSaveDoc(req,env,ctx);
+      if(req.method==="POST"&&path==="/member/delete-pending")return await handleMemberDeletePending(req,env);
       if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
       if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
       if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
@@ -2202,7 +2280,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-cinema-sfu-v1-0-20",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-ideal-master-v1-0-21",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

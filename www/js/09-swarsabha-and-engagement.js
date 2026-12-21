@@ -2129,6 +2129,7 @@
       var stepA = Promise.resolve();
       if (amSpeaker && locTr && !ssState.sfuLocalPublished) {
         stepA = (function() {
+          if (pc.signalingState !== "stable") { try { pc.setLocalDescription({ type: "rollback" }).catch(function() {}); } catch (eRb) {} return Promise.resolve(); }
           var tName = "kc_mic_" + ssState.myPeerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) + "_" + Date.now().toString(36);
           var tr = pc.addTransceiver(locTr, { direction: "sendonly" });
           return pc.createOffer().then(function(off) {
@@ -2141,6 +2142,7 @@
               sessionDescription: { type: "offer", sdp: pc.localDescription.sdp },
               tracks: [{ location: "local", mid: mid, trackName: tName }]
             }).then(function(resp) {
+              if (Array.isArray(resp && resp.tracks) && resp.tracks[0] && resp.tracks[0].errorCode) throw new Error("sfu_pub_" + resp.tracks[0].errorCode);
               if (!resp || !resp.sessionDescription || !resp.sessionDescription.sdp) throw new Error("missing_sfu_answer");
               return pc.setRemoteDescription(new RTCSessionDescription(resp.sessionDescription)).then(function() {
                 applySenderBitrate(pc);
@@ -2258,7 +2260,7 @@
               var rt = respTracks[i];
               if (!rt) continue;
               if (rt.errorCode) { hadMissing = true; continue; }
-              var matchObj = toPull.find(function(x) { return x.sessionId === rt.sessionId && x.trackName === rt.trackName; });
+              var matchObj = toPull.find(function(x) { return (x.sessionId === rt.sessionId || !rt.sessionId) && x.trackName === rt.trackName; });
               if (matchObj && rt.mid != null) {
                 var midStr = String(rt.mid);
                 ssState.sfuMidToPeerId[midStr] = matchObj.peerId;
@@ -3077,7 +3079,7 @@
         }, function() {});
 
         // Participants Listener — ALWAYS keeps Host on Stage & heals stale Firestore roles!
-        ssState.unsubParts = roomRef.collection("participants").onSnapshot(function(snap) {
+        ssState.unsubParts = roomRef.collection("participants").limit(150).onSnapshot(function(snap) {
           if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
           var map = {};
           var now = Date.now();
@@ -4609,7 +4611,10 @@
     var sfuPill = document.getElementById("ss24-sfu-pill");
     if (sfuPill) {
       sfuPill.style.display = ssState.sfuActive ? "inline-flex" : "none";
-      if (ssState.sfuActive) sfuPill.textContent = "⚡ Cloudflare SFU";
+      if (ssState.sfuActive) {
+        var sSt = (ssState.sfuPc && ssState.sfuPc.iceConnectionState) || "";
+        sfuPill.textContent = (sSt === "connected" || sSt === "completed") ? "⚡ Cloudflare SFU" : "🟡 SFU तैयार";
+      }
     }
     if (hdrBtns) {
       var _miniQuickBtn = ssState.minimized

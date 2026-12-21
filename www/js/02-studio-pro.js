@@ -285,6 +285,7 @@
         activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
         countdownSec: 3,
         qualityMode: "auto",
+        nativeRecQuality: (function(){ try { return localStorage.getItem("kc_studio_native_rec_q_v1") || "auto_max"; } catch (e) { return "auto_max"; } })(),
 
         lowerThirdPoet: owner.name || "काव्य चौपाल कवि",
         lowerThirdCity: "लखनऊ",
@@ -2003,7 +2004,14 @@
   var guestLiveChatUnsub = null;
   var openRoomsUnsub = null;
 
+  var _kcSyncMetaTimer = null;
   function syncHostRoomMetaToFirestore() {
+    var st = ensureStudioState();
+    if (!st.isGuestRoomOpen || !st.guestRoomCode || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
+    if (_kcSyncMetaTimer) clearTimeout(_kcSyncMetaTimer);
+    _kcSyncMetaTimer = setTimeout(function() { _kcSyncMetaTimer = null; _kcSyncHostRoomMetaNow(); }, 350);
+  }
+  function _kcSyncHostRoomMetaNow() {
     var st = ensureStudioState();
     if (!st.isGuestRoomOpen || !st.guestRoomCode || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(st.guestRoomCode).set({
@@ -3784,6 +3792,50 @@
     toast("🚨 तुरंत सुरक्षित लाइव + ऑटो-रिकॉर्डिंग शुरू (₹0 फ्री व अनलिमिटेड)!");
   };
 
+  var _kcCachedDevVidCaps = null;
+  function kcGetDeviceVideoCaps() {
+    if (_kcCachedDevVidCaps) return _kcCachedDevVidCaps;
+    if (window.chaupalStudioState && (chaupalStudioState.isCameraReady || chaupalStudioState.isRecording)) return null;
+    try {
+      if (window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.getVideoCapabilities === "function") {
+        var raw = window.KCAndroidRtmpLive.getVideoCapabilities();
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.ok) { _kcCachedDevVidCaps = parsed; return parsed; }
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function kcTierRank(t) {
+    var m = { "480p": 1, "720p": 2, "1080p": 3, "4k": 4, "8k": 5 };
+    return m[String(t || "").toLowerCase()] || 0;
+  }
+  function kcTierLabel(t) {
+    var s = String(t || "").toLowerCase();
+    if (s === "8k") return "8K UHD";
+    if (s === "4k") return "4K UHD";
+    if (s === "1080p") return "1080p HD";
+    if (s === "720p") return "720p HD";
+    return "480p";
+  }
+  function kcNativeRecBtnLabel(q) {
+    var k = String(q || "auto_max").toLowerCase();
+    if (k === "8k") return "🎞️ 8K रिकॉर्ड";
+    if (k === "4k") return "✨ 4K रिकॉर्ड";
+    if (k === "1080p") return "📺 1080p रिकॉर्ड";
+    if (k === "720p") return "⚡ 720p रिकॉर्ड";
+    if (k === "480p") return "💾 480p रिकॉर्ड";
+    return "👑 मैक्स HD रिकॉर्ड";
+  }
+  function kcMapFilterToGpuMode(filterId) {
+    var f = String(filterId || "");
+    if (f === "studio_hd") return 0;
+    if (f === "beauty_glow" || f === "soft_glam") return 1;
+    if (f === "warm_mehfil" || f === "cinema_royal") return 2;
+    return 3;
+  }
+
   window.kcStartNativeHdLocalRecordNow = function(qualOverride) {
     var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
     if (!hasNative) {
@@ -3804,7 +3856,11 @@
       mode: "local_record",
       title: String(st.lowerThirdPoem || st.liveTitle || "काव्य चौपाल स्टूडियो HD").trim(),
       orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
-      quality: qualOverride || "1080p",
+      quality: qualOverride || st.nativeRecQuality || "auto_max",
+      filterMode: kcMapFilterToGpuMode(st.activeFilter),
+      beautyLevel: (typeof st.beautyLevel === "number") ? st.beautyLevel : 65,
+      autoLight: st.autoLight !== false,
+      mirrorFront: st.mirrorFront !== false,
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
       frameTheme: st.frameTheme || "royal_gold",
@@ -4077,9 +4133,10 @@
   function buildBottomControlsHTML() {
     var st = ensureStudioState();
     var hasNativeHdRec = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    var chosenNatQ = st.nativeRecQuality || "auto_max";
     if (!st.isCameraReady && st.subMode === "record") {
       return (hasNativeHdRec
-        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">👑 मैक्स HD रिकॉर्ड</button>" +
+        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow(state && window.chaupalStudioState ? chaupalStudioState.nativeRecQuality : 'auto_max')\">" + kcNativeRecBtnLabel(chosenNatQ) + "</button>" +
           "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('startCam')\">🎥 प्रीव्यू</button>"
         : "<button type=\"button\" class=\"kcs18-shutter-btn is-gold\" onclick=\"kcs16Action('startCam')\">🎥 अल्ट्रा-HD कैमरा खोलें</button>");
     }
@@ -4100,7 +4157,7 @@
       var hasNat1080 = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
       return "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('cycleCountdown')\">⏱️ " + (st.countdownSec || 0) + "s</button>" +
              (hasNat1080
-               ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">🎬 मैक्स HD रिकॉर्ड</button>"
+               ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow(window.chaupalStudioState ? chaupalStudioState.nativeRecQuality : 'auto_max')\">" + kcNativeRecBtnLabel(chosenNatQ) + "</button>"
                : "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcs16Action('startRec')\">⏺️ रिकॉर्डिंग शुरू करें</button>") +
              "<button type=\"button\" class=\"kcs18-ctrl-btn " + (st.micMuted ? "danger" : "") + "\" onclick=\"kcs16Action('toggleMic')\">" + (st.micMuted ? "🔇 म्यूट" : "🎙️ माइक") + "</button>";
     }
@@ -4123,14 +4180,18 @@
         txt.textContent = (st.isPaused ? "PAUSED • " : "REC • ") + fmtSec(st.recElapsedSec);
       } else {
         pill.className = "kcs18-pill"; dot.className = "kcs18-dot";
+        var _hasNatTop = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K*", "4k": "4K*", "1080p": "1080p", "720p": "720p", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
         txt.textContent = st.isCameraReady
-          ? ((st.orientation === "horizontal" ? "16:9 " : "9:16 ") + (st.camResLabel || "HD 30fps"))
-          : "स्टूडियो तैयार";
+          ? (_hasNatTop && st.subMode === "record"
+              ? ("प्रीव्यू " + (st.camNaturalW && st.camNaturalH ? (st.camNaturalW + "×" + st.camNaturalH) : "HD") + " → " + _nQShort)
+              : ((st.orientation === "horizontal" ? "16:9 " : "9:16 ") + (st.camResLabel || "HD 30fps")))
+          : (_hasNatTop && st.subMode === "record" ? ("स्टूडियो तैयार → " + _nQShort) : "स्टूडियो तैयार");
       }
     }
     var bBar = document.getElementById("kcs18-hud-bottom");
     if (bBar) {
-      var sig = [st.isCameraReady ? 1 : 0, st.subMode, st.liveSourceMode, st.isRecording ? 1 : 0, st.isPaused ? 1 : 0, st.isLiveOnApp ? 1 : 0, st.micMuted ? 1 : 0, st.countdownSec].join("|");
+      var sig = [st.isCameraReady ? 1 : 0, st.subMode, st.liveSourceMode, st.isRecording ? 1 : 0, st.isPaused ? 1 : 0, st.isLiveOnApp ? 1 : 0, st.micMuted ? 1 : 0, st.countdownSec, st.nativeRecQuality || "auto_max"].join("|");
       if (bBar.getAttribute("data-sig") !== sig) {
         bBar.setAttribute("data-sig", sig);
         bBar.innerHTML = buildBottomControlsHTML();
@@ -4398,7 +4459,37 @@
 
     if (tab === "look") {
       var zStr = Number(st.userZoom || 1.0).toFixed(1);
-      return "" +
+      var devCaps = kcGetDeviceVideoCaps();
+      var curNQ = st.nativeRecQuality || "auto_max";
+      var curCamIsBack = (st.facingMode === "environment");
+      var curCamMax = devCaps ? (curCamIsBack ? devCaps.backTier : devCaps.frontTier) : "";
+      var backCapTxt = devCaps ? (kcTierLabel(devCaps.backTier) + (devCaps.backMaxW ? (" (" + devCaps.backMaxW + "×" + devCaps.backMaxH + ")") : "")) : "";
+      var frontCapTxt = devCaps ? (kcTierLabel(devCaps.frontTier) + (devCaps.frontMaxW ? (" (" + devCaps.frontMaxW + "×" + devCaps.frontMaxH + ")") : "")) : "";
+      var natQItems = [
+        { id: "auto_max", lbl: "👑 ऑटो मैक्स (8K/4K/1080p)" },
+        { id: "8k", lbl: "🎞️ 8K UHD" },
+        { id: "4k", lbl: "✨ 4K UHD (32M)" },
+        { id: "1080p", lbl: "📺 1080p TV (18M)" },
+        { id: "720p", lbl: "⚡ 720p HD (9M)" },
+        { id: "480p", lbl: "💾 480p तेज़ (5M)" }
+      ];
+      var natQCardHtml =
+        "<div style=\"padding:9px 10px; border-radius:13px; background:linear-gradient(135deg,rgba(123,22,32,0.08),rgba(198,146,44,0.12)); border:1.5px solid var(--gold); margin-bottom:10px;\">" +
+          "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)</div>" +
+          "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:7px; line-height:1.45;\">" +
+            (devCaps
+              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + (curCamIsBack ? "" : "<br/>💡 ज़्यादातर फ़ोनों में असली 4K/8K केवल <strong>बैक कैमरे</strong> पर मिलता है।"))
+              : "ℹ️ वास्तविक 8K/4K आपके फ़ोन के कैमरा सेंसर व हार्डवेयर चिप पर निर्भर करता है — अनुपलब्ध होने पर ऐप बिना हैंग हुए अधिकतम 1080p TV-Master (18 Mbps) रिकॉर्ड करेगा।") +
+          "</div>" +
+          "<div class=\"kcs18-chip-row\">" +
+            natQItems.map(function(qi) {
+              var unsupported = devCaps && qi.id !== "auto_max" && (kcTierRank(qi.id) > kcTierRank(curCamMax));
+              var badge = unsupported ? " (कैमरा सीमित)" : "";
+              return "<button type=\"button\" class=\"kcs18-chip " + (curNQ === qi.id ? "active" : "") + "\" style=\"" + (unsupported ? "opacity:0.65;" : "") + "\" onclick=\"kcs16Action('nativeRecQuality','" + qi.id + "')\">" + qi.lbl + badge + "</button>";
+            }).join("") +
+          "</div>" +
+        "</div>";
+      return natQCardHtml +
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🎛️ वैकल्पिक स्टूडियो सेटअप (1-टैप प्रीसेट)</div>" +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:10px;\">" +
           STUDIO_SETUPS.map(function(sp) {
@@ -4433,9 +4524,9 @@
         "</div>" +
         "<div class=\"kcs18-chip-row\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">💾 कॉम्पैक्ट HD (~8MB/मि)</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">✨ अल्ट्रा HD 720p</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">⚡ 480p तेज़</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">👁️ प्रीव्यू: कॉम्पैक्ट</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">👁️ प्रीव्यू: 720p</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">👁️ प्रीव्यू: 480p</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
           STUDIO_FILTERS.map(function(f) {
             return "<button type=\"button\" class=\"kcs18-chip " + (st.activeFilter === f.id ? "active" : "") + "\" onclick=\"kcs16Action('filter','" + f.id + "')\">" + safeEsc(f.label) + "</button>";
@@ -4628,6 +4719,14 @@
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "live" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','live')\">🔴 अल्ट्रा HD लाइव</button>" +
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "guest" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','guest')\">🤝 अतिथि जुड़ें</button>" +
         "</div>" +
+        (st.subMode === "record"
+          ? ("<div class=\"kcs18-chip-row\" id=\"kcs18-top-q-bar\" style=\"margin-top:6px; justify-content:center; gap:4px;\">" +
+              [["auto_max","👑 मैक्स"],["8k","8K"],["4k","4K"],["1080p","1080p"],["720p","720p"]].map(function(qi) {
+                var qOn = (st.nativeRecQuality || "auto_max") === qi[0];
+                return "<button type=\"button\" data-kc-nq=\"" + qi[0] + "\" class=\"kcs18-chip " + (qOn ? "active" : "") + "\" style=\"padding:3px 9px; font-size:11px; border-color:rgba(247,220,139,0.6);\" onclick=\"kcs16Action('nativeRecQuality','" + qi[0] + "')\">" + qi[1] + "</button>";
+              }).join("") +
+            "</div>")
+          : "") +
 
       "</div>";
 
@@ -4986,7 +5085,7 @@
     if (act === "switchCam") {
       if (st.isRecording) { toast("रिकॉर्डिंग रोककर कैमरा पलटें"); return; }
       st.facingMode = (st.facingMode === "user") ? "environment" : "user";
-      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); }).catch(function() {});
+      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); syncStageHudInPlace(); }).catch(function() {});
       return;
     }
     if (act === "toggleMic") {
@@ -5069,13 +5168,20 @@
       var fObj = STUDIO_FRAMES.find(function(x) { return x.id === st.frameTheme; }) || STUDIO_FRAMES[0];
       if (fl) {
         fl.className = "kcs18-frame-layer frame-" + st.frameTheme;
-        fl.innerHTML = "<span class=\"kcs18-corner tl\"></span><span class=\"kcs18-corner tr\"></span><span class=\"kcs18-corner bl\"></span><span class=\"kcs18-corner br\"></span>" +
-          (fObj.badge ? ("<span class=\"kcs18-frame-badge\">" + safeEsc(fObj.badge) + "</span>") : "");
+        var bEl = fl.querySelector(".kcs18-frame-badge");
+        if (fObj.badge) {
+          if (!bEl) { bEl = document.createElement("span"); bEl.className = "kcs18-frame-badge"; fl.appendChild(bEl); }
+          bEl.textContent = fObj.badge;
+        } else if (bEl) {
+          bEl.textContent = "";
+        }
       }
-      var dFr = document.getElementById("kcs18-dock-body");
-      if (dFr && st.dockTab === "look") dFr.innerHTML = buildDockBodyHTML();
+      // Zero-rebuild 0.1ms in-place active chip toggle (ELIMINATES frame-switch freeze completely!)
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'frame'\"], #kcs18-live-drawer .kcs18-ld-btn[onclick*=\"'frame'\"]").forEach(function(btn) {
+        var oc = btn.getAttribute("onclick") || "";
+        btn.classList.toggle("active", oc.indexOf("'" + st.frameTheme + "'") !== -1);
+      });
       syncHostRoomMetaToFirestore();
-      syncLiveStageDrawerInPlace();
       toast("फ़्रेम थीम: " + fObj.label + " ✓");
       return;
     }
@@ -5106,6 +5212,27 @@
         } else { startStudioCamera(true).catch(function() {}); }
       }
       toast(st.orientation === "horizontal" ? "📺 16:9 हॉरिज़ॉन्टल वाइड मोड (स्क्रीन आड़ी हुई) ✓" : "📱 9:16 वर्टिकल मोड (पोर्ट्रेट लॉक) ✓");
+      return;
+    }
+    if (act === "nativeRecQuality") {
+      var validNQ = { auto_max: 1, "8k": 1, "4k": 1, "1080p": 1, "720p": 1, "480p": 1 };
+      st.nativeRecQuality = validNQ[val] ? val : "auto_max";
+      try { localStorage.setItem("kc_studio_native_rec_q_v1", st.nativeRecQuality); } catch (e) {}
+      document.querySelectorAll("[data-kc-nq]").forEach(function(b) {
+        b.classList.toggle("active", b.getAttribute("data-kc-nq") === st.nativeRecQuality);
+      });
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'nativeRecQuality'\"]").forEach(function(b) {
+        var oc = b.getAttribute("onclick") || "";
+        b.classList.toggle("active", oc.indexOf("'" + st.nativeRecQuality + "'") !== -1);
+      });
+      syncStageHudInPlace();
+      var dc = kcGetDeviceVideoCaps();
+      var curMax = dc ? ((st.facingMode === "environment") ? dc.backTier : dc.frontTier) : "";
+      if (dc && st.nativeRecQuality !== "auto_max" && kcTierRank(st.nativeRecQuality) > kcTierRank(curMax)) {
+        toast("ℹ️ इस कैमरे में " + kcTierLabel(st.nativeRecQuality) + " हार्डवेयर नहीं — रिकॉर्डिंग अधिकतम " + kcTierLabel(curMax) + " पर चलेगी" + (st.facingMode === "environment" ? "" : " (बैक कैमरा आज़माएँ)"));
+      } else {
+        toast("✅ रिकॉर्डिंग गुणवत्ता सेट: " + kcNativeRecBtnLabel(st.nativeRecQuality) + " ✓");
+      }
       return;
     }
     if (act === "quality") {
@@ -5181,7 +5308,15 @@
       var spC = document.getElementById("kcs18-stage-poem-card"); if (spC) spC.classList.toggle("show", !!(st.stagePoemVisible && st.stagePoemText));
       var dSp = document.getElementById("kcs18-dock-body"); if (dSp && st.dockTab === "tp") dSp.innerHTML = buildDockBodyHTML(); return;
     }
-    if (act === "filter") { st.activeFilter = val || "natural"; applyVideoElementVisuals(); var dF = document.getElementById("kcs18-dock-body"); if (dF) dF.innerHTML = buildDockBodyHTML(); return; }
+    if (act === "filter") {
+      st.activeFilter = val || "natural";
+      applyVideoElementVisuals();
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'filter'\"]").forEach(function(btn) {
+        var oc = btn.getAttribute("onclick") || "";
+        btn.classList.toggle("active", oc.indexOf("'" + st.activeFilter + "'") !== -1);
+      });
+      return;
+    }
     if (act === "music") {
       var decodedId = window.kcSafeDec(val || "off");
       startAmbientMusic(decodedId);

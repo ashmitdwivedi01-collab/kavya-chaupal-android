@@ -1312,7 +1312,7 @@ function initFirebaseSync() {
       });
     }
     // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves AND NEVER shift array indices!
-    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems") {
+    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems" || stateKey === "pendingPoets") {
       var mapById = {};
       var orderKeys = [];
       for (var si = 0; si < arr.length; si++) {
@@ -1340,7 +1340,7 @@ function initFirebaseSync() {
           }
         }
       });
-      var pendSec = stateKey === "pendingPoems" ? "pending_poems" : stateKey;
+      var pendSec = stateKey === "pendingPoems" ? "pending_poems" : (stateKey === "pendingPoets" ? "pending_poets" : stateKey);
       if (typeof kcReadRetryQueue === "function") {
         kcReadRetryQueue().forEach(function(qItem) {
           if (qItem && qItem.section === pendSec && qItem.id && qItem.data && !mapById[qItem.id]) {
@@ -1693,6 +1693,8 @@ function initFirebaseSync() {
     var nowMs = Date.now();
     if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 45000) return;
     _kcAdminCornerLoadedAt = nowMs;
+    kcOneShotCollection("poets", "poets", "name", 0);
+    kcOneShotCollection("poems", "poems", "createdAt", 0);
     kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 0);
     kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 0);
     kcOneShotCollection("messages", "messages", "createdAt", 80);
@@ -2049,12 +2051,17 @@ window.kcGetPermanentCoverUrl = function(poem) {
 
 function kcTryAdminWorkerSaveDoc(section, id, safeData) {
   try {
-    if (typeof window.kcIsUserVerifiedAdmin !== "function" || !window.kcIsUserVerifiedAdmin()) return Promise.resolve(false);
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
+    var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
+    var myEm = String((auth.currentUser && auth.currentUser.email) || (window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (safeData.ownerEmail || safeData.email))) || "").toLowerCase().trim();
+    var memberAllowed = (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users");
+    var route = isAdm ? "/admin/save-doc" : ((memberAllowed && myEm && docEm === myEm) ? "/member/save-doc" : "");
+    if (!route) return Promise.resolve(false);
     var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
     return auth.currentUser.getIdToken(false).then(function(idTok) {
       if (!idTok) return false;
-      return fetch(base + "/admin/save-doc", {
+      return fetch(base + route, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
         body: JSON.stringify({ section: section, id: id, data: safeData, idToken: idTok })
@@ -2064,6 +2071,21 @@ function kcTryAdminWorkerSaveDoc(section, id, safeData) {
     }).catch(function() { return false; });
   } catch (e) { return Promise.resolve(false); }
 }
+
+window.kcTryDeleteOwnPendingViaWorker = function(section, id) {
+  try {
+    if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
+    var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    return auth.currentUser.getIdToken(false).then(function(idTok) {
+      if (!idTok) return false;
+      return fetch(base + "/member/delete-pending", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
+        body: JSON.stringify({ section: section, id: id, idToken: idTok })
+      }).then(function(r) { return r.ok; }).catch(function() { return false; });
+    }).catch(function() { return false; });
+  } catch (e) { return Promise.resolve(false); }
+};
 
 function cloudSaveDoc(section, id, data) {
   saveLocalCache(section === "poems" || section === "pending_poems" || section === "poets" || section === "videos");
@@ -3211,6 +3233,7 @@ function getPoetByEmail(email, fallbackName) {
     return false;
   }) || null;
 }
+window.kcSaveOwnLocalProfileByEmail = kcSaveOwnLocalProfileByEmail;
 function kcSaveOwnLocalProfileByEmail(email, profileObj) {
   try {
     var em = String(email || "").toLowerCase().trim();
@@ -6032,6 +6055,10 @@ function renderMyCorner() {
   var pubPoet = getPoetByEmail(em);
   var pendPoet = getPendingPoetByEmail(em);
   var prof = pubPoet || pendPoet;
+  if (!pubPoet && (!window._kcLastCornerProfSyncAt || (Date.now() - window._kcLastCornerProfSyncAt) > 20000)) {
+    window._kcLastCornerProfSyncAt = Date.now();
+    try { kcFetchOwnPendingProfileFromCloud(em); } catch (eCp) {}
+  }
   var _unclaimedClaimHtml = "";
   var emClean = String(em || "").toLowerCase().trim();
   var memberName = prof ? prof.name : (state.currentUser.displayName || emClean.split("@")[0]);
@@ -6055,12 +6082,19 @@ function renderMyCorner() {
 
   var _mcRealPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(prof, null, em) : ((prof && prof.photo && !kcIsEmailAvatarUrl(prof.photo)) ? prof.photo : "");
   var av = _mcRealPh ? ("<img src=\"" + _mcRealPh + "\">") : esc(initials(memberName));
-  var _quickPhotoBannerHtml = (!_mcRealPh && prof)
+  var _pendSyncCnt = (typeof window.kcGetPendingCloudSyncCount === "function") ? window.kcGetPendingCloudSyncCount() : 0;
+  var _syncRetryBannerHtml = (_pendSyncCnt > 0)
+    ? ("<div class=\"form-box\" style=\"margin-bottom:10px; border:1.5px solid #D97706; background:rgba(217,119,6,0.12); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\">" +
+        "<div style=\"font-size:12px; font-weight:700; color:var(--primary);\">⏳ आपकी " + _pendSyncCnt + " प्रविष्टि क्लाउड पर सिंक होने की प्रतीक्षा में है।</div>" +
+        "<button type=\"button\" class=\"action-btn primary\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"kcFlushPendingCloudWritesNow(true).then(function(){renderMyCorner();})\">☁️ अभी सिंक करें</button>" +
+      "</div>")
+    : "";
+  var _quickPhotoBannerHtml = _syncRetryBannerHtml + ((!_mcRealPh && prof)
     ? ("<div class=\"form-box\" style=\"margin-bottom:10px; border:1.5px solid var(--gold); background:var(--gold-soft); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
         "<div style=\"font-size:12.5px; font-weight:700; color:var(--primary);\">📷 आपका असली कवि चित्र अभी अपलोड नहीं है (ईमेल चित्र नहीं दिखाया जाता)।</div>" +
         "<label class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px; cursor:pointer; margin:0;\">📷 अपना कवि चित्र लगाएँ<input type=\"file\" accept=\"image/*\" style=\"display:none;\" onchange=\"kcQuickUploadMyPortrait(this)\" /></label>" +
       "</div>")
-    : "";
+    : "");
 
   var subHtml = "";
   if (state.cornerSubTab === "poems") {

@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000043;
+    window.KC_BUILD_EPOCH = 1801400000045;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -6426,7 +6426,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-royal_gold .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, #6B111C, #9A3412); border: 1px solid #F7DC8B; color: #FEF08A; font-size: 10.5px; font-weight: 800; }
 .kcs18-frame-layer.frame-tv_news::before { content: ""; position: absolute; inset: 0; border: 5px solid #7B1620; box-shadow: inset 0 0 0 2px #F7DC8B; }
 .kcs18-frame-layer.frame-tv_news .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 6px; background: #DC2626; border: 1px solid #FEF08A; color: #FFFFFF; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px; }
-.kcs18-frame-layer.frame-deepotsav::before { content: ""; position: absolute; inset: 8px; border-radius: 16px; border: 3px double #F59E0B; box-shadow: inset 0 0 24px rgba(245, 158, 11, 0.25); }
+.kcs18-frame-layer.frame-deepotsav::before { content: ""; position: absolute; inset: 8px; border-radius: 16px; border: 3px double #F59E0B; box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.38); }
 .kcs18-frame-layer.frame-deepotsav .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, #B45309, #D97706); border: 1px solid #FEF08A; color: #FFFBEB; font-size: 10.5px; font-weight: 800; }
 .kcs18-frame-layer.frame-cinema_bars::before, .kcs18-frame-layer.frame-cinema_bars::after { content: ""; position: absolute; left: 0; right: 0; height: 10%; background: rgba(6, 2, 4, 0.88); }
 .kcs18-frame-layer.frame-cinema_bars::before { top: 0; border-bottom: 1px solid rgba(247, 220, 139, 0.55); }
@@ -6528,7 +6528,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-kavi_sammelan::before {
   content: ""; position: absolute; inset: 7px; border-radius: 16px;
   border: 2.5px solid #F7DC8B;
-  box-shadow: inset 0 18px 28px rgba(123, 22, 32, 0.55), inset 0 -18px 28px rgba(123, 22, 32, 0.55);
+  box-shadow: inset 0 0 0 4px rgba(123, 22, 32, 0.45);
 }
 .kcs18-frame-layer.frame-kavi_sammelan .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 50%; transform: translateX(-50%);
@@ -6555,7 +6555,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-mehfil_night::before {
   content: ""; position: absolute; inset: 8px; border-radius: 18px;
   border: 2px solid rgba(196, 181, 253, 0.82);
-  box-shadow: inset 0 0 36px rgba(30, 27, 75, 0.55), inset 0 0 0 1px rgba(253, 224, 71, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.5);
 }
 .kcs18-frame-layer.frame-mehfil_night .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 14px;
@@ -6568,7 +6568,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-lotus_grace::before {
   content: ""; position: absolute; inset: 9px; border-radius: 20px;
   border: 2.5px solid rgba(251, 182, 206, 0.88);
-  box-shadow: inset 0 0 28px rgba(157, 23, 77, 0.35), inset 0 0 0 4px rgba(247, 220, 139, 0.28);
+  box-shadow: inset 0 0 0 3px rgba(247, 220, 139, 0.32);
 }
 .kcs18-frame-layer.frame-lotus_grace .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 14px;
@@ -12006,7 +12006,7 @@ function initFirebaseSync() {
       });
     }
     // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves AND NEVER shift array indices!
-    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems") {
+    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems" || stateKey === "pendingPoets") {
       var mapById = {};
       var orderKeys = [];
       for (var si = 0; si < arr.length; si++) {
@@ -12034,7 +12034,7 @@ function initFirebaseSync() {
           }
         }
       });
-      var pendSec = stateKey === "pendingPoems" ? "pending_poems" : stateKey;
+      var pendSec = stateKey === "pendingPoems" ? "pending_poems" : (stateKey === "pendingPoets" ? "pending_poets" : stateKey);
       if (typeof kcReadRetryQueue === "function") {
         kcReadRetryQueue().forEach(function(qItem) {
           if (qItem && qItem.section === pendSec && qItem.id && qItem.data && !mapById[qItem.id]) {
@@ -12387,6 +12387,8 @@ function initFirebaseSync() {
     var nowMs = Date.now();
     if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 45000) return;
     _kcAdminCornerLoadedAt = nowMs;
+    kcOneShotCollection("poets", "poets", "name", 0);
+    kcOneShotCollection("poems", "poems", "createdAt", 0);
     kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 0);
     kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 0);
     kcOneShotCollection("messages", "messages", "createdAt", 80);
@@ -12743,12 +12745,17 @@ window.kcGetPermanentCoverUrl = function(poem) {
 
 function kcTryAdminWorkerSaveDoc(section, id, safeData) {
   try {
-    if (typeof window.kcIsUserVerifiedAdmin !== "function" || !window.kcIsUserVerifiedAdmin()) return Promise.resolve(false);
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
+    var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
+    var myEm = String((auth.currentUser && auth.currentUser.email) || (window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (safeData.ownerEmail || safeData.email))) || "").toLowerCase().trim();
+    var memberAllowed = (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users");
+    var route = isAdm ? "/admin/save-doc" : ((memberAllowed && myEm && docEm === myEm) ? "/member/save-doc" : "");
+    if (!route) return Promise.resolve(false);
     var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
     return auth.currentUser.getIdToken(false).then(function(idTok) {
       if (!idTok) return false;
-      return fetch(base + "/admin/save-doc", {
+      return fetch(base + route, {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
         body: JSON.stringify({ section: section, id: id, data: safeData, idToken: idTok })
@@ -12758,6 +12765,21 @@ function kcTryAdminWorkerSaveDoc(section, id, safeData) {
     }).catch(function() { return false; });
   } catch (e) { return Promise.resolve(false); }
 }
+
+window.kcTryDeleteOwnPendingViaWorker = function(section, id) {
+  try {
+    if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
+    var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    return auth.currentUser.getIdToken(false).then(function(idTok) {
+      if (!idTok) return false;
+      return fetch(base + "/member/delete-pending", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
+        body: JSON.stringify({ section: section, id: id, idToken: idTok })
+      }).then(function(r) { return r.ok; }).catch(function() { return false; });
+    }).catch(function() { return false; });
+  } catch (e) { return Promise.resolve(false); }
+};
 
 function cloudSaveDoc(section, id, data) {
   saveLocalCache(section === "poems" || section === "pending_poems" || section === "poets" || section === "videos");
@@ -13905,6 +13927,7 @@ function getPoetByEmail(email, fallbackName) {
     return false;
   }) || null;
 }
+window.kcSaveOwnLocalProfileByEmail = kcSaveOwnLocalProfileByEmail;
 function kcSaveOwnLocalProfileByEmail(email, profileObj) {
   try {
     var em = String(email || "").toLowerCase().trim();
@@ -16726,6 +16749,10 @@ function renderMyCorner() {
   var pubPoet = getPoetByEmail(em);
   var pendPoet = getPendingPoetByEmail(em);
   var prof = pubPoet || pendPoet;
+  if (!pubPoet && (!window._kcLastCornerProfSyncAt || (Date.now() - window._kcLastCornerProfSyncAt) > 20000)) {
+    window._kcLastCornerProfSyncAt = Date.now();
+    try { kcFetchOwnPendingProfileFromCloud(em); } catch (eCp) {}
+  }
   var _unclaimedClaimHtml = "";
   var emClean = String(em || "").toLowerCase().trim();
   var memberName = prof ? prof.name : (state.currentUser.displayName || emClean.split("@")[0]);
@@ -16749,12 +16776,19 @@ function renderMyCorner() {
 
   var _mcRealPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(prof, null, em) : ((prof && prof.photo && !kcIsEmailAvatarUrl(prof.photo)) ? prof.photo : "");
   var av = _mcRealPh ? ("<img src=\"" + _mcRealPh + "\">") : esc(initials(memberName));
-  var _quickPhotoBannerHtml = (!_mcRealPh && prof)
+  var _pendSyncCnt = (typeof window.kcGetPendingCloudSyncCount === "function") ? window.kcGetPendingCloudSyncCount() : 0;
+  var _syncRetryBannerHtml = (_pendSyncCnt > 0)
+    ? ("<div class=\"form-box\" style=\"margin-bottom:10px; border:1.5px solid #D97706; background:rgba(217,119,6,0.12); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\">" +
+        "<div style=\"font-size:12px; font-weight:700; color:var(--primary);\">⏳ आपकी " + _pendSyncCnt + " प्रविष्टि क्लाउड पर सिंक होने की प्रतीक्षा में है।</div>" +
+        "<button type=\"button\" class=\"action-btn primary\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"kcFlushPendingCloudWritesNow(true).then(function(){renderMyCorner();})\">☁️ अभी सिंक करें</button>" +
+      "</div>")
+    : "";
+  var _quickPhotoBannerHtml = _syncRetryBannerHtml + ((!_mcRealPh && prof)
     ? ("<div class=\"form-box\" style=\"margin-bottom:10px; border:1.5px solid var(--gold); background:var(--gold-soft); display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
         "<div style=\"font-size:12.5px; font-weight:700; color:var(--primary);\">📷 आपका असली कवि चित्र अभी अपलोड नहीं है (ईमेल चित्र नहीं दिखाया जाता)।</div>" +
         "<label class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px; cursor:pointer; margin:0;\">📷 अपना कवि चित्र लगाएँ<input type=\"file\" accept=\"image/*\" style=\"display:none;\" onchange=\"kcQuickUploadMyPortrait(this)\" /></label>" +
       "</div>")
-    : "";
+    : "");
 
   var subHtml = "";
   if (state.cornerSubTab === "poems") {
@@ -27141,6 +27175,7 @@ window.addEventListener("beforeunload", function() {
         activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
         countdownSec: 3,
         qualityMode: "auto",
+        nativeRecQuality: (function(){ try { return localStorage.getItem("kc_studio_native_rec_q_v1") || "auto_max"; } catch (e) { return "auto_max"; } })(),
 
         lowerThirdPoet: owner.name || "काव्य चौपाल कवि",
         lowerThirdCity: "लखनऊ",
@@ -28859,7 +28894,14 @@ window.addEventListener("beforeunload", function() {
   var guestLiveChatUnsub = null;
   var openRoomsUnsub = null;
 
+  var _kcSyncMetaTimer = null;
   function syncHostRoomMetaToFirestore() {
+    var st = ensureStudioState();
+    if (!st.isGuestRoomOpen || !st.guestRoomCode || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
+    if (_kcSyncMetaTimer) clearTimeout(_kcSyncMetaTimer);
+    _kcSyncMetaTimer = setTimeout(function() { _kcSyncMetaTimer = null; _kcSyncHostRoomMetaNow(); }, 350);
+  }
+  function _kcSyncHostRoomMetaNow() {
     var st = ensureStudioState();
     if (!st.isGuestRoomOpen || !st.guestRoomCode || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(st.guestRoomCode).set({
@@ -30640,6 +30682,50 @@ window.addEventListener("beforeunload", function() {
     toast("🚨 तुरंत सुरक्षित लाइव + ऑटो-रिकॉर्डिंग शुरू (₹0 फ्री व अनलिमिटेड)!");
   };
 
+  var _kcCachedDevVidCaps = null;
+  function kcGetDeviceVideoCaps() {
+    if (_kcCachedDevVidCaps) return _kcCachedDevVidCaps;
+    if (window.chaupalStudioState && (chaupalStudioState.isCameraReady || chaupalStudioState.isRecording)) return null;
+    try {
+      if (window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.getVideoCapabilities === "function") {
+        var raw = window.KCAndroidRtmpLive.getVideoCapabilities();
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && parsed.ok) { _kcCachedDevVidCaps = parsed; return parsed; }
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function kcTierRank(t) {
+    var m = { "480p": 1, "720p": 2, "1080p": 3, "4k": 4, "8k": 5 };
+    return m[String(t || "").toLowerCase()] || 0;
+  }
+  function kcTierLabel(t) {
+    var s = String(t || "").toLowerCase();
+    if (s === "8k") return "8K UHD";
+    if (s === "4k") return "4K UHD";
+    if (s === "1080p") return "1080p HD";
+    if (s === "720p") return "720p HD";
+    return "480p";
+  }
+  function kcNativeRecBtnLabel(q) {
+    var k = String(q || "auto_max").toLowerCase();
+    if (k === "8k") return "🎞️ 8K रिकॉर्ड";
+    if (k === "4k") return "✨ 4K रिकॉर्ड";
+    if (k === "1080p") return "📺 1080p रिकॉर्ड";
+    if (k === "720p") return "⚡ 720p रिकॉर्ड";
+    if (k === "480p") return "💾 480p रिकॉर्ड";
+    return "👑 मैक्स HD रिकॉर्ड";
+  }
+  function kcMapFilterToGpuMode(filterId) {
+    var f = String(filterId || "");
+    if (f === "studio_hd") return 0;
+    if (f === "beauty_glow" || f === "soft_glam") return 1;
+    if (f === "warm_mehfil" || f === "cinema_royal") return 2;
+    return 3;
+  }
+
   window.kcStartNativeHdLocalRecordNow = function(qualOverride) {
     var hasNative = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
     if (!hasNative) {
@@ -30660,7 +30746,11 @@ window.addEventListener("beforeunload", function() {
       mode: "local_record",
       title: String(st.lowerThirdPoem || st.liveTitle || "काव्य चौपाल स्टूडियो HD").trim(),
       orientation: st.orientation === "horizontal" ? "horizontal" : "vertical",
-      quality: qualOverride || "1080p",
+      quality: qualOverride || st.nativeRecQuality || "auto_max",
+      filterMode: kcMapFilterToGpuMode(st.activeFilter),
+      beautyLevel: (typeof st.beautyLevel === "number") ? st.beautyLevel : 65,
+      autoLight: st.autoLight !== false,
+      mirrorFront: st.mirrorFront !== false,
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
       frameTheme: st.frameTheme || "royal_gold",
@@ -30933,9 +31023,10 @@ window.addEventListener("beforeunload", function() {
   function buildBottomControlsHTML() {
     var st = ensureStudioState();
     var hasNativeHdRec = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+    var chosenNatQ = st.nativeRecQuality || "auto_max";
     if (!st.isCameraReady && st.subMode === "record") {
       return (hasNativeHdRec
-        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">👑 मैक्स HD रिकॉर्ड</button>" +
+        ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow(state && window.chaupalStudioState ? chaupalStudioState.nativeRecQuality : 'auto_max')\">" + kcNativeRecBtnLabel(chosenNatQ) + "</button>" +
           "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('startCam')\">🎥 प्रीव्यू</button>"
         : "<button type=\"button\" class=\"kcs18-shutter-btn is-gold\" onclick=\"kcs16Action('startCam')\">🎥 अल्ट्रा-HD कैमरा खोलें</button>");
     }
@@ -30956,7 +31047,7 @@ window.addEventListener("beforeunload", function() {
       var hasNat1080 = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
       return "<button type=\"button\" class=\"kcs18-ctrl-btn\" onclick=\"kcs16Action('cycleCountdown')\">⏱️ " + (st.countdownSec || 0) + "s</button>" +
              (hasNat1080
-               ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow('auto_max')\">🎬 मैक्स HD रिकॉर्ड</button>"
+               ? "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcStartNativeHdLocalRecordNow(window.chaupalStudioState ? chaupalStudioState.nativeRecQuality : 'auto_max')\">" + kcNativeRecBtnLabel(chosenNatQ) + "</button>"
                : "<button type=\"button\" class=\"kcs18-shutter-btn\" onclick=\"kcs16Action('startRec')\">⏺️ रिकॉर्डिंग शुरू करें</button>") +
              "<button type=\"button\" class=\"kcs18-ctrl-btn " + (st.micMuted ? "danger" : "") + "\" onclick=\"kcs16Action('toggleMic')\">" + (st.micMuted ? "🔇 म्यूट" : "🎙️ माइक") + "</button>";
     }
@@ -30979,14 +31070,18 @@ window.addEventListener("beforeunload", function() {
         txt.textContent = (st.isPaused ? "PAUSED • " : "REC • ") + fmtSec(st.recElapsedSec);
       } else {
         pill.className = "kcs18-pill"; dot.className = "kcs18-dot";
+        var _hasNatTop = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
+        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K*", "4k": "4K*", "1080p": "1080p", "720p": "720p", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
         txt.textContent = st.isCameraReady
-          ? ((st.orientation === "horizontal" ? "16:9 " : "9:16 ") + (st.camResLabel || "HD 30fps"))
-          : "स्टूडियो तैयार";
+          ? (_hasNatTop && st.subMode === "record"
+              ? ("प्रीव्यू " + (st.camNaturalW && st.camNaturalH ? (st.camNaturalW + "×" + st.camNaturalH) : "HD") + " → " + _nQShort)
+              : ((st.orientation === "horizontal" ? "16:9 " : "9:16 ") + (st.camResLabel || "HD 30fps")))
+          : (_hasNatTop && st.subMode === "record" ? ("स्टूडियो तैयार → " + _nQShort) : "स्टूडियो तैयार");
       }
     }
     var bBar = document.getElementById("kcs18-hud-bottom");
     if (bBar) {
-      var sig = [st.isCameraReady ? 1 : 0, st.subMode, st.liveSourceMode, st.isRecording ? 1 : 0, st.isPaused ? 1 : 0, st.isLiveOnApp ? 1 : 0, st.micMuted ? 1 : 0, st.countdownSec].join("|");
+      var sig = [st.isCameraReady ? 1 : 0, st.subMode, st.liveSourceMode, st.isRecording ? 1 : 0, st.isPaused ? 1 : 0, st.isLiveOnApp ? 1 : 0, st.micMuted ? 1 : 0, st.countdownSec, st.nativeRecQuality || "auto_max"].join("|");
       if (bBar.getAttribute("data-sig") !== sig) {
         bBar.setAttribute("data-sig", sig);
         bBar.innerHTML = buildBottomControlsHTML();
@@ -31254,7 +31349,37 @@ window.addEventListener("beforeunload", function() {
 
     if (tab === "look") {
       var zStr = Number(st.userZoom || 1.0).toFixed(1);
-      return "" +
+      var devCaps = kcGetDeviceVideoCaps();
+      var curNQ = st.nativeRecQuality || "auto_max";
+      var curCamIsBack = (st.facingMode === "environment");
+      var curCamMax = devCaps ? (curCamIsBack ? devCaps.backTier : devCaps.frontTier) : "";
+      var backCapTxt = devCaps ? (kcTierLabel(devCaps.backTier) + (devCaps.backMaxW ? (" (" + devCaps.backMaxW + "×" + devCaps.backMaxH + ")") : "")) : "";
+      var frontCapTxt = devCaps ? (kcTierLabel(devCaps.frontTier) + (devCaps.frontMaxW ? (" (" + devCaps.frontMaxW + "×" + devCaps.frontMaxH + ")") : "")) : "";
+      var natQItems = [
+        { id: "auto_max", lbl: "👑 ऑटो मैक्स (8K/4K/1080p)" },
+        { id: "8k", lbl: "🎞️ 8K UHD" },
+        { id: "4k", lbl: "✨ 4K UHD (32M)" },
+        { id: "1080p", lbl: "📺 1080p TV (18M)" },
+        { id: "720p", lbl: "⚡ 720p HD (9M)" },
+        { id: "480p", lbl: "💾 480p तेज़ (5M)" }
+      ];
+      var natQCardHtml =
+        "<div style=\"padding:9px 10px; border-radius:13px; background:linear-gradient(135deg,rgba(123,22,32,0.08),rgba(198,146,44,0.12)); border:1.5px solid var(--gold); margin-bottom:10px;\">" +
+          "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)</div>" +
+          "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:7px; line-height:1.45;\">" +
+            (devCaps
+              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + (curCamIsBack ? "" : "<br/>💡 ज़्यादातर फ़ोनों में असली 4K/8K केवल <strong>बैक कैमरे</strong> पर मिलता है।"))
+              : "ℹ️ वास्तविक 8K/4K आपके फ़ोन के कैमरा सेंसर व हार्डवेयर चिप पर निर्भर करता है — अनुपलब्ध होने पर ऐप बिना हैंग हुए अधिकतम 1080p TV-Master (18 Mbps) रिकॉर्ड करेगा।") +
+          "</div>" +
+          "<div class=\"kcs18-chip-row\">" +
+            natQItems.map(function(qi) {
+              var unsupported = devCaps && qi.id !== "auto_max" && (kcTierRank(qi.id) > kcTierRank(curCamMax));
+              var badge = unsupported ? " (कैमरा सीमित)" : "";
+              return "<button type=\"button\" class=\"kcs18-chip " + (curNQ === qi.id ? "active" : "") + "\" style=\"" + (unsupported ? "opacity:0.65;" : "") + "\" onclick=\"kcs16Action('nativeRecQuality','" + qi.id + "')\">" + qi.lbl + badge + "</button>";
+            }).join("") +
+          "</div>" +
+        "</div>";
+      return natQCardHtml +
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">🎛️ वैकल्पिक स्टूडियो सेटअप (1-टैप प्रीसेट)</div>" +
         "<div class=\"kcs18-chip-row\" style=\"margin-bottom:10px;\">" +
           STUDIO_SETUPS.map(function(sp) {
@@ -31289,9 +31414,9 @@ window.addEventListener("beforeunload", function() {
         "</div>" +
         "<div class=\"kcs18-chip-row\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">💾 कॉम्पैक्ट HD (~8MB/मि)</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">✨ अल्ट्रा HD 720p</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">⚡ 480p तेज़</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">👁️ प्रीव्यू: कॉम्पैक्ट</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">👁️ प्रीव्यू: 720p</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">👁️ प्रीव्यू: 480p</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
           STUDIO_FILTERS.map(function(f) {
             return "<button type=\"button\" class=\"kcs18-chip " + (st.activeFilter === f.id ? "active" : "") + "\" onclick=\"kcs16Action('filter','" + f.id + "')\">" + safeEsc(f.label) + "</button>";
@@ -31484,6 +31609,14 @@ window.addEventListener("beforeunload", function() {
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "live" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','live')\">🔴 अल्ट्रा HD लाइव</button>" +
           "<button type=\"button\" class=\"kcs18-mode-btn " + (st.subMode === "guest" ? "active" : "") + "\" onclick=\"kcs16Action('subMode','guest')\">🤝 अतिथि जुड़ें</button>" +
         "</div>" +
+        (st.subMode === "record"
+          ? ("<div class=\"kcs18-chip-row\" id=\"kcs18-top-q-bar\" style=\"margin-top:6px; justify-content:center; gap:4px;\">" +
+              [["auto_max","👑 मैक्स"],["8k","8K"],["4k","4K"],["1080p","1080p"],["720p","720p"]].map(function(qi) {
+                var qOn = (st.nativeRecQuality || "auto_max") === qi[0];
+                return "<button type=\"button\" data-kc-nq=\"" + qi[0] + "\" class=\"kcs18-chip " + (qOn ? "active" : "") + "\" style=\"padding:3px 9px; font-size:11px; border-color:rgba(247,220,139,0.6);\" onclick=\"kcs16Action('nativeRecQuality','" + qi[0] + "')\">" + qi[1] + "</button>";
+              }).join("") +
+            "</div>")
+          : "") +
 
       "</div>";
 
@@ -31842,7 +31975,7 @@ window.addEventListener("beforeunload", function() {
     if (act === "switchCam") {
       if (st.isRecording) { toast("रिकॉर्डिंग रोककर कैमरा पलटें"); return; }
       st.facingMode = (st.facingMode === "user") ? "environment" : "user";
-      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); }).catch(function() {});
+      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); syncStageHudInPlace(); }).catch(function() {});
       return;
     }
     if (act === "toggleMic") {
@@ -31925,13 +32058,20 @@ window.addEventListener("beforeunload", function() {
       var fObj = STUDIO_FRAMES.find(function(x) { return x.id === st.frameTheme; }) || STUDIO_FRAMES[0];
       if (fl) {
         fl.className = "kcs18-frame-layer frame-" + st.frameTheme;
-        fl.innerHTML = "<span class=\"kcs18-corner tl\"></span><span class=\"kcs18-corner tr\"></span><span class=\"kcs18-corner bl\"></span><span class=\"kcs18-corner br\"></span>" +
-          (fObj.badge ? ("<span class=\"kcs18-frame-badge\">" + safeEsc(fObj.badge) + "</span>") : "");
+        var bEl = fl.querySelector(".kcs18-frame-badge");
+        if (fObj.badge) {
+          if (!bEl) { bEl = document.createElement("span"); bEl.className = "kcs18-frame-badge"; fl.appendChild(bEl); }
+          bEl.textContent = fObj.badge;
+        } else if (bEl) {
+          bEl.textContent = "";
+        }
       }
-      var dFr = document.getElementById("kcs18-dock-body");
-      if (dFr && st.dockTab === "look") dFr.innerHTML = buildDockBodyHTML();
+      // Zero-rebuild 0.1ms in-place active chip toggle (ELIMINATES frame-switch freeze completely!)
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'frame'\"], #kcs18-live-drawer .kcs18-ld-btn[onclick*=\"'frame'\"]").forEach(function(btn) {
+        var oc = btn.getAttribute("onclick") || "";
+        btn.classList.toggle("active", oc.indexOf("'" + st.frameTheme + "'") !== -1);
+      });
       syncHostRoomMetaToFirestore();
-      syncLiveStageDrawerInPlace();
       toast("फ़्रेम थीम: " + fObj.label + " ✓");
       return;
     }
@@ -31962,6 +32102,27 @@ window.addEventListener("beforeunload", function() {
         } else { startStudioCamera(true).catch(function() {}); }
       }
       toast(st.orientation === "horizontal" ? "📺 16:9 हॉरिज़ॉन्टल वाइड मोड (स्क्रीन आड़ी हुई) ✓" : "📱 9:16 वर्टिकल मोड (पोर्ट्रेट लॉक) ✓");
+      return;
+    }
+    if (act === "nativeRecQuality") {
+      var validNQ = { auto_max: 1, "8k": 1, "4k": 1, "1080p": 1, "720p": 1, "480p": 1 };
+      st.nativeRecQuality = validNQ[val] ? val : "auto_max";
+      try { localStorage.setItem("kc_studio_native_rec_q_v1", st.nativeRecQuality); } catch (e) {}
+      document.querySelectorAll("[data-kc-nq]").forEach(function(b) {
+        b.classList.toggle("active", b.getAttribute("data-kc-nq") === st.nativeRecQuality);
+      });
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'nativeRecQuality'\"]").forEach(function(b) {
+        var oc = b.getAttribute("onclick") || "";
+        b.classList.toggle("active", oc.indexOf("'" + st.nativeRecQuality + "'") !== -1);
+      });
+      syncStageHudInPlace();
+      var dc = kcGetDeviceVideoCaps();
+      var curMax = dc ? ((st.facingMode === "environment") ? dc.backTier : dc.frontTier) : "";
+      if (dc && st.nativeRecQuality !== "auto_max" && kcTierRank(st.nativeRecQuality) > kcTierRank(curMax)) {
+        toast("ℹ️ इस कैमरे में " + kcTierLabel(st.nativeRecQuality) + " हार्डवेयर नहीं — रिकॉर्डिंग अधिकतम " + kcTierLabel(curMax) + " पर चलेगी" + (st.facingMode === "environment" ? "" : " (बैक कैमरा आज़माएँ)"));
+      } else {
+        toast("✅ रिकॉर्डिंग गुणवत्ता सेट: " + kcNativeRecBtnLabel(st.nativeRecQuality) + " ✓");
+      }
       return;
     }
     if (act === "quality") {
@@ -32037,7 +32198,15 @@ window.addEventListener("beforeunload", function() {
       var spC = document.getElementById("kcs18-stage-poem-card"); if (spC) spC.classList.toggle("show", !!(st.stagePoemVisible && st.stagePoemText));
       var dSp = document.getElementById("kcs18-dock-body"); if (dSp && st.dockTab === "tp") dSp.innerHTML = buildDockBodyHTML(); return;
     }
-    if (act === "filter") { st.activeFilter = val || "natural"; applyVideoElementVisuals(); var dF = document.getElementById("kcs18-dock-body"); if (dF) dF.innerHTML = buildDockBodyHTML(); return; }
+    if (act === "filter") {
+      st.activeFilter = val || "natural";
+      applyVideoElementVisuals();
+      document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'filter'\"]").forEach(function(btn) {
+        var oc = btn.getAttribute("onclick") || "";
+        btn.classList.toggle("active", oc.indexOf("'" + st.activeFilter + "'") !== -1);
+      });
+      return;
+    }
     if (act === "music") {
       var decodedId = window.kcSafeDec(val || "off");
       startAmbientMusic(decodedId);
@@ -38894,8 +39063,10 @@ window.addEventListener("beforeunload", function() {
     if (!poetObj) {
       // Auto-create minimal poet profile if missing so publishing never gets blocked
       var autoNm = (state.currentUser && state.currentUser.displayName) || userEmail.split("@")[0];
-      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0 };
+      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0, updatedAt: Date.now() };
       state.poets.push(poetObj);
+      if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, poetObj);
+      saveLocalCache(true);
       cloudSaveDoc("poets", poetObj.id, poetObj);
     }
 
@@ -38914,7 +39085,9 @@ window.addEventListener("beforeunload", function() {
     var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
     var clearedPubCov = !!state.tempPublicPoemCoverCleared && !pickedPubCov;
     var pickedPubIsData = pickedPubCov.indexOf("data:image/") === 0;
-    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
+    if (pickedPubCov.indexOf("blob:") === 0) pickedPubCov = "";
+    var _exPermPub = (existingPubPoem && typeof window.kcGetPermanentCoverUrl === "function") ? window.kcGetPermanentCoverUrl(existingPubPoem) : ((existingPubPoem && existingPubPoem.customCover && String(existingPubPoem.customCover).indexOf("blob:") !== 0) ? existingPubPoem.customCover : "");
+    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || _exPermPub);
     var autoImg = pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (keepCustomCover ? (existingPubPoem.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }));
     var item = Object.assign({}, existingPubPoem || {}, {
       fontStyle: ((document.getElementById("sub-poem-font") || { value: "" }).value || (existingPubPoem && existingPubPoem.fontStyle) || "yatra"),
@@ -39043,27 +39216,42 @@ window.addEventListener("beforeunload", function() {
       state.poets.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
     }
 
-    var tasks = [cloudSaveDoc("poets", id, item)];
-    if (existingPend) {
-      state.pendingPoets = state.pendingPoets.filter(function(x) { return x.id !== existingPend.id; });
-      tasks.push(cloudDeleteDoc("pending_poets", existingPend.id));
-    }
+    if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, item);
+    saveLocalCache(true);
     if (typeof syncPoetToLinkedAdmin === "function") {
       try { syncPoetToLinkedAdmin(item); } catch (e) {}
     }
-
     state.lastPublishedPoemId = "";
-    Promise.all(tasks).then(function() {
-      state.tempPublicPoetPhoto = "";
-      state.tempPublicPoetPhotoCleared = false;
-      pushNotification(
-        existingPub ? ("कवि प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name),
-        (item.occupation || "रचनाकार") + " • " + city,
-        "info",
-        id,
-        ""
-      );
-      state.submitSuccessMsg = name + " जी, आपकी कवि प्रोफ़ाइल एवं चित्र सीधे काव्य चौपाल पर प्रकाशित हो चुके हैं 🎉 अब आप सीधे अपनी रचनाएँ पोस्ट कर सकते हैं।";
+    state.tempPublicPoetPhoto = "";
+    state.tempPublicPoetPhotoCleared = false;
+    state.submitTab = "poem";
+    showToast("⏳ प्रोफ़ाइल क्लाउड पर सहेजी जा रही है…");
+    if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
+    renderAll();
+    renderSubmitModal();
+
+    cloudSaveDoc("poets", id, item).then(function(okCloud) {
+      if (okCloud) {
+        if (existingPend) {
+          state.pendingPoets = state.pendingPoets.filter(function(x) { return x && x.id !== existingPend.id; });
+          cloudDeleteDoc("pending_poets", existingPend.id).then(function(dOk) {
+            if (!dOk && typeof window.kcTryDeleteOwnPendingViaWorker === "function") window.kcTryDeleteOwnPendingViaWorker("pending_poets", existingPend.id);
+          });
+        }
+        pushNotification(
+          existingPub ? ("कवि प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name),
+          (item.occupation || "रचनाकार") + " • " + city,
+          "info",
+          id,
+          ""
+        );
+        state.submitSuccessMsg = name + " जी, आपकी कवि प्रोफ़ाइल क्लाउड पर स्थायी रूप से प्रकाशित हो चुकी है 🎉 अब आप सीधे अपनी रचना पोस्ट कर सकते हैं।";
+        showToast("☁️ कवि प्रोफ़ाइल क्लाउड पर प्रकाशित हुई 🎉");
+      } else {
+        state.submitSuccessMsg = "⚠️ नेटवर्क अस्थिर होने से प्रोफ़ाइल अभी आपके फ़ोन में सहेजी गई है और सिंक कतार में है — आप रचना लिख सकते हैं; इंटरनेट स्थिर होते ही यह एडमिन व सभी को स्वतः दिखेगी।";
+        showToast("⚠️ प्रोफ़ाइल फ़ोन में सुरक्षित — क्लाउड सिंक पुनः प्रयास होगा");
+        setTimeout(function() { if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false); }, 3500);
+      }
       var pdv = document.getElementById("poet-detail-view");
       if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
         try { renderPoetDetail(name); } catch (e) {}
@@ -39071,7 +39259,6 @@ window.addEventListener("beforeunload", function() {
       if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
       renderAll();
       renderSubmitModal();
-      showToast("कवि प्रोफ़ाइल सीधे प्रकाशित हुई 🎉");
     });
   };
 
@@ -54708,6 +54895,7 @@ window.addEventListener("beforeunload", function() {
       var stepA = Promise.resolve();
       if (amSpeaker && locTr && !ssState.sfuLocalPublished) {
         stepA = (function() {
+          if (pc.signalingState !== "stable") { try { pc.setLocalDescription({ type: "rollback" }).catch(function() {}); } catch (eRb) {} return Promise.resolve(); }
           var tName = "kc_mic_" + ssState.myPeerId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 24) + "_" + Date.now().toString(36);
           var tr = pc.addTransceiver(locTr, { direction: "sendonly" });
           return pc.createOffer().then(function(off) {
@@ -54720,6 +54908,7 @@ window.addEventListener("beforeunload", function() {
               sessionDescription: { type: "offer", sdp: pc.localDescription.sdp },
               tracks: [{ location: "local", mid: mid, trackName: tName }]
             }).then(function(resp) {
+              if (Array.isArray(resp && resp.tracks) && resp.tracks[0] && resp.tracks[0].errorCode) throw new Error("sfu_pub_" + resp.tracks[0].errorCode);
               if (!resp || !resp.sessionDescription || !resp.sessionDescription.sdp) throw new Error("missing_sfu_answer");
               return pc.setRemoteDescription(new RTCSessionDescription(resp.sessionDescription)).then(function() {
                 applySenderBitrate(pc);
@@ -54837,7 +55026,7 @@ window.addEventListener("beforeunload", function() {
               var rt = respTracks[i];
               if (!rt) continue;
               if (rt.errorCode) { hadMissing = true; continue; }
-              var matchObj = toPull.find(function(x) { return x.sessionId === rt.sessionId && x.trackName === rt.trackName; });
+              var matchObj = toPull.find(function(x) { return (x.sessionId === rt.sessionId || !rt.sessionId) && x.trackName === rt.trackName; });
               if (matchObj && rt.mid != null) {
                 var midStr = String(rt.mid);
                 ssState.sfuMidToPeerId[midStr] = matchObj.peerId;
@@ -55656,7 +55845,7 @@ window.addEventListener("beforeunload", function() {
         }, function() {});
 
         // Participants Listener — ALWAYS keeps Host on Stage & heals stale Firestore roles!
-        ssState.unsubParts = roomRef.collection("participants").onSnapshot(function(snap) {
+        ssState.unsubParts = roomRef.collection("participants").limit(150).onSnapshot(function(snap) {
           if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
           var map = {};
           var now = Date.now();
@@ -57188,7 +57377,10 @@ window.addEventListener("beforeunload", function() {
     var sfuPill = document.getElementById("ss24-sfu-pill");
     if (sfuPill) {
       sfuPill.style.display = ssState.sfuActive ? "inline-flex" : "none";
-      if (ssState.sfuActive) sfuPill.textContent = "⚡ Cloudflare SFU";
+      if (ssState.sfuActive) {
+        var sSt = (ssState.sfuPc && ssState.sfuPc.iceConnectionState) || "";
+        sfuPill.textContent = (sSt === "connected" || sSt === "completed") ? "⚡ Cloudflare SFU" : "🟡 SFU तैयार";
+      }
     }
     if (hdrBtns) {
       var _miniQuickBtn = ssState.minimized

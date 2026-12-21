@@ -902,7 +902,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-royal_gold .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, #6B111C, #9A3412); border: 1px solid #F7DC8B; color: #FEF08A; font-size: 10.5px; font-weight: 800; }
 .kcs18-frame-layer.frame-tv_news::before { content: ""; position: absolute; inset: 0; border: 5px solid #7B1620; box-shadow: inset 0 0 0 2px #F7DC8B; }
 .kcs18-frame-layer.frame-tv_news .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 6px; background: #DC2626; border: 1px solid #FEF08A; color: #FFFFFF; font-size: 10.5px; font-weight: 900; letter-spacing: 0.4px; }
-.kcs18-frame-layer.frame-deepotsav::before { content: ""; position: absolute; inset: 8px; border-radius: 16px; border: 3px double #F59E0B; box-shadow: inset 0 0 24px rgba(245, 158, 11, 0.25); }
+.kcs18-frame-layer.frame-deepotsav::before { content: ""; position: absolute; inset: 8px; border-radius: 16px; border: 3px double #F59E0B; box-shadow: inset 0 0 0 2px rgba(245, 158, 11, 0.38); }
 .kcs18-frame-layer.frame-deepotsav .kcs18-frame-badge { display: inline-flex; position: absolute; top: 46px; left: 14px; padding: 3px 10px; border-radius: 999px; background: linear-gradient(135deg, #B45309, #D97706); border: 1px solid #FEF08A; color: #FFFBEB; font-size: 10.5px; font-weight: 800; }
 .kcs18-frame-layer.frame-cinema_bars::before, .kcs18-frame-layer.frame-cinema_bars::after { content: ""; position: absolute; left: 0; right: 0; height: 10%; background: rgba(6, 2, 4, 0.88); }
 .kcs18-frame-layer.frame-cinema_bars::before { top: 0; border-bottom: 1px solid rgba(247, 220, 139, 0.55); }
@@ -1004,7 +1004,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-kavi_sammelan::before {
   content: ""; position: absolute; inset: 7px; border-radius: 16px;
   border: 2.5px solid #F7DC8B;
-  box-shadow: inset 0 18px 28px rgba(123, 22, 32, 0.55), inset 0 -18px 28px rgba(123, 22, 32, 0.55);
+  box-shadow: inset 0 0 0 4px rgba(123, 22, 32, 0.45);
 }
 .kcs18-frame-layer.frame-kavi_sammelan .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 50%; transform: translateX(-50%);
@@ -1031,7 +1031,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-mehfil_night::before {
   content: ""; position: absolute; inset: 8px; border-radius: 18px;
   border: 2px solid rgba(196, 181, 253, 0.82);
-  box-shadow: inset 0 0 36px rgba(30, 27, 75, 0.55), inset 0 0 0 1px rgba(253, 224, 71, 0.5);
+  box-shadow: inset 0 0 0 1px rgba(253, 224, 71, 0.5);
 }
 .kcs18-frame-layer.frame-mehfil_night .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 14px;
@@ -1044,7 +1044,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-frame-layer.frame-lotus_grace::before {
   content: ""; position: absolute; inset: 9px; border-radius: 20px;
   border: 2.5px solid rgba(251, 182, 206, 0.88);
-  box-shadow: inset 0 0 28px rgba(157, 23, 77, 0.35), inset 0 0 0 4px rgba(247, 220, 139, 0.28);
+  box-shadow: inset 0 0 0 3px rgba(247, 220, 139, 0.32);
 }
 .kcs18-frame-layer.frame-lotus_grace .kcs18-frame-badge {
   display: inline-flex; position: absolute; top: 46px; left: 14px;

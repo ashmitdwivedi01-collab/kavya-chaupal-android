@@ -222,7 +222,7 @@ def main():
 
 
     # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
-    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-cinema-sfu-v1-0-20" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-ideal-master-v1-0-21" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
     check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
@@ -231,9 +231,29 @@ def main():
     check("ssFilterPinPoemsInPlace" in j09 and "ss-pin-poem-search" in j09, "REGRESSION: मंच काव्य-पट्ट (pin drawer) poem search missing!")
     check("kcSaveOwnLocalProfileByEmail" in j01 and "kcFetchOwnPendingProfileFromCloud" in j01, "REGRESSION: New-user profile local+cloud persistence missing in 01-core!")
     check("diffSec <= 300" in read("www/js/10-telemetry-ranking-shelves.js") and "<= 300000" in read("www/js/10-telemetry-ranking-shelves.js") and "}, 90000);" in j01, "REGRESSION: 90s heartbeat / 5-min online window alignment missing!")
-    check("kcStartNativeHdLocalRecordNow('auto_max')" in j02, "REGRESSION: Studio auto_max native cinema shutter routing missing!")
+    check("kcStartNativeHdLocalRecordNow(" in j02 and "nativeRecQuality" in j02, "REGRESSION: Studio nativeRecQuality selector or shutter routing missing!")
     check("if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }" in yml, "REGRESSION: Zero-GC local recording skip-RTMP guard missing!")
     check("GL_FRAGMENT_PRECISION_HIGH" in yml, "REGRESSION: Safe GLES fragment precision guard missing!")
+
+
+    # 17. Real Device 8K/4K/1080p Capability Probe & Dock UI Selector Invariants
+    check("probeDeviceVideoCapabilities" in yml and "getVideoCapabilities()" in yml, "REGRESSION: Real device Camera2/MediaCodec capability prober missing!")
+    check("setMirrorBroadcastOverride" in yml and "initialFilterMode" in yml, "REGRESSION: filterMode or mirrorFront handoff to native recorder missing!")
+    check("kcGetDeviceVideoCaps" in j02 and "🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)" in j02, "REGRESSION: Prominent 8K/4K/1080p recording quality selector card missing in 02-studio dock!")
+    check("👁️ प्रीव्यू: 720p" in j02 and "kcMapFilterToGpuMode" in j02, "REGRESSION: Preview vs Native quality labeling or filter handoff missing in 02-studio!")
+
+
+    # 18. Single-Pass Ideal Master Invariants (Member Worker Bridge, Zero-Freeze Frame Switch, Overlay Lock & Thread, Auto-Light/Skin-Beauty, SFU Zero-Glare)
+    check("/member/save-doc" in wrk and "/member/delete-pending" in wrk and "handleMemberSaveDoc" in wrk, "REGRESSION: Verified Member Worker write bridge missing in worker.js!")
+    check('stateKey === "pendingPoets"' in j01 and "kcTryDeleteOwnPendingViaWorker" in j01, "REGRESSION: pendingPoets merge shield or delete-pending bridge missing in 01-core!")
+    check('if (okCloud) {' in read("www/js/04-chhand-matra-engine.js") and "kcSaveOwnLocalProfileByEmail" in read("www/js/04-chhand-matra-engine.js"), "REGRESSION: 04-chhand submitPublicPoet silently dropping failed profiles!")
+    check("kcs18-top-q-bar" in j02 and "data-kc-nq" in j02, "REGRESSION: Top-bar 1-tap 8K/4K/1080p quality selector missing in 02-studio!")
+    check("_kcSyncMetaTimer" in j02 and "bEl.textContent = fObj.badge;" in j02, "REGRESSION: Zero-rebuild in-place frame switch or debounced room meta sync missing in 02-studio!")
+    check("synchronized (overlayLock)" in yml and "KavyaOverlayThread" in yml, "REGRESSION: Thread-safe overlayLock or background overlay render thread missing!")
+    check("uBeautyLevel" in yml and "uAutoLight" in yml and "ऑटो-लाइट" in yml, "REGRESSION: Adaptive Auto-Light or Skin-Tone Beauty shader missing!")
+    check("sfu_pub_" in j09 and ".limit(150).onSnapshot" in j09 and "🟡 SFU तैयार" in j09, "REGRESSION: Cloudflare SFU zero-glare guards or limit(150) missing!")
+    check("box-shadow: inset 0 0 36px" not in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Heavy blurred inset box-shadow returned on Studio frame layers!")
+    check("kcOneShotCollection(\"poets\", \"poets\", \"name\", 0);" in j01, "REGRESSION: Admin Studio fresh Firestore poets fetch missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

@@ -4522,8 +4522,10 @@
     if (!poetObj) {
       // Auto-create minimal poet profile if missing so publishing never gets blocked
       var autoNm = (state.currentUser && state.currentUser.displayName) || userEmail.split("@")[0];
-      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0 };
+      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0, updatedAt: Date.now() };
       state.poets.push(poetObj);
+      if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, poetObj);
+      saveLocalCache(true);
       cloudSaveDoc("poets", poetObj.id, poetObj);
     }
 
@@ -4542,7 +4544,9 @@
     var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
     var clearedPubCov = !!state.tempPublicPoemCoverCleared && !pickedPubCov;
     var pickedPubIsData = pickedPubCov.indexOf("data:image/") === 0;
-    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || (existingPubPoem && existingPubPoem.isCustomUploadedCover && (existingPubPoem.customCover || existingPubPoem.bhavImage)));
+    if (pickedPubCov.indexOf("blob:") === 0) pickedPubCov = "";
+    var _exPermPub = (existingPubPoem && typeof window.kcGetPermanentCoverUrl === "function") ? window.kcGetPermanentCoverUrl(existingPubPoem) : ((existingPubPoem && existingPubPoem.customCover && String(existingPubPoem.customCover).indexOf("blob:") !== 0) ? existingPubPoem.customCover : "");
+    var keepCustomCover = !clearedPubCov && !!(pickedPubCov || _exPermPub);
     var autoImg = pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (keepCustomCover ? (existingPubPoem.bhavImage || "") : generateAutoBhavImage({ id: id, title: title, poet: poetObj.name, genre: genre, mood: mood, content: content }));
     var item = Object.assign({}, existingPubPoem || {}, {
       fontStyle: ((document.getElementById("sub-poem-font") || { value: "" }).value || (existingPubPoem && existingPubPoem.fontStyle) || "yatra"),
@@ -4671,27 +4675,42 @@
       state.poets.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
     }
 
-    var tasks = [cloudSaveDoc("poets", id, item)];
-    if (existingPend) {
-      state.pendingPoets = state.pendingPoets.filter(function(x) { return x.id !== existingPend.id; });
-      tasks.push(cloudDeleteDoc("pending_poets", existingPend.id));
-    }
+    if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, item);
+    saveLocalCache(true);
     if (typeof syncPoetToLinkedAdmin === "function") {
       try { syncPoetToLinkedAdmin(item); } catch (e) {}
     }
-
     state.lastPublishedPoemId = "";
-    Promise.all(tasks).then(function() {
-      state.tempPublicPoetPhoto = "";
-      state.tempPublicPoetPhotoCleared = false;
-      pushNotification(
-        existingPub ? ("कवि प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name),
-        (item.occupation || "रचनाकार") + " • " + city,
-        "info",
-        id,
-        ""
-      );
-      state.submitSuccessMsg = name + " जी, आपकी कवि प्रोफ़ाइल एवं चित्र सीधे काव्य चौपाल पर प्रकाशित हो चुके हैं 🎉 अब आप सीधे अपनी रचनाएँ पोस्ट कर सकते हैं।";
+    state.tempPublicPoetPhoto = "";
+    state.tempPublicPoetPhotoCleared = false;
+    state.submitTab = "poem";
+    showToast("⏳ प्रोफ़ाइल क्लाउड पर सहेजी जा रही है…");
+    if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
+    renderAll();
+    renderSubmitModal();
+
+    cloudSaveDoc("poets", id, item).then(function(okCloud) {
+      if (okCloud) {
+        if (existingPend) {
+          state.pendingPoets = state.pendingPoets.filter(function(x) { return x && x.id !== existingPend.id; });
+          cloudDeleteDoc("pending_poets", existingPend.id).then(function(dOk) {
+            if (!dOk && typeof window.kcTryDeleteOwnPendingViaWorker === "function") window.kcTryDeleteOwnPendingViaWorker("pending_poets", existingPend.id);
+          });
+        }
+        pushNotification(
+          existingPub ? ("कवि प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name),
+          (item.occupation || "रचनाकार") + " • " + city,
+          "info",
+          id,
+          ""
+        );
+        state.submitSuccessMsg = name + " जी, आपकी कवि प्रोफ़ाइल क्लाउड पर स्थायी रूप से प्रकाशित हो चुकी है 🎉 अब आप सीधे अपनी रचना पोस्ट कर सकते हैं।";
+        showToast("☁️ कवि प्रोफ़ाइल क्लाउड पर प्रकाशित हुई 🎉");
+      } else {
+        state.submitSuccessMsg = "⚠️ नेटवर्क अस्थिर होने से प्रोफ़ाइल अभी आपके फ़ोन में सहेजी गई है और सिंक कतार में है — आप रचना लिख सकते हैं; इंटरनेट स्थिर होते ही यह एडमिन व सभी को स्वतः दिखेगी।";
+        showToast("⚠️ प्रोफ़ाइल फ़ोन में सुरक्षित — क्लाउड सिंक पुनः प्रयास होगा");
+        setTimeout(function() { if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false); }, 3500);
+      }
       var pdv = document.getElementById("poet-detail-view");
       if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
         try { renderPoetDetail(name); } catch (e) {}
@@ -4699,7 +4718,6 @@
       if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
       renderAll();
       renderSubmitModal();
-      showToast("कवि प्रोफ़ाइल सीधे प्रकाशित हुई 🎉");
     });
   };
 
