@@ -1,0 +1,517 @@
+package com.kavyachaupal.app;
+
+import android.graphics.Bitmap;
+import android.graphics.SurfaceTexture;
+import android.opengl.EGL14;
+import android.opengl.EGLConfig;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLExt;
+import android.opengl.EGLSurface;
+import android.opengl.GLES11Ext;
+import android.opengl.GLES20;
+import android.opengl.GLUtils;
+import android.opengl.Matrix;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.view.Surface;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.FloatBuffer;
+
+public class KavyaGlEncoderBridge {
+
+    private static final int EGL_RECORDABLE_ANDROID = 0x3142;
+
+    // Camera OES shader with Broadcast TV Studio Color Grading (Contrast + Saturation + Subtle Warm Glow!)
+    private static final String CAM_VERT_SHADER =
+        "uniform mat4 uMvpMatrix;\n" +
+        "uniform mat4 uTexMatrix;\n" +
+        "attribute vec4 aPosition;\n" +
+        "attribute vec4 aTexCoord;\n" +
+        "varying vec2 vTexCoord;\n" +
+        "void main() {\n" +
+        "  gl_Position = uMvpMatrix * aPosition;\n" +
+        "  vTexCoord = (uTexMatrix * aTexCoord).xy;\n" +
+        "}\n";
+
+    private static final String CAM_FRAG_SHADER =
+        "#extension GL_OES_EGL_image_external : require\n" +
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\n" +
+        "precision highp float;\n" +
+        "#else\n" +
+        "precision mediump float;\n" +
+        "#endif\n" +
+        "varying vec2 vTexCoord;\n" +
+        "uniform samplerExternalOES sTexture;\n" +
+        "uniform int uFilterMode;\n" + // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
+        "uniform vec2 uTexelSize;\n" +
+        "uniform float uSharpStrength;\n" + // 0.0=off, 0.35=medium, 0.58=crisp TV
+        "uniform float uBeautyLevel;\n" +   // 0.0=off, 0.45=natural, 0.80=glow
+        "uniform int uAutoLight;\n" +       // 1=adaptive backlight/low-light face lift
+        "void main() {\n" +
+        "  vec3 c = texture2D(sTexture, vTexCoord).rgb;\n" +
+        "  vec3 nCol = texture2D(sTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb;\n" +
+        "  vec3 sCol = texture2D(sTexture, vTexCoord - vec2(0.0, uTexelSize.y)).rgb;\n" +
+        "  vec3 eCol = texture2D(sTexture, vTexCoord + vec2(uTexelSize.x, 0.0)).rgb;\n" +
+        "  vec3 wCol = texture2D(sTexture, vTexCoord - vec2(uTexelSize.x, 0.0)).rgb;\n" +
+        "  vec3 col = c;\n" +
+        "  vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
+        "  // 1. Edge-preserving Skin-Tone Beauty Smoothing (keeps eyes, glasses, beard & hair razor sharp!)\n" +
+        "  if (uBeautyLevel > 0.05) {\n" +
+        "    vec3 avgN = (nCol + sCol + eCol + wCol) * 0.25;\n" +
+        "    float dLuma = abs(dot(c - avgN, lumaW));\n" +
+        "    float edgeKeep = 1.0 - smoothstep(0.03, 0.12, dLuma);\n" +
+        "    float isSkin = smoothstep(0.02, 0.12, c.r - c.g) * smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.18, 0.40, dot(c, lumaW));\n" +
+        "    col = mix(col, avgN, edgeKeep * isSkin * uBeautyLevel * 0.58);\n" +
+        "  }\n" +
+        "  // 2. Adaptive Auto-Light (lifts shadowed faces in harsh backlight WITHOUT blowing out white walls!)\n" +
+        "  if (uAutoLight == 1) {\n" +
+        "    float lum = dot(col, lumaW);\n" +
+        "    float shadowMask = 1.0 - smoothstep(0.28, 0.78, lum);\n" +
+        "    vec3 lifted = pow(max(col, vec3(0.0001)), vec3(0.84));\n" +
+        "    col = mix(col, lifted, shadowMask * 0.62);\n" +
+        "    col = col / (vec3(1.0) + max(vec3(0.0), col - vec3(0.85)) * 0.28);\n" +
+        "  }\n" +
+        "  // 3. Luminance-only 5-tap unsharp mask with noise coring\n" +
+        "  if (uSharpStrength > 0.01) {\n" +
+        "    float lc = dot(c, lumaW);\n" +
+        "    float detail = lc - (dot(nCol, lumaW) + dot(sCol, lumaW) + dot(eCol, lumaW) + dot(wCol, lumaW)) * 0.25;\n" +
+        "    float delta = sign(detail) * max(0.0, abs(detail) - 0.006) * uSharpStrength;\n" +
+        "    col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
+        "  }\n" +
+        "  if (uFilterMode == 0) {\n" +
+        "    col = pow(max(col, vec3(0.0001)), vec3(0.94));\n" +
+        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.20);\n" +
+        "    float l = dot(col, vec3(0.299, 0.587, 0.114));\n" +
+        "    col = mix(vec3(l), col, 1.10);\n" +
+        "    col.r *= 1.02; col.g *= 1.005;\n" +
+        "  } else if (uFilterMode == 1) {\n" +
+        "    col = pow(max(col, vec3(0.0001)), vec3(0.88));\n" +
+        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
+        "    col.r *= 1.05; col.g *= 1.02; col.b *= 0.97;\n" +
+        "  } else if (uFilterMode == 2) {\n" +
+        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.28);\n" +
+        "    float l = dot(col, vec3(0.299, 0.587, 0.114));\n" +
+        "    col = mix(vec3(l), col, 1.14);\n" +
+        "    col.r *= 1.04; col.b *= 0.94;\n" +
+        "  }\n" +
+        "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n" +
+        "}\n";
+
+    // Overlay 2D alpha-blended broadcast graphics shader (flip Y so Android Canvas top-down maps upright!)
+    private static final String OVL_VERT_SHADER =
+        "attribute vec4 aPosition;\n" +
+        "attribute vec2 aTexCoord;\n" +
+        "varying vec2 vTexCoord;\n" +
+        "void main() {\n" +
+        "  gl_Position = aPosition;\n" +
+        "  vTexCoord = vec2(aTexCoord.x, 1.0 - aTexCoord.y);\n" +
+        "}\n";
+
+    private static final String OVL_FRAG_SHADER =
+        "precision mediump float;\n" +
+        "varying vec2 vTexCoord;\n" +
+        "uniform sampler2D sOverlay;\n" +
+        "void main() {\n" +
+        "  gl_FragColor = texture2D(sOverlay, vTexCoord);\n" +
+        "}\n";
+
+    private static final float[] QUAD_POS = new float[]{
+        -1f, -1f,  1f, -1f,  -1f,  1f,  1f,  1f
+    };
+    private static final float[] QUAD_TEX = new float[]{
+        0f, 0f,  1f, 0f,  0f, 1f,  1f, 1f
+    };
+
+    private HandlerThread glThread;
+    private Handler glHandler;
+    private EGLDisplay eglDisplay = EGL14.EGL_NO_DISPLAY;
+    private EGLContext eglContext = EGL14.EGL_NO_CONTEXT;
+    private EGLConfig eglConfig = null;
+    private EGLSurface previewEglSurface = EGL14.EGL_NO_SURFACE;
+    private EGLSurface encoderEglSurface = EGL14.EGL_NO_SURFACE;
+
+    private int camProgram = 0;
+    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1;
+    private int oesTexId = 0;
+
+    private int ovlProgram = 0;
+    private int oPosLoc = -1, oTexLoc = -1;
+    private int ovlTexId = 0;
+    private volatile boolean hasOverlayTex = false;
+    private volatile Bitmap pendingOverlayBmp = null;
+
+    private FloatBuffer posBuf;
+    private FloatBuffer texBuf;
+    private final float[] stMatrix = new float[16];
+    private final float[] mvpMatrix = new float[16];
+
+    private SurfaceTexture cameraSurfaceTexture;
+    private Surface cameraInputSurface;
+    private volatile int previewW = 720;
+    private volatile int previewH = 1280;
+    private volatile int encoderW = 720;
+    private volatile int encoderH = 1280;
+    private volatile int camBufW = 1920;
+    private volatile int camBufH = 1080;
+    private volatile boolean isFrontCam = true;
+    private volatile boolean mirrorBroadcastOverride = true;
+    private volatile int displayRotationDeg = 0;
+    private volatile int extraRotationDeg = 0;
+    private volatile int filterMode = 0; // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
+    private volatile int sharpnessLevel = 2; // 0=off, 1=medium(0.35), 2=crisp(0.58)
+    private volatile float beautyLevel = 0.55f; // 0.0=off, 0.45=natural, 0.80=glow
+    private volatile boolean autoLightEnabled = true;
+    private final Object overlayLock = new Object();
+    private volatile boolean encodingActive = false;
+    private volatile long streamStartNs = 0L;
+    private volatile boolean released = false;
+
+    public interface ReadyCallback {
+        void onReady(Surface cameraSurface);
+        void onError(String msg);
+    }
+
+    public void init(Surface previewSurface, int prevW, int prevH, int camW, int camH, ReadyCallback cb) {
+        this.previewW = Math.max(2, prevW);
+        this.previewH = Math.max(2, prevH);
+        this.camBufW = Math.max(2, camW);
+        this.camBufH = Math.max(2, camH);
+        glThread = new HandlerThread("KavyaGlThread");
+        glThread.start();
+        glHandler = new Handler(glThread.getLooper());
+        glHandler.post(() -> {
+            try {
+                setupEglAndShaders(previewSurface);
+                if (cb != null) cb.onReady(cameraInputSurface);
+            } catch (Throwable ex) {
+                if (cb != null) cb.onError(ex.getMessage() != null ? ex.getMessage() : "GL प्रारंभ त्रुटि");
+            }
+        });
+    }
+
+    public void setCameraParams(int camW, int camH, boolean front, int displayDeg) {
+        final int w = Math.max(2, camW);
+        final int h = Math.max(2, camH);
+        this.camBufW = w;
+        this.camBufH = h;
+        this.isFrontCam = front;
+        this.displayRotationDeg = displayDeg;
+        Handler hGl = glHandler;
+        if (hGl != null && !released) {
+            hGl.post(() -> {
+                try {
+                    if (cameraSurfaceTexture != null) cameraSurfaceTexture.setDefaultBufferSize(w, h);
+                } catch (Throwable ignored) {}
+            });
+        }
+    }
+
+    public void setOverlayBitmap(Bitmap bmp) {
+        Bitmap toDrop = null;
+        synchronized (overlayLock) {
+            if (this.pendingOverlayBmp != null && this.pendingOverlayBmp != bmp) {
+                toDrop = this.pendingOverlayBmp;
+            }
+            this.pendingOverlayBmp = bmp;
+        }
+        // Only safe to recycle superseded pending bitmap that GL thread never took ownership of!
+        if (toDrop != null && !toDrop.isRecycled()) {
+            try { toDrop.recycle(); } catch (Throwable ignored) {}
+        }
+    }
+
+    public void setFilterMode(int mode) { this.filterMode = Math.max(0, Math.min(3, mode)); }
+    public int getFilterMode() { return this.filterMode; }
+    public void setSharpnessLevel(int lvl) { this.sharpnessLevel = Math.max(0, Math.min(2, lvl)); }
+    public int getSharpnessLevel() { return this.sharpnessLevel; }
+    public void setBeautyLevel(float v) { this.beautyLevel = Math.max(0f, Math.min(1f, v)); }
+    public float getBeautyLevel() { return this.beautyLevel; }
+    public void setAutoLightEnabled(boolean on) { this.autoLightEnabled = on; }
+    public boolean isAutoLightEnabled() { return this.autoLightEnabled; }
+    public void updateDisplayRotation(int displayDeg) { this.displayRotationDeg = displayDeg; }
+    public void toggleMirrorOverride() { mirrorBroadcastOverride = !mirrorBroadcastOverride; }
+    public void setMirrorBroadcastOverride(boolean val) { this.mirrorBroadcastOverride = val; }
+    public boolean isMirrorOverrideActive() { return mirrorBroadcastOverride; }
+    public void cycleExtraRotation() { extraRotationDeg = (extraRotationDeg + 90) % 360; }
+    public int getExtraRotation() { return extraRotationDeg; }
+    public void updatePreviewSize(int w, int h) { this.previewW = Math.max(2, w); this.previewH = Math.max(2, h); }
+
+    public void attachEncoderSurface(Surface encSurface, int encW, int encH, long baseNs) {
+        this.encoderW = Math.max(2, encW);
+        this.encoderH = Math.max(2, encH);
+        this.streamStartNs = baseNs;
+        if (glHandler == null || released) return;
+        glHandler.post(() -> {
+            try {
+                detachEncoderSurfaceInternal();
+                if (encSurface != null && eglDisplay != EGL14.EGL_NO_DISPLAY && eglConfig != null) {
+                    encoderEglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, encSurface, new int[]{EGL14.EGL_NONE}, 0);
+                    encodingActive = (encoderEglSurface != EGL14.EGL_NO_SURFACE);
+                }
+            } catch (Throwable ignored) { encodingActive = false; }
+        });
+    }
+
+    public void detachEncoderSurface() {
+        encodingActive = false;
+        if (glHandler == null || released) return;
+        glHandler.post(this::detachEncoderSurfaceInternal);
+    }
+
+    private void detachEncoderSurfaceInternal() {
+        encodingActive = false;
+        if (encoderEglSurface != EGL14.EGL_NO_SURFACE && eglDisplay != EGL14.EGL_NO_DISPLAY) {
+            try { EGL14.eglDestroySurface(eglDisplay, encoderEglSurface); } catch (Throwable ignored) {}
+            encoderEglSurface = EGL14.EGL_NO_SURFACE;
+        }
+    }
+
+    public void replacePreviewSurface(Surface newPreview, int w, int h) {
+        this.previewW = Math.max(2, w);
+        this.previewH = Math.max(2, h);
+        if (glHandler == null || released) return;
+        glHandler.post(() -> {
+            if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglConfig == null) return;
+            try {
+                if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
+                    EGL14.eglDestroySurface(eglDisplay, previewEglSurface);
+                    previewEglSurface = EGL14.EGL_NO_SURFACE;
+                }
+                if (newPreview != null && newPreview.isValid()) {
+                    previewEglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, newPreview, new int[]{EGL14.EGL_NONE}, 0);
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void setupEglAndShaders(Surface previewSurface) {
+        eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
+        if (eglDisplay == EGL14.EGL_NO_DISPLAY) throw new RuntimeException("EGL display नहीं मिला");
+        int[] vers = new int[2];
+        if (!EGL14.eglInitialize(eglDisplay, vers, 0, vers, 1)) throw new RuntimeException("EGL initialize विफल");
+
+        int[] attribList = new int[]{
+            EGL14.EGL_RED_SIZE, 8, EGL14.EGL_GREEN_SIZE, 8, EGL14.EGL_BLUE_SIZE, 8, EGL14.EGL_ALPHA_SIZE, 8,
+            EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+            EGL_RECORDABLE_ANDROID, 1,
+            EGL14.EGL_NONE
+        };
+        EGLConfig[] configs = new EGLConfig[1];
+        int[] numConfigs = new int[1];
+        if (!EGL14.eglChooseConfig(eglDisplay, attribList, 0, configs, 0, 1, numConfigs, 0) || numConfigs[0] <= 0) {
+            throw new RuntimeException("EGL config उपलब्ध नहीं");
+        }
+        eglConfig = configs[0];
+        eglContext = EGL14.eglCreateContext(eglDisplay, eglConfig, EGL14.EGL_NO_CONTEXT, new int[]{EGL14.EGL_CONTEXT_CLIENT_VERSION, 2, EGL14.EGL_NONE}, 0);
+        if (eglContext == EGL14.EGL_NO_CONTEXT) throw new RuntimeException("EGL context विफल");
+
+        previewEglSurface = EGL14.eglCreateWindowSurface(eglDisplay, eglConfig, previewSurface, new int[]{EGL14.EGL_NONE}, 0);
+        if (previewEglSurface == EGL14.EGL_NO_SURFACE) throw new RuntimeException("EGL preview surface विफल");
+        if (!EGL14.eglMakeCurrent(eglDisplay, previewEglSurface, previewEglSurface, eglContext)) {
+            throw new RuntimeException("eglMakeCurrent विफल");
+        }
+
+        posBuf = ByteBuffer.allocateDirect(QUAD_POS.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        posBuf.put(QUAD_POS).position(0);
+        texBuf = ByteBuffer.allocateDirect(QUAD_TEX.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
+        texBuf.put(QUAD_TEX).position(0);
+
+        camProgram = linkProgram(CAM_VERT_SHADER, CAM_FRAG_SHADER);
+        aPosLoc = GLES20.glGetAttribLocation(camProgram, "aPosition");
+        aTexLoc = GLES20.glGetAttribLocation(camProgram, "aTexCoord");
+        uMvpLoc = GLES20.glGetUniformLocation(camProgram, "uMvpMatrix");
+        uTexLoc = GLES20.glGetUniformLocation(camProgram, "uTexMatrix");
+        uFilterLoc = GLES20.glGetUniformLocation(camProgram, "uFilterMode");
+        uTexelSizeLoc = GLES20.glGetUniformLocation(camProgram, "uTexelSize");
+        uSharpLoc = GLES20.glGetUniformLocation(camProgram, "uSharpStrength");
+        uBeautyLoc = GLES20.glGetUniformLocation(camProgram, "uBeautyLevel");
+        uAutoLightLoc = GLES20.glGetUniformLocation(camProgram, "uAutoLight");
+
+        ovlProgram = linkProgram(OVL_VERT_SHADER, OVL_FRAG_SHADER);
+        oPosLoc = GLES20.glGetAttribLocation(ovlProgram, "aPosition");
+        oTexLoc = GLES20.glGetAttribLocation(ovlProgram, "aTexCoord");
+
+        int[] texIds = new int[2];
+        GLES20.glGenTextures(2, texIds, 0);
+        oesTexId = texIds[0];
+        ovlTexId = texIds[1];
+
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovlTexId);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+
+        cameraSurfaceTexture = new SurfaceTexture(oesTexId);
+        cameraSurfaceTexture.setDefaultBufferSize(camBufW, camBufH);
+        cameraSurfaceTexture.setOnFrameAvailableListener(st -> drawFrame(), glHandler);
+        cameraInputSurface = new Surface(cameraSurfaceTexture);
+    }
+
+    private int linkProgram(String vSrc, String fSrc) {
+        int vs = GLES20.glCreateShader(GLES20.GL_VERTEX_SHADER);
+        GLES20.glShaderSource(vs, vSrc); GLES20.glCompileShader(vs);
+        int fs = GLES20.glCreateShader(GLES20.GL_FRAGMENT_SHADER);
+        GLES20.glShaderSource(fs, fSrc); GLES20.glCompileShader(fs);
+        int p = GLES20.glCreateProgram();
+        GLES20.glAttachShader(p, vs); GLES20.glAttachShader(p, fs);
+        GLES20.glLinkProgram(p);
+        return p;
+    }
+
+    private void uploadPendingOverlayIfAny() {
+        Bitmap bmp = null;
+        synchronized (overlayLock) {
+            bmp = this.pendingOverlayBmp;
+            this.pendingOverlayBmp = null;
+        }
+        if (bmp != null) {
+            try {
+                if (!bmp.isRecycled()) {
+                    GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                    GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovlTexId);
+                    GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0);
+                    hasOverlayTex = true;
+                }
+            } catch (Throwable ignored) {
+            } finally {
+                try { if (!bmp.isRecycled()) bmp.recycle(); } catch (Throwable ignored2) {}
+            }
+        }
+    }
+
+    private void drawFrame() {
+        if (released || cameraSurfaceTexture == null || eglDisplay == EGL14.EGL_NO_DISPLAY) return;
+        try {
+            if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglMakeCurrent(eglDisplay, previewEglSurface, previewEglSurface, eglContext);
+            } else if (encoderEglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglMakeCurrent(eglDisplay, encoderEglSurface, encoderEglSurface, eglContext);
+            } else return;
+
+            cameraSurfaceTexture.updateTexImage();
+            cameraSurfaceTexture.getTransformMatrix(stMatrix);
+            uploadPendingOverlayIfAny();
+
+            if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
+                renderScene(previewW, previewH, false);
+                EGL14.eglSwapBuffers(eglDisplay, previewEglSurface);
+            }
+
+            if (encodingActive && encoderEglSurface != EGL14.EGL_NO_SURFACE) {
+                EGL14.eglMakeCurrent(eglDisplay, encoderEglSurface, encoderEglSurface, eglContext);
+                renderScene(encoderW, encoderH, isFrontCam && mirrorBroadcastOverride);
+                long ptsNs = Math.max(0L, System.nanoTime() - streamStartNs);
+                EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, ptsNs);
+                EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void renderScene(int targetW, int targetH, boolean flipHorizontal) {
+        GLES20.glViewport(0, 0, targetW, targetH);
+        GLES20.glClearColor(0f, 0f, 0f, 1f);
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+        GLES20.glDisable(GLES20.GL_BLEND);
+
+        // Pass 1: Camera with TV Studio Color Grading
+        GLES20.glUseProgram(camProgram);
+        int rotDeg = ((displayRotationDeg + extraRotationDeg) % 360 + 360) % 360;
+        boolean swapDim = (rotDeg == 90 || rotDeg == 270);
+        float natW = Math.min(camBufW, camBufH);
+        float natH = Math.max(camBufW, camBufH);
+        float srcW = swapDim ? natH : natW;
+        float srcH = swapDim ? natW : natH;
+        float srcAspect = srcW / Math.max(1f, srcH);
+        float dstAspect = (float) targetW / Math.max(1f, targetH);
+        float scaleX = 1f, scaleY = 1f;
+        if (srcAspect > dstAspect) scaleX = srcAspect / dstAspect;
+        else scaleY = dstAspect / srcAspect;
+
+        Matrix.setIdentityM(mvpMatrix, 0);
+        if (flipHorizontal) scaleX = -scaleX;
+        Matrix.scaleM(mvpMatrix, 0, scaleX, scaleY, 1f);
+        if (rotDeg != 0) Matrix.rotateM(mvpMatrix, 0, rotDeg, 0f, 0f, 1f);
+
+        GLES20.glUniformMatrix4fv(uMvpLoc, 1, false, mvpMatrix, 0);
+        GLES20.glUniformMatrix4fv(uTexLoc, 1, false, stMatrix, 0);
+        GLES20.glUniform1i(uFilterLoc, filterMode);
+        if (uTexelSizeLoc >= 0) GLES20.glUniform2f(uTexelSizeLoc, 1.0f / Math.max(320f, (float) camBufW), 1.0f / Math.max(320f, (float) camBufH));
+        if (uSharpLoc >= 0) {
+            float sAmt = (filterMode == 3 && sharpnessLevel == 0) ? 0.0f : (sharpnessLevel == 2 ? 0.58f : (sharpnessLevel == 1 ? 0.35f : 0.0f));
+            GLES20.glUniform1f(uSharpLoc, sAmt);
+        }
+        if (uBeautyLoc >= 0) GLES20.glUniform1f(uBeautyLoc, beautyLevel);
+        if (uAutoLightLoc >= 0) GLES20.glUniform1i(uAutoLightLoc, autoLightEnabled ? 1 : 0);
+
+        posBuf.position(0);
+        GLES20.glEnableVertexAttribArray(aPosLoc);
+        GLES20.glVertexAttribPointer(aPosLoc, 2, GLES20.GL_FLOAT, false, 0, posBuf);
+        texBuf.position(0);
+        GLES20.glEnableVertexAttribArray(aTexLoc);
+        GLES20.glVertexAttribPointer(aTexLoc, 2, GLES20.GL_FLOAT, false, 0, texBuf);
+
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+        GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, oesTexId);
+        GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+        // Pass 2: Alpha-Blended TV Broadcast Graphics Overlay (Frames, Logo, Lower-Third, Poem Card, Daad!)
+        if (hasOverlayTex) {
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
+            GLES20.glUseProgram(ovlProgram);
+            posBuf.position(0);
+            GLES20.glEnableVertexAttribArray(oPosLoc);
+            GLES20.glVertexAttribPointer(oPosLoc, 2, GLES20.GL_FLOAT, false, 0, posBuf);
+            texBuf.position(0);
+            GLES20.glEnableVertexAttribArray(oTexLoc);
+            GLES20.glVertexAttribPointer(oTexLoc, 2, GLES20.GL_FLOAT, false, 0, texBuf);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, ovlTexId);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+            GLES20.glDisable(GLES20.GL_BLEND);
+        }
+    }
+
+    public void release() {
+        released = true;
+        encodingActive = false;
+        Bitmap pb = pendingOverlayBmp;
+        pendingOverlayBmp = null;
+        if (pb != null && !pb.isRecycled()) { try { pb.recycle(); } catch (Throwable ignored) {} }
+        Handler h = glHandler;
+        HandlerThread ht = glThread;
+        glHandler = null;
+        glThread = null;
+        if (h != null) {
+            h.post(() -> {
+                try {
+                    if (cameraInputSurface != null) { cameraInputSurface.release(); cameraInputSurface = null; }
+                    if (cameraSurfaceTexture != null) { cameraSurfaceTexture.release(); cameraSurfaceTexture = null; }
+                    detachEncoderSurfaceInternal();
+                    if (previewEglSurface != EGL14.EGL_NO_SURFACE && eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                        EGL14.eglDestroySurface(eglDisplay, previewEglSurface);
+                        previewEglSurface = EGL14.EGL_NO_SURFACE;
+                    }
+                    if (eglContext != EGL14.EGL_NO_CONTEXT && eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                        EGL14.eglDestroyContext(eglDisplay, eglContext);
+                        eglContext = EGL14.EGL_NO_CONTEXT;
+                    }
+                    if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                        EGL14.eglTerminate(eglDisplay);
+                        eglDisplay = EGL14.EGL_NO_DISPLAY;
+                    }
+                } catch (Throwable ignored) {}
+                if (ht != null) { try { ht.quitSafely(); } catch (Throwable ignored) {} }
+            });
+        }
+    }
+}

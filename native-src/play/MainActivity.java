@@ -1,0 +1,920 @@
+package com.kavyachaupal.app;
+
+import android.Manifest;
+import android.app.NotificationManager;
+import android.app.PictureInPictureParams;
+import android.content.res.Configuration;
+import android.util.Rational;
+import android.content.ContentValues;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaScannerConnection;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.provider.Settings;
+import android.util.Base64;
+import android.webkit.JavascriptInterface;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import com.getcapacitor.BridgeActivity;
+import com.google.firebase.messaging.FirebaseMessaging;
+import org.json.JSONObject;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+public class MainActivity extends BridgeActivity {
+    private boolean kcBridgesAdded = false;
+    private volatile String kcPendingNativeActionJson = "";
+    private final Object kcActionLock = new Object();
+    private static final int KC_WARM_BG = 0xFF2B070D;
+    private final Map<String, OutputStream> kcVidStreams = new ConcurrentHashMap<>();
+    private final Map<String, Uri> kcVidUris = new ConcurrentHashMap<>();
+    private final Map<String, File> kcVidFiles = new ConcurrentHashMap<>();
+    private final Map<String, String> kcVidMimes = new ConcurrentHashMap<>();
+    private AudioFocusRequest kcCallAudioFocusReq = null;
+    private boolean kcInCallAudioMode = false;
+    private volatile boolean kcOngoingCallActive = false;
+    private volatile boolean kcOngoingCallIsVideo = false;
+    private volatile String kcOngoingCallPeer = "";
+    private boolean kcAskedNotifPerm = false;
+    private long kcLastTokenFetchMs = 0L;
+
+    private boolean kcHasExternalHeadset(AudioManager am) {
+        if (am == null) return false;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                AudioDeviceInfo[] outs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+                for (AudioDeviceInfo d : outs) {
+                    int t = d.getType();
+                    if (t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                        t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                        t == AudioDeviceInfo.TYPE_USB_HEADSET || t == AudioDeviceInfo.TYPE_HEARING_AID || t == 26) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return false;
+    }
+
+    private String kcApplyCallAudioRouting(boolean wantSpeaker) {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am == null) return "unknown";
+            if (!kcInCallAudioMode) {
+                kcInCallAudioMode = true;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AudioAttributes aa = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build();
+                    kcCallAudioFocusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(aa)
+                        .setAcceptsDelayedFocusGain(false)
+                        .build();
+                    am.requestAudioFocus(kcCallAudioFocusReq);
+                } else {
+                    am.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                }
+            }
+            am.setMode(AudioManager.MODE_IN_COMMUNICATION);
+            runOnUiThread(() -> { try { setVolumeControlStream(AudioManager.STREAM_VOICE_CALL); } catch (Throwable ignored) {} });
+            boolean hasHeadset = kcHasExternalHeadset(am);
+            if (hasHeadset) {
+                am.setSpeakerphoneOn(false);
+                if (Build.VERSION.SDK_INT >= 31) {
+                    try {
+                        for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                            int t = d.getType();
+                            if (t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26) {
+                                am.setCommunicationDevice(d);
+                                break;
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                }
+                return "headset";
+            }
+            if (Build.VERSION.SDK_INT >= 31) {
+                try {
+                    int targetType = wantSpeaker ? AudioDeviceInfo.TYPE_BUILTIN_SPEAKER : AudioDeviceInfo.TYPE_BUILTIN_EARPIECE;
+                    for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                        if (d.getType() == targetType) {
+                            am.setCommunicationDevice(d);
+                            break;
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            am.setSpeakerphoneOn(wantSpeaker);
+            return wantSpeaker ? "speaker" : "earpiece";
+        } catch (Throwable ignored) {
+            return wantSpeaker ? "speaker" : "earpiece";
+        }
+    }
+
+    private void kcReleaseCallAudioRouting() {
+        try {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            if (am != null) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    try { am.clearCommunicationDevice(); } catch (Throwable ignored) {}
+                }
+                am.setSpeakerphoneOn(false);
+                am.setMode(AudioManager.MODE_NORMAL);
+                runOnUiThread(() -> { try { setVolumeControlStream(AudioManager.USE_DEFAULT_STREAM_TYPE); } catch (Throwable ignored) {} });
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && kcCallAudioFocusReq != null) {
+                    am.abandonAudioFocusRequest(kcCallAudioFocusReq);
+                    kcCallAudioFocusReq = null;
+                } else {
+                    am.abandonAudioFocus(null);
+                }
+            }
+            kcInCallAudioMode = false;
+        } catch (Throwable ignored) {}
+    }
+
+    private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {
+        if (intent == null) return;
+        try {
+            String act = intent.getStringExtra("kc_action");
+            if ((act == null || act.trim().length() == 0) && Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+                Uri dlUri = intent.getData();
+                JSONObject dlObj = new JSONObject();
+                dlObj.put("action", "deep_link");
+                dlObj.put("url", dlUri.toString());
+                String dType = dlUri.getQueryParameter("type");
+                String dId = dlUri.getQueryParameter("id");
+                String dPath = dlUri.getPath() != null ? dlUri.getPath() : "";
+                if (dType == null || dType.length() == 0) {
+                    if (dPath.startsWith("/p/")) { dType = "poem"; dId = Uri.decode(dPath.substring(3)); }
+                    else if (dPath.startsWith("/s/")) { dType = "swarsabha"; dId = Uri.decode(dPath.substring(3)); }
+                    else if (dPath.startsWith("/poet/")) { dType = "poet"; dId = Uri.decode(dPath.substring(6)); }
+                    else if (dPath.startsWith("/v/")) { dType = "video"; dId = Uri.decode(dPath.substring(3)); }
+                    else if (dPath.startsWith("/b/")) { dType = "ebook"; dId = Uri.decode(dPath.substring(3)); }
+                    else if (dPath.startsWith("/e/")) { dType = "event"; dId = Uri.decode(dPath.substring(3)); }
+                }
+                String dMode = dlUri.getQueryParameter("m");
+                String dTitle = dlUri.getQueryParameter("t");
+                dlObj.put("dlType", dType != null ? dType : "");
+                dlObj.put("dlId", dId != null ? dId : "");
+                dlObj.put("dlMode", dMode != null ? dMode : "");
+                dlObj.put("dlTitle", dTitle != null ? dTitle : "");
+                dlObj.put("ts", System.currentTimeMillis());
+                final String dlJson = dlObj.toString();
+                intent.setData(null);
+                if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
+                    synchronized (kcActionLock) { kcPendingNativeActionJson = ""; }
+                    final String dlJs = dlJson.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+                    runOnUiThread(() -> {
+                        try {
+                            getBridge().getWebView().evaluateJavascript("if(window.kcHandleNativeAction){window.kcHandleNativeAction('" + dlJs + "');}", null);
+                        } catch (Throwable exDl) {
+                            synchronized (kcActionLock) { kcPendingNativeActionJson = dlJson; }
+                        }
+                    });
+                } else {
+                    synchronized (kcActionLock) { kcPendingNativeActionJson = dlJson; }
+                }
+                return;
+            }
+            if (act == null || act.trim().length() == 0) return;
+            if ("answer_call".equals(act) || "decline_call".equals(act)) {
+                KavyaIncomingCallService.stopRinging(this);
+            }
+            JSONObject obj = new JSONObject();
+            obj.put("action", act);
+            obj.put("roomId", intent.getStringExtra("kc_room_id") != null ? intent.getStringExtra("kc_room_id") : "");
+            obj.put("callType", intent.getStringExtra("kc_call_type") != null ? intent.getStringExtra("kc_call_type") : "audio");
+            obj.put("callerName", intent.getStringExtra("kc_caller_name") != null ? intent.getStringExtra("kc_caller_name") : "");
+            obj.put("notifType", intent.getStringExtra("kc_notif_type") != null ? intent.getStringExtra("kc_notif_type") : "");
+            obj.put("targetId", intent.getStringExtra("kc_target_id") != null ? intent.getStringExtra("kc_target_id") : "");
+            obj.put("ts", System.currentTimeMillis());
+            final String capturedJson = obj.toString();
+            intent.removeExtra("kc_action");
+            if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
+                synchronized (kcActionLock) { kcPendingNativeActionJson = ""; }
+                final String payloadJs = capturedJson.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+                runOnUiThread(() -> {
+                    try {
+                        getBridge().getWebView().evaluateJavascript("if(window.kcHandleNativeAction){window.kcHandleNativeAction('" + payloadJs + "');}", null);
+                    } catch (Throwable exDisp) {
+                        synchronized (kcActionLock) { kcPendingNativeActionJson = capturedJson; }
+                    }
+                });
+            } else {
+                synchronized (kcActionLock) { kcPendingNativeActionJson = capturedJson; }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void kcFetchNativeFcmTokenAsync() {
+        try {
+            try { FirebaseMessaging.getInstance().subscribeToTopic("kc_all_users"); } catch (Throwable ignored) {}
+            FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                try {
+                    if (task.isSuccessful() && task.getResult() != null && task.getResult().length() > 10) {
+                        String tk = task.getResult();
+                        getSharedPreferences("kc_push_prefs", MODE_PRIVATE).edit().putString("fcm_token", tk).apply();
+                        if (getBridge() != null && getBridge().getWebView() != null) {
+                            final String safeTk = tk.replace("'", "");
+                            runOnUiThread(() -> {
+                                try {
+                                    getBridge().getWebView().evaluateJavascript("if(window.kcOnNativeFcmToken){window.kcOnNativeFcmToken('" + safeTk + "');}", null);
+                                } catch (Throwable ignored) {}
+                            });
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
+
+    private void kcAutoRequestNotifPermissionIfNeeded() {
+        try {
+            if (kcAskedNotifPerm) return;
+            kcAskedNotifPerm = true;
+            if (Build.VERSION.SDK_INT >= 33) {
+                if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9041);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        KavyaNotificationHelper.ensureChannels(this);
+        kcAutoRequestNotifPermissionIfNeeded();
+        kcCaptureLaunchIntent(getIntent(), false);
+        kcFetchNativeFcmTokenAsync();
+        try {
+            if (getWindow() != null && getWindow().getDecorView() != null) {
+                getWindow().getDecorView().setBackgroundColor(KC_WARM_BG);
+                android.view.View contentRoot = findViewById(android.R.id.content);
+                if (contentRoot != null) {
+                    ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
+                        Insets sb = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+                        Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+                        v.setPadding(sb.left, sb.top, sb.right, Math.max(sb.bottom, ime.bottom));
+                        return WindowInsetsCompat.CONSUMED;
+                    });
+                }
+            }
+        } catch (Throwable ignored) {}
+        kcEnsureNativeBridges();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (KavyaRtmpLiveActivity.pendingResultReady) {
+            KavyaRtmpLiveActivity.pendingResultReady = false;
+            final String rJson = KavyaRtmpLiveActivity.lastResultJson;
+            if (rJson != null && rJson.length() > 0 && getBridge() != null && getBridge().getWebView() != null) {
+                getBridge().getWebView().postDelayed(() -> {
+                    try {
+                        getBridge().getWebView().evaluateJavascript("if(window.kcOnNativeRtmpEvent)window.kcOnNativeRtmpEvent(" + JSONObject.quote(rJson) + ");", null);
+                    } catch (Throwable ignored) {}
+                }, 250L);
+            }
+        }
+        long now = System.currentTimeMillis();
+        if ((now - kcLastTokenFetchMs) > 60000L) {
+            kcLastTokenFetchMs = now;
+            kcFetchNativeFcmTokenAsync();
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        kcCaptureLaunchIntent(intent, true);
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        try {
+            if (getWindow() != null && getWindow().getDecorView() != null) {
+                getWindow().getDecorView().setBackgroundColor(KC_WARM_BG);
+            }
+        } catch (Throwable ignored) {}
+        kcEnsureNativeBridges();
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            try { getBridge().getWebView().postDelayed(this::kcFetchNativeFcmTokenAsync, 1500L); } catch (Throwable ignored) {}
+        }
+    }
+
+    private PictureInPictureParams kcBuildCallPipParams(boolean autoEnter) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null;
+        PictureInPictureParams.Builder b = new PictureInPictureParams.Builder()
+            .setAspectRatio(new Rational(3, 4));
+        if (Build.VERSION.SDK_INT >= 31) {
+            b.setAutoEnterEnabled(autoEnter);
+            b.setSeamlessResizeEnabled(true);
+        }
+        return b.build();
+    }
+
+    private void kcApplyAutoPipFlag(final boolean active) {
+        if (Build.VERSION.SDK_INT < 31) return;
+        runOnUiThread(() -> {
+            try {
+                PictureInPictureParams p = kcBuildCallPipParams(active);
+                if (p != null) setPictureInPictureParams(p);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void kcTryEnterCallPipNow() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+        runOnUiThread(() -> {
+            try {
+                if (!kcOngoingCallActive || isFinishing() || isDestroyed()) return;
+                if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return;
+                if (isInPictureInPictureMode()) return;
+                PictureInPictureParams p = kcBuildCallPipParams(true);
+                if (p != null) enterPictureInPictureMode(p);
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    @Override
+    public void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (kcOngoingCallActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < 31) {
+            kcTryEnterCallPipNow();
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPip, Configuration newConfig) {
+        super.onPictureInPictureModeChanged(isInPip, newConfig);
+        try {
+            if (getBridge() != null && getBridge().getWebView() != null) {
+                final String js = "if(window.kcOnNativePipChanged){window.kcOnNativePipChanged(" + (isInPip ? "true" : "false") + ");}";
+                runOnUiThread(() -> {
+                    try {
+                        getBridge().getWebView().onResume();
+                        getBridge().getWebView().resumeTimers();
+                        getBridge().getWebView().evaluateJavascript(js, null);
+                    } catch (Throwable ignored) {}
+                });
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        if (kcOngoingCallActive || kcInCallAudioMode) {
+            try {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().onResume();
+                    getBridge().getWebView().resumeTimers();
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        try { KavyaOngoingCallService.stopOngoing(this); } catch (Throwable ignored) {}
+        try {
+            for (OutputStream os : kcVidStreams.values()) { if (os != null) { try { os.close(); } catch (Throwable ignored) {} } }
+            for (Uri u : kcVidUris.values()) { if (u != null) { try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) {} } }
+            for (File f : kcVidFiles.values()) { if (f != null && f.exists()) { try { f.delete(); } catch (Throwable ignored) {} } }
+            kcVidStreams.clear(); kcVidUris.clear(); kcVidFiles.clear(); kcVidMimes.clear();
+        } catch (Throwable ignored) {}
+        kcReleaseCallAudioRouting();
+        super.onDestroy();
+    }
+
+    private void kcEnsureNativeBridges() {
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        try { getBridge().getWebView().setBackgroundColor(KC_WARM_BG); } catch (Throwable ignored) {}
+        try { getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false); } catch (Throwable ignored) {}
+        if (kcBridgesAdded) return;
+        kcBridgesAdded = true;
+
+        getBridge().getWebView().addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public void setMode(final String mode) {
+                runOnUiThread(() -> {
+                    try {
+                        if (getResources().getConfiguration().smallestScreenWidthDp >= 600) return;
+                        if ("landscape".equals(mode)) {
+                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                        } else {
+                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
+                    } catch (Throwable ignored) {}
+                });
+            }
+        }, "KCAndroidOrientation");
+
+        getBridge().getWebView().addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public String enterCallAudioMode(final boolean wantSpeaker) { return kcApplyCallAudioRouting(wantSpeaker); }
+            @JavascriptInterface
+            public String setSpeakerphone(final boolean on) { return kcApplyCallAudioRouting(on); }
+            @JavascriptInterface
+            public void exitCallAudioMode() { kcReleaseCallAudioRouting(); }
+            @JavascriptInterface
+            public void startOngoingCall(final String peerName, final boolean isVideo) {
+                boolean wasActive = kcOngoingCallActive;
+                kcOngoingCallActive = true;
+                kcOngoingCallIsVideo = isVideo;
+                kcOngoingCallPeer = (peerName != null && peerName.trim().length() > 0) ? peerName.trim() : "काव्य चौपाल कॉल";
+                try { KavyaOngoingCallService.startOngoing(MainActivity.this, kcOngoingCallPeer, isVideo); } catch (Throwable ignored) {}
+                if (!wasActive) kcApplyAutoPipFlag(true);
+            }
+            @JavascriptInterface
+            public void stopOngoingCall() {
+                kcOngoingCallActive = false;
+                kcOngoingCallIsVideo = false;
+                try { KavyaOngoingCallService.stopOngoing(MainActivity.this); } catch (Throwable ignored) {}
+                kcApplyAutoPipFlag(false);
+            }
+            @JavascriptInterface
+            public void enterCallPipNow() { kcTryEnterCallPipNow(); }
+            @JavascriptInterface
+            public boolean isInPipMode() {
+                try { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode(); } catch (Throwable ignored) { return false; }
+            }
+        }, "KCAndroidAudio");
+
+        getBridge().getWebView().addJavascriptInterface(new Object() {
+            private String kcCleanBareMime(String m, String fallback) {
+                if (m == null || m.trim().length() == 0) return fallback;
+                String s = m.trim().toLowerCase();
+                int semi = s.indexOf(";");
+                if (semi != -1) s = s.substring(0, semi).trim();
+                return s.length() > 0 ? s : fallback;
+            }
+
+            @JavascriptInterface
+            public String beginVideoSave(final String fileName, final String mimeType) {
+                try {
+                    String safeMime = kcCleanBareMime(mimeType, "video/mp4");
+                    String defExt = safeMime.contains("mp4") ? ".mp4" : ".webm";
+                    String safeName = (fileName != null && fileName.length() > 0) ? fileName : ("kavya_chaupal_" + System.currentTimeMillis() + defExt);
+                    if (safeMime.contains("mp4") && !safeName.toLowerCase().endsWith(".mp4")) {
+                        int dotIdx = safeName.lastIndexOf(".");
+                        safeName = (dotIdx > 0 ? safeName.substring(0, dotIdx) : safeName) + ".mp4";
+                    }
+                    String handle = "v_" + System.currentTimeMillis() + "_" + (int)(Math.random() * 9000);
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Video.Media.DISPLAY_NAME, safeName);
+                        cv.put(MediaStore.Video.Media.MIME_TYPE, safeMime);
+                        cv.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/KavyaChaupal");
+                        cv.put(MediaStore.Video.Media.IS_PENDING, 1);
+                        Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+                        if (uri == null) return "ERR:vid_insert_null";
+                        OutputStream os = getContentResolver().openOutputStream(uri);
+                        if (os == null) { getContentResolver().delete(uri, null, null); return "ERR:vid_stream_null"; }
+                        kcVidStreams.put(handle, os); kcVidUris.put(handle, uri); kcVidMimes.put(handle, safeMime);
+                        return "OK:" + handle;
+                    } else {
+                        File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "KavyaChaupal");
+                        if (!dir.exists()) dir.mkdirs();
+                        File outFile = new File(dir, safeName);
+                        kcVidStreams.put(handle, new FileOutputStream(outFile));
+                        kcVidFiles.put(handle, outFile); kcVidMimes.put(handle, safeMime);
+                        return "OK:" + handle;
+                    }
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+
+            @JavascriptInterface
+            public String appendVideoChunk(final String handle, final String base64Chunk) {
+                try {
+                    OutputStream os = kcVidStreams.get(handle);
+                    if (os == null) return "ERR:no_handle";
+                    os.write(Base64.decode(base64Chunk, Base64.DEFAULT));
+                    return "OK";
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+
+            @JavascriptInterface
+            public String finishVideoSave(final String handle) {
+                OutputStream os = kcVidStreams.remove(handle);
+                Uri uri = kcVidUris.remove(handle);
+                File f = kcVidFiles.remove(handle);
+                String mime = kcVidMimes.remove(handle);
+                boolean finOk = false;
+                try {
+                    if (os != null) { os.flush(); os.close(); os = null; }
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null) {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Video.Media.IS_PENDING, 0);
+                        getContentResolver().update(uri, cv, null, null);
+                        try { getContentResolver().notifyChange(uri, null); } catch (Throwable ignored) {}
+                        finOk = true;
+                        return "OK:" + uri.toString();
+                    } else if (f != null) {
+                        MediaScannerConnection.scanFile(MainActivity.this, new String[]{ f.getAbsolutePath() }, new String[]{ mime != null ? mime : "video/webm" }, null);
+                        finOk = true;
+                        return "OK:" + f.getAbsolutePath();
+                    }
+                    return "ERR:missing_target";
+                } catch (Throwable ex) {
+                    return "ERR:" + ex.getMessage();
+                } finally {
+                    if (os != null) { try { os.close(); } catch (Throwable ignored) {} }
+                    if (!finOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && uri != null) {
+                        try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {}
+                    } else if (!finOk && f != null && f.exists()) {
+                        try { f.delete(); } catch (Throwable ignored) {}
+                    }
+                }
+            }
+
+            @JavascriptInterface
+            public void cancelVideoSave(final String handle) {
+                try {
+                    OutputStream os = kcVidStreams.remove(handle);
+                    Uri uri = kcVidUris.remove(handle);
+                    File f = kcVidFiles.remove(handle);
+                    kcVidMimes.remove(handle);
+                    if (os != null) { try { os.close(); } catch (Throwable ignored) {} }
+                    if (uri != null) { try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {} }
+                    if (f != null && f.exists()) { try { f.delete(); } catch (Throwable ignored) {} }
+                } catch (Throwable ignored) {}
+            }
+
+            @JavascriptInterface
+            public String saveImageBase64(final String dataUrl, final String fileName, final String mimeType) {
+                try {
+                    String raw = dataUrl;
+                    int commaIdx = raw.indexOf(",");
+                    if (commaIdx != -1) raw = raw.substring(commaIdx + 1);
+                    byte[] bytes = Base64.decode(raw, Base64.DEFAULT);
+                    String safeMime = kcCleanBareMime(mimeType, "image/jpeg");
+                    String safeName = (fileName != null && fileName.length() > 0) ? fileName : ("kavya_chaupal_" + System.currentTimeMillis() + ".jpg");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.Images.Media.DISPLAY_NAME, safeName);
+                        cv.put(MediaStore.Images.Media.MIME_TYPE, safeMime);
+                        cv.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/KavyaChaupal");
+                        cv.put(MediaStore.Images.Media.IS_PENDING, 1);
+                        Uri uri = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+                        if (uri == null) return "ERR:insert_null";
+                        OutputStream os = null; boolean savedOk = false;
+                        try {
+                            os = getContentResolver().openOutputStream(uri);
+                            if (os == null) return "ERR:stream_null";
+                            os.write(bytes); os.flush(); os.close(); os = null;
+                            cv.clear(); cv.put(MediaStore.Images.Media.IS_PENDING, 0);
+                            getContentResolver().update(uri, cv, null, null);
+                            savedOk = true;
+                            return "OK:" + uri.toString();
+                        } finally {
+                            if (os != null) { try { os.close(); } catch (Throwable ignored) {} }
+                            if (!savedOk) { try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {} }
+                        }
+                    } else {
+                        File dir = new File(getExternalFilesDir(Environment.DIRECTORY_PICTURES), "KavyaChaupal");
+                        if (!dir.exists()) dir.mkdirs();
+                        File outFile = new File(dir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) { fos.write(bytes); fos.flush(); }
+                        MediaScannerConnection.scanFile(MainActivity.this, new String[]{ outFile.getAbsolutePath() }, new String[]{ safeMime }, null);
+                        return "OK:" + outFile.getAbsolutePath();
+                    }
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+
+            @JavascriptInterface
+            public String saveAudioBase64(final String dataUrl, final String fileName, final String mimeType) {
+                try {
+                    String raw = dataUrl;
+                    int commaIdx = raw.indexOf(",");
+                    if (commaIdx != -1) raw = raw.substring(commaIdx + 1);
+                    byte[] bytes = Base64.decode(raw, Base64.DEFAULT);
+                    String safeMime = kcCleanBareMime(mimeType, "audio/mp4");
+                    String safeName = (fileName != null && fileName.length() > 0) ? fileName : ("swarsabha_" + System.currentTimeMillis() + ".webm");
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        boolean useDownloads = safeMime.contains("webm") || safeMime.contains("ogg") || safeName.toLowerCase().endsWith(".webm");
+                        ContentValues cv = new ContentValues();
+                        cv.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                        cv.put(MediaStore.MediaColumns.MIME_TYPE, useDownloads ? "application/octet-stream" : safeMime);
+                        cv.put(MediaStore.MediaColumns.RELATIVE_PATH, (useDownloads ? Environment.DIRECTORY_DOWNLOADS : Environment.DIRECTORY_MUSIC) + "/KavyaChaupal");
+                        cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                        Uri uri = null;
+                        try { uri = getContentResolver().insert(useDownloads ? MediaStore.Downloads.EXTERNAL_CONTENT_URI : MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cv); } catch (Throwable ignoredIns) { uri = null; }
+                        if (uri == null) {
+                            cv.clear();
+                            cv.put(MediaStore.MediaColumns.DISPLAY_NAME, safeName);
+                            cv.put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream");
+                            cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/KavyaChaupal");
+                            cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                            uri = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                        }
+                        if (uri == null) return "ERR:audio_insert_null";
+                        OutputStream os = null; boolean savedOk = false;
+                        try {
+                            os = getContentResolver().openOutputStream(uri);
+                            if (os == null) return "ERR:audio_stream_null";
+                            os.write(bytes); os.flush(); os.close(); os = null;
+                            cv.clear(); cv.put(MediaStore.Audio.Media.IS_PENDING, 0);
+                            getContentResolver().update(uri, cv, null, null);
+                            savedOk = true;
+                            return "OK:" + uri.toString();
+                        } finally {
+                            if (os != null) { try { os.close(); } catch (Throwable ignored) {} }
+                            if (!savedOk) { try { getContentResolver().delete(uri, null, null); } catch (Throwable ignored) {} }
+                        }
+                    } else {
+                        File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MUSIC), "KavyaChaupal");
+                        if (!dir.exists()) dir.mkdirs();
+                        File outFile = new File(dir, safeName);
+                        try (FileOutputStream fos = new FileOutputStream(outFile)) { fos.write(bytes); fos.flush(); }
+                        MediaScannerConnection.scanFile(MainActivity.this, new String[]{ outFile.getAbsolutePath() }, new String[]{ safeMime }, null);
+                        return "OK:" + outFile.getAbsolutePath();
+                    }
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+
+            @JavascriptInterface
+            public String shareImageBase64(final String dataUrl, final String fileName, final String title, final String text) {
+                try {
+                    String saved = saveImageBase64(dataUrl, fileName, "image/jpeg");
+                    if (saved == null || !saved.startsWith("OK:")) return "ERR:save_failed";
+                    final String uriStr = saved.substring(3);
+                    if (!uriStr.startsWith("content://")) return "ERR:no_content_uri";
+                    runOnUiThread(() -> {
+                        try {
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType("image/jpeg");
+                            share.putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr));
+                            if (text != null && text.length() > 0) share.putExtra(Intent.EXTRA_TEXT, text);
+                            if (title != null && title.length() > 0) share.putExtra(Intent.EXTRA_SUBJECT, title);
+                            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(share, title != null ? title : "काव्य चौपाल कार्ड साझा करें"));
+                        } catch (Throwable ignored) {}
+                    });
+                    return "OK:" + uriStr;
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+
+            @JavascriptInterface
+            public String shareMediaUri(final String uriStr, final String mimeType, final String title) {
+                try {
+                    if (uriStr == null || !uriStr.startsWith("content://")) return "ERR:invalid_uri";
+                    final String cleanMime = kcCleanBareMime(mimeType, "video/mp4");
+                    runOnUiThread(() -> {
+                        try {
+                            Intent share = new Intent(Intent.ACTION_SEND);
+                            share.setType(cleanMime);
+                            share.putExtra(Intent.EXTRA_STREAM, Uri.parse(uriStr));
+                            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            startActivity(Intent.createChooser(share, title != null ? title : "काव्य चौपाल वीडियो साझा करें"));
+                        } catch (Throwable ignored) {}
+                    });
+                    return "OK";
+                } catch (Throwable ex) { return "ERR:" + ex.getMessage(); }
+            }
+        }, "KCAndroidMedia");
+
+        getBridge().getWebView().addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public String getStatusJson() {
+                try {
+                    JSONObject j = new JSONObject();
+                    boolean postOk = true;
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        postOk = ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED;
+                    }
+                    boolean fsiOk = true;
+                    if (Build.VERSION.SDK_INT >= 34) {
+                        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                        fsiOk = (nm == null) || nm.canUseFullScreenIntent();
+                    }
+                    SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                    String tk = sp.getString("fcm_token", "");
+                    if (tk == null || tk.length() < 10) kcFetchNativeFcmTokenAsync();
+                    j.put("postNotifications", postOk);
+                    j.put("fullScreenIntent", fsiOk);
+                    j.put("batteryUnrestricted", true);
+                    j.put("playStoreBuild", true);
+                    j.put("fcmToken", tk != null ? tk : "");
+                    boolean callChMuted = false;
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        try {
+                            NotificationManager nmCh = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+                            if (nmCh != null) {
+                                android.app.NotificationChannel chObj = nmCh.getNotificationChannel(KavyaNotificationHelper.CH_CALLS);
+                                if (chObj != null && chObj.getImportance() == NotificationManager.IMPORTANCE_NONE) callChMuted = true;
+                            }
+                        } catch (Throwable ignored) {}
+                    }
+                    j.put("callChannelMuted", callChMuted);
+                    j.put("lastRingAt", sp.getLong("last_ring_at", 0L));
+                    j.put("sdkInt", Build.VERSION.SDK_INT);
+                    j.put("manufacturer", Build.MANUFACTURER != null ? Build.MANUFACTURER : "");
+                    return j.toString();
+                } catch (Throwable ex) { return "{}"; }
+            }
+
+            @JavascriptInterface
+            public String getFcmToken() {
+                SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                String tk = sp.getString("fcm_token", "");
+                kcFetchNativeFcmTokenAsync();
+                return tk != null ? tk : "";
+            }
+
+            @JavascriptInterface
+            public void forceRefreshFcmToken() {
+                try {
+                    getSharedPreferences("kc_push_prefs", MODE_PRIVATE).edit().remove("fcm_token").apply();
+                    FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(t -> kcFetchNativeFcmTokenAsync());
+                } catch (Throwable ignored) { kcFetchNativeFcmTokenAsync(); }
+            }
+
+            @JavascriptInterface
+            public void requestNotificationPermission() {
+                runOnUiThread(() -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 33) {
+                            ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.POST_NOTIFICATIONS}, 9041);
+                        }
+                        KavyaNotificationHelper.ensureChannels(MainActivity.this);
+                        kcFetchNativeFcmTokenAsync();
+                    } catch (Throwable ignored) {}
+                });
+            }
+
+            @JavascriptInterface
+            public void openFullScreenIntentSettings() {
+                runOnUiThread(() -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= 34) {
+                            Intent i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT);
+                            i.setData(Uri.parse("package:" + getPackageName()));
+                            startActivity(i);
+                            return;
+                        }
+                    } catch (Throwable ignored) {}
+                    openAutostartSettings();
+                });
+            }
+
+            @JavascriptInterface
+            public void openAutostartSettings() {
+                runOnUiThread(() -> {
+                    try {
+                        Intent appSettings = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                        appSettings.setData(Uri.parse("package:" + getPackageName()));
+                        startActivity(appSettings);
+                    } catch (Throwable ignored) {}
+                });
+            }
+
+            @JavascriptInterface
+            public void openChannelSettings(final String channelId) {
+                runOnUiThread(() -> {
+                    try {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            Intent i = new Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS);
+                            i.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                            i.putExtra(Settings.EXTRA_CHANNEL_ID, (channelId != null && channelId.length() > 0) ? channelId : KavyaNotificationHelper.CH_CALLS);
+                            startActivity(i);
+                            return;
+                        }
+                    } catch (Throwable ignored) {}
+                    try {
+                        Intent i2 = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                        i2.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+                        startActivity(i2);
+                    } catch (Throwable ignored) {}
+                });
+            }
+
+            @JavascriptInterface
+            public void showIncomingCallNow(final String roomId, final String callerName, final String callType) {
+                runOnUiThread(() -> {
+                    try {
+                        String safeRoom = (roomId != null) ? roomId.trim() : "";
+                        String safeCaller = (callerName != null && callerName.trim().length() > 0) ? callerName.trim() : "काव्य चौपाल सदस्य";
+                        String safeType = (callType != null && callType.trim().length() > 0) ? callType.trim() : "audio";
+                        SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                        String prevRoom = sp.getString("last_ring_room_id", "");
+                        long prevAt = sp.getLong("last_ring_at", 0L);
+                        if (safeRoom.length() > 0 && !"test_call_demo".equals(safeRoom) && safeRoom.equals(prevRoom) && (System.currentTimeMillis() - prevAt) < 15000L && KavyaIncomingCallService.isRingingNow) {
+                            return;
+                        }
+                        sp.edit().putString("last_ring_room_id", safeRoom).putString("last_ring_caller", safeCaller).putLong("last_ring_at", System.currentTimeMillis()).apply();
+                        KavyaNotificationHelper.showIncomingCallNotificationNow(MainActivity.this, safeRoom, safeCaller, safeType);
+                        Intent svc = new Intent(MainActivity.this, KavyaIncomingCallService.class);
+                        svc.setAction(KavyaIncomingCallService.ACTION_START);
+                        svc.putExtra("roomId", safeRoom);
+                        svc.putExtra("callerName", safeCaller);
+                        svc.putExtra("callType", safeType);
+                        svc.putExtra("fromFcm", true);
+                        try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(svc);
+                            else startService(svc);
+                        } catch (Throwable ignored) {}
+                    } catch (Throwable ignored) {}
+                });
+            }
+
+            @JavascriptInterface
+            public void testIncomingCallRing(final String callerName, final String callType) {
+                String safeCaller = (callerName != null && callerName.length() > 0) ? callerName : "काव्य चौपाल टेस्ट कॉल";
+                String safeType = (callType != null && callType.length() > 0) ? callType : "audio";
+                showIncomingCallNow("test_call_demo", safeCaller, safeType);
+            }
+
+            @JavascriptInterface
+            public void stopIncomingCallRing() { KavyaIncomingCallService.stopRinging(MainActivity.this); }
+
+            @JavascriptInterface
+            public void setLoggedInEmail(final String email) {
+                try {
+                    String clean = (email != null) ? email.trim().toLowerCase() : "";
+                    SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                    String prev = sp.getString("user_email", "");
+                    if (!clean.equals(prev)) {
+                        sp.edit().putString("user_email", clean).apply();
+                        FirebaseMessaging.getInstance().subscribeToTopic("kc_all_users");
+                    }
+                } catch (Throwable ignored) {}
+            }
+
+            @JavascriptInterface
+            public boolean hasPendingCallAction() {
+                return kcPendingNativeActionJson != null && kcPendingNativeActionJson.contains("answer_call");
+            }
+
+            @JavascriptInterface
+            public String consumePendingAction() {
+                String res;
+                synchronized (kcActionLock) { res = kcPendingNativeActionJson; kcPendingNativeActionJson = ""; }
+                if (res == null || res.length() == 0) {
+                    SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                    String decRoom = sp.getString("pending_decline_room", "");
+                    if (decRoom != null && decRoom.length() > 0) {
+                        sp.edit().remove("pending_decline_room").apply();
+                        try {
+                            JSONObject dObj = new JSONObject();
+                            dObj.put("action", "decline_call");
+                            dObj.put("roomId", decRoom);
+                            return dObj.toString();
+                        } catch (Throwable ignored) {}
+                    }
+                }
+                return res != null ? res : "";
+            }
+        }, "KCNativeNotify");
+        getBridge().getWebView().addJavascriptInterface(new Object() {
+            @JavascriptInterface
+            public boolean isAvailable() { return true; }
+            @JavascriptInterface
+            public String getVideoCapabilities() { return KavyaRtmpLiveActivity.probeDeviceVideoCapabilities(MainActivity.this); }
+            @JavascriptInterface
+            public boolean isBroadcasting() { return KavyaRtmpLiveActivity.isBroadcastingNow; }
+            @JavascriptInterface
+            public String getLastResultJson() { return KavyaRtmpLiveActivity.lastResultJson != null ? KavyaRtmpLiveActivity.lastResultJson : ""; }
+            @JavascriptInterface
+            public void stopBroadcast() {
+                try { Intent i = new Intent(KavyaRtmpLiveActivity.ACTION_FORCE_STOP); i.setPackage(getPackageName()); sendBroadcast(i); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface
+            public void startBroadcast(final String configJson) {
+                runOnUiThread(() -> {
+                    try {
+                        KavyaRtmpLiveActivity.pendingConfigJson = (configJson != null) ? configJson : "";
+                        KavyaRtmpLiveActivity.pendingResultReady = false;
+                        Intent it = new Intent(MainActivity.this, KavyaRtmpLiveActivity.class);
+                        it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                        it.putExtra("configJson", KavyaRtmpLiveActivity.pendingConfigJson);
+                        startActivity(it);
+                    } catch (Throwable ex) {
+                        android.widget.Toast.makeText(MainActivity.this, "लाइव शुरू करने में त्रुटि", android.widget.Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }, "KCAndroidRtmpLive");
+    }
+}

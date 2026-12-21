@@ -42,7 +42,18 @@ def main():
     j12 = read("www/js/12-rtc-calling-screenshare.js")
     wrk = read("cloudflare-worker/worker.js")
     fcf = read("firebase-cloud-function/index.js")
-    yml = read(".github/workflows/build-apk.yml")
+    yml_raw = read(".github/workflows/build-apk.yml")
+    check(len(yml_raw.encode("utf-8")) < 32768, f"REGRESSION: build-apk.yml bloated to {len(yml_raw.encode('utf-8'))} bytes (must stay <32 KB — keep Java/Python in native-src/ & scripts/)!")
+    nat_parts = [yml_raw]
+    for _np in ["scripts/configure-android-project.py", "scripts/prepare-play-aab.py", "scripts/generate-update-manifest.py", "native-src/play/MainActivity.java", "native-src/play/ota-stub.js"]:
+        if os.path.exists(os.path.join(ROOT, _np)):
+            nat_parts.append(read(_np))
+    _nat_dir = os.path.join(ROOT, "native-src/android/java")
+    if os.path.isdir(_nat_dir):
+        for _jf in sorted(os.listdir(_nat_dir)):
+            if _jf.endswith(".java"):
+                nat_parts.append(f"// FILE: {_jf}\n" + read(os.path.join("native-src/android/java", _jf)))
+    yml = "\n".join(nat_parts)
     css05 = read("www/css/05-native-app-ui.css")
 
     js_files = {}
@@ -254,6 +265,11 @@ def main():
     check("sfu_pub_" in j09 and ".limit(150).onSnapshot" in j09 and "🟡 SFU तैयार" in j09, "REGRESSION: Cloudflare SFU zero-glare guards or limit(150) missing!")
     check("box-shadow: inset 0 0 36px" not in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Heavy blurred inset box-shadow returned on Studio frame layers!")
     check("kcOneShotCollection(\"poets\", \"poets\", \"name\", 0);" in j01, "REGRESSION: Admin Studio fresh Firestore poets fetch missing!")
+
+
+    # 19. Modular Workflow Architecture (no giant inline YAML blobs!)
+    check(os.path.exists(os.path.join(ROOT, "scripts/configure-android-project.py")) and os.path.exists(os.path.join(ROOT, "scripts/prepare-play-aab.py")), "REGRESSION: Extracted build scripts missing!")
+    check(os.path.isdir(os.path.join(ROOT, "native-src/android/java")) and len([f for f in os.listdir(os.path.join(ROOT, "native-src/android/java")) if f.endswith(".java")]) >= 12, "REGRESSION: native-src/android/java/ missing Java modules!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

@@ -1,0 +1,126 @@
+package com.kavyachaupal.app;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.PowerManager;
+import com.google.firebase.messaging.FirebaseMessaging;
+import com.google.firebase.messaging.FirebaseMessagingService;
+import com.google.firebase.messaging.RemoteMessage;
+import java.util.Map;
+
+public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
+
+    @Override
+    public void onNewToken(String token) {
+        super.onNewToken(token);
+        if (token != null && token.length() > 10) {
+            try {
+                getSharedPreferences("kc_push_prefs", MODE_PRIVATE)
+                    .edit().putString("fcm_token", token).apply();
+                FirebaseMessaging.getInstance().subscribeToTopic("kc_all_users");
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    @Override
+    public void onMessageReceived(RemoteMessage remoteMessage) {
+        super.onMessageReceived(remoteMessage);
+        if (remoteMessage == null) return;
+
+        Map<String, String> data = remoteMessage.getData();
+        String type = (data != null && data.get("type") != null) ? data.get("type").trim() : "";
+        if ((type == null || type.length() == 0) && remoteMessage.getNotification() != null) {
+            type = "info";
+        }
+        if ("call".equals(type)) type = "incoming_call";
+
+        if ("incoming_call".equals(type)) {
+            try {
+                String tsStr = data != null ? data.get("ts") : null;
+                if (tsStr != null && tsStr.length() > 0) {
+                    long sentTs = Long.parseLong(tsStr);
+                    if (sentTs > 0L && (System.currentTimeMillis() - sentTs) > 50000L) return;
+                }
+            } catch (Throwable ignored) {}
+
+            String roomId = (data != null && data.get("roomId") != null) ? data.get("roomId").trim() : "";
+            String callerName = (data != null && data.get("callerName") != null && data.get("callerName").trim().length() > 0)
+                ? data.get("callerName").trim()
+                : "काव्य चौपाल सदस्य";
+            String callType = (data != null && data.get("callType") != null) ? data.get("callType").trim() : "audio";
+
+            try {
+                SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
+                String prevRoom = sp.getString("last_ring_room_id", "");
+                long prevAt = sp.getLong("last_ring_at", 0L);
+                if (roomId.length() > 0 && !"test_call_demo".equals(roomId) && roomId.equals(prevRoom) && (System.currentTimeMillis() - prevAt) < 15000L && KavyaIncomingCallService.isRingingNow) {
+                    return;
+                }
+                sp.edit()
+                    .putString("last_ring_room_id", roomId)
+                    .putString("last_ring_caller", callerName)
+                    .putLong("last_ring_at", System.currentTimeMillis())
+                    .apply();
+            } catch (Throwable ignored) {}
+
+            try {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    PowerManager.WakeLock wl = pm.newWakeLock(
+                        PowerManager.PARTIAL_WAKE_LOCK,
+                        "KavyaChaupal:FcmCallWake"
+                    );
+                    wl.acquire(10000L);
+                }
+            } catch (Throwable ignored) {}
+
+            // STEP 1 (GUARANTEED 0ms — OS-looped ringtone on kc_incoming_calls_v4 + FullScreenIntent):
+            KavyaNotificationHelper.showIncomingCallNotificationNow(this, roomId, callerName, callType);
+
+            // STEP 2 (Foreground Service keeps notification alive WITHOUT silencing it, vibrates & opens Lockscreen UI):
+            Intent svc = new Intent(this, KavyaIncomingCallService.class);
+            svc.setAction(KavyaIncomingCallService.ACTION_START);
+            svc.putExtra("roomId", roomId);
+            svc.putExtra("callerName", callerName);
+            svc.putExtra("callType", callType);
+            svc.putExtra("fromFcm", true);
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(svc);
+                } else {
+                    startService(svc);
+                }
+            } catch (Throwable ignored) {}
+            return;
+        }
+
+        if ("call_ended".equals(type) || "call_cancelled".equals(type) || "call_answered".equals(type)) {
+            KavyaIncomingCallService.stopRinging(this);
+            return;
+        }
+
+        if (data != null && data.get("excludeEmail") != null && data.get("excludeEmail").trim().length() > 0) {
+            try {
+                String myEm = getSharedPreferences("kc_push_prefs", MODE_PRIVATE).getString("user_email", "");
+                if (myEm != null && myEm.trim().equalsIgnoreCase(data.get("excludeEmail").trim())) return;
+            } catch (Throwable ignored) {}
+        }
+
+        String title = (data != null && data.get("title") != null) ? data.get("title") : null;
+        String body = (data != null && data.get("body") != null) ? data.get("body") : null;
+        if (remoteMessage.getNotification() != null) {
+            if (title == null || title.trim().length() == 0) title = remoteMessage.getNotification().getTitle();
+            if (body == null || body.trim().length() == 0) body = remoteMessage.getNotification().getBody();
+        }
+        String chId = "social_chat".equals(type)
+            ? KavyaNotificationHelper.CH_CHATS
+            : KavyaNotificationHelper.CH_ALERTS;
+        String targetId = (data != null && data.get("targetId") != null)
+            ? data.get("targetId")
+            : ((data != null && data.get("notifId") != null) ? data.get("notifId") : "");
+
+        KavyaNotificationHelper.showStandardNotification(this, title, body, chId, type, targetId);
+    }
+}
