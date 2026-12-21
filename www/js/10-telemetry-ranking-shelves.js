@@ -343,6 +343,14 @@
     ].concat(dayPromises)).then(function(resArr) {
       var statsDoc = resArr[0];
       var dailyRows = resArr.slice(3).filter(Boolean);
+      try {
+        var wBaseQ = (window.state && state.settings && /^https:\/\//i.test(state.settings.pushWebhookUrl || ""))
+          ? String(state.settings.pushWebhookUrl).trim().replace(/\/+$/, "")
+          : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+        fetch(wBaseQ + "/sfu/quota", { method: "GET" }).then(function(rQ) { return rQ.ok ? rQ.json() : null; }).then(function(jQ) {
+          if (jQ && jQ.ok) { window._kcSfuQuotaStats = jQ; refreshAdminMonitorIfOpen(); }
+        }).catch(function() {});
+      } catch (eSq) {}
       window.kcApplyEdgeTelemetryData(statsDoc, dailyRows);
       if (typeof window.kcLoadAdminTelemetryLogsNow === "function") window.kcLoadAdminTelemetryLogsNow(true);
       refreshAdminMonitorIfOpen();
@@ -766,6 +774,20 @@
         "<div class=\"kc-mon-kpi\"><div class=\"kc-mon-kpi-num\" style=\"color:#16A34A;\">" + onlineCnt + "</div><div class=\"kc-mon-kpi-lbl\">🟢 अभी ऑनलाइन</div></div>" +
         "<div class=\"kc-mon-kpi\"><div class=\"kc-mon-kpi-num\">" + (state.poems || []).length + " / " + (state.poets || []).length + "</div><div class=\"kc-mon-kpi-lbl\">📜 रचना / ✒️ कवि</div></div>" +
       "</div>" +
+      (function() {
+        var sq = window._kcSfuQuotaStats;
+        if (!sq) return "";
+        var pct = Math.min(100, Number(sq.pct || 0));
+        var col = sq.sfuQuotaGuarded ? "#DC2626" : (pct >= 80 ? "#D97706" : "#15803D");
+        return "<div style=\"padding:9px 11px; border-radius:12px; background:var(--bg); border:1.5px solid " + col + "; margin-bottom:10px;\">" +
+          "<div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px; font-weight:800; color:var(--primary);\">" +
+            "<span>⚡ Cloudflare SFU मुफ़्त सुरक्षा मीटर (ऑटो-स्टॉप 900 GB)</span>" +
+            "<span style=\"color:" + col + ";\">" + Number(sq.usedGb || 0).toFixed(2) + " / " + (sq.limitGb || 900) + " GB (" + pct + "%)</span>" +
+          "</div>" +
+          "<div style=\"height:6px; border-radius:99px; background:rgba(123,22,32,0.12); overflow:hidden; margin-top:6px;\"><div style=\"height:100%; width:" + Math.max(2, pct) + "%; background:" + col + ";\"></div></div>" +
+          "<div style=\"font-size:11px; color:var(--text-muted); margin-top:4px;\">" + (sq.sfuQuotaGuarded ? "🛡️ 900 GB सुरक्षा सीमा पर ऑटो-स्टॉप सक्रिय — कोई शुल्क नहीं कटेगा (₹0 P2P चालू)" : "✅ 1,000 GB मुफ़्त सीमा से 100 GB पहले ही 900 GB पर ऑटो-स्टॉप लॉक है — ₹0 बिलिंग सुरक्षित।") + "</div>" +
+        "</div>";
+      })() +
       chartHtml +
       "<div class=\"kc-mon-subtabs\">" +
         "<button type=\"button\" class=\"kc-mon-subbtn " + (tele.adminSubTab === "members" ? "active" : "") + "\" onclick=\"kcSetMonitorSubTab('members')\">👥 सदस्य सक्रियता (Last Seen)</button>" +

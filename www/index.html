@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#5B1118" />
   <title>काव्य चौपाल — साहित्य का सारस्वत उत्सव</title>
-  <style id="kc-instant-bg-shield">html,body{background:#FBF5E8;margin:0;padding:0;}@keyframes kcBootShim{0%{opacity:.42}50%{opacity:.78}100%{opacity:.42}}.kc-boot-skel-wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-column:1/-1;}.kc-boot-skel{height:150px;border-radius:14px;background:linear-gradient(135deg,#F4E8CF,#E8D5AE);border:1px solid rgba(198,146,44,.24);animation:kcBootShim 1.15s ease-in-out infinite;}</style>
+  <style id="kc-instant-bg-shield">html,body{background:#FBF5E8;margin:0;padding:0;}@keyframes kcBootShim{0%{opacity:.42}50%{opacity:.78}100%{opacity:.42}}@keyframes kcSplashBar{0%{transform:scaleX(.08)}70%{transform:scaleX(.82)}100%{transform:scaleX(1)}}@keyframes kcSplashGlow{0%,100%{box-shadow:0 0 0 3px rgba(247,220,139,.35),0 14px 36px rgba(0,0,0,.45)}50%{box-shadow:0 0 0 9px rgba(247,220,139,.18),0 18px 44px rgba(198,146,44,.38)}}.kc-boot-skel-wrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-column:1/-1;}.kc-boot-skel{height:150px;border-radius:14px;background:linear-gradient(135deg,#F4E8CF,#E8D5AE);border:1px solid rgba(198,146,44,.24);animation:kcBootShim 1.15s ease-in-out infinite;}#kc-royal-launch-splash{position:fixed;inset:0;z-index:999999;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center;background:radial-gradient(circle at 50% 34%,#7B1620 0%,#450A11 54%,#220408 100%);color:#FFF9EC;transition:opacity .28s ease-out,visibility .28s ease-out;will-change:opacity;}#kc-royal-launch-splash.kc-splash-done{opacity:0;visibility:hidden;pointer-events:none;}#kc-royal-launch-splash::before{content:"";position:absolute;inset:14px;border-radius:22px;border:1.5px solid rgba(247,220,139,.42);pointer-events:none;}.kc-ls-logo{width:92px;height:92px;border-radius:50%;object-fit:cover;border:3px solid #F7DC8B;background:#3B070E;animation:kcSplashGlow 1.6s ease-in-out infinite;}.kc-ls-kicker{margin-top:16px;font-size:11px;letter-spacing:2.4px;color:#F7DC8B;font-weight:700;opacity:.92;}.kc-ls-title{margin:6px 0 4px;font-size:31px;font-weight:800;color:#FFF4CC;letter-spacing:.6px;text-shadow:0 3px 14px rgba(0,0,0,.45);}.kc-ls-sub{font-size:13px;color:rgba(255,244,204,.86);margin:0 0 18px;}.kc-ls-bar{width:136px;height:3.5px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden;}.kc-ls-bar>i{display:block;width:100%;height:100%;background:linear-gradient(90deg,#C6922C,#FFF2B2);transform-origin:left center;animation:kcSplashBar 1.15s cubic-bezier(.22,1,.36,1) forwards;}</style>
 
   <!-- Single Source of Truth for App Version, APK Build Epoch & Native Revision -->
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000047;
+    window.KC_BUILD_EPOCH = 1801400000048;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -41,13 +41,41 @@
 <body>
 
 
-  <!-- Instant Zero-Wait App Launch (Splash removed so Deep-Links & Calls open in <1s!) -->
+  <!-- Regal Zero-White-Flash Branded Launch Screen (0ms render, auto-skips on Calls/Deep-Links, fades smoothly on paint!) -->
   <div id="splash-screen" class="hide" style="display:none !important;" aria-hidden="true"></div>
+  <div id="kc-royal-launch-splash" aria-hidden="true">
+    <img class="kc-ls-logo" src="./icon-512.png" alt="काव्य चौपाल" />
+    <div class="kc-ls-kicker">✦ सारस्वत काव्य मंच ✦</div>
+    <div class="kc-ls-title">काव्य चौपाल</div>
+    <div class="kc-ls-sub">शब्द जहाँ संवाद बनें • भाव जहाँ उत्सव</div>
+    <div class="kc-ls-bar"><i></i></div>
+  </div>
   <script id="kc-instant-splash-guard-v100">
   (function(){
-    window.__KC_FIRST_PAINT_DONE__ = true;
+    var bootMs = Date.now();
+    window.__KC_FIRST_PAINT_DONE__ = false;
     try { sessionStorage.setItem("kc_splash_seen_v1", "1"); } catch (e) {}
-    window.kcMarkFirstPaintReady = function() { window.__KC_FIRST_PAINT_DONE__ = true; };
+    var skipNow = false;
+    try {
+      var q = String(location.search || "") + String(location.hash || "");
+      if (q.indexOf("call") !== -1 || q.indexOf("room=") !== -1 || q.indexOf("poem=") !== -1) skipNow = true;
+      if (window.KCNativeNotify && typeof window.KCNativeNotify.hasPendingCallAction === "function" && window.KCNativeNotify.hasPendingCallAction()) skipNow = true;
+    } catch (eSkip) {}
+    function hideRoyalSplash(instant) {
+      var el = document.getElementById("kc-royal-launch-splash");
+      if (!el) return;
+      if (instant) { el.style.display = "none"; return; }
+      el.classList.add("kc-splash-done");
+      setTimeout(function(){ try { el.style.display = "none"; } catch (e) {} }, 320);
+    }
+    if (skipNow) hideRoyalSplash(true);
+    window.kcMarkFirstPaintReady = function() {
+      window.__KC_FIRST_PAINT_DONE__ = true;
+      var elapsed = Date.now() - bootMs;
+      var waitMs = Math.max(0, 820 - elapsed);
+      setTimeout(function(){ hideRoyalSplash(false); }, waitMs);
+    };
+    setTimeout(function(){ hideRoyalSplash(false); }, 1650);
   })();
   </script>
 

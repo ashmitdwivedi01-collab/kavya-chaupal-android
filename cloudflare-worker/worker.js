@@ -2070,6 +2070,53 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
 let _ssLobbyMem = { b: "", t: 0 };
 const SS_LOBBY_TTL_MS = 12000;
 
+
+// ==================== CLOUDFLARE SFU 900 GB ZERO-BILL HARD CIRCUIT BREAKER ====================
+const KC_SFU_FREE_CAP_MB = 900000; // Hard auto-stop at 900 GB (leaves 100 GB buffer under 1,000 GB free tier -> ZERO billing!)
+let _sfuQuotaMem = { ym: "", mb: 0, loadedAt: 0, dirtyMb: 0, savedAt: 0 };
+
+function kcSfuYearMonth() {
+  const d = new Date();
+  return `${d.getUTCFullYear()}_${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+}
+
+async function kcReadSfuQuotaMb(env) {
+  const ym = kcSfuYearMonth();
+  const now = Date.now();
+  if (_sfuQuotaMem.ym === ym && (now - _sfuQuotaMem.loadedAt) < 45000) {
+    return _sfuQuotaMem.mb;
+  }
+  let kvMb = 0;
+  if (env && env.KC_BHAV_KV) {
+    try {
+      const raw = await env.KC_BHAV_KV.get(`sfu_quota_${ym}`);
+      if (raw) kvMb = Math.max(0, Number(raw) || 0);
+    } catch (e) {}
+  }
+  const merged = (_sfuQuotaMem.ym === ym) ? Math.max(_sfuQuotaMem.mb, kvMb) : kvMb;
+  _sfuQuotaMem = { ym, mb: merged, loadedAt: now, dirtyMb: (_sfuQuotaMem.ym === ym ? _sfuQuotaMem.dirtyMb : 0), savedAt: _sfuQuotaMem.savedAt };
+  return merged;
+}
+
+async function kcAddSfuUsageMb(env, deltaMb, ctx) {
+  const dMb = Math.max(0, Math.min(250, Number(deltaMb) || 0));
+  if (!dMb) return await kcReadSfuQuotaMb(env);
+  const cur = await kcReadSfuQuotaMb(env);
+  const next = cur + dMb;
+  _sfuQuotaMem.mb = next;
+  _sfuQuotaMem.dirtyMb += dMb;
+  const now = Date.now();
+  if (env && env.KC_BHAV_KV && (_sfuQuotaMem.dirtyMb >= 8 || (now - _sfuQuotaMem.savedAt) > 30000 || next >= KC_SFU_FREE_CAP_MB)) {
+    const key = `sfu_quota_${_sfuQuotaMem.ym}`;
+    _sfuQuotaMem.dirtyMb = 0;
+    _sfuQuotaMem.savedAt = now;
+    const putP = env.KC_BHAV_KV.put(key, String(Math.round(next * 100) / 100), { expirationTtl: 40 * 86400 }).catch(() => {});
+    if (ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(putP);
+    else await putP;
+  }
+  return next;
+}
+
 function kcGetSfuCreds(env) {
   const appId = env && env.CF_CALLS_APP_ID ? String(env.CF_CALLS_APP_ID).trim() : "";
   const token = env && env.CF_CALLS_API_TOKEN ? String(env.CF_CALLS_API_TOKEN).trim() : "";
@@ -2100,24 +2147,65 @@ async function kcProxyCfRealtimeSfu(env, method, subPath, bodyObj) {
   return jr(Object.assign({ ok: true, sfuEnabled: true }, data), 200, { "Cache-Control": "no-store" });
 }
 
-async function handleSfuRoute(req, env, path) {
-  if (path === "/sfu/status") {
+async function handleSfuRoute(req, env, path, ctx) {
+  const usedMbNow = await kcReadSfuQuotaMb(env);
+  const usedGbNow = Math.round((usedMbNow / 1000) * 100) / 100;
+  const capGb = Math.round(KC_SFU_FREE_CAP_MB / 1000);
+  const quotaGuarded = usedMbNow >= KC_SFU_FREE_CAP_MB;
+
+  if (path === "/sfu/status" || path === "/sfu/quota") {
     const c = kcGetSfuCreds(env);
-    return jr({ ok: true, sfuEnabled: c.ok, provider: "cloudflare_realtime_sfu" }, 200, { "Cache-Control": "public, max-age=60" });
+    return jr({
+      ok: true,
+      sfuEnabled: c.ok && !quotaGuarded,
+      cfBound: c.ok,
+      sfuQuotaGuarded: quotaGuarded,
+      month: kcSfuYearMonth(),
+      usedGb: usedGbNow,
+      limitGb: capGb,
+      remainingGb: Math.max(0, Math.round((capGb - usedGbNow) * 100) / 100),
+      pct: Math.min(100, Math.round((usedMbNow / KC_SFU_FREE_CAP_MB) * 1000) / 10),
+      provider: "cloudflare_realtime_sfu"
+    }, 200, { "Cache-Control": "no-store" });
   }
   let b = {};
   try { b = await req.json(); } catch (e) { b = {}; }
+
+  if (path === "/sfu/meter") {
+    const nTracks = Math.max(0, Math.min(20, Number(b && b.activeRemoteTracks) || 0));
+    const minutes = Math.max(0.1, Math.min(5, Number(b && b.minutes) || 1));
+    const nextMb = await kcAddSfuUsageMb(env, nTracks * minutes * 0.35, ctx);
+    const guardHit = nextMb >= KC_SFU_FREE_CAP_MB;
+    return jr({ ok: true, sfuQuotaGuarded: guardHit, usedGb: Math.round((nextMb / 1000) * 100) / 100, limitGb: capGb }, 200, { "Cache-Control": "no-store" });
+  }
+
+  if (quotaGuarded && path !== "/sfu/tracks/close") {
+    return jr({
+      ok: false,
+      sfuEnabled: false,
+      sfuQuotaGuarded: true,
+      usedGb: usedGbNow,
+      limitGb: capGb,
+      fallback: "p2p_star_relay",
+      error: "monthly_free_quota_guard_reached"
+    }, 429, { "Cache-Control": "no-store" });
+  }
+
   if (path === "/sfu/sessions/new") {
     const payload = (b && b.sessionDescription && b.sessionDescription.sdp)
       ? { sessionDescription: b.sessionDescription }
       : undefined;
+    await kcAddSfuUsageMb(env, 1.0, ctx);
     return await kcProxyCfRealtimeSfu(env, "POST", "/sessions/new", payload);
   }
   const sid = String((b && b.sessionId) || "").trim();
   if (!kcIsValidSfuSessionId(sid)) return jr({ ok: false, error: "invalid_session_id" }, 400, { "Cache-Control": "no-store" });
 
   if (path === "/sfu/tracks/new") {
-    const payload = { tracks: Array.isArray(b.tracks) ? b.tracks : [] };
+    const trList = Array.isArray(b.tracks) ? b.tracks : [];
+    const remoteCnt = trList.filter(t => t && t.location === "remote").length;
+    if (remoteCnt > 0) await kcAddSfuUsageMb(env, remoteCnt * 6.0, ctx);
+    const payload = { tracks: trList };
     if (b.sessionDescription && b.sessionDescription.sdp) payload.sessionDescription = b.sessionDescription;
     return await kcProxyCfRealtimeSfu(env, "POST", `/sessions/${encodeURIComponent(sid)}/tracks/new`, payload);
   }
@@ -2275,12 +2363,12 @@ export default{
       if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
       if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
       if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
-      if((req.method==="GET"||req.method==="POST"||req.method==="PUT")&&path.startsWith("/sfu/"))return await handleSfuRoute(req,env,path);
+      if((req.method==="GET"||req.method==="POST"||req.method==="PUT")&&path.startsWith("/sfu/"))return await handleSfuRoute(req,env,path,ctx);
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-ideal-master-v1-0-21",cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-flagship-v1-0-22",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

@@ -233,7 +233,7 @@ def main():
 
 
     # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
-    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-ideal-master-v1-0-21" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-flagship-v1-0-22" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
     check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
@@ -275,11 +275,22 @@ def main():
     # 20. True 4K Portrait Hardware Encoding, Sticky Split-Live Studio, <30ms Instant Boot & Zero-Friction New Poet Flow
     check("encoderPortraitRotate90" in yml and "uOvlMvpMatrix" in yml and "setOrientationHint(90)" in yml, "REGRESSION: True 4K/8K portrait landscape-rotation hardware encoding missing!")
     check("android.media.MediaRecorder.class" in yml, "REGRESSION: Xiaomi/MIUI 4K MediaRecorder Camera2 size probe missing!")
-    check("kc-studio-split-pin" in j02 and "togglePinPreview" in j02 and "kc-studio-split-pin" in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Sticky split-live studio preview layout missing!")
+    check("🎨 लाइव लुक" in j02 and "kcs18-ld-b-val" in j02 and "kc-studio-split-pin" not in j02, "REGRESSION: Full-width studio HUD or in-stage floating look drawer missing!")
     check("var CUR_EPOCH = Number(window.KC_BUILD_EPOCH || 0);" in idx and "var CUR_EPOCH = 1801400000000;" not in idx, "REGRESSION: Hardcoded CUR_EPOCH = 1801400000000 OTA double-load bug returned!")
     check("kc-instant-first-paint-v47" in idx, "REGRESSION: <30ms inline Instant-Cache First-Paint missing in index.html!")
     check("quickInlineProfileFields" in j01 and "if (!qPoet && getKoshPoemCnt(pt) < 1) return false;" in read("www/js/04-chhand-matra-engine.js"), "REGRESSION: Zero-friction new-user poem posting or 0-poem poet search missing!")
     check("kcPromoteSocialUserToPoet" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: 1-tap Live Monitor Promote-to-Poet button missing!")
+
+
+    # 21. v48 Flagship Perfection Invariants
+    check("uIsUltraRes" in yml and "useFastIsp" in yml, "REGRESSION: Locked-30fps 4K Fast-ISP or 1-tap GPU fast-path missing!")
+    check('windowBackground">#3B070E' in yml, "REGRESSION: Native Android zero-white-flash maroon windowBackground missing!")
+    check("kc-royal-launch-splash" in idx and "hideRoyalSplash" in idx, "REGRESSION: Branded Royal Launch Splash missing in index.html!")
+    check("unlinkedUsers" in j01 and "_fromSocialUser: true" in read("www/js/04-chhand-matra-engine.js"), "REGRESSION: Registered members missing from Admin Poet Directory or Kavya Kosh search!")
+    check("KC_SFU_FREE_CAP_MB = 900000" in wrk and 'path === "/sfu/meter"' in wrk and "sfuQuotaGuarded" in wrk, "REGRESSION: 900 GB zero-bill Cloudflare SFU hard circuit breaker missing in worker.js!")
+    check("/sfu/meter" in j09 and "err.sfuQuotaGuarded" in j09, "REGRESSION: Client SFU meter or 900 GB quota fallback missing in 09-swarsabha!")
+    check("window.ssDeleteClipById" in j09 and "ssDeleteClipById(" in j09, "REGRESSION: Individual Swar-Sabha clip delete missing!")
+    check("_kcSfuQuotaStats" in read("www/js/10-telemetry-ranking-shelves.js") and "900 GB" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Admin Live Monitor 900 GB SFU meter missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

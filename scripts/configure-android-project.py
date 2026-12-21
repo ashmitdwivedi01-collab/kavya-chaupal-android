@@ -1966,3 +1966,24 @@ if raw_png:
   with open("www/icon-512.png", "wb") as pwa_f:
       pwa_f.write(raw_png)
   print("Installed official Kavya Chaupal PNG icon across all Android densities + www/icon-512.png!")
+
+# G2) Native Zero-White-Flash Royal Maroon Launch Background in styles.xml (eliminates Android cold-boot white screen!)
+styles_xml_path = "android/app/src/main/res/values/styles.xml"
+if os.path.exists(styles_xml_path):
+    st_xml = open(styles_xml_path, "r", encoding="utf-8").read()
+    if "#3B070E" not in st_xml:
+        st_xml = re.sub(
+            r'(<style\s+name="AppTheme\.NoActionBarLaunch"[^>]*>)(.*?)(</style>)',
+            r'\1\n        <item name="android:background">#3B070E</item>\n        <item name="android:windowBackground">#3B070E</item>\n        <item name="android:statusBarColor">#3B070E</item>\n        <item name="android:navigationBarColor">#240509</item>\n    \3',
+            st_xml,
+            flags=re.S
+        )
+        st_xml = re.sub(
+            r'(<style\s+name="AppTheme\.NoActionBar"[^>]*>)',
+            r'\1\n        <item name="android:windowBackground">#3B070E</item>\n        <item name="android:statusBarColor">#5B1118</item>',
+            st_xml,
+            count=1
+        )
+        with open(styles_xml_path, "w", encoding="utf-8") as sf_out:
+            sf_out.write(st_xml)
+        print("Installed Native Zero-White-Flash Royal Maroon windowBackground in styles.xml!")

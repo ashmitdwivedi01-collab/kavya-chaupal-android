@@ -1696,6 +1696,7 @@ function initFirebaseSync() {
     kcOneShotCollection("poems", "poems", "createdAt", 0);
     kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 0);
     kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 0);
+    kcOneShotCollection("social_users", "socialUsers", "updatedAt", 120);
     kcOneShotCollection("messages", "messages", "createdAt", 80);
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
@@ -11634,7 +11635,23 @@ function renderAdminStudio() {
         var normPp = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
         var inCs = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normPp(x) === normPp(pt.name); });
         return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + (inCs ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">📖 चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (inCs ? "sm-btn del" : "btn-approve") + "\" style=\"padding:5px 9px;font-size:11.5px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (inCs ? "📖 ✓ हटाएँ" : "📖 + साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
-      }).join("") + "</div>";
+      }).join("") + (function() {
+        var poetEmSet = {};
+        (state.poets || []).forEach(function(pt) {
+          if (pt && pt.ownerEmail) poetEmSet[String(pt.ownerEmail).toLowerCase().trim()] = true;
+          if (pt && Array.isArray(pt.linkedEmails)) pt.linkedEmails.forEach(function(le) { if (le) poetEmSet[String(le).toLowerCase().trim()] = true; });
+        });
+        var unlinkedUsers = (state.socialUsers || []).filter(function(u) {
+          var emU = String((u && u.email) || "").toLowerCase().trim();
+          return emU && !poetEmSet[emU];
+        });
+        if (!unlinkedUsers.length) return "";
+        return unlinkedUsers.map(function(u) {
+          var emU = String(u.email || "").toLowerCase().trim();
+          var nmU = String(u.name || emU.split("@")[0]).trim();
+          return "<div class=\"admin-list-item\" style=\"border:1.5px dashed var(--gold); background:rgba(247,220,139,0.10);\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">👤 " + esc(nmU) + " <span class=\"mini-badge\" style=\"background:#FEF3C7; color:#92400E;\">पंजीकृत सदस्य (प्रोफ़ाइल अधूरी)</span></div><div class=\"admin-item-sub\">📧 " + esc(emU) + (u.city ? (" • 📍 " + esc(u.city)) : "") + "</div></div><div style=\"display:flex; gap:5px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:800;\" onclick=\"if(window.kcPromoteSocialUserToPoet){kcPromoteSocialUserToPoet(dec('" + arg(emU) + "'), dec('" + arg(nmU) + "'), dec('" + arg(u.city || "") + "')); setTimeout(renderAdminStudio, 400);}\">✅ कवि सूची में जोड़ें</button></div></div>";
+        }).join("");
+      })() + "</div>";
   } else if (state.adminTab === "admins") {
     var ead = state.editingAdminId ? state.admins.find(function(x) { return x.id === state.editingAdminId; }) : null;
     var curAdmPhoto = state.tempAdminPhoto || (ead ? ead.photo : "");

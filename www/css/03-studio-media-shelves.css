@@ -1611,52 +1611,84 @@ body.kc-vid-fs-open {
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
 }
 
-
-/* ==================== v47 PRO CAMERA SPLIT-LIVE STUDIO (PREVIEW ALWAYS VISIBLE WHILE EDITING!) ==================== */
-.kcs18-shell.kc-studio-split-pin {
-  gap: 6px !important;
-  padding-bottom: 6px !important;
+/* ==================== v48 FLAGSHIP FULL-WIDTH STUDIO HUD & FLOATING LIVE SHEET (ZERO OVERLAP!) ==================== */
+#kcs18-stage.ori-vertical {
+  width: 100% !important;
+  max-width: 410px !important;
+  aspect-ratio: 9 / 15 !important;
+  margin: 0 auto !important;
+  border-radius: 20px !important;
 }
-.kcs18-shell.kc-studio-split-pin #kcs18-stage.ori-vertical {
-  position: sticky;
-  top: 4px;
-  z-index: 20;
-  height: 45vh;
-  max-height: 410px;
-  min-height: 250px;
-  width: auto;
-  max-width: 100%;
-  aspect-ratio: 9 / 16;
-  margin: 0 auto;
-  border-radius: 18px;
+#kcs18-stage .kcs18-hud-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 5px !important;
+  flex-wrap: nowrap !important;
+  top: 8px !important;
+  left: 8px !important;
+  right: 8px !important;
 }
-.kcs18-shell.kc-studio-split-pin #kcs18-stage.ori-horizontal {
-  position: sticky;
-  top: 4px;
-  z-index: 20;
-  max-height: 36vh;
-  margin: 0 auto;
+#kcs18-stage .kcs18-hud-top .kcs18-pill {
+  font-size: 10.5px !important;
+  padding: 4px 8px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
-.kcs18-shell.kc-studio-split-pin .kcs18-dock-tabs {
-  position: sticky;
-  top: calc(45vh + 8px);
-  z-index: 19;
-  background: var(--bg);
-  padding: 4px 0;
-  flex-wrap: nowrap;
-  overflow-x: auto;
-  scrollbar-width: none;
+#kcs18-stage #kcs18-status-pill {
+  max-width: 46% !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
-.kcs18-shell.kc-studio-split-pin .kcs18-dock-tabs::-webkit-scrollbar { display: none; }
-.kcs18-shell.kc-studio-split-pin .kcs18-dock-tab {
-  flex-shrink: 0;
-  padding: 6px 10px !important;
+#kcs18-stage .kcs18-hud-bottom {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  flex-wrap: nowrap !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: 9px !important;
+}
+#kcs18-stage .kcs18-hud-bottom .kcs18-shutter-btn {
+  flex: 1 1 auto !important;
+  max-width: 190px !important;
+  min-width: 120px !important;
+  padding: 9px 12px !important;
+  font-size: 13px !important;
+  white-space: nowrap !important;
+}
+#kcs18-stage .kcs18-hud-bottom .kcs18-ctrl-btn {
+  padding: 8px 10px !important;
   font-size: 11.5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
 }
-.kcs18-shell.kc-studio-split-pin #kcs18-dock-body {
-  max-height: 36vh;
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  padding: 10px 11px !important;
-  border-radius: 16px;
+#kcs18-stage .kcs18-lower-third {
+  bottom: 62px !important;
+  left: 10px !important;
+  right: 54px !important;
+}
+#kcs18-stage .kcs18-rail {
+  top: 46px !important;
+  right: 8px !important;
+  gap: 6px !important;
+}
+#kcs18-stage .kcs18-rail-btn {
+  width: 35px !important;
+  height: 35px !important;
+  font-size: 15px !important;
+}
+#kcs18-stage #kcs18-live-drawer {
+  position: absolute !important;
+  left: 8px !important;
+  right: 8px !important;
+  bottom: 58px !important;
+  max-height: 46% !important;
+  overflow-y: auto !important;
+  background: rgba(24, 5, 9, 0.88) !important;
+  border: 1.5px solid rgba(247, 220, 139, 0.72) !important;
+  border-radius: 16px !important;
+  padding: 10px !important;
+  z-index: 18 !important;
 }

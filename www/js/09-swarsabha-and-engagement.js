@@ -1964,6 +1964,7 @@
         if (!r.ok || !d || d.ok === false) {
           var err = new Error((d && (d.errorDescription || d.error)) || ("SFU HTTP " + r.status));
           err.sfuStatus = r.status;
+          err.sfuQuotaGuarded = !!(d && d.sfuQuotaGuarded);
           throw err;
         }
         return d;
@@ -2094,10 +2095,10 @@
       renderSwarSabhaRoom();
       return true;
     }).catch(function(err) {
-      // Zero-downtime fallback to Star-Relay P2P for 30s if SFU unreachable/unconfigured
-      ssState.sfuFailedUntilMs = Date.now() + 30000;
+      ssState.sfuFailedUntilMs = Date.now() + ((err && err.sfuQuotaGuarded) ? 3600000 : 30000);
       ssCloseSfuSession(false);
       syncWebRTCPeers();
+      if (err && err.sfuQuotaGuarded) ssToast("🛡️ मुफ़्त 900 GB सीमा सुरक्षित — स्वर-सभा स्वतः ₹0 फ़्री मोड में चालू है ✓");
       try { console.warn("Cloudflare SFU unavailable, seamless P2P fallback active:", err && err.message); } catch (e) {}
       return false;
     });
@@ -2768,6 +2769,7 @@
                       '<div style="display:flex; gap:4px;">' +
                         '<button type="button" class="ss-hdr-pill gold" style="padding:3px 8px; font-size:11px;" onclick="ssPlayClipById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">▶️ सुनें</button>' +
                         '<button type="button" class="ss-hdr-pill" style="padding:3px 8px; font-size:11px;" onclick="ssDownloadClipById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">⬇️</button>' +
+                        (canDel ? '<button type="button" class="ss-hdr-pill danger" style="padding:3px 7px; font-size:11px;" onclick="ssDeleteClipById(kcSafeDec(\'' + kcSafeArg(ar.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">🗑️</button>' : '') +
                       '</div>' +
                     '</div>' +
                     (cPlayUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(cPlayUrl) + '" style="margin-top:5px;"></audio>' : '') +
@@ -3027,6 +3029,23 @@
             if (ssState.sfuLocalPublished && ssState.sfuLocalTrackName) hbPayload.sfuTrackName = ssState.sfuLocalTrackName;
           }
           roomRef.collection("participants").doc(me.peerId).set(hbPayload, { merge: true }).catch(function() {});
+          if (ssState.sfuActive && ssState.sfuSessionId) {
+            var remSubCnt = Object.keys(ssState.sfuRemoteSubs || {}).length;
+            if (remSubCnt > 0) {
+              fetch(ssGetWorkerBaseUrl() + "/sfu/meter", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ activeRemoteTracks: remSubCnt, minutes: 0.5 })
+              }).then(function(rM) { return rM.ok ? rM.json() : null; }).then(function(jM) {
+                if (jM && jM.sfuQuotaGuarded) {
+                  ssState.sfuFailedUntilMs = Date.now() + 3600000;
+                  ssCloseSfuSession(true);
+                  syncWebRTCPeers();
+                  ssToast("🛡️ मासिक 900 GB मुफ़्त सीमा पूर्ण — बिलिंग से बचाव हेतु ₹0 फ़्री मोड सक्रिय ✓");
+                }
+              }).catch(function() {});
+            }
+          }
           if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId]) {
             roomRef.set({ updatedAt: Date.now() }, { merge: true }).catch(function() {});
           }
@@ -3822,6 +3841,39 @@
       if (ssState.activeRoomId === roomId) renderSwarSabhaRoom(); else renderSwarSabhaLobby();
       ssToast("▶️ रिकॉर्डेड काव्यपाठ चालू ✓");
     });
+  };
+
+  window.ssDeleteClipById = function(roomId, clipId) {
+    if (!roomId || !clipId) return;
+    var roomObj = (ssState.activeRoom && ssState.activeRoom.id === roomId)
+      ? ssState.activeRoom
+      : (ssState.archivedRooms || []).find(function(x) { return x && x.id === roomId; });
+    if (!roomObj) return;
+    var me = ssGetMyIdentity();
+    if (!ssIsUserHostOfRoom(roomObj, me) && !ssCanModerateRoom(roomObj, me) && !ssIsAppAdmin()) {
+      ssToast("केवल सूत्रधार या एडमिन रिकॉर्डिंग हटा सकते हैं");
+      return;
+    }
+    var doDel = function() {
+      var nextClips = (Array.isArray(roomObj.clips) ? roomObj.clips : []).filter(function(c) { return c && c.clipId !== clipId; });
+      roomObj.clips = nextClips;
+      if (ssState.replayUrlsById[clipId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[clipId]); } catch (e) {} delete ssState.replayUrlsById[clipId]; }
+      if (typeof deleteSsRecFromDB === "function") { try { deleteSsRecFromDB(clipId); } catch (eDb) {} }
+      if (db && typeof ROOT_COL !== "undefined") {
+        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set({
+          clips: nextClips,
+          hasRecording: !!(nextClips.length || roomObj.audioUrl || Number(roomObj.audioChunkCount || 0) > 0),
+          updatedAt: Date.now()
+        }, { merge: true }).catch(function() {});
+      }
+      if (ssState.activeRoomId === roomId) renderSwarSabhaRoom(); else renderSwarSabhaLobby();
+      ssToast("🗑️ रिकॉर्डेड काव्यपाठ हटा दिया गया ✓");
+    };
+    if (typeof window.kcConfirmAction === "function") {
+      window.kcConfirmAction("🗑️ क्लिप हटाएँ", "क्या आप इस रिकॉर्डेड ऑडियो क्लिप को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", doDel);
+    } else {
+      doDel();
+    }
   };
 
   window.ssDownloadClipById = function(roomId, clipId) {
@@ -4782,6 +4834,7 @@
                   '<div style="display:flex; gap:4px;">' +
                     '<button type="button" class="ss-hdr-pill gold" style="padding:3px 8px; font-size:11px;" onclick="ssPlayClipById(kcSafeDec(\'' + kcSafeArg(room.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">▶️ सुनें</button>' +
                     '<button type="button" class="ss-hdr-pill" style="padding:3px 8px; font-size:11px;" onclick="ssDownloadClipById(kcSafeDec(\'' + kcSafeArg(room.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">⬇️</button>' +
+                    (canMod ? '<button type="button" class="ss-hdr-pill danger" style="padding:3px 7px; font-size:11px;" onclick="ssDeleteClipById(kcSafeDec(\'' + kcSafeArg(room.id) + '\'), kcSafeDec(\'' + kcSafeArg(cl.clipId) + '\'))">🗑️</button>' : '') +
                   '</div>' +
                 '</div>' +
                 (cUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(cUrl) + '" style="margin-top:5px;"></audio>' : '') +

@@ -129,7 +129,27 @@
         _kkCountCache[key] = c;
         return c;
       };
-      var poetsList = getAllPoetObjects().filter(function(pt) {
+      var _allSearchPoets = getAllPoetObjects().slice();
+      if (qPoet && Array.isArray(state.socialUsers)) {
+        var _knownEmK = {};
+        _allSearchPoets.forEach(function(x) { if (x && x.ownerEmail) _knownEmK[String(x.ownerEmail).toLowerCase().trim()] = true; });
+        state.socialUsers.forEach(function(su) {
+          var sem = String((su && su.email) || "").toLowerCase().trim();
+          if (sem && !_knownEmK[sem]) {
+            _knownEmK[sem] = true;
+            _allSearchPoets.push({
+              id: su.id || ("su_" + sem),
+              ownerEmail: sem,
+              name: su.name || sem.split("@")[0],
+              city: su.city || "",
+              occupation: "पंजीकृत सदस्य",
+              photo: su.photo || "",
+              _fromSocialUser: true
+            });
+          }
+        });
+      }
+      var poetsList = _allSearchPoets.filter(function(pt) {
         if (!pt || !pt.name) return false;
         if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
         if (!qPoet && getKoshPoemCnt(pt) < 1) return false;

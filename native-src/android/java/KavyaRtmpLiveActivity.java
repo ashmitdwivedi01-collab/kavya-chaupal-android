@@ -1133,14 +1133,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             req.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
             req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
             req.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO);
-            // TV-Grade Camera2 Image Quality Tuning (Sharp edges, clean low-light NR, video stabilization!)
-            try { req.set(CaptureRequest.EDGE_MODE, CameraMetadata.EDGE_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            // Real-Time 30fps ISP Tuning: Qualcomm/MediaTek drop to ~24fps with 120ms stalls if HIGH_QUALITY is forced at 4K!
+            // Use zero-stall FAST real-time video ISP at 4K/8K & RTMP Live, and HIGH_QUALITY at 1080p/720p!
+            boolean useFastIsp = ((long) camW * camH > 2500000L) || !localRecordOnly;
+            try { req.set(CaptureRequest.EDGE_MODE, useFastIsp ? CameraMetadata.EDGE_MODE_FAST : CameraMetadata.EDGE_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastIsp ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.TONEMAP_MODE, CameraMetadata.TONEMAP_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.SHADING_MODE, CameraMetadata.SHADING_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.TONEMAP_MODE, useFastIsp ? CameraMetadata.TONEMAP_MODE_FAST : CameraMetadata.TONEMAP_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.SHADING_MODE, useFastIsp ? CameraMetadata.SHADING_MODE_FAST : CameraMetadata.SHADING_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_50HZ); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE); } catch (Throwable ignored) {}
             if (fpsRange != null) {

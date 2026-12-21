@@ -46,54 +46,57 @@ public class KavyaGlEncoderBridge {
         "uniform samplerExternalOES sTexture;\n" +
         "uniform int uFilterMode;\n" + // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
         "uniform vec2 uTexelSize;\n" +
-        "uniform float uSharpStrength;\n" + // 0.0=off, 0.35=medium, 0.58=crisp TV
-        "uniform float uBeautyLevel;\n" +   // 0.0=off, 0.45=natural, 0.80=glow
+        "uniform float uSharpStrength;\n" + // 0.0=off, 0.35=medium, 0.55=crisp TV
+        "uniform float uBeautyLevel;\n" +   // 0.0=off, 0.50=natural, 0.85=glow
         "uniform int uAutoLight;\n" +       // 1=adaptive backlight/low-light face lift
+        "uniform int uIsUltraRes;\n" +      // 1=4K/8K fast 1-tap path (locked 30fps on Adreno/Mali!)
         "void main() {\n" +
         "  vec3 c = texture2D(sTexture, vTexCoord).rgb;\n" +
-        "  vec3 nCol = texture2D(sTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb;\n" +
-        "  vec3 sCol = texture2D(sTexture, vTexCoord - vec2(0.0, uTexelSize.y)).rgb;\n" +
-        "  vec3 eCol = texture2D(sTexture, vTexCoord + vec2(uTexelSize.x, 0.0)).rgb;\n" +
-        "  vec3 wCol = texture2D(sTexture, vTexCoord - vec2(uTexelSize.x, 0.0)).rgb;\n" +
         "  vec3 col = c;\n" +
         "  vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
-        "  // 1. Edge-preserving Skin-Tone Beauty Smoothing (keeps eyes, glasses, beard & hair razor sharp!)\n" +
-        "  if (uBeautyLevel > 0.05) {\n" +
+        "  // Fast 5-tap beauty + luminance unsharp on 1080p/720p; 4K/8K uses zero-stall 1-tap path!\n" +
+        "  if (uIsUltraRes == 0 && (uBeautyLevel > 0.05 || uSharpStrength > 0.01)) {\n" +
+        "    vec3 nCol = texture2D(sTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb;\n" +
+        "    vec3 sCol = texture2D(sTexture, vTexCoord - vec2(0.0, uTexelSize.y)).rgb;\n" +
+        "    vec3 eCol = texture2D(sTexture, vTexCoord + vec2(uTexelSize.x, 0.0)).rgb;\n" +
+        "    vec3 wCol = texture2D(sTexture, vTexCoord - vec2(uTexelSize.x, 0.0)).rgb;\n" +
         "    vec3 avgN = (nCol + sCol + eCol + wCol) * 0.25;\n" +
-        "    float dLuma = abs(dot(c - avgN, lumaW));\n" +
-        "    float edgeKeep = 1.0 - smoothstep(0.03, 0.12, dLuma);\n" +
-        "    float isSkin = smoothstep(0.02, 0.12, c.r - c.g) * smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.18, 0.40, dot(c, lumaW));\n" +
-        "    col = mix(col, avgN, edgeKeep * isSkin * uBeautyLevel * 0.58);\n" +
+        "    if (uBeautyLevel > 0.05) {\n" +
+        "      float dLuma = abs(dot(c - avgN, lumaW));\n" +
+        "      float edgeKeep = 1.0 - smoothstep(0.03, 0.12, dLuma);\n" +
+        "      float isSkin = smoothstep(0.02, 0.12, c.r - c.g) * smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.16, 0.38, dot(c, lumaW));\n" +
+        "      col = mix(col, avgN, edgeKeep * isSkin * uBeautyLevel * 0.55);\n" +
+        "    }\n" +
+        "    if (uSharpStrength > 0.01) {\n" +
+        "      float detail = dot(c - avgN, lumaW);\n" +
+        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.006) * uSharpStrength;\n" +
+        "      col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
+        "    }\n" +
         "  }\n" +
-        "  // 2. Adaptive Auto-Light (lifts shadowed faces in harsh backlight WITHOUT blowing out white walls!)\n" +
+        "  // Fast algebraic Auto-Light (ZERO pow() -> 10x faster on mobile GPU, lifts faces without blowing highlights!)\n" +
         "  if (uAutoLight == 1) {\n" +
         "    float lum = dot(col, lumaW);\n" +
-        "    float shadowMask = 1.0 - smoothstep(0.28, 0.78, lum);\n" +
-        "    vec3 lifted = pow(max(col, vec3(0.0001)), vec3(0.84));\n" +
-        "    col = mix(col, lifted, shadowMask * 0.62);\n" +
-        "    col = col / (vec3(1.0) + max(vec3(0.0), col - vec3(0.85)) * 0.28);\n" +
+        "    float shadowMask = 1.0 - smoothstep(0.24, 0.76, lum);\n" +
+        "    col = col + (col - col * col) * (0.48 * shadowMask);\n" +
+        "    col = col / (vec3(1.0) + max(vec3(0.0), col - vec3(0.86)) * 0.24);\n" +
         "  }\n" +
-        "  // 3. Luminance-only 5-tap unsharp mask with noise coring\n" +
-        "  if (uSharpStrength > 0.01) {\n" +
-        "    float lc = dot(c, lumaW);\n" +
-        "    float detail = lc - (dot(nCol, lumaW) + dot(sCol, lumaW) + dot(eCol, lumaW) + dot(wCol, lumaW)) * 0.25;\n" +
-        "    float delta = sign(detail) * max(0.0, abs(detail) - 0.006) * uSharpStrength;\n" +
-        "    col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
-        "  }\n" +
+        "  // Fast algebraic Studio Color Grading (ZERO pow()!)\n" +
         "  if (uFilterMode == 0) {\n" +
-        "    col = pow(max(col, vec3(0.0001)), vec3(0.94));\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.20);\n" +
-        "    float l = dot(col, vec3(0.299, 0.587, 0.114));\n" +
-        "    col = mix(vec3(l), col, 1.10);\n" +
+        "    col = col + (col - col * col) * 0.14;\n" +
+        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);\n" +
+        "    float l = dot(col, lumaW);\n" +
+        "    col = mix(vec3(l), col, 1.12);\n" +
         "    col.r *= 1.02; col.g *= 1.005;\n" +
         "  } else if (uFilterMode == 1) {\n" +
-        "    col = pow(max(col, vec3(0.0001)), vec3(0.88));\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
-        "    col.r *= 1.05; col.g *= 1.02; col.b *= 0.97;\n" +
+        "    col = col + (col - col * col) * 0.28;\n" +
+        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);\n" +
+        "    float l = dot(col, lumaW);\n" +
+        "    col = mix(vec3(l), col, 1.09);\n" +
+        "    col.r *= 1.045; col.g *= 1.015; col.b *= 0.975;\n" +
         "  } else if (uFilterMode == 2) {\n" +
         "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.28);\n" +
-        "    float l = dot(col, vec3(0.299, 0.587, 0.114));\n" +
-        "    col = mix(vec3(l), col, 1.14);\n" +
+        "    float l = dot(col, lumaW);\n" +
+        "    col = mix(vec3(l), col, 1.15);\n" +
         "    col.r *= 1.04; col.b *= 0.94;\n" +
         "  }\n" +
         "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n" +
@@ -134,7 +137,7 @@ public class KavyaGlEncoderBridge {
     private EGLSurface encoderEglSurface = EGL14.EGL_NO_SURFACE;
 
     private int camProgram = 0;
-    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1;
+    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1, uIsUltraResLoc = -1;
     private int oesTexId = 0;
 
     private int ovlProgram = 0;
@@ -332,6 +335,7 @@ public class KavyaGlEncoderBridge {
         uSharpLoc = GLES20.glGetUniformLocation(camProgram, "uSharpStrength");
         uBeautyLoc = GLES20.glGetUniformLocation(camProgram, "uBeautyLevel");
         uAutoLightLoc = GLES20.glGetUniformLocation(camProgram, "uAutoLight");
+        uIsUltraResLoc = GLES20.glGetUniformLocation(camProgram, "uIsUltraRes");
 
         ovlProgram = linkProgram(OVL_VERT_SHADER, OVL_FRAG_SHADER);
         oPosLoc = GLES20.glGetAttribLocation(ovlProgram, "aPosition");
@@ -461,6 +465,7 @@ public class KavyaGlEncoderBridge {
         }
         if (uBeautyLoc >= 0) GLES20.glUniform1f(uBeautyLoc, beautyLevel);
         if (uAutoLightLoc >= 0) GLES20.glUniform1i(uAutoLightLoc, autoLightEnabled ? 1 : 0);
+        if (uIsUltraResLoc >= 0) GLES20.glUniform1i(uIsUltraResLoc, ((long) targetW * targetH > 2500000L) ? 1 : 0);
 
         posBuf.position(0);
         GLES20.glEnableVertexAttribArray(aPosLoc);
