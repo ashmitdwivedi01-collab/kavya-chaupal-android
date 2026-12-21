@@ -271,6 +271,11 @@ def main():
     check(os.path.exists(os.path.join(ROOT, "scripts/configure-android-project.py")) and os.path.exists(os.path.join(ROOT, "scripts/prepare-play-aab.py")), "REGRESSION: Extracted build scripts missing!")
     check(os.path.isdir(os.path.join(ROOT, "native-src/android/java")) and len([f for f in os.listdir(os.path.join(ROOT, "native-src/android/java")) if f.endswith(".java")]) >= 12, "REGRESSION: native-src/android/java/ missing Java modules!")
 
+
+    # 20. Redmi Note 10 Pro Max 4K MediaRecorder/SurfaceTexture Unlock & Sticky Live Preview Stage
+    check("map.getOutputSizes(android.media.MediaRecorder.class)" in yml and "vc.areSizeSupported(w, h)" in yml, "REGRESSION: MediaRecorder 4K size union or 24fps HW encoder check missing!")
+    check("position: sticky; top: 54px;" in read("www/css/03-studio-media-shelves.css") and "बैक कैमरा (4K) चुनें" in j02, "REGRESSION: Sticky live Studio preview stage or 1-tap Back Camera 4K switch missing!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:

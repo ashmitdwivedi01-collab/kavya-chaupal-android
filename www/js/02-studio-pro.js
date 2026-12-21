@@ -40,13 +40,13 @@
   ];
 
   var STUDIO_FILTERS = [
-    { id: "beauty_glow",  label: "✨ ऑटो फेस-ग्लो (ब्यूटी)", css: "brightness(1.09) contrast(1.04) saturate(1.10) sepia(0.05)", beauty: 0.72 },
-    { id: "soft_glam",    label: "🌸 मखमली निखार (सॉफ्ट)",   css: "brightness(1.12) contrast(1.02) saturate(1.14) sepia(0.08)", beauty: 0.90 },
-    { id: "studio_hd",    label: "☀️ स्टूडियो पोर्ट्रेट HD",   css: "brightness(1.07) contrast(1.09) saturate(1.12)", beauty: 0.45 },
-    { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "brightness(1.02) contrast(1.03) saturate(1.04)", beauty: 0.15 },
-    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "brightness(1.06) contrast(1.06) saturate(1.16) sepia(0.12)", beauty: 0.35 },
-    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.12) saturate(1.15) brightness(1.03) sepia(0.06)", beauty: 0.25 },
-    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.18) brightness(1.06)", beauty: 0.20 }
+    { id: "studio_hd",    label: "📺 टीवी-मास्टर HD",         css: "contrast(1.09) saturate(1.12) brightness(1.00)", beauty: 0.50 },
+    { id: "beauty_glow",  label: "✨ ऑटो फेस-ग्लो (ब्यूटी)", css: "contrast(1.06) saturate(1.10) brightness(1.02)", beauty: 0.72 },
+    { id: "soft_glam",    label: "🌸 मखमली निखार (सॉफ्ट)",   css: "contrast(1.04) saturate(1.12) brightness(1.03)", beauty: 0.90 },
+    { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "contrast(1.04) saturate(1.05) brightness(1.00)", beauty: 0.15 },
+    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "contrast(1.08) saturate(1.14) brightness(1.01) sepia(0.08)", beauty: 0.35 },
+    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.14) saturate(1.15) brightness(0.99)", beauty: 0.25 },
+    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.20) brightness(1.02)", beauty: 0.20 }
   ];
 
   var MUSIC_DB_NAME = "KavyaChaupalMusicDB";
@@ -282,9 +282,9 @@
         showGrid: false,
         showLowerThird: true,
         lowerThirdStyle: "royal",
-        activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
+        activeFilter: "studio_hd", beautyLevel: 65, ringLightMode: "daylight",
         countdownSec: 3,
-        qualityMode: "auto",
+        qualityMode: "hd",
         nativeRecQuality: (function(){ try { return localStorage.getItem("kc_studio_native_rec_q_v1") || "auto_max"; } catch (e) { return "auto_max"; } })(),
 
         lowerThirdPoet: owner.name || "काव्य चौपाल कवि",
@@ -1456,8 +1456,8 @@
     // ANDROID WEBVIEW ZERO-ZOOM FULL-SENSOR CONSTRAINTS:
     // On Android Camera2, passing aspectRatio: 9/16 or width < height forces software center-crop (2.5x-3x zoom!).
     // Requesting native uncropped 4:3 sensor (width >= height, NO aspectRatio lock) delivers true wide-angle full-FOV portrait!
-    var tgtW = isHoriz ? (isHd ? 1280 : (isSd ? 854 : 1024)) : (isHd ? 1280 : (isSd ? 640 : 960));
-    var tgtH = isHoriz ? (isHd ? 720 : (isSd ? 480 : 576)) : (isHd ? 960 : (isSd ? 480 : 720));
+    var tgtW = isHoriz ? (isHd ? 1920 : (isSd ? 854 : 1280)) : (isHd ? 1920 : (isSd ? 640 : 1280));
+    var tgtH = isHoriz ? (isHd ? 1080 : (isSd ? 480 : 720)) : (isHd ? 1080 : (isSd ? 480 : 720));
 
     var attempts = [
       { video: { facingMode: { ideal: facing }, width: { ideal: tgtW }, height: { ideal: tgtH }, frameRate: { ideal: 30, max: 30 } }, audio: audCfg },
@@ -4478,7 +4478,8 @@
           "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)</div>" +
           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:7px; line-height:1.45;\">" +
             (devCaps
-              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + (curCamIsBack ? "" : "<br/>💡 ज़्यादातर फ़ोनों में असली 4K/8K केवल <strong>बैक कैमरे</strong> पर मिलता है।"))
+              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt +
+                 " <button type=\"button\" class=\"kcs18-chip\" style=\"padding:2px 8px; font-size:10.5px; margin-left:4px; border-color:var(--primary);\" onclick=\"kcs16Action('switchCam')\">🔄 " + (curCamIsBack ? "फ्रंट कैमरा चुनें" : "बैक कैमरा (4K) चुनें") + "</button>")
               : "ℹ️ वास्तविक 8K/4K आपके फ़ोन के कैमरा सेंसर व हार्डवेयर चिप पर निर्भर करता है — अनुपलब्ध होने पर ऐप बिना हैंग हुए अधिकतम 1080p TV-Master (18 Mbps) रिकॉर्ड करेगा।") +
           "</div>" +
           "<div class=\"kcs18-chip-row\">" +
@@ -5085,7 +5086,7 @@
     if (act === "switchCam") {
       if (st.isRecording) { toast("रिकॉर्डिंग रोककर कैमरा पलटें"); return; }
       st.facingMode = (st.facingMode === "user") ? "environment" : "user";
-      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); syncStageHudInPlace(); }).catch(function() {});
+      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय (4K तैयार)"); var dSw = document.getElementById("kcs18-dock-body"); if (dSw && st.dockTab === "look") dSw.innerHTML = buildDockBodyHTML(); syncStageHudInPlace(); }).catch(function() {});
       return;
     }
     if (act === "toggleMic") {

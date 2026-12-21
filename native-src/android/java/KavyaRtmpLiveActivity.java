@@ -1047,8 +1047,12 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             CameraCharacteristics ch = cm.getCameraCharacteristics(cid);
             StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             if (map != null) {
-                Size[] sizes = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                if (sizes != null && sizes.length > 0) {
+                List<Size> allSizes = new ArrayList<>();
+                Size[] stSizes = map.getOutputSizes(android.graphics.SurfaceTexture.class);
+                if (stSizes != null) Collections.addAll(allSizes, stSizes);
+                Size[] mrSizes = map.getOutputSizes(android.media.MediaRecorder.class);
+                if (mrSizes != null) Collections.addAll(allSizes, mrSizes);
+                if (!allSizes.isEmpty()) {
                     boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
                     boolean hw8k = wantUltra && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset)) && isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, isHorizontal ? 7680 : 4320, isHorizontal ? 4320 : 7680);
                     boolean hw4k = wantUltra && (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, isHorizontal ? 3840 : 2160, isHorizontal ? 2160 : 3840) || isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, isHorizontal ? 3840 : 2160, isHorizontal ? 2160 : 3840));
@@ -1057,13 +1061,13 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     int wantLong = maxLong;
                     int wantShort = maxShort;
                     if ("480p".equalsIgnoreCase(qualityPreset)) { maxLong = 1280; maxShort = 720; wantLong = 1280; wantShort = 720; }
-                    Size best = sizes[0]; int bestDiff = Integer.MAX_VALUE;
-                    for (Size s : sizes) {
+                    Size best = allSizes.get(0); int bestDiff = Integer.MAX_VALUE;
+                    for (Size s : allSizes) {
                         int sw = Math.max(s.getWidth(), s.getHeight()), sh = Math.min(s.getWidth(), s.getHeight());
                         if (sw > maxLong || sh > maxShort || sw < 640) continue;
                         try {
                             long minDur = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
-                            if (minDur > 42000000L) continue;
+                            if (minDur > 100000000L) continue;
                         } catch (Throwable ignoredFd) {}
                         float ar = (float) sw / Math.max(1f, sh);
                         int diff = Math.abs(sw - wantLong) + Math.abs(sh - wantShort) + (Math.abs(ar - (16f / 9f)) < 0.06f ? 0 : 1800);
@@ -1247,7 +1251,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 for (String t : info.getSupportedTypes()) {
                     if (mime.equalsIgnoreCase(t)) {
                         MediaCodecInfo.VideoCapabilities vc = info.getCapabilitiesForType(t).getVideoCapabilities();
-                        if (vc != null && vc.areSizeAndRateSupported(w, h, VIDEO_FPS)) return true;
+                        if (vc != null && vc.areSizeSupported(w, h) && vc.areSizeAndRateSupported(w, h, 24.0)) return true;
                     }
                 }
             }
@@ -1278,15 +1282,19 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     Integer facing = ch.get(CameraCharacteristics.LENS_FACING);
                     StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                     if (map == null || facing == null) continue;
-                    Size[] sizes = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                    if (sizes == null) continue;
+                    List<Size> szList = new ArrayList<>();
+                    Size[] stS = map.getOutputSizes(android.graphics.SurfaceTexture.class);
+                    if (stS != null) Collections.addAll(szList, stS);
+                    Size[] mrS = map.getOutputSizes(android.media.MediaRecorder.class);
+                    if (mrS != null) Collections.addAll(szList, mrS);
+                    if (szList.isEmpty()) continue;
                     int maxL = 0, maxS = 0;
-                    for (Size s : sizes) {
+                    for (Size s : szList) {
                         int sw = Math.max(s.getWidth(), s.getHeight());
                         int sh = Math.min(s.getWidth(), s.getHeight());
                         try {
                             long md = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
-                            if (md > 42000000L) continue;
+                            if (md > 100000000L) continue;
                         } catch (Throwable ignoredMd) {}
                         if ((long) sw * sh > (long) maxL * maxS) { maxL = sw; maxS = sh; }
                     }
