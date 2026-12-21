@@ -851,7 +851,7 @@ if os.path.exists(main_act):
       "                                KavyaRtmpLiveActivity.pendingResultReady = false;",
       "                                Intent it = new Intent(MainActivity.this, KavyaRtmpLiveActivity.class);",
       "                                it.addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);",
-      "                                it.putExtra(\"configJson\", KavyaRtmpLiveActivity.pendingConfigJson);",
+      "                                if (KavyaRtmpLiveActivity.pendingConfigJson.length() < 120000) it.putExtra(\"configJson\", KavyaRtmpLiveActivity.pendingConfigJson);",
       "                                startActivity(it);",
       "                            } catch (Throwable ex) {",
       "                                android.widget.Toast.makeText(MainActivity.this, \"लाइव शुरू करने में त्रुटि\", android.widget.Toast.LENGTH_LONG).show();",

@@ -3651,6 +3651,7 @@
       musicVolume: Number(st.musicVolume || 0.20),
       musicAutoDuck: st.musicAutoDuck !== false,
       musicTracks: allRealTracks,
+      poemsList: kcBuildCompactPoemsForNativeTp(),
       targets: targets
     };
     setTimeout(function() {
@@ -3829,6 +3830,19 @@
     if (k === "480p") return "💾 480p रिकॉर्ड";
     return "👑 मैक्स HD रिकॉर्ड";
   }
+  function kcBuildCompactPoemsForNativeTp() {
+    try {
+      var list = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+      return list.slice(0, 120).map(function(pm) {
+        return {
+          title: String((pm && pm.title) || "").slice(0, 80),
+          poet: String((pm && pm.poet) || "").slice(0, 60),
+          content: String((pm && pm.content) || "").slice(0, 1600)
+        };
+      }).filter(function(x) { return x.title && x.content; });
+    } catch (e) { return []; }
+  }
+
   function kcMapFilterToGpuMode(filterId) {
     var f = String(filterId || "");
     if (f === "studio_hd") return 0;
@@ -3879,6 +3893,7 @@
       musicVolume: Number(st.musicVolume || 0.20),
       musicAutoDuck: st.musicAutoDuck !== false,
       musicTracks: allRealTracks,
+      poemsList: kcBuildCompactPoemsForNativeTp(),
       targets: []
     };
     setTimeout(function() {

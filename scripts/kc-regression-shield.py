@@ -228,7 +228,7 @@ def main():
     check("rtc.live.cloudflare.com/v1/apps/" in wrk and "handleSfuRoute" in wrk and "CF_CALLS_API_TOKEN" in wrk, "REGRESSION: Cloudflare Realtime SFU proxy missing in worker.js!")
     check('path==="/swarsabha/lobby"' in wrk and 'path==="/swarsabha/lobby-purge"' in wrk, "REGRESSION: Edge-cached Swar-Sabha lobby endpoints missing in worker.js!")
     check("ssInitSfuSession" in j09 and "ssSyncSfuTracks" in j09 and 'bundlePolicy: "max-bundle"' in j09, "REGRESSION: Cloudflare Realtime SFU client engine missing in 09-swarsabha!")
-    check("if (ssState.sfuActive && remotePeer.sfuActive) return false;" in j09, "REGRESSION: SFU peers still opening redundant P2P connections!")
+    check("sfuBootingUntilMs" in j09 and "&& remotePeer.sfuActive) return false;" in j09, "REGRESSION: SFU peers still opening redundant P2P connections!")
     check("SS_MAX_STAGE_SPEAKERS = 12" in j09 and "existingMine" in j09, "REGRESSION: 12-speaker cap or 1-room-per-creator anti-spam guard missing!")
 
 
@@ -291,6 +291,18 @@ def main():
     check("/sfu/meter" in j09 and "err.sfuQuotaGuarded" in j09, "REGRESSION: Client SFU meter or 900 GB quota fallback missing in 09-swarsabha!")
     check("window.ssDeleteClipById" in j09 and "ssDeleteClipById(" in j09, "REGRESSION: Individual Swar-Sabha clip delete missing!")
     check("_kcSfuQuotaStats" in read("www/js/10-telemetry-ranking-shelves.js") and "900 GB" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Admin Live Monitor 900 GB SFU meter missing!")
+
+
+    # 22. v49 X-Spaces Grade Swar-Sabha & Native Secret Teleprompter Invariants
+    check("ssPublishSelfToStageSpeakersMap" in j09 and "rd.stageSpeakers" in j09, "REGRESSION: Authoritative room.stageSpeakers sync missing in 09-swarsabha!")
+    check("ssSyncSpeakerDuckVolume" in j09 and "enterCallAudioMode(true)" in j09, "REGRESSION: Immediate MODE_IN_COMMUNICATION or anti-feedback ducking missing in 09-swarsabha!")
+    check("Math.abs(Date.now() - oAt) > 180000" in j09 and "Math.abs(Date.now() - Number(cd.at)) > 180000" in j09, "REGRESSION: Clock-skew-safe P2P offer/ICE check missing!")
+    check("present: true, leftAt: 0" in j09 and "activeJoinNonce" in j09, "REGRESSION: Rejoin race confirmation or leftAt:0 presence self-heal missing!")
+    check('.orderBy("createdAt", "desc").limit(45)' in j09 and '.orderBy("createdAt", "desc").limit(20)' in j09, "REGRESSION: Chat/reactions Firestore limit guards missing!")
+    check("🎙️ सीधे मंच पर लाएँ" in j09 and "👑 सीधे सह-सूत्रधार (Co-Host) बनाएँ" in j09, "REGRESSION: Direct 1-tap stage/cohost promotion missing!")
+    check("rawDurMins <= 240" in j09, "REGRESSION: Archive 6685-minute zombie duration clamp missing!")
+    check("showTeleprompterPoemPickerDialog" in yml and "showEditTeleprompterDialog" in yml and "kcBuildCompactPoemsForNativeTp" in j02, "REGRESSION: Native Secret Teleprompter Poem Picker or Edit/Paste missing!")
+    check("pendingConfigJson.length() < 120000" in yml, "REGRESSION: MainActivity Intent Binder size guard (<120KB) missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

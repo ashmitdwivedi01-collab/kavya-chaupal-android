@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -56,7 +58,11 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.ListView;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
@@ -147,6 +153,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private boolean initialAutoDuck = true;
     private final List<JSONObject> targetsCfg = new ArrayList<>();
     private final List<String[]> musicTracks = new ArrayList<>();
+    private final List<String[]> appPoems = new ArrayList<>();
+    private TextView tpTvRef;
+    private float tpFontSp = 17f;
 
     private final KavyaBroadcastOverlayRenderer.OverlayState ovlState = new KavyaBroadcastOverlayRenderer.OverlayState();
     private KavyaBroadcastOverlayRenderer overlayRenderer;
@@ -312,6 +321,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         }
         targetsCfg.clear();
         musicTracks.clear();
+        appPoems.clear();
         for (String[] dt : DEFAULT_TRACKS) musicTracks.add(dt);
 
         try {
@@ -368,6 +378,18 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     }
                     if (musicTracks.isEmpty()) {
                         for (String[] dt : DEFAULT_TRACKS) musicTracks.add(dt);
+                    }
+                }
+                JSONArray pArr = o.optJSONArray("poemsList");
+                if (pArr != null) {
+                    for (int i = 0; i < pArr.length(); i++) {
+                        JSONObject po = pArr.optJSONObject(i);
+                        if (po != null) {
+                            String ptT = po.optString("title", "").trim();
+                            String ptP = po.optString("poet", "").trim();
+                            String ptC = po.optString("content", "").trim();
+                            if (!ptT.isEmpty() && !ptC.isEmpty()) appPoems.add(new String[]{ptT, ptP, ptC});
+                        }
                     }
                 }
             }
@@ -797,12 +819,51 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private void buildTeleprompterDrawer() {
         activeDrawerContainer.addView(makeDrawerHeader("📜 सीक्रेट टेलीप्रॉम्प्टर (लाइव वीडियो में नहीं दिखेगा)"));
 
+        // Row 1: Pick Poem from App + Edit/Paste + Font Size + Top Reset
+        HorizontalScrollView actHsv = new HorizontalScrollView(this);
+        actHsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout actRow = new LinearLayout(this);
+        actRow.setOrientation(LinearLayout.HORIZONTAL);
+        actRow.setPadding(0, dp(4), 0, dp(4));
+
+        Button pickBtn = makeChipBtn("📚 कविता चुनें" + (appPoems.isEmpty() ? "" : (" (" + appPoems.size() + ")")), "#B45309", "#FEF08A");
+        pickBtn.setOnClickListener(v -> showTeleprompterPoemPickerDialog());
+        actRow.addView(pickBtn);
+
+        Button editBtn = makeChipBtn("✏️ लिखें / पेस्ट", "#15803D", "#DCFCE7");
+        editBtn.setOnClickListener(v -> showEditTeleprompterDialog());
+        actRow.addView(editBtn);
+
+        Button fsDown = makeChipBtn("A-", "#3B0A10", "#F3D47E");
+        fsDown.setOnClickListener(v -> {
+            tpFontSp = Math.max(13f, tpFontSp - 2f);
+            if (tpTvRef != null) tpTvRef.setTextSize(tpFontSp);
+        });
+        actRow.addView(fsDown);
+
+        Button fsUp = makeChipBtn("A+", "#3B0A10", "#F3D47E");
+        fsUp.setOnClickListener(v -> {
+            tpFontSp = Math.min(28f, tpFontSp + 2f);
+            if (tpTvRef != null) tpTvRef.setTextSize(tpFontSp);
+        });
+        actRow.addView(fsUp);
+
+        Button topBtn = makeChipBtn("↺ ऊपर", "#3B0A10", "#F3D47E");
+        topBtn.setOnClickListener(v -> { if (tpOverlay != null) tpOverlay.smoothScrollTo(0, 0); });
+        actRow.addView(topBtn);
+
+        actHsv.addView(actRow);
+        activeDrawerContainer.addView(actHsv);
+
+        // Row 2: Play/Pause + Speed Presets
+        HorizontalScrollView spHsv = new HorizontalScrollView(this);
+        spHsv.setHorizontalScrollBarEnabled(false);
         LinearLayout tpBar = new LinearLayout(this);
         tpBar.setOrientation(LinearLayout.HORIZONTAL);
         tpBar.setGravity(Gravity.CENTER_VERTICAL);
-        tpBar.setPadding(0, dp(4), 0, dp(6));
+        tpBar.setPadding(0, dp(2), 0, dp(6));
 
-        tpPlayBtn = makeChipBtn("▶ स्क्रॉल", "#7B1620", "#FEF08A");
+        tpPlayBtn = makeChipBtn(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल", "#7B1620", "#FEF08A");
         tpPlayBtn.setOnClickListener(v -> {
             tpAutoScroll = !tpAutoScroll;
             tpPlayBtn.setText(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल");
@@ -815,7 +876,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         String[] spLbls = new String[]{"धीमा", "सामान्य", "तेज़", "अति"};
         for (int i = 0; i < speeds.length; i++) {
             final float sv = speeds[i];
-            Button sb = makeChipBtn(spLbls[i], "#3B0A10", "#F3D47E");
+            Button sb = makeChipBtn(spLbls[i], Math.abs(tpSpeed - sv) < 0.1f ? "#B45309" : "#3B0A10", "#F3D47E");
             sb.setOnClickListener(v -> {
                 tpSpeed = sv;
                 if (!tpAutoScroll) {
@@ -827,17 +888,134 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             });
             tpBar.addView(sb);
         }
-        activeDrawerContainer.addView(tpBar);
+        spHsv.addView(tpBar);
+        activeDrawerContainer.addView(spHsv);
 
         tpOverlay = new ScrollView(this);
-        TextView tpTv = new TextView(this);
-        tpTv.setText(teleprompterText != null && !teleprompterText.trim().isEmpty() ? teleprompterText : "टेलीप्रॉम्प्टर पाठ स्टूडियो से जोड़कर आएँ।");
-        tpTv.setTextColor(Color.parseColor("#FFFDF7"));
-        tpTv.setTextSize(17);
-        tpTv.setLineSpacing(dp(4), 1.18f);
-        tpTv.setPadding(0, dp(4), 0, dp(40));
-        tpOverlay.addView(tpTv);
+        tpTvRef = new TextView(this);
+        tpTvRef.setText(teleprompterText != null && !teleprompterText.trim().isEmpty() ? teleprompterText : "ऊपर '📚 कविता चुनें' या '✏️ लिखें / पेस्ट' दबाकर अपनी कविता जोड़ें।");
+        tpTvRef.setTextColor(Color.parseColor("#FFFDF7"));
+        tpTvRef.setTextSize(tpFontSp);
+        tpTvRef.setLineSpacing(dp(4), 1.22f);
+        tpTvRef.setPadding(0, dp(4), 0, dp(44));
+        tpOverlay.addView(tpTvRef);
         activeDrawerContainer.addView(tpOverlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(155)));
+    }
+
+    private void showEditTeleprompterDialog() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(16), dp(10), dp(16), dp(6));
+
+        final EditText et = new EditText(this);
+        et.setHint("अपनी कविता यहाँ लिखें या पेस्ट करें...");
+        et.setText(teleprompterText != null ? teleprompterText : "");
+        et.setMinLines(6);
+        et.setMaxLines(12);
+        et.setGravity(Gravity.TOP | Gravity.START);
+        box.addView(et);
+
+        LinearLayout qRow = new LinearLayout(this);
+        qRow.setOrientation(LinearLayout.HORIZONTAL);
+        qRow.setPadding(0, dp(8), 0, 0);
+
+        Button pasteBtn = makeChipBtn("📋 क्लिपबोर्ड से पेस्ट करें", "#15803D", "#DCFCE7");
+        pasteBtn.setOnClickListener(v -> {
+            try {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null && cm.hasPrimaryClip()) {
+                    ClipData cd = cm.getPrimaryClip();
+                    if (cd != null && cd.getItemCount() > 0) {
+                        CharSequence cs = cd.getItemAt(0).coerceToText(this);
+                        if (cs != null && cs.length() > 0) {
+                            et.setText(cs.toString());
+                            Toast.makeText(this, "📋 कविता पेस्ट हो गई ✓", Toast.LENGTH_SHORT).show();
+                            return;
+                        }
+                    }
+                }
+                Toast.makeText(this, "क्लिपबोर्ड खाली है", Toast.LENGTH_SHORT).show();
+            } catch (Throwable ignored) {}
+        });
+        qRow.addView(pasteBtn);
+
+        Button clrBtn = makeChipBtn("🗑️ साफ़ करें", "#991B1B", "#FCA5A5");
+        clrBtn.setOnClickListener(v -> et.setText(""));
+        qRow.addView(clrBtn);
+        box.addView(qRow);
+
+        new AlertDialog.Builder(this)
+            .setTitle("✏️ सीक्रेट टेलीप्रॉम्प्टर संपादित करें")
+            .setView(box)
+            .setPositiveButton("लागू करें", (d, w) -> {
+                teleprompterText = et.getText().toString().trim();
+                if (tpTvRef != null) tpTvRef.setText(teleprompterText.isEmpty() ? "ऊपर '📚 कविता चुनें' या '✏️ लिखें / पेस्ट' दबाकर अपनी कविता जोड़ें।" : teleprompterText);
+                if (tpOverlay != null) tpOverlay.scrollTo(0, 0);
+                Toast.makeText(this, "📜 टेलीप्रॉम्प्टर पाठ अपडेट हो गया ✓", Toast.LENGTH_SHORT).show();
+            })
+            .setNegativeButton("रद्द", null)
+            .show();
+    }
+
+    private void showTeleprompterPoemPickerDialog() {
+        if (appPoems.isEmpty()) {
+            Toast.makeText(this, "ऐप की कविता सूची उपलब्ध नहीं — '✏️ लिखें / पेस्ट' उपयोग करें", Toast.LENGTH_LONG).show();
+            showEditTeleprompterDialog();
+            return;
+        }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(14), dp(10), dp(14), dp(6));
+
+        final EditText searchEt = new EditText(this);
+        searchEt.setHint("🔍 कविता का शीर्षक या कवि का नाम खोजें...");
+        box.addView(searchEt);
+
+        final List<String[]> filtered = new ArrayList<>(appPoems);
+        final List<String> labels = new ArrayList<>();
+        for (String[] p : filtered) labels.add("📜 " + p[0] + (p[1].isEmpty() ? "" : (" — " + p[1])));
+
+        final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        ListView lv = new ListView(this);
+        lv.setAdapter(adapter);
+        box.addView(lv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(290)));
+
+        searchEt.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                String q = s != null ? s.toString().trim().toLowerCase() : "";
+                filtered.clear();
+                labels.clear();
+                for (String[] p : appPoems) {
+                    if (q.isEmpty() || p[0].toLowerCase().contains(q) || p[1].toLowerCase().contains(q) || p[2].toLowerCase().contains(q)) {
+                        filtered.add(p);
+                        labels.add("📜 " + p[0] + (p[1].isEmpty() ? "" : (" — " + p[1])));
+                    }
+                }
+                adapter.notifyDataSetChanged();
+            }
+            @Override public void afterTextChanged(Editable s) {}
+        });
+
+        final AlertDialog dlg = new AlertDialog.Builder(this)
+            .setTitle("📚 ऐप से कविता चुनें (" + appPoems.size() + ")")
+            .setView(box)
+            .setNegativeButton("बंद करें", null)
+            .create();
+
+        lv.setOnItemClickListener((parent, view, position, id) -> {
+            if (position >= 0 && position < filtered.size()) {
+                String[] chosen = filtered.get(position);
+                teleprompterText = chosen[0] + (chosen[1].isEmpty() ? "" : ("\n— " + chosen[1])) + "\n\n" + chosen[2];
+                if (tpTvRef != null) tpTvRef.setText(teleprompterText);
+                if (tpOverlay != null) tpOverlay.scrollTo(0, 0);
+                ovlState.poemTitle = chosen[0];
+                refreshBroadcastOverlay();
+                Toast.makeText(this, "📜 \"" + chosen[0] + "\" टेलीप्रॉम्प्टर में लोड हुई ✓", Toast.LENGTH_SHORT).show();
+                dlg.dismiss();
+            }
+        });
+        dlg.show();
     }
 
     private void buildMoreToolsDrawer() {
