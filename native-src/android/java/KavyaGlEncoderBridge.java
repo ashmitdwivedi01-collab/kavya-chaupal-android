@@ -101,11 +101,12 @@ public class KavyaGlEncoderBridge {
 
     // Overlay 2D alpha-blended broadcast graphics shader (flip Y so Android Canvas top-down maps upright!)
     private static final String OVL_VERT_SHADER =
+        "uniform mat4 uOvlMvpMatrix;\n" +
         "attribute vec4 aPosition;\n" +
         "attribute vec2 aTexCoord;\n" +
         "varying vec2 vTexCoord;\n" +
         "void main() {\n" +
-        "  gl_Position = aPosition;\n" +
+        "  gl_Position = uOvlMvpMatrix * aPosition;\n" +
         "  vTexCoord = vec2(aTexCoord.x, 1.0 - aTexCoord.y);\n" +
         "}\n";
 
@@ -137,7 +138,8 @@ public class KavyaGlEncoderBridge {
     private int oesTexId = 0;
 
     private int ovlProgram = 0;
-    private int oPosLoc = -1, oTexLoc = -1;
+    private int oPosLoc = -1, oTexLoc = -1, oMvpLoc = -1;
+    private final float[] ovlMvpMatrix = new float[16];
     private int ovlTexId = 0;
     private volatile boolean hasOverlayTex = false;
     private volatile Bitmap pendingOverlayBmp = null;
@@ -157,6 +159,7 @@ public class KavyaGlEncoderBridge {
     private volatile int camBufH = 1080;
     private volatile boolean isFrontCam = true;
     private volatile boolean mirrorBroadcastOverride = true;
+    private volatile boolean encoderPortraitRotate90 = false;
     private volatile int displayRotationDeg = 0;
     private volatile int extraRotationDeg = 0;
     private volatile int filterMode = 0; // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
@@ -233,6 +236,7 @@ public class KavyaGlEncoderBridge {
     public void updateDisplayRotation(int displayDeg) { this.displayRotationDeg = displayDeg; }
     public void toggleMirrorOverride() { mirrorBroadcastOverride = !mirrorBroadcastOverride; }
     public void setMirrorBroadcastOverride(boolean val) { this.mirrorBroadcastOverride = val; }
+    public void setEncoderPortraitRotate90(boolean on) { this.encoderPortraitRotate90 = on; }
     public boolean isMirrorOverrideActive() { return mirrorBroadcastOverride; }
     public void cycleExtraRotation() { extraRotationDeg = (extraRotationDeg + 90) % 360; }
     public int getExtraRotation() { return extraRotationDeg; }
@@ -332,6 +336,7 @@ public class KavyaGlEncoderBridge {
         ovlProgram = linkProgram(OVL_VERT_SHADER, OVL_FRAG_SHADER);
         oPosLoc = GLES20.glGetAttribLocation(ovlProgram, "aPosition");
         oTexLoc = GLES20.glGetAttribLocation(ovlProgram, "aTexCoord");
+        oMvpLoc = GLES20.glGetUniformLocation(ovlProgram, "uOvlMvpMatrix");
 
         int[] texIds = new int[2];
         GLES20.glGenTextures(2, texIds, 0);
@@ -402,13 +407,13 @@ public class KavyaGlEncoderBridge {
             uploadPendingOverlayIfAny();
 
             if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
-                renderScene(previewW, previewH, false);
+                renderScene(previewW, previewH, false, false);
                 EGL14.eglSwapBuffers(eglDisplay, previewEglSurface);
             }
 
             if (encodingActive && encoderEglSurface != EGL14.EGL_NO_SURFACE) {
                 EGL14.eglMakeCurrent(eglDisplay, encoderEglSurface, encoderEglSurface, eglContext);
-                renderScene(encoderW, encoderH, isFrontCam && mirrorBroadcastOverride);
+                renderScene(encoderW, encoderH, isFrontCam && mirrorBroadcastOverride, encoderPortraitRotate90);
                 long ptsNs = Math.max(0L, System.nanoTime() - streamStartNs);
                 EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, ptsNs);
                 EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface);
@@ -416,7 +421,7 @@ public class KavyaGlEncoderBridge {
         } catch (Throwable ignored) {}
     }
 
-    private void renderScene(int targetW, int targetH, boolean flipHorizontal) {
+    private void renderScene(int targetW, int targetH, boolean flipHorizontal, boolean rotate90LandscapeEnc) {
         GLES20.glViewport(0, 0, targetW, targetH);
         GLES20.glClearColor(0f, 0f, 0f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -431,12 +436,17 @@ public class KavyaGlEncoderBridge {
         float srcW = swapDim ? natH : natW;
         float srcH = swapDim ? natW : natH;
         float srcAspect = srcW / Math.max(1f, srcH);
-        float dstAspect = (float) targetW / Math.max(1f, targetH);
+        // When storing portrait inside a hardware landscape buffer (e.g. 3840x2160 + MediaMuxer orientationHint=90),
+        // logical destination aspect is portrait (targetH / targetW), then rotated +90 deg CCW!
+        float dstAspect = rotate90LandscapeEnc
+            ? ((float) targetH / Math.max(1f, (float) targetW))
+            : ((float) targetW / Math.max(1f, (float) targetH));
         float scaleX = 1f, scaleY = 1f;
         if (srcAspect > dstAspect) scaleX = srcAspect / dstAspect;
         else scaleY = dstAspect / srcAspect;
 
         Matrix.setIdentityM(mvpMatrix, 0);
+        if (rotate90LandscapeEnc) Matrix.rotateM(mvpMatrix, 0, 90f, 0f, 0f, 1f);
         if (flipHorizontal) scaleX = -scaleX;
         Matrix.scaleM(mvpMatrix, 0, scaleX, scaleY, 1f);
         if (rotDeg != 0) Matrix.rotateM(mvpMatrix, 0, rotDeg, 0f, 0f, 1f);
@@ -468,6 +478,9 @@ public class KavyaGlEncoderBridge {
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glUseProgram(ovlProgram);
+            Matrix.setIdentityM(ovlMvpMatrix, 0);
+            if (rotate90LandscapeEnc) Matrix.rotateM(ovlMvpMatrix, 0, 90f, 0f, 0f, 1f);
+            if (oMvpLoc >= 0) GLES20.glUniformMatrix4fv(oMvpLoc, 1, false, ovlMvpMatrix, 0);
             posBuf.position(0);
             GLES20.glEnableVertexAttribArray(oPosLoc);
             GLES20.glVertexAttribPointer(oPosLoc, 2, GLES20.GL_FLOAT, false, 0, posBuf);

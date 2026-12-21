@@ -422,8 +422,7 @@ function onLocationStateSync(prefix) {
   var ctry = cEl.value || "भारत";
   var st = sEl.value || "";
   var cities = (LOCATION_TREE[ctry] && LOCATION_TREE[ctry][st]) || ["अन्य शहर"];
-  ctEl.innerHTML = "<option value=\"\">— चुनें —</option>" +
-    cities.map(function(ct) { return "<option value=\"" + esc(ct) + "\">" + esc(ct) + "</option>"; }).join("");
+  ctEl.innerHTML = cities.map(function(ct, idxC) { return "<option value=\"" + esc(ct) + "\"" + (idxC === 0 ? " selected" : "") + ">" + esc(ct) + "</option>"; }).join("");
   onLocationCitySync(prefix);
 }
 
@@ -12890,14 +12889,23 @@ function renderSubmitModal() {
 
   var formHtml = "";
   if (state.submitTab === "poem") {
-    if (!activePoetObj) {
-      formHtml = "<div class=\"my-profile-card\" style=\"text-align:center;\"><p style=\"margin:0 0 10px;\">रचना पोस्ट करने से पहले अपनी सदस्य प्रोफ़ाइल व कवि चित्र बनाएँ।</p><button class=\"action-btn primary\" onclick=\"setSubmitTab(\'poet\')\">✒️ प्रोफ़ाइल बनाएँ →</button></div>";
-    } else {
+    var autoMemberNm = (activePoetObj && activePoetObj.name) || (state.currentUser && (state.currentUser.displayName || state.currentUser.name)) || userEmail.split("@")[0];
+    {
       var editingPendObj = state.editingMyPendingPoemId ? state.pendingPoems.find(function(x) { return x.id === state.editingMyPendingPoemId; }) : null;
       var editingOwnObj = editingPendObj || (state.editingMyPoemId ? state.poems.find(function(x) { return x.id === state.editingMyPoemId; }) : null);
+      var quickInlineProfileFields = (!activePoetObj)
+        ? ("<div style=\"padding:9px 11px; border-radius:12px; background:var(--gold-soft); border:1.5px solid var(--gold); margin-bottom:10px;\">" +
+            "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">✨ रचना के साथ आपकी कवि प्रोफ़ाइल स्वतः बन जाएगी (या ‘प्रोफ़ाइल व चित्र’ टैब से फ़ोटो जोड़ें):</div>" +
+            "<div class=\"two-fields\">" +
+              "<div class=\"field\" style=\"margin:0;\"><label>कवि का नाम *</label><input id=\"sub-poem-poet-name\" value=\"" + esc(autoMemberNm) + "\" placeholder=\"आपका साहित्यिक नाम\" /></div>" +
+              "<div class=\"field\" style=\"margin:0;\"><label>शहर / स्थान</label><input id=\"sub-poem-poet-city\" value=\"\" placeholder=\"जैसे: लखनऊ, उत्तर प्रदेश\" /></div>" +
+            "</div>" +
+          "</div>")
+        : "";
       formHtml =
         "<div class=\"form-box\">" +
-          "<h4 class=\"section-title\" style=\"margin-bottom:8px;\">" + (editingPendObj ? ("✏️ समीक्षाधीन रचना संपादित करें (“" + esc(editingPendObj.title) + "”)") : (editingOwnObj ? ("✏️ अपनी रचना संपादित करें (“" + esc(editingOwnObj.title) + "”)") : ("📜 नई रचना पोस्ट करें (" + esc(activePoetObj.name) + ")"))) + "</h4>" +
+          "<h4 class=\"section-title\" style=\"margin-bottom:8px;\">" + (editingPendObj ? ("✏️ समीक्षाधीन रचना संपादित करें (“" + esc(editingPendObj.title) + "”)") : (editingOwnObj ? ("✏️ अपनी रचना संपादित करें (“" + esc(editingOwnObj.title) + "”)") : ("📜 नई रचना पोस्ट करें (" + esc(autoMemberNm) + ")"))) + "</h4>" +
+          quickInlineProfileFields +
           "<div class=\"field\"><label>रचना का शीर्षक *</label><input id=\"sub-poem-title\" value=\"" + esc(editingOwnObj ? editingOwnObj.title : "") + "\" placeholder=\"जैसे: साँझ का दीपक\" /></div>" +
           "<div class=\"two-fields\">" +
             "<div class=\"field\"><label>विधा चुनें (काव्य एवं गद्य ड्रॉप-डाउन) *</label><select id=\"sub-poem-genre\">" + genres.map(function(g) { return "<option value=\"" + esc(g) + "\" " + ((editingOwnObj && editingOwnObj.genre === g) ? "selected" : "") + ">" + esc(g) + "</option>"; }).join("") + "</select></div>" +

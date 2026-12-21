@@ -132,7 +132,7 @@
       var poetsList = getAllPoetObjects().filter(function(pt) {
         if (!pt || !pt.name) return false;
         if (_blkKkPt.length && _blkKkPt.indexOf(String(pt.name).trim()) !== -1) return false;
-        if (getKoshPoemCnt(pt) < 1) return false;
+        if (!qPoet && getKoshPoemCnt(pt) < 1) return false;
         if (!qPoet) return true;
         return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || ""), qPoet) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.occupation || "")).toLowerCase().indexOf(qPoet) !== -1);
       });
@@ -4520,9 +4520,10 @@
     if (!userEmail) { showToast("कृपया पहले लॉगिन करें 🔐"); return; }
     var poetObj = getPoetByEmail(userEmail) || getPendingPoetByEmail(userEmail);
     if (!poetObj) {
-      // Auto-create minimal poet profile if missing so publishing never gets blocked
-      var autoNm = (state.currentUser && state.currentUser.displayName) || userEmail.split("@")[0];
-      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0, updatedAt: Date.now() };
+      var inlineNm = ((document.getElementById("sub-poem-poet-name") || { value: "" }).value || "").trim();
+      var inlineCt = ((document.getElementById("sub-poem-poet-city") || { value: "" }).value || "").trim();
+      var autoNm = inlineNm || (state.currentUser && (state.currentUser.displayName || state.currentUser.name)) || userEmail.split("@")[0];
+      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: inlineCt || "भारत", occupation: "कवि", photo: "", bio: "", views: 0, createdAt: Date.now(), updatedAt: Date.now() };
       state.poets.push(poetObj);
       if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, poetObj);
       saveLocalCache(true);
@@ -4624,8 +4625,8 @@
     var name = ((document.getElementById("sub-poet-name") || { value: "" }).value || "").trim();
     var birthLoc = readLocationCascadeValue("sub-birth");
     var currLoc = readLocationCascadeValue("sub-curr");
-    var city = currLoc.formatted;
-    if (!name || !city) { showToast("कृपया नाम और वर्तमान स्थान (शहर) चुनें"); return; }
+    var city = currLoc.formatted || (currLoc.obj && currLoc.obj.state) || "भारत";
+    if (!name) { showToast("कृपया अपना नाम एवं उपनाम लिखें"); return; }
 
     var existingPub = getPoetByEmail(userEmail);
     var existingPend = getPendingPoetByEmail(userEmail);

@@ -702,6 +702,11 @@
         "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:8px;\">कुल पंजीकृत/सक्रिय सदस्य: <strong>" + members.length + "</strong> (ताज़ा सक्रिय सबसे ऊपर)</div>" +
         members.map(function(m) {
           var ls = kcFormatLastSeen(m.lastActiveAt, m.isOffline);
+          var mEm = String(m.email || "").toLowerCase().trim();
+          var inPoetsDir = !!(mEm && (state.poets || []).some(function(pt) { return pt && String(pt.ownerEmail || "").toLowerCase().trim() === mEm; }));
+          var promBtn = (mEm && !inPoetsDir && typeof window.kcSafeArg === "function")
+            ? ("<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-size:11px; padding:4px 9px; white-space:nowrap;\" onclick=\"kcPromoteSocialUserToPoet(kcSafeDec('" + window.kcSafeArg(mEm) + "'), kcSafeDec('" + window.kcSafeArg(m.name || "") + "'), kcSafeDec('" + window.kcSafeArg(m.city || "") + "'))\">➕ कवि सूची में जोड़ें</button>")
+            : "";
           return "<div class=\"kc-mon-log-row\" style=\"display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;\">" +
             "<div style=\"min-width:0; flex:1;\">" +
               "<div style=\"font-weight:700; color:var(--text);\">" + escH(m.name) + " <span class=\"kc-lastseen-pill " + ls.cls + "\">" + escH(ls.text) + "</span></div>" +
@@ -712,6 +717,7 @@
                 (m.lastActiveAt ? (" • अंतिम समय: " + escH(kcFormatFullDateTime(m.lastActiveAt))) : "") +
               "</div>" +
             "</div>" +
+            promBtn +
           "</div>";
         }).join("");
     } else if (tele.adminSubTab === "timeline") {
@@ -769,6 +775,37 @@
       subBody +
     "</div>";
   }
+
+  window.kcPromoteSocialUserToPoet = function(email, name, city) {
+    var em = String(email || "").toLowerCase().trim();
+    if (!em || !window.state) return;
+    if ((state.poets || []).some(function(pt) { return pt && String(pt.ownerEmail || "").toLowerCase().trim() === em; })) {
+      if (typeof showToast === "function") showToast("यह रचनाकार पहले से कवि सूची में हैं ✓");
+      return;
+    }
+    var nm = String(name || em.split("@")[0]).trim();
+    var newPt = {
+      id: "poet_" + Date.now(),
+      ownerEmail: em,
+      name: nm,
+      city: String(city || "भारत").trim(),
+      occupation: "कवि",
+      photo: "",
+      bio: "",
+      views: 0,
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    };
+    state.poets.push(newPt);
+    state.poets.sort(function(a, b) { return String(a.name || "").localeCompare(String(b.name || ""), "hi"); });
+    if (typeof cloudSaveDoc === "function") {
+      cloudSaveDoc("poets", newPt.id, newPt).then(function(ok) {
+        if (typeof showToast === "function") showToast(ok ? ("✅ " + nm + " को कवि सूची में जोड़ दिया गया ✨") : "⚠️ सिंक कतार में रखा गया");
+        if (typeof renderAll === "function") renderAll();
+        refreshAdminMonitorIfOpen();
+      });
+    }
+  };
 
   function refreshAdminMonitorIfOpen() {
     var am = document.getElementById("admin-modal");

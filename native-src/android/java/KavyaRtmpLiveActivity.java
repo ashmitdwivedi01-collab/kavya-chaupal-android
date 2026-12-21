@@ -127,6 +127,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile int muxAudioTrack = -1;
     private volatile boolean muxerStarted = false;
     private volatile boolean muxGotFirstVideoKey = false;
+    private volatile boolean muxRotate90Portrait = false;
     private volatile long muxLastVideoPtsUs = -1L;
     private volatile long muxLastAudioPtsUs = -1L;
     private volatile String savedGalleryDisplayName = "";
@@ -1047,27 +1048,33 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             CameraCharacteristics ch = cm.getCameraCharacteristics(cid);
             StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             if (map != null) {
-                List<Size> allSizes = new ArrayList<>();
                 Size[] stSizes = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                if (stSizes != null) Collections.addAll(allSizes, stSizes);
                 Size[] mrSizes = map.getOutputSizes(android.media.MediaRecorder.class);
-                if (mrSizes != null) Collections.addAll(allSizes, mrSizes);
-                if (!allSizes.isEmpty()) {
+                List<Size> sizes = new ArrayList<>();
+                if (stSizes != null) for (Size s : stSizes) sizes.add(s);
+                if (mrSizes != null) for (Size s : mrSizes) {
+                    boolean dup = false;
+                    for (Size ex : sizes) { if (ex.getWidth() == s.getWidth() && ex.getHeight() == s.getHeight()) { dup = true; break; } }
+                    if (!dup) sizes.add(s);
+                }
+                if (!sizes.isEmpty()) {
                     boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
-                    boolean hw8k = wantUltra && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset)) && isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, isHorizontal ? 7680 : 4320, isHorizontal ? 4320 : 7680);
-                    boolean hw4k = wantUltra && (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, isHorizontal ? 3840 : 2160, isHorizontal ? 2160 : 3840) || isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, isHorizontal ? 3840 : 2160, isHorizontal ? 2160 : 3840));
+                    // Always check landscape hardware encoder capability (Qualcomm/MediaTek encode 4K/8K portrait rotated 90 deg!)
+                    boolean hw8k = wantUltra && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset)) && isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 7680, 4320);
+                    boolean hw4k = wantUltra && (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 3840, 2160) || isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 3840, 2160));
                     int maxLong = hw8k ? 7680 : (hw4k ? 3840 : 1920);
                     int maxShort = hw8k ? 4320 : (hw4k ? 2160 : 1080);
                     int wantLong = maxLong;
                     int wantShort = maxShort;
                     if ("480p".equalsIgnoreCase(qualityPreset)) { maxLong = 1280; maxShort = 720; wantLong = 1280; wantShort = 720; }
-                    Size best = allSizes.get(0); int bestDiff = Integer.MAX_VALUE;
-                    for (Size s : allSizes) {
+                    Size best = sizes.get(0); int bestDiff = Integer.MAX_VALUE;
+                    for (Size s : sizes) {
                         int sw = Math.max(s.getWidth(), s.getHeight()), sh = Math.min(s.getWidth(), s.getHeight());
                         if (sw > maxLong || sh > maxShort || sw < 640) continue;
                         try {
                             long minDur = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
-                            if (minDur > 100000000L) continue;
+                            if (minDur <= 0L) minDur = map.getOutputMinFrameDuration(android.media.MediaRecorder.class, s);
+                            if (minDur > 42000000L) continue;
                         } catch (Throwable ignoredFd) {}
                         float ar = (float) sw / Math.max(1f, sh);
                         int diff = Math.abs(sw - wantLong) + Math.abs(sh - wantShort) + (Math.abs(ar - (16f / 9f)) < 0.06f ? 0 : 1800);
@@ -1181,7 +1188,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             stopAndFinish(false);
             return;
         }
-        if (glBridge != null) glBridge.attachEncoderSurface(encSurface, outW, outH, streamStartNs);
+        if (glBridge != null) {
+            glBridge.setEncoderPortraitRotate90(localRecordOnly && muxRotate90Portrait);
+            glBridge.attachEncoderSurface(encSurface, outW, outH, streamStartNs);
+        }
         refreshBroadcastOverlay();
         setupAudioEncoderAndRecord();
 
@@ -1196,6 +1206,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 if (!recDir.exists()) recDir.mkdirs();
                 localMp4File = new File(recDir, "KC_Studio_" + System.currentTimeMillis() + ".mp4");
                 mediaMuxer = new MediaMuxer(localMp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
                 muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
             } catch (Throwable exM) { mediaMuxer = null; }
         }
@@ -1251,7 +1262,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 for (String t : info.getSupportedTypes()) {
                     if (mime.equalsIgnoreCase(t)) {
                         MediaCodecInfo.VideoCapabilities vc = info.getCapabilitiesForType(t).getVideoCapabilities();
-                        if (vc != null && vc.areSizeSupported(w, h) && vc.areSizeAndRateSupported(w, h, 24.0)) return true;
+                        if (vc != null && vc.areSizeAndRateSupported(w, h, VIDEO_FPS)) return true;
                     }
                 }
             }
@@ -1282,19 +1293,21 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     Integer facing = ch.get(CameraCharacteristics.LENS_FACING);
                     StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                     if (map == null || facing == null) continue;
-                    List<Size> szList = new ArrayList<>();
                     Size[] stS = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                    if (stS != null) Collections.addAll(szList, stS);
                     Size[] mrS = map.getOutputSizes(android.media.MediaRecorder.class);
-                    if (mrS != null) Collections.addAll(szList, mrS);
-                    if (szList.isEmpty()) continue;
+                    List<Size> sizes = new ArrayList<>();
+                    if (stS != null) for (Size s : stS) sizes.add(s);
+                    if (mrS != null) for (Size s : mrS) sizes.add(s);
+                    if (sizes.isEmpty()) continue;
                     int maxL = 0, maxS = 0;
-                    for (Size s : szList) {
+                    for (Size s : sizes) {
                         int sw = Math.max(s.getWidth(), s.getHeight());
                         int sh = Math.min(s.getWidth(), s.getHeight());
+                        if (sw > 7680 || sh > 4320) continue;
                         try {
-                            long md = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
-                            if (md > 100000000L) continue;
+                            long md = map.getOutputMinFrameDuration(android.media.MediaRecorder.class, s);
+                            if (md <= 0L) md = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
+                            if (md > 42000000L) continue;
                         } catch (Throwable ignoredMd) {}
                         if ((long) sw * sh > (long) maxL * maxS) { maxL = sw; maxS = sh; }
                     }
@@ -1329,20 +1342,22 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
         boolean want8k = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
 
+        muxRotate90Portrait = false;
         List<Object[]> attempts = new ArrayList<>();
         if (want8k && freeMb >= 1400L && camLong >= 7000 && camShort >= 3800) {
-            int w8 = isHorizontal ? 7680 : 4320, h8 = isHorizontal ? 4320 : 7680;
-            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, w8, h8)) {
-                attempts.add(new Object[]{w8, h8, 52000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "8K HEVC"});
+            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 7680, 4320)) {
+                // Always encode 8K in native hardware landscape 7680x4320 (+90deg mux hint for portrait!)
+                attempts.add(new Object[]{7680, 4320, 52000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "8K HEVC", !isHorizontal});
             }
         }
         if (wantUltra && freeMb >= 650L && camLong >= 3200 && camShort >= 1800) {
-            int w4 = isHorizontal ? 3840 : 2160, h4 = isHorizontal ? 2160 : 3840;
-            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, w4, h4)) {
-                attempts.add(new Object[]{w4, h4, 32000, MediaFormat.MIMETYPE_VIDEO_AVC, 3, "4K H.264"});
+            // Qualcomm Snapdragon (e.g. Redmi Note 10 Pro Max) & MediaTek require landscape 3840x2160 + MediaMuxer orientationHint(90) for 4K portrait!
+            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 3840, 2160)) {
+                attempts.add(new Object[]{3840, 2160, 34000, MediaFormat.MIMETYPE_VIDEO_AVC, 3, "4K UHD", !isHorizontal});
+                attempts.add(new Object[]{3840, 2160, 28000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "4K UHD", !isHorizontal});
             }
-            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, w4, h4)) {
-                attempts.add(new Object[]{w4, h4, 24000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "4K HEVC"});
+            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 3840, 2160)) {
+                attempts.add(new Object[]{3840, 2160, 24000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "4K HEVC", !isHorizontal});
             }
         }
         if (localRecordOnly) {
@@ -1401,6 +1416,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 enc.start();
                 videoEncoder = enc; outW = tw; outH = th; videoBitrateKbps = tkbps;
                 activeVideoMime = mime; activeQualityBadge = badge;
+                muxRotate90Portrait = (a.length > 6 && Boolean.TRUE.equals(a[6]));
                 if (localRecordOnly && wantUltra) {
                     boolean picked8k = "8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset);
                     if ((picked8k && !badge.startsWith("8K")) || ("4k".equalsIgnoreCase(qualityPreset) && !badge.startsWith("4K"))) {

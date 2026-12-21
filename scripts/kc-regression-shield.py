@@ -272,9 +272,14 @@ def main():
     check(os.path.isdir(os.path.join(ROOT, "native-src/android/java")) and len([f for f in os.listdir(os.path.join(ROOT, "native-src/android/java")) if f.endswith(".java")]) >= 12, "REGRESSION: native-src/android/java/ missing Java modules!")
 
 
-    # 20. Redmi Note 10 Pro Max 4K MediaRecorder/SurfaceTexture Unlock & Sticky Live Preview Stage
-    check("map.getOutputSizes(android.media.MediaRecorder.class)" in yml and "vc.areSizeSupported(w, h)" in yml, "REGRESSION: MediaRecorder 4K size union or 24fps HW encoder check missing!")
-    check("position: sticky; top: 54px;" in read("www/css/03-studio-media-shelves.css") and "बैक कैमरा (4K) चुनें" in j02, "REGRESSION: Sticky live Studio preview stage or 1-tap Back Camera 4K switch missing!")
+    # 20. True 4K Portrait Hardware Encoding, Sticky Split-Live Studio, <30ms Instant Boot & Zero-Friction New Poet Flow
+    check("encoderPortraitRotate90" in yml and "uOvlMvpMatrix" in yml and "setOrientationHint(90)" in yml, "REGRESSION: True 4K/8K portrait landscape-rotation hardware encoding missing!")
+    check("android.media.MediaRecorder.class" in yml, "REGRESSION: Xiaomi/MIUI 4K MediaRecorder Camera2 size probe missing!")
+    check("kc-studio-split-pin" in j02 and "togglePinPreview" in j02 and "kc-studio-split-pin" in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Sticky split-live studio preview layout missing!")
+    check("var CUR_EPOCH = Number(window.KC_BUILD_EPOCH || 0);" in idx and "var CUR_EPOCH = 1801400000000;" not in idx, "REGRESSION: Hardcoded CUR_EPOCH = 1801400000000 OTA double-load bug returned!")
+    check("kc-instant-first-paint-v47" in idx, "REGRESSION: <30ms inline Instant-Cache First-Paint missing in index.html!")
+    check("quickInlineProfileFields" in j01 and "if (!qPoet && getKoshPoemCnt(pt) < 1) return false;" in read("www/js/04-chhand-matra-engine.js"), "REGRESSION: Zero-friction new-user poem posting or 0-poem poet search missing!")
+    check("kcPromoteSocialUserToPoet" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: 1-tap Live Monitor Promote-to-Poet button missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

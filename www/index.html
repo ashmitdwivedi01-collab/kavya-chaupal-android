@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000046;
+    window.KC_BUILD_EPOCH = 1801400000047;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -304,6 +304,56 @@
         <span class="section-hint" id="poems-count-label"></span>
       </div>
       <div class="cards-grid two-col" id="poems-grid"><div class="kc-boot-skel-wrap"><div class="kc-boot-skel"></div><div class="kc-boot-skel"></div></div></div>
+      <script id="kc-instant-first-paint-v47">
+      (function(){
+        try {
+          var raw = localStorage.getItem("kavya_chaupal_v6_cache");
+          if (!raw || raw.length < 40) return;
+          var c = JSON.parse(raw);
+          if (!c || !Array.isArray(c.poems) || !c.poems.length) return;
+          var esc = function(s){ return String(s || "").replace(/[&<>"']/g, function(m){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); };
+          var ids = Array.isArray(c.chaupalSahityaIds) ? c.chaupalSahityaIds : ((c.settings && Array.isArray(c.settings.chaupalSahityaIds)) ? c.settings.chaupalSahityaIds : []);
+          var pNms = Array.isArray(c.chaupalSahityaPoets) ? c.chaupalSahityaPoets : ((c.settings && Array.isArray(c.settings.chaupalSahityaPoets)) ? c.settings.chaupalSahityaPoets : []);
+          var idSet = {}; for (var i = 0; i < ids.length; i++) idSet[ids[i]] = 1;
+          var pSet = {}; for (var j = 0; j < pNms.length; j++) pSet[String(pNms[j] || "").trim().toLowerCase()] = 1;
+          var list = (ids.length || pNms.length)
+            ? c.poems.filter(function(p){ return p && (idSet[p.id] || pSet[String(p.poet || "").trim().toLowerCase()]); })
+            : c.poems;
+          if (!list.length) list = c.poems;
+          var ms = document.getElementById("kc-darbar-metrics-strip");
+          if (ms) {
+            ms.innerHTML =
+              '<div class="kc-metric-pill"><div class="kc-metric-num">' + list.length + '</div><div class="kc-metric-lbl">चौपाल साहित्य</div></div>' +
+              '<div class="kc-metric-pill"><div class="kc-metric-num">' + c.poems.length + '</div><div class="kc-metric-lbl">काव्य कोष</div></div>' +
+              '<div class="kc-metric-pill"><div class="kc-metric-num">' + (Array.isArray(c.poets) ? c.poets.length : 0) + '</div><div class="kc-metric-lbl">रचनाकार</div></div>' +
+              '<div class="kc-metric-pill"><div class="kc-metric-num">' + (Array.isArray(c.events) ? c.events.length : 0) + '</div><div class="kc-metric-lbl">कार्यक्रम</div></div>';
+          }
+          var grid = document.getElementById("poems-grid");
+          if (grid) {
+            grid.innerHTML = list.slice(0, 6).map(function(p){
+              var cov = (p.customCover && /^https?:\/\//i.test(p.customCover)) ? p.customCover : ((p.aiBhavImage && /^https?:\/\//i.test(p.aiBhavImage)) ? p.aiBhavImage : ((p.bhavImage && /^https?:\/\//i.test(p.bhavImage)) ? p.bhavImage : ""));
+              var snip = String(p.content || "").split(/\r?\n/).filter(Boolean).slice(0, 2).join("\n");
+              return '<article class="poem-card" onclick="if(window.openReader)openReader(\'' + esc(p.id) + '\')">' +
+                (cov ? '<div class="poem-thumb"><img src="' + esc(cov) + '" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" /></div>' : '') +
+                '<div class="poem-card-body">' +
+                  '<div class="poem-card-top"><span class="genre-tag">' + esc(p.genre || "कविता") + '</span></div>' +
+                  '<h3 class="poem-title">' + esc(p.title || "रचना") + '</h3>' +
+                  '<div class="poem-poet">✒️ ' + esc(p.poet || "") + '</div>' +
+                  '<div class="poem-excerpt">' + esc(snip) + '</div>' +
+                '</div>' +
+              '</article>';
+            }).join("");
+          }
+          if (c.currentUser && c.currentUser.email) {
+            var av = document.getElementById("kc-hdr-av-inner");
+            if (av) {
+              var nm0 = c.currentUser.displayName || c.currentUser.name || c.currentUser.email;
+              av.textContent = String(nm0).trim().charAt(0).toUpperCase();
+            }
+          }
+        } catch (eFp) {}
+      })();
+      </script>
     </section>
 
     <!-- TAB: KAVYA KOSH (अन्य सभी कवि एवं संपूर्ण रचना कोष) -->
@@ -837,9 +887,12 @@
 (function() {
     try {
       if (window.KC_PLAY_STORE_BUILD) return;
-      var CUR_EPOCH = 1801400000000;
+      var CUR_EPOCH = Number(window.KC_BUILD_EPOCH || 0);
       var savedEpoch = parseInt(localStorage.getItem("kc_applied_bundle_epoch") || "0", 10);
-      if (savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
+      if (savedEpoch > 0 && savedEpoch <= CUR_EPOCH) {
+        try { localStorage.removeItem("kc_applied_bundle_epoch"); localStorage.removeItem("kc_applied_bundle_ver"); } catch (eClrEp) {}
+      }
+      if (CUR_EPOCH > 0 && savedEpoch > CUR_EPOCH && !window.__KC_OTA_BOOTED__ && window.indexedDB) {
         var req = indexedDB.open("kc_ota_store_db_v1", 1);
         req.onsuccess = function() {
           try {

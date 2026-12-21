@@ -872,8 +872,8 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs16-prog-track { height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); overflow: hidden; margin-top: 6px; }
 #kcs16-upload-fill { height: 100%; width: 6%; background: linear-gradient(90deg, #FDE047, #4ADE80); transition: width 0.2s ease; }
 
-#kcs18-stage { position: sticky; top: 54px; z-index: 24; background: radial-gradient(circle at 50% 25%, #4A0E17 0%, #1C0509 62%, #0B0204 100%); border: 2px solid #E5B95C; overflow: hidden; margin: 0 auto; user-select: none; box-shadow: 0 10px 26px rgba(28, 4, 8, 0.36); transform: translateZ(0); }
-#kcs18-stage.ori-vertical { width: 100%; max-width: 340px; height: 46vh; max-height: 390px; min-height: 270px; border-radius: 20px; }
+#kcs18-stage { position: relative; background: radial-gradient(circle at 50% 25%, #4A0E17 0%, #1C0509 62%, #0B0204 100%); border: 2px solid #E5B95C; overflow: hidden; margin: 0 auto; user-select: none; box-shadow: 0 14px 36px rgba(28, 4, 8, 0.42); transform: translateZ(0); }
+#kcs18-stage.ori-vertical { width: 100%; max-width: 390px; aspect-ratio: 9 / 16; border-radius: 22px; }
 #kcs18-stage.ori-horizontal { width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; }
 #kcs18-stage.stage-fullscreen, #kcs18-stage:fullscreen, #kcs18-stage:-webkit-full-screen { position: fixed !important; inset: 0 !important; z-index: 10065 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; border-radius: 0 !important; border: none !important; margin: 0 !important; }
 #kcs18-stage.ring-light-on { box-shadow: inset 0 0 0 9px rgba(255, 244, 214, 0.94), inset 0 0 46px rgba(255, 236, 179, 0.7), 0 14px 36px rgba(28, 4, 8, 0.42) !important; }
@@ -1609,4 +1609,54 @@ body.kc-vid-fs-open {
   font-weight: 800;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+
+
+/* ==================== v47 PRO CAMERA SPLIT-LIVE STUDIO (PREVIEW ALWAYS VISIBLE WHILE EDITING!) ==================== */
+.kcs18-shell.kc-studio-split-pin {
+  gap: 6px !important;
+  padding-bottom: 6px !important;
+}
+.kcs18-shell.kc-studio-split-pin #kcs18-stage.ori-vertical {
+  position: sticky;
+  top: 4px;
+  z-index: 20;
+  height: 45vh;
+  max-height: 410px;
+  min-height: 250px;
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 9 / 16;
+  margin: 0 auto;
+  border-radius: 18px;
+}
+.kcs18-shell.kc-studio-split-pin #kcs18-stage.ori-horizontal {
+  position: sticky;
+  top: 4px;
+  z-index: 20;
+  max-height: 36vh;
+  margin: 0 auto;
+}
+.kcs18-shell.kc-studio-split-pin .kcs18-dock-tabs {
+  position: sticky;
+  top: calc(45vh + 8px);
+  z-index: 19;
+  background: var(--bg);
+  padding: 4px 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.kcs18-shell.kc-studio-split-pin .kcs18-dock-tabs::-webkit-scrollbar { display: none; }
+.kcs18-shell.kc-studio-split-pin .kcs18-dock-tab {
+  flex-shrink: 0;
+  padding: 6px 10px !important;
+  font-size: 11.5px !important;
+}
+.kcs18-shell.kc-studio-split-pin #kcs18-dock-body {
+  max-height: 36vh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 11px !important;
+  border-radius: 16px;
 }

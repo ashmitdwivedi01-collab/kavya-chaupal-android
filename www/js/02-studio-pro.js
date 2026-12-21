@@ -40,13 +40,13 @@
   ];
 
   var STUDIO_FILTERS = [
-    { id: "studio_hd",    label: "📺 टीवी-मास्टर HD",         css: "contrast(1.09) saturate(1.12) brightness(1.00)", beauty: 0.50 },
-    { id: "beauty_glow",  label: "✨ ऑटो फेस-ग्लो (ब्यूटी)", css: "contrast(1.06) saturate(1.10) brightness(1.02)", beauty: 0.72 },
-    { id: "soft_glam",    label: "🌸 मखमली निखार (सॉफ्ट)",   css: "contrast(1.04) saturate(1.12) brightness(1.03)", beauty: 0.90 },
-    { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "contrast(1.04) saturate(1.05) brightness(1.00)", beauty: 0.15 },
-    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "contrast(1.08) saturate(1.14) brightness(1.01) sepia(0.08)", beauty: 0.35 },
-    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.14) saturate(1.15) brightness(0.99)", beauty: 0.25 },
-    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.20) brightness(1.02)", beauty: 0.20 }
+    { id: "beauty_glow",  label: "✨ ऑटो फेस-ग्लो (ब्यूटी)", css: "brightness(1.09) contrast(1.04) saturate(1.10) sepia(0.05)", beauty: 0.72 },
+    { id: "soft_glam",    label: "🌸 मखमली निखार (सॉफ्ट)",   css: "brightness(1.12) contrast(1.02) saturate(1.14) sepia(0.08)", beauty: 0.90 },
+    { id: "studio_hd",    label: "☀️ स्टूडियो पोर्ट्रेट HD",   css: "brightness(1.07) contrast(1.09) saturate(1.12)", beauty: 0.45 },
+    { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "brightness(1.02) contrast(1.03) saturate(1.04)", beauty: 0.15 },
+    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "brightness(1.06) contrast(1.06) saturate(1.16) sepia(0.12)", beauty: 0.35 },
+    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.12) saturate(1.15) brightness(1.03) sepia(0.06)", beauty: 0.25 },
+    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.18) brightness(1.06)", beauty: 0.20 }
   ];
 
   var MUSIC_DB_NAME = "KavyaChaupalMusicDB";
@@ -282,9 +282,10 @@
         showGrid: false,
         showLowerThird: true,
         lowerThirdStyle: "royal",
-        activeFilter: "studio_hd", beautyLevel: 65, ringLightMode: "daylight",
+        activeFilter: "beauty_glow", beautyLevel: 70, ringLightMode: "daylight",
         countdownSec: 3,
         qualityMode: "hd",
+        pinPreviewWhileEditing: true,
         nativeRecQuality: (function(){ try { return localStorage.getItem("kc_studio_native_rec_q_v1") || "auto_max"; } catch (e) { return "auto_max"; } })(),
 
         lowerThirdPoet: owner.name || "काव्य चौपाल कवि",
@@ -1340,9 +1341,10 @@
     if (f && f.css && f.css !== "none") parts.push(f.css);
     var bLvl = (typeof st.beautyLevel === "number") ? st.beautyLevel : 70;
     if (bLvl > 0 && st.activeFilter !== "classic_bw") {
-      var br = (1 + (bLvl / 100) * 0.08).toFixed(2);
-      var sa = (1 + (bLvl / 100) * 0.06).toFixed(2);
-      parts.push("brightness(" + br + ") saturate(" + sa + ")");
+      var br = (1 + (bLvl / 100) * 0.035).toFixed(3);
+      var ct = (1 + (bLvl / 100) * 0.045).toFixed(3);
+      var sa = (1 + (bLvl / 100) * 0.045).toFixed(3);
+      parts.push("brightness(" + br + ") contrast(" + ct + ") saturate(" + sa + ")");
     }
     if (st.ringLight) parts.push("brightness(1.10) contrast(1.03)");
     return parts.length ? parts.join(" ") : "none";
@@ -4478,8 +4480,7 @@
           "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)</div>" +
           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:7px; line-height:1.45;\">" +
             (devCaps
-              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt +
-                 " <button type=\"button\" class=\"kcs18-chip\" style=\"padding:2px 8px; font-size:10.5px; margin-left:4px; border-color:var(--primary);\" onclick=\"kcs16Action('switchCam')\">🔄 " + (curCamIsBack ? "फ्रंट कैमरा चुनें" : "बैक कैमरा (4K) चुनें") + "</button>")
+              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + (curCamIsBack ? "" : "<br/>💡 ज़्यादातर फ़ोनों में असली 4K/8K केवल <strong>बैक कैमरे</strong> पर मिलता है।"))
               : "ℹ️ वास्तविक 8K/4K आपके फ़ोन के कैमरा सेंसर व हार्डवेयर चिप पर निर्भर करता है — अनुपलब्ध होने पर ऐप बिना हैंग हुए अधिकतम 1080p TV-Master (18 Mbps) रिकॉर्ड करेगा।") +
           "</div>" +
           "<div class=\"kcs18-chip-row\">" +
@@ -4901,7 +4902,7 @@
     var gCnt = Object.keys(st.guestPeers || {}).length;
 
     box.innerHTML =
-      "<div class=\"kcs18-shell\">" +
+      "<div class=\"kcs18-shell " + (st.pinPreviewWhileEditing !== false && !st.liveFullscreen ? "kc-studio-split-pin" : "") + "\">" +
         topbarHtml +
         "<div id=\"kcs16-upload-banner\"><div id=\"kcs16-upload-text\" style=\"font-size:12.5px; font-weight:700;\"></div><div class=\"kcs16-prog-track\"><div id=\"kcs16-upload-fill\"></div></div></div>" +
         endChoiceHtml +
@@ -4977,6 +4978,7 @@
           "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "audio" ? "active" : "") + "\" onclick=\"kcs16Action('dock','audio')\">🎵 संगीत</button>" +
           "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "tp" ? "active" : "") + "\" onclick=\"kcs16Action('dock','tp')\">📜 पट्टी व पाठ</button>" +
           "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "livecfg" ? "active" : "") + "\" onclick=\"kcs16Action('dock','livecfg')\">📡 लाइव</button>" +
+          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.pinPreviewWhileEditing !== false ? "active" : "") + "\" title=\"लाइव प्रीव्यू ऊपर पिन रखें\" onclick=\"kcs16Action('togglePinPreview')\">" + (st.pinPreviewWhileEditing !== false ? "📌 पिन: ON" : "📌 पिन") + "</button>" +
         "</div>" +
         "<div class=\"kcs18-panel\" id=\"kcs18-dock-body\">" + buildDockBodyHTML() + "</div>" +
       "</div>";
@@ -5057,6 +5059,17 @@
   window.kcs16Action = function(act, val) {
     var st = ensureStudioState();
     if (act === "subMode") { st.subMode = val || "record"; if (val === "live") { st.dockTab = "livecfg"; if (!st.liveSourceMode) st.liveSourceMode = "rtmp"; } renderStudioPane(); return; }
+    if (act === "togglePinPreview") {
+      st.pinPreviewWhileEditing = !(st.pinPreviewWhileEditing !== false);
+      var shEl = document.querySelector(".kcs18-shell");
+      if (shEl) shEl.classList.toggle("kc-studio-split-pin", !!st.pinPreviewWhileEditing);
+      document.querySelectorAll(".kcs18-dock-tab[onclick*=\"'togglePinPreview'\"]").forEach(function(b) {
+        b.classList.toggle("active", !!st.pinPreviewWhileEditing);
+        b.textContent = st.pinPreviewWhileEditing ? "📌 पिन: ON" : "📌 पिन";
+      });
+      toast(st.pinPreviewWhileEditing ? "📌 लाइव प्रीव्यू ऊपर पिन — सेटिंग बदलते समय चेहरा लाइव देखें ✓" : "↕️ सामान्य स्क्रॉल मोड सक्रिय");
+      return;
+    }
     if (act === "dock") {
       st.dockTab = val || "look";
       var dbEl = document.getElementById("kcs18-dock-body");
@@ -5086,7 +5099,7 @@
     if (act === "switchCam") {
       if (st.isRecording) { toast("रिकॉर्डिंग रोककर कैमरा पलटें"); return; }
       st.facingMode = (st.facingMode === "user") ? "environment" : "user";
-      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय (4K तैयार)"); var dSw = document.getElementById("kcs18-dock-body"); if (dSw && st.dockTab === "look") dSw.innerHTML = buildDockBodyHTML(); syncStageHudInPlace(); }).catch(function() {});
+      startStudioCamera(true).then(function(ns) { replaceTrackOnAllStudioPeers(ns); if (st.subMode === "guest") bindGuestStageStreams(); toast(st.facingMode === "user" ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय"); syncStageHudInPlace(); }).catch(function() {});
       return;
     }
     if (act === "toggleMic") {
