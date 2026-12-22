@@ -181,28 +181,14 @@ public class MainActivity extends BridgeActivity {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
+            // [v94] Respect user's hardware volume buttons 100% — NEVER force STREAM_VOICE_CALL volume down!
+            // Keep instant headset plug/unplug routing sync intact; Android hardware AEC handles echo cleanly.
             boolean curHs = kcHasExternalHeadset(am);
             if (kcInCallAudioMode && curHs != kcLastHeadsetState) {
                 kcApplyCallAudioRouting(kcLastWantSpeaker);
             }
-            if (curHs) level = 0;
-            if (level == kcBareLoudspeakerGuardLvl) return;
-            int stream = AudioManager.STREAM_VOICE_CALL;
-            int maxV = am.getStreamMaxVolume(stream);
-            if (maxV <= 1) return;
-            if (level <= 0) {
-                if (kcSavedCallVol >= 0) {
-                    try { am.setStreamVolume(stream, Math.min(maxV, kcSavedCallVol), 0); } catch (Throwable ignored) {}
-                    kcSavedCallVol = -1;
-                }
-                kcBareLoudspeakerGuardLvl = 0;
-                return;
-            }
-            if (kcSavedCallVol < 0) kcSavedCallVol = am.getStreamVolume(stream);
-            float frac = (level >= 2) ? 0.24f : 0.50f;
-            int capV = Math.max(1, Math.round(maxV * frac));
-            am.setStreamVolume(stream, Math.min(kcSavedCallVol, capV), 0);
-            kcBareLoudspeakerGuardLvl = level;
+            kcBareLoudspeakerGuardLvl = 0;
+            kcSavedCallVol = -1;
         } catch (Throwable ignored) {}
         }
     }

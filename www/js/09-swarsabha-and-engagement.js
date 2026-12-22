@@ -1232,13 +1232,8 @@
 
   function ssComputeSafeRemoteVolume() {
     if (ssState.speakerAudioMuted) return 0;
-    var amSpk = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-    if (!amSpk || ssState.muted) return 1.0;
-    if (ssIsHeadsetActiveNow() || ssState.useEarpiece) return 1.0;
-    // Bare loudspeaker with open mic: prevent acoustic echo bleed into mic!
-    // Active local speech ducks remote loudspeaker to 0.12 for 480ms; idle open mic caps loudspeaker at 0.42!
-    var localSpeakingNow = !!(ssState._localSpeakingUntilMs && Date.now() < ssState._localSpeakingUntilMs);
-    return localSpeakingNow ? 0.12 : 0.42;
+    // [v94] Clear, steady, full voice volume for ALL speakers & listeners (Android hardware AEC handles echo — ZERO volume pumping!)
+    return 1.0;
   }
 
   window.ssToggleAudioOutputRoute = function() {
@@ -2892,7 +2887,9 @@
           }
           var audioChangedSrv = false;
           var nowSrv = ssServerNow();
+          if (!ssState._edgeMissCount) ssState._edgeMissCount = {};
           Object.keys(jS.stageSpeakers).forEach(function(spId) {
+            ssState._edgeMissCount[spId] = 0;
             if ((ssState._explicitLeftIds && ssState._explicitLeftIds[spId]) || (ssState._explicitListenerIds && ssState._explicitListenerIds[spId])) return;
             var sp = jS.stageSpeakers[spId];
             if (!sp || !sp.peerId || sp.present === false) return;
@@ -2912,16 +2909,32 @@
               if (trackChg || (justUnmutedSrv && (!ssState.sfuRemoteSubs || !ssState.sfuRemoteSubs[spId]))) audioChangedSrv = true;
             }
           });
-          Object.keys(ssState.participants || {}).forEach(function(exId) {
-            if (exId === ssState.myPeerId || jS.stageSpeakers[exId]) return;
-            var exP = ssState.participants[exId];
-            var exIsSpk = exP && (exP.role === "host" || exP.role === "cohost" || exP.role === "speaker");
-            if (exIsSpk && exP.sfuActive && (_isListenerEng || (exP.sfuTrackName && (nowSrv - Number(exP.joinedAt || 0)) > 15000))) {
-              delete ssState.participants[exId];
-              uiDirtySrv = true;
-              audioChangedSrv = true;
-            }
-          });
+          // [v94 ANTI-FLICKER SHIELD]
+          // 1) Host/Co-Host/Speakers have live strongly-consistent Firestore `unsubParts` — NEVER let eventually-consistent Edge KV delete an active speaker!
+          // 2) Listeners prune a speaker immediately if kicked, or cleanly after 3 consecutive absent Edge polls (~15-36s) without any circular MediaStream lock!
+          if (_isListenerEng) {
+            Object.keys(ssState.participants || {}).forEach(function(exId) {
+              if (exId === ssState.myPeerId || jS.stageSpeakers[exId]) { ssState._edgeMissCount[exId] = 0; return; }
+              var exP = ssState.participants[exId];
+              var exIsSpk = exP && (exP.role === "host" || exP.role === "cohost" || exP.role === "speaker");
+              if (!exIsSpk) return;
+              var isKickedE = !!(jS.kickedPeers && jS.kickedPeers[exId]);
+              if (isKickedE) {
+                delete ssState.participants[exId];
+                delete ssState._edgeMissCount[exId];
+                uiDirtySrv = true;
+                audioChangedSrv = true;
+                return;
+              }
+              ssState._edgeMissCount[exId] = (ssState._edgeMissCount[exId] || 0) + 1;
+              if (ssState._edgeMissCount[exId] >= 3) {
+                delete ssState.participants[exId];
+                delete ssState._edgeMissCount[exId];
+                uiDirtySrv = true;
+                audioChangedSrv = true;
+              }
+            });
+          }
           if (audioChangedSrv) syncWebRTCPeers();
         }
         if (uiDirtySrv) renderSwarSabhaRoom();
@@ -2946,15 +2959,6 @@
         });
         ssState.anySpeakingNow = speakingNow.length > 0;
         ssSyncSpeakerDuckVolume();
-        var spkBar = document.getElementById("ss-live-speaking-pill");
-        if (spkBar) {
-          if (speakingNow.length) {
-            spkBar.style.display = "inline-flex";
-            spkBar.textContent = "🔊 बोल रहे हैं: " + speakingNow.slice(0, 2).join(", ");
-          } else {
-            spkBar.style.display = "none";
-          }
-        }
       };
       // Zero-interference native WebRTC getStats() audioLevel across SFU + P2P!
       var pcs = [];
@@ -5697,12 +5701,9 @@
     var baseVol = (rm && typeof rm.volume === "number")
       ? Math.max(0.02, Math.min(0.60, Number(rm.volume)))
       : ((window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22);
-    var playVol = ssState.anySpeakingNow ? (baseVol * 0.55) : baseVol;
-    var amSpkM = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-    if (amSpkM && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece) {
-      playVol = Math.min(playVol, 0.08);
-    }
-    var clampedVol = Math.max(0.01, Math.min(0.60, playVol));
+    // [v94] Gentle speech ducking (65% while speaking, full baseVol while silent) — clearly audible for ALL speakers & listeners!
+    var playVol = ssState.anySpeakingNow ? (baseVol * 0.65) : baseVol;
+    var clampedVol = Math.max(0.04, Math.min(0.60, playVol));
     el.volume = clampedVol;
     if (ssState.recGains && ssState.recGains.__bgmusic__) {
       try { ssState.recGains.__bgmusic__.gain.value = ssState.anySpeakingNow ? Math.max(0.10, baseVol * 0.65) : Math.max(0.18, baseVol * 1.15); } catch (eRg2) {}
@@ -6129,6 +6130,7 @@
     ssState.sfuRebuildStreak = 0;
     ssState.sfuLastRebuildAt = 0;
     ssState._endingRoomId = "";
+    ssState._edgeMissCount = {};
     ssState.chatMsgs = [];
     ssState.unreadChatCount = 0;
     ssState.lastReadChatCount = 0;
@@ -6349,7 +6351,6 @@
       '<div class="ss-mandap-card">' +
         '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">' +
           '<strong style="font-size:13.5px; color:#FCE49C;">🎙️ काव्य-मंच (सूत्रधार, सह-सूत्रधार व वाचक • ' + speakers.length + ')</strong>' +
-          '<span id="ss-live-speaking-pill" style="display:none;align-items:center;gap:4px;padding:3px 9px;border-radius:99px;background:rgba(34,197,94,0.22);border:1px solid #4ADE80;color:#86EFAC;font-size:11px;font-weight:800;"></span>' +
           (canMod && raisedHands.length ? '<button type="button" class="ss-hdr-pill gold" onclick="ssToggleDrawer(\'hands\')">✋ ' + raisedHands.length + ' अनुरोध</button>' : '') +
         '</div>' +
         (canMod ? '<div style="font-size:11px; color:rgba(255,249,236,0.72); margin-top:3px;">किसी भी प्रतिभागी पर टैप कर उन्हें सह-सूत्रधार बनाएँ, मौन करें या सभा से हटाएँ।</div>' : '') +

@@ -2709,6 +2709,13 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
     }
     if (kvRoom && kvRoom.active !== false) {
       const kvSp = (kvRoom.stageSpeakers && typeof kvRoom.stageSpeakers === "object") ? Object.assign({}, kvRoom.stageSpeakers) : {};
+      if (cachedPre && cachedPre.obj && cachedPre.obj.stageSpeakers && typeof cachedPre.obj.stageSpeakers === "object") {
+        for (const [mK, mV] of Object.entries(cachedPre.obj.stageSpeakers)) {
+          if (mK !== peerId && (!kvSp[mK] || Number((mV && mV.lastSeen) || 0) > Number((kvSp[mK] && kvSp[mK].lastSeen) || 0))) {
+            kvSp[mK] = mV;
+          }
+        }
+      }
       if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
       kvRoom.stageSpeakers = kvSp;
       kvRoom.updatedAt = now;
@@ -2797,10 +2804,22 @@ async function handleSfuRoomMetaUpdate(req, env) {
         }
       }
       if (kvRoom && kvRoom.active !== false) {
+        const memNowM = _ssRoomStateMem.get(roomId);
         const mergedKv = Object.assign({}, kvRoom, safePatch);
+        // [v94] Never let an eventually-consistent stale KV read drop a live speaker during a music/meta update!
+        const spFromKv = (kvRoom.stageSpeakers && typeof kvRoom.stageSpeakers === "object") ? kvRoom.stageSpeakers : {};
+        const spFromMem = (memNowM && memNowM.obj && memNowM.obj.stageSpeakers && typeof memNowM.obj.stageSpeakers === "object") ? memNowM.obj.stageSpeakers : {};
+        const mergedSp = Object.assign({}, spFromKv);
+        for (const [spK, spV] of Object.entries(spFromMem)) {
+          if (!mergedSp[spK] || Number((spV && spV.lastSeen) || 0) > Number((mergedSp[spK] && mergedSp[spK].lastSeen) || 0)) {
+            mergedSp[spK] = spV;
+          }
+        }
         if (safePatch.kickedPeers && typeof safePatch.kickedPeers === "object") {
           mergedKv.kickedPeers = Object.assign({}, (kvRoom.kickedPeers && typeof kvRoom.kickedPeers === "object") ? kvRoom.kickedPeers : {}, safePatch.kickedPeers);
+          for (const kId of Object.keys(mergedKv.kickedPeers)) { delete mergedSp[kId]; }
         }
+        mergedKv.stageSpeakers = mergedSp;
         kvOk = await kcKvUpsertLiveRoom(env, mergedKv, isKeepalive);
       }
     }
@@ -3143,7 +3162,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v93-perfected-v1-0-56",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v94-swarsabha-v1-0-57",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
