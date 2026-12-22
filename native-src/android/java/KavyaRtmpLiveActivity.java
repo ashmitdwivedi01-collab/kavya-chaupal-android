@@ -199,6 +199,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile boolean flipBusy = false;
     private CaptureRequest.Builder activeCapReq;
     private int activeEvSteps = 0;
+    private int stageDrawerSubTab = 0; // 0=Filter/Beauty, 1=Frames, 2=Overlays/Daad
     private int evMinSteps = -4, evMaxSteps = 4;
     private boolean camHasOis = false;
 
@@ -526,7 +527,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         activeDrawerContainer = new LinearLayout(this);
         activeDrawerContainer.setOrientation(LinearLayout.VERTICAL);
         GradientDrawable drBg = new GradientDrawable();
-        drBg.setColor(Color.parseColor("#DD1B0509"));
+        drBg.setColor(Color.parseColor("#B81B0509"));
         drBg.setCornerRadius(dp(16));
         drBg.setStroke(dp(1), Color.parseColor("#BBF7DC8B"));
         activeDrawerContainer.setBackground(drBg);
@@ -693,33 +694,88 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void buildStageDrawer() {
-        activeDrawerContainer.addView(makeDrawerHeader("🎨 TV स्टूडियो फ़्रेम, फ़िल्टर, नाम-पट्टी व दाद"));
-
-        // Row 1: 10 Royal Frames
-        HorizontalScrollView fhsv = new HorizontalScrollView(this);
-        fhsv.setHorizontalScrollBarEnabled(false);
-        LinearLayout frow = new LinearLayout(this);
-        frow.setOrientation(LinearLayout.HORIZONTAL);
-        for (String[] fr : FRAMES) {
-            final String fid = fr[0], flbl = fr[1];
-            boolean on = fid.equals(ovlState.frameId);
-            Button fb = makeChipBtn(flbl, on ? "#B45309" : "#4A0B12", on ? "#FEF08A" : "#C6922C");
-            fb.setOnClickListener(v -> {
-                ovlState.frameId = fid;
-                refreshBroadcastOverlay();
+        // Ultra-Compact 3-Tab Reels-Style Native Drawer (~110dp total -> 80%+ of camera face stays 100% clear!)
+        LinearLayout tabRow = new LinearLayout(this);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setGravity(Gravity.CENTER_VERTICAL);
+        tabRow.setPadding(0, 0, 0, dp(5));
+        HorizontalScrollView tabHsv = new HorizontalScrollView(this);
+        tabHsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout tabInner = new LinearLayout(this);
+        tabInner.setOrientation(LinearLayout.HORIZONTAL);
+        String[] subTabs = new String[]{"✨ फ़िल्टर व ब्यूटी", "🖼️ 10 फ़्रेम", "🏷️ पट्टी व दाद"};
+        for (int ti = 0; ti < subTabs.length; ti++) {
+            final int tIdx = ti;
+            boolean activeT = (stageDrawerSubTab == tIdx);
+            Button tb = makeChipBtn(subTabs[ti], activeT ? "#B45309" : "#3B0A10", activeT ? "#FEF08A" : "#C6922C");
+            tb.setOnClickListener(v -> {
+                stageDrawerSubTab = tIdx;
                 toggleStudioDrawer(""); toggleStudioDrawer("stage");
             });
-            frow.addView(fb);
+            tabInner.addView(tb);
         }
-        fhsv.addView(frow);
-        activeDrawerContainer.addView(fhsv);
+        tabHsv.addView(tabInner);
+        tabRow.addView(tabHsv, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        Button clsBtn = makeChipBtn("✕", "#4A0B12", "#FCA5A5");
+        clsBtn.setOnClickListener(v -> toggleStudioDrawer(""));
+        tabRow.addView(clsBtn);
+        activeDrawerContainer.addView(tabRow);
 
-        // Row 2: 4 GPU TV Color Filters
+        if (stageDrawerSubTab == 1) {
+            HorizontalScrollView fhsv = new HorizontalScrollView(this);
+            fhsv.setHorizontalScrollBarEnabled(false);
+            LinearLayout frow = new LinearLayout(this);
+            frow.setOrientation(LinearLayout.HORIZONTAL);
+            for (String[] fr : FRAMES) {
+                final String fid = fr[0], flbl = fr[1];
+                boolean on = fid.equals(ovlState.frameId);
+                Button fb = makeChipBtn(flbl, on ? "#B45309" : "#4A0B12", on ? "#FEF08A" : "#C6922C");
+                fb.setOnClickListener(v -> {
+                    ovlState.frameId = fid;
+                    refreshBroadcastOverlay();
+                    toggleStudioDrawer(""); toggleStudioDrawer("stage");
+                });
+                frow.addView(fb);
+            }
+            fhsv.addView(frow);
+            activeDrawerContainer.addView(fhsv);
+            return;
+        }
+
+        if (stageDrawerSubTab == 2) {
+            HorizontalScrollView ohsv = new HorizontalScrollView(this);
+            ohsv.setHorizontalScrollBarEnabled(false);
+            LinearLayout orow = new LinearLayout(this);
+            orow.setOrientation(LinearLayout.HORIZONTAL);
+            Button ltBtn = makeChipBtn(ovlState.showLowerThird ? "🏷️ पट्टी: ON" : "🏷️ पट्टी: OFF", ovlState.showLowerThird ? "#15803D" : "#3B0A10", "#F3D47E");
+            ltBtn.setOnClickListener(v -> { ovlState.showLowerThird = !ovlState.showLowerThird; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
+            orow.addView(ltBtn);
+            Button stBtn = makeChipBtn("tv".equals(ovlState.lowerThirdStyle) ? "📺 TV स्टाइल" : "👑 शाही", "#4A0B12", "#F3D47E");
+            stBtn.setOnClickListener(v -> { ovlState.lowerThirdStyle = "tv".equals(ovlState.lowerThirdStyle) ? "royal" : "tv"; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
+            orow.addView(stBtn);
+            Button lgBtn = makeChipBtn(ovlState.showLogo ? "🪔 लोगो: ON" : "🪔 लोगो: OFF", ovlState.showLogo ? "#15803D" : "#3B0A10", "#F3D47E");
+            lgBtn.setOnClickListener(v -> { ovlState.showLogo = !ovlState.showLogo; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
+            orow.addView(lgBtn);
+            if (ovlState.stagePoemText != null && !ovlState.stagePoemText.trim().isEmpty()) {
+                Button pmBtn = makeChipBtn(ovlState.showStagePoem ? "📌 कविता: ON" : "📌 कविता: OFF", ovlState.showStagePoem ? "#15803D" : "#3B0A10", "#F3D47E");
+                pmBtn.setOnClickListener(v -> { ovlState.showStagePoem = !ovlState.showStagePoem; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
+                orow.addView(pmBtn);
+            }
+            for (final String d : new String[]{"👏 वाह! वाह!", "🌹 अद्भुत!", "🪔 सादर नमन"}) {
+                Button db = makeChipBtn(d, "#7B1620", "#FEF08A");
+                db.setOnClickListener(v -> { ovlState.daadText = d; ovlState.daadUntilMs = System.currentTimeMillis() + 3500L; refreshBroadcastOverlay(); });
+                orow.addView(db);
+            }
+            ohsv.addView(orow);
+            activeDrawerContainer.addView(ohsv);
+            return;
+        }
+
+        // Tab 0 (Default): 1 Horizontal Filter Strip + 1 Horizontal Beauty/Light/Sharp Strip!
         HorizontalScrollView clhsv = new HorizontalScrollView(this);
         clhsv.setHorizontalScrollBarEnabled(false);
         LinearLayout clrow = new LinearLayout(this);
         clrow.setOrientation(LinearLayout.HORIZONTAL);
-        clrow.setPadding(0, dp(6), 0, 0);
         int curF = glBridge != null ? glBridge.getFilterMode() : initialFilterMode;
         for (int i = 0; i < FILTER_NAMES.length; i++) {
             final int fi = i;
@@ -734,33 +790,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         clhsv.addView(clrow);
         activeDrawerContainer.addView(clhsv);
 
-        LinearLayout shrow = new LinearLayout(this);
-        shrow.setOrientation(LinearLayout.HORIZONTAL);
-        shrow.setPadding(0, dp(6), 0, 0);
-        int curSh = glBridge != null ? glBridge.getSharpnessLevel() : 1;
-        String[] shLbls = new String[]{"शार्प: बंद", "शार्प: मध्यम", "✨ शार्प: तीव्र TV"};
-        for (int si = 0; si < 3; si++) {
-            final int sv = si;
-            boolean son = (curSh == sv);
-            Button sb = makeChipBtn(shLbls[si], son ? "#0F766E" : "#3B0A10", son ? "#99F6E4" : "#C6922C");
-            sb.setOnClickListener(v -> {
-                if (glBridge != null) glBridge.setSharpnessLevel(sv);
-                toggleStudioDrawer(""); toggleStudioDrawer("stage");
-            });
-            shrow.addView(sb);
-        }
-        activeDrawerContainer.addView(shrow);
-
+        HorizontalScrollView bthsv = new HorizontalScrollView(this);
+        bthsv.setHorizontalScrollBarEnabled(false);
         LinearLayout btrow = new LinearLayout(this);
         btrow.setOrientation(LinearLayout.HORIZONTAL);
-        btrow.setPadding(0, dp(6), 0, 0);
-        boolean curAL = glBridge != null ? glBridge.isAutoLightEnabled() : initialAutoLight;
-        Button alBtn = makeChipBtn(curAL ? "☀️ ऑटो-लाइट: ON" : "☀️ ऑटो-लाइट: OFF", curAL ? "#B45309" : "#3B0A10", curAL ? "#FEF08A" : "#C6922C");
-        alBtn.setOnClickListener(v -> {
-            if (glBridge != null) glBridge.setAutoLightEnabled(!glBridge.isAutoLightEnabled());
-            toggleStudioDrawer(""); toggleStudioDrawer("stage");
-        });
-        btrow.addView(alBtn);
+        btrow.setPadding(0, dp(5), 0, 0);
         float curBt = glBridge != null ? glBridge.getBeautyLevel() : initialBeautyLevel;
         float[] btVals = new float[]{0.0f, 0.50f, 0.85f};
         String[] btLbls = new String[]{"ब्यूटी: बंद", "ब्यूटी: मध्यम", "✨ निखार"};
@@ -774,50 +808,22 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             });
             btrow.addView(bb);
         }
-        activeDrawerContainer.addView(btrow);
-
-        // Row 3: Overlays Toggles (Lower-Third, Style, Logo, Poem Card)
-        HorizontalScrollView ohsv = new HorizontalScrollView(this);
-        ohsv.setHorizontalScrollBarEnabled(false);
-        LinearLayout orow = new LinearLayout(this);
-        orow.setOrientation(LinearLayout.HORIZONTAL);
-        orow.setPadding(0, dp(6), 0, 0);
-
-        Button ltBtn = makeChipBtn(ovlState.showLowerThird ? "🏷️ नाम-पट्टी: ON" : "🏷️ नाम-पट्टी: OFF", ovlState.showLowerThird ? "#15803D" : "#3B0A10", "#F3D47E");
-        ltBtn.setOnClickListener(v -> { ovlState.showLowerThird = !ovlState.showLowerThird; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
-        orow.addView(ltBtn);
-
-        Button stBtn = makeChipBtn("tv".equals(ovlState.lowerThirdStyle) ? "📺 TV स्टाइल" : "👑 शाही स्टाइल", "#4A0B12", "#F3D47E");
-        stBtn.setOnClickListener(v -> { ovlState.lowerThirdStyle = "tv".equals(ovlState.lowerThirdStyle) ? "royal" : "tv"; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
-        orow.addView(stBtn);
-
-        Button lgBtn = makeChipBtn(ovlState.showLogo ? "🪔 लोगो: ON" : "🪔 लोगो: OFF", ovlState.showLogo ? "#15803D" : "#3B0A10", "#F3D47E");
-        lgBtn.setOnClickListener(v -> { ovlState.showLogo = !ovlState.showLogo; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
-        orow.addView(lgBtn);
-
-        if (ovlState.stagePoemText != null && !ovlState.stagePoemText.trim().isEmpty()) {
-            Button pmBtn = makeChipBtn(ovlState.showStagePoem ? "📌 कविता कार्ड: ON" : "📌 कविता कार्ड: OFF", ovlState.showStagePoem ? "#15803D" : "#3B0A10", "#F3D47E");
-            pmBtn.setOnClickListener(v -> { ovlState.showStagePoem = !ovlState.showStagePoem; refreshBroadcastOverlay(); toggleStudioDrawer(""); toggleStudioDrawer("stage"); });
-            orow.addView(pmBtn);
-        }
-        ohsv.addView(orow);
-        activeDrawerContainer.addView(ohsv);
-
-        // Row 4: Live On-Screen Daad Bursts!
-        LinearLayout drow = new LinearLayout(this);
-        drow.setOrientation(LinearLayout.HORIZONTAL);
-        drow.setPadding(0, dp(6), 0, 0);
-        String[] daads = new String[]{"👏 वाह! वाह!", "🌹 अद्भुत!", "🪔 सादर नमन"};
-        for (final String d : daads) {
-            Button db = makeChipBtn(d, "#7B1620", "#FEF08A");
-            db.setOnClickListener(v -> {
-                ovlState.daadText = d;
-                ovlState.daadUntilMs = System.currentTimeMillis() + 3500L;
-                refreshBroadcastOverlay();
-            });
-            drow.addView(db);
-        }
-        activeDrawerContainer.addView(drow);
+        boolean curAL = glBridge != null ? glBridge.isAutoLightEnabled() : initialAutoLight;
+        Button alBtn = makeChipBtn(curAL ? "☀️ ऑटो-लाइट: ON" : "☀️ ऑटो-लाइट: OFF", curAL ? "#B45309" : "#3B0A10", curAL ? "#FEF08A" : "#C6922C");
+        alBtn.setOnClickListener(v -> {
+            if (glBridge != null) glBridge.setAutoLightEnabled(!glBridge.isAutoLightEnabled());
+            toggleStudioDrawer(""); toggleStudioDrawer("stage");
+        });
+        btrow.addView(alBtn);
+        int curSh = glBridge != null ? glBridge.getSharpnessLevel() : 0;
+        Button shBtn = makeChipBtn(curSh == 0 ? "शार्प: बंद" : (curSh == 1 ? "शार्प: मध्यम" : "✨ शार्प: तीव्र"), curSh > 0 ? "#0F766E" : "#3B0A10", "#99F6E4");
+        shBtn.setOnClickListener(v -> {
+            if (glBridge != null) glBridge.setSharpnessLevel((glBridge.getSharpnessLevel() + 1) % 3);
+            toggleStudioDrawer(""); toggleStudioDrawer("stage");
+        });
+        btrow.addView(shBtn);
+        bthsv.addView(btrow);
+        activeDrawerContainer.addView(bthsv);
     }
 
     private void buildTeleprompterDrawer() {

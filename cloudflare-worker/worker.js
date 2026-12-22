@@ -2343,11 +2343,21 @@ async function handleSfuRoomState(req, env) {
   try {
     const sa = getSA(env), tk = await getTok(sa);
     const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
-    const d = await getDoc(sa.project_id, tk, docPath).catch(() => null);
-    if (!d) {
-      const goneObj = { ok: true, roomId, exists: false, active: false, status: "ended", endedAt: now, stageSpeakers: {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: now };
-      _ssRoomStateMem.set(roomId, { obj: goneObj, t: now });
+    const rDoc = await fTo(fsBase(sa.project_id) + docPath, { headers: { Authorization: `Bearer ${tk}` } }, 8500).catch(() => null);
+    if (!rDoc) {
+      return jr({ ok: false, transient: true, error: "firestore_timeout" }, 503, { "Cache-Control": "no-store" });
+    }
+    if (rDoc.status === 404) {
+      const goneObj = { ok: true, roomId, exists: false, active: false, status: "not_found", endedAt: 0, stageSpeakers: {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: now };
       return jr(goneObj, 200, { "Cache-Control": "no-store" });
+    }
+    if (!rDoc.ok) {
+      // NEVER treat 429 quota or 5xx transient Firestore errors as "ended"!
+      return jr({ ok: false, transient: true, status: rDoc.status }, 503, { "Cache-Control": "no-store" });
+    }
+    const d = toObj(await rDoc.json().catch(() => null));
+    if (!d) {
+      return jr({ ok: false, transient: true, error: "parse_error" }, 503, { "Cache-Control": "no-store" });
     }
     const isEnded = (d.active === false || d.status === "ended" || Boolean(d.endedAt));
     const baseObj = {
@@ -2382,6 +2392,129 @@ async function handleSfuRoomState(req, env) {
       if (firstK) _ssRoomStateMem.delete(firstK);
     }
     return jr(baseObj, 200, { "Cache-Control": "no-store", "X-KC-Room": "FRESH" });
+  } catch (e) {
+    return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
+  }
+}
+
+async function handleSfuRoomCreate(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const roomDoc = (b && b.roomDoc && typeof b.roomDoc === "object") ? b.roomDoc : null;
+  const roomId = String((roomDoc && roomDoc.id) || (b && b.roomId) || "").trim();
+  if (!roomDoc || !roomId || roomId.includes("/") || roomId.length > 90) {
+    return jr({ ok: false, error: "invalid_room_doc" }, 400, { "Cache-Control": "no-store" });
+  }
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const now = Date.now();
+    const initSpk = {};
+    if (roomDoc.hostPeerId) {
+      initSpk[roomDoc.hostPeerId] = {
+        peerId: roomDoc.hostPeerId, name: roomDoc.hostName || "सूत्रधार", email: roomDoc.hostEmail || "",
+        photo: roomDoc.hostPhoto || "", role: "host", muted: true, handRaised: false,
+        sfuActive: false, sfuSessionId: "", sfuTrackName: "", present: true, leftAt: 0, lastSeen: now
+      };
+    }
+    const cleanDoc = Object.assign({}, roomDoc, {
+      id: roomId,
+      active: true,
+      status: "live",
+      endedAt: 0,
+      stageSpeakers: (roomDoc.stageSpeakers && Object.keys(roomDoc.stageSpeakers).length) ? roomDoc.stageSpeakers : initSpk,
+      createdAt: Number(roomDoc.createdAt || now),
+      updatedAt: now
+    });
+    const fields = {};
+    for (const [k, v] of Object.entries(cleanDoc)) {
+      if (v === undefined) continue;
+      fields[k] = kcJsToFsValue(v);
+    }
+    const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
+    const r = await fTo(`${fsBase(sa.project_id)}${docPath}`, {
+      method: "PATCH",
+      headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ fields })
+    }, 8500);
+    if (!r.ok) {
+      return jr({ ok: false, error: "firestore_create_failed", status: r.status }, 502, { "Cache-Control": "no-store" });
+    }
+    _ssLobbyMem = { b: "", t: 0 };
+    _ssRoomStateMem.set(roomId, {
+      obj: {
+        ok: true, roomId, exists: true, active: true, status: "live", endedAt: 0, updatedAt: now,
+        hostPeerId: cleanDoc.hostPeerId || "", hostName: cleanDoc.hostName || "", title: cleanDoc.title || "",
+        allowRequests: cleanDoc.allowRequests !== false, timerEndAt: 0,
+        pinnedTitle: "", pinnedPoet: "", pinnedText: "", youtubeId: cleanDoc.youtubeId || "",
+        recordingEnabled: Boolean(cleanDoc.recordingEnabled), clips: [],
+        cohostPeerIds: [], stageSpeakers: cleanDoc.stageSpeakers || {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: now
+      },
+      t: now
+    });
+    return jr({ ok: true, roomId, createdAt: now, via: "worker_room_create" }, 200, { "Cache-Control": "no-store" });
+  } catch (e) {
+    return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
+  }
+}
+
+async function handleSfuRoomSpeakerUpdate(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const roomId = String((b && b.roomId) || "").trim();
+  const peerId = String((b && b.peerId) || "").trim();
+  const removeFlag = Boolean(b && b.remove);
+  const rec = (b && b.speaker && typeof b.speaker === "object") ? b.speaker : null;
+  if (!roomId || !peerId || roomId.includes("/") || peerId.includes("/") || (!removeFlag && !rec)) {
+    return jr({ ok: false, error: "invalid_params" }, 400, { "Cache-Control": "no-store" });
+  }
+  try {
+    const sa = getSA(env), tk = await getTok(sa);
+    const now = Date.now();
+    const cachedPre = _ssRoomStateMem.get(roomId);
+    if (cachedPre && cachedPre.obj && cachedPre.obj.active === false) {
+      return jr({ ok: false, error: "room_not_live" }, 409, { "Cache-Control": "no-store" });
+    }
+    const roomPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
+    const isSimpleKey = /^[_a-zA-Z][_a-zA-Z0-9]*$/.test(peerId);
+    let r = null;
+    const cleanSpkObj = removeFlag ? null : Object.assign({}, rec, { peerId, present: true, leftAt: 0, lastSeen: now });
+    if (isSimpleKey) {
+      // ATOMIC per-speaker Firestore REST update (ZERO read-modify-write race even with 12 simultaneous speakers & saves 1 read!)
+      const maskQ = `currentDocument.exists=true&updateMask.fieldPaths=stageSpeakers.${encodeURIComponent(peerId)}&updateMask.fieldPaths=updatedAt`;
+      const patchFields = removeFlag
+        ? { updatedAt: { integerValue: String(now) } }
+        : { stageSpeakers: { mapValue: { fields: { [peerId]: kcJsToFsValue(cleanSpkObj) } } }, updatedAt: { integerValue: String(now) } };
+      r = await fTo(`${fsBase(sa.project_id)}${roomPath}?${maskQ}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: patchFields })
+      }, 6500);
+    } else {
+      const d = await getDoc(sa.project_id, tk, roomPath).catch(() => null);
+      if (!d || d.active === false || d.status === "ended") {
+        return jr({ ok: false, error: "room_not_live" }, 409, { "Cache-Control": "no-store" });
+      }
+      const nextSpk = (d.stageSpeakers && typeof d.stageSpeakers === "object") ? Object.assign({}, d.stageSpeakers) : {};
+      if (removeFlag) delete nextSpk[peerId]; else nextSpk[peerId] = cleanSpkObj;
+      r = await fTo(`${fsBase(sa.project_id)}${roomPath}?updateMask.fieldPaths=stageSpeakers&updateMask.fieldPaths=updatedAt`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: { stageSpeakers: kcJsToFsValue(nextSpk), updatedAt: { integerValue: String(now) } } })
+      }, 6500);
+    }
+    const cached = _ssRoomStateMem.get(roomId);
+    if (cached && cached.obj) {
+      const spMap = (cached.obj.stageSpeakers && typeof cached.obj.stageSpeakers === "object") ? Object.assign({}, cached.obj.stageSpeakers) : {};
+      if (removeFlag) delete spMap[peerId]; else spMap[peerId] = cleanSpkObj;
+      cached.obj.stageSpeakers = spMap;
+      cached.obj.updatedAt = now;
+      cached.t = now;
+    } else {
+      _ssRoomStateMem.delete(roomId);
+    }
+    return jr({ ok: Boolean(r && r.ok), roomId, peerId, atomic: isSimpleKey, ts: now }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
@@ -2623,6 +2756,8 @@ export default{
       if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
       if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
       if(req.method==="GET"&&path==="/sfu/room/state")return await handleSfuRoomState(req,env);
+      if(req.method==="POST"&&path==="/sfu/room/create")return await handleSfuRoomCreate(req,env);
+      if(req.method==="POST"&&path==="/sfu/room/speaker")return await handleSfuRoomSpeakerUpdate(req,env);
       if(req.method==="POST"&&path==="/sfu/room/end")return await handleSfuRoomEnd(req,env);
       if(req.method==="POST"&&path==="/sfu/room/leave")return await handleSfuRoomLeaveBeacon(req,env);
       if(req.method==="POST"&&path==="/sfu/room/daad")return await handleSfuRoomDaad(req,env);
@@ -2631,7 +2766,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-dual-engine-v1-0-30",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-playstore-rc-v1-0-34",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

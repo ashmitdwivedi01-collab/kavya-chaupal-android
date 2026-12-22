@@ -1253,6 +1253,16 @@
     var amSpk = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     var keyPath = "stageSpeakers." + ssState.myPeerId;
     if (removeFlag || !amSpk) {
+      if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[ssState.myPeerId]) {
+        delete ssState.activeRoom.stageSpeakers[ssState.myPeerId];
+      }
+      try {
+        fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, remove: true })
+        }).catch(function() {});
+      } catch (eWrRem) {}
       if (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
         var delPatch = {};
         delPatch[keyPath] = firebase.firestore.FieldValue.delete();
@@ -1279,6 +1289,18 @@
       leftAt: 0,
       lastSeen: ssServerNow()
     };
+    if (ssState.activeRoom) {
+      if (!ssState.activeRoom.stageSpeakers || typeof ssState.activeRoom.stageSpeakers !== "object") ssState.activeRoom.stageSpeakers = {};
+      ssState.activeRoom.stageSpeakers[ssState.myPeerId] = rec;
+    }
+    // Dual-path reliable sync: Worker /sfu/room/speaker (0ms Edge cache update + immune to Firestore WebChannel stalls!) + Firestore direct
+    try {
+      fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, remove: false, speaker: rec })
+      }).catch(function() {});
+    } catch (eWrSp) {}
     var upd = {};
     upd[keyPath] = rec;
     roomRef.update(upd).catch(function() {
@@ -2600,7 +2622,9 @@
         ssState._roomPollInFlight = 0;
         if (!jS || !jS.ok || pollEpoch !== ssState.joinEpoch || ssState.activeRoomId !== pollRoomId) return;
         if (jS.ts) ssSyncServerClock(jS.ts);
-        if (jS.active === false || jS.status === "ended" || jS.endedAt) {
+        var _pollAgeMs = Date.now() - (ssState.joinedAtMs || 0);
+        var _confirmedEnded = (jS.exists === true && (jS.active === false || jS.status === "ended" || jS.endedAt)) || (jS.exists === false && _pollAgeMs > 25000);
+        if (_confirmedEnded) {
           var wasM = !!ssState.minimized;
           ssMarkRoomEndedPersistent(pollRoomId, Date.now());
           ssState.rooms = (ssState.rooms || []).filter(function(x) { return x && x.id !== pollRoomId; });
@@ -2969,6 +2993,12 @@
           activeList.push(d);
         }
       });
+      if (ssState._justCreatedRoom && ssState._justCreatedRoom.doc && (now - ssState._justCreatedRoom.ts) < 90000) {
+        var jc = ssState._justCreatedRoom.doc;
+        if (!ssState.endedRoomIds[jc.id] && !activeList.some(function(x) { return x && x.id === jc.id; })) {
+          activeList.push(jc);
+        }
+      }
       activeList.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
       ssState.rooms = activeList;
 
@@ -3138,6 +3168,7 @@
   }
 
   window.openSwarSabhaLobby = function(focusSection) {
+    try { if (typeof window.kcStopIdleStudioIfAway === "function") window.kcStopIdleStudioIfAway(); } catch (eStC) {}
     ensureSwarSabhaDOM();
     var ov = document.getElementById("kc-ss24-overlay");
     ov.classList.add("open");
@@ -3295,29 +3326,40 @@
         '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:7px;">🔴 सजीव स्वर-सभाएँ (' + ssState.rooms.length + ')</div>' +
         roomsHTML +
       '</div>' +
-      '<div class="ss-mandap-card">' +
-        '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:6px;">🎙️ नई स्वर-सभा आरम्भ करें</div>' +
-        '<div class="field" style="margin-bottom:9px;">' +
-          '<label style="color:#FCE49C;">सभा का शीर्षक / विषय</label>' +
-          '<input id="ss-create-title" type="text" value="काव्य चौपाल — साप्ताहिक स्वर-सभा" placeholder="जैसे: वसंत काव्य गोष्ठी..." style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
-        '</div>' +
-        '<div class="field" style="margin-bottom:9px;">' +
-          '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
-          '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
-            '<option value="2g">📶 कम-नेट (24k)</option>' +
-            '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
-            '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
-          '</select>' +
-        '</div>' +
-        '<label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:11px; background:rgba(250,204,21,0.12); border:1px solid rgba(247,220,139,0.45); font-size:12.5px; font-weight:700; color:#FEF08A; margin-bottom:10px; cursor:pointer;">' +
-          '<input type="checkbox" id="ss-create-record" checked style="width:18px; height:18px; accent-color:#D97706;" />' +
-          '<span>⏺️ स्वर-सभा रिकॉर्ड करें (समाप्ति के बाद रिप्ले व डाउनलोड हेतु)</span>' +
-        '</label>' +
-        '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">' +
-          '<span style="font-size:12px; color:#FCE49C;">सूत्रधार: <strong>' + ssEsc(me.name) + '</strong></span>' +
-          '<button type="button" class="action-btn gold" style="padding:10px 18px; font-size:13.5px;" onclick="createAndStartSwarSabha()">🪔 स्वर-सभा आरम्भ करें</button>' +
-        '</div>' +
-      '</div>' +
+      (function() {
+        var myLiveRoom = (ssState.rooms || []).find(function(rm) {
+          return rm && rm.active === true && !rm.endedAt && !ssState.endedRoomIds[rm.id] && ssIsUserHostOfRoom(rm, me);
+        });
+        if (myLiveRoom) {
+          return '<div class="ss-mandap-card" style="border-color:#FDE047; background:rgba(180,83,9,0.22);">' +
+            '<div style="font-size:13px; font-weight:800; color:#FEF08A; margin-bottom:4px;">👑 आपकी एक स्वर-सभा पहले से सजीव है</div>' +
+            '<div style="font-size:12px; color:rgba(255,249,236,0.88); line-height:1.45;">एक समय में एक सूत्रधार की एक ही स्वर-सभा सजीव रह सकती है। कृपया ऊपर से <strong>‘👑 मंच खोलें’</strong> दबाएँ या नई सभा बनाने से पहले वर्तमान सभा को <strong>‘⏹️ समाप्त’</strong> करें।</div>' +
+          '</div>';
+        }
+        return '<div class="ss-mandap-card">' +
+          '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:6px;">🎙️ नई स्वर-सभा आरम्भ करें</div>' +
+          '<div class="field" style="margin-bottom:9px;">' +
+            '<label style="color:#FCE49C;">सभा का शीर्षक / विषय</label>' +
+            '<input id="ss-create-title" type="text" value="काव्य चौपाल — साप्ताहिक स्वर-सभा" placeholder="जैसे: वसंत काव्य गोष्ठी..." style="background:rgba(0,0,0,0.35); color:#FFF9EC; border-color:rgba(247,220,139,0.5);" />' +
+          '</div>' +
+          '<div class="field" style="margin-bottom:9px;">' +
+            '<label style="color:#FCE49C;">ध्वनि गुणवत्ता</label>' +
+            '<select id="ss-create-net" style="background:#26080D !important; color:#FFF9EC !important; border-color:rgba(247,220,139,0.5);">' +
+              '<option value="2g">📶 कम-नेट (24k)</option>' +
+              '<option value="3g" selected>📶 संतुलित 4G (36k)</option>' +
+              '<option value="hd">📶 स्टूडियो HD (64k)</option>' +
+            '</select>' +
+          '</div>' +
+          '<label style="display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:11px; background:rgba(250,204,21,0.12); border:1px solid rgba(247,220,139,0.45); font-size:12.5px; font-weight:700; color:#FEF08A; margin-bottom:10px; cursor:pointer;">' +
+            '<input type="checkbox" id="ss-create-record" checked style="width:18px; height:18px; accent-color:#D97706;" />' +
+            '<span>⏺️ स्वर-सभा रिकॉर्ड करें (समाप्ति के बाद रिप्ले व डाउनलोड हेतु)</span>' +
+          '</label>' +
+          '<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; justify-content:space-between;">' +
+            '<span style="font-size:12px; color:#FCE49C;">सूत्रधार: <strong>' + ssEsc(me.name) + '</strong></span>' +
+            '<button type="button" class="action-btn gold" style="padding:10px 18px; font-size:13.5px;" onclick="createAndStartSwarSabha()">🪔 स्वर-सभा आरम्भ करें</button>' +
+          '</div>' +
+        '</div>';
+      })() +
       '<div id="ss24-archive-section" class="ss-mandap-card">' +
         '<div class="font-royal" style="font-size:19px; color:#FCE49C; margin-bottom:8px;">📜 विगत स्वर-सभाएँ — रिप्ले व डाउनलोड (' + ssState.archivedRooms.length + ')</div>' +
         '<div style="font-size:11px; color:#FDE68A; margin:-4px 0 8px;">ℹ️ ऑडियो रिकॉर्डिंग 7 दिन तक क्लाउड पर सुरक्षित रहती है; हटने से 24 घंटे पहले आपको स्वतः नोटिफिकेशन मिलेगा।</div>' +
@@ -3327,9 +3369,14 @@
 
   // ==================== 5. ZERO-KICK CREATE & JOIN (PERMANENT HOST ON STAGE!) ====================
   window.createAndStartSwarSabha = function() {
-    if (!db) { ssToast("क्लाउड जुड़ाव उपलब्ध नहीं है"); return; }
-    if (ssState.creatingRoom) return;
+    if (ssState.creatingRoom && ssState.creatingRoomAt && (Date.now() - ssState.creatingRoomAt) < 12000) {
+      ssToast("⏳ स्वर-सभा मंच तैयार हो रहा है, कृपया प्रतीक्षा करें…");
+      return;
+    }
     ssState.creatingRoom = true;
+    ssState.creatingRoomAt = Date.now();
+    // Always release Video Studio camera/mic BEFORE opening Swar-Sabha mic!
+    try { if (typeof window.kcStopIdleStudioIfAway === "function") window.kcStopIdleStudioIfAway(); } catch (eStR) {}
 
     var titleEl = document.getElementById("ss-create-title");
     var netEl = document.getElementById("ss-create-net");
@@ -3356,6 +3403,14 @@
     var roomId = "ss_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     // Keep roomDoc lightweight (<20KB) so Firestore writes instantaneously without stalls!
     var safeHostPhoto = (me.photo && me.photo.length < 35000) ? me.photo : "";
+    var initNowC = ssServerNow();
+    var initStageSpk = {};
+    initStageSpk[me.peerId] = {
+      peerId: me.peerId, name: me.name || "सूत्रधार", email: me.email || "",
+      photo: safeHostPhoto, role: "host", muted: true, handRaised: false,
+      sfuActive: false, sfuSessionId: "", sfuTrackName: "",
+      present: true, leftAt: 0, lastSeen: initNowC
+    };
     var roomDoc = {
       id: roomId,
       title: title,
@@ -3366,6 +3421,7 @@
       hostPhoto: safeHostPhoto,
       cohostPeerIds: [],
       kickedPeers: {},
+      stageSpeakers: initStageSpk,
       allowRequests: true,
       recordingEnabled: enableRec,
       youtubeId: ytId,
@@ -3376,28 +3432,73 @@
       timerEndAt: 0,
       muteAllAt: 0,
       active: true,
-      createdAt: ssServerNow(),
-      updatedAt: ssServerNow()
+      status: "live",
+      endedAt: 0,
+      createdAt: initNowC,
+      updatedAt: initNowC
     };
 
     ssState.muted = true;
     if (enableRec) { try { ensureRecAudioCtx(); } catch (eRw) {} }
     ssToast("🎙️ स्वर-सभा मंच तैयार हो रहा है…");
-    acquireRawMicStream().then(function() {
-      return db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set(roomDoc);
-    }).then(function() {
-      ssState.creatingRoom = false;
-      delete ssState.endedRoomIds[roomId];
-      ssState.rooms = [roomDoc].concat((ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; }));
-      ssPurgeEdgeLobbyNow();
-      renderSwarSabhaHomeBanner();
-      if (typeof pushNotification === "function") {
-        pushNotification("🪔 स्वर-सभा सजीव आरम्भ!", me.name + " ने “" + title + "” आरम्भ की है। अभी जुड़ें!", "swar_sabha", roomId, "");
-      }
-      joinSwarSabhaRoom(roomId, "host", roomDoc);
+
+    // 1. Acquire mic with 6s safety timeout (never hangs if Studio/OS briefly held mic!)
+    var micPromise = Promise.race([
+      acquireRawMicStream().then(function() { return true; }),
+      new Promise(function(resolve) { setTimeout(function() { resolve(false); }, 6000); })
+    ]).catch(function() { return false; });
+
+    // 2. Fast First-Success Create Race: resolves the EXACT millisecond EITHER Worker (/sfu/room/create) OR Firestore ({ merge: true }) succeeds!
+    var workerCreateP = fetch(ssGetWorkerBaseUrl() + "/sfu/room/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId: roomId, roomDoc: roomDoc })
+    }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
+      .then(function(j) { return !!(j && j.ok); })
+      .catch(function() { return false; });
+
+    var fsCreateP = db
+      ? Promise.race([
+          db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set(roomDoc, { merge: true }).then(function() { return true; }).catch(function() { return false; }),
+          new Promise(function(resolve) { setTimeout(function() { resolve(false); }, 5000); })
+        ])
+      : Promise.resolve(false);
+
+    var firstCreateOkP = new Promise(function(resolve) {
+      var settled = false, doneCnt = 0;
+      var onOne = function(ok) {
+        doneCnt++;
+        if (!settled && ok) { settled = true; resolve(true); }
+        else if (!settled && doneCnt >= 2) { settled = true; resolve(false); }
+      };
+      workerCreateP.then(onOne, function() { onOne(false); });
+      fsCreateP.then(onOne, function() { onOne(false); });
+    });
+
+    micPromise.then(function(micOk) {
+      return firstCreateOkP.then(function(createdOk) {
+        ssState.creatingRoom = false;
+        ssState.creatingRoomAt = 0;
+        if (!createdOk) {
+          ssToast("⚠️ नेटवर्क धीमा है — कृपया इंटरनेट जाँचकर पुनः ‘स्वर-सभा आरम्भ करें’ दबाएँ");
+          return;
+        }
+        delete ssState.endedRoomIds[roomId];
+        try { localStorage.setItem("kc_ss_ended_rooms_v1", JSON.stringify(ssState.endedRoomIds)); } catch (eLsE) {}
+        ssState._justCreatedRoom = { doc: roomDoc, ts: Date.now() };
+        ssState.rooms = [roomDoc].concat((ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; }));
+        ssPurgeEdgeLobbyNow();
+        renderSwarSabhaHomeBanner();
+        if (typeof pushNotification === "function") {
+          pushNotification("🪔 स्वर-सभा सजीव आरम्भ!", me.name + " ने “" + title + "” आरम्भ की है। अभी जुड़ें!", "swar_sabha", roomId, "");
+        }
+        if (!micOk) ssToast("ℹ️ माइक अनुमति या री-सिंक हेतु मंच पर ‘🔇 माइक खोलें’ दबाएँ");
+        joinSwarSabhaRoom(roomId, "host", roomDoc);
+      });
     }).catch(function(err) {
       ssState.creatingRoom = false;
-      ssToast("⚠️ माइक्रोफ़ोन अनुमति दें: " + (err && err.message ? err.message : ""));
+      ssState.creatingRoomAt = 0;
+      ssToast("⚠️ सभा शुरू करने में त्रुटि: " + (err && err.message ? err.message : "पुनः प्रयास करें"));
     });
   };
 
@@ -3416,6 +3517,7 @@
 
   window.joinSwarSabhaRoom = function(roomId, forcedRole, preloadedRoom) {
     if (!db || !roomId) return;
+    try { if (typeof window.kcStopIdleStudioIfAway === "function") window.kcStopIdleStudioIfAway(); } catch (eStC2) {}
     ensureSwarSabhaDOM();
 
     // Always clean up old listeners & old room cleanly (even if rejoining same room!)
@@ -3583,10 +3685,18 @@
           if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
           var ageMs = Date.now() - ssState.joinedAtMs;
           if (!doc.exists) {
-            if (ageMs < 6000) return; // Grace period while Firestore syncs new room
-            ssToast("🪔 यह स्वर-सभा समाप्त हो चुकी है");
-            leaveSwarSabhaRoom(true);
-            renderSwarSabhaLobby();
+            if (ageMs < 15000 || (doc.metadata && doc.metadata.fromCache)) return;
+            // Verify with authoritative Cloudflare Worker before EVER kicking Host/Speaker out!
+            fetch(ssGetWorkerBaseUrl() + "/sfu/room/state?roomId=" + encodeURIComponent(roomId), { method: "GET" })
+              .then(function(rV) { return rV.ok ? rV.json() : null; })
+              .then(function(jV) {
+                if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
+                if (jV && jV.ok && (jV.exists === false || jV.active === false || jV.status === "ended")) {
+                  ssToast("🪔 यह स्वर-सभा समाप्त हो चुकी है");
+                  leaveSwarSabhaRoom(true);
+                  renderSwarSabhaLobby();
+                }
+              }).catch(function() {});
             return;
           }
           var rd = Object.assign({ id: doc.id }, doc.data() || {});
@@ -4718,6 +4828,7 @@
 
     var endNow = ssServerNow();
     // STEP 1 (0ms INSTANT CLOSE): End room in Firestore FIRST so ALL participants close instantaneously!
+    if (ssState._justCreatedRoom && ssState._justCreatedRoom.doc && ssState._justCreatedRoom.doc.id === roomId) ssState._justCreatedRoom = null;
     ssMarkRoomEndedPersistent(roomId, endNow);
     ssState.rooms = (ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; });
     renderSwarSabhaHomeBanner();
@@ -4808,6 +4919,7 @@
     var r = ssState.rooms.find(function(x) { return x && x.id === roomId; });
     if (!r) return;
     if (!ssIsExactRoomCreator(r, ssGetMyIdentity())) { ssToast("केवल सभा शुरू करने वाले सूत्रधार ही इसे समाप्त कर सकते हैं"); return; }
+    if (ssState._justCreatedRoom && ssState._justCreatedRoom.doc && ssState._justCreatedRoom.doc.id === roomId) ssState._justCreatedRoom = null;
     ssMarkRoomEndedPersistent(roomId, Date.now());
     ssState.rooms = (ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; });
     renderSwarSabhaHomeBanner();

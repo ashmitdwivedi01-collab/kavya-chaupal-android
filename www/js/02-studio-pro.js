@@ -15,7 +15,7 @@
     { id: "interview",  label: "🤝 साक्षात्कार (युगल)", ori: "horizontal", layout: "split", frame: "tv_news",       filter: "natural",      ring: false, fit: "fill" },
     { id: "sammelan",   label: "🏛️ कवि सम्मेलन (4)",   ori: "horizontal", layout: "grid",  frame: "kavi_sammelan", filter: "warm_mehfil",  ring: false, fit: "fill" },
     { id: "youtube_hd", label: "📺 YouTube 16:9",        ori: "horizontal", layout: "solo",  frame: "tv_news",       filter: "cinema_royal", ring: false, fit: "fill" },
-    { id: "reels_pro",  label: "📱 रील / शॉर्ट्स",        ori: "vertical",   layout: "solo",  frame: "lotus_grace",   filter: "golden_diya",  ring: true,  fit: "fill" }
+    { id: "reels_pro",  label: "📱 रील / शॉर्ट्स",        ori: "vertical",   layout: "solo",  frame: "lotus_grace",   filter: "studio_hd",  ring: true,  fit: "fill" }
   ];
 
   var STUDIO_FRAMES = [
@@ -40,13 +40,13 @@
   ];
 
   var STUDIO_FILTERS = [
-    { id: "beauty_glow",  label: "✨ ऑटो फेस-ग्लो (ब्यूटी)", css: "brightness(1.09) contrast(1.04) saturate(1.10) sepia(0.05)", beauty: 0.72 },
-    { id: "soft_glam",    label: "🌸 मखमली निखार (सॉफ्ट)",   css: "brightness(1.12) contrast(1.02) saturate(1.14) sepia(0.08)", beauty: 0.90 },
-    { id: "studio_hd",    label: "☀️ स्टूडियो पोर्ट्रेट HD",   css: "brightness(1.07) contrast(1.09) saturate(1.12)", beauty: 0.45 },
-    { id: "natural",      label: "🌿 प्राकृतिक HD",           css: "brightness(1.02) contrast(1.03) saturate(1.04)", beauty: 0.15 },
-    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "brightness(1.06) contrast(1.06) saturate(1.16) sepia(0.12)", beauty: 0.35 },
-    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.12) saturate(1.15) brightness(1.03) sepia(0.06)", beauty: 0.25 },
-    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.18) brightness(1.06)", beauty: 0.20 }
+    { id: "natural",      label: "📷 मूल स्टॉक कैमरा",        css: "none", beauty: 0.0 },
+    { id: "studio_hd",    label: "✨ रील्स पोर्ट्रेट HD",       css: "contrast(1.04) saturate(1.06)", beauty: 0.30 },
+    { id: "beauty_glow",  label: "🌸 सौम्य फेस-ग्लो",         css: "brightness(1.03) contrast(1.02) saturate(1.05)", beauty: 0.50 },
+    { id: "soft_glam",    label: "✨ मखमली निखार",             css: "brightness(1.04) contrast(1.01) saturate(1.06) sepia(0.04)", beauty: 0.65 },
+    { id: "warm_mehfil",  label: "🪔 स्वर्ण महफ़िल",          css: "brightness(1.02) contrast(1.04) saturate(1.10) sepia(0.08)", beauty: 0.25 },
+    { id: "cinema_royal", label: "🎬 भव्य सिनेमा",            css: "contrast(1.08) saturate(1.10) sepia(0.04)", beauty: 0.20 },
+    { id: "classic_bw",   label: "🎞️ क्लासिक B&W",            css: "grayscale(1) contrast(1.12)", beauty: 0.0 }
   ];
 
   var MUSIC_DB_NAME = "KavyaChaupalMusicDB";
@@ -263,7 +263,8 @@
       st = {
         _v2100: true,
         subMode: "record",
-        dockTab: "look",
+        dockTab: "beauty",
+        liveFrameSubTab: "filter",
         activeSetup: "solo_poet",
         orientation: "vertical",
         autoOrient: false,
@@ -1338,12 +1339,15 @@
     var f = STUDIO_FILTERS.find(function(x) { return x.id === st.activeFilter; }) || STUDIO_FILTERS[0];
     var parts = [];
     if (f && f.css && f.css !== "none") parts.push(f.css);
-    var bLvl = (typeof st.beautyLevel === "number") ? st.beautyLevel : 70;
+    var bLvl = (typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
     if (bLvl > 0 && st.activeFilter !== "classic_bw") {
-      var br = (1 + (bLvl / 100) * 0.035).toFixed(3);
-      var ct = (1 + (bLvl / 100) * 0.045).toFixed(3);
-      var sa = (1 + (bLvl / 100) * 0.045).toFixed(3);
-      parts.push("brightness(" + br + ") contrast(" + ct + ") saturate(" + sa + ")");
+      var bf = Math.max(0, Math.min(1, bLvl / 100));
+      // Real visible cosmetic Soft-Beauty curve: brightens & warms complexion while softening harsh pore contrast!
+      var br = (1 + bf * 0.14).toFixed(3);
+      var ct = (1 - bf * 0.08).toFixed(3);
+      var sa = (1 + bf * 0.14).toFixed(3);
+      var sp = (bf * 0.045).toFixed(3);
+      parts.push("brightness(" + br + ") contrast(" + ct + ") saturate(" + sa + ") sepia(" + sp + ")");
     }
     if (st.ringLight) parts.push("brightness(1.10) contrast(1.03)");
     return parts.length ? parts.join(" ") : "none";
@@ -4201,12 +4205,12 @@
       } else {
         pill.className = "kcs18-pill"; dot.className = "kcs18-dot";
         var _hasNatTop = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
-        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K*", "4k": "4K*", "1080p": "1080p", "720p": "720p", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
+        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K UHD", "4k": "4K UHD", "1080p": "1080p HD", "720p": "720p HD", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
         txt.textContent = st.isCameraReady
           ? (_hasNatTop && st.subMode === "record"
-              ? ("HD → " + _nQShort)
+              ? _nQShort
               : ((st.orientation === "horizontal" ? "16:9 " : "9:16 ") + (st.camResLabel || "HD")))
-          : (_hasNatTop && st.subMode === "record" ? ("तैयार → " + _nQShort) : "स्टूडियो तैयार");
+          : (_hasNatTop && st.subMode === "record" ? _nQShort : "स्टूडियो तैयार");
       }
     }
     var bBar = document.getElementById("kcs18-hud-bottom");
@@ -4237,32 +4241,41 @@
     var mode = st.liveStageDrawer || "";
     if (!mode) return "";
     if (mode === "frames") {
-      var curBL = (typeof st.beautyLevel === "number") ? st.beautyLevel : 70;
-      return "" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;\">" +
-          "<strong style=\"font-size:12.5px; color:#FEF08A;\">🎨 लाइव फ़्रेम, ब्यूटी व फ़िल्टर (चेहरा देखते हुए बदलें)</strong>" +
-          "<button type=\"button\" class=\"kcs18-ld-btn\" style=\"padding:3px 9px;\" onclick=\"kcs16Action('liveDrawer','')\">✕</button>" +
-        "</div>" +
-        "<div style=\"display:flex; align-items:center; gap:7px; margin-bottom:7px; padding:5px 8px; border-radius:10px; background:rgba(255,255,255,0.08);\">" +
+      var subT = st.liveFrameSubTab || "filter";
+      var curBL = (typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
+      var subTabsHtml =
+        "<div class=\"kcs18-ld-subtabs\">" +
+          "<button type=\"button\" class=\"kcs18-ld-subtab " + (subT === "filter" ? "active" : "") + "\" onclick=\"kcs16Action('liveFrameSubTab','filter')\">✨ फ़िल्टर व निखार</button>" +
+          "<button type=\"button\" class=\"kcs18-ld-subtab " + (subT === "frame" ? "active" : "") + "\" onclick=\"kcs16Action('liveFrameSubTab','frame')\">🖼️ 10 फ़्रेम</button>" +
+          "<button type=\"button\" class=\"kcs18-ld-subtab " + (subT === "tools" ? "active" : "") + "\" onclick=\"kcs16Action('liveFrameSubTab','tools')\">⚙️ टूल्स</button>" +
+          "<button type=\"button\" class=\"kcs18-ld-subtab\" style=\"margin-left:auto; padding:3px 8px;\" onclick=\"kcs16Action('liveDrawer','')\">✕</button>" +
+        "</div>";
+      if (subT === "frame") {
+        return subTabsHtml +
+          "<div class=\"kcs18-ld-hscroll\">" +
+            STUDIO_FRAMES.map(function(fr) {
+              return "<button type=\"button\" class=\"kcs18-ld-btn " + (st.frameTheme === fr.id ? "active" : "") + "\" onclick=\"kcs16Action('frame','" + fr.id + "')\">" + safeEsc(fr.label) + "</button>";
+            }).join("") +
+          "</div>";
+      }
+      if (subT === "tools") {
+        return subTabsHtml +
+          "<div class=\"kcs18-ld-hscroll\">" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.burnFrameInVideo !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON" : "OFF") + "</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ लाइट</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर</button>" +
+          "</div>";
+      }
+      return subTabsHtml +
+        "<div style=\"display:flex; align-items:center; gap:7px; margin-bottom:6px; padding:3px 7px; border-radius:9px; background:rgba(255,255,255,0.08);\">" +
           "<span style=\"font-size:11px; font-weight:800; color:#FEF08A; white-space:nowrap;\">🌸 निखार <span id=\"kcs18-ld-b-val\">" + curBL + "%</span></span>" +
-          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + curBL + "\" style=\"flex:1; accent-color:#F7DC8B;\" oninput=\"kcSetBeautyLevelV2605(this.value); var _lv=document.getElementById('kcs18-ld-b-val'); if(_lv)_lv.textContent=this.value+'%';\" />" +
+          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + curBL + "\" style=\"flex:1; accent-color:#F7DC8B; height:18px;\" oninput=\"kcSetBeautyLevelV2605(this.value); var _lv=document.getElementById('kcs18-ld-b-val'); if(_lv)_lv.textContent=this.value+'%';\" />" +
         "</div>" +
-        "<div class=\"kcs18-ld-grid\">" +
-          STUDIO_FRAMES.map(function(fr) {
-            return "<button type=\"button\" class=\"kcs18-ld-btn " + (st.frameTheme === fr.id ? "active" : "") + "\" onclick=\"kcs16Action('frame','" + fr.id + "')\">" + safeEsc(fr.label) + "</button>";
-          }).join("") +
-        "</div>" +
-        "<div style=\"font-size:11px; font-weight:800; color:#FCE49C; margin:7px 0 4px;\">✨ सिनेमा लुक व फ़िल्टर</div>" +
-        "<div class=\"kcs18-ld-grid\">" +
+        "<div class=\"kcs18-ld-hscroll\">" +
           STUDIO_FILTERS.map(function(f) {
             return "<button type=\"button\" class=\"kcs18-ld-btn " + (st.activeFilter === f.id ? "active" : "") + "\" onclick=\"kcs16Action('filter','" + f.id + "')\">" + safeEsc(f.label) + "</button>";
           }).join("") +
-        "</div>" +
-        "<div class=\"kcs18-ld-grid\" style=\"margin-top:7px; padding-top:6px; border-top:1px dashed rgba(247,220,139,0.3);\">" +
-          "<button type=\"button\" class=\"kcs18-ld-btn " + (st.burnFrameInVideo !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON" : "OFF") + "</button>" +
-          "<button type=\"button\" class=\"kcs18-ld-btn " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी</button>" +
-          "<button type=\"button\" class=\"kcs18-ld-btn " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ लाइट</button>" +
-          "<button type=\"button\" class=\"kcs18-ld-btn " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर</button>" +
         "</div>";
     }
     if (mode === "music") {
@@ -4271,17 +4284,17 @@
         .concat(studioCloudMusic.map(function(t) { return { id: t.id, name: t.name, isBundled: false, isCloud: true }; }))
         .concat(studioMusicLibrary.map(function(t) { return { id: t.id, name: t.name, isBundled: false, isCloud: false }; }));
       return "" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px;\">" +
-          "<strong style=\"font-size:12.5px; color:#FEF08A;\">🎵 असली काव्यपाठ संगीत (MP3/WAV)</strong>" +
-          "<button type=\"button\" class=\"kcs18-ld-btn\" style=\"padding:3px 9px;\" onclick=\"kcs16Action('liveDrawer','')\">✕</button>" +
+        "<div class=\"kcs18-ld-subtabs\">" +
+          "<strong style=\"font-size:11.5px; color:#FEF08A;\">🎵 काव्यपाठ संगीत (स्वाइप करें →)</strong>" +
+          "<button type=\"button\" class=\"kcs18-ld-subtab\" style=\"margin-left:auto; padding:3px 8px;\" onclick=\"kcs16Action('liveDrawer','')\">✕</button>" +
         "</div>" +
-        "<div class=\"kcs18-ld-grid\">" +
+        "<div class=\"kcs18-ld-hscroll\">" +
           (activeMusicTrackId ? "<button type=\"button\" class=\"kcs18-ld-btn\" style=\"background:#B91C1C;border-color:#FCA5A5;\" onclick=\"kcs16Action('music','off')\">⏹️ बंद करें</button>" : "") +
           allTr.map(function(tr) {
             var isP = (activeMusicTrackId === tr.id && studioRealAudioEl && !studioRealAudioEl.paused);
-            return "<button type=\"button\" class=\"kcs18-ld-btn " + (isP ? "active" : "") + "\" onclick=\"kcs16Action('music','" + safeArg(isP ? "off" : tr.id) + "')\">" + (isP ? "⏸️ " : "▶️ ") + safeEsc(tr.name.slice(0, 24)) + "</button>";
+            return "<button type=\"button\" class=\"kcs18-ld-btn " + (isP ? "active" : "") + "\" onclick=\"kcs16Action('music','" + safeArg(isP ? "off" : tr.id) + "')\">" + (isP ? "⏸️ " : "▶️ ") + safeEsc(tr.name.slice(0, 34)) + "</button>";
           }).join("") +
-          "<label class=\"kcs18-ld-btn active\" style=\"cursor:pointer;\">📁 फ़ोन से MP3 जोड़ें<input type=\"file\" accept=\"audio/*\" style=\"display:none;\" onchange=\"kcs16LoadCustomMusic(this)\" /></label>" +
+          "<label class=\"kcs18-ld-btn active\" style=\"cursor:pointer;\">📁 फ़ोन से MP3<input type=\"file\" accept=\"audio/*\" style=\"display:none;\" onchange=\"kcs16LoadCustomMusic(this)\" /></label>" +
         "</div>";
     }
     return "";
@@ -4486,8 +4499,40 @@
 
   function buildDockBodyHTML() {
     var st = ensureStudioState();
-    var tab = st.dockTab || "look";
+    var tab = st.dockTab || "beauty";
     var poemsList = (typeof state !== "undefined" && Array.isArray(state.poems)) ? state.poems : [];
+
+    if (tab === "beauty") {
+      var curB0 = (typeof st.beautyLevel === "number") ? st.beautyLevel : 0;
+      return "" +
+        "<div style=\"display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--gold); margin-bottom:8px;\">" +
+          "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary); white-space:nowrap;\">🌸 फेस निखार: <span id=\"kcs18-beauty-lbl\">" + curB0 + "%</span></span>" +
+          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + curB0 + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcSetBeautyLevelV2605(this.value)\" />" +
+          "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcSetBeautyLevelV2605(0)\">मूल</button>" +
+        "</div>" +
+        "<div style=\"font-size:11.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">✨ कैमरा लुक व फ़िल्टर (दाएँ-बाएँ स्वाइप करें →)</div>" +
+        "<div class=\"kcs18-hstrip\" style=\"margin-bottom:8px;\">" +
+          STUDIO_FILTERS.map(function(f) {
+            return "<button type=\"button\" class=\"kcs18-chip " + (st.activeFilter === f.id ? "active" : "") + "\" onclick=\"kcs16Action('filter','" + f.id + "')\">" + safeEsc(f.label) + "</button>";
+          }).join("") +
+        "</div>" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:4px;\">" +
+          "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary);\">👑 10 भव्य फ़्रेम (स्वाइप करें →)</span>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.burnFrameInVideo !== false ? "active" : "") + "\" style=\"padding:3px 8px; font-size:10.5px;\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON ✓" : "OFF") + "</button>" +
+        "</div>" +
+        "<div class=\"kcs18-hstrip\" style=\"margin-bottom:8px;\">" +
+          STUDIO_FRAMES.map(function(fr) {
+            return "<button type=\"button\" class=\"kcs18-chip " + (st.frameTheme === fr.id ? "active" : "") + "\" onclick=\"kcs16Action('frame','" + fr.id + "')\">" + safeEsc(fr.label) + "</button>";
+          }).join("") +
+        "</div>" +
+        "<div class=\"kcs18-hstrip\">" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी: " + (st.showLowerThird ? "ON" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "vertical" ? "active" : "") + "\" onclick=\"kcs16Action('ori','vertical')\">📱 9:16</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "horizontal" ? "active" : "") + "\" onclick=\"kcs16Action('ori','horizontal')\">📺 16:9</button>" +
+        "</div>";
+    }
 
     if (tab === "look") {
       var zStr = Number(st.userZoom || 1.0).toFixed(1);
@@ -4550,9 +4595,9 @@
         "</div>" +
         "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">✨ ऑटो फेस-ग्लो (ब्यूटी) व सिनेमा लुक</div>" +
         "<div style=\"display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--gold); margin-bottom:9px;\">" +
-          "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary); white-space:nowrap;\">🌸 फेस निखार: <span id=\"kcs18-beauty-lbl\">" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 70) + "%</span></span>" +
-          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 70) + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcSetBeautyLevelV2605(this.value)\" />" +
-          "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcSetBeautyLevelV2605(70)\">✨ ऑटो</button>" +
+          "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary); white-space:nowrap;\">🌸 फेस निखार: <span id=\"kcs18-beauty-lbl\">" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 0) + "%</span></span>" +
+          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 0) + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcSetBeautyLevelV2605(this.value)\" />" +
+          "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcSetBeautyLevelV2605(0)\">मूल</button>" +
         "</div>" +
         "<div class=\"kcs18-chip-row\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
@@ -5002,13 +5047,16 @@
           "</div>" +
           "<div class=\"kcs18-hud-bottom\" id=\"kcs18-hud-bottom\">" + buildBottomControlsHTML() + "</div>" +
         "</div>" +
-        "<div class=\"kcs18-dock-tabs\">" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "look" ? "active" : "") + "\" onclick=\"kcs16Action('dock','look')\">✨ सेटअप व फ़्रेम</button>" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "guests" ? "active" : "") + "\" onclick=\"kcs16Action('dock','guests')\">🤝 गेस्ट (" + (gCnt + 1) + "/4)</button>" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "audio" ? "active" : "") + "\" onclick=\"kcs16Action('dock','audio')\">🎵 संगीत</button>" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "tp" ? "active" : "") + "\" onclick=\"kcs16Action('dock','tp')\">📜 पट्टी व पाठ</button>" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.dockTab === "livecfg" ? "active" : "") + "\" onclick=\"kcs16Action('dock','livecfg')\">📡 लाइव</button>" +
-          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.liveStageDrawer === "frames" ? "active" : "") + "\" title=\"कैमरे पर लाइव फ़्रेम व ब्यूटी बदलें\" onclick=\"kcs16Action('liveDrawer','frames')\">🎨 लाइव लुक</button>" +
+        "<div class=\"kcs18-dock-bar\">" +
+          "<select id=\"kcs18-dock-select\" class=\"kcs18-dock-select\" onchange=\"kcs16Action('dock', this.value)\">" +
+            "<option value=\"beauty\" " + ((st.dockTab || "beauty") === "beauty" ? "selected" : "") + ">✨ ब्यूटी, फ़िल्टर व 10 फ़्रेम</option>" +
+            "<option value=\"look\" " + (st.dockTab === "look" ? "selected" : "") + ">🎬 वीडियो क्वालिटी (4K/1080p) व सेटअप</option>" +
+            "<option value=\"audio\" " + (st.dockTab === "audio" ? "selected" : "") + ">🎵 असली काव्यपाठ संगीत (MP3)</option>" +
+            "<option value=\"tp\" " + (st.dockTab === "tp" ? "selected" : "") + ">📜 नाम-पट्टी व सीक्रेट टेलीप्रॉम्प्टर</option>" +
+            "<option value=\"livecfg\" " + (st.dockTab === "livecfg" ? "selected" : "") + ">📡 YouTube / FB / ऐप लाइव</option>" +
+            "<option value=\"guests\" " + (st.dockTab === "guests" ? "selected" : "") + ">🤝 मल्टी-गेस्ट मंच (" + (gCnt + 1) + "/4 वक्ता)</option>" +
+          "</select>" +
+          "<button type=\"button\" class=\"kcs18-dock-tab " + (st.liveStageDrawer === "frames" ? "active" : "") + "\" style=\"flex:0 0 auto; padding:9px 11px; white-space:nowrap;\" onclick=\"kcs16Action('liveDrawer','frames')\">🎨 लाइव</button>" +
         "</div>" +
         "<div class=\"kcs18-panel\" id=\"kcs18-dock-body\">" + buildDockBodyHTML() + "</div>" +
       "</div>";
@@ -5090,14 +5138,17 @@
     var st = ensureStudioState();
     if (act === "subMode") { st.subMode = val || "record"; if (val === "live") { st.dockTab = "livecfg"; if (!st.liveSourceMode) st.liveSourceMode = "rtmp"; } renderStudioPane(); return; }
     if (act === "dock") {
-      st.dockTab = val || "look";
+      st.dockTab = val || "beauty";
       var dbEl = document.getElementById("kcs18-dock-body");
       if (dbEl) dbEl.innerHTML = buildDockBodyHTML();
-      document.querySelectorAll(".kcs18-dock-tab").forEach(function(b) {
-        var isA = b.getAttribute("onclick") && b.getAttribute("onclick").indexOf("'" + st.dockTab + "'") !== -1;
-        b.classList.toggle("active", !!isA);
-      });
+      var dSel = document.getElementById("kcs18-dock-select");
+      if (dSel && dSel.value !== st.dockTab) dSel.value = st.dockTab;
       if (st.dockTab === "livecfg" && st.isLiveOnApp) renderLiveChatPanelInPlace();
+      return;
+    }
+    if (act === "liveFrameSubTab") {
+      st.liveFrameSubTab = val || "filter";
+      syncLiveStageDrawerInPlace();
       return;
     }
     if (act === "setup") {
@@ -5105,6 +5156,8 @@
       if (!sp) return;
       st.activeSetup = sp.id; st.layoutMode = sp.layout; st.frameTheme = sp.frame;
       st.activeFilter = sp.filter; st.ringLight = !!sp.ring; st.fitMode = sp.fit || "smart"; st.userZoom = 1.0;
+      var spFlt = STUDIO_FILTERS.find(function(x) { return x.id === sp.filter; });
+      st.beautyLevel = (spFlt && spFlt.beauty > 0) ? Math.round(spFlt.beauty * 100) : 0;
       if (!st.isRecording && !st.isLiveOnApp && st.orientation !== sp.ori) {
         st.orientation = sp.ori;
         syncOrientationPolicyForCurrentScreen();
@@ -5190,7 +5243,7 @@
     if (act === "toggleBurnFrame") {
       st.burnFrameInVideo = (st.burnFrameInVideo === false);
       var dBf = document.getElementById("kcs18-dock-body");
-      if (dBf && st.dockTab === "look") dBf.innerHTML = buildDockBodyHTML();
+      if (dBf && (st.dockTab === "look" || st.dockTab === "beauty")) dBf.innerHTML = buildDockBodyHTML();
       syncLiveStageDrawerInPlace();
       toast(st.burnFrameInVideo ? "🎨 चुना हुआ भव्य फ़्रेम व नाम-पट्टी अब रिकॉर्डेड वीडियो में भी सेव होंगे ✓" : "🎯 शुद्ध बिना-फ़्रेम रॉ कैमरा रिकॉर्डिंग सक्रिय");
       return;
@@ -5226,7 +5279,7 @@
       toast("🖥️ स्क्रीन लेआउट: " + (lObj ? lObj.label : st.layoutMode) + " ✓");
       return;
     }
-    if (act === "ori") {
+    if (act === "ori" || act === "orientation") {
       if (st.isRecording || st.isLiveOnApp) { toast("रिकॉर्डिंग/लाइव के बीच ओरिएंटेशन नहीं बदला जा सकता"); return; }
       st.orientation = (val === "horizontal") ? "horizontal" : "vertical";
       syncOrientationPolicyForCurrentScreen();
@@ -5307,19 +5360,23 @@
     }
     if (act === "toggleMirror") {
       st.mirrorFront = !st.mirrorFront; applyVideoElementVisuals();
-      var dM = document.getElementById("kcs18-dock-body"); if (dM) dM.innerHTML = buildDockBodyHTML(); return;
+      var dM = document.getElementById("kcs18-dock-body"); if (dM) dM.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace(); return;
     }
     if (act === "toggleRingLight") {
       st.ringLight = !st.ringLight;
       var stgR = document.getElementById("kcs18-stage"); if (stgR) stgR.classList.toggle("ring-light-on", st.ringLight);
-      var dR = document.getElementById("kcs18-dock-body"); if (dR && st.dockTab === "look") dR.innerHTML = buildDockBodyHTML();
+      var dR = document.getElementById("kcs18-dock-body"); if (dR && (st.dockTab === "look" || st.dockTab === "beauty")) dR.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace();
       toast(st.ringLight ? "☀️ फेस लाइट रिंग चालू ✓" : "फेस लाइट रिंग बंद"); return;
     }
     if (act === "toggleGrid") { st.showGrid = !st.showGrid; var gEl = document.getElementById("kcs18-grid-guide"); if (gEl) gEl.classList.toggle("show", st.showGrid); return; }
     if (act === "toggleLowerThird") {
       st.showLowerThird = !st.showLowerThird;
       var ltEl = document.querySelector(".kcs18-lower-third"); if (ltEl) ltEl.classList.toggle("show", st.showLowerThird);
-      var dL = document.getElementById("kcs18-dock-body"); if (dL && st.dockTab === "tp") dL.innerHTML = buildDockBodyHTML(); return;
+      document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleLowerThird']").forEach(function(b) { b.classList.toggle("active", !!st.showLowerThird); });
+      var dL = document.getElementById("kcs18-dock-body"); if (dL && (st.dockTab === "tp" || st.dockTab === "beauty")) dL.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace(); return;
     }
     if (act === "toggleLtStyle") {
       st.lowerThirdStyle = (st.lowerThirdStyle === "tv") ? "royal" : "tv";
@@ -5343,6 +5400,15 @@
     }
     if (act === "filter") {
       st.activeFilter = val || "natural";
+      var fSel = STUDIO_FILTERS.find(function(x) { return x.id === st.activeFilter; });
+      if (st.activeFilter === "natural" || st.activeFilter === "classic_bw") {
+        if (typeof window.kcSetBeautyLevelV2605 === "function") window.kcSetBeautyLevelV2605(0);
+        else st.beautyLevel = 0;
+      } else if (fSel && fSel.beauty > 0 && (!st.beautyLevel || st.beautyLevel === 0)) {
+        var autoB = Math.round(fSel.beauty * 100);
+        if (typeof window.kcSetBeautyLevelV2605 === "function") window.kcSetBeautyLevelV2605(autoB);
+        else st.beautyLevel = autoB;
+      }
       applyVideoElementVisuals();
       document.querySelectorAll("#kcs18-dock-body .kcs18-chip[onclick*=\"'filter'\"], #kcs18-live-drawer .kcs18-ld-btn[onclick*=\"'filter'\"]").forEach(function(btn) {
         var oc = btn.getAttribute("onclick") || "";
@@ -6237,8 +6303,9 @@
     }
     var stg = document.getElementById("kcs18-stage");
     if (stg) stg.classList.toggle("ring-light-on", !!st.ringLight);
-    document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleRingLight']").forEach(function(b) {
+    document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleRingLight'], #kcs18-dock-body .kcs18-chip[onclick*='toggleRingLight'], #kcs18-live-drawer .kcs18-ld-btn[onclick*='toggleRingLight']").forEach(function(b) {
       b.classList.toggle("active", !!st.ringLight);
+      if (b.classList.contains("kcs18-chip")) b.textContent = "☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF");
     });
     syncRealRingLightOverlay();
   };
@@ -6357,6 +6424,11 @@
     st.beautyLevel = Math.max(0, Math.min(100, Number(val) || 0));
     var lbl = document.getElementById("kcs18-beauty-lbl");
     if (lbl) lbl.textContent = st.beautyLevel + "%";
+    var ldLbl = document.getElementById("kcs18-ld-b-val");
+    if (ldLbl) ldLbl.textContent = st.beautyLevel + "%";
+    document.querySelectorAll("input[type='range'][oninput*='kcSetBeautyLevelV2605']").forEach(function(rng) {
+      if (Number(rng.value) !== st.beautyLevel) rng.value = String(st.beautyLevel);
+    });
     if (typeof window.kcApplyStudioVisuals === "function") {
       window.kcApplyStudioVisuals();
     }
@@ -6385,7 +6457,7 @@
           if (glow) glow.remove();
         }
       }
-      if (act === "toggleFs") {
+      if (act === "toggleFs" || act === "toggleFullscreen") {
         setTimeout(syncRealRingLightOverlay, 120);
       }
       return r;

@@ -233,7 +233,7 @@ def main():
 
 
     # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
-    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-playstore-rc-v1-0-34" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
     check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
@@ -275,7 +275,7 @@ def main():
     # 20. True 4K Portrait Hardware Encoding, Sticky Split-Live Studio, <30ms Instant Boot & Zero-Friction New Poet Flow
     check("encoderPortraitRotate90" in yml and "uOvlMvpMatrix" in yml and "setOrientationHint(90)" in yml, "REGRESSION: True 4K/8K portrait landscape-rotation hardware encoding missing!")
     check("android.media.MediaRecorder.class" in yml, "REGRESSION: Xiaomi/MIUI 4K MediaRecorder Camera2 size probe missing!")
-    check("🎨 लाइव लुक" in j02 and "kcs18-ld-b-val" in j02 and "kc-studio-split-pin" not in j02, "REGRESSION: Full-width studio HUD or in-stage floating look drawer missing!")
+    check("liveFrameSubTab" in j02 and "kcs18-ld-hscroll" in j02 and "kcs18-live-drawer" in j02, "REGRESSION: Full-width studio HUD or in-stage floating look drawer missing!")
     check("var CUR_EPOCH = Number(window.KC_BUILD_EPOCH || 0);" in idx and "var CUR_EPOCH = 1801400000000;" not in idx, "REGRESSION: Hardcoded CUR_EPOCH = 1801400000000 OTA double-load bug returned!")
     check("kc-instant-first-paint-v47" in idx, "REGRESSION: <30ms inline Instant-Cache First-Paint missing in index.html!")
     check("quickInlineProfileFields" in j01 and "if (!qPoet && getKoshPoemCnt(pt) < 1) return false;" in read("www/js/04-chhand-matra-engine.js"), "REGRESSION: Zero-friction new-user poem posting or 0-poem poet search missing!")
@@ -328,7 +328,7 @@ def main():
 
 
     # 25. v52 Deep-Audit Zero-Resurrection & Atomic-Clock Invariants
-    check("rmDoc.stageSpeakers[peerId]" in wrk and "kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: Worker leave beacon does not clean room.stageSpeakers!")
+    check("rmDoc.stageSpeakers[peerId]" in wrk and "kavya-chaupal-playstore-rc-v1-0-34" in wrk, "REGRESSION: Worker leave beacon does not clean room.stageSpeakers!")
     check("_explicitLeftIds" in j09 and "_explicitListenerIds" in j09, "REGRESSION: stageSpeakers anti-resurrection guard missing in 09-swarsabha!")
     check("lastSeen: Date.now()" not in j09, "REGRESSION: Non-atomic local Date.now() lastSeen write returned in 09-swarsabha!")
     check("delKickSp[\"stageSpeakers.\" + targetPeerId]" in j09, "REGRESSION: Kicked speaker not deleted from room.stageSpeakers!")
@@ -341,7 +341,7 @@ def main():
     check("function ssDisposeRemoteAudioEl" in j09 and "aud.srcObject = null;" in j09, "REGRESSION: Zero-leak native AudioTrack disposal helper missing!")
     check("trStop.sender.replaceTrack(null)" in j09 and 'var prepB = (pc.signalingState !== "stable")' in j09, "REGRESSION: SFU Step A replaceTrack(null) or Step B SDP glare rollback guard missing!")
     check("if (exIsSpk && exP.sfuActive && (_isListenerEng || (exP.sfuTrackName" in j09, "REGRESSION: Stalled-snapshot SFU speaker pruning missing in /sfu/room/state poll!")
-    check("kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-26!")
+    check("kavya-chaupal-playstore-rc-v1-0-34" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-26!")
 
 
     # 27. v54 Deep-Review Zero-Defect Invariants (SFU Star-Mixer Isolation, Step B Reneg Rollback, setSpeakerphone Fix, recAudioCtx Release, GL overlayLock on release)
@@ -384,11 +384,11 @@ def main():
     check("handleSfuRoomDaad" in wrk and "kcTrackEdgeListenerPeer" in wrk and "Math.min(6000," in wrk, "REGRESSION: Worker edge Daad, live edge listener counter, or 6000-track Host meter missing!")
     check("estRemoteTracks" in j09 and "hbTickCount % 4 === 0" in j09, "REGRESSION: Host-centralized /sfu/meter or 4-min keepalive missing!")
     check('activeFilter: "natural", beautyLevel: 0' in read("www/js/02-studio-pro.js"), "REGRESSION: Default Studio camera filter regressed from Pure Stock Camera natural(0)!")
-    check("if (uFilterMode == 3 && uBeautyLevel <= 0.05) { gl_FragColor = vec4(c, 1.0); return; }" in yml and "float nonSkinMask = 1.0 - (isSkin * 0.88);" in yml, "REGRESSION: Pure Stock Camera passthrough or skin-masked Reels filter missing in GL shader!")
+    check("if (uFilterMode == 3 && uBeautyLevel <= 0.05 && uAutoLight == 0 && uSharpStrength <= 0.01)" in yml and "float nonSkinMask = 1.0 - (isSkin * 0.88);" in yml, "REGRESSION: Pure Stock Camera passthrough or skin-masked Reels filter missing in GL shader!")
     check("private void adjustExposureEv(int delta)" in yml and "CONTROL_SCENE_MODE_FACE_PRIORITY" not in yml and "camHasOis" in yml, "REGRESSION: Front-selfie HAL3-safe EIS-off, back OIS/EIS fix, or live EV controls missing in KavyaRtmpLiveActivity!")
     check("dict_v1_" in wrk and "sysLex=" in wrk and "काव्य चौपाल साहित्यिक महाकोश (AI सत्यापित)" in wrk, "REGRESSION: Free Workers AI Lexicographer + 1-Yr KV cache missing in worker.js!")
     check("fetchpriority=\\\"high\\\"" in read("www/js/08-covers-neuroai-reader.js") and "waitArr = [900, 2200, 4500]" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION: Eager top-12 covers or 3-try smart retry missing in 08-covers!")
-    check("kavya-chaupal-dual-engine-v1-0-30" in wrk and "KC_BUILD_EPOCH = 1801400000063" in idx, "REGRESSION: Worker v1-0-28 or epoch 1801400000058 missing!")
+    check("kavya-chaupal-playstore-rc-v1-0-34" in wrk and "KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: Worker v1-0-28 or epoch 1801400000058 missing!")
 
 
     # 32. v59 Final Forensic Polish Invariants (Decoupled Listener Edge Poll, 0ms Stage Seed, Instant Listener Kick, Pure Stock Defaults Everywhere)
@@ -430,7 +430,58 @@ def main():
     check("kcSmartHindiMatch((it.title || \"\") + \" \" + (it.sub || \"\"), q)" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Admin Activity search in 10-telemetry regressed from kcSmartHindiMatch!")
     check("function ssPollRoomStateFromEdgeNow(forceImmediate)" in j09 and 'if (ssState.engineMode === "listener") ssPollRoomStateFromEdgeNow(true);' in j09, "REGRESSION: Instant 0ms Listener Edge Sync missing in 09-swarsabha!")
     check('if (ssState.engineMode === "listener" && ssState.unsubChat) { try { ssState.unsubChat(); }' in j09, "REGRESSION: Minimize lazy Listener chat cleanup missing in 09-swarsabha!")
-    check("KC_BUILD_EPOCH = 1801400000063" in idx, "REGRESSION: index.html epoch did not advance to 1801400000063!")
+    check("KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: index.html epoch did not advance to 1801400000063!")
+
+
+    # 37. v64 Real-Device Screenshot Fixes (Zero False Auto-End, /sfu/room/create Worker Bridge, Hide Duplicate Create Form, Studio Mic Release, Unclipped Drawer & Pure Stock Preview)
+    check("if (rDoc.status === 404)" in wrk and "transient: true" in wrk, "REGRESSION: handleSfuRoomState still treats 429/5xx as ended!")
+    check("async function handleSfuRoomCreate" in wrk and '"/sfu/room/create"' in wrk, "REGRESSION: Server-side /sfu/room/create Worker bridge missing in worker.js!")
+    check("var _confirmedEnded = (jS.exists === true" in j09 and "_pollAgeMs > 25000" in j09, "REGRESSION: ssPollRoomStateFromEdgeNow false auto-end guard missing!")
+    check("आपकी एक स्वर-सभा पहले से सजीव है" in j09 and "var myLiveRoom =" in j09, "REGRESSION: Duplicate 'नई स्वर-सभा आरम्भ करें' form returned when creator already has live room!")
+    check("var workerCreateP = fetch(ssGetWorkerBaseUrl() + \"/sfu/room/create\"" in j09 and "ssState.creatingRoomAt" in j09, "REGRESSION: Bulletproof Worker-fallback createAndStartSwarSabha or lock auto-unlock missing!")
+    check('label: "📷 मूल स्टॉक कैमरा",        css: "none", beauty: 0.0' in read("www/js/02-studio-pro.js"), "REGRESSION: Web Studio Pure Stock Camera (css:none, beauty:0) filter missing!")
+    check("max-height: 152px;" in read("www/css/03-studio-media-shelves.css") and "white-space: nowrap; flex-shrink: 0;" in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Studio live-drawer height or pill nowrap fix missing in 03-css!")
+
+
+    # 38. v65 Pro Reels Studio UX & Swar-Sabha Cache-Shield Invariants
+    check("position: sticky !important;" in read("www/css/03-studio-media-shelves.css") and "top: 58px !important;" in read("www/css/03-studio-media-shelves.css") and ".kcs18-ld-hscroll" in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Sticky Normal-Mode camera or horizontal swipe strip CSS missing!")
+    check("id=\\\"kcs18-dock-select\\\"" in read("www/js/02-studio-pro.js") and 'liveFrameSubTab: "filter"' in read("www/js/02-studio-pro.js"), "REGRESSION: Normal-Mode dropdown selector or 3-tab slim live drawer missing in 02-studio!")
+    check('if (tab === "beauty") {' in read("www/js/02-studio-pro.js") and 'dockTab: "beauty"' in read("www/js/02-studio-pro.js"), "REGRESSION: Top-priority Beauty/Filter/Frame tab missing in 02-studio!")
+    check("stageDrawerSubTab" in yml and "#B81B0509" in yml, "REGRESSION: Compact translucent 3-tab native camera drawer missing in KavyaRtmpLiveActivity!")
+    check("doc.metadata && doc.metadata.fromCache" in j09 and "ssState._justCreatedRoom" in j09, "REGRESSION: Swar-Sabha cached !doc.exists Worker verification or _justCreatedRoom shield missing!")
+    check("initSpk[roomDoc.hostPeerId]" in wrk and "kavya-chaupal-playstore-rc-v1-0-34" in wrk, "REGRESSION: Worker handleSfuRoomCreate Host stageSpeakers seed or v1-0-32 missing!")
+    check("KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: index.html epoch did not advance to 1801400000065!")
+
+
+    # 39. v66 CSS Cascade Lock, Native Tab Scroll & Worker Speaker Bridge Invariants
+    check("overflow-x: clip;" in read("www/css/01-core-theme-layout.css"), "REGRESSION: html,body overflow-x:clip missing (breaks position:sticky on Android WebView!)")
+    check("max-height: 46% !important;" not in read("www/css/03-studio-media-shelves.css") and "aspect-ratio: 9 / 15 !important;" not in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Conflicting bottom !important CSS rule returned in 03-studio-media-shelves.css!")
+    check("golden_diya" not in read("www/js/02-studio-pro.js") and "kcs18-ld-b-val" in read("www/js/02-studio-pro.js"), "REGRESSION: Nonexistent golden_diya filter or beauty label sync missing in 02-studio!")
+    check("HorizontalScrollView tabHsv = new HorizontalScrollView(this);" in yml, "REGRESSION: Native camera 3-tab HorizontalScrollView missing in KavyaRtmpLiveActivity!")
+    check("async function handleSfuRoomSpeakerUpdate" in wrk and '"/sfu/room/speaker"' in j09, "REGRESSION: Server-side /sfu/room/speaker Worker bridge missing!")
+
+
+    # 40. v67 Locked Play Store Release Candidate Invariants (All Studio Toggle Syncs + Atomic Per-Speaker Firestore Path)
+    check('st.dockTab === "look" || st.dockTab === "beauty"' in j02, "REGRESSION: toggleBurnFrame/toggleRingLight missing 'beauty' dock tab refresh!")
+    check('st.dockTab === "tp" || st.dockTab === "beauty"' in j02 and "toggleLowerThird" in j02, "REGRESSION: toggleLowerThird missing 'beauty' dock tab & live drawer sync!")
+    check("input[type='range'][oninput*='kcSetBeautyLevelV2605']" in j02, "REGRESSION: Beauty slider thumb sync missing in kcSetBeautyLevelV2605!")
+    check("currentDocument.exists=true&updateMask.fieldPaths=stageSpeakers." in wrk, "REGRESSION: Atomic per-speaker dotted fieldPath update missing in handleSfuRoomSpeakerUpdate!")
+    check("kavya-chaupal-playstore-rc-v1-0-34" in wrk and "KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: Play Store RC v1-0-34 or epoch 1801400000067 missing!")
+
+
+    # 41. v68 100%-Functional-Effect Invariants (Visible Web Beauty, Native 1080p+4K Beauty & Stock AutoLight/Sharp, Handled 'orientation' & 'toggleFullscreen')
+    check('if (act === "ori" || act === "orientation")' in j02, "REGRESSION: kcs16Action('orientation') dropdown handler missing in 02-studio!")
+    check('if (act === "toggleFs" || act === "toggleFullscreen")' in j02, "REGRESSION: toggleFullscreen ring-light sync missing in 02-studio!")
+    check("var br = (1 + bf * 0.14).toFixed(3);" in j02 and "var ct = (1 - bf * 0.08).toFixed(3);" in j02, "REGRESSION: Real visible cosmetic Soft-Beauty curve regressed in 02-studio!")
+    check("vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel" in yml and "(uIsUltraRes == 1 ? 3.8 : 2.0)" in yml, "REGRESSION: Native 1080p+4K wide-radius Beauty smoothing & complexion radiance missing in GL shader!")
+    check("KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: index.html epoch did not advance to 1801400000068!")
+
+
+    # 42. v69 Zero-Race Swar-Sabha Create & Studio Consistency Invariants
+    check("set(roomDoc, { merge: true })" in j09 and "var firstCreateOkP = new Promise(" in j09, "REGRESSION: Swar-Sabha parallel create stageSpeakers wipe race or 5s Promise.all wait returned!")
+    check("stageSpeakers: initStageSpk," in j09 and "ssState.activeRoom.stageSpeakers[ssState.myPeerId] = rec;" in j09, "REGRESSION: Initial Host stageSpeakers seed or 0ms local sync missing in 09-swarsabha!")
+    check("kcSetBeautyLevelV2605(70)" not in j02 and "st.beautyLevel : 70" not in j02, "REGRESSION: Stale 70% beauty fallback returned in 02-studio-pro.js!")
+    check("KC_BUILD_EPOCH = 1801400000069" in idx, "REGRESSION: index.html epoch did not advance to 1801400000069!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
