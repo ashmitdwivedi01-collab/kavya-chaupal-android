@@ -1463,6 +1463,8 @@
     if (!ctx || !ssState.recMixDest) return;
     ssState.isRecording = true;
     ssState.recHasSignal = false;
+    ssState.recUsedDirectFallback = false;
+    ssState._recSilentTicks = 0;
 
     if (ssState.localRawStream) addClonedTrackToRecBus("__local__", ssState.localRawStream);
     Object.keys(ssState.remoteStreams || {}).forEach(function(pid) {
@@ -1505,8 +1507,39 @@
           if (peak > 2) { liveSig = true; ssState.recHasSignal = true; }
         } catch (ePk) {}
       }
+      if (!liveSig && !ssState.muted && ssState.localRawStream && ssState.mediaRecorder && !ssState.recUsedDirectFallback) {
+        ssState._recSilentTicks = (ssState._recSilentTicks || 0) + 1;
+        var remCntRec = Object.keys(ssState.remoteStreams || {}).length;
+        if (ssState._recSilentTicks === 4 && remCntRec === 0 && ssState.recChunks.length === 0) {
+          try {
+            var directMime = pickBestAudioRecMime();
+            var dOpts = { audioBitsPerSecond: 96000 };
+            if (directMime) dOpts.mimeType = directMime;
+            var oldMr = ssState.mediaRecorder;
+            oldMr.ondataavailable = null;
+            oldMr.onstop = null;
+            try { if (oldMr.state === "recording") oldMr.stop(); } catch (eSm) {}
+            var newMr = new MediaRecorder(ssState.localRawStream, dOpts);
+            newMr.ondataavailable = function(ev2) { if (ev2 && ev2.data && ev2.data.size > 0) ssState.recChunks.push(ev2.data); };
+            newMr.start(4000);
+            ssState.mediaRecorder = newMr;
+            ssState.recUsedDirectFallback = true;
+            ssState.recHasSignal = true;
+          } catch (eFbRec) {}
+        }
+      } else if (liveSig) {
+        ssState._recSilentTicks = 0;
+      }
       var rp = document.getElementById("ss24-hdr-rec-pill");
-      if (rp) { rp.style.display = "inline-flex"; rp.textContent = (liveSig ? "🟢 REC " : "⏺️ REC ") + ssFmtSec(ssState.recElapsedSec); }
+      if (rp) {
+        rp.style.display = "inline-flex";
+        var remLive = Object.keys(ssState.remoteStreams || {}).length > 0;
+        if (ssState.muted && !remLive) {
+          rp.textContent = "🔇 REC " + ssFmtSec(ssState.recElapsedSec) + " (माइक बंद)";
+        } else {
+          rp.textContent = ((liveSig || ssState.recUsedDirectFallback) ? "🟢 REC " : "⏺️ REC ") + ssFmtSec(ssState.recElapsedSec);
+        }
+      }
     }, 1000);
     var rp0 = document.getElementById("ss24-hdr-rec-pill");
     if (rp0) { rp0.style.display = "inline-flex"; rp0.textContent = "⏺️ REC 00:00"; }
@@ -2143,6 +2176,17 @@
         body: JSON.stringify({ roomId: roomId, peerId: myPid, idToken: idTok })
       }).then(function(r) { return r.ok; }).catch(function() { return false; });
     });
+  }
+
+  function ssSyncRoomMetaToEdge(patchObj) {
+    if (!ssState.activeRoomId || !patchObj || typeof patchObj !== "object") return;
+    try {
+      fetch(ssGetWorkerBaseUrl() + "/sfu/room/meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId: ssState.activeRoomId, patch: patchObj })
+      }).catch(function() {});
+    } catch (eMe) {}
   }
 
   function ssPurgeEdgeLobbyNow() {
@@ -3449,13 +3493,18 @@
     ]).catch(function() { return false; });
 
     // 2. Fast First-Success Create Race: resolves the EXACT millisecond EITHER Worker (/sfu/room/create) OR Firestore ({ merge: true }) succeeds!
+    var _createErrNote = "";
     var workerCreateP = fetch(ssGetWorkerBaseUrl() + "/sfu/room/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ roomId: roomId, roomDoc: roomDoc })
-    }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
-      .then(function(j) { return !!(j && j.ok); })
-      .catch(function() { return false; });
+    }).then(function(r) {
+      if (!r.ok) _createErrNote = "Worker HTTP " + r.status;
+      return r.json().catch(function() { return null; });
+    }).then(function(j) {
+      if (j && !j.ok && j.error) _createErrNote = String(j.error) + (j.fsStatus ? (" (" + j.fsStatus + ")") : "");
+      return !!(j && j.ok);
+    }).catch(function(eW) { _createErrNote = (eW && eW.message) || "worker_offline"; return false; });
 
     var fsCreateP = db
       ? Promise.race([
@@ -3480,7 +3529,7 @@
         ssState.creatingRoom = false;
         ssState.creatingRoomAt = 0;
         if (!createdOk) {
-          ssToast("⚠️ नेटवर्क धीमा है — कृपया इंटरनेट जाँचकर पुनः ‘स्वर-सभा आरम्भ करें’ दबाएँ");
+          ssToast("⚠️ सभा निर्माण त्रुटि" + (_createErrNote ? (" (" + _createErrNote + ")") : "") + " — कृपया पुनः प्रयास करें");
           return;
         }
         delete ssState.endedRoomIds[roomId];
@@ -3987,6 +4036,7 @@
             if (lsCntH !== Number((ssState.activeRoom && ssState.activeRoom.listenerCount) || -1) && (!ssState._lastLsSyncAt || (nowLsM - ssState._lastLsSyncAt) > 18000)) {
               ssState._lastLsSyncAt = nowLsM;
               var lsPrev = lsListH.slice(0, 24).map(function(x) { return { peerId: x.peerId, name: x.name || "श्रोता" }; });
+              ssSyncRoomMetaToEdge({ listenerCount: lsCntH, listenersPreview: lsPrev });
               roomRef.set({ listenerCount: lsCntH, listenersPreview: lsPrev }, { merge: true }).catch(function() {});
             }
           }
@@ -4470,6 +4520,7 @@
   window.ssToggleAllowRequests = function() {
     if (!db || !ssState.activeRoomId || !ssState.activeRoom || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
     var nextVal = !(ssState.activeRoom.allowRequests !== false);
+    ssSyncRoomMetaToEdge({ allowRequests: nextVal });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .set({ allowRequests: nextVal }, { merge: true }).then(function() {
         ssToast(nextVal ? "✋ श्रोताओं के वाचन अनुरोध चालू किए गए ✓" : "🔒 वाचन अनुरोध बंद किए गए");
@@ -4624,12 +4675,13 @@
           saveSsRecToDB(clipId, rec.blob, { title: clipTitle, roomId: rid });
           ssToast("⏹️ " + clipTitle + " सहेजी गई — क्लाउड पर अपलोड हो रही है…");
           var roomDocRef = db && db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(rid);
+          ssSyncRoomMetaToEdge({ clips: existingClips });
           if (roomDocRef) {
             roomDocRef.set({
               hasRecording: true,
               clips: existingClips,
               audioExpiresAt: Date.now() + SS_SEVEN_DAYS_MS,
-              updatedAt: Date.now()
+              updatedAt: ssServerNow()
             }, { merge: true }).catch(function() {});
           }
           uploadSsRecordingToCloud(clipId, rec.blob).then(function(upRes) {
@@ -5025,6 +5077,7 @@
   window.ssStart3MinBellTimer = function() {
     if (!db || !ssState.activeRoomId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
     var endAt = ssServerNow() + 180000;
+    ssSyncRoomMetaToEdge({ timerEndAt: endAt });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .set({ timerEndAt: endAt }, { merge: true }).catch(function() {});
     playSoftTempleBell();
@@ -5107,8 +5160,9 @@
       ssState.activeRoom.pinnedPoet = pt;
       ssState.activeRoom.pinnedText = txt;
     }
+    ssSyncRoomMetaToEdge({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .set({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt, updatedAt: Date.now() }, { merge: true }).then(function() {
+      .set({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt, updatedAt: ssServerNow() }, { merge: true }).then(function() {
         ssToast("📜 काव्य-पट्ट मंच पर सबसे ऊपर प्रदर्शित हुआ ✓");
         ssToggleDrawer("");
         renderSwarSabhaRoom();
@@ -5124,8 +5178,9 @@
       ssState.activeRoom.pinnedPoet = "";
       ssState.activeRoom.pinnedText = "";
     }
+    ssSyncRoomMetaToEdge({ pinnedTitle: "", pinnedPoet: "", pinnedText: "" });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .set({ pinnedTitle: "", pinnedPoet: "", pinnedText: "", updatedAt: Date.now() }, { merge: true }).then(function() {
+      .set({ pinnedTitle: "", pinnedPoet: "", pinnedText: "", updatedAt: ssServerNow() }, { merge: true }).then(function() {
         ssToast("काव्य-पट्ट हटाया गया");
         renderSwarSabhaRoom();
       }).catch(function() {});

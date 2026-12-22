@@ -282,6 +282,7 @@
         ringLight: false,
         showGrid: false,
         showLowerThird: true,
+        cleanScreenHud: false,
         lowerThirdStyle: "royal",
         activeFilter: "natural", beautyLevel: 0, ringLightMode: "daylight",
         countdownSec: 3,
@@ -3644,8 +3645,8 @@
       mirrorFront: st.mirrorFront !== false,
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
-      frameTheme: st.frameTheme || "royal_gold",
-      showLowerThird: st.showLowerThird !== false,
+      frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
       lowerThirdCity: st.lowerThirdCity || "",
@@ -3886,8 +3887,8 @@
       mirrorFront: st.mirrorFront !== false,
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
-      frameTheme: st.frameTheme || "royal_gold",
-      showLowerThird: st.showLowerThird !== false,
+      frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
       lowerThirdCity: st.lowerThirdCity || "",
@@ -4225,6 +4226,7 @@
     if (stgH) {
       stgH.classList.toggle("stage-fullscreen", !!st.liveFullscreen);
       stgH.classList.toggle("focus-clean", !!(st.liveFullscreen && st.cleanFocus));
+      stgH.classList.toggle("clean-hud-mode", !!st.cleanScreenHud);
     }
     var fsB = document.getElementById("kcs18-fs-btn");
     if (fsB) fsB.textContent = st.liveFullscreen ? "↙ छोटा" : "⛶ फुल";
@@ -4262,6 +4264,7 @@
         return subTabsHtml +
           "<div class=\"kcs18-ld-hscroll\">" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.burnFrameInVideo !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON" : "OFF") + "</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ लाइट</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर</button>" +
@@ -4527,6 +4530,7 @@
         "</div>" +
         "<div class=\"kcs18-hstrip\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन: " + (st.cleanScreenHud ? "ON ✓" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी: " + (st.showLowerThird ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "vertical" ? "active" : "") + "\" onclick=\"kcs16Action('ori','vertical')\">📱 9:16</button>" +
@@ -4749,17 +4753,32 @@
       "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव प्रसारण शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
       (st.liveSourceMode === "rtmp"
         ? buildNativeRtmpDockHtml()
-        : (st.liveSourceMode !== "app"
-        ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook / vMix लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
+        : (st.liveSourceMode === "vmix"
+        ? ("<div style=\"padding:10px 11px; border-radius:13px; background:linear-gradient(135deg,rgba(123,22,32,0.10),rgba(198,146,44,0.14)); border:1.5px solid var(--gold); margin-bottom:9px;\">" +
+             "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:5px;\">🎛️ vMix / OBS लैपटॉप कनेक्ट गाइड (16:9 HD + ऑटो-सेव)</div>" +
+             "<ol style=\"margin:0 0 8px 16px; padding:0; font-size:11.5px; color:var(--text); line-height:1.55;\">" +
+               "<li>लैपटॉप के <strong>vMix</strong> (Stream ⚙️) या <strong>OBS</strong> (Settings → Stream) से <strong>YouTube Live</strong> (या Facebook Live / HLS .m3u8) शुरू या शेड्यूल करें।</li>" +
+               "<li>YouTube / Facebook लाइव का <strong>Share लिंक</strong> कॉपी कर नीचे बॉक्स में पेस्ट करें।</li>" +
+               "<li>नीचे <strong>🔴 vMix / OBS लाइव ऐप में चलाएँ</strong> दबाएँ — सभी सदस्यों को नोटिफिकेशन जाएगा, ऐप में 16:9 HD प्लेयर चलेगा और समाप्ति पर वीडियो स्वतः <strong>🎬 गैलरी</strong> में सेव होगा।</li>" +
+             "</ol>" +
+             "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;\">" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"kcs16Action('pasteVmixUrl')\">📋 क्लिपबोर्ड से पेस्ट करें</button>" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"kcs16Action('copyVmixPreset')\">⚙️ vMix/OBS HD सेटिंग्स कॉपी</button>" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Studio ↗</button>" +
+             "</div>" +
+             "<div class=\"field\" style=\"margin-bottom:0;\"><label>vMix / OBS से चल रहा YouTube / FB / HLS (.m3u8) लाइव लिंक *</label><input id=\"kcs18-vmix-url-inp\" value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://.../stream.m3u8\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
+           "</div>")
+        : (st.liveSourceMode === "external"
+        ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
            "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px;\">" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Live खोलें</button>" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://www.facebook.com/live/producer','_blank')\">📘 Facebook Live खोलें</button>" +
            "</div>" +
-           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:9px; line-height:1.5;\">💡 YouTube/Facebook ऐप या vMix से लाइव शुरू करके उसका शेयर लिंक ऊपर पेस्ट करें और नीचे <strong>🔴 ऐप में लाइव प्रकाशित करें</strong> दबाएँ — सभी ऐप सदस्यों को नोटिफिकेशन जाएगा और वे ऐप के भीतर लाइव देख सकेंगे!</div>")
-        : "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">🎥 <strong>सीधा ऐप लाइव:</strong> बिना किसी बाहरी ऐप के सीधे काव्य चौपाल में HD लाइव जाएँ (रिकॉर्डिंग स्वतः सेव होगी)। सोशल मीडिया पर भी साझा करने हेतु नीचे <strong>📲 लाइव शेयर</strong> दबाएँ।</div>") +
+           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:9px; line-height:1.5;\">💡 किसी भी चल रहे YouTube/Facebook लाइव का लिंक ऊपर डालें और नीचे <strong>🔴 ऐप में लाइव प्रकाशित करें</strong> दबाएँ।</div>")
+        : "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">🎥 <strong>सीधा ऐप लाइव:</strong> बिना किसी बाहरी ऐप के सीधे काव्य चौपाल में HD लाइव जाएँ (रिकॉर्डिंग स्वतः सेव होगी)। सोशल मीडिया पर भी साझा करने हेतु नीचे <strong>📲 लाइव शेयर</strong> दबाएँ।</div>")) +
       "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;\">" +
         (!st.isLiveOnApp
-          ? "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('goLive')\">" + (st.liveSourceMode === "app" ? "🔴 अभी ऐप पर लाइव जाएँ" : "🔴 ऐप में लाइव प्रकाशित करें") + "</button>"
+          ? "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('goLive')\">" + (st.liveSourceMode === "app" ? "🔴 अभी ऐप पर लाइव जाएँ" : (st.liveSourceMode === "vmix" ? "🔴 vMix / OBS लाइव ऐप में चलाएँ" : "🔴 ऐप में लाइव प्रकाशित करें")) + "</button>"
           : "<button type=\"button\" class=\"action-btn\" style=\"flex:1; background:#B91C1C; color:#FFF; border-color:#FCA5A5; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('askEndLive')\">⏹️ लाइव समाप्त करें</button>") +
         "<button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 12px; font-size:12.5px;\" onclick=\"if(typeof kcShareEntityLink==='function'){kcShareEntityLink('video', (window.chaupalStudioState&&chaupalStudioState.liveBroadcastId)||'', (window.chaupalStudioState&&chaupalStudioState.liveTitle)||'काव्य चौपाल सजीव प्रसारण', '🔴 अभी लाइव जुड़ें');}\">📲 लाइव शेयर</button>" +
       "</div>" +
@@ -4972,7 +4991,7 @@
     var oriCls = (st.orientation === "horizontal") ? "ori-horizontal" : "ori-vertical";
     var fsCls = st.liveFullscreen ? "stage-fullscreen" : "";
     var rlCls = st.ringLight ? "ring-light-on" : "";
-    var fcCls = (st.liveFullscreen && st.cleanFocus) ? "focus-clean" : "";
+    var fcCls = ((st.liveFullscreen && st.cleanFocus) ? "focus-clean " : "") + (st.cleanScreenHud ? "clean-hud-mode" : "");
     var curFrameObj = STUDIO_FRAMES.find(function(fr) { return fr.id === st.frameTheme; }) || STUDIO_FRAMES[0];
     var gCnt = Object.keys(st.guestPeers || {}).length;
 
@@ -5222,6 +5241,39 @@
       var curI = STUDIO_FRAMES.findIndex(function(x) { return x.id === st.frameTheme; });
       var nextObj = STUDIO_FRAMES[(curI + 1) % STUDIO_FRAMES.length];
       window.kcs16Action("frame", nextObj.id);
+      return;
+    }
+    if (act === "pasteVmixUrl") {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function(t) {
+          var cleanU = String(t || "").trim();
+          if (!cleanU) { toast("क्लिपबोर्ड खाली है — पहले लाइव लिंक कॉपी करें"); return; }
+          window.kcs16UpdateText("liveStreamUrl", cleanU);
+          var elV = document.getElementById("kcs18-vmix-url-inp"); if (elV) elV.value = cleanU;
+          toast("📋 लाइव लिंक पेस्ट हो गया ✓");
+        }).catch(function() { toast("नीचे बॉक्स में लॉन्ग-प्रेस कर पेस्ट करें"); });
+      } else { toast("नीचे बॉक्स में लॉन्ग-प्रेस कर पेस्ट करें"); }
+      return;
+    }
+    if (act === "copyVmixPreset") {
+      var txtV = "vMix / OBS Optimal Settings (Kavya Chaupal 16:9 HD):\nResolution: 1920x1080\nFPS: 30\nBitrate: 4500 Kbps (CBR)\nKeyframe: 2 sec\nAudio: AAC 128 Kbps 48kHz";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txtV).then(function() { toast("📋 vMix / OBS HD सेटिंग्स कॉपी हो गईं ✓"); }).catch(function() { toast("1920x1080 • 30fps • 4500 Kbps • Keyframe 2s"); });
+      } else { toast("1920x1080 • 30fps • 4500 Kbps • Keyframe 2s"); }
+      return;
+    }
+    if (act === "toggleCleanHud") {
+      st.cleanScreenHud = !st.cleanScreenHud;
+      if (st.cleanScreenHud) { st.showLowerThird = false; st.burnFrameInVideo = false; }
+      else { st.showLowerThird = true; }
+      var stgCh = document.getElementById("kcs18-stage");
+      if (stgCh) stgCh.classList.toggle("clean-hud-mode", !!st.cleanScreenHud);
+      var ltCh = document.querySelector(".kcs18-lower-third");
+      if (ltCh) ltCh.classList.toggle("show", !!st.showLowerThird);
+      var dCh = document.getElementById("kcs18-dock-body");
+      if (dCh && (st.dockTab === "beauty" || st.dockTab === "look")) dCh.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace();
+      toast(st.cleanScreenHud ? "🎯 100% साफ़ स्क्रीन चालू — मंच बैज, फ़्रेम व पट्टी छिपा दी गई ✓" : "👑 मंच बैज व नाम-पट्टी पुनः चालू ✓");
       return;
     }
     if (act === "toggleCleanFocus") {

@@ -82,6 +82,21 @@ async function handleCatalog(part,req,env,ctx){
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
   let ec=null;try{ec=caches.default;}catch(e){}
   if(!fresh&&ec){const h=await ec.match(ck);if(h){const txt=await h.text();_mc[part]={b:txt,t:now};return mk(txt,"HIT-EDGE");}}
+  // GLOBAL KV-FIRST SHIELD (4-hour TTL across ALL Cloudflare PoPs -> cuts 90%+ daily Firestore reads!)
+  if(!fresh&&env&&env.KC_BHAV_KV){
+    try{
+      const metaRaw=await env.KC_BHAV_KV.get(`catalog_meta_${part}`);
+      const metaTs=metaRaw?Number(metaRaw):0;
+      if(metaTs>0&&(now-metaTs)<14400000){
+        const kvFull=await env.KC_BHAV_KV.get(`catalog_backup_${part}`);
+        if(kvFull&&kvFull.length>40){
+          _mc[part]={b:kvFull,t:now};
+          if(ec&&ctx&&typeof ctx.waitUntil==="function"){ctx.waitUntil(ec.put(ck,new Response(kvFull,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":`public, max-age=120, s-maxage=${EDGE_TTL}`}})).catch(()=>{}));}
+          return mk(kvFull,"HIT-KV-GLOBAL");
+        }
+      }
+    }catch(eKvCat){}
+  }
   if(!fresh&&_inf[part]){const sb=await _inf[part];if(sb)return mk(sb,"HIT-COALESCED");}
   const readBestBackup=async()=>{
     let best=null,bestCnt=-1,bestTag="";
@@ -189,6 +204,7 @@ async function handleCatalog(part,req,env,ctx){
               }
             }
             await env.KC_BHAV_KV.put(`catalog_backup_${part}`,bs);
+            await env.KC_BHAV_KV.put(`catalog_meta_${part}`,String(Date.now()),{expirationTtl:14400});
           }catch(e){}
         })());
       }
@@ -275,6 +291,7 @@ async function handleAdminSaveDoc(req,env,ctx){
   const part=coreSecs[section]?"core":"extra";
   const originBase=new URL(req.url).origin;
   _mc[part]={b:"",t:0};
+  try{if(env&&env.KC_BHAV_KV){const dpK=env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(dpK);else await dpK;}}catch(e){}
   try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
   return jr({ok:true,section,id:id||section,verifiedBy:verifiedEm,via:"worker_admin_bridge"});
 }
@@ -330,6 +347,7 @@ async function handleMemberSaveDoc(req,env,ctx){
   const part=(section==="poems"||section==="poets")?"core":"extra";
   const originBase=new URL(req.url).origin;
   _mc[part]={b:"",t:0};
+  try{if(env&&env.KC_BHAV_KV){const dpK=env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(dpK);else await dpK;}}catch(e){}
   try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
   return jr({ok:true,section,id,verifiedBy:verifiedEm,via:"worker_member_bridge"});
 }
@@ -355,11 +373,11 @@ async function handleMemberDeletePending(req,env){
   return jr({ok:true,deleted:true});
 }
 
-async function handlePurge(req){
+async function handlePurge(req,env){
   let tgt="both";try{const b=await req.json();if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;}catch(e){}
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
   const ps=tgt==="both"?["core","extra"]:[tgt];
-  for(const p of ps){_mc[p]={b:"",t:0};if(ec)await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});}
+  for(const p of ps){_mc[p]={b:"",t:0};if(env&&env.KC_BHAV_KV)await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});if(ec)await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});}
   return jr({ok:true,purged:ps,ts:Date.now()});
 }
 async function cleanupGuests(env){
@@ -2275,7 +2293,63 @@ async function handleSfuRoute(req, env, path, ctx) {
 }
 
 
-// ==================== DUAL-ENGINE X-SPACES LISTENER BROADCAST EDGE STATE (v1-0-28) ====================
+const SS_KV_INDEX_KEY = "ss_live_rooms_idx_v1";
+const SS_KV_ROOM_PREFIX = "ss_room_v1_";
+
+async function kcKvReadJson(env, key) {
+  if (!env || !env.KC_BHAV_KV || !key) return null;
+  try {
+    const raw = await env.KC_BHAV_KV.get(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+async function kcKvWriteJson(env, key, obj, ttlSec) {
+  if (!env || !env.KC_BHAV_KV || !key) return false;
+  try {
+    await env.KC_BHAV_KV.put(key, JSON.stringify(obj), { expirationTtl: Math.max(300, Number(ttlSec || 14400)) });
+    return true;
+  } catch (e) { return false; }
+}
+
+async function kcKvUpsertLiveRoom(env, roomObj) {
+  if (!env || !env.KC_BHAV_KV || !roomObj || !roomObj.id) return false;
+  const now = Date.now();
+  const ok1 = await kcKvWriteJson(env, SS_KV_ROOM_PREFIX + roomObj.id, roomObj, 14400);
+  try {
+    const idx = (await kcKvReadJson(env, SS_KV_INDEX_KEY)) || {};
+    const nextIdx = {};
+    for (const [k, v] of Object.entries(idx)) {
+      if (v && v.id && v.active !== false && !v.endedAt && (now - Number(v.updatedAt || v.createdAt || 0)) < 10800000) {
+        nextIdx[k] = v;
+      }
+    }
+    if (roomObj.active === false || roomObj.status === "ended" || roomObj.endedAt) {
+      delete nextIdx[roomObj.id];
+    } else {
+      nextIdx[roomObj.id] = {
+        id: roomObj.id,
+        title: roomObj.title || "स्वर-सभा",
+        hostPeerId: roomObj.hostPeerId || "",
+        hostDeviceTag: roomObj.hostDeviceTag || "",
+        hostEmail: roomObj.hostEmail || "",
+        hostName: roomObj.hostName || "सूत्रधार",
+        recordingEnabled: Boolean(roomObj.recordingEnabled),
+        active: true,
+        status: "live",
+        endedAt: 0,
+        createdAt: Number(roomObj.createdAt || now),
+        updatedAt: Number(roomObj.updatedAt || now),
+        stageSpeakers: roomObj.stageSpeakers || {},
+        listenerCount: Number(roomObj.listenerCount || 0)
+      };
+    }
+    await kcKvWriteJson(env, SS_KV_INDEX_KEY, nextIdx, 14400);
+  } catch (eIdx) {}
+  return ok1;
+}
+
+// ==================== DUAL-ENGINE X-SPACES LISTENER BROADCAST EDGE STATE (v1-0-35 KV-BACKED) ====================
 const _ssRoomStateMem = new Map();
 const _ssRoomDaadMem = new Map();
 const _ssRoomPeersMem = new Map();
@@ -2341,23 +2415,19 @@ async function handleSfuRoomState(req, env) {
     return jr(outHit, 200, { "Cache-Control": "no-store", "X-KC-Room": "HIT-EDGE-MEM" });
   }
   try {
-    const sa = getSA(env), tk = await getTok(sa);
-    const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
-    const rDoc = await fTo(fsBase(sa.project_id) + docPath, { headers: { Authorization: `Bearer ${tk}` } }, 8500).catch(() => null);
-    if (!rDoc) {
-      return jr({ ok: false, transient: true, error: "firestore_timeout" }, 503, { "Cache-Control": "no-store" });
-    }
-    if (rDoc.status === 404) {
-      const goneObj = { ok: true, roomId, exists: false, active: false, status: "not_found", endedAt: 0, stageSpeakers: {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: now };
-      return jr(goneObj, 200, { "Cache-Control": "no-store" });
-    }
-    if (!rDoc.ok) {
-      // NEVER treat 429 quota or 5xx transient Firestore errors as "ended"!
-      return jr({ ok: false, transient: true, status: rDoc.status }, 503, { "Cache-Control": "no-store" });
-    }
-    const d = toObj(await rDoc.json().catch(() => null));
+    let d = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
     if (!d) {
-      return jr({ ok: false, transient: true, error: "parse_error" }, 503, { "Cache-Control": "no-store" });
+      const sa = getSA(env), tk = await getTok(sa);
+      const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
+      const rDoc = await fTo(fsBase(sa.project_id) + docPath, { headers: { Authorization: `Bearer ${tk}` } }, 8500).catch(() => null);
+      if (!rDoc) return jr({ ok: false, transient: true, error: "firestore_timeout" }, 503, { "Cache-Control": "no-store" });
+      if (rDoc.status === 404) {
+        const goneObj = { ok: true, roomId, exists: false, active: false, status: "not_found", endedAt: 0, stageSpeakers: {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: now };
+        return jr(goneObj, 200, { "Cache-Control": "no-store" });
+      }
+      if (!rDoc.ok) return jr({ ok: false, transient: true, status: rDoc.status }, 503, { "Cache-Control": "no-store" });
+      d = toObj(await rDoc.json().catch(() => null));
+      if (!d) return jr({ ok: false, transient: true, error: "parse_error" }, 503, { "Cache-Control": "no-store" });
     }
     const isEnded = (d.active === false || d.status === "ended" || Boolean(d.endedAt));
     const baseObj = {
@@ -2431,14 +2501,21 @@ async function handleSfuRoomCreate(req, env) {
       if (v === undefined) continue;
       fields[k] = kcJsToFsValue(v);
     }
+    const kvOk = await kcKvUpsertLiveRoom(env, cleanDoc);
     const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
-    const r = await fTo(`${fsBase(sa.project_id)}${docPath}`, {
-      method: "PATCH",
-      headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ fields })
-    }, 8500);
-    if (!r.ok) {
-      return jr({ ok: false, error: "firestore_create_failed", status: r.status }, 502, { "Cache-Control": "no-store" });
+    let fsStatus = 0;
+    let fsOk = false;
+    try {
+      const r = await fTo(`${fsBase(sa.project_id)}${docPath}`, {
+        method: "PATCH",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ fields })
+      }, 6500);
+      fsStatus = r ? r.status : 0;
+      fsOk = Boolean(r && r.ok);
+    } catch (eFsC) {}
+    if (!kvOk && !fsOk) {
+      return jr({ ok: false, error: "create_failed_kv_and_fs", fsStatus }, 502, { "Cache-Control": "no-store" });
     }
     _ssLobbyMem = { b: "", t: 0 };
     _ssRoomStateMem.set(roomId, {
@@ -2452,7 +2529,7 @@ async function handleSfuRoomCreate(req, env) {
       },
       t: now
     });
-    return jr({ ok: true, roomId, createdAt: now, via: "worker_room_create" }, 200, { "Cache-Control": "no-store" });
+    return jr({ ok: true, roomId, createdAt: now, kvOk, fsOk, fsStatus, via: kvOk ? "kv_plus_fs" : "fs_only" }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
@@ -2504,6 +2581,15 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
         body: JSON.stringify({ fields: { stageSpeakers: kcJsToFsValue(nextSpk), updatedAt: { integerValue: String(now) } } })
       }, 6500);
     }
+    let kvSpOk = false;
+    const kvRoom = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
+    if (kvRoom && kvRoom.active !== false) {
+      const kvSp = (kvRoom.stageSpeakers && typeof kvRoom.stageSpeakers === "object") ? Object.assign({}, kvRoom.stageSpeakers) : {};
+      if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
+      kvRoom.stageSpeakers = kvSp;
+      kvRoom.updatedAt = now;
+      kvSpOk = await kcKvUpsertLiveRoom(env, kvRoom);
+    }
     const cached = _ssRoomStateMem.get(roomId);
     if (cached && cached.obj) {
       const spMap = (cached.obj.stageSpeakers && typeof cached.obj.stageSpeakers === "object") ? Object.assign({}, cached.obj.stageSpeakers) : {};
@@ -2514,7 +2600,44 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
     } else {
       _ssRoomStateMem.delete(roomId);
     }
-    return jr({ ok: Boolean(r && r.ok), roomId, peerId, atomic: isSimpleKey, ts: now }, 200, { "Cache-Control": "no-store" });
+    return jr({ ok: Boolean(kvSpOk || (r && r.ok)), roomId, peerId, atomic: isSimpleKey, kvSpOk, ts: now }, 200, { "Cache-Control": "no-store" });
+  } catch (e) {
+    return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
+  }
+}
+
+async function handleSfuRoomMetaUpdate(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const roomId = String((b && b.roomId) || "").trim();
+  const patch = (b && b.patch && typeof b.patch === "object") ? b.patch : null;
+  if (!roomId || roomId.includes("/") || roomId.length > 90 || !patch) {
+    return jr({ ok: false, error: "invalid_params" }, 400, { "Cache-Control": "no-store" });
+  }
+  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview"];
+  const safePatch = {};
+  for (const k of allowedKeys) {
+    if (Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined) safePatch[k] = patch[k];
+  }
+  if (!Object.keys(safePatch).length) return jr({ ok: true, noop: true }, 200, { "Cache-Control": "no-store" });
+  const now = Date.now();
+  safePatch.updatedAt = now;
+  try {
+    let kvOk = false;
+    const kvRoom = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
+    if (kvRoom && kvRoom.active !== false) {
+      const mergedKv = Object.assign({}, kvRoom, safePatch);
+      kvOk = await kcKvUpsertLiveRoom(env, mergedKv);
+    }
+    const cached = _ssRoomStateMem.get(roomId);
+    if (cached && cached.obj) {
+      Object.assign(cached.obj, safePatch);
+      cached.t = now;
+    } else {
+      _ssRoomStateMem.delete(roomId);
+    }
+    return jr({ ok: true, roomId, kvOk, ts: now }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
@@ -2530,7 +2653,7 @@ async function handleSfuRoomEnd(req, env) {
 
   const sa = getSA(env), tk = await getTok(sa);
   const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
-  const d = await getDoc(sa.project_id, tk, docPath).catch(() => null);
+  const d = (await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId)) || (await getDoc(sa.project_id, tk, docPath).catch(() => null));
   if (!d) return jr({ ok: true, alreadyEnded: true }, 200, { "Cache-Control": "no-store" });
 
   // STRICT CREATOR-ONLY AUTHORIZATION: Verify caller is the exact creator (hostPeerId OR verified Firebase ID Token matching hostEmail)!
@@ -2565,9 +2688,11 @@ async function handleSfuRoomEnd(req, env) {
     obj: { ok: true, roomId, exists: true, active: false, status: "ended", endedAt: endNow, updatedAt: endNow, stageSpeakers: {}, listenerCount: 0, listenersPreview: [], recentDaads: [], ts: endNow },
     t: endNow
   });
+  const kvEndOk = await kcKvUpsertLiveRoom(env, Object.assign({}, d, { id: roomId, active: false, status: "ended", endedAt: endNow, updatedAt: endNow, stageSpeakers: {} }));
   _ssRoomPeersMem.delete(roomId);
   _ssRoomDaadMem.delete(roomId);
-  return jr({ ok: r.ok, roomId, endedAt: endNow, via: "worker_creator_end" }, r.ok ? 200 : 502, { "Cache-Control": "no-store" });
+  const okEnd = Boolean(kvEndOk || (r && r.ok));
+  return jr({ ok: okEnd, roomId, endedAt: endNow, kvEndOk, via: "worker_creator_end" }, okEnd ? 200 : 502, { "Cache-Control": "no-store" });
 }
 
 async function handleSfuRoomLeaveBeacon(req, env) {
@@ -2607,6 +2732,12 @@ async function handleSfuRoomLeaveBeacon(req, env) {
         body: JSON.stringify({ fields: { stageSpeakers: kcJsToFsValue(nextSpk) } })
       }, 5500).catch(() => {});
     }
+    const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
+    if (kvRoomL && kvRoomL.stageSpeakers && typeof kvRoomL.stageSpeakers === "object" && kvRoomL.stageSpeakers[peerId]) {
+      delete kvRoomL.stageSpeakers[peerId];
+      kvRoomL.updatedAt = now;
+      await kcKvUpsertLiveRoom(env, kvRoomL);
+    }
     const pmL = _ssRoomPeersMem.get(roomId);
     if (pmL) pmL.delete(peerId);
     _ssRoomStateMem.delete(roomId);
@@ -2623,18 +2754,44 @@ async function handleSwarSabhaLobbyEdge(req, env, ctx) {
     return new Response(_ssLobbyMem.b, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "HIT-MEM" }) });
   }
   try {
-    const sa = getSA(env), tk = await getTok(sa);
-    const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/swarsabha_rooms/items", 2, 120).catch(() => []);
-    const live = [];
-    for (const d of docs) {
-      if (!d || !d.id) continue;
-      if (d.active === true && !d.endedAt && d.status !== "ended" && (!d.updatedAt || (now - Number(d.updatedAt) < 10800000))) {
-        live.push(d);
+    const mergedMap = {};
+    const kvIdx = (await kcKvReadJson(env, SS_KV_INDEX_KEY)) || {};
+    for (const [kid, kd] of Object.entries(kvIdx)) {
+      if (kd && kd.id && kd.active === true && !kd.endedAt && kd.status !== "ended" && (now - Number(kd.updatedAt || kd.createdAt || 0)) < 10800000) {
+        mergedMap[kd.id] = kd;
       }
     }
+    let fsQuotaHit = false;
+    try {
+      const sa = getSA(env), tk = await getTok(sa);
+      // ZERO-WASTE QUERY: Fetch ONLY `active == true` rooms via Firestore :runQuery (1-3 reads instead of scanning 240 historical rooms!)
+      const rq = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/swarsabha_rooms:runQuery`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          structuredQuery: {
+            from: [{ collectionId: "items" }],
+            where: { fieldFilter: { field: { fieldPath: "active" }, op: "EQUAL", value: { booleanValue: true } } },
+            limit: 30
+          }
+        })
+      }, 6500).catch(() => null);
+      if (rq && rq.status === 429) fsQuotaHit = true;
+      if (rq && rq.ok) {
+        const rows = await rq.json().catch(() => []);
+        for (const row of (Array.isArray(rows) ? rows : [])) {
+          const d = row && row.document ? toObj(row.document) : null;
+          if (!d || !d.id) continue;
+          if (d.active === true && !d.endedAt && d.status !== "ended" && (!d.updatedAt || (now - Number(d.updatedAt) < 10800000))) {
+            mergedMap[d.id] = Object.assign({}, d, mergedMap[d.id] || {});
+          }
+        }
+      }
+    } catch (eFsLob) {}
+    const live = Object.values(mergedMap);
     live.sort((a, b) => Number(b.createdAt || 0) - Number(a.createdAt || 0));
     const c = kcGetSfuCreds(env);
-    const body = JSON.stringify({ ok: true, sfuEnabled: c.ok, rooms: live, ts: now });
+    const body = JSON.stringify({ ok: true, sfuEnabled: c.ok, kvBacked: Boolean(env && env.KC_BHAV_KV), fsQuotaHit, rooms: live, ts: now });
     _ssLobbyMem = { b: body, t: now };
     return new Response(body, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "FRESH" }) });
   } catch (e) {
@@ -2747,7 +2904,7 @@ export default{
         return jr({ok:Boolean(dC&&dC.ok),poemsCount:Array.isArray(dC.poems)?dC.poems.length:0,poetsCount:Array.isArray(dC.poets)?dC.poets.length:0,adminsCount:Array.isArray(dC.admins)?dC.admins.length:0,poemsComplete:dC.poemsComplete,poetsComplete:dC.poetsComplete,error:dC.error||undefined},dC&&dC.ok?200:503,{"Cache-Control":"no-store"});
       }
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
-      if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req);
+      if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req,env);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/member/save-doc")return await handleMemberSaveDoc(req,env,ctx);
@@ -2758,6 +2915,7 @@ export default{
       if(req.method==="GET"&&path==="/sfu/room/state")return await handleSfuRoomState(req,env);
       if(req.method==="POST"&&path==="/sfu/room/create")return await handleSfuRoomCreate(req,env);
       if(req.method==="POST"&&path==="/sfu/room/speaker")return await handleSfuRoomSpeakerUpdate(req,env);
+      if(req.method==="POST"&&path==="/sfu/room/meta")return await handleSfuRoomMetaUpdate(req,env);
       if(req.method==="POST"&&path==="/sfu/room/end")return await handleSfuRoomEnd(req,env);
       if(req.method==="POST"&&path==="/sfu/room/leave")return await handleSfuRoomLeaveBeacon(req,env);
       if(req.method==="POST"&&path==="/sfu/room/daad")return await handleSfuRoomDaad(req,env);
@@ -2766,7 +2924,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-playstore-rc-v1-0-34",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-zero-quota-v1-0-37",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

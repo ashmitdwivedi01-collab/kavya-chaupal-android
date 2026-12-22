@@ -1690,19 +1690,41 @@ function initFirebaseSync() {
 
   window.kcLoadAdminAndCornerData = function(forceNow) {
     var nowMs = Date.now();
-    if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 45000) return;
+    if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 120000) return;
     _kcAdminCornerLoadedAt = nowMs;
-    kcOneShotCollection("poets", "poets", "name", 0);
-    kcOneShotCollection("poems", "poems", "createdAt", 0);
-    kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 0);
-    kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 0);
-    kcOneShotCollection("social_users", "socialUsers", "updatedAt", 120);
-    kcOneShotCollection("messages", "messages", "createdAt", 80);
+    var isAdmNow = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || !!(window.state && state.adminUnlocked);
+    // ZERO-QUOTA-BURN RULE:
+    // - Regular members tapping 'मेरा कॉर्नर' NEVER scan all poems/poets/messages — ONLY fetch their own poems (~5 reads)!
+    // - Admins load pending queues + messages + recent social users (poems/poets already served at 0 reads from KV Edge Catalog!)
+    if (isAdmNow) {
+      kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 80);
+      kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 80);
+      kcOneShotCollection("social_users", "socialUsers", "updatedAt", 100);
+      kcOneShotCollection("messages", "messages", "createdAt", 60);
+      if (forceNow && typeof window.kcRefreshCloudCatalogNow === "function") {
+        window.kcRefreshCloudCatalogNow(true).catch(function() {});
+      }
+      if (typeof window.kcLoadAdminTelemetryLogsNow === "function") {
+        try { window.kcLoadAdminTelemetryLogsNow(forceNow); } catch (e) {}
+      }
+    } else if (state.currentUser && state.currentUser.email) {
+      var myEmC = String(state.currentUser.email || "").toLowerCase().trim();
+      if (myEmC && db) {
+        rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", myEmC).limit(3).get().then(function(s) {
+          if (s && !s.empty) {
+            var arrP = Array.isArray(state.pendingPoets) ? state.pendingPoets.slice() : [];
+            s.forEach(function(d) {
+              var obj = Object.assign({ id: d.id }, d.data() || {});
+              var idx = arrP.findIndex(function(x) { return x && x.id === obj.id; });
+              if (idx >= 0) arrP[idx] = obj; else arrP.push(obj);
+            });
+            state.pendingPoets = arrP;
+          }
+        }).catch(function() {});
+      }
+    }
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
-    }
-    if (typeof window.kcLoadAdminTelemetryLogsNow === "function") {
-      try { window.kcLoadAdminTelemetryLogsNow(forceNow); } catch (e) {}
     }
   };
 
@@ -1824,25 +1846,21 @@ function initFirebaseSync() {
     kcFetchCatalogPart("core", false);
     setTimeout(function() { kcFetchCatalogPart("extra", false); }, 900);
   }
-  // [Phase-1 Fast Boot Race] For new/cold users, race direct Firestore read at 1.8s if Edge hasn't arrived yet!
+  // [v72 Zero-Quota-Burn Boot Fallback] NEVER race full Firestore reads against a healthy 4G Edge/KV Catalog fetch!
+  // Only fall back to direct Firestore at 7.5s if Edge/KV genuinely failed AND local cache has 0 poems!
   setTimeout(function() {
-    if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
+    var hasAnyPoemsNow = !!(window.state && Array.isArray(state.poems) && state.poems.length > 0);
+    var edgeLoadedOk = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
+    if (!edgeLoadedOk && !hasAnyPoemsNow) {
       kcOneShotCollection("poems", "poems", "createdAt");
       kcOneShotCollection("poets", "poets", "name");
       kcOneShotCollection("admins", "admins", "order");
-    }
-  }, 1800);
-  // Secondary safety retry + flush queued writes at 5.5s
-  setTimeout(function() {
-    if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
-      kcOneShotCollection("poems", "poems", "createdAt");
-      kcOneShotCollection("poets", "poets", "name");
     }
     if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false);
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
     }
-  }, 5500);
+  }, 7500);
 
   // Instant Real-Time Live Broadcast Detector (matches 0 docs when idle -> ~0 reads, 0ms live banner!)
   window.__KC_GLOBAL_UNSUBS__ = window.__KC_GLOBAL_UNSUBS__ || [];

@@ -288,12 +288,12 @@ public class KavyaBroadcastOverlayRenderer {
 
     private void drawLowerThird(Canvas c, int w, int h, float u, OverlayState st) {
         boolean isTv = "tv".equalsIgnoreCase(st.lowerThirdStyle);
-        float marginX = 34f * u;
-        // Sit comfortably above the bottom dock region so it looks balanced on FB/YT!
-        float barH = 88f * u;
-        float barW = Math.min(w - marginX * 2f, w * 0.84f);
+        boolean isLand = (w > h);
+        float marginX = (isLand ? 28f : 26f) * u;
+        float barH = (isLand ? 70f : 78f) * u;
+        float barW = Math.min(w - marginX * 2f, w * (isLand ? 0.44f : 0.72f));
         float bx = marginX;
-        float by = h - 140f * u - barH;
+        float by = h - (isLand ? 34f : 86f) * u - barH;
         RectF box = new RectF(bx, by, bx + barW, by + barH);
 
         Paint bgP = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -337,9 +337,9 @@ public class KavyaBroadcastOverlayRenderer {
 
         float textLeft = box.left + 22f * u;
         float maxW = box.width() - 34f * u;
-        c.drawText(ellipsize(line1, p1, maxW), textLeft, box.top + 38f * u, p1);
+        c.drawText(ellipsize(line1, p1, maxW), textLeft, box.top + (isLand ? 31f : 35f) * u, p1);
         if (!line2.isEmpty()) {
-            c.drawText(ellipsize(line2, p2, maxW), textLeft, box.top + 69f * u, p2);
+            c.drawText(ellipsize(line2, p2, maxW), textLeft, box.top + (isLand ? 56f : 63f) * u, p2);
         }
     }
 

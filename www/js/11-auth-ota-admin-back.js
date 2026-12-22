@@ -473,38 +473,23 @@
       return;
     }
     var rootRef = db.collection(ROOT_COL);
+    var mergeById = function(targetKey, snap) {
+      if (!snap || snap.empty || !window.state) return;
+      var cur = Array.isArray(state[targetKey]) ? state[targetKey].slice() : [];
+      snap.forEach(function(d) {
+        var obj = Object.assign({ id: d.id }, d.data() || {});
+        var idx = cur.findIndex(function(x) { return x && x.id === obj.id; });
+        if (idx >= 0) cur[idx] = Object.assign({}, cur[idx], obj);
+        else cur.push(obj);
+      });
+      state[targetKey] = cur;
+    };
+    // ZERO-QUOTA-BURN TARGETED LOOKUP: Reads max 3 docs per collection (~4 reads total instead of scanning 600+ docs!)
     var jobs = [
-      rootRef.doc("poets").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          arr.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
-          if (arr.length) state.poets = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("pending_poets").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          state.pendingPoets = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("admins").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          if (typeof window.kcSortAdminsHierarchically === "function") arr = window.kcSortAdminsHierarchically(arr);
-          else arr.sort(function(a, b) { return (Number(a.order) || 99) - (Number(b.order) || 99); });
-          if (arr.length) state.admins = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("social_users").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          if (arr.length) state.socialUsers = arr;
-        }
-      }).catch(function() {})
+      rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
+      rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("pendingPoets", s); }).catch(function() {}),
+      rootRef.doc("admins").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
+      rootRef.doc("social_users").collection("items").where("email", "==", em).limit(3).get().then(function(s) { mergeById("socialUsers", s); }).catch(function() {})
     ];
     Promise.all(jobs).then(function() {
       if (typeof window.reconcileAllPoetAdminLinks === "function") {

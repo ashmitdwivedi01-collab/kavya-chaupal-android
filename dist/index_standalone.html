@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000069;
+    window.KC_BUILD_EPOCH = 1801400000072;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -7249,9 +7249,9 @@ body.kc-vid-fs-open {
   flex-shrink: 0 !important;
 }
 #kcs18-stage #kcs18-status-pill {
-  max-width: 46% !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  max-width: none !important;
+  width: auto !important;
+  overflow: visible !important;
 }
 #kcs18-stage .kcs18-hud-bottom {
   display: flex !important;
@@ -7278,9 +7278,27 @@ body.kc-vid-fs-open {
   flex-shrink: 0 !important;
 }
 #kcs18-stage .kcs18-lower-third {
-  bottom: 62px !important;
+  bottom: 58px !important;
   left: 10px !important;
-  right: 54px !important;
+  right: auto !important;
+  width: fit-content !important;
+  max-width: 60% !important;
+  padding: 5px 11px !important;
+}
+#kcs18-stage.ori-horizontal .kcs18-lower-third {
+  bottom: 48px !important;
+  left: 12px !important;
+  max-width: 44% !important;
+  padding: 4px 10px !important;
+}
+#kcs18-stage.hide-frame-badge .kcs18-frame-badge {
+  display: none !important;
+}
+#kcs18-stage.clean-hud-mode .kcs18-frame-layer,
+#kcs18-stage.clean-hud-mode .kcs18-frame-badge,
+#kcs18-stage.clean-hud-mode .kcs18-lower-third,
+#kcs18-stage.clean-hud-mode #kcs18-status-pill {
+  display: none !important;
 }
 #kcs18-stage .kcs18-rail {
   top: 46px !important;
@@ -7291,6 +7309,18 @@ body.kc-vid-fs-open {
   width: 35px !important;
   height: 35px !important;
   font-size: 15px !important;
+}
+#kcs18-stage.ori-vertical:not(.stage-fullscreen) .kcs18-rail {
+  top: 40px !important;
+  right: 6px !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, 30px) !important;
+  gap: 5px !important;
+}
+#kcs18-stage.ori-vertical:not(.stage-fullscreen) .kcs18-rail-btn {
+  width: 30px !important;
+  height: 30px !important;
+  font-size: 13px !important;
 }
 #kcs18-stage #kcs18-live-drawer {
   position: absolute !important;
@@ -12718,19 +12748,41 @@ function initFirebaseSync() {
 
   window.kcLoadAdminAndCornerData = function(forceNow) {
     var nowMs = Date.now();
-    if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 45000) return;
+    if (!forceNow && (nowMs - _kcAdminCornerLoadedAt) < 120000) return;
     _kcAdminCornerLoadedAt = nowMs;
-    kcOneShotCollection("poets", "poets", "name", 0);
-    kcOneShotCollection("poems", "poems", "createdAt", 0);
-    kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 0);
-    kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 0);
-    kcOneShotCollection("social_users", "socialUsers", "updatedAt", 120);
-    kcOneShotCollection("messages", "messages", "createdAt", 80);
+    var isAdmNow = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || !!(window.state && state.adminUnlocked);
+    // ZERO-QUOTA-BURN RULE:
+    // - Regular members tapping 'मेरा कॉर्नर' NEVER scan all poems/poets/messages — ONLY fetch their own poems (~5 reads)!
+    // - Admins load pending queues + messages + recent social users (poems/poets already served at 0 reads from KV Edge Catalog!)
+    if (isAdmNow) {
+      kcOneShotCollection("pending_poems", "pendingPoems", "submittedAt", 80);
+      kcOneShotCollection("pending_poets", "pendingPoets", "submittedAt", 80);
+      kcOneShotCollection("social_users", "socialUsers", "updatedAt", 100);
+      kcOneShotCollection("messages", "messages", "createdAt", 60);
+      if (forceNow && typeof window.kcRefreshCloudCatalogNow === "function") {
+        window.kcRefreshCloudCatalogNow(true).catch(function() {});
+      }
+      if (typeof window.kcLoadAdminTelemetryLogsNow === "function") {
+        try { window.kcLoadAdminTelemetryLogsNow(forceNow); } catch (e) {}
+      }
+    } else if (state.currentUser && state.currentUser.email) {
+      var myEmC = String(state.currentUser.email || "").toLowerCase().trim();
+      if (myEmC && db) {
+        rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", myEmC).limit(3).get().then(function(s) {
+          if (s && !s.empty) {
+            var arrP = Array.isArray(state.pendingPoets) ? state.pendingPoets.slice() : [];
+            s.forEach(function(d) {
+              var obj = Object.assign({ id: d.id }, d.data() || {});
+              var idx = arrP.findIndex(function(x) { return x && x.id === obj.id; });
+              if (idx >= 0) arrP[idx] = obj; else arrP.push(obj);
+            });
+            state.pendingPoets = arrP;
+          }
+        }).catch(function() {});
+      }
+    }
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
-    }
-    if (typeof window.kcLoadAdminTelemetryLogsNow === "function") {
-      try { window.kcLoadAdminTelemetryLogsNow(forceNow); } catch (e) {}
     }
   };
 
@@ -12852,25 +12904,21 @@ function initFirebaseSync() {
     kcFetchCatalogPart("core", false);
     setTimeout(function() { kcFetchCatalogPart("extra", false); }, 900);
   }
-  // [Phase-1 Fast Boot Race] For new/cold users, race direct Firestore read at 1.8s if Edge hasn't arrived yet!
+  // [v72 Zero-Quota-Burn Boot Fallback] NEVER race full Firestore reads against a healthy 4G Edge/KV Catalog fetch!
+  // Only fall back to direct Firestore at 7.5s if Edge/KV genuinely failed AND local cache has 0 poems!
   setTimeout(function() {
-    if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
+    var hasAnyPoemsNow = !!(window.state && Array.isArray(state.poems) && state.poems.length > 0);
+    var edgeLoadedOk = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
+    if (!edgeLoadedOk && !hasAnyPoemsNow) {
       kcOneShotCollection("poems", "poems", "createdAt");
       kcOneShotCollection("poets", "poets", "name");
       kcOneShotCollection("admins", "admins", "order");
-    }
-  }, 1800);
-  // Secondary safety retry + flush queued writes at 5.5s
-  setTimeout(function() {
-    if (!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems)) {
-      kcOneShotCollection("poems", "poems", "createdAt");
-      kcOneShotCollection("poets", "poets", "name");
     }
     if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false);
     if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
     }
-  }, 5500);
+  }, 7500);
 
   // Instant Real-Time Live Broadcast Detector (matches 0 docs when idle -> ~0 reads, 0ms live banner!)
   window.__KC_GLOBAL_UNSUBS__ = window.__KC_GLOBAL_UNSUBS__ || [];
@@ -27617,6 +27665,7 @@ window.addEventListener("beforeunload", function() {
         ringLight: false,
         showGrid: false,
         showLowerThird: true,
+        cleanScreenHud: false,
         lowerThirdStyle: "royal",
         activeFilter: "natural", beautyLevel: 0, ringLightMode: "daylight",
         countdownSec: 3,
@@ -30979,8 +31028,8 @@ window.addEventListener("beforeunload", function() {
       mirrorFront: st.mirrorFront !== false,
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
-      frameTheme: st.frameTheme || "royal_gold",
-      showLowerThird: st.showLowerThird !== false,
+      frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
       lowerThirdCity: st.lowerThirdCity || "",
@@ -31221,8 +31270,8 @@ window.addEventListener("beforeunload", function() {
       mirrorFront: st.mirrorFront !== false,
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
-      frameTheme: st.frameTheme || "royal_gold",
-      showLowerThird: st.showLowerThird !== false,
+      frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
       lowerThirdCity: st.lowerThirdCity || "",
@@ -31560,6 +31609,7 @@ window.addEventListener("beforeunload", function() {
     if (stgH) {
       stgH.classList.toggle("stage-fullscreen", !!st.liveFullscreen);
       stgH.classList.toggle("focus-clean", !!(st.liveFullscreen && st.cleanFocus));
+      stgH.classList.toggle("clean-hud-mode", !!st.cleanScreenHud);
     }
     var fsB = document.getElementById("kcs18-fs-btn");
     if (fsB) fsB.textContent = st.liveFullscreen ? "↙ छोटा" : "⛶ फुल";
@@ -31597,6 +31647,7 @@ window.addEventListener("beforeunload", function() {
         return subTabsHtml +
           "<div class=\"kcs18-ld-hscroll\">" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.burnFrameInVideo !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON" : "OFF") + "</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ लाइट</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर</button>" +
@@ -31862,6 +31913,7 @@ window.addEventListener("beforeunload", function() {
         "</div>" +
         "<div class=\"kcs18-hstrip\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन: " + (st.cleanScreenHud ? "ON ✓" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी: " + (st.showLowerThird ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.orientation === "vertical" ? "active" : "") + "\" onclick=\"kcs16Action('ori','vertical')\">📱 9:16</button>" +
@@ -32084,17 +32136,32 @@ window.addEventListener("beforeunload", function() {
       "<div class=\"field\" style=\"margin-bottom:8px;\"><label>लाइव प्रसारण शीर्षक</label><input value=\"" + safeEsc(st.liveTitle) + "\" oninput=\"kcs16UpdateText('liveTitle', this.value)\" /></div>" +
       (st.liveSourceMode === "rtmp"
         ? buildNativeRtmpDockHtml()
-        : (st.liveSourceMode !== "app"
-        ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook / vMix लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
+        : (st.liveSourceMode === "vmix"
+        ? ("<div style=\"padding:10px 11px; border-radius:13px; background:linear-gradient(135deg,rgba(123,22,32,0.10),rgba(198,146,44,0.14)); border:1.5px solid var(--gold); margin-bottom:9px;\">" +
+             "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:5px;\">🎛️ vMix / OBS लैपटॉप कनेक्ट गाइड (16:9 HD + ऑटो-सेव)</div>" +
+             "<ol style=\"margin:0 0 8px 16px; padding:0; font-size:11.5px; color:var(--text); line-height:1.55;\">" +
+               "<li>लैपटॉप के <strong>vMix</strong> (Stream ⚙️) या <strong>OBS</strong> (Settings → Stream) से <strong>YouTube Live</strong> (या Facebook Live / HLS .m3u8) शुरू या शेड्यूल करें।</li>" +
+               "<li>YouTube / Facebook लाइव का <strong>Share लिंक</strong> कॉपी कर नीचे बॉक्स में पेस्ट करें।</li>" +
+               "<li>नीचे <strong>🔴 vMix / OBS लाइव ऐप में चलाएँ</strong> दबाएँ — सभी सदस्यों को नोटिफिकेशन जाएगा, ऐप में 16:9 HD प्लेयर चलेगा और समाप्ति पर वीडियो स्वतः <strong>🎬 गैलरी</strong> में सेव होगा।</li>" +
+             "</ol>" +
+             "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;\">" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"kcs16Action('pasteVmixUrl')\">📋 क्लिपबोर्ड से पेस्ट करें</button>" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"kcs16Action('copyVmixPreset')\">⚙️ vMix/OBS HD सेटिंग्स कॉपी</button>" +
+               "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Studio ↗</button>" +
+             "</div>" +
+             "<div class=\"field\" style=\"margin-bottom:0;\"><label>vMix / OBS से चल रहा YouTube / FB / HLS (.m3u8) लाइव लिंक *</label><input id=\"kcs18-vmix-url-inp\" value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://.../stream.m3u8\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
+           "</div>")
+        : (st.liveSourceMode === "external"
+        ? ("<div class=\"field\" style=\"margin-bottom:8px;\"><label>YouTube / Facebook लाइव URL पेस्ट करें</label><input value=\"" + safeEsc(st.liveStreamUrl) + "\" placeholder=\"https://youtube.com/live/... या https://facebook.com/...\" oninput=\"kcs16UpdateText('liveStreamUrl', this.value)\" /></div>" +
            "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:9px;\">" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://studio.youtube.com/channel/UC/livestreaming','_blank')\">▶️ YouTube Live खोलें</button>" +
              "<button type=\"button\" class=\"kcs18-chip\" onclick=\"window.open('https://www.facebook.com/live/producer','_blank')\">📘 Facebook Live खोलें</button>" +
            "</div>" +
-           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:9px; line-height:1.5;\">💡 YouTube/Facebook ऐप या vMix से लाइव शुरू करके उसका शेयर लिंक ऊपर पेस्ट करें और नीचे <strong>🔴 ऐप में लाइव प्रकाशित करें</strong> दबाएँ — सभी ऐप सदस्यों को नोटिफिकेशन जाएगा और वे ऐप के भीतर लाइव देख सकेंगे!</div>")
-        : "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">🎥 <strong>सीधा ऐप लाइव:</strong> बिना किसी बाहरी ऐप के सीधे काव्य चौपाल में HD लाइव जाएँ (रिकॉर्डिंग स्वतः सेव होगी)। सोशल मीडिया पर भी साझा करने हेतु नीचे <strong>📲 लाइव शेयर</strong> दबाएँ।</div>") +
+           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:9px; line-height:1.5;\">💡 किसी भी चल रहे YouTube/Facebook लाइव का लिंक ऊपर डालें और नीचे <strong>🔴 ऐप में लाइव प्रकाशित करें</strong> दबाएँ।</div>")
+        : "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">🎥 <strong>सीधा ऐप लाइव:</strong> बिना किसी बाहरी ऐप के सीधे काव्य चौपाल में HD लाइव जाएँ (रिकॉर्डिंग स्वतः सेव होगी)। सोशल मीडिया पर भी साझा करने हेतु नीचे <strong>📲 लाइव शेयर</strong> दबाएँ।</div>")) +
       "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;\">" +
         (!st.isLiveOnApp
-          ? "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('goLive')\">" + (st.liveSourceMode === "app" ? "🔴 अभी ऐप पर लाइव जाएँ" : "🔴 ऐप में लाइव प्रकाशित करें") + "</button>"
+          ? "<button type=\"button\" class=\"action-btn primary\" style=\"flex:1; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('goLive')\">" + (st.liveSourceMode === "app" ? "🔴 अभी ऐप पर लाइव जाएँ" : (st.liveSourceMode === "vmix" ? "🔴 vMix / OBS लाइव ऐप में चलाएँ" : "🔴 ऐप में लाइव प्रकाशित करें")) + "</button>"
           : "<button type=\"button\" class=\"action-btn\" style=\"flex:1; background:#B91C1C; color:#FFF; border-color:#FCA5A5; padding:9px 13px; font-size:13px;\" onclick=\"kcs16Action('askEndLive')\">⏹️ लाइव समाप्त करें</button>") +
         "<button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 12px; font-size:12.5px;\" onclick=\"if(typeof kcShareEntityLink==='function'){kcShareEntityLink('video', (window.chaupalStudioState&&chaupalStudioState.liveBroadcastId)||'', (window.chaupalStudioState&&chaupalStudioState.liveTitle)||'काव्य चौपाल सजीव प्रसारण', '🔴 अभी लाइव जुड़ें');}\">📲 लाइव शेयर</button>" +
       "</div>" +
@@ -32307,7 +32374,7 @@ window.addEventListener("beforeunload", function() {
     var oriCls = (st.orientation === "horizontal") ? "ori-horizontal" : "ori-vertical";
     var fsCls = st.liveFullscreen ? "stage-fullscreen" : "";
     var rlCls = st.ringLight ? "ring-light-on" : "";
-    var fcCls = (st.liveFullscreen && st.cleanFocus) ? "focus-clean" : "";
+    var fcCls = ((st.liveFullscreen && st.cleanFocus) ? "focus-clean " : "") + (st.cleanScreenHud ? "clean-hud-mode" : "");
     var curFrameObj = STUDIO_FRAMES.find(function(fr) { return fr.id === st.frameTheme; }) || STUDIO_FRAMES[0];
     var gCnt = Object.keys(st.guestPeers || {}).length;
 
@@ -32557,6 +32624,39 @@ window.addEventListener("beforeunload", function() {
       var curI = STUDIO_FRAMES.findIndex(function(x) { return x.id === st.frameTheme; });
       var nextObj = STUDIO_FRAMES[(curI + 1) % STUDIO_FRAMES.length];
       window.kcs16Action("frame", nextObj.id);
+      return;
+    }
+    if (act === "pasteVmixUrl") {
+      if (navigator.clipboard && navigator.clipboard.readText) {
+        navigator.clipboard.readText().then(function(t) {
+          var cleanU = String(t || "").trim();
+          if (!cleanU) { toast("क्लिपबोर्ड खाली है — पहले लाइव लिंक कॉपी करें"); return; }
+          window.kcs16UpdateText("liveStreamUrl", cleanU);
+          var elV = document.getElementById("kcs18-vmix-url-inp"); if (elV) elV.value = cleanU;
+          toast("📋 लाइव लिंक पेस्ट हो गया ✓");
+        }).catch(function() { toast("नीचे बॉक्स में लॉन्ग-प्रेस कर पेस्ट करें"); });
+      } else { toast("नीचे बॉक्स में लॉन्ग-प्रेस कर पेस्ट करें"); }
+      return;
+    }
+    if (act === "copyVmixPreset") {
+      var txtV = "vMix / OBS Optimal Settings (Kavya Chaupal 16:9 HD):\nResolution: 1920x1080\nFPS: 30\nBitrate: 4500 Kbps (CBR)\nKeyframe: 2 sec\nAudio: AAC 128 Kbps 48kHz";
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txtV).then(function() { toast("📋 vMix / OBS HD सेटिंग्स कॉपी हो गईं ✓"); }).catch(function() { toast("1920x1080 • 30fps • 4500 Kbps • Keyframe 2s"); });
+      } else { toast("1920x1080 • 30fps • 4500 Kbps • Keyframe 2s"); }
+      return;
+    }
+    if (act === "toggleCleanHud") {
+      st.cleanScreenHud = !st.cleanScreenHud;
+      if (st.cleanScreenHud) { st.showLowerThird = false; st.burnFrameInVideo = false; }
+      else { st.showLowerThird = true; }
+      var stgCh = document.getElementById("kcs18-stage");
+      if (stgCh) stgCh.classList.toggle("clean-hud-mode", !!st.cleanScreenHud);
+      var ltCh = document.querySelector(".kcs18-lower-third");
+      if (ltCh) ltCh.classList.toggle("show", !!st.showLowerThird);
+      var dCh = document.getElementById("kcs18-dock-body");
+      if (dCh && (st.dockTab === "beauty" || st.dockTab === "look")) dCh.innerHTML = buildDockBodyHTML();
+      syncLiveStageDrawerInPlace();
+      toast(st.cleanScreenHud ? "🎯 100% साफ़ स्क्रीन चालू — मंच बैज, फ़्रेम व पट्टी छिपा दी गई ✓" : "👑 मंच बैज व नाम-पट्टी पुनः चालू ✓");
       return;
     }
     if (act === "toggleCleanFocus") {
@@ -54816,6 +54916,8 @@ window.addEventListener("beforeunload", function() {
     if (!ctx || !ssState.recMixDest) return;
     ssState.isRecording = true;
     ssState.recHasSignal = false;
+    ssState.recUsedDirectFallback = false;
+    ssState._recSilentTicks = 0;
 
     if (ssState.localRawStream) addClonedTrackToRecBus("__local__", ssState.localRawStream);
     Object.keys(ssState.remoteStreams || {}).forEach(function(pid) {
@@ -54858,8 +54960,39 @@ window.addEventListener("beforeunload", function() {
           if (peak > 2) { liveSig = true; ssState.recHasSignal = true; }
         } catch (ePk) {}
       }
+      if (!liveSig && !ssState.muted && ssState.localRawStream && ssState.mediaRecorder && !ssState.recUsedDirectFallback) {
+        ssState._recSilentTicks = (ssState._recSilentTicks || 0) + 1;
+        var remCntRec = Object.keys(ssState.remoteStreams || {}).length;
+        if (ssState._recSilentTicks === 4 && remCntRec === 0 && ssState.recChunks.length === 0) {
+          try {
+            var directMime = pickBestAudioRecMime();
+            var dOpts = { audioBitsPerSecond: 96000 };
+            if (directMime) dOpts.mimeType = directMime;
+            var oldMr = ssState.mediaRecorder;
+            oldMr.ondataavailable = null;
+            oldMr.onstop = null;
+            try { if (oldMr.state === "recording") oldMr.stop(); } catch (eSm) {}
+            var newMr = new MediaRecorder(ssState.localRawStream, dOpts);
+            newMr.ondataavailable = function(ev2) { if (ev2 && ev2.data && ev2.data.size > 0) ssState.recChunks.push(ev2.data); };
+            newMr.start(4000);
+            ssState.mediaRecorder = newMr;
+            ssState.recUsedDirectFallback = true;
+            ssState.recHasSignal = true;
+          } catch (eFbRec) {}
+        }
+      } else if (liveSig) {
+        ssState._recSilentTicks = 0;
+      }
       var rp = document.getElementById("ss24-hdr-rec-pill");
-      if (rp) { rp.style.display = "inline-flex"; rp.textContent = (liveSig ? "🟢 REC " : "⏺️ REC ") + ssFmtSec(ssState.recElapsedSec); }
+      if (rp) {
+        rp.style.display = "inline-flex";
+        var remLive = Object.keys(ssState.remoteStreams || {}).length > 0;
+        if (ssState.muted && !remLive) {
+          rp.textContent = "🔇 REC " + ssFmtSec(ssState.recElapsedSec) + " (माइक बंद)";
+        } else {
+          rp.textContent = ((liveSig || ssState.recUsedDirectFallback) ? "🟢 REC " : "⏺️ REC ") + ssFmtSec(ssState.recElapsedSec);
+        }
+      }
     }, 1000);
     var rp0 = document.getElementById("ss24-hdr-rec-pill");
     if (rp0) { rp0.style.display = "inline-flex"; rp0.textContent = "⏺️ REC 00:00"; }
@@ -55496,6 +55629,17 @@ window.addEventListener("beforeunload", function() {
         body: JSON.stringify({ roomId: roomId, peerId: myPid, idToken: idTok })
       }).then(function(r) { return r.ok; }).catch(function() { return false; });
     });
+  }
+
+  function ssSyncRoomMetaToEdge(patchObj) {
+    if (!ssState.activeRoomId || !patchObj || typeof patchObj !== "object") return;
+    try {
+      fetch(ssGetWorkerBaseUrl() + "/sfu/room/meta", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId: ssState.activeRoomId, patch: patchObj })
+      }).catch(function() {});
+    } catch (eMe) {}
   }
 
   function ssPurgeEdgeLobbyNow() {
@@ -56802,13 +56946,18 @@ window.addEventListener("beforeunload", function() {
     ]).catch(function() { return false; });
 
     // 2. Fast First-Success Create Race: resolves the EXACT millisecond EITHER Worker (/sfu/room/create) OR Firestore ({ merge: true }) succeeds!
+    var _createErrNote = "";
     var workerCreateP = fetch(ssGetWorkerBaseUrl() + "/sfu/room/create", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ roomId: roomId, roomDoc: roomDoc })
-    }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
-      .then(function(j) { return !!(j && j.ok); })
-      .catch(function() { return false; });
+    }).then(function(r) {
+      if (!r.ok) _createErrNote = "Worker HTTP " + r.status;
+      return r.json().catch(function() { return null; });
+    }).then(function(j) {
+      if (j && !j.ok && j.error) _createErrNote = String(j.error) + (j.fsStatus ? (" (" + j.fsStatus + ")") : "");
+      return !!(j && j.ok);
+    }).catch(function(eW) { _createErrNote = (eW && eW.message) || "worker_offline"; return false; });
 
     var fsCreateP = db
       ? Promise.race([
@@ -56833,7 +56982,7 @@ window.addEventListener("beforeunload", function() {
         ssState.creatingRoom = false;
         ssState.creatingRoomAt = 0;
         if (!createdOk) {
-          ssToast("⚠️ नेटवर्क धीमा है — कृपया इंटरनेट जाँचकर पुनः ‘स्वर-सभा आरम्भ करें’ दबाएँ");
+          ssToast("⚠️ सभा निर्माण त्रुटि" + (_createErrNote ? (" (" + _createErrNote + ")") : "") + " — कृपया पुनः प्रयास करें");
           return;
         }
         delete ssState.endedRoomIds[roomId];
@@ -57340,6 +57489,7 @@ window.addEventListener("beforeunload", function() {
             if (lsCntH !== Number((ssState.activeRoom && ssState.activeRoom.listenerCount) || -1) && (!ssState._lastLsSyncAt || (nowLsM - ssState._lastLsSyncAt) > 18000)) {
               ssState._lastLsSyncAt = nowLsM;
               var lsPrev = lsListH.slice(0, 24).map(function(x) { return { peerId: x.peerId, name: x.name || "श्रोता" }; });
+              ssSyncRoomMetaToEdge({ listenerCount: lsCntH, listenersPreview: lsPrev });
               roomRef.set({ listenerCount: lsCntH, listenersPreview: lsPrev }, { merge: true }).catch(function() {});
             }
           }
@@ -57823,6 +57973,7 @@ window.addEventListener("beforeunload", function() {
   window.ssToggleAllowRequests = function() {
     if (!db || !ssState.activeRoomId || !ssState.activeRoom || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
     var nextVal = !(ssState.activeRoom.allowRequests !== false);
+    ssSyncRoomMetaToEdge({ allowRequests: nextVal });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .set({ allowRequests: nextVal }, { merge: true }).then(function() {
         ssToast(nextVal ? "✋ श्रोताओं के वाचन अनुरोध चालू किए गए ✓" : "🔒 वाचन अनुरोध बंद किए गए");
@@ -57977,12 +58128,13 @@ window.addEventListener("beforeunload", function() {
           saveSsRecToDB(clipId, rec.blob, { title: clipTitle, roomId: rid });
           ssToast("⏹️ " + clipTitle + " सहेजी गई — क्लाउड पर अपलोड हो रही है…");
           var roomDocRef = db && db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(rid);
+          ssSyncRoomMetaToEdge({ clips: existingClips });
           if (roomDocRef) {
             roomDocRef.set({
               hasRecording: true,
               clips: existingClips,
               audioExpiresAt: Date.now() + SS_SEVEN_DAYS_MS,
-              updatedAt: Date.now()
+              updatedAt: ssServerNow()
             }, { merge: true }).catch(function() {});
           }
           uploadSsRecordingToCloud(clipId, rec.blob).then(function(upRes) {
@@ -58378,6 +58530,7 @@ window.addEventListener("beforeunload", function() {
   window.ssStart3MinBellTimer = function() {
     if (!db || !ssState.activeRoomId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
     var endAt = ssServerNow() + 180000;
+    ssSyncRoomMetaToEdge({ timerEndAt: endAt });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .set({ timerEndAt: endAt }, { merge: true }).catch(function() {});
     playSoftTempleBell();
@@ -58460,8 +58613,9 @@ window.addEventListener("beforeunload", function() {
       ssState.activeRoom.pinnedPoet = pt;
       ssState.activeRoom.pinnedText = txt;
     }
+    ssSyncRoomMetaToEdge({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .set({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt, updatedAt: Date.now() }, { merge: true }).then(function() {
+      .set({ pinnedTitle: t, pinnedPoet: pt, pinnedText: txt, updatedAt: ssServerNow() }, { merge: true }).then(function() {
         ssToast("📜 काव्य-पट्ट मंच पर सबसे ऊपर प्रदर्शित हुआ ✓");
         ssToggleDrawer("");
         renderSwarSabhaRoom();
@@ -58477,8 +58631,9 @@ window.addEventListener("beforeunload", function() {
       ssState.activeRoom.pinnedPoet = "";
       ssState.activeRoom.pinnedText = "";
     }
+    ssSyncRoomMetaToEdge({ pinnedTitle: "", pinnedPoet: "", pinnedText: "" });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .set({ pinnedTitle: "", pinnedPoet: "", pinnedText: "", updatedAt: Date.now() }, { merge: true }).then(function() {
+      .set({ pinnedTitle: "", pinnedPoet: "", pinnedText: "", updatedAt: ssServerNow() }, { merge: true }).then(function() {
         ssToast("काव्य-पट्ट हटाया गया");
         renderSwarSabhaRoom();
       }).catch(function() {});
@@ -62315,38 +62470,23 @@ window.addEventListener("beforeunload", function() {
       return;
     }
     var rootRef = db.collection(ROOT_COL);
+    var mergeById = function(targetKey, snap) {
+      if (!snap || snap.empty || !window.state) return;
+      var cur = Array.isArray(state[targetKey]) ? state[targetKey].slice() : [];
+      snap.forEach(function(d) {
+        var obj = Object.assign({ id: d.id }, d.data() || {});
+        var idx = cur.findIndex(function(x) { return x && x.id === obj.id; });
+        if (idx >= 0) cur[idx] = Object.assign({}, cur[idx], obj);
+        else cur.push(obj);
+      });
+      state[targetKey] = cur;
+    };
+    // ZERO-QUOTA-BURN TARGETED LOOKUP: Reads max 3 docs per collection (~4 reads total instead of scanning 600+ docs!)
     var jobs = [
-      rootRef.doc("poets").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          arr.sort(function(a, b) { return (a.name || "").localeCompare(b.name || "", "hi"); });
-          if (arr.length) state.poets = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("pending_poets").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          state.pendingPoets = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("admins").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          if (typeof window.kcSortAdminsHierarchically === "function") arr = window.kcSortAdminsHierarchically(arr);
-          else arr.sort(function(a, b) { return (Number(a.order) || 99) - (Number(b.order) || 99); });
-          if (arr.length) state.admins = arr;
-        }
-      }).catch(function() {}),
-      rootRef.doc("social_users").collection("items").get().then(function(snap) {
-        if (!snap.empty && window.state) {
-          var arr = [];
-          snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
-          if (arr.length) state.socialUsers = arr;
-        }
-      }).catch(function() {})
+      rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
+      rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("pendingPoets", s); }).catch(function() {}),
+      rootRef.doc("admins").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
+      rootRef.doc("social_users").collection("items").where("email", "==", em).limit(3).get().then(function(s) { mergeById("socialUsers", s); }).catch(function() {})
     ];
     Promise.all(jobs).then(function() {
       if (typeof window.reconcileAllPoetAdminLinks === "function") {
