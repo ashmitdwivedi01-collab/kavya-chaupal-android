@@ -615,6 +615,9 @@
     muted: true,
     speakerAudioMuted: false,
     useEarpiece: false,
+    localMusicMuted: false,
+    activeRoomMusicSig: "",
+    anySpeakingNow: false,
     myMediaSessionId: "ms_" + Date.now(),
     handRaised: false,
     netMode: "3g",
@@ -849,7 +852,7 @@
   }
 
   function ssCanModerateRoom(room, me) {
-    return ssIsUserHostOfRoom(room, me) || ssIsUserCohostOfRoom(room, me) || ssIsAppAdmin();
+    return ssIsUserHostOfRoom(room, me) || ssIsUserCohostOfRoom(room, me);
   }
 
   function ssResolveAvatarForParticipant(p) {
@@ -895,6 +898,7 @@
       return String(sdp).replace(lineRe, function(line) {
         var out = line;
         if (!/useinbandfec=/i.test(out)) out += ";useinbandfec=1";
+        if (!/usedtx=/i.test(out)) out += ";usedtx=1";
         if (/maxaveragebitrate=\d+/i.test(out)) {
           out = out.replace(/maxaveragebitrate=\d+/i, "maxaveragebitrate=" + prof.bps);
         } else {
@@ -1288,6 +1292,15 @@
   }
 
   function ssSyncSpeakerDuckVolume() {
+    var amSpk = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var bareSpkUnmuted = !!(amSpk && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece);
+    var localSpeakingNow = !!(ssState._localSpeakingUntilMs && Date.now() < ssState._localSpeakingUntilMs);
+    var hwLvl = bareSpkUnmuted ? (localSpeakingNow ? 2 : 1) : 0;
+    try {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+        window.KCAndroidAudio.setBareLoudspeakerGuard(hwLvl);
+      }
+    } catch (eHwG) {}
     var tgtVol = ssComputeSafeRemoteVolume();
     var pool = document.getElementById("kc-ss24-audio-pool");
     if (pool) {
@@ -1296,6 +1309,7 @@
         a.volume = tgtVol;
       });
     }
+    ssApplyDynamicRoomMusicVolume();
   }
 
   // Authoritative X-Spaces Room-Level stageSpeakers Map (keeps ALL 12 stage speakers synced across 500+ listeners!)
@@ -1487,11 +1501,35 @@
   }
 
   window.kcTapBgMusicIntoSwarSabhaRec = function(audioEl) {
-    if (!ssState.isRecording || !audioEl || typeof audioEl.captureStream !== "function") return;
+    if (!ssState.isRecording || !audioEl) return;
     try {
-      var bgSt = audioEl._kcCapturedStream || audioEl.captureStream();
-      audioEl._kcCapturedStream = bgSt;
-      if (bgSt) addClonedTrackToRecBus("__bgmusic__", bgSt);
+      if (typeof audioEl.captureStream === "function") {
+        var bgSt = audioEl._kcCapturedStream || audioEl.captureStream();
+        audioEl._kcCapturedStream = bgSt;
+        if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().length) {
+          addClonedTrackToRecBus("__bgmusic__", bgSt);
+          return;
+        }
+      }
+      var ctx = ensureRecAudioCtx();
+      if (ctx && ssState.recMixDest && !ssState.recSources.__bgmusic__) {
+        var mSrc = audioEl._kcRecElemSrc || ctx.createMediaElementSource(audioEl);
+        audioEl._kcRecElemSrc = mSrc;
+        var gBg = ctx.createGain();
+        gBg.gain.value = ssState.anySpeakingNow ? 0.16 : 0.28;
+        mSrc.connect(gBg);
+        if (ssState.recMasterComp) gBg.connect(ssState.recMasterComp);
+        else gBg.connect(ssState.recMixDest);
+        try {
+          var locPlayG = ctx.createGain();
+          locPlayG.gain.value = (ssState.localMusicMuted || ssState.speakerAudioMuted) ? 0 : Math.max(0.01, Math.min(0.60, Number(audioEl.volume || 0.22)));
+          mSrc.connect(locPlayG);
+          locPlayG.connect(ctx.destination);
+          ssState.bgLocalPlayGain = locPlayG;
+        } catch (eDst) {}
+        ssState.recSources.__bgmusic__ = mSrc;
+        ssState.recGains.__bgmusic__ = gBg;
+      }
     } catch (eTap) {}
   };
 
@@ -1625,7 +1663,8 @@
           if (ssState.recAnchorOsc) { try { ssState.recAnchorOsc.stop(); ssState.recAnchorOsc.disconnect(); } catch (eO) {} ssState.recAnchorOsc = null; }
           if (ssState.recAnchorGain) { try { ssState.recAnchorGain.disconnect(); } catch (eA) {} ssState.recAnchorGain = null; }
           if (ssState.recMasterComp) { try { ssState.recMasterComp.disconnect(); } catch (eC) {} ssState.recMasterComp = null; }
-          if (ssState.recAudioCtx) { try { ssState.recAudioCtx.close(); } catch (eRc) {} ssState.recAudioCtx = null; ssState.recMixDest = null; ssState.recAnalyser = null; }
+          if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.disconnect(); } catch (eBgD) {} ssState.bgLocalPlayGain = null; }
+    if (ssState.recAudioCtx) { try { ssState.recAudioCtx.close(); } catch (eRc) {} ssState.recAudioCtx = null; ssState.recMixDest = null; ssState.recAnalyser = null; }
         }
         var blob = ssState.recChunks.length ? new Blob(ssState.recChunks, { type: mime }) : null;
         ssState.recChunks = [];
@@ -1870,14 +1909,21 @@
     if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") ssState.recAudioCtx.resume().catch(function() {});
     var bar = document.getElementById("ss24-autoplay-bar");
     if (bar) bar.classList.remove("show");
+    ssSyncSpeakerDuckVolume();
     var pool = document.getElementById("kc-ss24-audio-pool");
     if (pool) {
       pool.querySelectorAll("audio").forEach(function(a) {
-        var _amSpkU = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-        a.muted = !!ssState.speakerAudioMuted;
-        a.volume = ssState.speakerAudioMuted ? 0 : ((_amSpkU && !ssState.muted) ? 0.72 : 1.0);
         if (a.srcObject && a.paused) a.play().catch(function() {});
       });
+    }
+    if (ssState.activeRoom && ssState.activeRoom.roomMusic && ssState.activeRoom.roomMusic.playing && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
+      var bgElU = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+      if (bgElU && bgElU.paused) {
+        bgElU.play().catch(function() {});
+      } else if (!bgElU) {
+        ssState.activeRoomMusicSig = "";
+        ssApplySyncedRoomMusic(ssState.activeRoom.roomMusic);
+      }
     }
   };
 
@@ -2764,6 +2810,15 @@
               ssState.activeRoom.youtubeId = String(jS.youtubeId || "");
               uiDirtySrv = true;
             }
+            if (jS.roomMusic !== undefined) {
+              var prevMsSig = JSON.stringify(ssState.activeRoom.roomMusic || null);
+              var nextMsSig = JSON.stringify(jS.roomMusic || null);
+              if (prevMsSig !== nextMsSig) {
+                ssState.activeRoom.roomMusic = jS.roomMusic;
+                ssApplySyncedRoomMusic(jS.roomMusic);
+                uiDirtySrv = true;
+              }
+            }
             if (Array.isArray(jS.clips)) {
               var prevClLen = Array.isArray(ssState.activeRoom.clips) ? ssState.activeRoom.clips.length : 0;
               if (jS.clips.length !== prevClLen) { ssState.activeRoom.clips = jS.clips; uiDirtySrv = true; }
@@ -2797,6 +2852,8 @@
             if (justUnmutedSrv && ssState.sfuTrackFailMap && sp.sfuSessionId && sp.sfuTrackName) {
               delete ssState.sfuTrackFailMap[String(sp.sfuSessionId) + "|" + String(sp.sfuTrackName)];
             }
+            var _coArrSrv = Array.isArray(jS.cohostPeerIds) ? jS.cohostPeerIds : [];
+            if (sp.role === "cohost" && _coArrSrv.indexOf(spId) === -1) sp = Object.assign({}, sp, { role: "speaker" });
             if (trackChg || !!cur.muted !== !!sp.muted || !!cur.handRaised !== !!sp.handRaised) {
               ssState.participants[spId] = Object.assign({}, cur || {}, sp);
               uiDirtySrv = true;
@@ -2835,6 +2892,7 @@
           if (tile) tile.classList.toggle("speaking", isSpk);
           if (isSpk && p.name) speakingNow.push(p.name);
         });
+        ssState.anySpeakingNow = speakingNow.length > 0;
         ssSyncSpeakerDuckVolume();
         var spkBar = document.getElementById("ss-live-speaking-pill");
         if (spkBar) {
@@ -2861,9 +2919,10 @@
           if (!stats) return;
           stats.forEach(function(rep) {
             if (!rep) return;
-            if (rep.type === "media-source" && rep.kind === "audio" && !ssState.muted && Number(rep.audioLevel || 0) > 0.022) {
+            var locThr = (!ssIsHeadsetActiveNow() && !ssState.useEarpiece) ? 0.032 : 0.020;
+            if (rep.type === "media-source" && rep.kind === "audio" && !ssState.muted && Number(rep.audioLevel || 0) > locThr) {
               activeMap[ssState.myPeerId] = true;
-              ssState._localSpeakingUntilMs = Date.now() + 480;
+              ssState._localSpeakingUntilMs = Date.now() + 500;
             }
             if (rep.type === "inbound-rtp" && rep.kind === "audio" && Number(rep.audioLevel || 0) > 0.02) {
               var tid = "";
@@ -3833,6 +3892,7 @@
           }
           ssState.activeRoom = rd;
           if (rd.netMode) ssState.netMode = rd.netMode;
+          if (rd.roomMusic !== undefined) ssApplySyncedRoomMusic(rd.roomMusic);
           if (rd.stageSpeakers && typeof rd.stageSpeakers === "object") {
             var stChanged = false;
             Object.keys(rd.stageSpeakers).forEach(function(spId) {
@@ -3847,6 +3907,7 @@
                 if (justUnmutedR && ssState.sfuTrackFailMap && spObj.sfuSessionId && spObj.sfuTrackName) {
                   delete ssState.sfuTrackFailMap[String(spObj.sfuSessionId) + "|" + String(spObj.sfuTrackName)];
                 }
+                if (spObj.role === "cohost" && (!Array.isArray(rd.cohostPeerIds) || rd.cohostPeerIds.indexOf(spId) === -1)) spObj = Object.assign({}, spObj, { role: "speaker" });
                 if (spAudioChanged || !!curP.muted !== !!spObj.muted || !!curP.handRaised !== !!spObj.handRaised) {
                   ssState.participants[spId] = Object.assign({}, curP || {}, spObj);
                   if (spAudioChanged || (justUnmutedR && (!ssState.sfuRemoteSubs || !ssState.sfuRemoteSubs[spId]))) stChanged = true;
@@ -3907,7 +3968,10 @@
           var nowS = ssServerNow();
           var amRoomHostS = isHost || ssIsUserHostOfRoom(ssState.activeRoom, me);
           var prevRole = ssState.myRole;
-          var nextRole = amRoomHostS ? "host" : (mine.role || "listener");
+          var _myCoAllowed = ssIsUserCohostOfRoom(ssState.activeRoom, me);
+          var rawMineRole = mine.role || "listener";
+          if (rawMineRole === "cohost" && !_myCoAllowed) rawMineRole = "listener";
+          var nextRole = amRoomHostS ? "host" : rawMineRole;
           if (amRoomHostS && mine.role !== "host") {
             mine.role = "host";
             roomRef.collection("participants").doc(ssState.myPeerId).set({ role: "host", muted: ssState.muted, present: true, leftAt: 0, lastSeen: nowS }, { merge: true }).catch(function() {});
@@ -4040,8 +4104,18 @@
             var maxAgeMs = 10800000;
             var notAncient = hasLiveAud || !pd.lastSeen || ((now - Number(pd.lastSeen)) < maxAgeMs);
             if (notAncient) {
-              if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) pd.role = "host";
-              else if (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds) && ssState.activeRoom.cohostPeerIds.indexOf(d.id) !== -1 && pd.role === "listener") pd.role = "cohost";
+              var _authCoList = (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) ? ssState.activeRoom.cohostPeerIds : [];
+              if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) {
+                pd.role = "host";
+              } else if (_authCoList.indexOf(d.id) !== -1) {
+                if (pd.role === "listener") pd.role = "cohost";
+              } else if (pd.role === "cohost") {
+                // STRICT ANTI-HIJACK: Old v1.0.0 admin clients self-wrote role:"cohost" without Host approval -> demote cleanly!
+                pd.role = "listener";
+                if (ssState.myRole === "host") {
+                  roomRef.collection("participants").doc(d.id).set({ role: "listener", muted: true }, { merge: true }).catch(function() {});
+                }
+              }
               map[d.id] = pd;
             }
           });
@@ -4180,6 +4254,7 @@
 
         startAudioHealthAndVadLoops();
         if (ssState.engineMode === "listener") ssPollRoomStateFromEdgeNow(true);
+        if (roomData && roomData.roomMusic && roomData.roomMusic.playing) ssApplySyncedRoomMusic(roomData.roomMusic);
         if (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker") {
           setLocalMicMute(true);
           ssToast("🎙️ मंच तैयार है — माइक अभी बंद है, बोलने के लिए ‘🔇 माइक खोलें’ दबाएँ");
@@ -4568,11 +4643,17 @@
     }
     var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
       ? ssState.activeRoom.cohostPeerIds.slice() : [];
+    if (newRole === "cohost" && !ssIsUserHostOfRoom(ssState.activeRoom, ssGetMyIdentity())) {
+      ssToast("केवल मुख्य सूत्रधार ही सह-सूत्रधार नियुक्त कर सकते हैं");
+      return;
+    }
     if (newRole === "cohost") {
       if (coList.indexOf(targetPeerId) === -1) coList.push(targetPeerId);
     } else {
       coList = coList.filter(function(x) { return x !== targetPeerId; });
     }
+    if (ssState.activeRoom) ssState.activeRoom.cohostPeerIds = coList;
+    ssSyncRoomMetaToEdge({ cohostPeerIds: coList });
     roomRef.set({ cohostPeerIds: coList, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
     if (newRole === "listener" && window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
       var delSp = {}; delSp["stageSpeakers." + targetPeerId] = firebase.firestore.FieldValue.delete();
@@ -4664,7 +4745,7 @@
     if (!p) return;
     var me = ssGetMyIdentity();
     var canMod = ssCanModerateRoom(ssState.activeRoom, me);
-    var amHostOrAdm = ssIsUserHostOfRoom(ssState.activeRoom, me) || ssIsAppAdmin();
+    var amHostOrAdm = ssIsUserHostOfRoom(ssState.activeRoom, me);
     if (targetPeerId === ssState.myPeerId) {
       ssCloseActionSheet();
       var canSpkSelf = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
@@ -5405,20 +5486,157 @@
     }).catch(function() {});
   };
 
+  function ssApplyDynamicRoomMusicVolume() {
+    var rm = ssState.activeRoom && ssState.activeRoom.roomMusic;
+    var el = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+    if (!el) return;
+    if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
+      el.volume = 0;
+      if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.gain.value = 0; } catch (eBg0) {} }
+      if (ssState.recGains && ssState.recGains.__bgmusic__) {
+        try { ssState.recGains.__bgmusic__.gain.value = (rm && rm.playing) ? (ssState.anySpeakingNow ? 0.14 : 0.26) : 0; } catch (eRg) {}
+      }
+      return;
+    }
+    var baseVol = (rm && typeof rm.volume === "number")
+      ? Math.max(0.02, Math.min(0.60, Number(rm.volume)))
+      : ((window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22);
+    var playVol = ssState.anySpeakingNow ? (baseVol * 0.55) : baseVol;
+    var amSpkM = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (amSpkM && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece) {
+      playVol = Math.min(playVol, 0.08);
+    }
+    var clampedVol = Math.max(0.01, Math.min(0.60, playVol));
+    el.volume = clampedVol;
+    if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.gain.value = clampedVol; } catch (eBg1) {} }
+    if (ssState.recGains && ssState.recGains.__bgmusic__) {
+      try { ssState.recGains.__bgmusic__.gain.value = ssState.anySpeakingNow ? Math.max(0.10, baseVol * 0.65) : Math.max(0.18, baseVol * 1.15); } catch (eRg2) {}
+    }
+  }
+
+  function ssApplySyncedRoomMusic(rm) {
+    if (!ssState.activeRoomId) return;
+    if (!rm || !rm.playing || (!rm.trackId && !rm.trackUrl)) {
+      if (ssState.activeRoomMusicSig) {
+        ssState.activeRoomMusicSig = "";
+        if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow();
+      }
+      return;
+    }
+    if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
+      var elM = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+      if (elM && !elM.paused) elM.volume = 0;
+      return;
+    }
+    var sig = String(rm.trackId || "") + "|" + String(rm.trackUrl || "") + "|" + String(rm.startedAt || 0);
+    if (ssState.activeRoomMusicSig !== sig) {
+      ssState.activeRoomMusicSig = sig;
+      if (typeof window.kcPlaySyncedMusicByMeta === "function") {
+        window.kcPlaySyncedMusicByMeta(rm);
+      } else if (rm.trackId && typeof window.kcPlayRealMusicById === "function") {
+        window.kcPlayRealMusicById(rm.trackId);
+      }
+    }
+    setTimeout(ssApplyDynamicRoomMusicVolume, 120);
+    if (ssState.isRecording && typeof window.kcGetRealMusicAudioElement === "function") {
+      var bgElR = window.kcGetRealMusicAudioElement();
+      if (bgElR) setTimeout(function() { window.kcTapBgMusicIntoSwarSabhaRec(bgElR); }, 350);
+    }
+  }
+
+  function ssBroadcastRoomMusic(roomMusicObj) {
+    if (!ssState.activeRoomId) return;
+    if (ssState.activeRoom) ssState.activeRoom.roomMusic = roomMusicObj;
+    ssSyncRoomMetaToEdge({ roomMusic: roomMusicObj });
+    if (db) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+        .set({ roomMusic: roomMusicObj, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
+    }
+  }
+
+  window.ssToggleLocalMusicMute = function() {
+    ssState.localMusicMuted = !ssState.localMusicMuted;
+    var el = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+    if (ssState.localMusicMuted) {
+      if (el) el.volume = 0;
+      ssToast("🔇 बैकग्राउंड संगीत केवल आपके फ़ोन पर बंद है");
+    } else {
+      ssState.activeRoomMusicSig = "";
+      if (ssState.activeRoom && ssState.activeRoom.roomMusic) ssApplySyncedRoomMusic(ssState.activeRoom.roomMusic);
+      ssToast("🎵 सभा का बैकग्राउंड संगीत चालू ✓");
+    }
+    renderSwarSabhaRoom();
+    if (ssState.openDrawer === "music") renderSwarSabhaDrawer(true);
+  };
+
+  window.ssSetRoomMusicVolume = function(val) {
+    var v = Math.max(0.04, Math.min(0.60, parseFloat(val) || 0.22));
+    if (typeof window.kcSetRealMusicVolume === "function") window.kcSetRealMusicVolume(v);
+    var amSpkVol = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var curRm = ssState.activeRoom && ssState.activeRoom.roomMusic;
+    if (amSpkVol && curRm && curRm.playing) {
+      var updRm = Object.assign({}, curRm, { volume: v });
+      ssState.activeRoom.roomMusic = updRm;
+      clearTimeout(ssState._musVolSyncTmr);
+      ssState._musVolSyncTmr = setTimeout(function() { ssBroadcastRoomMusic(updRm); }, 380);
+    }
+    ssApplyDynamicRoomMusicVolume();
+  };
+
   window.ssToggleRealMusic = function(trackId) {
     if (!trackId) return;
-    var curId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+    var amSpkM = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (!amSpkM) {
+      ssToast("🎵 सभा का संगीत मंच के सूत्रधार या वाचक ही बदल सकते हैं");
+      return;
+    }
+    var curRm = ssState.activeRoom && ssState.activeRoom.roomMusic;
+    var curId = (curRm && curRm.playing && curRm.trackId) ? curRm.trackId : ((typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "");
     if (curId && curId === trackId) {
-      if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow();
+      window.ssStopRealMusic();
+      return;
+    }
+    var allTr = (typeof window.kcGetAllRealMusicTracks === "function") ? window.kcGetAllRealMusicTracks() : [];
+    var trObj = allTr.find(function(x) { return x && x.id === trackId; }) || { id: trackId, name: "महफ़िल धुन", url: "" };
+    var me = ssGetMyIdentity();
+    var vol = (window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22;
+    ssState.localMusicMuted = false;
+    if (trObj.url && /^https?:\/\//i.test(trObj.url)) {
+      var nextRm = {
+        trackId: trObj.id,
+        trackName: trObj.name || "महफ़िल धुन",
+        trackUrl: trObj.url,
+        playing: true,
+        volume: vol,
+        startedAt: ssServerNow(),
+        startedBy: me.name || "सूत्रधार",
+        startedByPeerId: me.peerId
+      };
+      ssBroadcastRoomMusic(nextRm);
+      ssApplySyncedRoomMusic(nextRm);
+      ssToast("🎵 ‘" + (trObj.name || "धुन") + "’ पूरी स्वर-सभा (सभी श्रोताओं व रिकॉर्डिंग) में शुरू ✓");
     } else {
       if (typeof window.kcPlayRealMusicById === "function") window.kcPlayRealMusicById(trackId);
+      setTimeout(function() {
+        var bgEl = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+        if (bgEl && ssState.isRecording) window.kcTapBgMusicIntoSwarSabhaRec(bgEl);
+      }, 300);
+      ssToast("🎵 निजी MP3 चालू (सभी श्रोताओं के लिए ऊपर की 9 आधिकारिक धुनें चुनें)");
     }
+    renderSwarSabhaRoom();
     renderSwarSabhaDrawer(true);
     renderSwarSabhaFooter();
   };
 
   window.ssStopRealMusic = function() {
+    var amSpkM = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    ssState.activeRoomMusicSig = "";
     if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow();
+    if (amSpkM && ssState.activeRoomId) {
+      ssBroadcastRoomMusic({ trackId: "", trackName: "", trackUrl: "", playing: false, volume: 0.22, startedAt: 0, startedBy: "" });
+      ssToast("⏹️ पूरी स्वर-सभा का बैकग्राउंड संगीत बंद कर दिया गया");
+    }
+    renderSwarSabhaRoom();
     renderSwarSabhaDrawer(true);
     renderSwarSabhaFooter();
   };
@@ -5661,6 +5879,7 @@
     Object.keys(ssState.recSources || {}).forEach(removeClonedTrackFromRecBus);
     if (ssState.recAnchorOsc) { try { ssState.recAnchorOsc.stop(); ssState.recAnchorOsc.disconnect(); } catch (eOsc) {} ssState.recAnchorOsc = null; }
     if (ssState.recAnchorGain) { try { ssState.recAnchorGain.disconnect(); } catch (eAg) {} ssState.recAnchorGain = null; }
+    if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.disconnect(); } catch (eBgD) {} ssState.bgLocalPlayGain = null; }
     if (ssState.recAudioCtx) { try { ssState.recAudioCtx.close(); } catch (eRc) {} ssState.recAudioCtx = null; ssState.recMixDest = null; ssState.recAnalyser = null; }
     ssCloseActionSheet();
 
@@ -5697,6 +5916,9 @@
     ssState.myRole = "listener";
     ssState.engineMode = "listener";
     ssState.useEarpiece = false;
+    ssState.localMusicMuted = false;
+    ssState.activeRoomMusicSig = "";
+    ssState.anySpeakingNow = false;
     ssState.mySelfDoc = null;
     ssState.raisedHandsMap = {};
     ssState._attachChatListenerNow = null;
@@ -5760,7 +5982,7 @@
     }
 
     var allParts = Object.keys(ssState.participants).map(function(k) { return ssState.participants[k]; });
-    var roleRank = { host: 0, cohost: 1, speaker: 2, listener: 3 };
+    var roleRank = { host: 1, cohost: 2, speaker: 3, listener: 4 };
     var speakers = allParts.filter(function(p) { return p.role === "host" || p.role === "cohost" || p.role === "speaker"; })
       .sort(function(a, b) { return (roleRank[a.role] || 9) - (roleRank[b.role] || 9); });
     var listeners = allParts.filter(function(p) { return p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; });
@@ -5788,6 +6010,18 @@
           '</div>' +
           '<div style="position:relative; width:100%; height:62px; border-radius:11px; overflow:hidden; border:1px solid rgba(247,220,139,0.45); background:#090406;">' +
             '<iframe src="https://www.youtube.com/embed/' + ssEsc(room.youtubeId) + '?autoplay=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media" style="width:100%; height:100%; border:0;"></iframe>' +
+          '</div>' +
+        '</div>';
+    }
+
+    var roomMusicBannerHTML = "";
+    if (room.roomMusic && room.roomMusic.playing && room.roomMusic.trackName) {
+      roomMusicBannerHTML =
+        '<div class="ss-mandap-card" style="padding:8px 11px; border-color:rgba(253,224,71,0.65); background:linear-gradient(135deg,rgba(123,22,32,0.55),rgba(180,83,9,0.28)); display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
+          '<div style="font-size:12px; color:#FEF08A; font-weight:800;">🎵 सभा संगीत सजीव: ' + ssEsc(room.roomMusic.trackName) + (room.roomMusic.startedBy ? (' <span style="font-weight:600; opacity:0.85;">(' + ssEsc(room.roomMusic.startedBy) + ')</span>') : '') + '</div>' +
+          '<div style="display:flex; gap:5px;">' +
+            '<button type="button" class="ss-hdr-pill" onclick="ssToggleLocalMusicMute()">' + (ssState.localMusicMuted ? "🔊 मेरे लिए चालू" : "🔇 मेरे लिए बंद") + '</button>' +
+            (amSpeaker ? '<button type="button" class="ss-hdr-pill danger" onclick="ssStopRealMusic()">⏹️ सबके लिए बंद</button>' : '') +
           '</div>' +
         '</div>';
     }
@@ -5897,6 +6131,7 @@
         hostModBar +
       '</div>' +
       ytBridgeHTML +
+      roomMusicBannerHTML +
       pinnedHTML +
       '<div class="ss-mandap-card">' +
         '<div style="display:flex; align-items:center; justify-content:space-between; gap:6px; flex-wrap:wrap;">' +
@@ -6217,28 +6452,35 @@
       var activeId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
       var curVol = (window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.18;
       var volPct = Math.round(curVol * 100);
+      var amSpkDr = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+      var rmDr = ssState.activeRoom && ssState.activeRoom.roomMusic;
+      var sharedActiveId = (rmDr && rmDr.playing && rmDr.trackId) ? rmDr.trackId : activeId;
       var trackBtns = realTracks.length
         ? realTracks.map(function(tr) {
-            var isP = !!(activeId && activeId === tr.id);
-            return '<button type="button" class="ss-ctrl-btn ' + (isP ? 'muted' : 'active-gold') + '" onclick="ssToggleRealMusic(kcSafeDec(\'' + kcSafeArg(tr.id) + '\'))">' + (isP ? '⏹️ ' : '▶️ ') + ssEsc(String(tr.name || 'धुन').slice(0, 24)) + '</button>';
+            var isP = !!(sharedActiveId && sharedActiveId === tr.id);
+            return '<button type="button" class="ss-ctrl-btn ' + (isP ? 'muted' : 'active-gold') + '" onclick="ssToggleRealMusic(kcSafeDec(\'' + kcSafeArg(tr.id) + '\'))">' + (isP ? '⏹️ ' : '▶️ ') + ssEsc(String(tr.name || 'धुन').slice(0, 38)) + '</button>';
           }).join("")
         : '<div style="font-size:12px; color:rgba(255,249,236,0.82); margin-bottom:6px;">असली बाँसुरी, सितार या MP3 धुन चुनें:</div>';
       drawer.innerHTML =
         '<div class="ss-drawer-head">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">🎵 महफ़िल बैकग्राउंड संगीत (असली MP3)</strong>' +
+          '<strong style="font-size:13px; color:#FCE49C;">🎵 साझा सभा संगीत (सबको सुनाई व रिकॉर्ड होगा)</strong>' +
           '<div style="display:flex; gap:5px; align-items:center;">' +
-            (activeId ? '<button type="button" class="ss-hdr-pill danger" onclick="ssStopRealMusic()">⏹️ बंद करें</button>' : '') +
+            (sharedActiveId && amSpkDr ? '<button type="button" class="ss-hdr-pill danger" onclick="ssStopRealMusic()">⏹️ बंद करें</button>' : '') +
             '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕</button>' +
           '</div>' +
         '</div>' +
         '<div class="ss-drawer-scroll">' +
-          '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;">' +
-            trackBtns +
-            '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);setTimeout(function(){window.renderSwarSabhaDrawer(true);},450);}" /></label>' +
-          '</div>' +
+          (amSpkDr
+            ? ('<div style="font-size:11px; color:#86EFAC; margin-bottom:7px;">✨ कोई भी धुन चलाएँ — सभी जुड़ने वाले श्रोताओं को सुनाई देगी, काव्यपाठ के समय स्वतः धीमी होगी और रिकॉर्डिंग में भी सेव होगी।</div>' +
+               '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-bottom:9px;">' +
+                 trackBtns +
+                 '<label class="ss-ctrl-btn" style="cursor:pointer; display:inline-flex; align-items:center;">📁 फ़ोन से MP3 चुनें<input type="file" accept="audio/*" style="display:none;" onchange="if(typeof kcs16LoadCustomMusic===\'function\'){kcs16LoadCustomMusic(this);setTimeout(function(){window.renderSwarSabhaDrawer(true);},450);}" /></label>' +
+               '</div>')
+            : ('<div style="font-size:12px; color:#FEF08A; margin-bottom:8px;">' + (rmDr && rmDr.playing ? ('🎵 अभी सभा में बज रहा है: <strong>' + ssEsc(rmDr.trackName || "महफ़िल धुन") + '</strong>') : 'अभी सभा में कोई बैकग्राउंड संगीत नहीं बज रहा है (सूत्रधार या वाचक चला सकते हैं)।') + '</div>' +
+               '<button type="button" class="ss-ctrl-btn ' + (ssState.localMusicMuted ? 'muted' : 'active-gold') + '" style="margin-bottom:8px;" onclick="ssToggleLocalMusicMute()">' + (ssState.localMusicMuted ? '🔊 मेरे फ़ोन पर संगीत चालू करें' : '🔇 केवल मेरे फ़ोन पर संगीत बंद करें') + '</button>')) +
           '<div style="display:flex; align-items:center; gap:9px; font-size:12px; color:#FCE49C;">' +
             '<span>🔊 धुन वॉल्यूम (<span id="ss-mus-vol-pct">' + volPct + '%</span>):</span>' +
-            '<input type="range" min="0.02" max="0.60" step="0.02" value="' + curVol.toFixed(2) + '" oninput="if(typeof kcSetRealMusicVolume===\'function\')kcSetRealMusicVolume(this.value)" style="flex:1;" />' +
+            '<input type="range" min="0.04" max="0.60" step="0.02" value="' + curVol.toFixed(2) + '" oninput="ssSetRoomMusicVolume(this.value)" style="flex:1;" />' +
           '</div>' +
         '</div>';
     }

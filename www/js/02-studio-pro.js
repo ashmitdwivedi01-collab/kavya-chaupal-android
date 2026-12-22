@@ -836,6 +836,56 @@
     return (!studioRealAudioEl.paused || studioRealAudioEl._kcLoadingPlay) ? activeMusicTrackId : "";
   };
   window.kcPlayRealMusicById = function(id) { playRealMusicTrackById(id); };
+  window.kcPlaySyncedMusicByMeta = function(meta) {
+    if (!meta || !meta.playing) { stopAmbientMusic(); return; }
+    var st = ensureStudioState();
+    var targetVol = Math.max(0.02, Math.min(0.60, Number(meta.volume || 0.22)));
+    var tid = String(meta.trackId || "").trim();
+    var tUrl = String(meta.trackUrl || "").trim();
+    var known = tid ? (STUDIO_OFFICIAL_BUNDLED_MUSIC.find(function(x) { return x && x.id === tid; }) || studioCloudMusic.find(function(x) { return x && x.id === tid; })) : null;
+    if (!tUrl && known && known.url) tUrl = known.url;
+    if (!tUrl || !/^https?:\/\//i.test(tUrl)) {
+      if (tid) playRealMusicTrackById(tid);
+      return;
+    }
+    var el = ensureRealAudioEl();
+    var samePlaying = (el.getAttribute("data-kc-src") === tUrl && !el.paused);
+    el.loop = true;
+    el.volume = targetVol;
+    if (samePlaying) {
+      activeMusicTrackId = tid || activeMusicTrackId;
+      st.activeMusic = activeMusicTrackId;
+      st.customMusicName = meta.trackName || (known && known.name) || "महफ़िल धुन";
+      return;
+    }
+    try { el.pause(); } catch (eP) {}
+    el.crossOrigin = "anonymous";
+    if (el.getAttribute("data-kc-src") !== tUrl) {
+      el.setAttribute("data-kc-src", tUrl);
+      el.src = tUrl;
+      try { el.load(); } catch (eLd) {}
+    }
+    el._kcLoadingPlay = true;
+    activeMusicTrackId = tid || "room_synced_music";
+    st.activeMusic = activeMusicTrackId;
+    st.customMusicName = meta.trackName || (known && known.name) || "महफ़िल धुन";
+    kcNotifyRealMusicStateChanged();
+    var trySeek = function() {
+      try {
+        if (meta.startedAt && el.duration && isFinite(el.duration) && el.duration > 5) {
+          var elapsed = Math.max(0, (Date.now() - Number(meta.startedAt)) / 1000);
+          el.currentTime = elapsed % el.duration;
+        }
+      } catch (eSk) {}
+    };
+    if (el.readyState >= 1) trySeek();
+    else el.addEventListener("loadedmetadata", function _onLm() { el.removeEventListener("loadedmetadata", _onLm); trySeek(); });
+    el.play().then(function() {
+      el._kcLoadingPlay = false;
+      kcNotifyRealMusicStateChanged();
+      if (typeof window.kcTapBgMusicIntoSwarSabhaRec === "function") window.kcTapBgMusicIntoSwarSabhaRec(el);
+    }).catch(function() { el._kcLoadingPlay = false; });
+  };
   window.kcStopRealMusicNow = function() { stopAmbientMusic(); };
   window.kcSetRealMusicVolume = function(v) {
     var st = ensureStudioState();
