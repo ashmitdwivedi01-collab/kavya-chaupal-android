@@ -109,7 +109,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     };
 
     private static final String[] FILTER_NAMES = new String[]{
-        "✨ TV स्टूडियो", "☀️ स्वर्ण ग्लो", "🎬 शाही सिनेमा", "🎯 सामान्य"
+        "✨ रील्स HD", "☀️ स्वर्ण ग्लो", "🎬 शाही सिनेमा", "📷 मूल स्टॉक कैमरा"
     };
 
     private static final String[][] DEFAULT_TRACKS = new String[][]{
@@ -139,10 +139,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile String savedGalleryDisplayName = "";
     private boolean isHorizontal = false;
     private String qualityPreset = "auto_max";
-    private int initialFilterMode = 0;
+    private int initialFilterMode = 3;
     private boolean initialMirrorFront = true;
-    private float initialBeautyLevel = 0.55f;
-    private boolean initialAutoLight = true;
+    private float initialBeautyLevel = 0.0f;
+    private boolean initialAutoLight = false;
     private HandlerThread overlayThread;
     private Handler overlayHandler;
     private String teleprompterText = "";
@@ -197,6 +197,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private KavyaGlEncoderBridge glBridge;
     private boolean isFrontCamera = true;
     private volatile boolean flipBusy = false;
+    private CaptureRequest.Builder activeCapReq;
+    private int activeEvSteps = 0;
+    private int evMinSteps = -4, evMaxSteps = 4;
+    private boolean camHasOis = false;
 
     private MediaCodec videoEncoder;
     private MediaCodec audioEncoder;
@@ -334,10 +338,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 qualityPreset = o.optString("quality", "auto_max");
                 teleprompterText = o.optString("teleprompterText", "");
                 isFrontCamera = !"back".equalsIgnoreCase(o.optString("camera", "front"));
-                initialFilterMode = Math.max(0, Math.min(3, o.optInt("filterMode", 0)));
+                initialFilterMode = Math.max(0, Math.min(3, o.optInt("filterMode", 3)));
                 initialMirrorFront = o.optBoolean("mirrorFront", true);
-                initialBeautyLevel = (float) Math.max(0.0, Math.min(1.0, o.optDouble("beautyLevel", 55.0) / 100.0));
-                initialAutoLight = o.optBoolean("autoLight", true);
+                initialBeautyLevel = (float) Math.max(0.0, Math.min(1.0, o.optDouble("beautyLevel", 0.0) / 100.0));
+                initialAutoLight = o.optBoolean("autoLight", false);
 
                 // Studio Visual Branding Passed Directly from Web Studio Pro!
                 ovlState.frameId = o.optString("frameTheme", "royal_gold");
@@ -716,7 +720,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout clrow = new LinearLayout(this);
         clrow.setOrientation(LinearLayout.HORIZONTAL);
         clrow.setPadding(0, dp(6), 0, 0);
-        int curF = glBridge != null ? glBridge.getFilterMode() : 0;
+        int curF = glBridge != null ? glBridge.getFilterMode() : initialFilterMode;
         for (int i = 0; i < FILTER_NAMES.length; i++) {
             final int fi = i;
             boolean on = (curF == fi);
@@ -733,7 +737,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout shrow = new LinearLayout(this);
         shrow.setOrientation(LinearLayout.HORIZONTAL);
         shrow.setPadding(0, dp(6), 0, 0);
-        int curSh = glBridge != null ? glBridge.getSharpnessLevel() : 2;
+        int curSh = glBridge != null ? glBridge.getSharpnessLevel() : 1;
         String[] shLbls = new String[]{"शार्प: बंद", "शार्प: मध्यम", "✨ शार्प: तीव्र TV"};
         for (int si = 0; si < 3; si++) {
             final int sv = si;
@@ -1052,6 +1056,18 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         edLt.setOnClickListener(v -> showEditLowerThirdDialog());
         row.addView(edLt);
 
+        Button evDown = makeChipBtn("🔅 लाइट कम", "#3B0A10", "#F3D47E");
+        evDown.setOnClickListener(v -> adjustExposureEv(-1));
+        row.addView(evDown);
+
+        Button evReset = makeChipBtn("☀️ लाइट ऑटो", "#3B0A10", "#F3D47E");
+        evReset.setOnClickListener(v -> adjustExposureEv(0));
+        row.addView(evReset);
+
+        Button evUp = makeChipBtn("🔆 लाइट ज़्यादा", "#3B0A10", "#F3D47E");
+        evUp.setOnClickListener(v -> adjustExposureEv(1));
+        row.addView(evUp);
+
         hsv.addView(row);
         activeDrawerContainer.addView(hsv);
 
@@ -1295,6 +1311,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (glBridge != null) glBridge.setCameraParams(camW, camH, isFrontCamera, getDisplayRotationDegrees());
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
             final Range<Integer> fpsRange = pickBest30FpsRange(cm, cid);
+            camHasOis = false;
+            activeEvSteps = 0;
+            try {
+                CameraCharacteristics chMeta = cm.getCameraCharacteristics(cid);
+                int[] oisModes = chMeta.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION);
+                if (oisModes != null) { for (int om : oisModes) { if (om == CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) { camHasOis = true; break; } } }
+                Range<Integer> evR = chMeta.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
+                if (evR != null) { evMinSteps = Math.max(-8, evR.getLower()); evMaxSteps = Math.min(8, evR.getUpper()); }
+            } catch (Throwable ignoredMeta) {}
             cm.openCamera(cid, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice device) { cameraDevice = device; createCameraSession(device, fpsRange); flipBusy = false; }
                 @Override public void onDisconnected(CameraDevice device) { device.close(); cameraDevice = null; flipBusy = false; }
@@ -1317,8 +1342,22 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             try { req.set(CaptureRequest.EDGE_MODE, useFastIsp ? CameraMetadata.EDGE_MODE_FAST : CameraMetadata.EDGE_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastIsp ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
+            // Stock-Camera / Reels Stabilization Rule:
+            // - Front Selfie camera: DISABLE EIS (prevents 20% sensor crop blur!) + prioritize crisp face AE!
+            // - Back camera: Use OIS ONLY if hardware supports OIS, else EIS ONLY (NEVER both simultaneously!)
+            if (isFrontCamera) {
+                try { req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF); } catch (Throwable ignored) {}
+                try { req.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF); } catch (Throwable ignored) {}
+            } else if (camHasOis) {
+                try { req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_OFF); } catch (Throwable ignored) {}
+                try { req.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
+            } else {
+                try { req.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CameraMetadata.CONTROL_VIDEO_STABILIZATION_MODE_ON); } catch (Throwable ignored) {}
+                try { req.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_OFF); } catch (Throwable ignored) {}
+            }
+            try { req.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps); } catch (Throwable ignored) {}
+            activeCapReq = req;
             try { req.set(CaptureRequest.TONEMAP_MODE, useFastIsp ? CameraMetadata.TONEMAP_MODE_FAST : CameraMetadata.TONEMAP_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.SHADING_MODE, useFastIsp ? CameraMetadata.SHADING_MODE_FAST : CameraMetadata.SHADING_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_50HZ); } catch (Throwable ignored) {}
@@ -1335,6 +1374,18 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 @Override public void onConfigureFailed(CameraCaptureSession session) {}
             }, camHandler);
         } catch (Throwable ignored) {}
+    }
+
+    private void adjustExposureEv(int delta) {
+        if (delta == 0) activeEvSteps = 0;
+        else activeEvSteps = Math.max(evMinSteps, Math.min(evMaxSteps, activeEvSteps + (delta * 2)));
+        try {
+            if (captureSession != null && activeCapReq != null) {
+                activeCapReq.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps);
+                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
+            }
+        } catch (Throwable ignored) {}
+        Toast.makeText(this, "☀️ कैमरा लाइट (EV): " + (activeEvSteps > 0 ? ("+" + activeEvSteps) : String.valueOf(activeEvSteps)), Toast.LENGTH_SHORT).show();
     }
 
     private void flipCameraMidStream() {

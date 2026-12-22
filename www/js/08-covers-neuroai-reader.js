@@ -1307,15 +1307,19 @@
     if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
     try {
       var badSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
-      // Retry valid HTTPS covers up to 2 times on slow mobile data before ever showing SVG fallback!
+      // Retry valid HTTPS covers up to 3 times with smart backoff before ever showing SVG fallback!
       if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
+        var origSrc = imgEl.dataset.kcOrigSrc || badSrc;
+        imgEl.dataset.kcOrigSrc = origSrc;
         var tries = Number(imgEl.dataset.kcRetryCnt || 0);
-        if (tries < 1) {
-          imgEl.dataset.kcRetryCnt = "1";
+        if (tries < 3) {
+          imgEl.dataset.kcRetryCnt = String(tries + 1);
+          var waitArr = [900, 2200, 4500];
           setTimeout(function() {
             if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
-            imgEl.src = badSrc;
-          }, 800);
+            var sep = origSrc.indexOf("?") === -1 ? "?" : "&";
+            imgEl.src = origSrc + sep + "_r=" + (tries + 1);
+          }, waitArr[tries] || 2500);
           return;
         }
       }
@@ -2133,12 +2137,12 @@
       }
       var idx = 0;
       var fireBatch = function() {
-        var end = Math.min(toLoad.length, idx + 6);
+        var end = Math.min(toLoad.length, idx + 12);
         for (var j = idx; j < end; j++) {
           kcWarmSingleCoverOnDisk(toLoad[j].u, toLoad[j].id);
         }
         idx = end;
-        if (idx < toLoad.length) setTimeout(fireBatch, 200);
+        if (idx < toLoad.length) setTimeout(fireBatch, 80);
       };
       if (toLoad.length) fireBatch();
     } catch (e) {}
@@ -3950,7 +3954,7 @@
     window.reconcileAllPoetAdminLinks();
     var q = _kcAdminSearchVal.trim().toLowerCase();
     var list = (state.admins || []).filter(function(a) {
-      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1;
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1));
     });
 
     host.innerHTML =
@@ -3976,7 +3980,7 @@
     var qEl = document.getElementById("admin-search");
     var q = ((qEl ? qEl.value : "") || _kcAdminSearchVal).trim().toLowerCase();
     var list = (state.admins || []).filter(function(a) {
-      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1;
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1));
     });
     var cntEl = document.getElementById("admins-dir-count");
     if (cntEl) cntEl.textContent = list.length + " सदस्य • नाम पर क्लिक करें";
@@ -4147,7 +4151,9 @@
   };
 
   /* ---------------- 3. ENHANCED CINEMATIC POEM CARD WITH LITERARY TEASER + ADMIN CURATION BAR ---------------- */
+  window._kcCardEagerSeq = 0;
   window.poemCardHTML = function(p) {
+    var _isEagerCard = (++window._kcCardEagerSeq <= 12);
     var liked = (state.favorites || []).indexOf(p.id) !== -1;
     var cCnt = (typeof kcFastCommentCount === "function") ? kcFastCommentCount(p.id) : (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
     var dCnt = (typeof getTotalDaad === "function") ? getTotalDaad(p) : 0;
@@ -4168,7 +4174,7 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"" + (_isEagerCard ? "eager" : "lazy") + "\" decoding=\"async\" " + (_isEagerCard ? "fetchpriority=\"high\" " : "") + "referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
@@ -4250,7 +4256,7 @@
     if (cntLbl) cntLbl.textContent = filtered.length + " रचनाएँ";
     if (grid) {
       grid.innerHTML = filtered.length
-        ? filtered.map(window.poemCardHTML).join("")
+        ? (function(){ window._kcCardEagerSeq = 0; return filtered.map(window.poemCardHTML).join(""); })()
         : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस खोज से चौपाल साहित्य में कोई रचना नहीं मिली।</div>";
     }
   };
@@ -4441,7 +4447,7 @@
       "</div>" +
       "<div id=\"kc-sahitya-poems-grid\" class=\"cards-grid two-col kc-poems-grid\">" +
         (filtered.length
-          ? filtered.map(window.poemCardHTML).join("")
+          ? (function(){ window._kcCardEagerSeq = 0; return filtered.map(window.poemCardHTML).join(""); })()
           : ("<div class=\"empty-box\" style=\"grid-column:1/-1;\">" +
               (allCurated.length
                 ? "इस फ़िल्टर से कोई रचना नहीं मिली।"

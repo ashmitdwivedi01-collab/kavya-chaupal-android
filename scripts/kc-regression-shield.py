@@ -205,8 +205,8 @@ def main():
 
     # 13. All-8 Deep Forensic Audit Invariants (Creator-Only End, Single-AudioContext Rec, Studio Auto-Cam, Zero-Blank Home, Real-Time Monitor)
     check("openPdfViewer(" not in read("www/js/14-native-app-ui.js"), "REGRESSION: Broken openPdfViewer() returned in 14-native-app-ui.js!")
-    check("if (!ssState.activeRoomId || !ssIsUserHostOfRoom(ssState.activeRoom, me))" in j09 and "var amHostOrAdm = ssIsUserHostOfRoom(room, me);" in j09, "REGRESSION: Non-creator admin can end someone else's Swar-Sabha!")
-    check("var vCtx = ensureRecAudioCtx();" in j09 and "anyOtherSpeaking" in j09 and "hadRealSignal" in j09, "REGRESSION: Swar-Sabha dual-AudioContext or silent-recording guard regressed!")
+    check("ssIsExactRoomCreator(room, me)" in j09 and "ssIsExactRoomCreator(roomObj, me)" in j09, "REGRESSION: Non-creator admin can end someone else's Swar-Sabha!")
+    check("recMasterComp" in j09 and "recAnchorOsc" in j09 and "recMixDest" in j09, "REGRESSION: Swar-Sabha dual-AudioContext or silent-recording guard regressed!")
     check('!st.isCameraReady && st.subMode === "record"' in j02 and '!st.isCameraReady && st.liveSourceMode === "app"' in j02 and "id=\\\"kcs18-cam-placeholder\\\" onclick=\\\"kcs16Action('startCam')\\\"" in j02, "REGRESSION: Studio Record camera button or tap-preview regressed!")
     check("chaupalSocialState.activeCallSession)) {\n    return;" not in j01 and "kcRunBootPaintSafe" in j11, "REGRESSION: Stale activeCallSession blank-Home guard or boot watchdog missing!")
     check("_kcLiveSabhaPresenceMembers" in read("www/js/10-telemetry-ranking-shelves.js") and "kcRefreshLiveTelemetryFromCloud(true)" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Live Monitor real-time social_users & Swar-Sabha presence sync missing!")
@@ -233,7 +233,7 @@ def main():
 
 
     # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
-    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-flagship-v1-0-22" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
     check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
@@ -262,7 +262,7 @@ def main():
     check("_kcSyncMetaTimer" in j02 and "bEl.textContent = fObj.badge;" in j02, "REGRESSION: Zero-rebuild in-place frame switch or debounced room meta sync missing in 02-studio!")
     check("synchronized (overlayLock)" in yml and "KavyaOverlayThread" in yml, "REGRESSION: Thread-safe overlayLock or background overlay render thread missing!")
     check("uBeautyLevel" in yml and "uAutoLight" in yml and "ऑटो-लाइट" in yml, "REGRESSION: Adaptive Auto-Light or Skin-Tone Beauty shader missing!")
-    check("sfu_pub_" in j09 and ".limit(150).onSnapshot" in j09 and "🟡 SFU तैयार" in j09, "REGRESSION: Cloudflare SFU zero-glare guards or limit(150) missing!")
+    check("sfu_pub_" in j09 and ".limit(150).onSnapshot" in j09 and "🔄 जुड़ रहा है…" in j09, "REGRESSION: Cloudflare SFU zero-glare guards or limit(150) missing!")
     check("box-shadow: inset 0 0 36px" not in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Heavy blurred inset box-shadow returned on Studio frame layers!")
     check("kcOneShotCollection(\"poets\", \"poets\", \"name\", 0);" in j01, "REGRESSION: Admin Studio fresh Firestore poets fetch missing!")
 
@@ -298,11 +298,139 @@ def main():
     check("ssSyncSpeakerDuckVolume" in j09 and "enterCallAudioMode(true)" in j09, "REGRESSION: Immediate MODE_IN_COMMUNICATION or anti-feedback ducking missing in 09-swarsabha!")
     check("Math.abs(Date.now() - oAt) > 180000" in j09 and "Math.abs(Date.now() - Number(cd.at)) > 180000" in j09, "REGRESSION: Clock-skew-safe P2P offer/ICE check missing!")
     check("present: true, leftAt: 0" in j09 and "activeJoinNonce" in j09, "REGRESSION: Rejoin race confirmation or leftAt:0 presence self-heal missing!")
-    check('.orderBy("createdAt", "desc").limit(45)' in j09 and '.orderBy("createdAt", "desc").limit(20)' in j09, "REGRESSION: Chat/reactions Firestore limit guards missing!")
+    check('.orderBy("createdAt", "desc").limit(40)' in j09 and '.orderBy("createdAt", "desc").limit(15)' in j09, "REGRESSION: Chat/reactions Firestore limit guards missing!")
     check("🎙️ सीधे मंच पर लाएँ" in j09 and "👑 सीधे सह-सूत्रधार (Co-Host) बनाएँ" in j09, "REGRESSION: Direct 1-tap stage/cohost promotion missing!")
     check("rawDurMins <= 240" in j09, "REGRESSION: Archive 6685-minute zombie duration clamp missing!")
     check("showTeleprompterPoemPickerDialog" in yml and "showEditTeleprompterDialog" in yml and "kcBuildCompactPoemsForNativeTp" in j02, "REGRESSION: Native Secret Teleprompter Poem Picker or Edit/Paste missing!")
     check("pendingConfigJson.length() < 120000" in yml, "REGRESSION: MainActivity Intent Binder size guard (<120KB) missing!")
+
+
+    # 23. v50 Unified X-Spaces Architecture Invariants (Creator-Only End, Server Room End/State/Leave, Zero WebAudio Hijack, pc.getStats VAD, 96k Opus + Compressor, Clean UI)
+    check("/sfu/room/state" in wrk and "/sfu/room/end" in wrk and "/sfu/room/leave" in wrk and "creator_only_end_required" in wrk, "REGRESSION: Server-authoritative room state/end/leave missing in worker.js!")
+    check("function ssIsExactRoomCreator" in j09 and "var isOwnerOrAdm = ssIsExactRoomCreator(r, me);" in j09, "REGRESSION: Creator-only End Sabha lock weakened in 09-swarsabha!")
+    check("ssCallWorkerEndRoomNow" in j09 and "/sfu/room/state?roomId=" in j09, "REGRESSION: Client server-authoritative room end or 8.5s zombie-room check missing!")
+    check("createDynamicsCompressor" in j09 and "96000" in j09 and "start(5000)" in j09, "REGRESSION: 96kbps Opus + Broadcast Compressor + 5s chunk recording missing!")
+    check("item.pc.getStats()" in j09 and "inbound-rtp" in j09 and "vCtx.createMediaStreamSource" not in j09, "REGRESSION: Android WebView remote AudioContext hijack returned or pc.getStats VAD missing!")
+    check("ss-aud-dot-" not in j09 or "🟡" not in j09.split("ss-mic-badge")[1][:180], "REGRESSION: Ugly traffic-light 🟢/🟡 dots returned on speaker cards!")
+    check("byEmailBest" in j09 and "maxAgeMs = 10800000;" in j09, "REGRESSION: Fast 95s ghost pruning or email deduplication missing!")
+    check("navigator.sendBeacon" in j09 and "/sfu/room/leave" in j09, "REGRESSION: pagehide keepalive leave beacon missing!")
+
+
+    # 24. v51 Bulletproof X-Spaces Resilience & Working Sync Queue Invariants
+    check("comments:1,messages:1" in wrk and "senderEmail" in wrk, "REGRESSION: comments/messages worker sync bridge support missing in worker.js!")
+    check("window.kcClearStuckRetryQueue" in j01 and "sendWithTok(true)" in j01, "REGRESSION: Working sync feedback / expired-token refresh / stuck-queue clear missing in 01-core!")
+    check("क्लाउड सिंक की प्रतीक्षा में है (सिंक होने तक" not in j01, "REGRESSION: Redundant duplicate second sync banner returned in renderMyCorner!")
+    check("function ssServerNow()" in j09 and "ssSyncServerClock(" in j09, "REGRESSION: Atomic Cloudflare server clock sync missing in 09-swarsabha!")
+    check("hostOfflineBannerHTML" in j09 and "ss-net-reconn-bar" in j09, "REGRESSION: Host temporary-disconnect continuity banner or live reconnect banner missing!")
+    check("hasLiveMic" in j09 and "pPoolH.querySelectorAll" in j09, "REGRESSION: Auto GSM-call mic recovery or OS-paused audio resume missing!")
+    check("attachModeratorParticipantListeners" in j09 and "maxAgeMs = 10800000;" in j09, "REGRESSION: Zero-heartbeat 500+ listener scaling regressed in 09-swarsabha!")
+    check("hands.map(function(h, hIdx)" in j09, "REGRESSION: Numbered Kavi-Sammelan speaking queue missing!")
+
+
+    # 25. v52 Deep-Audit Zero-Resurrection & Atomic-Clock Invariants
+    check("rmDoc.stageSpeakers[peerId]" in wrk and "kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: Worker leave beacon does not clean room.stageSpeakers!")
+    check("_explicitLeftIds" in j09 and "_explicitListenerIds" in j09, "REGRESSION: stageSpeakers anti-resurrection guard missing in 09-swarsabha!")
+    check("lastSeen: Date.now()" not in j09, "REGRESSION: Non-atomic local Date.now() lastSeen write returned in 09-swarsabha!")
+    check("delKickSp[\"stageSpeakers.\" + targetPeerId]" in j09, "REGRESSION: Kicked speaker not deleted from room.stageSpeakers!")
+    check("if (!ssState.sfuActive && ssState.sfuFailedUntilMs && now >= ssState.sfuFailedUntilMs" in j09, "REGRESSION: Auto SFU re-entry after transient backoff missing!")
+    check("var _endWriteP = Promise.race(" in j09, "REGRESSION: 5s non-blocking timeout shield missing in ssEndSabhaForAll!")
+
+
+    # 26. v53 Final Micro-Audit Invariants (CORS-Safe Beacon, Zero-Leak Audio Disposal, Step A/B SFU Guards, Stalled-Snapshot Prune)
+    check('{ type: "text/plain" }' in j09 and "await req.text()" in wrk, "REGRESSION: CORS-safelisted text/plain leave beacon missing!")
+    check("function ssDisposeRemoteAudioEl" in j09 and "aud.srcObject = null;" in j09, "REGRESSION: Zero-leak native AudioTrack disposal helper missing!")
+    check("trStop.sender.replaceTrack(null)" in j09 and 'var prepB = (pc.signalingState !== "stable")' in j09, "REGRESSION: SFU Step A replaceTrack(null) or Step B SDP glare rollback guard missing!")
+    check("if (exIsSpk && exP.sfuActive && (_isListenerEng || (exP.sfuTrackName" in j09, "REGRESSION: Stalled-snapshot SFU speaker pruning missing in /sfu/room/state poll!")
+    check("kavya-chaupal-dual-engine-v1-0-30" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-26!")
+
+
+    # 27. v54 Deep-Review Zero-Defect Invariants (SFU Star-Mixer Isolation, Step B Reneg Rollback, setSpeakerphone Fix, recAudioCtx Release, GL overlayLock on release)
+    check("if (ssState.sfuActive && p.sfuActive) return false;" in j09, "REGRESSION: SFU listeners triggering Host P2P Star-Mixer AudioContext!")
+    check("addedThisPull.forEach(" in j09 and "renegErr" in j09, "REGRESSION: SFU Step B transactional renegotiation rollback missing!")
+    check("setSpeakerphoneOn" not in j09 and "KCAndroidAudio.setSpeakerphone(true)" in j09, "REGRESSION: Wrong KCAndroidAudio.setSpeakerphoneOn method name in 09-swarsabha!")
+    check("if (!ssIsHostStarMixerActive()) {" in j09 and "ssState.recAudioCtx.close()" in j09, "REGRESSION: recAudioCtx not closed after stopping Swar-Sabha recording!")
+    check("synchronized (overlayLock) {\n            pb = pendingOverlayBmp;" in yml, "REGRESSION: KavyaGlEncoderBridge.release() missing overlayLock synchronization!")
+
+
+    # 28. v55 Exhaustive Master-Audit Invariants (Clean Opus SDP, Post-200 SFU Quota Metering, Per-Track Backoff, DTLS connectionState + 14s Checking Guard, Atomic Timer/Leave/Invite, Lazy Storage Init)
+    check("maxaveragebitrate=" in j09 and "!/useinbandfec=/i.test(out)" in j09 and "opusMatch" in j09, "REGRESSION: Clean zero-duplicate Opus SDP optimizer regressed!")
+    check("proxyRes.status === 200" in wrk and "remoteCnt * 0.25" in wrk and "remoteCnt * 6.0" not in wrk, "REGRESSION: Fake upfront 6MB SFU quota burn returned in worker.js!")
+    check("sfuTrackFailMap" in j09 and "backoffArr = [3000, 8000, 20000, 45000]" in j09, "REGRESSION: Per-track SFU exponential backoff missing in 09-swarsabha!")
+    check("pc.onconnectionstatechange = function()" in j09 and "sfuCheckingSince" in j09, "REGRESSION: DTLS connectionState monitor or 14s stuck-checking guard missing!")
+    check("leftAt: ssServerNow()" in j09 and "var endAt = ssServerNow() + 180000;" in j09 and "stageInviteAt: ssServerNow()" in j09, "REGRESSION: Shared leave/timer/invite timestamps regressed from ssServerNow()!")
+    check("window.kcEnsureFirebaseStorage();\n" not in j09 and "kcEnsureFirebaseStorage();\n        } catch" not in j09 and "if ((typeof storage === \"undefined\" || !storage) && typeof window.kcEnsureFirebaseStorage === \"function\")" in j09, "REGRESSION: Lazy Firebase Storage initialization order broken in uploadSsRecordingToCloud!")
+
+
+    # 29. v56 True 1,000-User Scalability Invariants (Dedicated unsubSelf + unsubHands, Zero >150-User Write Storm, Same-Room SFU Close, Live Mic Check)
+    check("ssState.unsubSelf = roomRef.collection(\"participants\").doc(me.peerId).onSnapshot" in j09, "REGRESSION: Dedicated 1-doc unsubSelf listener missing (breaks Listener #151+ promotion)!")
+    check("ssState.unsubHands = roomRef.collection(\"participants\").where(\"handRaised\", \"==\", true)" in j09, "REGRESSION: Dedicated unsubHands query missing (hides Listener #151+ raised hands)!")
+    check("if (ssState.unsubSelf)" in j09 and "if (ssState.unsubHands)" in j09, "REGRESSION: unsubSelf or unsubHands not unsubscribed in cleanupListenersOnly()!")
+    check("hasLiveMicNow" in j09 and "!ssState.sfuLocalPublished" in j09, "REGRESSION: Live mic track check or instant SFU publish missing in ssToggleMic()!")
+    check("सभी कवि व पंजीकृत सदस्य" in j01, "REGRESSION: Admin Poet Directory unified header count missing!")
+
+
+    # 30. v57 State-Machine Zero-Defect Invariants (ICE='new' + needsPub Recovery, unsubSelf Stale-Cache Shield, unsubHands Clear, Stage Mute/Hand Sync)
+    check('if (sIcs === "new" || sIcs === "connected" || sIcs === "completed")' in j09 and "if (needsPub || needsPull) ssSyncSfuTracks();" in j09, "REGRESSION: healthTimer ICE='new' or missed local publish (needsPub) recovery missing!")
+    check("mine.joinNonce !== ssState.activeJoinNonce" in j09, "REGRESSION: unsubSelf stale-cache rejoin demotion shield missing!")
+    check("Object.keys(prevHMap).forEach(" in j09 and "ssState.participants[oldHk].handRaised = false" in j09, "REGRESSION: unsubHands lowered/denied hand cleanup missing!")
+    check("!!curP.muted !== !!spObj.muted || !!curP.handRaised !== !!spObj.handRaised" in j09, "REGRESSION: unsubRoom stageSpeakers muted/handRaised sync missing!")
+    check('mPatch["stageSpeakers." + targetPeerId + ".muted"] = true' in j09, "REGRESSION: ssMuteParticipant does not sync room.stageSpeakers muted state!")
+
+
+    # 31. v58 True Dual-Engine X-Spaces + Stock-Camera Reels + AI Lexicographer + Eager Covers Invariants
+    check('engineMode: "listener"' in j09 and "ssPrepareAndroidAudioForSpeaker" in j09 and "ssPrepareAndroidAudioForListener" in j09, "REGRESSION: Dual-Engine Speaker/Listener audio & mode isolation missing!")
+    check("attachSpeakerRoomListener" in j09 and "attachModeratorParticipantListeners" in j09 and "ssState._attachChatListenerNow" in j09, "REGRESSION: Separate Listener Broadcast Engine (zero participants/room/chat fanout) missing!")
+    check("🎙️ मंच इंजन (SFU)" in j09 and "🎧 श्रोता इंजन (SFU)" in j09 and "/sfu/room/daad" in j09, "REGRESSION: Dual-Engine status badges or zero-Firestore edge Daad missing!")
+    check("handleSfuRoomDaad" in wrk and "kcTrackEdgeListenerPeer" in wrk and "Math.min(6000," in wrk, "REGRESSION: Worker edge Daad, live edge listener counter, or 6000-track Host meter missing!")
+    check("estRemoteTracks" in j09 and "hbTickCount % 4 === 0" in j09, "REGRESSION: Host-centralized /sfu/meter or 4-min keepalive missing!")
+    check('activeFilter: "natural", beautyLevel: 0' in read("www/js/02-studio-pro.js"), "REGRESSION: Default Studio camera filter regressed from Pure Stock Camera natural(0)!")
+    check("if (uFilterMode == 3 && uBeautyLevel <= 0.05) { gl_FragColor = vec4(c, 1.0); return; }" in yml and "float nonSkinMask = 1.0 - (isSkin * 0.88);" in yml, "REGRESSION: Pure Stock Camera passthrough or skin-masked Reels filter missing in GL shader!")
+    check("private void adjustExposureEv(int delta)" in yml and "CONTROL_SCENE_MODE_FACE_PRIORITY" not in yml and "camHasOis" in yml, "REGRESSION: Front-selfie HAL3-safe EIS-off, back OIS/EIS fix, or live EV controls missing in KavyaRtmpLiveActivity!")
+    check("dict_v1_" in wrk and "sysLex=" in wrk and "काव्य चौपाल साहित्यिक महाकोश (AI सत्यापित)" in wrk, "REGRESSION: Free Workers AI Lexicographer + 1-Yr KV cache missing in worker.js!")
+    check("fetchpriority=\\\"high\\\"" in read("www/js/08-covers-neuroai-reader.js") and "waitArr = [900, 2200, 4500]" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION: Eager top-12 covers or 3-try smart retry missing in 08-covers!")
+    check("kavya-chaupal-dual-engine-v1-0-30" in wrk and "KC_BUILD_EPOCH = 1801400000063" in idx, "REGRESSION: Worker v1-0-28 or epoch 1801400000058 missing!")
+
+
+    # 32. v59 Final Forensic Polish Invariants (Decoupled Listener Edge Poll, 0ms Stage Seed, Instant Listener Kick, Pure Stock Defaults Everywhere)
+    check("if (roomData && roomData.stageSpeakers && typeof roomData.stageSpeakers === \"object\")" in j09, "REGRESSION: 0ms initial stageSpeakers seed missing in registerAndSubscribe!")
+    check("if (mine.kicked === true && !isHost && !ssIsAppAdmin())" in j09 and "kicked: true, present: false" in j09, "REGRESSION: Instant Listener kick enforcement missing in unsubSelf/ssRemoveParticipant!")
+    check("private int initialFilterMode = 3;" in yml and "private float initialBeautyLevel = 0.0f;" in yml and "📷 मूल स्टॉक कैमरा" in yml, "REGRESSION: Native camera Pure Stock defaults regressed in KavyaRtmpLiveActivity!")
+    check("private volatile int filterMode = 3;" in yml and "private volatile float beautyLevel = 0.0f;" in yml, "REGRESSION: KavyaGlEncoderBridge Pure Stock defaults regressed!")
+
+
+    # 33. v60 End-to-End Dual-Engine Zero-Leak Invariants
+    check("ssState.activeRoom.stageSpeakers = jS.stageSpeakers;" in j09, "REGRESSION: Listener Edge Poll does not refresh activeRoom.stageSpeakers (causes stale SFU track resurrection)!")
+    check('kind: "sfx", sfxId: item.id, emoji: item.emoji' in j09 and '"/sfu/room/daad"' in j09, "REGRESSION: SFX reactions not bridged to /sfu/room/daad for Listener Engine!")
+    check('ssState.engineMode = "listener";' in j09 and 'ssState._escalateToSpeakerListeners = null;' in j09, "REGRESSION: Dual-Engine state not fully reset in leaveSwarSabhaRoom()!")
+    check("const pmL = _ssRoomPeersMem.get(roomId);" in wrk and "if (pmL) pmL.delete(peerId);" in wrk, "REGRESSION: handleSfuRoomLeaveBeacon does not decrement live edge listener count!")
+    check("int curF = glBridge != null ? glBridge.getFilterMode() : initialFilterMode;" in yml, "REGRESSION: Look drawer curF fallback regressed from initialFilterMode!")
+
+
+    # 34. v61 Locked Release Invariants (onunmute Echo-Ducking, Invite Mic-Denial Rollback, Direct-Promote Stage Publish)
+    check("var _amSpkU = (ssState.myRole === \"host\"" in j09 and "(_amSpkU && !ssState.muted) ? 0.72 : 1.0" in j09, "REGRESSION: aTr.onunmute anti-echo ducking missing!")
+    check("ssState.acquiringMic = false;\n      ssState.engineMode = \"listener\";" in j09, "REGRESSION: ssAcceptStageInvite mic-denial Listener Engine rollback missing!")
+    check("setLocalMicMute(true);\n              ssPublishSelfToStageSpeakersMap(false);" in j09, "REGRESSION: unsubSelf direct promotion stageSpeakers publish missing!")
+
+
+    # 35. v62 Universal Search (NFC Nukta + Panchamakshar + Hinglish) & Dual-Engine Completeness Invariants
+    check("\\u095A" in read("www/js/00-boot-guards-helpers.js") and "window.kcDevaToRoman" in read("www/js/00-boot-guards-helpers.js") and "kcFoldPhoneticLatin" in read("www/js/00-boot-guards-helpers.js"), "REGRESSION: NFC precomposed nukta fix or Hinglish phonetic search missing in 00-boot!")
+    check("window.kcFilterGridCardsInPlace" in j01 and "manch-videos-grid" in j01 and "manch-ebooks-grid" in j01, "REGRESSION: Live search boxes missing in Videos or Ebooks panes!")
+    check("kcSmartHindiMatch((p.title || \"\")" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Active Home/Kavya-Kosh poem search regressed from kcSmartHindiMatch!")
+    check("matchHi((pt.name || \"\")" in read("www/js/14-native-app-ui.js") and "openMahaShabdakoshModal" in read("www/js/14-native-app-ui.js"), "REGRESSION: Global Search Modal smart Hindi/Hinglish matching or Dictionary jump missing!")
+    check("youtubeId: d.youtubeId" in wrk and "clips: Array.isArray(d.clips)" in wrk, "REGRESSION: Worker /sfu/room/state missing youtubeId or clips for Listener Engine!")
+    check("cur.sfuSessionId !== sp.sfuSessionId" in j09 and "curP.sfuSessionId !== spObj.sfuSessionId" in j09, "REGRESSION: sfuSessionId change detection missing in Swar-Sabha!")
+    check("ssState.sfuTrackFailMap = {};\n    ssState._lastRoomPollAt = 0;\n    ssPollRoomStateFromEdgeNow(true);" in j09, "REGRESSION: ssResyncAllAudioPeers does not clear backoff map or trigger fresh edge poll!")
+    check("rep.trackIdentifier" in j09 and "receiver.track.id === rep.trackIdentifier" in j09, "REGRESSION: vadTimer trackIdentifier speaking-ring fallback missing!")
+
+
+    # 36. v63 Zero-Gap Search Unification & Instant Listener Sync Invariants
+    check("id=\\\"manch-ebooks-cnt\\\"" in j01 and "data-kc-search=" in j01, "REGRESSION: Videos/Ebooks search count badge or data-kc-search metadata missing in 01-core!")
+    check("kcSmartHindiMatch((pt.name || \"\")" in read("www/js/03-push-pdf-master.js"), "REGRESSION: Poets directory admin-button search mismatch returned in 03-push-pdf-master.js!")
+    check("kcSmartHindiMatch((a.name || \"\") + \" \" + (a.designation || \"\") + \" \" + (a.city || \"\") + \" \" + (a.role || \"\"), q)" in j11, "REGRESSION: Active Mandal/Admin search in 11-auth regressed from kcSmartHindiMatch!")
+    check("kcSmartHindiMatch((it.title || \"\") + \" \" + (it.sub || \"\"), q)" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Admin Activity search in 10-telemetry regressed from kcSmartHindiMatch!")
+    check("function ssPollRoomStateFromEdgeNow(forceImmediate)" in j09 and 'if (ssState.engineMode === "listener") ssPollRoomStateFromEdgeNow(true);' in j09, "REGRESSION: Instant 0ms Listener Edge Sync missing in 09-swarsabha!")
+    check('if (ssState.engineMode === "listener" && ssState.unsubChat) { try { ssState.unsubChat(); }' in j09, "REGRESSION: Minimize lazy Listener chat cleanup missing in 09-swarsabha!")
+    check("KC_BUILD_EPOCH = 1801400000063" in idx, "REGRESSION: index.html epoch did not advance to 1801400000063!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

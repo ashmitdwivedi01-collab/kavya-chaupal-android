@@ -731,7 +731,7 @@
     var qEl = document.getElementById("admin-search");
     var q = (qEl ? qEl.value : "").trim().toLowerCase();
     var list = (state.admins || []).filter(function(a) {
-      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1;
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "")).toLowerCase().indexOf(q) !== -1));
     });
     var detailBox = document.getElementById("admin-detail-view");
     var detailOpen = !!(detailBox && detailBox.style.display !== "none" && state.activeAdminId);
@@ -1152,7 +1152,7 @@
       var qEl = document.getElementById("poet-search");
       var q = (qEl ? qEl.value : "").trim().toLowerCase();
       var poets = getAllPoetObjects().filter(function(pt) {
-        return !q || ((pt.name || "") + " " + (pt.city || "") + " " + (pt.occupation || "") + " " + (pt.bio || "")).toLowerCase().indexOf(q) !== -1;
+        return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((pt.name || "") + " " + (pt.city || "") + " " + (pt.occupation || "") + " " + (pt.bio || "") + " " + (pt.special || "") + " " + (pt.mainGenres || ""), q) : (((pt.name || "") + " " + (pt.city || "") + " " + (pt.occupation || "") + " " + (pt.bio || "")).toLowerCase().indexOf(q) !== -1));
       });
       var grid = document.getElementById("poets-dir-grid");
       if (!grid) return;

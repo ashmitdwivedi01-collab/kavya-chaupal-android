@@ -602,7 +602,7 @@
     items.sort(function(a, b) { return (b.ts || 0) - (a.ts || 0); });
     if (q) {
       items = items.filter(function(it) {
-        return (it.title + " " + it.sub).toLowerCase().indexOf(q) !== -1;
+        return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch((it.title || "") + " " + (it.sub || ""), q) : ((it.title + " " + it.sub).toLowerCase().indexOf(q) !== -1);
       });
     }
     if (!items.length) {
@@ -1736,7 +1736,7 @@
       if (state.selectedGenre !== "सभी" && p.genre !== state.selectedGenre) return false;
       if (state.selectedMoodFilter !== "सभी" && (p.mood || (typeof detectPoemMood === "function" ? detectPoemMood(p.content) : "")) !== state.selectedMoodFilter) return false;
       if (state.selectedPoetFilter !== "सभी" && p.poet !== state.selectedPoetFilter) return false;
-      if (state.poemSearch && (p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(state.poemSearch) === -1) return false;
+      if (state.poemSearch && !(typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || ""), state.poemSearch) : ((p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(state.poemSearch) !== -1))) return false;
       return true;
     });
 

@@ -3384,7 +3384,7 @@
     window.reconcileAllPoetAdminLinks();
     var q = _adminSearchQuery.trim().toLowerCase();
     var list = window.kcSortAdminsHierarchically((window.state && state.admins) || []).filter(function(a) {
-      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || "")).toLowerCase().indexOf(q) !== -1;
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || "")).toLowerCase().indexOf(q) !== -1));
     });
 
     var uniqueDesigs = {};
@@ -3416,7 +3416,7 @@
     var qEl = document.getElementById("admin-search");
     var q = ((qEl ? qEl.value : "") || _adminSearchQuery).trim().toLowerCase();
     var list = window.kcSortAdminsHierarchically((window.state && state.admins) || []).filter(function(a) {
-      return !q || ((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || "")).toLowerCase().indexOf(q) !== -1;
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || "")).toLowerCase().indexOf(q) !== -1));
     });
     var cntEl = document.getElementById("admins-dir-count");
     if (cntEl) cntEl.textContent = list.length + " सदस्य • पद अनुसार";

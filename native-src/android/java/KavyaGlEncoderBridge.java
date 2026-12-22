@@ -44,60 +44,77 @@ public class KavyaGlEncoderBridge {
         "#endif\n" +
         "varying vec2 vTexCoord;\n" +
         "uniform samplerExternalOES sTexture;\n" +
-        "uniform int uFilterMode;\n" + // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
+        "uniform int uFilterMode;\n" + // 0=Reels Natural HD, 1=Soft Glow, 2=Royal Cinema, 3=Pure Stock Camera (0-filter passthrough!)
         "uniform vec2 uTexelSize;\n" +
-        "uniform float uSharpStrength;\n" + // 0.0=off, 0.35=medium, 0.55=crisp TV
-        "uniform float uBeautyLevel;\n" +   // 0.0=off, 0.50=natural, 0.85=glow
-        "uniform int uAutoLight;\n" +       // 1=adaptive backlight/low-light face lift
-        "uniform int uIsUltraRes;\n" +      // 1=4K/8K fast 1-tap path (locked 30fps on Adreno/Mali!)
+        "uniform float uSharpStrength;\n" +
+        "uniform float uBeautyLevel;\n" +
+        "uniform int uAutoLight;\n" +
+        "uniform int uIsUltraRes;\n" +
         "void main() {\n" +
         "  vec3 c = texture2D(sTexture, vTexCoord).rgb;\n" +
+        "  // Pure Stock Camera mode: 100% untouched native sensor output (identical to phone camera app!)\n" +
+        "  if (uFilterMode == 3 && uBeautyLevel <= 0.05) { gl_FragColor = vec4(c, 1.0); return; }\n" +
         "  vec3 col = c;\n" +
         "  vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
-        "  // Fast 5-tap beauty + luminance unsharp on 1080p/720p; 4K/8K uses zero-stall 1-tap path!\n" +
-        "  if (uIsUltraRes == 0 && (uBeautyLevel > 0.05 || uSharpStrength > 0.01)) {\n" +
-        "    vec3 nCol = texture2D(sTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb;\n" +
-        "    vec3 sCol = texture2D(sTexture, vTexCoord - vec2(0.0, uTexelSize.y)).rgb;\n" +
-        "    vec3 eCol = texture2D(sTexture, vTexCoord + vec2(uTexelSize.x, 0.0)).rgb;\n" +
-        "    vec3 wCol = texture2D(sTexture, vTexCoord - vec2(uTexelSize.x, 0.0)).rgb;\n" +
-        "    vec3 avgN = (nCol + sCol + eCol + wCol) * 0.25;\n" +
-        "    if (uBeautyLevel > 0.05) {\n" +
-        "      float dLuma = abs(dot(c - avgN, lumaW));\n" +
-        "      float edgeKeep = 1.0 - smoothstep(0.03, 0.12, dLuma);\n" +
-        "      float isSkin = smoothstep(0.02, 0.12, c.r - c.g) * smoothstep(0.02, 0.16, c.r - c.b) * smoothstep(0.16, 0.38, dot(c, lumaW));\n" +
-        "      col = mix(col, avgN, edgeKeep * isSkin * uBeautyLevel * 0.55);\n" +
+        "  float lc = dot(c, lumaW);\n" +
+        "  float isSkin = smoothstep(0.015, 0.09, c.r - c.g) * smoothstep(0.02, 0.14, c.r - c.b) * smoothstep(0.14, 0.34, lc) * (1.0 - smoothstep(0.82, 0.96, lc));\n" +
+        "  // Reels-Grade 9-tap Edge-Preserving Bilateral Skin Filter + Skin-Masked Sharpen (ZERO skin blotches!)\n" +
+        "  if (uIsUltraRes == 0 && (uBeautyLevel > 0.05 || (uFilterMode != 3 && uSharpStrength > 0.01))) {\n" +
+        "    vec2 step1 = uTexelSize * 1.15;\n" +
+        "    vec3 n1 = texture2D(sTexture, vTexCoord + vec2(0.0, step1.y)).rgb;\n" +
+        "    vec3 s1 = texture2D(sTexture, vTexCoord - vec2(0.0, step1.y)).rgb;\n" +
+        "    vec3 e1 = texture2D(sTexture, vTexCoord + vec2(step1.x, 0.0)).rgb;\n" +
+        "    vec3 w1 = texture2D(sTexture, vTexCoord - vec2(step1.x, 0.0)).rgb;\n" +
+        "    if (uBeautyLevel > 0.05 && isSkin > 0.04) {\n" +
+        "      vec2 step2 = uTexelSize * 2.4;\n" +
+        "      vec3 d1 = texture2D(sTexture, vTexCoord + vec2(step2.x, step2.y)).rgb;\n" +
+        "      vec3 d2 = texture2D(sTexture, vTexCoord + vec2(-step2.x, step2.y)).rgb;\n" +
+        "      vec3 d3 = texture2D(sTexture, vTexCoord + vec2(step2.x, -step2.y)).rgb;\n" +
+        "      vec3 d4 = texture2D(sTexture, vTexCoord + vec2(-step2.x, -step2.y)).rgb;\n" +
+        "      float wn1 = 1.0 - smoothstep(0.025, 0.095, abs(dot(c - n1, lumaW)));\n" +
+        "      float ws1 = 1.0 - smoothstep(0.025, 0.095, abs(dot(c - s1, lumaW)));\n" +
+        "      float we1 = 1.0 - smoothstep(0.025, 0.095, abs(dot(c - e1, lumaW)));\n" +
+        "      float ww1 = 1.0 - smoothstep(0.025, 0.095, abs(dot(c - w1, lumaW)));\n" +
+        "      float wd1 = (1.0 - smoothstep(0.025, 0.09, abs(dot(c - d1, lumaW)))) * 0.7;\n" +
+        "      float wd2 = (1.0 - smoothstep(0.025, 0.09, abs(dot(c - d2, lumaW)))) * 0.7;\n" +
+        "      float wd3 = (1.0 - smoothstep(0.025, 0.09, abs(dot(c - d3, lumaW)))) * 0.7;\n" +
+        "      float wd4 = (1.0 - smoothstep(0.025, 0.09, abs(dot(c - d4, lumaW)))) * 0.7;\n" +
+        "      float wSum = 1.0 + wn1 + ws1 + we1 + ww1 + wd1 + wd2 + wd3 + wd4;\n" +
+        "      vec3 bAvg = (c + n1 * wn1 + s1 * ws1 + e1 * we1 + w1 * ww1 + d1 * wd1 + d2 * wd2 + d3 * wd3 + d4 * wd4) / wSum;\n" +
+        "      col = mix(col, bAvg, isSkin * uBeautyLevel * 0.70);\n" +
         "    }\n" +
-        "    if (uSharpStrength > 0.01) {\n" +
-        "      float detail = dot(c - avgN, lumaW);\n" +
-        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.006) * uSharpStrength;\n" +
+        "    if (uFilterMode != 3 && uSharpStrength > 0.01) {\n" +
+        "      vec3 avg4 = (n1 + s1 + e1 + w1) * 0.25;\n" +
+        "      float detail = lc - dot(avg4, lumaW);\n" +
+        "      float nonSkinMask = 1.0 - (isSkin * 0.88);\n" +
+        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.010) * uSharpStrength * nonSkinMask * 0.85;\n" +
         "      col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
         "    }\n" +
         "  }\n" +
-        "  // Fast algebraic Auto-Light (ZERO pow() -> 10x faster on mobile GPU, lifts faces without blowing highlights!)\n" +
-        "  if (uAutoLight == 1) {\n" +
-        "    float lum = dot(col, lumaW);\n" +
-        "    float shadowMask = 1.0 - smoothstep(0.24, 0.76, lum);\n" +
-        "    col = col + (col - col * col) * (0.48 * shadowMask);\n" +
-        "    col = col / (vec3(1.0) + max(vec3(0.0), col - vec3(0.86)) * 0.24);\n" +
-        "  }\n" +
-        "  // Fast algebraic Studio Color Grading (ZERO pow()!)\n" +
-        "  if (uFilterMode == 0) {\n" +
-        "    col = col + (col - col * col) * 0.14;\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.12);\n" +
-        "    col.r *= 1.02; col.g *= 1.005;\n" +
-        "  } else if (uFilterMode == 1) {\n" +
-        "    col = col + (col - col * col) * 0.28;\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.09);\n" +
-        "    col.r *= 1.045; col.g *= 1.015; col.b *= 0.975;\n" +
-        "  } else if (uFilterMode == 2) {\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.28);\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.15);\n" +
-        "    col.r *= 1.04; col.b *= 0.94;\n" +
+        "  if (uFilterMode != 3) {\n" +
+        "    if (uAutoLight == 1) {\n" +
+        "      float lum = dot(col, lumaW);\n" +
+        "      float shadowMask = 1.0 - smoothstep(0.18, 0.56, lum);\n" +
+        "      col = col + (col - col * col) * (0.18 * shadowMask);\n" +
+        "    }\n" +
+        "    vec3 hiOver = max(vec3(0.0), col - vec3(0.74));\n" +
+        "    col = col - hiOver + (hiOver / (vec3(1.0) + hiOver * 1.45));\n" +
+        "    if (uFilterMode == 0) {\n" +
+        "      col = mix(col, col * col * (3.0 - 2.0 * col), 0.10);\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.06);\n" +
+        "      col.r *= 1.012;\n" +
+        "    } else if (uFilterMode == 1) {\n" +
+        "      col = col + (col - col * col) * 0.14;\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.07);\n" +
+        "      col.r *= 1.028; col.g *= 1.008; col.b *= 0.985;\n" +
+        "    } else if (uFilterMode == 2) {\n" +
+        "      col = mix(col, col * col * (3.0 - 2.0 * col), 0.20);\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.11);\n" +
+        "      col.r *= 1.03; col.b *= 0.95;\n" +
+        "    }\n" +
         "  }\n" +
         "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n" +
         "}\n";
@@ -165,10 +182,10 @@ public class KavyaGlEncoderBridge {
     private volatile boolean encoderPortraitRotate90 = false;
     private volatile int displayRotationDeg = 0;
     private volatile int extraRotationDeg = 0;
-    private volatile int filterMode = 0; // 0=TV-Master, 1=Bright Glow, 2=Royal Cinema, 3=Natural
-    private volatile int sharpnessLevel = 2; // 0=off, 1=medium(0.35), 2=crisp(0.58)
-    private volatile float beautyLevel = 0.55f; // 0.0=off, 0.45=natural, 0.80=glow
-    private volatile boolean autoLightEnabled = true;
+    private volatile int filterMode = 3; // 0=Reels HD, 1=Soft Glow, 2=Royal Cinema, 3=Pure Stock Camera
+    private volatile int sharpnessLevel = 1; // 0=off, 1=medium(0.35), 2=crisp(0.58)
+    private volatile float beautyLevel = 0.0f; // 0.0=off (Pure Stock), 0.50=natural, 0.85=glow
+    private volatile boolean autoLightEnabled = false;
     private final Object overlayLock = new Object();
     private volatile boolean encodingActive = false;
     private volatile long streamStartNs = 0L;
@@ -502,8 +519,11 @@ public class KavyaGlEncoderBridge {
     public void release() {
         released = true;
         encodingActive = false;
-        Bitmap pb = pendingOverlayBmp;
-        pendingOverlayBmp = null;
+        Bitmap pb = null;
+        synchronized (overlayLock) {
+            pb = pendingOverlayBmp;
+            pendingOverlayBmp = null;
+        }
         if (pb != null && !pb.isRecycled()) { try { pb.recycle(); } catch (Throwable ignored) {} }
         Handler h = glHandler;
         HandlerThread ht = glThread;

@@ -781,15 +781,22 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   };
 
 
-  // [Phase-2.5 Smart Hindi/Devanagari Search Engine]
-  // Handles Gboard ZWJ/ZWNJ invisible chars, Unicode NFC, nukta, chandrabindu/anusvara,
-  // double spaces, honorifics, middle names, and multi-word queries cleanly!
+  // [v62 Universal Smart Hindi + Hinglish/Roman Search Engine]
+  // Fixes Unicode NFC precomposed nukta (U+0958-U+095F), Panchamakshar<->Anusvara, श्रृ<->शृ,
+  // Chandrabindu<->Anusvara, ZWJ/ZWNJ, multi-word queries AND Roman/Hinglish typing (e.g. "rahul", "ghazal", "doha")!
   window.kcNormSearchHi = function(s) {
     var out = String(s || "");
     try { if (out.normalize) out = out.normalize("NFC"); } catch (e) {}
     return out
       .replace(/[\u200B-\u200F\uFEFF\u00AD]/g, "")
+      .replace(/\u0958/g, "क").replace(/\u0959/g, "ख").replace(/\u095A/g, "ग")
+      .replace(/\u095B/g, "ज").replace(/\u095C/g, "ड").replace(/\u095D/g, "ढ")
+      .replace(/\u095E/g, "फ").replace(/\u095F/g, "य")
       .replace(/\u093C/g, "")
+      .replace(/श्रृ/g, "शृ")
+      .replace(/ङ्(?=[कखगघ])/g, "ं").replace(/ञ्(?=[चछजझ])/g, "ं")
+      .replace(/ण्(?=[टठडढ])/g, "ं").replace(/न्(?=[तथदध])/g, "ं")
+      .replace(/म्(?=[पफबभ])/g, "ं")
       .replace(/\u0901/g, "\u0902")
       .replace(/[\u00A0\s]+/g, " ")
       .replace(/[‘’'"“”.,।॥,:;|\/\\\-–—_()\[\]{}!?~^*]+/g, " ")
@@ -798,6 +805,55 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       .toLowerCase();
   };
 
+  var _KC_DEVA_CON = {
+    "क":"k","ख":"kh","ग":"g","घ":"gh","ङ":"n","च":"ch","छ":"chh","ज":"j","झ":"jh","ञ":"n",
+    "ट":"t","ठ":"th","ड":"d","ढ":"dh","ण":"n","त":"t","थ":"th","द":"d","ध":"dh","न":"n",
+    "प":"p","फ":"f","ब":"b","भ":"bh","म":"m","य":"y","र":"r","ल":"l","व":"v","श":"sh","ष":"sh","स":"s","ह":"h"
+  };
+  var _KC_DEVA_VOW = {
+    "अ":"a","आ":"a","इ":"i","ई":"i","उ":"u","ऊ":"u","ऋ":"ri","ए":"e","ऐ":"ai","ओ":"o","औ":"au"
+  };
+  var _KC_DEVA_MAT = {
+    "ा":"a","ि":"i","ी":"i","ु":"u","ू":"u","ृ":"ri","े":"e","ै":"ai","ो":"o","ौ":"au"
+  };
+  window.kcDevaToRoman = function(normStr) {
+    var s = String(normStr || "");
+    var out = "";
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (_KC_DEVA_CON[ch]) {
+        out += _KC_DEVA_CON[ch];
+        var nx = s.charAt(i + 1);
+        if (nx === "्") { i++; }
+        else if (_KC_DEVA_MAT[nx]) { out += _KC_DEVA_MAT[nx]; i++; }
+        else if (nx && nx !== " " && nx !== "ं" && nx !== "ः") { out += "a"; }
+      } else if (_KC_DEVA_VOW[ch]) {
+        out += _KC_DEVA_VOW[ch];
+      } else if (ch === "ं") {
+        out += "n";
+      } else if (ch === "ः") {
+        out += "h";
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  };
+  function kcFoldPhoneticLatin(str) {
+    return String(str || "").toLowerCase()
+      .replace(/lucknow/g, "lakhno").replace(/ck/g, "k").replace(/c(?!h)/g, "k").replace(/ow/g, "o").replace(/au/g, "o")
+      .replace(/aa/g, "a").replace(/ee/g, "i").replace(/oo/g, "u")
+      .replace(/ph/g, "f").replace(/gh/g, "g").replace(/kh/g, "k")
+      .replace(/sh/g, "s").replace(/chh/g, "ch").replace(/bh/g, "b")
+      .replace(/dh/g, "d").replace(/th/g, "t").replace(/jh/g, "j")
+      .replace(/w/g, "v").replace(/z/g, "j").replace(/q/g, "k")
+      .replace(/m(?=[bpvf])/g, "n")
+      .replace(/(.)\1+/g, "$1");
+  }
+  function kcStripMedialSchwa(str) {
+    return String(str || "").replace(/([bcdfghjklmnpqrstvwxyz])a(?=[bcdfghjklmnpqrstvwxyz])/g, "$1");
+  }
+
   window.kcSmartHindiMatch = function(haystack, query) {
     var qNorm = window.kcNormSearchHi(query);
     if (!qNorm) return true;
@@ -805,11 +861,31 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     if (!hNorm) return false;
     if (hNorm.indexOf(qNorm) !== -1) return true;
     var words = qNorm.split(" ").filter(Boolean);
-    if (words.length <= 1) return false;
-    for (var i = 0; i < words.length; i++) {
-      if (hNorm.indexOf(words[i]) === -1) return false;
+    if (words.length > 1) {
+      var allHit = true;
+      for (var i = 0; i < words.length; i++) {
+        if (hNorm.indexOf(words[i]) === -1) { allHit = false; break; }
+      }
+      if (allHit) return true;
     }
-    return true;
+    // Hinglish / Romanized Hindi smart fallback (handles medial schwa deletion: "chandni", "ghazal", "lucknow", "rahul smit"!)
+    if (/^[a-z0-9\s]+$/.test(qNorm) && /[ऀ-ॿ]/.test(hNorm)) {
+      var hRom = kcFoldPhoneticLatin(window.kcDevaToRoman(hNorm));
+      var qFold = kcFoldPhoneticLatin(qNorm);
+      var hSkel = kcStripMedialSchwa(hRom);
+      var qSkel = kcStripMedialSchwa(qFold);
+      if (hRom.indexOf(qFold) !== -1 || (qSkel.length >= 3 && hSkel.indexOf(qSkel) !== -1)) return true;
+      var qws = qFold.split(" ").filter(Boolean);
+      if (qws.length > 1) {
+        var allR = true;
+        for (var j = 0; j < qws.length; j++) {
+          var qw = qws[j], qwsK = kcStripMedialSchwa(qw);
+          if (hRom.indexOf(qw) === -1 && !(qwsK.length >= 3 && hSkel.indexOf(qwsK) !== -1)) { allR = false; break; }
+        }
+        if (allR) return true;
+      }
+    }
+    return false;
   };
 
   // Fast Firestore collection fingerprint so identical background replays trigger ZERO renders

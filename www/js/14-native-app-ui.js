@@ -124,16 +124,26 @@
     var resBox = document.getElementById("kc-global-search-results");
 
     var runSearch = function() {
-      var q = String((inp && inp.value) || "").trim().toLowerCase();
-      var poems = (window.state && Array.isArray(state.poems)) ? state.poems : [];
-      var poets = (window.state && Array.isArray(state.poets)) ? state.poets : [];
+      var qRaw = String((inp && inp.value) || "").trim();
+      var q = qRaw.toLowerCase();
+      var matchHi = (typeof window.kcSmartHindiMatch === "function")
+        ? window.kcSmartHindiMatch
+        : function(hay, qry) { return String(hay || "").toLowerCase().indexOf(String(qry || "").toLowerCase()) !== -1; };
+      var blkG = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
+      var poems = ((window.state && Array.isArray(state.poems)) ? state.poems : []).filter(function(p) {
+        return p && (!blkG.length || !p.poet || blkG.indexOf(String(p.poet).trim()) === -1);
+      });
+      var poets = ((window.state && Array.isArray(state.poets)) ? state.poets : []).filter(function(pt) {
+        return pt && (!blkG.length || !pt.name || blkG.indexOf(String(pt.name).trim()) === -1);
+      });
       var vids = (window.state && Array.isArray(state.videos)) ? state.videos : [];
       var books = (window.state && Array.isArray(state.ebooks)) ? state.ebooks : [];
+      var evts = (window.state && Array.isArray(state.events)) ? state.events : [];
 
-      if (!q) {
+      if (!qRaw) {
         var topP = poems.slice(0, 6);
         resBox.innerHTML =
-          "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:7px;\">✨ लोकप्रिय रचनाएँ (शीर्षक या शब्द लिखकर खोजें)</div>" +
+          "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:7px;\">✨ लोकप्रिय रचनाएँ (हिंदी या English में शीर्षक, कवि, विधा या शब्द लिखें)</div>" +
           topP.map(function(p) {
             return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:7px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openReader(dec('" + argFn(p.id) + "'))\">" +
               "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📜 " + escFn(p.title || "रचना") + "</div><div class=\"admin-item-sub\">✒️ " + escFn(p.poet || "") + " • " + escFn(p.genre || "कविता") + "</div></div>" +
@@ -142,18 +152,21 @@
         return;
       }
 
-      var mPoems = poems.filter(function(p) {
-        return p && ((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || "")).toLowerCase().indexOf(q) !== -1;
-      }).slice(0, 15);
       var mPoets = poets.filter(function(pt) {
-        return pt && ((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "")).toLowerCase().indexOf(q) !== -1;
-      }).slice(0, 8);
+        return matchHi((pt.name || "") + " " + (pt.city || "") + " " + (pt.mainGenres || "") + " " + (pt.bio || "") + " " + (pt.special || ""), qRaw);
+      }).slice(0, 10);
+      var mPoems = poems.filter(function(p) {
+        return matchHi((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || ""), qRaw);
+      }).slice(0, 18);
       var mVids = vids.filter(function(v) {
-        return v && ((v.title || "") + " " + (v.lowerThirdPoet || "") + " " + (v.category || "")).toLowerCase().indexOf(q) !== -1;
+        return v && matchHi((v.title || "") + " " + (v.lowerThirdPoet || "") + " " + (v.category || "") + " " + (v.description || ""), qRaw);
       }).slice(0, 6);
       var mBooks = books.filter(function(b) {
-        return b && ((b.title || "") + " " + (b.author || "")).toLowerCase().indexOf(q) !== -1;
+        return b && matchHi((b.title || "") + " " + (b.author || "") + " " + (b.category || ""), qRaw);
       }).slice(0, 5);
+      var mEvts = evts.filter(function(e) {
+        return e && matchHi((e.title || "") + " " + (e.description || "") + " " + (e.date || ""), qRaw);
+      }).slice(0, 4);
 
       var html = "";
       if (mPoets.length) {
@@ -188,7 +201,18 @@
           "</div>";
         }).join("");
       }
-      resBox.innerHTML = html || "<div class=\"empty-box\" style=\"padding:16px;\">“" + escFn(q) + "” के लिए कोई परिणाम नहीं मिला।</div>";
+      if (mEvts.length) {
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📅 कार्यक्रम (" + mEvts.length + ")</div>";
+        html += mEvts.map(function(e) {
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openManchSub('events')\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📅 " + escFn(e.title || "कार्यक्रम") + "</div><div class=\"admin-item-sub\">" + escFn((e.date || "") + " " + (e.time || "")) + "</div></div>" +
+          "</div>";
+        }).join("");
+      }
+      var dictJump = (qRaw.split(/\s+/).length <= 2)
+        ? ("<div style=\"margin-top:9px; text-align:center;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:700;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openMahaShabdakoshModal(dec('" + argFn(qRaw) + "'))\">📖 ‘" + escFn(qRaw) + "’ का अर्थ महा-शब्दकोश में देखें →</button></div>")
+        : "";
+      resBox.innerHTML = (html || "<div class=\"empty-box\" style=\"padding:16px;\">“" + escFn(qRaw) + "” के लिए कोई रचना/कवि परिणाम नहीं मिला।</div>") + dictJump;
     };
 
     if (inp) {

@@ -17,6 +17,7 @@
       .replace(/ङ्(?=[कखगघ])/g, "ं").replace(/ञ्(?=[चछजझ])/g, "ं")
       .replace(/ण्(?=[टठडढ])/g, "ं").replace(/न्(?=[तथदध])/g, "ं")
       .replace(/म्(?=[पफबभ])/g, "ं")
+      .replace(/[\u200B-\u200F\uFEFF\u00AD]/g, "").replace(/श्रृ/g, "शृ").replace(/\u0901/g, "\u0902")
       .replace(/[^ऀ-ॿa-zA-Z-]/g, "").replace(/\u093C/g, "").trim();
   }
 
@@ -318,6 +319,9 @@
       if (/ता$/.test(q) && q.length >= 5) { cands.push(q.replace(/ता$/, "")); }
       if (/त्व$/.test(q) && q.length >= 5) { cands.push(q.replace(/त्व$/, "")); }
       if (/पन$/.test(q) && q.length >= 5) { cands.push(q.replace(/पन$/, "")); }
+      if (/(?:करके|कर)$/.test(q) && q.length >= 5) { cands.push(q.replace(/(?:करके|कर)$/, "ना")); cands.push(q.replace(/(?:करके|कर)$/, "")); }
+      if (/(?:ने|नी|ते|ती|ना)$/.test(q) && q.length >= 4) { cands.push(q.replace(/(?:ने|नी|ते|ती)$/, "ना")); cands.push(q.replace(/(?:ना|ने|नी|ते|ती)$/, "")); }
+      if (/(?:यों|ओं)$/.test(q) && q.length >= 4) { cands.push(q.replace(/(?:यों|ओं)$/, "")); cands.push(q.replace(/यों$/, "ी")); }
     }
     for (var i = 0; i < cands.length; i++) {
       var c = cands[i];
@@ -826,10 +830,16 @@
     var nk = stripNuqta(q);
     var partials = [];
     if (nk.length >= 2) {
+      var subPartials = [];
       for (var i = 0; i < ALL_KEYS.length && partials.length < 10; i++) {
         var k = ALL_KEYS[i];
         if (exact && k === exact.word) continue;
-        if (k.indexOf(q) === 0 || stripNuqta(k).indexOf(nk) === 0) partials.push(k);
+        var sk = stripNuqta(k);
+        if (k.indexOf(q) === 0 || sk.indexOf(nk) === 0) partials.push(k);
+        else if (subPartials.length < 6 && sk.indexOf(nk) > 0) subPartials.push(k);
+      }
+      if (partials.length < 10 && subPartials.length) {
+        partials = partials.concat(subPartials).slice(0, 10);
       }
     }
 
