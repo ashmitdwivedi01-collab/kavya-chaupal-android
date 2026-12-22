@@ -944,7 +944,7 @@
     state.tempEbookPdfBlob = null;
     state.tempEbookPdfName = "";
     state.tempEbookPdfSizeKb = 0;
-    pushNotification("पुस्तक लाइब्रेरी में नई पुस्तक जुड़ी 📚", "“" + title + "” — " + author, "info", id, "");
+    pushNotification("पुस्तक लाइब्रेरी में नई पुस्तक जुड़ी 📚", "“" + title + "” — " + author, "ebook", id, "");
     renderAll();
     renderAdminStudio();
     showToast("📚 पुस्तक लाइब्रेरी में सहेजी गई और हर डिवाइस के लिए उपलब्ध है ✓");

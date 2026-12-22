@@ -346,6 +346,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
                 // Studio Visual Branding Passed Directly from Web Studio Pro!
                 ovlState.frameId = o.optString("frameTheme", "royal_gold");
+                ovlState.showLogo = o.optBoolean("showLogo", !"clean".equals(ovlState.frameId));
                 ovlState.showLowerThird = o.optBoolean("showLowerThird", true);
                 ovlState.lowerThirdStyle = o.optString("lowerThirdStyle", "royal");
                 ovlState.poetName = o.optString("lowerThirdPoet", "काव्य चौपाल");
@@ -2038,24 +2039,33 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
                 Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
                 if (uri != null) {
+                    boolean copyOk = false;
                     try (OutputStream out = getContentResolver().openOutputStream(uri); FileInputStream in = new FileInputStream(srcFile)) {
                         if (out != null) {
                             byte[] buf = new byte[32768]; int n;
                             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                            out.flush();
+                            copyOk = true;
+                        }
+                    } finally {
+                        if (copyOk) {
+                            cv.clear();
+                            cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                            try { getContentResolver().update(uri, cv, null, null); } catch (Throwable ignoredUp) {}
+                        } else {
+                            try { getContentResolver().delete(uri, null, null); } catch (Throwable ignoredDel) {}
                         }
                     }
-                    cv.clear();
-                    cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    getContentResolver().update(uri, cv, null, null);
-                    return "Movies/KavyaChaupal/" + fname;
+                    if (copyOk) return "Movies/KavyaChaupal/" + fname;
                 }
             } else {
-                File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES), "KavyaChaupal");
+                File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "KavyaChaupal");
                 if (!dir.exists()) dir.mkdirs();
                 File dst = new File(dir, fname);
                 try (java.io.FileOutputStream out = new java.io.FileOutputStream(dst); FileInputStream in = new FileInputStream(srcFile)) {
                     byte[] buf = new byte[32768]; int n;
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                    out.flush();
                 }
                 MediaScannerConnection.scanFile(this, new String[]{dst.getAbsolutePath()}, new String[]{"video/mp4"}, null);
                 return "Movies/KavyaChaupal/" + fname;

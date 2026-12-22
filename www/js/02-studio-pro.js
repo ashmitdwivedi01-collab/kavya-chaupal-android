@@ -882,9 +882,10 @@
     else el.addEventListener("loadedmetadata", function _onLm() { el.removeEventListener("loadedmetadata", _onLm); trySeek(); });
     el.play().then(function() {
       el._kcLoadingPlay = false;
+      window.__kcRoomMusicNeedsUnlock = false;
       kcNotifyRealMusicStateChanged();
       if (typeof window.kcTapBgMusicIntoSwarSabhaRec === "function") window.kcTapBgMusicIntoSwarSabhaRec(el);
-    }).catch(function() { el._kcLoadingPlay = false; });
+    }).catch(function() { el._kcLoadingPlay = false; window.__kcRoomMusicNeedsUnlock = true; });
   };
   window.kcStopRealMusicNow = function() { stopAmbientMusic(); };
   window.kcSetRealMusicVolume = function(v) {
@@ -1123,7 +1124,10 @@
     if (!cleanId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     if (typeof window.kcConfirmAction === "function" && !window.__kcBypassMusCfm) { window.kcConfirmAction("🗑️ धुन हटाएँ", "क्या आप इस आधिकारिक धुन को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() { window.__kcBypassMusCfm = true; try { window.kcs16DeleteCloudMusicTrack(trackId); } finally { window.__kcBypassMusCfm = false; } }); return; }
     if (activeMusicTrackId === cleanId) stopAmbientMusic();
-    db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete().then(function() {
+    var delMusP = (typeof window.cloudDeleteDoc === "function")
+      ? window.cloudDeleteDoc("studio_music", cleanId).then(function(okD) { if (okD === false) throw new Error("delete_failed"); })
+      : db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete();
+    delMusP.then(function() {
       studioCloudMusic = (studioCloudMusic || []).filter(function(x) { return x && x.id !== cleanId; });
       if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
       var st = ensureStudioState();
@@ -1502,7 +1506,7 @@
     var isSd = (st.qualityMode === "sd");
     var isHd = (st.qualityMode === "hd");
     var facing = st.facingMode || "user";
-    var _isMultiLiveNow = !!(st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0);
+    var _isMultiLiveNow = !!(st.isGuestRoomOpen || st.joinedAsGuestRoom || (st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0));
     // [Broadcast Clean-Voice Fix] Keep echoCancellation/AGC OFF in Solo mode (so Android NEVER crushes voice when music plays),
     // while enabling noiseSuppression: true to kill steady hiss/fan/static (सरसराहट) right at the mic!
     var audCfg = _isMultiLiveNow
@@ -1607,6 +1611,7 @@
     var st = ensureStudioState();
     st.isCameraReady = false;
     if (!st.isRecording && !st.isLiveOnApp) stopMultiGuestMixer(true);
+    if (!st.isGuestRoomOpen && !st.joinedAsGuestRoom) kcExitStudioGuestCallAudio();
     bindStreamsToStageGrid();
   }
 
@@ -2798,6 +2803,31 @@
     syncHostRoomMetaToFirestore();
   }
 
+  function kcEnterStudioGuestCallAudio() {
+    try {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.enterCallAudioMode === "function") {
+        var rt = window.KCAndroidAudio.enterCallAudioMode(true);
+        if (typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+          window.KCAndroidAudio.setBareLoudspeakerGuard(rt === "speaker" ? 1 : 0);
+        }
+      }
+    } catch (eMgA) {}
+  }
+
+  function kcExitStudioGuestCallAudio() {
+    try {
+      // Zero side-effect guard: NEVER release call audio mode if Swar-Sabha or Chaupal Call is currently active!
+      if (window.__KC_SS_ACTIVE_ROOM_ID__) return;
+      if (window.chaupalSocialState && chaupalSocialState.activeCallSession) return;
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+        window.KCAndroidAudio.setBareLoudspeakerGuard(0);
+      }
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") {
+        window.KCAndroidAudio.exitCallAudioMode();
+      }
+    } catch (eMgE) {}
+  }
+
   function closeHostGuestRoom(silent) {
     var st = ensureStudioState();
     if (hostGuestRoomUnsub) { try { hostGuestRoomUnsub(); } catch (e) {} hostGuestRoomUnsub = null; }
@@ -2815,6 +2845,7 @@
     });
     stopMultiGuestMixer();
     st.isGuestRoomOpen = false;
+    if (!silent) kcExitStudioGuestCallAudio();
     st.spotlightId = "host";
     if (!silent) { renderStudioPane(); toast("अतिथि रूम बंद किया गया"); }
   }
@@ -2888,10 +2919,15 @@
   function openHostGuestRoom() {
     var st = ensureStudioState();
     if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") { toast("लाइव अतिथि रूम के लिए इंटरनेट आवश्यक है"); return; }
-    var prep = (st.isCameraReady && hostCamStream) ? Promise.resolve() : startStudioCamera(true);
+    closeHostGuestRoom(true);
+    st.isGuestRoomOpen = true;
+    // CRITICAL HARDWARE AEC ORDER: Enter Android MODE_IN_COMMUNICATION BEFORE opening/re-opening mic with echoCancellation:true!
+    kcEnterStudioGuestCallAudio();
+    var hasAecAlready = !!(st.isCameraReady && hostCamStream && hostCamStream.getAudioTracks && hostCamStream.getAudioTracks().some(function(t) {
+      try { return t && t.readyState === "live" && t.getSettings && t.getSettings().echoCancellation === true; } catch (eS) { return false; }
+    }));
+    var prep = hasAecAlready ? Promise.resolve() : startStudioCamera(true);
     prep.then(function() {
-      closeHostGuestRoom(true);
-      st.isGuestRoomOpen = true;
       if (st.layoutMode === "solo") st.layoutMode = "split";
       var roomRef = db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(st.guestRoomCode);
       syncHostRoomMetaToFirestore();
@@ -2915,7 +2951,11 @@
       });
       toast("🤝 मल्टी-गेस्ट रूम तैयार: " + st.guestRoomCode + " (3 अतिथि जुड़ सकते हैं)");
       renderStudioPane();
-    }).catch(function() {});
+    }).catch(function() {
+      st.isGuestRoomOpen = false;
+      kcExitStudioGuestCallAudio();
+      renderStudioPane();
+    });
   }
 
   // ---- GUEST-TO-GUEST FULL MESH (So Guest 1 ALSO sees & hears Guest 2 & Guest 3 live!) ----
@@ -3051,7 +3091,7 @@
     syncFullscreenChrome(false);
     guestClientReturnStream = null;
     guestClientId = "";
-    if (!silent) { stopStudioCamera(); toast("आप अतिथि मंच से बाहर आ गए"); renderStudioPane(); }
+    if (!silent) { kcExitStudioGuestCallAudio(); stopStudioCamera(); toast("आप अतिथि मंच से बाहर आ गए"); renderStudioPane(); }
   }
 
   function bindGuestStageStreams() {
@@ -3126,6 +3166,8 @@
     st.guestJoinStatus = "🎥 कैमरा व माइक तैयार हो रहे हैं…";
     renderStudioPane();
 
+    // Enter Android MODE_IN_COMMUNICATION BEFORE startStudioCamera(true) so Guest mic opens inside Hardware AEC!
+    kcEnterStudioGuestCallAudio();
     startStudioCamera(true).then(function(stream) {
       guestClientId = genId("gst");
       var roomRef = db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(code);
@@ -3217,6 +3259,8 @@
         guestClientUnsubs.push(u1, u2);
       });
     }).catch(function(err) {
+      st.joinedAsGuestRoom = "";
+      kcExitStudioGuestCallAudio();
       st.guestJoinStatus = "⚠️ जुड़ने में त्रुटि: " + (err && err.message ? err.message : "कैमरा अनुमति जाँचें");
       renderStudioPane();
     });
@@ -3374,7 +3418,7 @@
         title: st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण",
         url: needCam ? "" : String(st.liveStreamUrl || "").trim(),
         category: "🔴 LIVE • " + (st.liveSourceMode === "vmix" ? "स्टूडियो लाइव प्रसारण" : (st.liveSourceMode === "external" ? "YouTube / FB लाइव" : "चौपाल HD लाइव")),
-        date: "अभी सजीव (LIVE)", orientation: st.orientation, thumb: captureVideoSnapshotDataUrl(480),
+        date: "अभी सजीव (LIVE)", orientation: (st.liveSourceMode === "vmix" ? "horizontal" : st.orientation), thumb: captureVideoSnapshotDataUrl(480),
         ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
       };
       if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
@@ -3696,6 +3740,7 @@
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLogo: !st.cleanScreenHud,
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
@@ -3938,6 +3983,7 @@
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLogo: !st.cleanScreenHud,
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
@@ -6137,7 +6183,7 @@
       if (typeof renderAll === "function") renderAll();
       if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
       if (!ex && typeof pushNotification === "function") {
-        pushNotification("🎬 नया वीडियो: “" + title + "”", (vObj.lowerThirdPoet || "काव्य चौपाल") + " • " + finalCat, "info", id, "");
+        pushNotification("🎬 नया वीडियो: “" + title + "”", (vObj.lowerThirdPoet || "काव्य चौपाल") + " • " + finalCat, "video", id, "");
       }
       toast(ex ? "💾 वीडियो अपडेट हो गया ✨" : "🎉 वीडियो गैलरी में प्रकाशित हो गया ✨");
 

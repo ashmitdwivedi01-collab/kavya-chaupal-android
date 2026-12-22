@@ -233,7 +233,7 @@ def main():
 
 
     # 16. Evidence-Verified 7-Bug + Real Hardware 8K/4K/1080p Cinema Shield
-    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-shared-music-v1-0-40" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
+    check("bodyObj !== undefined && bodyObj !== null" in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
     check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
@@ -241,7 +241,7 @@ def main():
     check("kcPauseOtherReplayAudios" in j09 and "isShownInJustEnded" in j09, "REGRESSION: Swar-Sabha double replay echo mutex missing!")
     check("ssFilterPinPoemsInPlace" in j09 and "ss-pin-poem-search" in j09, "REGRESSION: मंच काव्य-पट्ट (pin drawer) poem search missing!")
     check("kcSaveOwnLocalProfileByEmail" in j01 and "kcFetchOwnPendingProfileFromCloud" in j01, "REGRESSION: New-user profile local+cloud persistence missing in 01-core!")
-    check("diffSec <= 300" in read("www/js/10-telemetry-ranking-shelves.js") and "<= 300000" in read("www/js/10-telemetry-ranking-shelves.js") and "}, 90000);" in j01, "REGRESSION: 90s heartbeat / 5-min online window alignment missing!")
+    check("diffSec <= 300" in read("www/js/10-telemetry-ranking-shelves.js") and "<= 300000" in read("www/js/10-telemetry-ranking-shelves.js") and "}, 210000);" in j01, "REGRESSION: 210s heartbeat / 5-min online window alignment missing!")
     check("kcStartNativeHdLocalRecordNow(" in j02 and "nativeRecQuality" in j02, "REGRESSION: Studio nativeRecQuality selector or shutter routing missing!")
     check("if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }" in yml, "REGRESSION: Zero-GC local recording skip-RTMP guard missing!")
     check("GL_FRAGMENT_PRECISION_HIGH" in yml, "REGRESSION: Safe GLES fragment precision guard missing!")
@@ -328,7 +328,7 @@ def main():
 
 
     # 25. v52 Deep-Audit Zero-Resurrection & Atomic-Clock Invariants
-    check("rmDoc.stageSpeakers[peerId]" in wrk and "kavya-chaupal-shared-music-v1-0-40" in wrk, "REGRESSION: Worker leave beacon does not clean room.stageSpeakers!")
+    check("rmDoc.stageSpeakers[peerId]" in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk, "REGRESSION: Worker leave beacon does not clean room.stageSpeakers!")
     check("_explicitLeftIds" in j09 and "_explicitListenerIds" in j09, "REGRESSION: stageSpeakers anti-resurrection guard missing in 09-swarsabha!")
     check("lastSeen: Date.now()" not in j09, "REGRESSION: Non-atomic local Date.now() lastSeen write returned in 09-swarsabha!")
     check("delKickSp[\"stageSpeakers.\" + targetPeerId]" in j09, "REGRESSION: Kicked speaker not deleted from room.stageSpeakers!")
@@ -341,13 +341,13 @@ def main():
     check("function ssDisposeRemoteAudioEl" in j09 and "aud.srcObject = null;" in j09, "REGRESSION: Zero-leak native AudioTrack disposal helper missing!")
     check("trStop.sender.replaceTrack(null)" in j09 and 'var prepB = (pc.signalingState !== "stable")' in j09, "REGRESSION: SFU Step A replaceTrack(null) or Step B SDP glare rollback guard missing!")
     check("if (exIsSpk && exP.sfuActive && (_isListenerEng || (exP.sfuTrackName" in j09, "REGRESSION: Stalled-snapshot SFU speaker pruning missing in /sfu/room/state poll!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-26!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk, "REGRESSION: worker.js service tag did not advance to v1-0-26!")
 
 
     # 27. v54 Deep-Review Zero-Defect Invariants (SFU Star-Mixer Isolation, Step B Reneg Rollback, setSpeakerphone Fix, recAudioCtx Release, GL overlayLock on release)
     check("if (ssState.sfuActive && p.sfuActive) return false;" in j09, "REGRESSION: SFU listeners triggering Host P2P Star-Mixer AudioContext!")
     check("addedThisPull.forEach(" in j09 and "renegErr" in j09, "REGRESSION: SFU Step B transactional renegotiation rollback missing!")
-    check("setSpeakerphoneOn" not in j09 and "KCAndroidAudio.setSpeakerphone(true)" in j09, "REGRESSION: Wrong KCAndroidAudio.setSpeakerphoneOn method name in 09-swarsabha!")
+    check("KCAndroidAudio.setSpeakerphoneOn" not in j09 and "KCAndroidAudio.setSpeakerphone(true)" not in j09, "REGRESSION: Wrong KCAndroidAudio.setSpeakerphoneOn or Lobby MODE_IN_COMMUNICATION lock in 09-swarsabha!")
     check("if (!ssIsHostStarMixerActive()) {" in j09 and "ssState.recAudioCtx.close()" in j09, "REGRESSION: recAudioCtx not closed after stopping Swar-Sabha recording!")
     check("synchronized (overlayLock) {\n            pb = pendingOverlayBmp;" in yml, "REGRESSION: KavyaGlEncoderBridge.release() missing overlayLock synchronization!")
 
@@ -388,7 +388,7 @@ def main():
     check("private void adjustExposureEv(int delta)" in yml and "CONTROL_SCENE_MODE_FACE_PRIORITY" not in yml and "camHasOis" in yml, "REGRESSION: Front-selfie HAL3-safe EIS-off, back OIS/EIS fix, or live EV controls missing in KavyaRtmpLiveActivity!")
     check("dict_v1_" in wrk and "sysLex=" in wrk and "काव्य चौपाल साहित्यिक महाकोश (AI सत्यापित)" in wrk, "REGRESSION: Free Workers AI Lexicographer + 1-Yr KV cache missing in worker.js!")
     check("fetchpriority=\\\"high\\\"" in read("www/js/08-covers-neuroai-reader.js") and "waitArr = [900, 2200, 4500]" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION: Eager top-12 covers or 3-try smart retry missing in 08-covers!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-28 or epoch 1801400000058 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-28 or epoch 1801400000058 missing!")
 
 
     # 32. v59 Final Forensic Polish Invariants (Decoupled Listener Edge Poll, 0ms Stage Seed, Instant Listener Kick, Pure Stock Defaults Everywhere)
@@ -430,7 +430,7 @@ def main():
     check("kcSmartHindiMatch((it.title || \"\") + \" \" + (it.sub || \"\"), q)" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION: Admin Activity search in 10-telemetry regressed from kcSmartHindiMatch!")
     check("function ssPollRoomStateFromEdgeNow(forceImmediate)" in j09 and 'if (ssState.engineMode === "listener") ssPollRoomStateFromEdgeNow(true);' in j09, "REGRESSION: Instant 0ms Listener Edge Sync missing in 09-swarsabha!")
     check('if (ssState.engineMode === "listener" && ssState.unsubChat) { try { ssState.unsubChat(); }' in j09, "REGRESSION: Minimize lazy Listener chat cleanup missing in 09-swarsabha!")
-    check("KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: index.html epoch did not advance to 1801400000063!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000063!")
 
 
     # 37. v64 Real-Device Screenshot Fixes (Zero False Auto-End, /sfu/room/create Worker Bridge, Hide Duplicate Create Form, Studio Mic Release, Unclipped Drawer & Pure Stock Preview)
@@ -449,8 +449,8 @@ def main():
     check('if (tab === "beauty") {' in read("www/js/02-studio-pro.js") and 'dockTab: "beauty"' in read("www/js/02-studio-pro.js"), "REGRESSION: Top-priority Beauty/Filter/Frame tab missing in 02-studio!")
     check("stageDrawerSubTab" in yml and "#B81B0509" in yml, "REGRESSION: Compact translucent 3-tab native camera drawer missing in KavyaRtmpLiveActivity!")
     check("doc.metadata && doc.metadata.fromCache" in j09 and "ssState._justCreatedRoom" in j09, "REGRESSION: Swar-Sabha cached !doc.exists Worker verification or _justCreatedRoom shield missing!")
-    check("initSpk[roomDoc.hostPeerId]" in wrk and "kavya-chaupal-shared-music-v1-0-40" in wrk, "REGRESSION: Worker handleSfuRoomCreate Host stageSpeakers seed or v1-0-32 missing!")
-    check("KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: index.html epoch did not advance to 1801400000065!")
+    check("initSpk[roomDoc.hostPeerId]" in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk, "REGRESSION: Worker handleSfuRoomCreate Host stageSpeakers seed or v1-0-32 missing!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000065!")
 
 
     # 39. v66 CSS Cascade Lock, Native Tab Scroll & Worker Speaker Bridge Invariants
@@ -466,7 +466,7 @@ def main():
     check('st.dockTab === "tp" || st.dockTab === "beauty"' in j02 and "toggleLowerThird" in j02, "REGRESSION: toggleLowerThird missing 'beauty' dock tab & live drawer sync!")
     check("input[type='range'][oninput*='kcSetBeautyLevelV2605']" in j02, "REGRESSION: Beauty slider thumb sync missing in kcSetBeautyLevelV2605!")
     check("currentDocument.exists=true&updateMask.fieldPaths=stageSpeakers." in wrk, "REGRESSION: Atomic per-speaker dotted fieldPath update missing in handleSfuRoomSpeakerUpdate!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Play Store RC v1-0-34 or epoch 1801400000067 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Play Store RC v1-0-34 or epoch 1801400000067 missing!")
 
 
     # 41. v68 100%-Functional-Effect Invariants (Visible Web Beauty, Native 1080p+4K Beauty & Stock AutoLight/Sharp, Handled 'orientation' & 'toggleFullscreen')
@@ -474,14 +474,14 @@ def main():
     check('if (act === "toggleFs" || act === "toggleFullscreen")' in j02, "REGRESSION: toggleFullscreen ring-light sync missing in 02-studio!")
     check("var br = (1 + bf * 0.14).toFixed(3);" in j02 and "var ct = (1 - bf * 0.08).toFixed(3);" in j02, "REGRESSION: Real visible cosmetic Soft-Beauty curve regressed in 02-studio!")
     check("vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel" in yml and "(uIsUltraRes == 1 ? 3.8 : 2.0)" in yml, "REGRESSION: Native 1080p+4K wide-radius Beauty smoothing & complexion radiance missing in GL shader!")
-    check("KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: index.html epoch did not advance to 1801400000068!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000068!")
 
 
     # 42. v69 Zero-Race Swar-Sabha Create & Studio Consistency Invariants
     check("set(roomDoc, { merge: true })" in j09 and "var firstCreateOkP = new Promise(" in j09, "REGRESSION: Swar-Sabha parallel create stageSpeakers wipe race or 5s Promise.all wait returned!")
     check("stageSpeakers: initStageSpk," in j09 and "ssState.activeRoom.stageSpeakers[ssState.myPeerId] = rec;" in j09, "REGRESSION: Initial Host stageSpeakers seed or 0ms local sync missing in 09-swarsabha!")
     check("kcSetBeautyLevelV2605(70)" not in j02 and "st.beautyLevel : 70" not in j02, "REGRESSION: Stale 70% beauty fallback returned in 02-studio-pro.js!")
-    check("KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: index.html epoch did not advance to 1801400000069!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000069!")
 
 
     # 43. v70 Real-Device Screenshot Fixes (KV-Primary Swar-Sabha, MIUI Direct-Mic Rec Fallback, Compact Chyron, Clean-Screen Toggle, Real vMix/OBS Panel, Unclipped Status Pill)
@@ -490,7 +490,7 @@ def main():
     check("max-width: none !important;\n  width: auto !important;" in read("www/css/03-studio-media-shelves.css") and "width: fit-content !important;\n  max-width: 60% !important;" in read("www/css/03-studio-media-shelves.css"), "REGRESSION: Unclipped status-pill or compact bottom-left lower-third CSS missing!")
     check("clean-hud-mode" in read("www/css/03-studio-media-shelves.css") and 'if (act === "toggleCleanHud")' in j02, "REGRESSION: 1-tap Clean Screen (hide badge/frame/lower-third) toggle missing!")
     check("vMix / OBS लैपटॉप कनेक्ट गाइड" in j02 and "kcs18-vmix-url-inp" in j02, "REGRESSION: Dedicated working vMix/OBS panel missing in 02-studio-pro.js!")
-    check("w * (isLand ? 0.44f : 0.72f)" in yml and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Native compact horizontal lower-third or epoch 1801400000070 missing!")
+    check("w * (isLand ? 0.44f : 0.72f)" in yml and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Native compact horizontal lower-third or epoch 1801400000070 missing!")
 
 
     # 44. v71 Permanent Zero-Quota-Burn Invariants (Global 4h KV-First Catalog, Active-Only :runQuery Lobby, Targeted Email Login Lookup)
@@ -498,7 +498,7 @@ def main():
     check('kavya_chaupal_data/swarsabha_rooms:runQuery' in wrk and 'op: "EQUAL", value: { booleanValue: true }' in wrk, "REGRESSION: Active-only :runQuery missing in handleSwarSabhaLobbyEdge (scans 240 dead rooms!)")
     check("fsQuotaHit" in wrk and "kvBacked" in wrk, "REGRESSION: Transparent kvBacked / fsQuotaHit telemetry missing in /swarsabha/lobby!")
     check('rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get()' in j11 and 'rootRef.doc("social_users").collection("items").where("email", "==", em).limit(3).get()' in j11, "REGRESSION: Full-collection login scan returned in 11-auth-ota-admin-back.js!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-36 or epoch 1801400000071 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-36 or epoch 1801400000071 missing!")
 
 
     # 45. v72 Complete Quota-Lock & KV Consistency Invariants
@@ -506,7 +506,7 @@ def main():
     check("if (!edgeLoadedOk && !hasAnyPoemsNow)" in j01 and "}, 7500);" in j01, "REGRESSION: 1.8s boot Firestore full-collection race leak returned in 01-core-app.js!")
     check("const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);" in wrk and "delete kvRoomL.stageSpeakers[peerId];" in wrk, "REGRESSION: handleSfuRoomLeaveBeacon missing KV stageSpeakers ghost cleanup!")
     check("async function handleSfuRoomMetaUpdate" in wrk and '"/sfu/room/meta"' in wrk and "function ssSyncRoomMetaToEdge(patchObj)" in j09, "REGRESSION: KV room metadata sync (/sfu/room/meta) missing for pins/timer/clips!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-37 or epoch 1801400000072 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-37 or epoch 1801400000072 missing!")
 
 
     # 46. v73 Echo-Free & Zero-Silent-Speaker Audio Engine Invariants
@@ -517,7 +517,7 @@ def main():
     check("fEntry.count >= 4" not in j09 and "feH.count >= 4" not in j09, "REGRESSION: Permanent 4-retry speaker blacklist returned in 09-swarsabha!")
     check("forceMutedAt: ssServerNow()" in j09 and "(!unmAt || fmAt > unmAt)" in j09, "REGRESSION: forceMutedAt stale-snapshot unmute shield missing in 09-swarsabha!")
     check("const SS_LOBBY_TTL_MS = 3000;" in wrk and "/swarsabha/lobby?fresh=1" in j09, "REGRESSION: 3s instant lobby TTL or fresh lobby fetch missing!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-38 or epoch 1801400000073 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-38 or epoch 1801400000073 missing!")
 
 
     # 47. v74 Multi-Speaker Zero-Echo & Track-Isolation Invariants
@@ -526,7 +526,7 @@ def main():
     check("ssRebuildRemoteAudioPoolInCurrentMode();\n        ssSyncSpeakerDuckVolume();\n      }, 140);" in j09, "REGRESSION: Post-getUserMedia Android Hardware AEC3 audio pool rebuild missing!")
     check("window.ssToggleAudioOutputRoute = function()" in j09 and "ssState.useEarpiece" in j09, "REGRESSION: 1-tap Earpiece/Loudspeaker route toggle missing in 09-swarsabha!")
     check("sfuCapable: true, sfuActive: false" in wrk, "REGRESSION: Worker handleSfuRoomCreate missing sfuCapable: true!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-39 or epoch 1801400000074 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-39 or epoch 1801400000074 missing!")
 
 
     # 48. v75 Native Hardware Anti-Echo Guard + Room-Wide Synchronized Music & Recording Mix Invariants
@@ -537,16 +537,187 @@ def main():
     check("window.kcPlaySyncedMusicByMeta = function(meta)" in j02, "REGRESSION: Synced room music player kcPlaySyncedMusicByMeta missing in 02-studio-pro.js!")
     check("function ssBroadcastRoomMusic(roomMusicObj)" in j09 and "function ssApplySyncedRoomMusic(rm)" in j09 and "window.ssToggleLocalMusicMute = function()" in j09, "REGRESSION: Room-wide synchronized music engine missing in 09-swarsabha!")
     check("window.ssSetRoomMusicVolume = function(val)" in j09 and "slice(0, 38)" in j09, "REGRESSION: Shared room music volume sync or full track name display missing!")
-    check("kavya-chaupal-shared-music-v1-0-40" in wrk and "KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: Worker v1-0-40 or epoch 1801400000075 missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-40 or epoch 1801400000075 missing!")
 
 
     # 49. v76 Strict Host-Only Co-Host Governance, Host Tile #1 Sort & Music Gain Safety Invariants
     check("return ssIsUserHostOfRoom(room, me) || ssIsUserCohostOfRoom(room, me);" in j09 and "var amHostOrAdm = ssIsUserHostOfRoom(ssState.activeRoom, me);" in j09, "REGRESSION: Unauthorized auto-moderator/cohost permission returned in 09-swarsabha!")
     check("STRICT ANTI-HIJACK: Old v1.0.0 admin clients self-wrote role:\"cohost\"" in j09 and "ssSyncRoomMetaToEdge({ cohostPeerIds: coList });" in j09, "REGRESSION: Unauthorized old-APK self-cohost demotion or KV cohostPeerIds sync missing!")
     check("var roleRank = { host: 1, cohost: 2, speaker: 3, listener: 4 };" in j09, "REGRESSION: Host falsy-0 sort rank bug returned in renderSwarSabhaRoom!")
-    check("ssState.bgLocalPlayGain = locPlayG;" in j09 and "if (ssState.bgLocalPlayGain)" in j09, "REGRESSION: MediaElementSource local playback gain control missing in kcTapBgMusicIntoSwarSabhaRec!")
+    check("createMediaElementSource(audioEl)" not in j09 and "audioEl.addEventListener(\"playing\", onPlayRetry)" in j09, "REGRESSION: Dangerous createMediaElementSource permanent-silence trap returned in kcTapBgMusicIntoSwarSabhaRec!")
     check("float frac = (level >= 2) ? 0.24f : 0.50f;" in read("native-src/play/MainActivity.java") and "float frac = (level >= 2) ? 0.24f : 0.50f;" in read("scripts/configure-android-project.py"), "REGRESSION: 50%/24% hardware bare-loudspeaker AEC headroom missing in MainActivity!")
-    check("KC_BUILD_EPOCH = 1801400000076" in idx, "REGRESSION: index.html epoch did not advance to 1801400000076!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000076!")
+
+
+    # 50. v77 Legacy v1.0.0 Tester Stage Visibility + Admin Profile Link & Duplicate Merge Invariants
+    check("const pPath = `${docPath}/participants/${encodeURIComponent(cleanDoc.hostPeerId)}`;" in wrk, "REGRESSION: Worker handleSfuRoomCreate missing participants/{hostPeerId} seed for v1.0.0 testers!")
+    check("var amStgHb = (ssState.myRole === \"host\" || ssState.myRole === \"cohost\" || ssState.myRole === \"speaker\");" in j09 and "}, 45000);" in j09, "REGRESSION: 45s Stage-Speaker-Only participants.lastSeen keepalive missing (causes v1.0.0 0 मंच पर bug)!")
+    check("window.kcOpenAdminLinkUserToPoetModal = function(" in j01 and "window.kcAdminLinkEmailToMainPoet = function(" in j01, "REGRESSION: Admin 'Link Registered User to Existing Main Poet Profile' tool missing in 01-core!")
+    check("window.kcOpenAdminMergePoetModal = function(" in j01 and "window.kcAdminExecuteMergePoet = function(" in j01, "REGRESSION: Admin 'Merge Duplicate Poet into Main Poet Profile' tool missing in 01-core!")
+    check("🔗 पुरानी प्रोफ़ाइल से जोड़ें" in j01 and "🔗 मुख्य प्रोफ़ाइल चुनें व मर्ज करें" in j01, "REGRESSION: Admin Poet Directory Link/Merge UI buttons missing in 01-core!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-41 or epoch 1801400000077 missing!")
+
+
+    # 51. v78 Complete Swar-Sabha State-Machine Lock Invariants (Zero Co-Host Promotion Race, Full KV Demote/Kick/StepDown Sync, Strict Recording Governance, Clean Lobby Export)
+    check("cohostApprovedByHostPeerId" in j09 and "mine.cohostApprovedByHostPeerId === _hostPidAuth" in j09, "REGRESSION: Co-Host promotion 6s Listener race fix (cohostApprovedByHostPeerId) missing!")
+    check("function ssRemoveTargetFromEdgeSpeakers(targetPeerId)" in j09 and "ssRemoveTargetFromEdgeSpeakers(targetPeerId);" in j09, "REGRESSION: KV stageSpeakers removal on demote/kick missing in 09-swarsabha!")
+    check("ssPublishSelfToStageSpeakersMap(true);\n    if (ssState.sfuActive) ssSyncSfuTracks();" in j09, "REGRESSION: ssStepDownToListener missing immediate SFU local transceiver close!")
+    check("if (!ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) {\n      ssToast(\"केवल सूत्रधार या सह-सूत्रधार रिकॉर्डिंग" in j09, "REGRESSION: Unappointed app admin recording override returned in ssToggleRecordingManual!")
+    check("Legacy v22 openSwarSabhaLobby wrapper retired cleanly in v78" in j09, "REGRESSION: Dead duplicate openSwarSabhaLobby wrapper returned at bottom of 09-swarsabha!")
+    check("KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: index.html epoch did not advance to 1801400000078!")
+
+
+    # 52. v79 Instant New-Poem Cover Sync & KV CDN Persistence Invariants
+    check('await env.KC_BHAV_KV.delete("catalog_meta_core");' in wrk and 'await env.KC_BHAV_KV.put("catalog_backup_core", JSON.stringify(bkObj));' in wrk, "REGRESSION: kcPatchPoemAiBhavUrl missing KV catalog_meta_core invalidation & backup cover patch!")
+    check('if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems");' in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION: lockPermanentHttpCover missing Edge/KV catalog purge in 08-covers!")
+    check("function kcPersistUploadedCoverToWorkerKv(poemId, dataUrl, poemObj)" in j01, "REGRESSION: kcPersistUploadedCoverToWorkerKv CDN persistence helper missing in 01-core!")
+    check("if (_lockedCov && _lockedIsData) { setTimeout(function() { kcPersistUploadedCoverToWorkerKv(newId, _lockedCov, pub); }, 250); }" in j01, "REGRESSION: approvePendingPoem missing KV CDN persistence for user-uploaded custom covers!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-42 or epoch 1801400000079 missing!")
+
+
+    # 53. v80 Sieve-Audit Hardening Invariants (Zero Permanent Music Silence, Admin Delete Worker Bridge, KV Kick/YouTube/MuteAll Sync, Music Autoplay Unlock & Action-Sheet Back)
+    check("async function handleAdminDeleteDoc" in wrk and '"/admin/delete-doc"' in wrk, "REGRESSION: Verified /admin/delete-doc Worker bridge missing in worker.js!")
+    check("function kcTryAdminWorkerDeleteDoc(section, id)" in j01 and '"/admin/delete-doc"' in j01, "REGRESSION: cloudDeleteDoc Worker fallback missing in 01-core-app.js!")
+    check('"kickedPeers", "muteAllAt"' in wrk and "kickedPeers: (d.kickedPeers && typeof d.kickedPeers === \"object\") ? d.kickedPeers : {}," in wrk, "REGRESSION: KV kickedPeers or muteAllAt broadcast missing in worker.js!")
+    check("jS.kickedPeers && ssState.myPeerId && jS.kickedPeers[ssState.myPeerId]" in j09 and "ssSyncRoomMetaToEdge({ youtubeId: ytId });" in j09, "REGRESSION: Edge kicked-listener ejection or YouTube KV sync missing in 09-swarsabha!")
+    check("window.__kcRoomMusicNeedsUnlock = true;" in j02 and "!window.__kcRoomMusicNeedsUnlock" in j09, "REGRESSION: Shared room music autoplay-block click unlock missing!")
+    check('var ssSheet = document.getElementById("ss-action-sheet-ov");' in j11, "REGRESSION: Hardware Back button Swar-Sabha action-sheet close missing in 11-auth!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-43 or epoch 1801400000080 missing!")
+
+
+    # 54. v81 Final Play Store Polish Invariants (Clean-Screen Logo Hide, vMix 16:9 Orientation, Edge muteAllAt & Zero-Resurrection KV Delete)
+    check('ovlState.showLogo = o.optBoolean("showLogo", !"clean".equals(ovlState.frameId));' in yml and "showLogo: !st.cleanScreenHud," in j02, "REGRESSION: Clean-Screen native logo watermark hide missing!")
+    check('orientation: (st.liveSourceMode === "vmix" ? "horizontal" : st.orientation)' in j02, "REGRESSION: vMix/OBS 16:9 horizontal orientation lock missing in 02-studio!")
+    check("jS.muteAllAt && Number(jS.muteAllAt) > (ssState.lastMuteAllAt || 0)" in j09 and "bgLocalPlayGain" not in j09, "REGRESSION: Edge muteAllAt check missing or dead bgLocalPlayGain returned in 09-swarsabha!")
+    check("bkJ[arrK]=bkJ[arrK].filter(x=>x&&x.id!==id)" in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: KV backup delete pruning or v1-0-44 / epoch 1801400000081 missing!")
+
+
+    # 55. v82 Adversarial Audit Bulletproof Invariants (KV-First Zero-Throw Worker, Deep-Link KV Join, Mic-Denial Recovery, linkedEmails Cold-Login & Sahitya Merge Preservation)
+    check("const kvEndOk = await kcKvUpsertLiveRoom(env, Object.assign({}, d, { id: roomId, active: false" in wrk and "catch (eFsEnd) {}" in wrk, "REGRESSION: handleSfuRoomEnd Firestore timeout still skips KV end!")
+    check("1. Update KV + Edge Memory FIRST (30ms, ZERO risk of Firestore timeout silencing a live speaker!)" in wrk and "catch (eFsSp) {}" in wrk, "REGRESSION: handleSfuRoomSpeakerUpdate Firestore timeout still skips KV speaker publish!")
+    check("KV-FIRST DEEP-LINK / WHATSAPP / NOTIFICATION JOIN" in j09, "REGRESSION: joinSwarSabhaRoom deep-link missing KV-first /sfu/room/state lookup!")
+    check("ssState.engineMode = \"listener\";\n              ssState.muted = true;\n              ssPrepareAndroidAudioForListener();" in j09, "REGRESSION: unsubSelf mic-denial stuck-speaker recovery missing!")
+    check('where("linkedEmails", "array-contains", em)' in j11 and 'where("linkedEmails", "array-contains", em)' in j01, "REGRESSION: linkedEmails cold-login array-contains query missing in 11-auth or 01-core!")
+    check("Preserve Chaupal Sahitya featured badge if duplicate poet was featured" in j01 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Sahitya merge preservation or v1-0-45 / epoch 1801400000082 missing!")
+
+
+    # 56. v83 Cloudflare 1,000-KV-Write/Day Free-Tier Shield, KV-First Leave, KV Hydration & Debounced Purge Invariants
+    check("async function kcKvUpsertLiveRoom(env, roomObj, touchIndex)" in wrk and "if (touchIndex === false) return ok1;" in wrk, "REGRESSION: kcKvUpsertLiveRoom touchIndex KV write shield missing!")
+    check("_sfuQuotaMem.dirtyMb >= 25 || (now - _sfuQuotaMem.savedAt) > 300000" in wrk and "const memOnlyKeys = { listenerCount: 1, listenersPreview: 1 };" in wrk, "REGRESSION: 5-min /sfu/meter KV batching or memory-only listenerCount shield missing!")
+    check("1. Remove departed peer from KV + Edge Memory FIRST" in wrk and "catch (eFsLv) {}" in wrk, "REGRESSION: handleSfuRoomLeaveBeacon KV-first isolation missing!")
+    check("body: JSON.stringify({ activeRemoteTracks: estRemoteTracks, minutes: 0.75 })" in j09 and "ssSyncRoomMetaToEdge({ keepalive: true });" in j09, "REGRESSION: Accurate 0.75-min SFU meter or hourly marathon KV keepalive missing in 09-swarsabha!")
+    check("var _kcPurgeEdgeTimers = {};" in j01 and "}, 1200);" in j01, "REGRESSION: 1.2s debounced kcPurgeEdgeCatalog missing in 01-core-app.js!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Worker v1-0-46 or epoch 1801400000083 missing!")
+
+
+    # 57. v84 Deep Forensic Audit Final Invariants (Anti-Zombie Lobby KV Check, MIUI >5s Rec Fallback, Single Atomic Leave KV Write, Mixer Redirects & Merge pendingPoems)
+    check("ANTI-ZOMBIE SHIELD: If room is NOT in live KV index" in wrk and "const kvChk = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + d.id);" in wrk, "REGRESSION: Anti-zombie KV ended check missing in handleSwarSabhaLobbyEdge!")
+    check("if (ssState._recSilentTicks === 4 && remCntRec === 0 && !ssState.recHasSignal)" in j09 and "ssState.recChunks = [];" in j09, "REGRESSION: MIUI >5s direct-mic recording fallback or header reset missing in 09-swarsabha!")
+    check("Single atomic KV cleanup happens in POST /sfu/room/leave below" in j09, "REGRESSION: Back-to-back KV double-write on leave returned in 09-swarsabha!")
+    check("conn.setInstanceFollowRedirects(true);" in read("native-src/android/java/KavyaBroadcastAudioMixer.java"), "REGRESSION: HTTP redirect follow missing in KavyaBroadcastAudioMixer.java!")
+    check("Also re-assign any pending poems under duplicate name/email" in j01 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION: Merge pendingPoems migration or v1-0-47 / epoch 1801400000084 missing!")
+
+
+    # 58. v85 Complete 15-Bug Zero-Side-Effect Audit Invariants (15 checks -> 368 total!)
+    check("const dataLinkedOk=Array.isArray(data.linkedEmails)&&data.linkedEmails.some(e=>ne(e)===verifiedEm);" in wrk and "safeCopy.ownerEmail=preservedOwner||verifiedEm;" in wrk, "REGRESSION [v85 #1]: handleMemberSaveDoc linkedEmails support or primary ownerEmail preservation missing!")
+    check("const kcCatalogPartForSection=s=>KC_CORE_CAT_SECS[s]?\"core\":(KC_EXTRA_CAT_SECS[s]?\"extra\":\"\");" in wrk and "if(part){" in wrk, "REGRESSION [v85 #2]: Non-catalog KV/Edge purge skip missing in worker.js!")
+    check("swarsabha_rooms:1,studio_music:1" in wrk, "REGRESSION [v85 #3]: swarsabha_rooms/studio_music missing from KC_ADMIN_SAVE_ALLOWED_SECS!")
+    check('if (dlType === "swarsabha") {\n      const kvRm = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + dlId);' in wrk, "REGRESSION [v85 #4]: KV-first /s/:roomId WhatsApp preview missing in worker.js!")
+    check("if (ssState.activeRoomId === roomId) ssSyncRoomMetaToEdge({ clips: nextClips });" in j09, "REGRESSION [v85 #5]: ssDeleteClipById KV sync missing in 09-swarsabha!")
+    check("window.cloudDeleteDoc(SS_COL, roomId)" in j09, "REGRESSION [v85 #6]: ssDeleteArchivedSabha cloudDeleteDoc fallback missing in 09-swarsabha!")
+    check("KV-FIRST DEEP LINK CHECK (30ms, works even if Firestore is slow or 429!)" in j11, "REGRESSION [v85 #7]: kcRouteDeepLink swarsabha KV-first lookup missing in 11-auth!")
+    check("function kcSync1to1BareSpeakerGuard()" in j01 and "echoCancellation: { ideal: true }," in j01, "REGRESSION [v85 #8]: 1-to-1/Group Calling W3C AEC3 or hardware bare-loudspeaker guard missing!")
+    check("kcSync1to1BareSpeakerGuard();\n  setTimeout(function() {" in j01 and "if (localMediaStream) localMediaStream.getAudioTracks().forEach(function(t) { t.enabled = !isAudioMuted; });\n  kcSync1to1BareSpeakerGuard();" in j01, "REGRESSION [v85 #9]: toggleCallSpeakerphone/toggleCallAudioMute hardware guard or audio rebind missing!")
+    check("function kcEnterStudioGuestCallAudio()" in j02 and "function kcExitStudioGuestCallAudio()" in j02 and "if (window.__KC_SS_ACTIVE_ROOM_ID__) return;" in j02, "REGRESSION [v85 #10]: Multi-Guest Studio side-effect-safe Android Hardware AEC missing in 02-studio!")
+    check('window.cloudDeleteDoc("studio_music", cleanId)' in j02, "REGRESSION [v85 #11]: kcs16DeleteCloudMusicTrack cloudDeleteDoc fallback missing in 02-studio!")
+    check("var linkedOwnOk = !!(myEm && ((safeData && Array.isArray(safeData.linkedEmails)" in j01, "REGRESSION [v85 #12]: Client-side linkedEmails Worker save check missing in 01-core!")
+    check("var primEmP = String((profObj && profObj.ownerEmail) || \"\").toLowerCase().trim();" in j01, "REGRESSION [v85 #13]: kcFetchMyPoemsDirectlyFromFirestore primary-email recovery missing in 01-core!")
+    check('rd.ref.collection("participants").limit(60).get()' in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION [v85 #14]: Admin Live Monitor participants .limit(60) quota shield missing in 10-telemetry!")
+    check("var isPlaySafe = !!(window.KC_PLAY_STORE_BUILD || st.playStoreBuild);" in j11 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v85 #15]: Play Store allGood badge fix or v1-0-48 / epoch 1801400000085 missing!")
+
+
+    # 59. v86 Microscopic Zero-Flaw Audit Invariants (7 checks -> 375 total!)
+    check("if (ssState.activeRoomId === rid) ssSyncRoomMetaToEdge({ clips: latestClips });" in j09, "REGRESSION [v86 #1]: Post-upload clip audioUrl KV sync missing in ssToggleRecordingManual!")
+    check("db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(clipId).get()" in j09 and "var chunkColIds = [roomId];" in j09, "REGRESSION [v86 #2A/B]: Orphaned swarsabha_audio_chunks/{clipId} cleanup missing in 09-swarsabha!")
+    check("const chunkTargets = [String(r.id)];" in wrk and "clips: { arrayValue: { values: [] } }" in wrk, "REGRESSION [v86 #2C]: Expired clip chunk deletion missing in runSwarSabhaRetentionSweep!")
+    check("var amSpkVis = (ssState.myRole === \"host\" || ssState.myRole === \"cohost\" || ssState.myRole === \"speaker\");" in j09 and "Unified visibilitychange handled cleanly above" in j09, "REGRESSION [v86 #3]: Duplicate visibilitychange listener or Listener write leak returned in 09-swarsabha!")
+    check('db.collection("mail").doc(' not in j01, "REGRESSION [v86 #4]: Dead mail/ Firestore collection bloat returned in 01-core-app.js!")
+    check("const verifyPoetLinkedOwner=async(targetPrimaryEm)=>" in wrk and "var profPrimEmW = String((myProfW && myProfW.ownerEmail) || \"\").toLowerCase().trim();" in j01, "REGRESSION [v86 #5]: Linked-email poem Worker save verification missing!")
+    check("if (!st.isGuestRoomOpen && !st.joinedAsGuestRoom) kcExitStudioGuestCallAudio();" in j02 and "fl.targetPoetName = tgt.name;" in j01 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v86 #6/#7]: Studio camera audio exit, follows merge migration, or v1-0-49 / epoch 1801400000086 missing!")
+
+
+    # 60. v87 Self-Audit Regression & Interaction Lock Invariants (6 checks -> 381 total!)
+    check("fl.targetPoetId = tgt.id;" in j01 and "fl.targetPoetName = tgt.name;" in j01 and "follows:1" in wrk, "REGRESSION [v87 #1]: Real follows merge schema (targetPoetId/targetPoetName/targetKey) or Worker follows permission missing!")
+    check("var nextClSig = JSON.stringify(jS.clips);" in j09 and "if (nextClSig !== prevClSig)" in j09, "REGRESSION [v87 #2]: ssPollRoomStateFromEdgeNow clips content-diff check missing!")
+    check("var _isMultiLiveNow = !!(st.isGuestRoomOpen || st.joinedAsGuestRoom" in j02 and "CRITICAL HARDWARE AEC ORDER: Enter Android MODE_IN_COMMUNICATION BEFORE" in j02, "REGRESSION [v87 #3]: Multi-Guest Studio pre-mic Call Audio Mode & echoCancellation:true fix missing!")
+    check("if (kcInCallAudioMode && curHs != kcLastHeadsetState)" in read("native-src/play/MainActivity.java") and "if (kcInCallAudioMode && curHs != kcLastHeadsetState)" in read("scripts/configure-android-project.py"), "REGRESSION [v87 #4]: Android 12+ mid-call Bluetooth/wired headset hot-plug auto-routing missing!")
+    check("Cold-boot WhatsApp deep-link recovery: fetch single archived room directly" in j09, "REGRESSION [v87 #5]: ssPlayArchiveById cold-boot deep-link direct fetch missing!")
+    check("kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v87 #6]: Worker v1-0-50 or epoch 1801400000087 missing!")
+
+
+    # 61. v88 Master Forensic 8-Fix Invariants (8 checks -> 389 total!)
+    check("KCAndroidAudio.setSpeakerphone(true)" not in j09, "REGRESSION [v88 #1]: MODE_IN_COMMUNICATION lock bug (setSpeakerphone(true)) returned in 09-swarsabha!")
+    check("am.registerAudioDeviceCallback(kcAudioDevCb, new Handler(Looper.getMainLooper()));" in read("native-src/play/MainActivity.java") and "am.registerAudioDeviceCallback(kcAudioDevCb, new Handler(Looper.getMainLooper()));" in read("scripts/configure-android-project.py") and "if (!hsRouted31) am.clearCommunicationDevice();" in read("native-src/play/MainActivity.java"), "REGRESSION [v88 #2]: Native AudioDeviceCallback or 3.5mm headphone clearCommunicationDevice fix missing!")
+    check('st.joinedAsGuestRoom = "";\n      kcExitStudioGuestCallAudio();' in j02, "REGRESSION [v88 #3]: joinGuestRoomFromForm .catch joinedAsGuestRoom cleanup missing!")
+    check("social_chats:1,custom_chhands:1" in wrk and 'custom_chhands:"customChhands"' in wrk, "REGRESSION [v88 #4]: social_chats or custom_chhands missing from Worker admin delete list!")
+    check('window.cloudDeleteDoc("studio_music", cleanId).then(function(okD) { if (okD === false)' in j02 and 'window.cloudDeleteDoc(SS_COL, roomId).then(function(okD) { if (okD === false)' in j09, "REGRESSION [v88 #5]: cloudDeleteDoc false-positive success check missing!")
+    check("if (ssState._musVolSyncTmr) { clearTimeout(ssState._musVolSyncTmr); ssState._musVolSyncTmr = null; }" in j09 and "ssState.speakerAudioMuted = false;" in j09 and "ssState.chatMsgs = [];" in j09, "REGRESSION [v88 #6]: leaveSwarSabhaRoom per-room transient state reset missing!")
+    check("ssState._kvLobbyRooms = { list: j.rooms.slice(), ts: Date.now() };" in j09 and "(now - ssState._kvLobbyRooms.ts) < 25000" in j09, "REGRESSION [v88 #7]: KV lobby room protection against Firestore 429 overwrite missing!")
+    check("var sendDel = function(forceRef)" in j01 and "var sendDelP = function(forceRef)" in j01 and "var sendEnd = function(forceRef)" in j09 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v88 #8]: 401/403 forced token refresh on Worker delete/end or v1-0-51 / epoch 1801400000088 missing!")
+
+
+    # 62. v89 Production Gold Final Invariants (7 checks -> 396 total!)
+    check("const KC_MERGE_PATCH_SECS={settings:1,competition:1,poets:1,admins:1,social_users:1};" in wrk and "const maskQAdm=kcBuildMergeMaskQ(section,fields);" in wrk and "const maskQMem=kcBuildMergeMaskQ(section,fields);" in wrk, "REGRESSION [v89 #1]: Firestore REST updateMask merge-wipe shield missing in worker.js!")
+    check('if (chg && chg.type === "removed" && chg.doc && chg.doc.id)' in j09 and "!removedIdsNow[kr.id]" in j09, "REGRESSION [v89 #2]: initSwarSabhaRoomsSync removed-room KV prune missing!")
+    check("private final Object kcAudioLock = new Object();" in read("native-src/play/MainActivity.java") and "synchronized (kcAudioLock)" in read("native-src/play/MainActivity.java") and "private final Object kcAudioLock = new Object();" in read("scripts/configure-android-project.py"), "REGRESSION [v89 #3]: MainActivity kcAudioLock thread-safety missing!")
+    check("if (!cs) return;\n    kcSync1to1BareSpeakerGuard();" in j01, "REGRESSION [v89 #4]: 1-to-1 call VAD mid-call headset unplug guard sync missing!")
+    check("window.ssToggleMic = function() {\n    if (ssState.acquiringMic) return;" in j09, "REGRESSION [v89 #5]: ssToggleMic acquiringMic double-tap guard missing!")
+    check('var safetyOv = document.getElementById("kc-play-safety-modal");\n    if (safetyOv) { safetyOv.remove(); return; }' in j11, "REGRESSION [v89 #6]: Hardware Back #kc-play-safety-modal close missing in 11-auth!")
+    check("?v=1.0.0" not in idx and idx.count("?v=1.0.1") == 20 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v89 #7]: ?v=1.0.1 cache-bust, Worker v1-0-52 or epoch 1801400000089 missing!")
+
+
+    # 63. v90 Certified Final Invariants (4 checks -> 400 total!)
+    check("kcPurgeHeavyAutoCoversFromCloud" not in read("www/js/00-boot-guards-helpers.js") and "try { window.kcReclaimFirestoreBloat(); } finally" in read("www/js/00-boot-guards-helpers.js"), "REGRESSION [v90 #1]: Broken kcPurgeHeavyAutoCoversFromCloud callback returned in 00-boot-guards-helpers.js!")
+    check("if (ssState.sfuRebuildStreak >= 3)" in j09 and "ssState.sfuRebuildStreak = 0;" in j09, "REGRESSION [v90 #2]: SFU 3-strike rebuild circuit-breaker missing in 09-swarsabha!")
+    check('if (typeof window.ssLeaveRoomNowConfirmed === "function") window.ssLeaveRoomNowConfirmed();' in j01, "REGRESSION [v90 #3]: Host logout clean Swar-Sabha exit missing in signOutAccount!")
+    check("const kcSafeDecUri = s =>" in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v90 #4]: URIError-safe kcSafeDecUri, Worker v1-0-53 or epoch 1801400000090 missing!")
+
+
+    # 64. v91 Deep-Research Quota, Auth, Gallery & Native-Modal Invariants (8 checks -> 408 total!)
+    check("if (window.__KC_SS_ACTIVE_ROOM_ID__) return; // Swar-Sabha already tracks live presence" in j01 and "}, 210000);" in j01, "REGRESSION [v91 #1A]: 90s presence heartbeat quota/KV purge bomb returned in 01-core-app.js!")
+    check("window.kcGetTelemetryDeviceLabel = getDeviceLabel;" in read("www/js/10-telemetry-ranking-shelves.js") and 'cloudSaveDoc("social_users"' not in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION [v91 #1B]: Duplicate social_users heartbeat write returned in 10-telemetry!")
+    check("const _lastPurgeKvAt={core:0,extra:0};" in wrk and "(nowP-(_lastPurgeKvAt[p]||0))>15000" in wrk, "REGRESSION [v91 #2]: 15s KV-delete cooldown missing in worker.js handlePurge!")
+    check("Array.isArray(a.linkedEmails) && a.linkedEmails.some(le => ne(le) === em)" in wrk, "REGRESSION [v91 #3]: Admin linkedEmails verification missing in worker.js kcVerifyAdminEmail!")
+    check("videos:1,follows:1" in wrk and 'section === "videos" || section === "follows"' in j01, "REGRESSION [v91 #4]: Member videos/follows Worker save fallback missing!")
+    check("(state.currentUser && state.currentUser.displayName) || myEm;" in j01 and "targetId: myEm," in j01, "REGRESSION [v91 #5]: Group chat null guard or DM push targetId fix missing in 01-core!")
+    check("if (copyOk) return \"Movies/KavyaChaupal/\" + fname;" in read("native-src/android/java/KavyaRtmpLiveActivity.java") and "getExternalFilesDir(Environment.DIRECTORY_MOVIES)" in read("native-src/android/java/KavyaRtmpLiveActivity.java"), "REGRESSION [v91 #6]: saveMp4ToPhoneGallery IS_PENDING cleanup or API<29 scoped storage fix missing!")
+    check("kc-shabdakosh-add-modal" in read("www/js/06-maha-shabdakosh.js") and "prompt(" not in read("www/js/06-maha-shabdakosh.js") and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v91 #7]: In-app Shabdakosh modal, Worker v1-0-54 or epoch 1801400000091 missing!")
+
+
+    # 65. v92 Master Classical Tukant/Qafiya Rules & Swar-Sabha Listener Preservation Invariants (10 checks -> 418 total!)
+    j05_c = read("www/js/05-arooz-taqti-and-guru.js")
+    check("function compareQafiyaPro(w1, w2, opts)" in j05_c and 'dosh: "qaid_dosh"' in j05_c and 'dosh: "vyanjan_tuk_dosh"' in j05_c and 'dosh: "eeta_suffix_error"' in j05_c, "REGRESSION [v92 #1]: Master strict compareQafiyaPro rules (qaid/vyanjan/eeta_suffix/opts) missing in 05-arooz!")
+    check("var matlaLockedCons = false;" in j05_c and "requireSharedCons: matlaLockedCons" in j05_c, "REGRESSION [v92 #2]: Matla-locked Qafiya consonant enforcement missing in 05-arooz!")
+    check('else if (mCmp.dosh === "eeta")' in j05_c and 'else if (kc.dosh === "eeta")' in j05_c, "REGRESSION [v92 #3]: Masnavi/Marsiya Eeta duplicate check missing in 05-arooz!")
+    check('if (v === "इ" || v === "ई") return "ई";' not in j04 and "function compareQafiyaStrict135(q1, q2, opts)" in j04, "REGRESSION [v92 #4]: Loose normVowel135 इ/ई merge returned or compareQafiyaStrict135 missing in 04-chhand!")
+    check("Attempted 4-line AABA Muktak where line 4 broke the Qafiya" in j04 and "issues: gp1.issues.concat(gp2.issues)" in j04, "REGRESSION [v92 #5]: Auto 4-line AABA Muktak broken-4th-line detection or AABB issue propagation missing in 04-chhand!")
+    check("var isAuto4LineMuktakShape = (" in j04 and "var _pV44 = window.KC_AROOZ_API.compareQafiya" in j04 and "var _pV46 = window.KC_AROOZ_API.compareQafiya" in j04, "REGRESSION [v92 #6]: Sam-Matrik Muktak guard or V44/V46 strict delegation missing in 04-chhand!")
+    check("window.KC_AROOZ_API.compareQafiya(sa, sb, { isUrdu: false })" in read("www/js/07-sahitya-vidha-guide.js"), "REGRESSION [v92 #7]: Geet/Navgeet strict Hindi mode missing in 07-sahitya-vidha-guide.js!")
+    check("var cHi = window.KC_AROOZ_API.compareQafiya(target, w, { isUrdu: false });" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v92 #8]: AI Rhyme Finder strict Hindi/Urdu split missing in 08-covers-neuroai-reader.js!")
+    check("var cmpLeg = window.KC_AROOZ_API.compareQafiya(r1.word, r2.word, { isUrdu: false });" in j01, "REGRESSION [v92 #9]: Legacy rhyme loop strict delegation missing in 01-core-app.js!")
+    check("rd.listenerCount = Math.max(Number(rd.listenerCount || 0), Number(_prevRmEdge.listenerCount || 0));" in j09 and "kickedPeers: {}, muteAllAt: 0," in wrk and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v92 #10]: Swar-Sabha Edge listenerCount preservation, Worker kickedPeers init, v1-0-55 or epoch 1801400000092 missing!")
+
+    check("Strict Multi-Word Radeef-Aware Pair Matcher" in j05_c and "while (ia > 0 && ib > 0 && rStrip < 4" in j05_c, "REGRESSION [v92 #11]: pairEndMatch blind-true Radeef bug returned in 05-arooz!")
+    check('ssState.myRole = targetRole;\n      if (targetRole === "cohost")' in j09, "REGRESSION [v92 #12]: ssAcceptStageInvite pre-mic cohostPeerIds leak returned in 09-swarsabha!")
+
+
+    # 66. v93 Perfected Deep-Audit Invariants (6 checks -> 426 total!)
+    check('s.replace(/ङ्([कखगघ])/g, "ं$1")' in j05_c and 's.replace(/ङ्([कखगघ])/g, "ं$1")' in j04 and '.replace(/यी$/, "ई")' in j05_c, "REGRESSION [v93 #1]: Panchamakshar <-> Anusvara or यी/ई normalization missing in 04/05!")
+    check("var ic1 = u1.length - 2, ic2 = u2.length - 2;" in j05_c and "var ic1 = u1.length - 2, ic2 = u2.length - 2;" in j04 and "while (kc < u1.length" not in j05_c and "while (ko < u1.length" not in j05_c, "REGRESSION [v93 #2]: Greedy syllable over-comparison loop returned in compareQafiyaPro / compareQafiyaStrict135!")
+    check("Same silent-schwa coda consonant before suffix" in j05_c and "var pv1 = (sp1.halant && st1.length >= 3)" in j04, "REGRESSION [v93 #3]: Silent-schwa stem vowel check (चुनते/बनते, लिखना/रखना) missing!")
+    check('String myCallEm = getSharedPreferences("kc_push_prefs", MODE_PRIVATE).getString("user_email", "");' in read("native-src/android/java/KavyaFirebaseMessagingService.java"), "REGRESSION [v93 #4]: Multi-device self-call ring guard missing in KavyaFirebaseMessagingService.java!")
+    check("if (ssState._endingRoomId === roomId) return;" in j09 and 'ssState._endingRoomId = "";' in j09, "REGRESSION [v93 #5]: ssEndSabhaForAll double-tap guard missing in 09-swarsabha!")
+    check("if (_callAudioCtx) { try { _callAudioCtx.close(); } catch (eAc) {} _callAudioCtx = null; }" in j01 and "kavya-chaupal-v93-perfected-v1-0-56" in wrk and "KC_BUILD_EPOCH = 1801400000093" in idx, "REGRESSION [v93 #6]: _callAudioCtx teardown, Worker v1-0-56 or epoch 1801400000093 missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

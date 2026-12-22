@@ -1619,17 +1619,28 @@
   function kcFindRhymesForWord(rawWord) {
     var target = String(rawWord || "").trim().replace(/[^ऀ-ॿ]/g, "");
     if (!target) return { target: "", exact: [], qafiya: [] };
-    var tInfo = kcGetHindiRhymeTail(target);
     var lex = kcGetExpandedLexicon();
     var exact = [], qafiya = [];
+    var hasMasterCmp = !!(window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function");
+    var tInfo = hasMasterCmp ? null : kcGetHindiRhymeTail(target);
     lex.forEach(function(w) {
-      if (w === target) return;
+      if (!w || w === target) return;
+      if (hasMasterCmp) {
+        var cHi = window.KC_AROOZ_API.compareQafiya(target, w, { isUrdu: false });
+        if (cHi && cHi.ok && cHi.dosh !== "eeta") {
+          exact.push({ word: w, score: 80 + Math.min(25, (cHi.ko || 1) * 10) });
+          return;
+        }
+        var cUr = window.KC_AROOZ_API.compareQafiya(target, w, { isUrdu: true });
+        if (cUr && cUr.ok && cUr.dosh !== "eeta") {
+          qafiya.push({ word: w, score: 60 });
+        }
+        return;
+      }
       var wi = kcGetHindiRhymeTail(w);
       if (tInfo.exact3.length >= 3 && wi.exact3 === tInfo.exact3) {
         exact.push({ word: w, score: 100 });
-      } else if (tInfo.exact2.length >= 2 && wi.exact2 === tInfo.exact2) {
-        exact.push({ word: w, score: 80 });
-      } else if (wi.lastChar === tInfo.lastChar && wi.lastMatra === tInfo.lastMatra) {
+      } else if (tInfo.exact2.length >= 2 && wi.exact2 === tInfo.exact2 && wi.lastMatra === tInfo.lastMatra) {
         qafiya.push({ word: w, score: 55 });
       }
     });
@@ -2240,7 +2251,9 @@
                 customCover: p.customCover || finalHttpUrl,
                 coverLocked: true,
                 coverUpdatedAt: Date.now()
-              }, { merge: true }).catch(function() {});
+              }, { merge: true }).then(function() {
+                if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems");
+              }).catch(function() {});
             } catch (ePersist) {}
           }
         }

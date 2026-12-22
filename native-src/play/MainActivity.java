@@ -11,6 +11,7 @@ import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -19,6 +20,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
@@ -50,6 +53,10 @@ public class MainActivity extends BridgeActivity {
     private boolean kcInCallAudioMode = false;
     private int kcSavedCallVol = -1;
     private int kcBareLoudspeakerGuardLvl = 0;
+    private boolean kcLastHeadsetState = false;
+    private boolean kcLastWantSpeaker = true;
+    private final Object kcAudioLock = new Object();
+    private AudioDeviceCallback kcAudioDevCb = null;
     private volatile boolean kcOngoingCallActive = false;
     private volatile boolean kcOngoingCallIsVideo = false;
     private volatile String kcOngoingCallPeer = "";
@@ -75,6 +82,7 @@ public class MainActivity extends BridgeActivity {
     }
 
     private String kcApplyCallAudioRouting(boolean wantSpeaker) {
+        synchronized (kcAudioLock) {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return "unknown";
@@ -96,18 +104,54 @@ public class MainActivity extends BridgeActivity {
             }
             am.setMode(AudioManager.MODE_IN_COMMUNICATION);
             runOnUiThread(() -> { try { setVolumeControlStream(AudioManager.STREAM_VOICE_CALL); } catch (Throwable ignored) {} });
+            kcLastWantSpeaker = wantSpeaker;
             boolean hasHeadset = kcHasExternalHeadset(am);
+            kcLastHeadsetState = hasHeadset;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && kcAudioDevCb == null) {
+                try {
+                    kcAudioDevCb = new AudioDeviceCallback() {
+                        @Override
+                        public void onAudioDevicesAdded(AudioDeviceInfo[] addedDevices) {
+                            if (!kcInCallAudioMode) return;
+                            try {
+                                AudioManager amCb = (AudioManager) getSystemService(AUDIO_SERVICE);
+                                if (amCb == null) return;
+                                boolean curHsCb = kcHasExternalHeadset(amCb);
+                                if (curHsCb != kcLastHeadsetState) {
+                                    kcApplyCallAudioRouting(kcLastWantSpeaker);
+                                    if (curHsCb) kcApplyBareLoudspeakerGuard(0);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                        @Override
+                        public void onAudioDevicesRemoved(AudioDeviceInfo[] removedDevices) {
+                            if (!kcInCallAudioMode) return;
+                            try {
+                                AudioManager amCb = (AudioManager) getSystemService(AUDIO_SERVICE);
+                                if (amCb == null) return;
+                                boolean curHsCb = kcHasExternalHeadset(amCb);
+                                if (curHsCb != kcLastHeadsetState) {
+                                    kcApplyCallAudioRouting(kcLastWantSpeaker);
+                                }
+                            } catch (Throwable ignored) {}
+                        }
+                    };
+                    am.registerAudioDeviceCallback(kcAudioDevCb, new Handler(Looper.getMainLooper()));
+                } catch (Throwable ignored) {}
+            }
             if (hasHeadset) {
                 am.setSpeakerphoneOn(false);
                 if (Build.VERSION.SDK_INT >= 31) {
                     try {
+                        boolean hsRouted31 = false;
                         for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
                             int t = d.getType();
-                            if (t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26) {
-                                am.setCommunicationDevice(d);
+                            if (t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26) {
+                                hsRouted31 = am.setCommunicationDevice(d);
                                 break;
                             }
                         }
+                        if (!hsRouted31) am.clearCommunicationDevice();
                     } catch (Throwable ignored) {}
                 }
                 return "headset";
@@ -129,13 +173,19 @@ public class MainActivity extends BridgeActivity {
         } catch (Throwable ignored) {
             return wantSpeaker ? "speaker" : "earpiece";
         }
+        }
     }
 
     private void kcApplyBareLoudspeakerGuard(int level) {
+        synchronized (kcAudioLock) {
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return;
-            if (kcHasExternalHeadset(am)) level = 0;
+            boolean curHs = kcHasExternalHeadset(am);
+            if (kcInCallAudioMode && curHs != kcLastHeadsetState) {
+                kcApplyCallAudioRouting(kcLastWantSpeaker);
+            }
+            if (curHs) level = 0;
             if (level == kcBareLoudspeakerGuardLvl) return;
             int stream = AudioManager.STREAM_VOICE_CALL;
             int maxV = am.getStreamMaxVolume(stream);
@@ -154,13 +204,19 @@ public class MainActivity extends BridgeActivity {
             am.setStreamVolume(stream, Math.min(kcSavedCallVol, capV), 0);
             kcBareLoudspeakerGuardLvl = level;
         } catch (Throwable ignored) {}
+        }
     }
 
     private void kcReleaseCallAudioRouting() {
+        synchronized (kcAudioLock) {
         kcApplyBareLoudspeakerGuard(0);
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && kcAudioDevCb != null) {
+                    try { am.unregisterAudioDeviceCallback(kcAudioDevCb); } catch (Throwable ignored) {}
+                    kcAudioDevCb = null;
+                }
                 if (Build.VERSION.SDK_INT >= 31) {
                     try { am.clearCommunicationDevice(); } catch (Throwable ignored) {}
                 }
@@ -176,6 +232,7 @@ public class MainActivity extends BridgeActivity {
             }
             kcInCallAudioMode = false;
         } catch (Throwable ignored) {}
+        }
     }
 
     private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {

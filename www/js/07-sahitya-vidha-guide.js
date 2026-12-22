@@ -124,7 +124,7 @@
       ia--; ib--;
     }
     var sa = wa[ia], sb = wb[ib];
-    var cmp = window.KC_AROOZ_API.compareQafiya(sa, sb);
+    var cmp = window.KC_AROOZ_API.compareQafiya(sa, sb, { isUrdu: false });
     return {
       ok: !!cmp.ok,
       dosh: cmp.dosh || "",
@@ -210,7 +210,7 @@
         for (var j = i + 1; j < bodyLines.length; j++) {
           var wi = cleanEndingWord(bodyLines[i]), wj = cleanEndingWord(bodyLines[j]);
           if (wi && wj && wi !== wj) {
-            var ic = window.KC_AROOZ_API.compareQafiya(wi, wj);
+            var ic = window.KC_AROOZ_API.compareQafiya(wi, wj, { isUrdu: false });
             if (ic.ok && !ic.dosh) {
               intRhymes.push("‘" + wi + "’ ↔ ‘" + wj + "’");
             }

@@ -162,6 +162,7 @@ public class KavyaBroadcastAudioMixer {
 
             File tmp = new File(dir, safeName + ".tmp");
             HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+            conn.setInstanceFollowRedirects(true);
             conn.setConnectTimeout(10000);
             conn.setReadTimeout(20000);
             conn.setRequestProperty("User-Agent", "KavyaChaupal-Studio/1.0.1");

@@ -725,45 +725,68 @@
 
   window.kcAdminAddShabdakoshWord = function() {
     var curQ = (document.getElementById("kc-dict-search-input") && document.getElementById("kc-dict-search-input").value.trim()) || "";
-    var w = prompt("शब्दकोश में जोड़ने हेतु शब्द लिखें (हिंदी या उर्दू):", curQ);
-    if (!w || !w.trim()) return;
-    var cleanW = w.trim();
-    var m = prompt("‘" + cleanW + "’ का सटीक हिंदी अर्थ लिखें:");
-    if (!m || !m.trim()) return;
-    var origRaw = prompt("मूल भाषा लिखें — ‘उ’ (उर्दू/फ़ारसी), ‘अव’ (अवधी/ब्रज/लोकभाषा) या ‘हिं’ (हिंदी/तत्सम):", /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(cleanW) ? "उ" : "हिं");
-    var oTrim = origRaw ? origRaw.trim() : "";
-    var orig = oTrim.indexOf("उ") === 0 ? "उ" : (oTrim.indexOf("अव") === 0 ? "अव" : "हिं");
-    var hRaw = prompt("हिंदी पर्यायवाची लिखें (अल्पविराम से अलग करें, वैकल्पिक):", "") || "";
-    var uRaw = prompt("उर्दू पर्यायवाची / समतुल्य लिखें (अल्पविराम से अलग करें, वैकल्पिक):", "") || "";
-    var ant = prompt("विलोम शब्द (वैकल्पिक):", "") || "";
-    var hArr = hRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
-    var uArr = uRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
-
-    var rec = {
-      id: cleanW,
-      word: cleanW,
-      meaning: m.trim(),
-      origin: orig,
-      hindiSyns: hArr,
-      urduSyns: uArr,
-      antonym: ant.trim(),
-      updatedAt: Date.now()
+    var old = document.getElementById("kc-shabdakosh-add-modal");
+    if (old) old.remove();
+    var isUrGuess = /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(curQ);
+    var ov = document.createElement("div");
+    ov.id = "kc-shabdakosh-add-modal";
+    ov.className = "modal-overlay open";
+    ov.style.zIndex = "999996";
+    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+    ov.innerHTML =
+      '<div class="modal-sheet" style="max-width:480px;">' +
+        '<div class="modal-head">' +
+          '<h3 class="modal-title">📚 महा-शब्दकोश में नया शब्द जोड़ें</h3>' +
+          '<button type="button" class="close-btn" data-kc-da-close="1">✕</button>' +
+        '</div>' +
+        '<div class="modal-body" style="text-align:left;">' +
+          '<div class="field"><label>शब्द (हिंदी या उर्दू) *</label><input id="kc-da-word" value="' + esc(curQ) + '" placeholder="जैसे: सारस्वत, महफ़िल…" /></div>' +
+          '<div class="field"><label>सटीक हिंदी अर्थ *</label><textarea id="kc-da-meaning" style="min-height:60px;" placeholder="शब्द का स्पष्ट हिंदी अर्थ लिखें…"></textarea></div>' +
+          '<div class="field"><label>मूल भाषा</label><select id="kc-da-origin">' +
+            '<option value="हिं"' + (!isUrGuess ? ' selected' : '') + '>हिं (हिंदी / तत्सम)</option>' +
+            '<option value="उ"' + (isUrGuess ? ' selected' : '') + '>उ (उर्दू / फ़ारसी)</option>' +
+            '<option value="अव">अव (अवधी / ब्रज / लोकभाषा)</option>' +
+          '</select></div>' +
+          '<div class="field"><label>हिंदी पर्यायवाची (अल्पविराम से अलग करें, वैकल्पिक)</label><input id="kc-da-hsyns" placeholder="जैसे: सभा, गोष्ठी" /></div>' +
+          '<div class="field"><label>उर्दू पर्यायवाची / समतुल्य (वैकल्पिक)</label><input id="kc-da-usyns" placeholder="जैसे: बज़्म, अंजुमन" /></div>' +
+          '<div class="field"><label>विलोम शब्द (वैकल्पिक)</label><input id="kc-da-ant" placeholder="वैकल्पिक" /></div>' +
+          '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">' +
+            '<button type="button" class="action-btn" data-kc-da-close="1">रद्द करें</button>' +
+            '<button type="button" class="action-btn primary" id="kc-da-save-btn">💾 शब्द सहेजें</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    ov.querySelectorAll("[data-kc-da-close]").forEach(function(b) { b.onclick = function() { ov.remove(); }; });
+    document.body.appendChild(ov);
+    var svBtn = document.getElementById("kc-da-save-btn");
+    if (svBtn) svBtn.onclick = function() {
+      var cleanW = ((document.getElementById("kc-da-word") || {}).value || "").trim();
+      var meanTxt = ((document.getElementById("kc-da-meaning") || {}).value || "").trim();
+      if (!cleanW || !meanTxt) { if (typeof showToast === "function") showToast("कृपया शब्द और उसका हिंदी अर्थ दोनों लिखें"); return; }
+      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिं").trim();
+      var hRaw = ((document.getElementById("kc-da-hsyns") || {}).value || "").trim();
+      var uRaw = ((document.getElementById("kc-da-usyns") || {}).value || "").trim();
+      var ant = ((document.getElementById("kc-da-ant") || {}).value || "").trim();
+      var hArr = hRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
+      var uArr = uRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
+      var rec = { id: cleanW, word: cleanW, meaning: meanTxt, origin: orig, hindiSyns: hArr, urduSyns: uArr, antonym: ant, updatedAt: Date.now() };
+      ov.remove();
+      window.kcApplyCloudShabdakosh([rec]);
+      if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+        db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(cleanW).set(rec, { merge: true }).then(function() {
+          if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("shabdakosh");
+          if (typeof showToast === "function") showToast("☁️ ‘" + cleanW + "’ क्लाउड महा-शब्दकोश में सभी पाठकों हेतु सेव हुआ ✓");
+        }).catch(function() {
+          if (typeof showToast === "function") showToast("✓ ‘" + cleanW + "’ लोकल शब्दकोश में सहेजा गया");
+        });
+      } else if (typeof showToast === "function") {
+        showToast("✓ ‘" + cleanW + "’ शब्दकोश में जुड़ गया");
+      }
+      dictModalState.query = cleanW;
+      var inp = document.getElementById("kc-dict-search-input");
+      if (inp) inp.value = cleanW;
+      runDictSearchNow(cleanW, false);
     };
-    window.kcApplyCloudShabdakosh([rec]);
-    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
-      db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(cleanW).set(rec, { merge: true }).then(function() {
-        if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("shabdakosh");
-        if (typeof showToast === "function") showToast("☁️ ‘" + cleanW + "’ क्लाउड महा-शब्दकोश में सभी पाठकों हेतु सेव हुआ ✓");
-      }).catch(function() {
-        if (typeof showToast === "function") showToast("✓ ‘" + cleanW + "’ लोकल शब्दकोश में सहेजा गया");
-      });
-    } else if (typeof showToast === "function") {
-      showToast("✓ ‘" + cleanW + "’ शब्दकोश में जुड़ गया");
-    }
-    dictModalState.query = cleanW;
-    var inp = document.getElementById("kc-dict-search-input");
-    if (inp) inp.value = cleanW;
-    runDictSearchNow(cleanW, false);
   };
 
   function runDictSearchNow(rawQ, forceOnline) {

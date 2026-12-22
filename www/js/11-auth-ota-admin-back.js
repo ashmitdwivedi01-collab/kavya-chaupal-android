@@ -487,8 +487,10 @@
     // ZERO-QUOTA-BURN TARGETED LOOKUP: Reads max 3 docs per collection (~4 reads total instead of scanning 600+ docs!)
     var jobs = [
       rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
+      rootRef.doc("poets").collection("items").where("linkedEmails", "array-contains", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
       rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("pendingPoets", s); }).catch(function() {}),
       rootRef.doc("admins").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
+      rootRef.doc("admins").collection("items").where("linkedEmails", "array-contains", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
       rootRef.doc("social_users").collection("items").where("email", "==", em).limit(3).get().then(function(s) { mergeById("socialUsers", s); }).catch(function() {})
     ];
     Promise.all(jobs).then(function() {
@@ -2484,7 +2486,8 @@
     var boundEm = kcResolveCurrentLoginEmail("");
     var hasToken = !!(st.fcmToken && st.fcmToken.length > 15);
     var isMi = /xiaomi|redmi|poco|mi/i.test(st.manufacturer || "");
-    var allGood = st.postNotifications && st.fullScreenIntent && st.batteryUnrestricted && hasToken && !!boundEm;
+    var isPlaySafe = !!(window.KC_PLAY_STORE_BUILD || st.playStoreBuild);
+    var allGood = st.postNotifications && st.fullScreenIntent && (isPlaySafe || st.batteryUnrestricted) && hasToken && !!boundEm;
 
     var pill = function(ok, yesTxt, noTxt) {
       return "<span style=\"padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; " +
@@ -3657,6 +3660,14 @@
       return;
     }
 
+    var safetyOv = document.getElementById("kc-play-safety-modal");
+    if (safetyOv) { safetyOv.remove(); return; }
+    var ssSheet = document.getElementById("ss-action-sheet-ov");
+    if (ssSheet) {
+      if (typeof window.ssCloseActionSheet === "function") window.ssCloseActionSheet();
+      else ssSheet.remove();
+      return;
+    }
     var ssOv = document.getElementById("kc-ss24-overlay") || document.getElementById("kc-swarsabha-overlay");
     if (ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized")) {
       var ssDr = document.getElementById("ss24-drawer") || document.getElementById("ss-drawer");
@@ -4214,26 +4225,43 @@
         }, 700);
         return;
       }
-      // Check live room vs archived replay in Firestore
-      if (window.db && typeof ROOT_COL !== "undefined") {
-        db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items").doc(dl.dlId).get().then(function(snap) {
-          if (snap && snap.exists) {
-            var rd = snap.data() || {};
-            if (rd.active === false || rd.status === "ended") {
-              if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
-              if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+      // KV-FIRST DEEP LINK CHECK (30ms, works even if Firestore is slow or 429!)
+      var dlWBase = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+      var fallbackFsDeepLink = function() {
+        if (window.db && typeof ROOT_COL !== "undefined") {
+          db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items").doc(dl.dlId).get().then(function(snap) {
+            if (snap && snap.exists) {
+              var rd = snap.data() || {};
+              if (rd.active === false || rd.status === "ended") {
+                if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
+                if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+              } else if (typeof window.joinSwarSabhaRoom === "function") {
+                window.joinSwarSabhaRoom(dl.dlId);
+              }
             } else if (typeof window.joinSwarSabhaRoom === "function") {
               window.joinSwarSabhaRoom(dl.dlId);
             }
-          } else if (typeof window.joinSwarSabhaRoom === "function") {
-            window.joinSwarSabhaRoom(dl.dlId);
+          }).catch(function() {
+            if (typeof window.joinSwarSabhaRoom === "function") window.joinSwarSabhaRoom(dl.dlId);
+          });
+        } else if (typeof window.joinSwarSabhaRoom === "function") {
+          setTimeout(function() { window.joinSwarSabhaRoom(dl.dlId); }, 450);
+        }
+      };
+      fetch(dlWBase + "/sfu/room/state?roomId=" + encodeURIComponent(dl.dlId), { method: "GET", cache: "no-store" })
+        .then(function(rD) { return rD.ok ? rD.json().catch(function() { return null; }) : null; })
+        .then(function(jD) {
+          if (jD && jD.ok && jD.exists) {
+            if (jD.active === false || jD.status === "ended") {
+              if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
+              if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+            } else if (typeof window.joinSwarSabhaRoom === "function") {
+              window.joinSwarSabhaRoom(dl.dlId, undefined, Object.assign({ id: dl.dlId }, jD));
+            }
+            return;
           }
-        }).catch(function() {
-          if (typeof window.joinSwarSabhaRoom === "function") window.joinSwarSabhaRoom(dl.dlId);
-        });
-      } else if (typeof window.joinSwarSabhaRoom === "function") {
-        setTimeout(function() { window.joinSwarSabhaRoom(dl.dlId); }, 450);
-      }
+          fallbackFsDeepLink();
+        }).catch(fallbackFsDeepLink);
       return;
     }
 

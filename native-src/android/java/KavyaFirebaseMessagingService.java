@@ -37,6 +37,12 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
         if ("call".equals(type)) type = "incoming_call";
 
         if ("incoming_call".equals(type)) {
+            if (data != null && data.get("excludeEmail") != null && data.get("excludeEmail").trim().length() > 0) {
+                try {
+                    String myCallEm = getSharedPreferences("kc_push_prefs", MODE_PRIVATE).getString("user_email", "");
+                    if (myCallEm != null && myCallEm.trim().equalsIgnoreCase(data.get("excludeEmail").trim())) return;
+                } catch (Throwable ignored) {}
+            }
             try {
                 String tsStr = data != null ? data.get("ts") : null;
                 if (tsStr != null && tsStr.length() > 0) {

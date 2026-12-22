@@ -560,6 +560,12 @@
 
   function compareQafiyaPairV44(w1, w2, isUrduMode) {
     if (!w1 || !w2) return { status: "missing", msg: "तुकांत (समांत) शब्द अपूर्ण है।" };
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      var _pV44 = window.KC_AROOZ_API.compareQafiya(w1, w2, { isUrdu: !!isUrduMode });
+      if (_pV44.dosh === "eeta") return { status: "duplicate", msg: _pV44.reason };
+      if (_pV44.ok) return { status: "ok", msg: _pV44.reason };
+      return { status: _pV44.dosh || "mismatch", msg: _pV44.reason };
+    }
     if (w1 === w2) return { status: "duplicate", msg: "क़ाफ़िया पुनरावृत्ति दोष (ईता): ‘" + w1 + "’ शब्द ही दोहराया गया है। क़ाफ़िया में समान ध्वनि वाले भिन्न शब्द रखें।" };
     var p1 = wordToPhonemesV44(w1), p2 = wordToPhonemesV44(w2);
     if (p1.length && p2.length) {
@@ -2794,6 +2800,12 @@
 
   function compareQafiya46(w1, w2, isUrdu) {
     if (!w1 || !w2) return { status: "missing", msg: "तुकांत शब्द अपूर्ण है।" };
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      var _pV46 = window.KC_AROOZ_API.compareQafiya(w1, w2, { isUrdu: !!isUrdu });
+      if (_pV46.dosh === "eeta") return { status: "duplicate", msg: _pV46.reason };
+      if (_pV46.ok) return { status: "ok", msg: _pV46.reason };
+      return { status: _pV46.dosh || "mismatch", msg: _pV46.reason };
+    }
     if (w1 === w2) return { status: "duplicate", msg: "क़ाफ़िया पुनरावृत्ति दोष (ईता): ‘" + w1 + "’ शब्द ही दोहराया गया है।" };
     var p1 = wordPhonemes46(w1), p2 = wordPhonemes46(w2);
     if (p1.length && p2.length) {
@@ -5886,19 +5898,30 @@
   var VOWEL_SIGNS_135 = { "ा": "आ", "ि": "इ", "ी": "ई", "ु": "उ", "ू": "ऊ", "ृ": "ऋ", "े": "ए", "ै": "ऐ", "ो": "ओ", "ौ": "औ" };
   var IND_VOWELS_135 = { "अ": "अ", "आ": "आ", "इ": "इ", "ई": "ई", "उ": "उ", "ऊ": "ऊ", "ऋ": "ऋ", "ए": "ए", "ऐ": "ऐ", "ओ": "ओ", "औ": "औ" };
 
+  // STRICT VOWEL PRESERVATION (v92): NEVER collapse short इ/ई or उ/ऊ (prevents दिन/दीन, कुल/कूल, किला/गीला false rhymes!)
   function normVowel135(v) {
-    if (v === "इ" || v === "ई") return "ई";
-    if (v === "उ" || v === "ऊ") return "ऊ";
-    return v;
+    return String(v || "");
+  }
+
+  function normTukWord135(w) {
+    var s = String(w || "")
+      .replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग").replace(/ज़/g, "ज")
+      .replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ").replace(/य़/g, "य")
+      .replace(/[^ऀ-ॿ]/g, "").replace(/\u093C/g, "");
+    s = s.replace(/ङ्([कखगघ])/g, "ं$1").replace(/ञ्([चछजझ])/g, "ं$1").replace(/ण्([टठडढ])/g, "ं$1").replace(/न्([तथदध])/g, "ं$1").replace(/म्([पफबभ])/g, "ं$1");
+    return s.replace(/िये$/, "िए").replace(/यी$/, "ई").replace(/यें$/, "एं").replace(/येँ$/, "एँ").replace(/ये$/, "ए");
   }
 
   function wordToCV135(word) {
-    var s = String(word || "").replace(/़/g, "").trim();
+    var s = normTukWord135(word);
     var units = [];
     for (var i = 0; i < s.length; i++) {
       var ch = s[i];
       if (ch === "्") {
-        if (units.length && units[units.length - 1].v === "अ") units[units.length - 1].v = "";
+        if (units.length && units[units.length - 1].v === "अ") {
+          units[units.length - 1].v = "";
+          units[units.length - 1].halant = true;
+        }
         continue;
       }
       if (ch === "ं" || ch === "ँ") {
@@ -5910,11 +5933,11 @@
         continue;
       }
       if (IND_VOWELS_135[ch]) {
-        units.push({ c: "", v: IND_VOWELS_135[ch], nasal: false });
+        units.push({ c: "", v: IND_VOWELS_135[ch], nasal: false, halant: false });
         continue;
       }
       if (/[\u0915-\u0939\u0958-\u095F]/.test(ch)) {
-        units.push({ c: ch, v: "अ", nasal: false });
+        units.push({ c: ch, v: "अ", nasal: false, halant: false });
       }
     }
     return units;
@@ -5924,104 +5947,196 @@
     var units = wordToCV135(word);
     if (!units.length) return { key: "", looseKey: "", vowelEnd: false };
     var last = units[units.length - 1];
-    if (last.c && last.v === "अ" && !last.nasal) {
-      var prevV = "";
-      for (var p = units.length - 2; p >= 0; p--) {
-        if (units[p].v) { prevV = normVowel135(units[p].v) + (units[p].nasal ? "ं" : ""); break; }
-      }
-      return { key: prevV + "+" + last.c, looseKey: normVowel135(prevV.replace("ं", "")) + "+" + last.c, vowelEnd: false };
+    if (last.c && last.v === "अ" && !last.nasal && !last.halant) {
+      var qaid135 = "";
+      var idxC = units.length - 2;
+      if (idxC >= 0 && units[idxC].halant) { qaid135 = units[idxC].c + "्"; idxC--; }
+      var prevV = (idxC >= 0 && units[idxC].v) ? (units[idxC].v + (units[idxC].nasal ? "ं" : "")) : "";
+      return { key: prevV + "+" + qaid135 + "+" + last.c, looseKey: last.c, vowelEnd: false };
     }
-    var endV = normVowel135(last.v) + (last.nasal ? "ं" : "");
-    var prevV2 = "";
-    for (var p2 = units.length - 2; p2 >= 0; p2--) {
-      if (units[p2].v) { prevV2 = normVowel135(units[p2].v); break; }
-    }
-    if (!last.c) return { key: prevV2 + "+" + endV, looseKey: endV, vowelEnd: true };
-    return { key: prevV2 + "+" + last.c + "+" + endV, looseKey: last.c + "+" + endV, vowelEnd: true };
+    var endV = last.v + (last.nasal ? "ं" : "");
+    var qaidO = "";
+    var idxO = units.length - 2;
+    if (idxO >= 0 && units[idxO].halant) { qaidO = units[idxO].c + "्"; idxO--; }
+    var prevV2 = (idxO >= 0 && units[idxO].v) ? (units[idxO].v + (units[idxO].nasal ? "ं" : "")) : "";
+    if (!last.c) return { key: prevV2 + "+" + qaidO + "+" + endV, looseKey: endV, vowelEnd: true };
+    return { key: prevV2 + "+" + qaidO + "+" + last.c + "+" + endV, looseKey: last.c + "+" + endV, vowelEnd: true };
   }
 
-  function qafiyasRhyme135(q1, q2) {
-    if (!q1 || !q2) return false;
-    var w1 = String(q1).replace(/़/g, "").trim();
-    var w2 = String(q2).replace(/़/g, "").trim();
-    if (!w1 || !w2) return false;
-    if (w1 === w2) return true;
-    // Handle 'लीजिये / कीजिये / दीजिए / कीजिए' (इये / ईजिये / ीजिए equivalence)
-    var n1 = w1.replace(/ये$/, "ए").replace(/ि/g, "ी"), n2 = w2.replace(/ये$/, "ए").replace(/ि/g, "ी");
-    if (n1.length >= 3 && n2.length >= 3 && n1.slice(-3) === n2.slice(-3)) return true;
-    var s1 = getQafiyaSig135(w1), s2 = getQafiyaSig135(w2);
-    if (!s1.key || !s2.key) return false;
-    if (s1.key === s2.key) return true;
-    if (s1.looseKey === s2.looseKey) {
-      if (!s1.vowelEnd && !s2.vowelEnd) return true;
-      if (s1.vowelEnd && s2.vowelEnd && s1.looseKey.indexOf("+") !== -1) {
-        var vE = s1.looseKey.split("+")[1];
-        if (vE === "ई" || vE === "ऊ" || vE === "ए" || vE === "ओ" || vE === "आ") return true;
+  var GRAM_SUF_135 = ["वाला", "वाली", "वाले", "एगा", "एगी", "ेंगे", "कर", "पन", "दार", "वान", "हीन", "ता", "ती", "ते", "ना", "नी", "ने", "ओं", "यों"];
+
+  function compareQafiyaStrict135(q1, q2, opts) {
+    var cfg = (opts && typeof opts === "object") ? opts : {};
+    var isUrduMode = !!cfg.isUrdu;
+    var reqSharedCons = !!cfg.requireSharedCons;
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      return window.KC_AROOZ_API.compareQafiya(q1, q2, { isUrdu: isUrduMode, requireSharedCons: reqSharedCons });
+    }
+    var n1 = normTukWord135(q1), n2 = normTukWord135(q2);
+    if (!n1 || !n2) return { ok: false, dosh: "missing", ko: 0, reason: "तुकांत शब्द अनुपलब्ध" };
+    if (n1 === n2) return { ok: true, dosh: "eeta", ko: 99, reason: "ईता / पुनरुक्ति दोष: ‘" + q1 + "’ दोहराया गया है" };
+    var u1 = wordToCV135(n1), u2 = wordToCV135(n2);
+    if (!u1.length || !u2.length) return { ok: false, dosh: "mismatch", ko: 0, reason: "तुक-साम्य नहीं मिला" };
+    for (var si = 0; si < GRAM_SUF_135.length; si++) {
+      var suf = GRAM_SUF_135[si];
+      if (n1.length > suf.length && n2.length > suf.length && n1.slice(-suf.length) === suf && n2.slice(-suf.length) === suf) {
+        var st1 = wordToCV135(n1.slice(0, n1.length - suf.length)), st2 = wordToCV135(n2.slice(0, n2.length - suf.length));
+        if (st1.length && st2.length) {
+          var su1 = st1[st1.length - 1], su2 = st2[st2.length - 1];
+          if (su1.c && su2.c && su1.v === "अ" && su2.v === "अ" && !su1.nasal && !su2.nasal && !su1.halant && !su2.halant) {
+            if (su1.c !== su2.c) {
+              return { ok: false, dosh: "eeta_suffix_error", ko: 0, reason: "ईता / प्रत्यय-मात्र दोष: ‘" + q1 + "’ व ‘" + q2 + "’ में केवल ‘" + suf + "’ प्रत्यय मिल रहा है" };
+            }
+            if (st1.length >= 2 && st2.length >= 2) {
+              var sp1 = st1[st1.length - 2], sp2 = st2[st2.length - 2];
+              if (!!sp1.halant !== !!sp2.halant || (sp1.halant && sp1.c !== sp2.c)) {
+                return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: मूल धातु की हलंत संरचना असमान है" };
+              }
+              var pv1 = (sp1.halant && st1.length >= 3) ? st1[st1.length - 3] : sp1;
+              var pv2 = (sp2.halant && st2.length >= 3) ? st2[st2.length - 3] : sp2;
+              if ((pv1.v || "") !== (pv2.v || "")) {
+                return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + (pv1.v || "") + "’) बनाम ‘" + q2 + "’ (पूर्व स्वर ‘" + (pv2.v || "") + "’)" };
+              }
+              if (!!pv1.nasal !== !!pv2.nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: पूर्व अनुस्वार/चन्द्रबिन्दु असमान है" };
+            }
+          }
+        }
+        break;
       }
     }
-    return false;
+    var l1 = u1[u1.length - 1], l2 = u2[u2.length - 1];
+    var closed1 = !!(l1.c && l1.v === "अ" && !l1.nasal && !l1.halant);
+    var closed2 = !!(l2.c && l2.v === "अ" && !l2.nasal && !l2.halant);
+    if (closed1 !== closed2) return { ok: false, dosh: "mismatch", ko: 0, reason: "पदांत असमान (स्वरान्त बनाम व्यञ्जनान्त)" };
+    if (closed1) {
+      if (l1.c !== l2.c) return { ok: false, dosh: "ravi_break", ko: 0, reason: "अंतिम व्यंजन भिन्न (‘" + l1.c + "’ बनाम ‘" + l2.c + "’)" };
+      var ic1 = u1.length - 2, ic2 = u2.length - 2;
+      var q1c = (ic1 >= 0 && u1[ic1].halant) ? u1[ic1].c : "";
+      var q2c = (ic2 >= 0 && u2[ic2].halant) ? u2[ic2].c : "";
+      if (q1c !== q2c) {
+        return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: समान व्यंजन से पूर्व हलंत संरचना असमान है" };
+      }
+      if (q1c) ic1--;
+      if (q2c) ic2--;
+      var vc1 = ic1 >= 0 ? (u1[ic1].v || "") : "", vc2 = ic2 >= 0 ? (u2[ic2].v || "") : "";
+      var nc1 = ic1 >= 0 ? !!u1[ic1].nasal : false, nc2 = ic2 >= 0 ? !!u2[ic2].nasal : false;
+      if (vc1 !== vc2) return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + vc1 + "’) बनाम ‘" + q2 + "’ (पूर्व स्वर ‘" + vc2 + "’)" };
+      if (nc1 !== nc2) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: अनुस्वार/चन्द्रबिन्दु असमान है" };
+      return { ok: true, dosh: "", ko: 1, reason: "शुद्ध व्यञ्जनान्त तुकांत" };
+    }
+    if (l1.v !== l2.v) return { ok: false, dosh: "matra_tuk_dosh", ko: 0, reason: "अंतिम स्वर-मात्रा असमान (‘" + l1.v + "’ बनाम ‘" + l2.v + "’)" };
+    if (l1.nasal !== l2.nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: चन्द्रबिन्दु/अनुस्वार असमान है" };
+    var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
+    if (ko === 0 && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
+      return { ok: false, dosh: "vyanjan_tuk_dosh", ko: 0, reason: "अंतिम व्यंजन तुक-दोष: ‘" + q1 + "’ (‘" + l1.c + l1.v + "’) व ‘" + q2 + "’ (‘" + l2.c + l2.v + "’) में अंतिम व्यंजन भिन्न है" };
+    }
+    var io1 = u1.length - 2, io2 = u2.length - 2;
+    var q1o = (io1 >= 0 && u1[io1].halant) ? u1[io1].c : "";
+    var q2o = (io2 >= 0 && u2[io2].halant) ? u2[io2].c : "";
+    if (q1o !== q2o) {
+      return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: समान पदांत से पूर्व हलंत संरचना असमान है" };
+    }
+    if (q1o) io1--;
+    if (q2o) io2--;
+    if (io1 < 0 && io2 < 0) return { ok: true, dosh: "", ko: ko, reason: "शुद्ध एकाक्षरी स्वरान्त तुकांत" };
+    if ((io1 < 0) !== (io2 < 0)) return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा संरचना असमान है" };
+    var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
+    if (vo1 !== vo2) {
+      var sh1 = (vo1 === "अ" || vo1 === "इ" || vo1 === "उ"), sh2 = (vo2 === "अ" || vo2 === "इ" || vo2 === "उ");
+      if (isUrduMode && !reqSharedCons && sh1 && sh2 && (l1.v === "आ" || l1.v === "ई" || l1.v === "ऊ") && (ko === 0 || (l1.v === "आ" && l1.nasal))) {
+        return { ok: true, dosh: "", ko: ko, reason: "शुद्ध शास्त्रीय उर्दू स्वरान्त क़ाफ़िया" };
+      }
+      return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + vo1 + "’) और ‘" + q2 + "’ (पूर्व स्वर ‘" + vo2 + "’) में समान वर्ण ‘" + (ko >= 1 ? (l1.c + l1.v) : l1.v) + "’ से पूर्व की मात्रा असमान है" };
+    }
+    if (!!u1[io1].nasal !== !!u2[io2].nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "पूर्व अनुनासिकता दोष" };
+    return { ok: true, dosh: "", ko: ko, reason: "शुद्ध तुकांत" };
   }
 
-  function pairRadeefQafiya135(lineA, lineB) {
+  function qafiyasRhyme135(q1, q2, opts) {
+    var r = compareQafiyaStrict135(q1, q2, opts);
+    return !!(r && r.ok);
+  }
+
+  function pairRadeefQafiya135(lineA, lineB, opts) {
     var wa = cleanWords135(lineA), wb = cleanWords135(lineB);
     if (!wa.length || !wb.length) return { radeef: "", q1: "", q2: "", rhymes: false };
     var ia = wa.length - 1, ib = wb.length - 1, rad = [];
-    while (ia > 0 && ib > 0 && wa[ia] === wb[ib] && rad.length < 4) {
+    while (ia > 0 && ib > 0 && normTukWord135(wa[ia]) === normTukWord135(wb[ib]) && rad.length < 4) {
       rad.unshift(wa[ia]);
       ia--; ib--;
     }
     var q1 = wa[ia] || "", q2 = wb[ib] || "";
-    return { radeef: rad.join(" "), q1: q1, q2: q2, rhymes: qafiyasRhyme135(q1, q2) };
+    return { radeef: rad.join(" "), q1: q1, q2: q2, rhymes: qafiyasRhyme135(q1, q2, opts) };
   }
 
-  function linesRhyme135(lineA, lineB) {
+  function linesRhyme135(lineA, lineB, opts) {
     if (isSameOrNearTek135(lineA, lineB)) return true;
-    return pairRadeefQafiya135(lineA, lineB).rhymes;
+    return pairRadeefQafiya135(lineA, lineB, opts).rhymes;
   }
 
-  function analyzeRhymeGroup135(lines, idxs, labelPrefix) {
+  function analyzeRhymeGroup135(lines, idxs, labelPrefix, opts) {
     if (!idxs || !idxs.length) return { radeef: "", qafiyas: [], nonRhyming: [], issues: [] };
+    var cfg = (opts && typeof opts === "object") ? opts : {};
+    var isUrduGrp = !!cfg.isUrdu;
     var wList = idxs.map(function(i) { return cleanWords135(lines[i]); });
     var radWords = [];
     for (var step = 1; step <= 4; step++) {
       var cands = wList.map(function(ws) { return ws.length > step ? ws[ws.length - step] : ""; }).filter(Boolean);
       if (cands.length < Math.ceil(idxs.length * 0.6)) break;
-      var topW = modalVal135(cands);
-      var cnt = cands.filter(function(w) { return w === topW; }).length;
-      if (idxs.length >= 2 && cnt >= Math.ceil(idxs.length * 0.6)) radWords.unshift(topW);
-      else break;
+      var normCands = cands.map(normTukWord135);
+      var topNorm = modalVal135(normCands);
+      var cnt = normCands.filter(function(w) { return w === topNorm; }).length;
+      if (idxs.length >= 2 && cnt >= Math.ceil(idxs.length * 0.6)) {
+        var origTop = cands.find(function(w) { return normTukWord135(w) === topNorm; }) || topNorm;
+        radWords.unshift(origTop);
+      } else break;
     }
     var rLen = radWords.length;
+    var normRadStr = radWords.map(normTukWord135).join(" ");
     var qObjs = idxs.map(function(lineIdx, k) {
       var ws = wList[k];
-      var matchR = rLen > 0 && ws.length > rLen && ws.slice(ws.length - rLen).join(" ") === radWords.join(" ");
+      var matchR = rLen > 0 && ws.length > rLen && ws.slice(ws.length - rLen).map(normTukWord135).join(" ") === normRadStr;
       var qWord = matchR ? ws[ws.length - rLen - 1] : (ws.length ? ws[ws.length - 1] : "");
       return { lineNo: lineIdx + 1, idx: lineIdx, word: qWord, hasRadeef: matchR };
     });
-    var sigs = qObjs.map(function(q) { return getQafiyaSig135(q.word).key; }).filter(Boolean);
+
+    // Anchor = First two lines (Matla / Pratham Yugm) when they establish a valid rhyme; otherwise modal sig!
     var anchorQ = qObjs[0] ? qObjs[0].word : "";
-    if (sigs.length >= 2) {
-      var domSig = modalVal135(sigs);
-      var domObj = qObjs.find(function(q) { return getQafiyaSig135(q.word).key === domSig; });
-      if (domObj) anchorQ = domObj.word;
-    }
-    var nonRhyming = [], issues = [];
-    qObjs.forEach(function(q) {
-      var qOk = qafiyasRhyme135(anchorQ, q.word);
-      var rOk = (rLen === 0 || q.hasRadeef);
-      if (!qOk || !rOk) {
-        nonRhyming.push(q);
-        var pfx = labelPrefix ? (labelPrefix + " • ") : "";
-        if (!rOk) {
-          issues.push(pfx + "पंक्ति " + q.lineNo + " — रदीफ़/पदांत दोष: अंत में समान रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
-        } else {
-          var sAnc = getQafiyaSig135(anchorQ), sCur = getQafiyaSig135(q.word);
-          var doshType = (sAnc.looseKey && sCur.looseKey && sAnc.looseKey !== sCur.looseKey)
-            ? (sAnc.vowelEnd !== sCur.vowelEnd ? "स्वरांत/व्यंजनांत तुक-दोष" : "अंतिम स्वर-मात्रा तुक-दोष")
-            : "उपान्त्य स्वर/क़ाफ़िया-दोष";
-          issues.push(pfx + "पंक्ति " + q.lineNo + " — " + doshType + ": समांत ‘" + q.word + "’ प्रमुख तुक ‘" + anchorQ + "’ से नहीं मिला।");
+    var matlaLockedCons = false;
+    if (qObjs.length >= 2) {
+      var firstPairCmp = compareQafiyaStrict135(qObjs[0].word, qObjs[1].word, { isUrdu: isUrduGrp });
+      if (firstPairCmp.ok && firstPairCmp.dosh !== "eeta") {
+        anchorQ = qObjs[0].word;
+        if ((firstPairCmp.ko || 0) >= 1) matlaLockedCons = true;
+      } else {
+        var sigs = qObjs.map(function(q) { return getQafiyaSig135(q.word).key; }).filter(Boolean);
+        if (sigs.length >= 2) {
+          var domSig = modalVal135(sigs);
+          var domObj = qObjs.find(function(q) { return getQafiyaSig135(q.word).key === domSig; });
+          if (domObj) anchorQ = domObj.word;
         }
       }
+    }
+
+    var nonRhyming = [], issues = [], seenNormQ = {};
+    var pfx = labelPrefix ? (labelPrefix + " • ") : "";
+    qObjs.forEach(function(q, qPos) {
+      var rOk = (rLen === 0 || q.hasRadeef);
+      var cmp = (qPos === 0 && normTukWord135(q.word) === normTukWord135(anchorQ))
+        ? { ok: true, dosh: "", reason: "" }
+        : compareQafiyaStrict135(anchorQ, q.word, { isUrdu: isUrduGrp, requireSharedCons: matlaLockedCons });
+      var qOk = !!(cmp && cmp.ok);
+      var nq = normTukWord135(q.word);
+      if (!rOk) {
+        nonRhyming.push(q);
+        issues.push(pfx + "पंक्ति " + q.lineNo + " — रदीफ़/पदांत दोष: अंत में समान रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
+      } else if (!qOk) {
+        nonRhyming.push(q);
+        issues.push(pfx + "पंक्ति " + q.lineNo + " (‘" + (q.word || "—") + "’) — " + (cmp.reason || ("समांत ‘" + q.word + "’ प्रमुख तुक ‘" + anchorQ + "’ से नहीं मिला")) + "।");
+      } else if (nq && seenNormQ[nq]) {
+        issues.push(pfx + "पंक्ति " + q.lineNo + " — ईता / पुनरावृत्ति दोष: तुकांत शब्द ‘" + q.word + "’ पंक्ति " + seenNormQ[nq] + " में पहले आ चुका है।");
+      }
+      if (nq && !seenNormQ[nq]) seenNormQ[nq] = q.lineNo;
     });
     return {
       radeef: radWords.join(" "),
@@ -7893,7 +8008,7 @@
     if (vidhaType === "ग़ज़ल" || vidhaType === "गीतिका (विधा)") {
       var idxs = [0, 1];
       for (var i = 3; i < n; i += 2) idxs.push(i);
-      var gr = analyzeRhymeGroup135(lines, idxs, "");
+      var gr = analyzeRhymeGroup135(lines, idxs, "", { isUrdu: vidhaType === "ग़ज़ल" });
       return {
         scheme: vidhaType === "ग़ज़ल" ? "ग़ज़ल विधान (मतला 1-2 + प्रत्येक शेर का सानी मिसरा)" : "गीतिका विधा (मुखड़ा 1-2 + प्रत्येक युग्म की दूसरी पंक्ति)",
         radeef: gr.radeef ? ("‘" + gr.radeef + "’") : "ग़ैर-मुरद्दफ़ (बिना रदीफ़)", qafiyas: gr.qafiyas, issues: gr.issues, isChecked: true, isOptional: false
@@ -7901,27 +8016,32 @@
     }
     if (vidhaType === "मुक्तक") {
       var issM = n !== 4 ? ["मुक्तक में ठीक 4 पंक्तियाँ होती हैं (अभी " + n + " हैं)।"] : [];
-      var gM = analyzeRhymeGroup135(lines, n >= 4 ? [0, 1, 3] : [0, 1], "");
+      var gM = analyzeRhymeGroup135(lines, n >= 4 ? [0, 1, 3] : [0, 1], "", { isUrdu: false });
       issM = issM.concat(gM.issues);
-      if (n === 4 && linesRhyme135(lines[0], lines[2])) issM.push("मुक्तक सुझाव: तीसरी पंक्ति अतुकांत (AABA) रखने पर मुक्तक अधिक प्रभावी होता है।");
+      if (n === 4 && linesRhyme135(lines[0], lines[2], { isUrdu: false })) issM.push("मुक्तक सुझाव: तीसरी पंक्ति अतुकांत (AABA) रखने पर मुक्तक अधिक प्रभावी होता है।");
       return { scheme: "मुक्तक विधान (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gM.radeef ? ("‘" + gM.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gM.qafiyas, issues: issM, isChecked: true, isOptional: false };
     }
     if (vidhaType === "क़ता") {
       var issQ = n !== 4 ? ["क़ता में ठीक 4 मिसरे (2 शेर) होते हैं।"] : [];
-      var gQ = analyzeRhymeGroup135(lines, n >= 4 ? [1, 3] : [0, 1], "");
+      var gQ = analyzeRhymeGroup135(lines, n >= 4 ? [1, 3] : [0, 1], "", { isUrdu: true });
       return { scheme: "क़ता विधान (ABCB — पंक्ति 2 व 4 समतुकांत)", radeef: gQ.radeef ? ("‘" + gQ.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gQ.qafiyas, issues: issQ.concat(gQ.issues), isChecked: true, isOptional: false };
     }
     if (n === 2) {
-      var g2 = analyzeRhymeGroup135(lines, [0, 1], "");
+      var g2 = analyzeRhymeGroup135(lines, [0, 1], "", { isUrdu: false });
       return { scheme: "युग्म / शेर तुकांत (पंक्ति 1 व 2)", radeef: g2.radeef ? ("‘" + g2.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: g2.qafiyas, issues: g2.issues, isChecked: true, isOptional: false };
     }
     if (n === 4) {
-      var r01 = linesRhyme135(lines[0], lines[1]), r02 = linesRhyme135(lines[0], lines[2]), r03 = linesRhyme135(lines[0], lines[3]), r23 = linesRhyme135(lines[2], lines[3]), r13 = linesRhyme135(lines[1], lines[3]);
-      if (r01 && r02 && r03) { var ga = analyzeRhymeGroup135(lines, [0, 1, 2, 3], ""); return { scheme: "चतुष्पदी समतुकांत (AAAA)", radeef: ga.radeef ? ("‘" + ga.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: ga.qafiyas, issues: ga.issues, isChecked: true, isOptional: false }; }
-      if (r01 && r03 && !r02) { var gm = analyzeRhymeGroup135(lines, [0, 1, 3], ""); return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gm.radeef ? ("‘" + gm.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gm.qafiyas, issues: gm.issues, isChecked: true, isOptional: false }; }
-      if (r01 && r23) { var gp1 = analyzeRhymeGroup135(lines, [0, 1], ""), gp2 = analyzeRhymeGroup135(lines, [2, 3], ""); return { scheme: "युग्म समतुकांत (AABB — 1-2 व 3-4)", radeef: gp1.radeef || "युग्म समतुकांत", qafiyas: gp1.qafiyas.concat(gp2.qafiyas), issues: [], isChecked: true, isOptional: false }; }
-      if (r02 && r13) { var gb1 = analyzeRhymeGroup135(lines, [0, 2], ""), gb2 = analyzeRhymeGroup135(lines, [1, 3], ""); return { scheme: "एकांतर तुकांत (ABAB — 1-3 व 2-4)", radeef: gb2.radeef || "एकांतर समतुकांत", qafiyas: gb1.qafiyas.concat(gb2.qafiyas), issues: [], isChecked: true, isOptional: false }; }
-      if (r13 && !r01) { var gq = analyzeRhymeGroup135(lines, [1, 3], ""); return { scheme: "सम-चरण तुकांत (ABCB — पंक्ति 2 व 4)", radeef: gq.radeef ? ("‘" + gq.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gq.qafiyas, issues: gq.issues, isChecked: true, isOptional: false }; }
+      var r01 = linesRhyme135(lines[0], lines[1], { isUrdu: false }), r02 = linesRhyme135(lines[0], lines[2], { isUrdu: false }), r03 = linesRhyme135(lines[0], lines[3], { isUrdu: false }), r23 = linesRhyme135(lines[2], lines[3], { isUrdu: false }), r13 = linesRhyme135(lines[1], lines[3], { isUrdu: false });
+      if (r01 && r02 && r03) { var ga = analyzeRhymeGroup135(lines, [0, 1, 2, 3], "", { isUrdu: false }); return { scheme: "चतुष्पदी समतुकांत (AAAA)", radeef: ga.radeef ? ("‘" + ga.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: ga.qafiyas, issues: ga.issues, isChecked: true, isOptional: false }; }
+      if (r01 && r03 && !r02) { var gm = analyzeRhymeGroup135(lines, [0, 1, 3], "", { isUrdu: false }); return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gm.radeef ? ("‘" + gm.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gm.qafiyas, issues: gm.issues, isChecked: true, isOptional: false }; }
+      if (r01 && r23) { var gp1 = analyzeRhymeGroup135(lines, [0, 1], "युग्म 1", { isUrdu: false }), gp2 = analyzeRhymeGroup135(lines, [2, 3], "युग्म 2", { isUrdu: false }); return { scheme: "युग्म समतुकांत (AABB — 1-2 व 3-4)", radeef: gp1.radeef || "युग्म समतुकांत", qafiyas: gp1.qafiyas.concat(gp2.qafiyas), issues: gp1.issues.concat(gp2.issues), isChecked: true, isOptional: false }; }
+      if (r02 && r13) { var gb1 = analyzeRhymeGroup135(lines, [0, 2], "दल 1-3", { isUrdu: false }), gb2 = analyzeRhymeGroup135(lines, [1, 3], "दल 2-4", { isUrdu: false }); return { scheme: "एकांतर तुकांत (ABAB — 1-3 व 2-4)", radeef: gb2.radeef || "एकांतर समतुकांत", qafiyas: gb1.qafiyas.concat(gb2.qafiyas), issues: gb1.issues.concat(gb2.issues), isChecked: true, isOptional: false }; }
+      if (r13 && !r01) { var gq = analyzeRhymeGroup135(lines, [1, 3], "", { isUrdu: false }); return { scheme: "सम-चरण तुकांत (ABCB — पंक्ति 2 व 4)", radeef: gq.radeef ? ("‘" + gq.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gq.qafiyas, issues: gq.issues, isChecked: true, isOptional: false }; }
+      if (r01 && !r02 && !r23) {
+        // Attempted 4-line AABA Muktak where line 4 broke the Qafiya established by lines 1 & 2 (e.g. मिले / खिले / सवेरा / ढले)!
+        var gmErr = analyzeRhymeGroup135(lines, [0, 1, 3], "", { isUrdu: false });
+        return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gmErr.radeef ? ("‘" + gmErr.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gmErr.qafiyas, issues: gmErr.issues, isChecked: true, isOptional: false };
+      }
     }
     if (n >= 6 && n % 2 === 0) {
       var gIdxs = [0, 1];
@@ -8347,12 +8467,13 @@
 
     var rhymeLines = isSplit2Matrik ? evalItems.map(function(x) { return x.line; }) : lines;
     var tuk = null;
-    if (isRolaOrPairRhyme && !intent.vidhaHint && rhymeLines.length >= 4 && rhymeLines.length % 2 === 0) {
+    var isAuto4LineMuktakShape = (!intent.forced && rhymeLines.length === 4 && linesRhyme135(rhymeLines[0], rhymeLines[1], { isUrdu: false }) && !linesRhyme135(rhymeLines[0], rhymeLines[2], { isUrdu: false }) && !linesRhyme135(rhymeLines[2], rhymeLines[3], { isUrdu: false }));
+    if (isRolaOrPairRhyme && !intent.vidhaHint && !isAuto4LineMuktakShape && rhymeLines.length >= 4 && rhymeLines.length % 2 === 0) {
       var idxsPair = rhymeLines.map(function(_, idxR) { return idxR; });
       var rp = analyzeRolaPairRhyme135(rhymeLines, idxsPair, "");
       tuk = { scheme: rp.scheme, radeef: rp.radeef ? ("‘" + rp.radeef + "’") : "द्वि-द्वि चरण समतुकांत", qafiyas: rp.qafiyas, issues: rp.issues, isChecked: true, isOptional: false };
     } else {
-      tuk = checkVidhaRhyme135(rhymeLines, intent.vidhaHint || "");
+      tuk = checkVidhaRhyme135(rhymeLines, intent.vidhaHint || (isAuto4LineMuktakShape ? "मुक्तक" : ""));
     }
     var detVidha = intent.vidhaHint || ((rhymeLines.length === 4 && tuk.scheme.indexOf("AABA") !== -1) ? "मुक्तक" : ("छंदबद्ध पद्य (" + chName.split(" (")[0] + ")"));
     var exactR = isSplit2Matrik ? 1.0 : fullExact;

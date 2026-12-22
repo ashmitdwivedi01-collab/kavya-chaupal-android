@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000076;
+    window.KC_BUILD_EPOCH = 1801400000093;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -10630,7 +10630,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       if (typeof showToast === "function") showToast("✅ Firestore पहले से हल्का और साफ़ है (0 अनावश्यक ऑटो-कवर) ✓");
       return;
     }
-    if (!window.__kcPurgeConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("🧹 क्लाउड स्टोरेज सफ़ाई", targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)", "✅ हाँ, साफ़ करें", function() { window.__kcPurgeConfirmed = true; try { window.kcPurgeHeavyAutoCoversFromCloud(); } finally { window.__kcPurgeConfirmed = false; } }); return; }
+    if (!window.__kcPurgeConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("🧹 क्लाउड स्टोरेज सफ़ाई", targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)", "✅ हाँ, साफ़ करें", function() { window.__kcPurgeConfirmed = true; try { window.kcReclaimFirestoreBloat(); } finally { window.__kcPurgeConfirmed = false; } }); return; }
     if (typeof showToast === "function") showToast("🧹 " + targets.length + " रचनाओं का क्लाउड स्टोरेज हल्का किया जा रहा है…");
     var totalChars = 0;
     var done = 0;
@@ -12699,17 +12699,23 @@ function initFirebaseSync() {
     });
   };
 
+  var _kcPurgeEdgeTimers = {};
   window.kcPurgeEdgeCatalog = function(section) {
     try {
       var coreCols = { settings: 1, poems: 1, poets: 1, admins: 1, custom_riddles: 1, custom_sahityakars: 1 };
       var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, comments: 1, follows: 1, social_users: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
       var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : (extraCols[section] ? "extra" : ""));
       if (!part) return;
-      fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ part: part })
-      }).catch(function() {});
+      // 1.2s per-part debounce coalesces bulk Admin merges/saves into 1 clean KV purge (prevents 1-write/sec KV throttling!)
+      if (_kcPurgeEdgeTimers[part]) clearTimeout(_kcPurgeEdgeTimers[part]);
+      _kcPurgeEdgeTimers[part] = setTimeout(function() {
+        delete _kcPurgeEdgeTimers[part];
+        fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ part: part })
+        }).catch(function() {});
+      }, 1200);
     } catch (e) {}
   };
 
@@ -12830,11 +12836,25 @@ function initFirebaseSync() {
     var profObj = (typeof getPoetByEmail === "function") ? getPoetByEmail(em) : null;
     var pName = String(poetNameOverride || (profObj && profObj.name) || "").trim();
     var foundPoems = [];
+    var foundPend = [];
     var jobs = [
       rootRef.doc("poems").collection("items").where("ownerEmail", "==", em).get().then(function(snap) {
         snap.forEach(function(d) { foundPoems.push(Object.assign({ id: d.id }, d.data() || {})); });
       }).catch(function() {})
     ];
+    var primEmP = String((profObj && profObj.ownerEmail) || "").toLowerCase().trim();
+    if (primEmP && primEmP !== em) {
+      jobs.push(
+        rootRef.doc("poems").collection("items").where("ownerEmail", "==", primEmP).get().then(function(snap) {
+          snap.forEach(function(d) { foundPoems.push(Object.assign({ id: d.id }, d.data() || {})); });
+        }).catch(function() {})
+      );
+      jobs.push(
+        rootRef.doc("pending_poems").collection("items").where("ownerEmail", "==", primEmP).get().then(function(snap) {
+          snap.forEach(function(d) { foundPend.push(Object.assign({ id: d.id }, d.data() || {})); });
+        }).catch(function() {})
+      );
+    }
     if (pName) {
       jobs.push(
         rootRef.doc("poems").collection("items").where("poet", "==", pName).get().then(function(snap) {
@@ -12842,7 +12862,6 @@ function initFirebaseSync() {
         }).catch(function() {})
       );
     }
-    var foundPend = [];
     jobs.push(
       rootRef.doc("pending_poems").collection("items").where("ownerEmail", "==", em).get().then(function(snap) {
         snap.forEach(function(d) { foundPend.push(Object.assign({ id: d.id }, d.data() || {})); });
@@ -13185,9 +13204,12 @@ function kcTryAdminWorkerSaveDoc(section, id, safeData) {
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
     var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
     var myEm = String((auth.currentUser && auth.currentUser.email) || (window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
-    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (section === "messages" ? (safeData.senderEmail || safeData.ownerEmail || safeData.email) : (safeData.ownerEmail || safeData.email || safeData.authorEmail)))) || "").toLowerCase().trim();
-    var memberAllowed = (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users" || section === "comments" || section === "messages");
-    var route = isAdm ? "/admin/save-doc" : ((memberAllowed && myEm && docEm === myEm) ? "/member/save-doc" : "");
+    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (section === "follows" ? (safeData.followerEmail || safeData.ownerEmail) : (section === "messages" ? (safeData.senderEmail || safeData.ownerEmail || safeData.email) : (safeData.ownerEmail || safeData.email || safeData.authorEmail))))) || "").toLowerCase().trim();
+    var memberAllowed = (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users" || section === "comments" || section === "messages" || section === "videos" || section === "follows");
+    var myProfW = (myEm && typeof getPoetByEmail === "function") ? getPoetByEmail(myEm) : null;
+    var profPrimEmW = String((myProfW && myProfW.ownerEmail) || "").toLowerCase().trim();
+    var linkedOwnOk = !!(myEm && ((safeData && Array.isArray(safeData.linkedEmails) && safeData.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === myEm; })) || (docEm && profPrimEmW && docEm === profPrimEmW)));
+    var route = isAdm ? "/admin/save-doc" : ((memberAllowed && myEm && (docEm === myEm || linkedOwnOk)) ? "/member/save-doc" : "");
     if (!route) return Promise.resolve(false);
     var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
     var sendWithTok = function(forceRefresh) {
@@ -13218,14 +13240,21 @@ window.kcTryDeleteOwnPendingViaWorker = function(section, id) {
   try {
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
     var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
-    return auth.currentUser.getIdToken(false).then(function(idTok) {
-      if (!idTok) return false;
-      return fetch(base + "/member/delete-pending", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
-        body: JSON.stringify({ section: section, id: id, idToken: idTok })
-      }).then(function(r) { return r.ok; }).catch(function() { return false; });
-    }).catch(function() { return false; });
+    var sendDelP = function(forceRef) {
+      return auth.currentUser.getIdToken(!!forceRef).then(function(idTok) {
+        if (!idTok) return { ok: false, status: 401 };
+        return fetch(base + "/member/delete-pending", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
+          body: JSON.stringify({ section: section, id: id, idToken: idTok })
+        }).then(function(r) { return { ok: r.ok, status: r.status }; }).catch(function() { return { ok: false, status: 0 }; });
+      }).catch(function() { return { ok: false, status: 0 }; });
+    };
+    return sendDelP(false).then(function(res1) {
+      if (res1 && res1.ok) return true;
+      if (res1 && (res1.status === 401 || res1.status === 403)) return sendDelP(true).then(function(res2) { return !!(res2 && res2.ok); });
+      return false;
+    });
   } catch (e) { return Promise.resolve(false); }
 };
 
@@ -13293,10 +13322,49 @@ function cloudSaveDoc(section, id, data) {
   });
 }
 
+function kcTryAdminWorkerDeleteDoc(section, id) {
+  try {
+    if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
+    if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) return Promise.resolve(false);
+    var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    var sendDel = function(forceRef) {
+      return auth.currentUser.getIdToken(!!forceRef).then(function(tok) {
+        if (!tok) return { ok: false, status: 401 };
+        return fetch(base + "/admin/delete-doc", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+          body: JSON.stringify({ section: section, id: id, idToken: tok })
+        }).then(function(r) {
+          return r.json().catch(function() { return null; }).then(function(j) { return { ok: !!(r.ok && j && j.ok), status: r.status }; });
+        }).catch(function() { return { ok: false, status: 0 }; });
+      }).catch(function() { return { ok: false, status: 0 }; });
+    };
+    return sendDel(false).then(function(res1) {
+      if (res1 && res1.ok) return true;
+      if (res1 && (res1.status === 401 || res1.status === 403)) return sendDel(true).then(function(res2) { return !!(res2 && res2.ok); });
+      return false;
+    });
+  } catch (e) { return Promise.resolve(false); }
+}
+
 function cloudDeleteDoc(section, id) {
   saveLocalCache();
-  if (!db) return Promise.resolve(false);
-  return db.collection(ROOT_COL).doc(section).collection("items").doc(id).delete().then(function() { if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog(section); return true; }).catch(function() { return false; });
+  if (!db) return kcTryAdminWorkerDeleteDoc(section, id);
+  var delP = new Promise(function(resolve, reject) {
+    var done = false;
+    var tmr = setTimeout(function() { if (!done) { done = true; reject(new Error("firestore_delete_timeout")); } }, 6000);
+    db.collection(ROOT_COL).doc(section).collection("items").doc(id).delete().then(function() {
+      if (!done) { done = true; clearTimeout(tmr); resolve(true); }
+    }).catch(function(err) {
+      if (!done) { done = true; clearTimeout(tmr); reject(err); }
+    });
+  });
+  return delP.then(function() {
+    if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog(section);
+    return true;
+  }).catch(function() {
+    return kcTryAdminWorkerDeleteDoc(section, id);
+  });
 }
 
 var chaupalSwRegistration = null;
@@ -13408,9 +13476,7 @@ function queueEmailAlertInCloud(recipientEmail, subjectText, bodyText, refId) {
   try {
     localStorage.setItem("kc_last_mail_alert", JSON.stringify({ to: toEm, subject: mailDoc.message.subject, at: Date.now() }));
   } catch (e) {}
-  if (db) {
-    db.collection("mail").doc("kc_mail_" + Date.now() + "_" + Math.floor(Math.random() * 1000)).set(mailDoc).catch(function() {});
-  }
+  // [v86 Zero-Bloat Spark Shield] Dead `mail/` Firestore collection writes retired (no Blaze Trigger-Email extension); FCM v1 push handles all live alerts.
 }
 
 function kcResolvePoemOwnerEmail(poemObj) {
@@ -14401,8 +14467,17 @@ function kcFetchOwnPendingProfileFromCloud(email) {
   var rootRef = db.collection(ROOT_COL);
   Promise.all([
     rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().catch(function() { return null; }),
-    rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().catch(function() { return null; })
+    rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().catch(function() { return null; }),
+    rootRef.doc("poets").collection("items").where("linkedEmails", "array-contains", em).limit(3).get().catch(function() { return null; })
   ]).then(function(res) {
+    if (res[2] && !res[2].empty) {
+      res[2].forEach(function(d) {
+        var objL = Object.assign({ id: d.id }, d.data() || {});
+        var ixL = (state.poets || []).findIndex(function(x) { return x && x.id === objL.id; });
+        if (ixL >= 0) state.poets[ixL] = objL; else state.poets.push(objL);
+        kcSaveOwnLocalProfileByEmail(em, objL);
+      });
+    }
     var changed = false;
     if (res[0] && !res[0].empty) {
       res[0].forEach(function(d) {
@@ -14523,8 +14598,9 @@ function sendMemberPresenceHeartbeat(isLeaving) {
   var uObj = state.currentUser;
   if (!uObj || !uObj.email) return;
   var nowTs = Date.now();
-  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 45000)) {
-    return; // 45s rate-limit keeps presence live & Firestore writes light!
+  // [v91 Quota & KV Shield] 2-minute rate-limit + NEVER purge /catalog/extra KV cache on routine presence ticks!
+  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 120000)) {
+    return;
   }
   _kcLastHeartbeatSentAt = nowTs;
   var em = uObj.email.toLowerCase().trim();
@@ -14533,33 +14609,43 @@ function sendMemberPresenceHeartbeat(isLeaving) {
   var nm = (matchedPoet && matchedPoet.name) || (matchedAdm && matchedAdm.name) || uObj.displayName || em.split("@")[0];
   var bestPic = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(matchedPoet, matchedAdm, em) : ((matchedPoet && matchedPoet.photo && !kcIsEmailAvatarUrl(matchedPoet.photo)) ? matchedPoet.photo : "");
   var recId = "suser_" + em.replace(/[^a-zA-Z0-9_@.-]/g, "_");
-  var rec = {
+  var prevU = Array.isArray(state.socialUsers) ? state.socialUsers.find(function(u) { return u && (u.email || "").toLowerCase().trim() === em; }) : null;
+  var devLbl = (typeof window.kcGetTelemetryDeviceLabel === "function") ? window.kcGetTelemetryDeviceLabel() : ((prevU && prevU.device) || "");
+  var rec = Object.assign({}, prevU || {}, {
     id: recId,
     email: em,
     name: nm,
     poetId: (matchedPoet && matchedPoet.id) || "",
     city: (matchedPoet && matchedPoet.city) || (matchedAdm && matchedAdm.city) || "",
     photo: bestPic || "",
+    device: devLbl,
+    activeTab: (state && state.activeTab) || "poems",
+    joinedAt: (prevU && prevU.joinedAt) || nowTs,
     isOffline: !!isLeaving,
     fcmToken: (function(){ try { if (window.KCNativeNotify && typeof window.KCNativeNotify.getFcmToken === "function") { var nt = window.KCNativeNotify.getFcmToken() || ""; if (nt.length > 15) return nt; } } catch (e) {} try { return window.KC_NATIVE_FCM_TOKEN || localStorage.getItem("kc_native_fcm_token") || ""; } catch (e2) { return window.KC_NATIVE_FCM_TOKEN || ""; } })(),
     fcmUpdatedAt: nowTs,
     lastActiveAt: isLeaving ? (nowTs - 180000) : nowTs,
     updatedAt: nowTs
-  };
+  });
   if (!Array.isArray(state.socialUsers)) state.socialUsers = [];
   var idx = state.socialUsers.findIndex(function(u) { return (u.email || "").toLowerCase().trim() === em; });
   if (idx >= 0) state.socialUsers[idx] = rec; else state.socialUsers.unshift(rec);
-  cloudSaveDoc("social_users", recId, rec);
+  // Direct lightweight Firestore merge write — skips /catalog/purge KV wipe & skips retry-queue bloat!
+  if (db && typeof ROOT_COL !== "undefined") {
+    var safeRec = kcPrepareSafeFirestoreDoc("social_users", rec);
+    db.collection(ROOT_COL).doc("social_users").collection("items").doc(recId).set(safeRec, { merge: true }).catch(function() {});
+  }
 }
 
 function startPresenceHeartbeatLoop() {
   if (_chaupalHeartbeatTimer) return; // Already running — do NOT reset or double-write!
   _chaupalHeartbeatTimer = setInterval(function() {
     if (window.chaupalStudioState && (chaupalStudioState.isRecording || chaupalStudioState.isLiveOnApp)) return;
+    if (window.__KC_SS_ACTIVE_ROOM_ID__) return; // Swar-Sabha already tracks live presence via Cloudflare Edge!
     if (document.visibilityState === "visible" && state.currentUser && state.currentUser.email) {
       sendMemberPresenceHeartbeat(false);
     }
-  }, 90000);
+  }, 210000);
   if (!window._chaupalPresenceHooksBound) {
     window._chaupalPresenceHooksBound = true;
     document.addEventListener("visibilitychange", function() {
@@ -18334,6 +18420,7 @@ function kcStartVadLoop() {
   _callVadTimer = setInterval(function() {
     var cs = chaupalSocialState.activeCallSession;
     if (!cs) return;
+    kcSync1to1BareSpeakerGuard();
     var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
     var myKey = safeConfPeerKey((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "local");
     var speakingChanged = false;
@@ -18399,6 +18486,7 @@ function kcStopVadLoop() {
   if (_callVadTimer) { clearInterval(_callVadTimer); _callVadTimer = null; }
   if (_callLocalVad && _callLocalVad.src) { try { _callLocalVad.src.disconnect(); } catch (e) {} }
   _callLocalVad = null;
+  if (_callAudioCtx) { try { _callAudioCtx.close(); } catch (eAc) {} _callAudioCtx = null; }
   chaupalSocialState.peerSpeaking = {};
 }
 
@@ -18469,6 +18557,15 @@ function ensurePersistentCallOverlay() {
 
 
 var _kcCallSpeakerOn = true;
+function kcSync1to1BareSpeakerGuard() {
+  try {
+    if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+      var hasHs = (typeof window.KCAndroidAudio.isHeadsetConnected === "function") && !!window.KCAndroidAudio.isHeadsetConnected();
+      var lvl = (_kcCallSpeakerOn && !isAudioMuted && !hasHs) ? 1 : 0;
+      window.KCAndroidAudio.setBareLoudspeakerGuard(lvl);
+    }
+  } catch (eG) {}
+}
 function kcEnterNativeCallAudio(wantSpeaker) {
   _kcCallSpeakerOn = !!wantSpeaker;
   try {
@@ -18477,6 +18574,7 @@ function kcEnterNativeCallAudio(wantSpeaker) {
       if (modeOut === "earpiece" || modeOut === "headset") _kcCallSpeakerOn = false;
       else if (modeOut === "speaker") _kcCallSpeakerOn = true;
     }
+    kcSync1to1BareSpeakerGuard();
     if (window.KCAndroidAudio && typeof window.KCAndroidAudio.startOngoingCall === "function") {
       var csNow = window.chaupalSocialState && chaupalSocialState.activeCallSession;
       var peerNm = (csNow && csNow.target) ? String(csNow.target) : "काव्य चौपाल कॉल";
@@ -18489,6 +18587,9 @@ function kcEnterNativeCallAudio(wantSpeaker) {
 }
 function kcExitNativeCallAudio() {
   try {
+    if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+      window.KCAndroidAudio.setBareLoudspeakerGuard(0);
+    }
     if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") {
       window.KCAndroidAudio.stopOngoingCall();
     }
@@ -18541,6 +18642,15 @@ window.toggleCallSpeakerphone = function() {
     }
   } catch (e) {}
   _kcCallSpeakerOn = (applied === "speaker");
+  kcSync1to1BareSpeakerGuard();
+  setTimeout(function() {
+    try {
+      document.querySelectorAll("#kc-persistent-call-overlay audio[id^='remote-rtc-audio-']").forEach(function(a) {
+        var sObj = a.srcObject;
+        if (sObj) { a.pause(); a.srcObject = null; a.srcObject = sObj; a.play().catch(function() {}); }
+      });
+    } catch (eRb1) {}
+  }, 160);
   var spBtn = document.getElementById("kc-btn-speaker");
   if (spBtn) {
     spBtn.textContent = (applied === "headset") ? "🎧 हेडसेट" : (_kcCallSpeakerOn ? "🔊 स्पीकर" : "🔈 ईयरपीस");
@@ -19405,14 +19515,9 @@ async function setupLocalMedia(callType, facingOverride) {
     }
 
     var audioConstraints = {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-      googEchoCancellation: true,
-      googDAEchoCancellation: true,
-      googAutoGainControl: true,
-      googNoiseSuppression: true,
-      googHighpassFilter: true,
+      echoCancellation: { ideal: true },
+      noiseSuppression: { ideal: true },
+      autoGainControl: { ideal: true },
       channelCount: { ideal: 1 }
     };
     var fallbackAudioConstraints = {
@@ -20886,6 +20991,7 @@ async function removeMemberFromActiveCall(peerEmail, peerName) {
 function toggleCallAudioMute() {
   isAudioMuted = !isAudioMuted;
   if (localMediaStream) localMediaStream.getAudioTracks().forEach(function(t) { t.enabled = !isAudioMuted; });
+  kcSync1to1BareSpeakerGuard();
   var cs = chaupalSocialState.activeCallSession;
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
@@ -21146,7 +21252,7 @@ function requestChatOrCallPermission(targetEmail, targetName, reqType) {
   if (!state.currentUser || !state.currentUser.email) { showToast("कृपया पहले लॉगिन करें"); return; }
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || state.currentUser.email);
-  var myNm = (meObj && meObj.name) || state.currentUser.displayName || myEm;
+  var myNm = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || myEm;
   var tEm = normConfEmail(targetEmail);
   if (!tEm || tEm === myEm) return;
 
@@ -21213,7 +21319,7 @@ function sendSocialDirectChat() {
   if (!state.currentUser || !state.currentUser.email) { showToast("कृपया पहले लॉगिन करें"); return; }
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || state.currentUser.email);
-  var myNm = (meObj && meObj.name) || state.currentUser.displayName || myEm;
+  var myNm = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || myEm;
   var tEm = normConfEmail(chaupalSocialState.selectedPeerEmail);
   if (!tEm) { showToast("कृपया पहले कोई सदस्य चुनें"); return; }
   if (!isPeerApprovedByTarget(tEm, myEm) && !isPeerApprovedByTarget(myEm, tEm)) {
@@ -21237,7 +21343,7 @@ function sendSocialDirectChat() {
       targetEmails: [tEm],
       title: "💬 " + myNm,
       body: txt.slice(0, 140),
-      targetId: id,
+      targetId: myEm,
       excludeEmail: myEm
     });
   }
@@ -21254,7 +21360,7 @@ function createSocialGroup() {
   if (!gName) { showToast("कृपया ग्रुप का नाम लिखें"); return; }
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || state.currentUser.email);
-  var myNm = (meObj && meObj.name) || state.currentUser.displayName || myEm;
+  var myNm = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || myEm;
   var gid = "grp_" + Date.now() + "_" + Math.floor(Math.random() * 999);
   var grpDoc = {
     id: gid,
@@ -21330,7 +21436,7 @@ function sendSocialGroupMessage(groupId) {
   if (!g || !txt) return;
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
-  var myNm = (meObj && meObj.name) || state.currentUser.displayName || myEm;
+  var myNm = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || myEm;
   var msgs = Array.isArray(g.messages) ? g.messages.slice() : [];
   msgs.push({ id: "gm_" + Date.now(), fromEmail: myEm, fromName: myNm, text: txt, createdAt: Date.now() });
   g.messages = msgs;
@@ -22790,13 +22896,22 @@ function renderAdminStudio() {
         "<div class=\"field\"><label>विशेष साहित्यिक परिचय</label><textarea id=\"f-poet-special\" placeholder=\"परिचय लिखें...\">" + esc(ept ? (ept.special || ept.bio || "") : "") + "</textarea></div>" +
         "<div class=\"field\"><label style=\"display:inline-flex; align-items:center; gap:7px; cursor:pointer;\"><input type=\"checkbox\" id=\"f-poet-hide-views\" style=\"width:auto;\" " + (ept && ept.hideViews ? "checked" : "") + " /> पाठक दृश्य संख्या (Views) छिपाएँ</label></div>" +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"action-btn primary\" onclick=\"savePoetForm()\">" + (ept ? "अपडेट करें" : "सहेजें") + "</button>" + (ept ? ("<button type=\"button\" class=\"action-btn\" onclick=\"state.editingPoetId=null; state.tempPoetPhoto=''; renderAdminStudio()\">रद्द करें</button>") : "") + "</div>" +
+        (ept ? (
+          "<div style=\"margin-top:12px; padding:11px 12px; border-radius:14px; background:rgba(198,146,44,0.12); border:1.5px solid var(--gold);\">" +
+            "<div style=\"font-size:13px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🔗 पुरानी मुख्य कवि प्रोफ़ाइल से जोड़ें / मर्ज करें (एडमिन विशेष)</div>" +
+            "<div style=\"font-size:11.5px; color:var(--text-muted); margin-bottom:8px; line-height:1.5;\">यदि <strong>" + esc(ept.name) + "</strong> किसी पहले से मौजूद कवि की डुप्लिकेट/नई लॉगिन प्रोफ़ाइल है, तो नीचे उनकी <strong>मुख्य पुरानी प्रोफ़ाइल</strong> चुनें — इनका ईमेल व रचनाएँ मुख्य प्रोफ़ाइल से जुड़ जाएँगी और यह डुप्लिकेट प्रोफ़ाइल हट जाएगी।</div>" +
+            "<div style=\"display:flex; gap:7px; flex-wrap:wrap; align-items:center;\">" +
+              "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"kcOpenAdminMergePoetModal(dec('" + arg(ept.id) + "'))\">🔗 मुख्य प्रोफ़ाइल चुनें व मर्ज करें</button>" +
+            "</div>" +
+          "</div>"
+        ) : "") +
       "</div>" +
       "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px;\"><h4 class=\"section-title\" style=\"margin:0;\">सभी कवि व पंजीकृत सदस्य</h4><span id=\"adm-poets-cnt\" class=\"mini-badge\">" + (function(){ var s={}; (state.poets||[]).forEach(function(p){ if(p&&p.ownerEmail)s[String(p.ownerEmail).toLowerCase().trim()]=1; if(p&&Array.isArray(p.linkedEmails))p.linkedEmails.forEach(function(l){if(l)s[String(l).toLowerCase().trim()]=1;}); }); var ul=(state.socialUsers||[]).filter(function(u){ var e=String((u&&u.email)||"").toLowerCase().trim(); return e&&!s[e]; }).length; return (state.poets||[]).length + ul; })() + "</span></div>" +
       "<div class=\"search-box\" style=\"margin:7px 0 9px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कवि का नाम या शहर खोजें…\" oninput=\"kcFilterAdminListInPlace(this.value,'adm-poets-list','adm-poets-cnt')\" /></div>" +
       "<div id=\"adm-poets-list\">" + state.poets.map(function(pt) {
         var normPp = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
         var inCs = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normPp(x) === normPp(pt.name); });
-        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + (inCs ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">📖 चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (inCs ? "sm-btn del" : "btn-approve") + "\" style=\"padding:5px 9px;font-size:11.5px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (inCs ? "📖 ✓ हटाएँ" : "📖 + साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
+        return "<div class=\"admin-list-item\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">" + esc(pt.name) + (inCs ? " <span class=\"mini-badge\" style=\"background:#15803D;color:#fff;\">📖 चौपाल साहित्य</span>" : "") + "</div><div class=\"admin-item-sub\">📍 " + esc(pt.city || "") + "</div></div><div class=\"admin-item-btns\"><button type=\"button\" class=\"" + (inCs ? "sm-btn del" : "btn-approve") + "\" style=\"padding:5px 9px;font-size:11.5px;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderAdminStudio();}\">" + (inCs ? "📖 ✓ हटाएँ" : "📖 + साहित्य") + "</button><button type=\"button\" class=\"sm-btn\" onclick=\"startPromotePoetToAdmin(dec('" + arg(pt.id) + "'))\">👑 एडमिन</button><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"kcOpenAdminMergePoetModal(dec('" + arg(pt.id) + "'))\">🔗 मर्ज</button><button type=\"button\" class=\"sm-btn\" onclick=\"editPoet(dec('" + arg(pt.id) + "'))\">संपादित</button><button type=\"button\" class=\"sm-btn del\" onclick=\"deletePoet(dec('" + arg(pt.id) + "'))\">हटाएँ</button></div></div>";
       }).join("") + (function() {
         var poetEmSet = {};
         (state.poets || []).forEach(function(pt) {
@@ -22811,7 +22926,7 @@ function renderAdminStudio() {
         return unlinkedUsers.map(function(u) {
           var emU = String(u.email || "").toLowerCase().trim();
           var nmU = String(u.name || emU.split("@")[0]).trim();
-          return "<div class=\"admin-list-item\" style=\"border:1.5px dashed var(--gold); background:rgba(247,220,139,0.10);\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">👤 " + esc(nmU) + " <span class=\"mini-badge\" style=\"background:#FEF3C7; color:#92400E;\">पंजीकृत सदस्य (प्रोफ़ाइल अधूरी)</span></div><div class=\"admin-item-sub\">📧 " + esc(emU) + (u.city ? (" • 📍 " + esc(u.city)) : "") + "</div></div><div style=\"display:flex; gap:5px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:800;\" onclick=\"if(window.kcPromoteSocialUserToPoet){kcPromoteSocialUserToPoet(dec('" + arg(emU) + "'), dec('" + arg(nmU) + "'), dec('" + arg(u.city || "") + "')); setTimeout(renderAdminStudio, 400);}\">✅ कवि सूची में जोड़ें</button></div></div>";
+          return "<div class=\"admin-list-item\" style=\"border:1.5px dashed var(--gold); background:rgba(247,220,139,0.10);\"><div class=\"admin-item-info\"><div class=\"admin-item-title\">👤 " + esc(nmU) + " <span class=\"mini-badge\" style=\"background:#FEF3C7; color:#92400E;\">पंजीकृत सदस्य (प्रोफ़ाइल अधूरी)</span></div><div class=\"admin-item-sub\">📧 " + esc(emU) + (u.city ? (" • 📍 " + esc(u.city)) : "") + "</div></div><div style=\"display:flex; gap:5px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" style=\"background:linear-gradient(135deg,#7B1620,#B45309); color:#FFF9EC; border-color:var(--gold); font-weight:800;\" onclick=\"kcOpenAdminLinkUserToPoetModal(dec('" + arg(emU) + "'), dec('" + arg(nmU) + "'))\">🔗 पुरानी प्रोफ़ाइल से जोड़ें</button><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:800;\" onclick=\"if(window.kcPromoteSocialUserToPoet){kcPromoteSocialUserToPoet(dec('" + arg(emU) + "'), dec('" + arg(nmU) + "'), dec('" + arg(u.city || "") + "')); setTimeout(renderAdminStudio, 400);}\">✅ नई कवि प्रोफ़ाइल बनाएँ</button></div></div>";
         }).join("");
       })() + "</div>";
   } else if (state.adminTab === "admins") {
@@ -23041,6 +23156,31 @@ function deleteMemberMessage(id) {
   cloudDeleteDoc("messages", id).then(function() { renderAll(); renderAdminStudio(); showToast("संदेश हटाया गया"); });
 }
 
+function kcPersistUploadedCoverToWorkerKv(poemId, dataUrl, poemObj) {
+  if (!poemId || !dataUrl || String(dataUrl).indexOf("data:image/") !== 0) return Promise.resolve("");
+  var wBase = (typeof window.kcGetWorkerBaseForBhavArt === "function")
+    ? window.kcGetWorkerBaseForBhavArt()
+    : ((typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev");
+  return fetch(wBase + "/bhav-art/persist", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ poemId: poemId, dataUrl: dataUrl })
+  }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
+    .then(function(j) {
+      if (j && j.ok && j.url && j.url.indexOf("http") === 0) {
+        if (poemObj) {
+          poemObj.customCover = j.url;
+          poemObj.aiBhavImage = j.url;
+          poemObj.bhavImage = j.url;
+          poemObj.coverLocked = true;
+          cloudSaveDoc("poems", poemId, poemObj).then(function() { try { renderAll(); } catch (eRa) {} }).catch(function() {});
+        }
+        return j.url;
+      }
+      return "";
+    }).catch(function() { return ""; });
+}
+
 function savePoemForm() {
   try {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
@@ -23112,11 +23252,15 @@ function savePoemForm() {
           pushNotification("✏️ आपकी रचना में एडमिन संशोधन: “" + title + "”", "एडमिन मण्डल द्वारा आपकी रचना अद्यतन की गई है — देखने के लिए टैप करें।", "admin_edit", id, edOwnerEm);
         }
       }
-      if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
-        var _ab = window.kcDataUrlToBlob(pickedAdmCov);
-        if (_ab) window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").then(function(r) {
+      if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0) {
+        var _ab = (typeof window.kcDataUrlToBlob === "function") ? window.kcDataUrlToBlob(pickedAdmCov) : null;
+        var _upP = (_ab && typeof window.kcUploadToFreeMediaVault === "function")
+          ? window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").catch(function() { return null; })
+          : Promise.resolve(null);
+        _upP.then(function(r) {
           if (r && r.url) { item.customCover = r.url; item.bhavImage = r.url; item.aiBhavImage = r.url; cloudSaveDoc("poems", id, item).catch(function() {}); }
-        }).catch(function() {});
+          else { kcPersistUploadedCoverToWorkerKv(id, pickedAdmCov, item); }
+        });
       } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
         setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
       }
@@ -23252,6 +23396,286 @@ function editPoet(id) {
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
 }
+
+// ==================== v77 ADMIN PROFILE LINK & DUPLICATE MERGE ENGINE (ADMIN-ONLY) ====================
+window.kcOpenAdminLinkUserToPoetModal = function(memberEmail, memberName) {
+  if (!window.kcIsUserVerifiedAdmin || !window.kcIsUserVerifiedAdmin()) {
+    showToast("🔒 यह सुविधा केवल सत्यापित एडमिन के लिए है");
+    return;
+  }
+  var em = String(memberEmail || "").toLowerCase().trim();
+  if (!em) { showToast("ईमेल उपलब्ध नहीं है"); return; }
+  var old = document.getElementById("kc-adm-link-poet-modal");
+  if (old) old.remove();
+
+  var ov = document.createElement("div");
+  ov.id = "kc-adm-link-poet-modal";
+  ov.className = "modal-overlay open";
+  ov.style.zIndex = "999996";
+  ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+  ov.innerHTML =
+    "<div class=\"modal-sheet\" style=\"max-width:560px;\">" +
+      "<div class=\"modal-head\">" +
+        "<h3 class=\"modal-title\">🔗 पुरानी मुख्य प्रोफ़ाइल से जोड़ें</h3>" +
+        "<button type=\"button\" class=\"close-btn\" onclick=\"document.getElementById('kc-adm-link-poet-modal').remove()\">✕</button>" +
+      "</div>" +
+      "<div class=\"modal-body\" style=\"text-align:left;\">" +
+        "<div style=\"padding:9px 11px; border-radius:12px; background:var(--gold-soft); border:1px solid var(--gold); font-size:12.5px; margin-bottom:10px;\">" +
+          "<strong>सदस्य:</strong> " + esc(memberName || em) + "<br/><strong>लॉगिन ईमेल:</strong> " + esc(em) +
+        "</div>" +
+        "<div class=\"search-box\" style=\"margin-bottom:9px;\"><span class=\"search-icon\">🔍</span><input id=\"kc-adm-link-search\" type=\"search\" placeholder=\"मुख्य कवि का नाम या शहर खोजें (हिंदी या English)…\" autocomplete=\"off\" /></div>" +
+        "<div id=\"kc-adm-link-list\" style=\"max-height:52vh; overflow-y:auto;\"></div>" +
+      "</div>" +
+    "</div>";
+  document.body.appendChild(ov);
+
+  var inp = document.getElementById("kc-adm-link-search");
+  var listBox = document.getElementById("kc-adm-link-list");
+  var renderMatches = function() {
+    var q = String((inp && inp.value) || "").trim();
+    var pts = (state.poets || []).filter(function(pt) {
+      if (!pt || !pt.id) return false;
+      if (!q) return true;
+      var hay = (pt.name || "") + " " + (pt.city || "") + " " + (pt.ownerEmail || "") + " " + (pt.email || "");
+      return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+    }).slice(0, 60);
+    if (!pts.length) { listBox.innerHTML = "<div class=\"empty-box\">कोई मिलान कवि प्रोफ़ाइल नहीं मिली।</div>"; return; }
+    listBox.innerHTML = pts.map(function(pt) {
+      var curEm = pt.ownerEmail || pt.email || "";
+      return "<div class=\"admin-list-item\" style=\"margin-bottom:7px;\">" +
+        "<div class=\"admin-item-info\">" +
+          "<div class=\"admin-item-title\">✒️ " + esc(pt.name) + "</div>" +
+          "<div class=\"admin-item-sub\">" + (pt.city ? ("📍 " + esc(pt.city) + " • ") : "") + (curEm ? ("📧 " + esc(curEm)) : "🔓 अभी कोई ईमेल लिंक नहीं") + "</div>" +
+        "</div>" +
+        "<button type=\"button\" class=\"sm-btn\" style=\"background:linear-gradient(135deg,#7B1620,#B45309); color:#FFF9EC; border-color:var(--gold); font-weight:800;\" onclick=\"kcAdminLinkEmailToMainPoet(dec('" + arg(em) + "'), dec('" + arg(pt.id) + "'))\">🔗 जोड़ें</button>" +
+      "</div>";
+    }).join("");
+  };
+  if (inp) { inp.addEventListener("input", renderMatches); renderMatches(); setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60); }
+};
+
+window.kcAdminLinkEmailToMainPoet = function(memberEmail, targetPoetId) {
+  if (!window.kcIsUserVerifiedAdmin || !window.kcIsUserVerifiedAdmin()) return;
+  var em = String(memberEmail || "").toLowerCase().trim();
+  var pt = (state.poets || []).find(function(x) { return x && x.id === targetPoetId; });
+  if (!em || !pt) { showToast("प्रोफ़ाइल या ईमेल नहीं मिला"); return; }
+
+  window.kcConfirmAction(
+    "🔗 प्रोफ़ाइल लिंक पुष्टि",
+    "क्या आप ईमेल “" + em + "” को मुख्य कवि प्रोफ़ाइल “" + pt.name + "” से स्थायी रूप से जोड़ना चाहते हैं?",
+    "🔗 हाँ, लिंक करें",
+    function() {
+      var linked = Array.isArray(pt.linkedEmails) ? pt.linkedEmails.map(function(x) { return String(x || "").toLowerCase().trim(); }).filter(Boolean) : [];
+      if (!pt.ownerEmail) {
+        pt.ownerEmail = em;
+      } else if (String(pt.ownerEmail).toLowerCase().trim() !== em && linked.indexOf(em) === -1) {
+        linked.push(em);
+      }
+      pt.linkedEmails = linked;
+      pt.updatedAt = Date.now();
+
+      var saves = [cloudSaveDoc("poets", pt.id, pt)];
+      var su = (state.socialUsers || []).find(function(u) { return u && String(u.email || "").toLowerCase().trim() === em; });
+      if (su && su.id) {
+        su.name = pt.name || su.name;
+        if (pt.photo) su.photo = pt.photo;
+        if (pt.city) su.city = pt.city;
+        su.linkedPoetId = pt.id;
+        su.updatedAt = Date.now();
+        saves.push(cloudSaveDoc("social_users", su.id, su));
+      }
+      if (typeof syncPoetToLinkedAdmin === "function") syncPoetToLinkedAdmin(pt);
+      Promise.all(saves).then(function() {
+        var m = document.getElementById("kc-adm-link-poet-modal");
+        if (m) m.remove();
+        renderAll();
+        renderAdminStudio();
+        showToast("✅ ईमेल (" + em + ") को “" + pt.name + "” से सफलतापूर्वक लिंक कर दिया गया ✓");
+      });
+    }
+  );
+};
+
+window.kcOpenAdminMergePoetModal = function(sourcePoetId) {
+  if (!window.kcIsUserVerifiedAdmin || !window.kcIsUserVerifiedAdmin()) {
+    showToast("🔒 यह सुविधा केवल सत्यापित एडमिन के लिए है");
+    return;
+  }
+  var src = (state.poets || []).find(function(x) { return x && x.id === sourcePoetId; });
+  if (!src) { showToast("स्रोत प्रोफ़ाइल नहीं मिली"); return; }
+  var old = document.getElementById("kc-adm-merge-poet-modal");
+  if (old) old.remove();
+
+  var srcEm = String(src.ownerEmail || src.email || "").toLowerCase().trim();
+  var ov = document.createElement("div");
+  ov.id = "kc-adm-merge-poet-modal";
+  ov.className = "modal-overlay open";
+  ov.style.zIndex = "999996";
+  ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+  ov.innerHTML =
+    "<div class=\"modal-sheet\" style=\"max-width:560px;\">" +
+      "<div class=\"modal-head\">" +
+        "<h3 class=\"modal-title\">🔗 डुप्लिकेट प्रोफ़ाइल को मुख्य प्रोफ़ाइल में मर्ज करें</h3>" +
+        "<button type=\"button\" class=\"close-btn\" onclick=\"document.getElementById('kc-adm-merge-poet-modal').remove()\">✕</button>" +
+      "</div>" +
+      "<div class=\"modal-body\" style=\"text-align:left;\">" +
+        "<div style=\"padding:9px 11px; border-radius:12px; background:rgba(185,28,28,0.09); border:1px solid #FCA5A5; font-size:12.5px; margin-bottom:10px;\">" +
+          "<strong>मर्ज होने वाली (डुप्लिकेट) प्रोफ़ाइल:</strong> " + esc(src.name) +
+          (srcEm ? ("<br/><strong>लॉगिन ईमेल:</strong> " + esc(srcEm)) : "") +
+          "<div style=\"font-size:11px; color:var(--text-muted); margin-top:4px;\">नीचे वह <strong>मुख्य पुरानी प्रोफ़ाइल</strong> चुनें जिसमें इसका ईमेल और सारी रचनाएँ जोड़कर इसे मिलाना है:</div>" +
+        "</div>" +
+        "<div class=\"search-box\" style=\"margin-bottom:9px;\"><span class=\"search-icon\">🔍</span><input id=\"kc-adm-merge-search\" type=\"search\" placeholder=\"मुख्य कवि का नाम या शहर खोजें (हिंदी या English)…\" autocomplete=\"off\" /></div>" +
+        "<div id=\"kc-adm-merge-list\" style=\"max-height:50vh; overflow-y:auto;\"></div>" +
+      "</div>" +
+    "</div>";
+  document.body.appendChild(ov);
+
+  var inp = document.getElementById("kc-adm-merge-search");
+  var listBox = document.getElementById("kc-adm-merge-list");
+  var renderMatches = function() {
+    var q = String((inp && inp.value) || "").trim();
+    var pts = (state.poets || []).filter(function(pt) {
+      if (!pt || !pt.id || pt.id === src.id) return false;
+      if (!q) return true;
+      var hay = (pt.name || "") + " " + (pt.city || "") + " " + (pt.ownerEmail || "") + " " + (pt.email || "");
+      return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+    }).slice(0, 60);
+    if (!pts.length) { listBox.innerHTML = "<div class=\"empty-box\">कोई अन्य कवि प्रोफ़ाइल नहीं मिली।</div>"; return; }
+    listBox.innerHTML = pts.map(function(pt) {
+      var curEm = pt.ownerEmail || pt.email || "";
+      return "<div class=\"admin-list-item\" style=\"margin-bottom:7px;\">" +
+        "<div class=\"admin-item-info\">" +
+          "<div class=\"admin-item-title\">✒️ " + esc(pt.name) + "</div>" +
+          "<div class=\"admin-item-sub\">" + (pt.city ? ("📍 " + esc(pt.city) + " • ") : "") + (curEm ? ("📧 " + esc(curEm)) : "🔓 बिना ईमेल वाली पुरानी प्रोफ़ाइल") + "</div>" +
+        "</div>" +
+        "<button type=\"button\" class=\"sm-btn\" style=\"background:linear-gradient(135deg,#7B1620,#B45309); color:#FFF9EC; border-color:var(--gold); font-weight:800;\" onclick=\"kcAdminExecuteMergePoet(dec('" + arg(src.id) + "'), dec('" + arg(pt.id) + "'))\">🔗 इसमें मर्ज करें</button>" +
+      "</div>";
+    }).join("");
+  };
+  if (inp) { inp.addEventListener("input", renderMatches); renderMatches(); setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60); }
+};
+
+window.kcAdminExecuteMergePoet = function(sourcePoetId, targetPoetId) {
+  if (!window.kcIsUserVerifiedAdmin || !window.kcIsUserVerifiedAdmin()) return;
+  if (!sourcePoetId || !targetPoetId || sourcePoetId === targetPoetId) return;
+  var src = (state.poets || []).find(function(x) { return x && x.id === sourcePoetId; });
+  var tgt = (state.poets || []).find(function(x) { return x && x.id === targetPoetId; });
+  if (!src || !tgt) { showToast("प्रोफ़ाइल नहीं मिली"); return; }
+
+  window.kcConfirmAction(
+    "🔗 प्रोफ़ाइल मर्ज की अंतिम पुष्टि",
+    "क्या आप “" + src.name + "” का ईमेल, डेटा और सारी रचनाएँ मुख्य प्रोफ़ाइल “" + tgt.name + "” में जोड़कर डुप्लिकेट प्रोफ़ाइल “" + src.name + "” को हटाना चाहते हैं?",
+    "🔗 हाँ, मर्ज करें",
+    function() {
+      var allEmails = [];
+      var pushEm = function(e) { var c = String(e || "").toLowerCase().trim(); if (c && allEmails.indexOf(c) === -1) allEmails.push(c); };
+      pushEm(tgt.ownerEmail); pushEm(tgt.email);
+      if (Array.isArray(tgt.linkedEmails)) tgt.linkedEmails.forEach(pushEm);
+      pushEm(src.ownerEmail); pushEm(src.email);
+      if (Array.isArray(src.linkedEmails)) src.linkedEmails.forEach(pushEm);
+
+      if (allEmails.length) {
+        tgt.ownerEmail = tgt.ownerEmail ? String(tgt.ownerEmail).toLowerCase().trim() : allEmails[0];
+        tgt.linkedEmails = allEmails.filter(function(x) { return x !== tgt.ownerEmail; });
+      }
+      // Preserve main profile fields; fill only missing ones from duplicate
+      if (!tgt.mobile && src.mobile) tgt.mobile = src.mobile;
+      if (!tgt.photo && src.photo) tgt.photo = src.photo;
+      if (!tgt.city && src.city) tgt.city = src.city;
+      if (!tgt.birth && src.birth) tgt.birth = src.birth;
+      if (!tgt.education && src.education) tgt.education = src.education;
+      if (!tgt.occupation && src.occupation) tgt.occupation = src.occupation;
+      if (!tgt.special && src.special) tgt.special = src.special;
+      tgt.views = Number(tgt.views || 0) + Number(src.views || 0);
+      tgt.updatedAt = Date.now();
+
+      var jobs = [cloudSaveDoc("poets", tgt.id, tgt)];
+      var srcNmLow = String(src.name || "").trim().toLowerCase();
+      var srcEmLow = String(src.ownerEmail || src.email || "").toLowerCase().trim();
+
+      // Re-assign all poems under duplicate name/email to target main profile!
+      (state.poems || []).forEach(function(pm) {
+        if (!pm || !pm.id) return;
+        var pmPoetLow = String(pm.poet || "").trim().toLowerCase();
+        var pmEmLow = String(pm.ownerEmail || pm.email || "").toLowerCase().trim();
+        if ((srcNmLow && pmPoetLow === srcNmLow) || (srcEmLow && pmEmLow === srcEmLow)) {
+          pm.poet = tgt.name;
+          if (tgt.ownerEmail) pm.ownerEmail = tgt.ownerEmail;
+          pm.updatedAt = Date.now();
+          jobs.push(cloudSaveDoc("poems", pm.id, pm));
+        }
+      });
+
+      // Also re-assign any pending poems under duplicate name/email to target main profile!
+      (state.pendingPoems || []).forEach(function(ppm) {
+        if (!ppm || !ppm.id) return;
+        var ppmPoetLow = String(ppm.poet || "").trim().toLowerCase();
+        var ppmEmLow = String(ppm.ownerEmail || ppm.email || "").toLowerCase().trim();
+        if ((srcNmLow && ppmPoetLow === srcNmLow) || (srcEmLow && ppmEmLow === srcEmLow)) {
+          ppm.poet = tgt.name;
+          if (tgt.ownerEmail) ppm.ownerEmail = tgt.ownerEmail;
+          ppm.updatedAt = Date.now();
+          jobs.push(cloudSaveDoc("pending_poems", ppm.id, ppm));
+        }
+      });
+
+      // Sync social_users for every linked email to show main profile name & photo
+      allEmails.forEach(function(emItem) {
+        var su = (state.socialUsers || []).find(function(u) { return u && String(u.email || "").toLowerCase().trim() === emItem; });
+        if (su && su.id) {
+          su.name = tgt.name || su.name;
+          if (tgt.photo) su.photo = tgt.photo;
+          if (tgt.city) su.city = tgt.city;
+          su.linkedPoetId = tgt.id;
+          su.updatedAt = Date.now();
+          jobs.push(cloudSaveDoc("social_users", su.id, su));
+        }
+      });
+
+      // Migrate any followers of the duplicate poet onto the main target poet using REAL follows schema!
+      var tgtTKey = (tgt.ownerEmail && String(tgt.ownerEmail).trim())
+        ? ("em:" + String(tgt.ownerEmail).toLowerCase().trim())
+        : ("id:" + tgt.id);
+      (state.follows || []).forEach(function(fl) {
+        if (!fl || !fl.id) return;
+        var flTid = String(fl.targetPoetId || "").trim();
+        var flTnm = String(fl.targetPoetName || fl.poetName || "").trim().toLowerCase();
+        var flTem = String(fl.targetEmail || "").trim().toLowerCase();
+        if ((flTid && flTid === src.id) || (srcNmLow && flTnm === srcNmLow) || (srcEmLow && flTem === srcEmLow)) {
+          fl.targetPoetId = tgt.id;
+          fl.targetPoetName = tgt.name;
+          if (tgt.ownerEmail) fl.targetEmail = String(tgt.ownerEmail).toLowerCase().trim();
+          fl.targetKey = tgtTKey;
+          jobs.push(cloudSaveDoc("follows", fl.id, fl));
+        }
+      });
+
+      // Preserve Chaupal Sahitya featured badge if duplicate poet was featured
+      if (Array.isArray(state.chaupalSahityaPoets)) {
+        var normCS = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
+        var srcWasCS = state.chaupalSahityaPoets.some(function(x) { return normCS(x) === normCS(src.name); });
+        if (srcWasCS) {
+          state.chaupalSahityaPoets = state.chaupalSahityaPoets.filter(function(x) { return normCS(x) !== normCS(src.name); });
+          if (!state.chaupalSahityaPoets.some(function(x) { return normCS(x) === normCS(tgt.name); })) state.chaupalSahityaPoets.push(tgt.name);
+          if (state.settings) { state.settings.chaupalSahityaPoets = state.chaupalSahityaPoets.slice(); jobs.push(cloudSaveDoc("settings", "settings", state.settings)); }
+        }
+      }
+      if (typeof syncPoetToLinkedAdmin === "function") syncPoetToLinkedAdmin(tgt);
+      state.poets = (state.poets || []).filter(function(x) { return x && x.id !== src.id; });
+      if (state.editingPoetId === src.id) state.editingPoetId = null;
+      jobs.push(cloudDeleteDoc("poets", src.id));
+
+      Promise.all(jobs).then(function() {
+        var m = document.getElementById("kc-adm-merge-poet-modal");
+        if (m) m.remove();
+        renderAll();
+        renderAdminStudio();
+        showToast("✅ “" + src.name + "” को मुख्य प्रोफ़ाइल “" + tgt.name + "” में सफलतापूर्वक मर्ज कर दिया गया ✨");
+      });
+    }
+  );
+};
+
 function deletePoet(id) {
   window.kcConfirmAction("🗑️ कवि प्रोफ़ाइल हटाएँ", "क्या आप इस कवि प्रोफ़ाइल को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
     state.poets = (state.poets || []).filter(function(x) { return x && x.id !== id; });
@@ -23991,8 +24415,9 @@ function signOutAccount() {
     if (typeof window.hideIncomingCallOverlay === "function") window.hideIncomingCallOverlay();
     if (window.incomingCallsUnsub) { try { window.incomingCallsUnsub(); } catch (e) {} window.incomingCallsUnsub = null; }
     if (typeof incomingCallsUnsub !== "undefined" && incomingCallsUnsub) { try { incomingCallsUnsub(); } catch (e) {} incomingCallsUnsub = null; }
-    if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.ssCloseOrLeave === "function") {
-      window.ssCloseOrLeave();
+    if (window.__KC_SS_ACTIVE_ROOM_ID__) {
+      if (typeof window.ssLeaveRoomNowConfirmed === "function") window.ssLeaveRoomNowConfirmed();
+      else if (typeof window.ssCloseOrLeave === "function") window.ssCloseOrLeave();
     }
     if (typeof _kcSocialUnsubs !== "undefined" && Array.isArray(_kcSocialUnsubs) && _kcSocialUnsubs.length) {
       _kcSocialUnsubs.forEach(function(fn) { try { if (typeof fn === "function") fn(); } catch (e) {} });
@@ -24490,7 +24915,8 @@ function approvePendingPoem(id) {
     if (!exPub) {
       pushNotification("📜 नई रचना प्रकाशित: “" + pub.title + "”", pub.poet + " (" + (pub.genre || "काव्य") + ")", "poem", newId, "");
     }
-    if (!_lockedCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
+    if (_lockedCov && _lockedIsData) { setTimeout(function() { kcPersistUploadedCoverToWorkerKv(newId, _lockedCov, pub); }, 250); }
+    else if (!_lockedCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
     renderAll(); renderAdminStudio(); showToast("रचना प्रकाशित हुई ✅");
   });
 }
@@ -26690,10 +27116,13 @@ function buildChhandImprovementSuggestions(linesArr) {
   for (var k = 0; k + 1 < linesArr.length; k += 2) {
     var r1 = getLineRhymeEnding(linesArr[k]);
     var r2 = getLineRhymeEnding(linesArr[k + 1]);
-    if (r1.word && r2.word && r1.key && r2.key) {
-      var lastChar1 = r1.word.slice(-1);
-      var lastChar2 = r2.word.slice(-1);
-      if (lastChar1 !== lastChar2) {
+    if (r1.word && r2.word) {
+      if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+        var cmpLeg = window.KC_AROOZ_API.compareQafiya(r1.word, r2.word, { isUrdu: false });
+        if (!cmpLeg.ok) {
+          tips.push("तुक (अंत्यानुप्रास) जाँच: पंक्ति " + (k + 1) + " (“" + r1.word + "”) व पंक्ति " + (k + 2) + " (“" + r2.word + "”) — " + cmpLeg.reason + "।");
+        }
+      } else if (r1.key && r2.key && r1.word.slice(-1) !== r2.word.slice(-1)) {
         tips.push("तुक (अंत्यानुप्रास) जाँच: पंक्ति " + (k + 1) + " (“" + r1.word + "”) और पंक्ति " + (k + 2) + " (“" + r2.word + "”) के अंतिम वर्ण में तुक नहीं मिल रही।");
       }
     }
@@ -28265,9 +28694,10 @@ window.addEventListener("beforeunload", function() {
     else el.addEventListener("loadedmetadata", function _onLm() { el.removeEventListener("loadedmetadata", _onLm); trySeek(); });
     el.play().then(function() {
       el._kcLoadingPlay = false;
+      window.__kcRoomMusicNeedsUnlock = false;
       kcNotifyRealMusicStateChanged();
       if (typeof window.kcTapBgMusicIntoSwarSabhaRec === "function") window.kcTapBgMusicIntoSwarSabhaRec(el);
-    }).catch(function() { el._kcLoadingPlay = false; });
+    }).catch(function() { el._kcLoadingPlay = false; window.__kcRoomMusicNeedsUnlock = true; });
   };
   window.kcStopRealMusicNow = function() { stopAmbientMusic(); };
   window.kcSetRealMusicVolume = function(v) {
@@ -28506,7 +28936,10 @@ window.addEventListener("beforeunload", function() {
     if (!cleanId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     if (typeof window.kcConfirmAction === "function" && !window.__kcBypassMusCfm) { window.kcConfirmAction("🗑️ धुन हटाएँ", "क्या आप इस आधिकारिक धुन को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() { window.__kcBypassMusCfm = true; try { window.kcs16DeleteCloudMusicTrack(trackId); } finally { window.__kcBypassMusCfm = false; } }); return; }
     if (activeMusicTrackId === cleanId) stopAmbientMusic();
-    db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete().then(function() {
+    var delMusP = (typeof window.cloudDeleteDoc === "function")
+      ? window.cloudDeleteDoc("studio_music", cleanId).then(function(okD) { if (okD === false) throw new Error("delete_failed"); })
+      : db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete();
+    delMusP.then(function() {
       studioCloudMusic = (studioCloudMusic || []).filter(function(x) { return x && x.id !== cleanId; });
       if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
       var st = ensureStudioState();
@@ -28885,7 +29318,7 @@ window.addEventListener("beforeunload", function() {
     var isSd = (st.qualityMode === "sd");
     var isHd = (st.qualityMode === "hd");
     var facing = st.facingMode || "user";
-    var _isMultiLiveNow = !!(st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0);
+    var _isMultiLiveNow = !!(st.isGuestRoomOpen || st.joinedAsGuestRoom || (st.isLiveOnApp && Object.keys(st.guestPeers || {}).length > 0));
     // [Broadcast Clean-Voice Fix] Keep echoCancellation/AGC OFF in Solo mode (so Android NEVER crushes voice when music plays),
     // while enabling noiseSuppression: true to kill steady hiss/fan/static (सरसराहट) right at the mic!
     var audCfg = _isMultiLiveNow
@@ -28990,6 +29423,7 @@ window.addEventListener("beforeunload", function() {
     var st = ensureStudioState();
     st.isCameraReady = false;
     if (!st.isRecording && !st.isLiveOnApp) stopMultiGuestMixer(true);
+    if (!st.isGuestRoomOpen && !st.joinedAsGuestRoom) kcExitStudioGuestCallAudio();
     bindStreamsToStageGrid();
   }
 
@@ -30181,6 +30615,31 @@ window.addEventListener("beforeunload", function() {
     syncHostRoomMetaToFirestore();
   }
 
+  function kcEnterStudioGuestCallAudio() {
+    try {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.enterCallAudioMode === "function") {
+        var rt = window.KCAndroidAudio.enterCallAudioMode(true);
+        if (typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+          window.KCAndroidAudio.setBareLoudspeakerGuard(rt === "speaker" ? 1 : 0);
+        }
+      }
+    } catch (eMgA) {}
+  }
+
+  function kcExitStudioGuestCallAudio() {
+    try {
+      // Zero side-effect guard: NEVER release call audio mode if Swar-Sabha or Chaupal Call is currently active!
+      if (window.__KC_SS_ACTIVE_ROOM_ID__) return;
+      if (window.chaupalSocialState && chaupalSocialState.activeCallSession) return;
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
+        window.KCAndroidAudio.setBareLoudspeakerGuard(0);
+      }
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") {
+        window.KCAndroidAudio.exitCallAudioMode();
+      }
+    } catch (eMgE) {}
+  }
+
   function closeHostGuestRoom(silent) {
     var st = ensureStudioState();
     if (hostGuestRoomUnsub) { try { hostGuestRoomUnsub(); } catch (e) {} hostGuestRoomUnsub = null; }
@@ -30198,6 +30657,7 @@ window.addEventListener("beforeunload", function() {
     });
     stopMultiGuestMixer();
     st.isGuestRoomOpen = false;
+    if (!silent) kcExitStudioGuestCallAudio();
     st.spotlightId = "host";
     if (!silent) { renderStudioPane(); toast("अतिथि रूम बंद किया गया"); }
   }
@@ -30271,10 +30731,15 @@ window.addEventListener("beforeunload", function() {
   function openHostGuestRoom() {
     var st = ensureStudioState();
     if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") { toast("लाइव अतिथि रूम के लिए इंटरनेट आवश्यक है"); return; }
-    var prep = (st.isCameraReady && hostCamStream) ? Promise.resolve() : startStudioCamera(true);
+    closeHostGuestRoom(true);
+    st.isGuestRoomOpen = true;
+    // CRITICAL HARDWARE AEC ORDER: Enter Android MODE_IN_COMMUNICATION BEFORE opening/re-opening mic with echoCancellation:true!
+    kcEnterStudioGuestCallAudio();
+    var hasAecAlready = !!(st.isCameraReady && hostCamStream && hostCamStream.getAudioTracks && hostCamStream.getAudioTracks().some(function(t) {
+      try { return t && t.readyState === "live" && t.getSettings && t.getSettings().echoCancellation === true; } catch (eS) { return false; }
+    }));
+    var prep = hasAecAlready ? Promise.resolve() : startStudioCamera(true);
     prep.then(function() {
-      closeHostGuestRoom(true);
-      st.isGuestRoomOpen = true;
       if (st.layoutMode === "solo") st.layoutMode = "split";
       var roomRef = db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(st.guestRoomCode);
       syncHostRoomMetaToFirestore();
@@ -30298,7 +30763,11 @@ window.addEventListener("beforeunload", function() {
       });
       toast("🤝 मल्टी-गेस्ट रूम तैयार: " + st.guestRoomCode + " (3 अतिथि जुड़ सकते हैं)");
       renderStudioPane();
-    }).catch(function() {});
+    }).catch(function() {
+      st.isGuestRoomOpen = false;
+      kcExitStudioGuestCallAudio();
+      renderStudioPane();
+    });
   }
 
   // ---- GUEST-TO-GUEST FULL MESH (So Guest 1 ALSO sees & hears Guest 2 & Guest 3 live!) ----
@@ -30434,7 +30903,7 @@ window.addEventListener("beforeunload", function() {
     syncFullscreenChrome(false);
     guestClientReturnStream = null;
     guestClientId = "";
-    if (!silent) { stopStudioCamera(); toast("आप अतिथि मंच से बाहर आ गए"); renderStudioPane(); }
+    if (!silent) { kcExitStudioGuestCallAudio(); stopStudioCamera(); toast("आप अतिथि मंच से बाहर आ गए"); renderStudioPane(); }
   }
 
   function bindGuestStageStreams() {
@@ -30509,6 +30978,8 @@ window.addEventListener("beforeunload", function() {
     st.guestJoinStatus = "🎥 कैमरा व माइक तैयार हो रहे हैं…";
     renderStudioPane();
 
+    // Enter Android MODE_IN_COMMUNICATION BEFORE startStudioCamera(true) so Guest mic opens inside Hardware AEC!
+    kcEnterStudioGuestCallAudio();
     startStudioCamera(true).then(function(stream) {
       guestClientId = genId("gst");
       var roomRef = db.collection(ROOT_COL).doc("studio_rooms").collection("rooms").doc(code);
@@ -30600,6 +31071,8 @@ window.addEventListener("beforeunload", function() {
         guestClientUnsubs.push(u1, u2);
       });
     }).catch(function(err) {
+      st.joinedAsGuestRoom = "";
+      kcExitStudioGuestCallAudio();
       st.guestJoinStatus = "⚠️ जुड़ने में त्रुटि: " + (err && err.message ? err.message : "कैमरा अनुमति जाँचें");
       renderStudioPane();
     });
@@ -30757,7 +31230,7 @@ window.addEventListener("beforeunload", function() {
         title: st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण",
         url: needCam ? "" : String(st.liveStreamUrl || "").trim(),
         category: "🔴 LIVE • " + (st.liveSourceMode === "vmix" ? "स्टूडियो लाइव प्रसारण" : (st.liveSourceMode === "external" ? "YouTube / FB लाइव" : "चौपाल HD लाइव")),
-        date: "अभी सजीव (LIVE)", orientation: st.orientation, thumb: captureVideoSnapshotDataUrl(480),
+        date: "अभी सजीव (LIVE)", orientation: (st.liveSourceMode === "vmix" ? "horizontal" : st.orientation), thumb: captureVideoSnapshotDataUrl(480),
         ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
       };
       if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
@@ -31079,6 +31552,7 @@ window.addEventListener("beforeunload", function() {
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLogo: !st.cleanScreenHud,
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
@@ -31321,6 +31795,7 @@ window.addEventListener("beforeunload", function() {
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: String(st.teleprompterText || ""),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
+      showLogo: !st.cleanScreenHud,
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
       lowerThirdStyle: st.lowerThirdStyle || "royal",
       lowerThirdPoet: st.lowerThirdPoet || getCurrentOwnerInfo().name || "काव्य चौपाल",
@@ -33520,7 +33995,7 @@ window.addEventListener("beforeunload", function() {
       if (typeof renderAll === "function") renderAll();
       if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
       if (!ex && typeof pushNotification === "function") {
-        pushNotification("🎬 नया वीडियो: “" + title + "”", (vObj.lowerThirdPoet || "काव्य चौपाल") + " • " + finalCat, "info", id, "");
+        pushNotification("🎬 नया वीडियो: “" + title + "”", (vObj.lowerThirdPoet || "काव्य चौपाल") + " • " + finalCat, "video", id, "");
       }
       toast(ex ? "💾 वीडियो अपडेट हो गया ✨" : "🎉 वीडियो गैलरी में प्रकाशित हो गया ✨");
 
@@ -34966,7 +35441,7 @@ window.addEventListener("beforeunload", function() {
     state.tempEbookPdfBlob = null;
     state.tempEbookPdfName = "";
     state.tempEbookPdfSizeKb = 0;
-    pushNotification("पुस्तक लाइब्रेरी में नई पुस्तक जुड़ी 📚", "“" + title + "” — " + author, "info", id, "");
+    pushNotification("पुस्तक लाइब्रेरी में नई पुस्तक जुड़ी 📚", "“" + title + "” — " + author, "ebook", id, "");
     renderAll();
     renderAdminStudio();
     showToast("📚 पुस्तक लाइब्रेरी में सहेजी गई और हर डिवाइस के लिए उपलब्ध है ✓");
@@ -35801,6 +36276,12 @@ window.addEventListener("beforeunload", function() {
 
   function compareQafiyaPairV44(w1, w2, isUrduMode) {
     if (!w1 || !w2) return { status: "missing", msg: "तुकांत (समांत) शब्द अपूर्ण है।" };
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      var _pV44 = window.KC_AROOZ_API.compareQafiya(w1, w2, { isUrdu: !!isUrduMode });
+      if (_pV44.dosh === "eeta") return { status: "duplicate", msg: _pV44.reason };
+      if (_pV44.ok) return { status: "ok", msg: _pV44.reason };
+      return { status: _pV44.dosh || "mismatch", msg: _pV44.reason };
+    }
     if (w1 === w2) return { status: "duplicate", msg: "क़ाफ़िया पुनरावृत्ति दोष (ईता): ‘" + w1 + "’ शब्द ही दोहराया गया है। क़ाफ़िया में समान ध्वनि वाले भिन्न शब्द रखें।" };
     var p1 = wordToPhonemesV44(w1), p2 = wordToPhonemesV44(w2);
     if (p1.length && p2.length) {
@@ -38035,6 +38516,12 @@ window.addEventListener("beforeunload", function() {
 
   function compareQafiya46(w1, w2, isUrdu) {
     if (!w1 || !w2) return { status: "missing", msg: "तुकांत शब्द अपूर्ण है।" };
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      var _pV46 = window.KC_AROOZ_API.compareQafiya(w1, w2, { isUrdu: !!isUrdu });
+      if (_pV46.dosh === "eeta") return { status: "duplicate", msg: _pV46.reason };
+      if (_pV46.ok) return { status: "ok", msg: _pV46.reason };
+      return { status: _pV46.dosh || "mismatch", msg: _pV46.reason };
+    }
     if (w1 === w2) return { status: "duplicate", msg: "क़ाफ़िया पुनरावृत्ति दोष (ईता): ‘" + w1 + "’ शब्द ही दोहराया गया है।" };
     var p1 = wordPhonemes46(w1), p2 = wordPhonemes46(w2);
     if (p1.length && p2.length) {
@@ -41127,19 +41614,30 @@ window.addEventListener("beforeunload", function() {
   var VOWEL_SIGNS_135 = { "ा": "आ", "ि": "इ", "ी": "ई", "ु": "उ", "ू": "ऊ", "ृ": "ऋ", "े": "ए", "ै": "ऐ", "ो": "ओ", "ौ": "औ" };
   var IND_VOWELS_135 = { "अ": "अ", "आ": "आ", "इ": "इ", "ई": "ई", "उ": "उ", "ऊ": "ऊ", "ऋ": "ऋ", "ए": "ए", "ऐ": "ऐ", "ओ": "ओ", "औ": "औ" };
 
+  // STRICT VOWEL PRESERVATION (v92): NEVER collapse short इ/ई or उ/ऊ (prevents दिन/दीन, कुल/कूल, किला/गीला false rhymes!)
   function normVowel135(v) {
-    if (v === "इ" || v === "ई") return "ई";
-    if (v === "उ" || v === "ऊ") return "ऊ";
-    return v;
+    return String(v || "");
+  }
+
+  function normTukWord135(w) {
+    var s = String(w || "")
+      .replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग").replace(/ज़/g, "ज")
+      .replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ").replace(/य़/g, "य")
+      .replace(/[^ऀ-ॿ]/g, "").replace(/\u093C/g, "");
+    s = s.replace(/ङ्([कखगघ])/g, "ं$1").replace(/ञ्([चछजझ])/g, "ं$1").replace(/ण्([टठडढ])/g, "ं$1").replace(/न्([तथदध])/g, "ं$1").replace(/म्([पफबभ])/g, "ं$1");
+    return s.replace(/िये$/, "िए").replace(/यी$/, "ई").replace(/यें$/, "एं").replace(/येँ$/, "एँ").replace(/ये$/, "ए");
   }
 
   function wordToCV135(word) {
-    var s = String(word || "").replace(/़/g, "").trim();
+    var s = normTukWord135(word);
     var units = [];
     for (var i = 0; i < s.length; i++) {
       var ch = s[i];
       if (ch === "्") {
-        if (units.length && units[units.length - 1].v === "अ") units[units.length - 1].v = "";
+        if (units.length && units[units.length - 1].v === "अ") {
+          units[units.length - 1].v = "";
+          units[units.length - 1].halant = true;
+        }
         continue;
       }
       if (ch === "ं" || ch === "ँ") {
@@ -41151,11 +41649,11 @@ window.addEventListener("beforeunload", function() {
         continue;
       }
       if (IND_VOWELS_135[ch]) {
-        units.push({ c: "", v: IND_VOWELS_135[ch], nasal: false });
+        units.push({ c: "", v: IND_VOWELS_135[ch], nasal: false, halant: false });
         continue;
       }
       if (/[\u0915-\u0939\u0958-\u095F]/.test(ch)) {
-        units.push({ c: ch, v: "अ", nasal: false });
+        units.push({ c: ch, v: "अ", nasal: false, halant: false });
       }
     }
     return units;
@@ -41165,104 +41663,196 @@ window.addEventListener("beforeunload", function() {
     var units = wordToCV135(word);
     if (!units.length) return { key: "", looseKey: "", vowelEnd: false };
     var last = units[units.length - 1];
-    if (last.c && last.v === "अ" && !last.nasal) {
-      var prevV = "";
-      for (var p = units.length - 2; p >= 0; p--) {
-        if (units[p].v) { prevV = normVowel135(units[p].v) + (units[p].nasal ? "ं" : ""); break; }
-      }
-      return { key: prevV + "+" + last.c, looseKey: normVowel135(prevV.replace("ं", "")) + "+" + last.c, vowelEnd: false };
+    if (last.c && last.v === "अ" && !last.nasal && !last.halant) {
+      var qaid135 = "";
+      var idxC = units.length - 2;
+      if (idxC >= 0 && units[idxC].halant) { qaid135 = units[idxC].c + "्"; idxC--; }
+      var prevV = (idxC >= 0 && units[idxC].v) ? (units[idxC].v + (units[idxC].nasal ? "ं" : "")) : "";
+      return { key: prevV + "+" + qaid135 + "+" + last.c, looseKey: last.c, vowelEnd: false };
     }
-    var endV = normVowel135(last.v) + (last.nasal ? "ं" : "");
-    var prevV2 = "";
-    for (var p2 = units.length - 2; p2 >= 0; p2--) {
-      if (units[p2].v) { prevV2 = normVowel135(units[p2].v); break; }
-    }
-    if (!last.c) return { key: prevV2 + "+" + endV, looseKey: endV, vowelEnd: true };
-    return { key: prevV2 + "+" + last.c + "+" + endV, looseKey: last.c + "+" + endV, vowelEnd: true };
+    var endV = last.v + (last.nasal ? "ं" : "");
+    var qaidO = "";
+    var idxO = units.length - 2;
+    if (idxO >= 0 && units[idxO].halant) { qaidO = units[idxO].c + "्"; idxO--; }
+    var prevV2 = (idxO >= 0 && units[idxO].v) ? (units[idxO].v + (units[idxO].nasal ? "ं" : "")) : "";
+    if (!last.c) return { key: prevV2 + "+" + qaidO + "+" + endV, looseKey: endV, vowelEnd: true };
+    return { key: prevV2 + "+" + qaidO + "+" + last.c + "+" + endV, looseKey: last.c + "+" + endV, vowelEnd: true };
   }
 
-  function qafiyasRhyme135(q1, q2) {
-    if (!q1 || !q2) return false;
-    var w1 = String(q1).replace(/़/g, "").trim();
-    var w2 = String(q2).replace(/़/g, "").trim();
-    if (!w1 || !w2) return false;
-    if (w1 === w2) return true;
-    // Handle 'लीजिये / कीजिये / दीजिए / कीजिए' (इये / ईजिये / ीजिए equivalence)
-    var n1 = w1.replace(/ये$/, "ए").replace(/ि/g, "ी"), n2 = w2.replace(/ये$/, "ए").replace(/ि/g, "ी");
-    if (n1.length >= 3 && n2.length >= 3 && n1.slice(-3) === n2.slice(-3)) return true;
-    var s1 = getQafiyaSig135(w1), s2 = getQafiyaSig135(w2);
-    if (!s1.key || !s2.key) return false;
-    if (s1.key === s2.key) return true;
-    if (s1.looseKey === s2.looseKey) {
-      if (!s1.vowelEnd && !s2.vowelEnd) return true;
-      if (s1.vowelEnd && s2.vowelEnd && s1.looseKey.indexOf("+") !== -1) {
-        var vE = s1.looseKey.split("+")[1];
-        if (vE === "ई" || vE === "ऊ" || vE === "ए" || vE === "ओ" || vE === "आ") return true;
+  var GRAM_SUF_135 = ["वाला", "वाली", "वाले", "एगा", "एगी", "ेंगे", "कर", "पन", "दार", "वान", "हीन", "ता", "ती", "ते", "ना", "नी", "ने", "ओं", "यों"];
+
+  function compareQafiyaStrict135(q1, q2, opts) {
+    var cfg = (opts && typeof opts === "object") ? opts : {};
+    var isUrduMode = !!cfg.isUrdu;
+    var reqSharedCons = !!cfg.requireSharedCons;
+    if (window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function") {
+      return window.KC_AROOZ_API.compareQafiya(q1, q2, { isUrdu: isUrduMode, requireSharedCons: reqSharedCons });
+    }
+    var n1 = normTukWord135(q1), n2 = normTukWord135(q2);
+    if (!n1 || !n2) return { ok: false, dosh: "missing", ko: 0, reason: "तुकांत शब्द अनुपलब्ध" };
+    if (n1 === n2) return { ok: true, dosh: "eeta", ko: 99, reason: "ईता / पुनरुक्ति दोष: ‘" + q1 + "’ दोहराया गया है" };
+    var u1 = wordToCV135(n1), u2 = wordToCV135(n2);
+    if (!u1.length || !u2.length) return { ok: false, dosh: "mismatch", ko: 0, reason: "तुक-साम्य नहीं मिला" };
+    for (var si = 0; si < GRAM_SUF_135.length; si++) {
+      var suf = GRAM_SUF_135[si];
+      if (n1.length > suf.length && n2.length > suf.length && n1.slice(-suf.length) === suf && n2.slice(-suf.length) === suf) {
+        var st1 = wordToCV135(n1.slice(0, n1.length - suf.length)), st2 = wordToCV135(n2.slice(0, n2.length - suf.length));
+        if (st1.length && st2.length) {
+          var su1 = st1[st1.length - 1], su2 = st2[st2.length - 1];
+          if (su1.c && su2.c && su1.v === "अ" && su2.v === "अ" && !su1.nasal && !su2.nasal && !su1.halant && !su2.halant) {
+            if (su1.c !== su2.c) {
+              return { ok: false, dosh: "eeta_suffix_error", ko: 0, reason: "ईता / प्रत्यय-मात्र दोष: ‘" + q1 + "’ व ‘" + q2 + "’ में केवल ‘" + suf + "’ प्रत्यय मिल रहा है" };
+            }
+            if (st1.length >= 2 && st2.length >= 2) {
+              var sp1 = st1[st1.length - 2], sp2 = st2[st2.length - 2];
+              if (!!sp1.halant !== !!sp2.halant || (sp1.halant && sp1.c !== sp2.c)) {
+                return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: मूल धातु की हलंत संरचना असमान है" };
+              }
+              var pv1 = (sp1.halant && st1.length >= 3) ? st1[st1.length - 3] : sp1;
+              var pv2 = (sp2.halant && st2.length >= 3) ? st2[st2.length - 3] : sp2;
+              if ((pv1.v || "") !== (pv2.v || "")) {
+                return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + (pv1.v || "") + "’) बनाम ‘" + q2 + "’ (पूर्व स्वर ‘" + (pv2.v || "") + "’)" };
+              }
+              if (!!pv1.nasal !== !!pv2.nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: पूर्व अनुस्वार/चन्द्रबिन्दु असमान है" };
+            }
+          }
+        }
+        break;
       }
     }
-    return false;
+    var l1 = u1[u1.length - 1], l2 = u2[u2.length - 1];
+    var closed1 = !!(l1.c && l1.v === "अ" && !l1.nasal && !l1.halant);
+    var closed2 = !!(l2.c && l2.v === "अ" && !l2.nasal && !l2.halant);
+    if (closed1 !== closed2) return { ok: false, dosh: "mismatch", ko: 0, reason: "पदांत असमान (स्वरान्त बनाम व्यञ्जनान्त)" };
+    if (closed1) {
+      if (l1.c !== l2.c) return { ok: false, dosh: "ravi_break", ko: 0, reason: "अंतिम व्यंजन भिन्न (‘" + l1.c + "’ बनाम ‘" + l2.c + "’)" };
+      var ic1 = u1.length - 2, ic2 = u2.length - 2;
+      var q1c = (ic1 >= 0 && u1[ic1].halant) ? u1[ic1].c : "";
+      var q2c = (ic2 >= 0 && u2[ic2].halant) ? u2[ic2].c : "";
+      if (q1c !== q2c) {
+        return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: समान व्यंजन से पूर्व हलंत संरचना असमान है" };
+      }
+      if (q1c) ic1--;
+      if (q2c) ic2--;
+      var vc1 = ic1 >= 0 ? (u1[ic1].v || "") : "", vc2 = ic2 >= 0 ? (u2[ic2].v || "") : "";
+      var nc1 = ic1 >= 0 ? !!u1[ic1].nasal : false, nc2 = ic2 >= 0 ? !!u2[ic2].nasal : false;
+      if (vc1 !== vc2) return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + vc1 + "’) बनाम ‘" + q2 + "’ (पूर्व स्वर ‘" + vc2 + "’)" };
+      if (nc1 !== nc2) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: अनुस्वार/चन्द्रबिन्दु असमान है" };
+      return { ok: true, dosh: "", ko: 1, reason: "शुद्ध व्यञ्जनान्त तुकांत" };
+    }
+    if (l1.v !== l2.v) return { ok: false, dosh: "matra_tuk_dosh", ko: 0, reason: "अंतिम स्वर-मात्रा असमान (‘" + l1.v + "’ बनाम ‘" + l2.v + "’)" };
+    if (l1.nasal !== l2.nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: चन्द्रबिन्दु/अनुस्वार असमान है" };
+    var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
+    if (ko === 0 && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
+      return { ok: false, dosh: "vyanjan_tuk_dosh", ko: 0, reason: "अंतिम व्यंजन तुक-दोष: ‘" + q1 + "’ (‘" + l1.c + l1.v + "’) व ‘" + q2 + "’ (‘" + l2.c + l2.v + "’) में अंतिम व्यंजन भिन्न है" };
+    }
+    var io1 = u1.length - 2, io2 = u2.length - 2;
+    var q1o = (io1 >= 0 && u1[io1].halant) ? u1[io1].c : "";
+    var q2o = (io2 >= 0 && u2[io2].halant) ? u2[io2].c : "";
+    if (q1o !== q2o) {
+      return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: समान पदांत से पूर्व हलंत संरचना असमान है" };
+    }
+    if (q1o) io1--;
+    if (q2o) io2--;
+    if (io1 < 0 && io2 < 0) return { ok: true, dosh: "", ko: ko, reason: "शुद्ध एकाक्षरी स्वरान्त तुकांत" };
+    if ((io1 < 0) !== (io2 < 0)) return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा संरचना असमान है" };
+    var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
+    if (vo1 !== vo2) {
+      var sh1 = (vo1 === "अ" || vo1 === "इ" || vo1 === "उ"), sh2 = (vo2 === "अ" || vo2 === "इ" || vo2 === "उ");
+      if (isUrduMode && !reqSharedCons && sh1 && sh2 && (l1.v === "आ" || l1.v === "ई" || l1.v === "ऊ") && (ko === 0 || (l1.v === "आ" && l1.nasal))) {
+        return { ok: true, dosh: "", ko: ko, reason: "शुद्ध शास्त्रीय उर्दू स्वरान्त क़ाफ़िया" };
+      }
+      return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + q1 + "’ (पूर्व स्वर ‘" + vo1 + "’) और ‘" + q2 + "’ (पूर्व स्वर ‘" + vo2 + "’) में समान वर्ण ‘" + (ko >= 1 ? (l1.c + l1.v) : l1.v) + "’ से पूर्व की मात्रा असमान है" };
+    }
+    if (!!u1[io1].nasal !== !!u2[io2].nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "पूर्व अनुनासिकता दोष" };
+    return { ok: true, dosh: "", ko: ko, reason: "शुद्ध तुकांत" };
   }
 
-  function pairRadeefQafiya135(lineA, lineB) {
+  function qafiyasRhyme135(q1, q2, opts) {
+    var r = compareQafiyaStrict135(q1, q2, opts);
+    return !!(r && r.ok);
+  }
+
+  function pairRadeefQafiya135(lineA, lineB, opts) {
     var wa = cleanWords135(lineA), wb = cleanWords135(lineB);
     if (!wa.length || !wb.length) return { radeef: "", q1: "", q2: "", rhymes: false };
     var ia = wa.length - 1, ib = wb.length - 1, rad = [];
-    while (ia > 0 && ib > 0 && wa[ia] === wb[ib] && rad.length < 4) {
+    while (ia > 0 && ib > 0 && normTukWord135(wa[ia]) === normTukWord135(wb[ib]) && rad.length < 4) {
       rad.unshift(wa[ia]);
       ia--; ib--;
     }
     var q1 = wa[ia] || "", q2 = wb[ib] || "";
-    return { radeef: rad.join(" "), q1: q1, q2: q2, rhymes: qafiyasRhyme135(q1, q2) };
+    return { radeef: rad.join(" "), q1: q1, q2: q2, rhymes: qafiyasRhyme135(q1, q2, opts) };
   }
 
-  function linesRhyme135(lineA, lineB) {
+  function linesRhyme135(lineA, lineB, opts) {
     if (isSameOrNearTek135(lineA, lineB)) return true;
-    return pairRadeefQafiya135(lineA, lineB).rhymes;
+    return pairRadeefQafiya135(lineA, lineB, opts).rhymes;
   }
 
-  function analyzeRhymeGroup135(lines, idxs, labelPrefix) {
+  function analyzeRhymeGroup135(lines, idxs, labelPrefix, opts) {
     if (!idxs || !idxs.length) return { radeef: "", qafiyas: [], nonRhyming: [], issues: [] };
+    var cfg = (opts && typeof opts === "object") ? opts : {};
+    var isUrduGrp = !!cfg.isUrdu;
     var wList = idxs.map(function(i) { return cleanWords135(lines[i]); });
     var radWords = [];
     for (var step = 1; step <= 4; step++) {
       var cands = wList.map(function(ws) { return ws.length > step ? ws[ws.length - step] : ""; }).filter(Boolean);
       if (cands.length < Math.ceil(idxs.length * 0.6)) break;
-      var topW = modalVal135(cands);
-      var cnt = cands.filter(function(w) { return w === topW; }).length;
-      if (idxs.length >= 2 && cnt >= Math.ceil(idxs.length * 0.6)) radWords.unshift(topW);
-      else break;
+      var normCands = cands.map(normTukWord135);
+      var topNorm = modalVal135(normCands);
+      var cnt = normCands.filter(function(w) { return w === topNorm; }).length;
+      if (idxs.length >= 2 && cnt >= Math.ceil(idxs.length * 0.6)) {
+        var origTop = cands.find(function(w) { return normTukWord135(w) === topNorm; }) || topNorm;
+        radWords.unshift(origTop);
+      } else break;
     }
     var rLen = radWords.length;
+    var normRadStr = radWords.map(normTukWord135).join(" ");
     var qObjs = idxs.map(function(lineIdx, k) {
       var ws = wList[k];
-      var matchR = rLen > 0 && ws.length > rLen && ws.slice(ws.length - rLen).join(" ") === radWords.join(" ");
+      var matchR = rLen > 0 && ws.length > rLen && ws.slice(ws.length - rLen).map(normTukWord135).join(" ") === normRadStr;
       var qWord = matchR ? ws[ws.length - rLen - 1] : (ws.length ? ws[ws.length - 1] : "");
       return { lineNo: lineIdx + 1, idx: lineIdx, word: qWord, hasRadeef: matchR };
     });
-    var sigs = qObjs.map(function(q) { return getQafiyaSig135(q.word).key; }).filter(Boolean);
+
+    // Anchor = First two lines (Matla / Pratham Yugm) when they establish a valid rhyme; otherwise modal sig!
     var anchorQ = qObjs[0] ? qObjs[0].word : "";
-    if (sigs.length >= 2) {
-      var domSig = modalVal135(sigs);
-      var domObj = qObjs.find(function(q) { return getQafiyaSig135(q.word).key === domSig; });
-      if (domObj) anchorQ = domObj.word;
-    }
-    var nonRhyming = [], issues = [];
-    qObjs.forEach(function(q) {
-      var qOk = qafiyasRhyme135(anchorQ, q.word);
-      var rOk = (rLen === 0 || q.hasRadeef);
-      if (!qOk || !rOk) {
-        nonRhyming.push(q);
-        var pfx = labelPrefix ? (labelPrefix + " • ") : "";
-        if (!rOk) {
-          issues.push(pfx + "पंक्ति " + q.lineNo + " — रदीफ़/पदांत दोष: अंत में समान रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
-        } else {
-          var sAnc = getQafiyaSig135(anchorQ), sCur = getQafiyaSig135(q.word);
-          var doshType = (sAnc.looseKey && sCur.looseKey && sAnc.looseKey !== sCur.looseKey)
-            ? (sAnc.vowelEnd !== sCur.vowelEnd ? "स्वरांत/व्यंजनांत तुक-दोष" : "अंतिम स्वर-मात्रा तुक-दोष")
-            : "उपान्त्य स्वर/क़ाफ़िया-दोष";
-          issues.push(pfx + "पंक्ति " + q.lineNo + " — " + doshType + ": समांत ‘" + q.word + "’ प्रमुख तुक ‘" + anchorQ + "’ से नहीं मिला।");
+    var matlaLockedCons = false;
+    if (qObjs.length >= 2) {
+      var firstPairCmp = compareQafiyaStrict135(qObjs[0].word, qObjs[1].word, { isUrdu: isUrduGrp });
+      if (firstPairCmp.ok && firstPairCmp.dosh !== "eeta") {
+        anchorQ = qObjs[0].word;
+        if ((firstPairCmp.ko || 0) >= 1) matlaLockedCons = true;
+      } else {
+        var sigs = qObjs.map(function(q) { return getQafiyaSig135(q.word).key; }).filter(Boolean);
+        if (sigs.length >= 2) {
+          var domSig = modalVal135(sigs);
+          var domObj = qObjs.find(function(q) { return getQafiyaSig135(q.word).key === domSig; });
+          if (domObj) anchorQ = domObj.word;
         }
       }
+    }
+
+    var nonRhyming = [], issues = [], seenNormQ = {};
+    var pfx = labelPrefix ? (labelPrefix + " • ") : "";
+    qObjs.forEach(function(q, qPos) {
+      var rOk = (rLen === 0 || q.hasRadeef);
+      var cmp = (qPos === 0 && normTukWord135(q.word) === normTukWord135(anchorQ))
+        ? { ok: true, dosh: "", reason: "" }
+        : compareQafiyaStrict135(anchorQ, q.word, { isUrdu: isUrduGrp, requireSharedCons: matlaLockedCons });
+      var qOk = !!(cmp && cmp.ok);
+      var nq = normTukWord135(q.word);
+      if (!rOk) {
+        nonRhyming.push(q);
+        issues.push(pfx + "पंक्ति " + q.lineNo + " — रदीफ़/पदांत दोष: अंत में समान रदीफ़ (‘" + radWords.join(" ") + "’) नहीं आया।");
+      } else if (!qOk) {
+        nonRhyming.push(q);
+        issues.push(pfx + "पंक्ति " + q.lineNo + " (‘" + (q.word || "—") + "’) — " + (cmp.reason || ("समांत ‘" + q.word + "’ प्रमुख तुक ‘" + anchorQ + "’ से नहीं मिला")) + "।");
+      } else if (nq && seenNormQ[nq]) {
+        issues.push(pfx + "पंक्ति " + q.lineNo + " — ईता / पुनरावृत्ति दोष: तुकांत शब्द ‘" + q.word + "’ पंक्ति " + seenNormQ[nq] + " में पहले आ चुका है।");
+      }
+      if (nq && !seenNormQ[nq]) seenNormQ[nq] = q.lineNo;
     });
     return {
       radeef: radWords.join(" "),
@@ -43134,7 +43724,7 @@ window.addEventListener("beforeunload", function() {
     if (vidhaType === "ग़ज़ल" || vidhaType === "गीतिका (विधा)") {
       var idxs = [0, 1];
       for (var i = 3; i < n; i += 2) idxs.push(i);
-      var gr = analyzeRhymeGroup135(lines, idxs, "");
+      var gr = analyzeRhymeGroup135(lines, idxs, "", { isUrdu: vidhaType === "ग़ज़ल" });
       return {
         scheme: vidhaType === "ग़ज़ल" ? "ग़ज़ल विधान (मतला 1-2 + प्रत्येक शेर का सानी मिसरा)" : "गीतिका विधा (मुखड़ा 1-2 + प्रत्येक युग्म की दूसरी पंक्ति)",
         radeef: gr.radeef ? ("‘" + gr.radeef + "’") : "ग़ैर-मुरद्दफ़ (बिना रदीफ़)", qafiyas: gr.qafiyas, issues: gr.issues, isChecked: true, isOptional: false
@@ -43142,27 +43732,32 @@ window.addEventListener("beforeunload", function() {
     }
     if (vidhaType === "मुक्तक") {
       var issM = n !== 4 ? ["मुक्तक में ठीक 4 पंक्तियाँ होती हैं (अभी " + n + " हैं)।"] : [];
-      var gM = analyzeRhymeGroup135(lines, n >= 4 ? [0, 1, 3] : [0, 1], "");
+      var gM = analyzeRhymeGroup135(lines, n >= 4 ? [0, 1, 3] : [0, 1], "", { isUrdu: false });
       issM = issM.concat(gM.issues);
-      if (n === 4 && linesRhyme135(lines[0], lines[2])) issM.push("मुक्तक सुझाव: तीसरी पंक्ति अतुकांत (AABA) रखने पर मुक्तक अधिक प्रभावी होता है।");
+      if (n === 4 && linesRhyme135(lines[0], lines[2], { isUrdu: false })) issM.push("मुक्तक सुझाव: तीसरी पंक्ति अतुकांत (AABA) रखने पर मुक्तक अधिक प्रभावी होता है।");
       return { scheme: "मुक्तक विधान (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gM.radeef ? ("‘" + gM.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gM.qafiyas, issues: issM, isChecked: true, isOptional: false };
     }
     if (vidhaType === "क़ता") {
       var issQ = n !== 4 ? ["क़ता में ठीक 4 मिसरे (2 शेर) होते हैं।"] : [];
-      var gQ = analyzeRhymeGroup135(lines, n >= 4 ? [1, 3] : [0, 1], "");
+      var gQ = analyzeRhymeGroup135(lines, n >= 4 ? [1, 3] : [0, 1], "", { isUrdu: true });
       return { scheme: "क़ता विधान (ABCB — पंक्ति 2 व 4 समतुकांत)", radeef: gQ.radeef ? ("‘" + gQ.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gQ.qafiyas, issues: issQ.concat(gQ.issues), isChecked: true, isOptional: false };
     }
     if (n === 2) {
-      var g2 = analyzeRhymeGroup135(lines, [0, 1], "");
+      var g2 = analyzeRhymeGroup135(lines, [0, 1], "", { isUrdu: false });
       return { scheme: "युग्म / शेर तुकांत (पंक्ति 1 व 2)", radeef: g2.radeef ? ("‘" + g2.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: g2.qafiyas, issues: g2.issues, isChecked: true, isOptional: false };
     }
     if (n === 4) {
-      var r01 = linesRhyme135(lines[0], lines[1]), r02 = linesRhyme135(lines[0], lines[2]), r03 = linesRhyme135(lines[0], lines[3]), r23 = linesRhyme135(lines[2], lines[3]), r13 = linesRhyme135(lines[1], lines[3]);
-      if (r01 && r02 && r03) { var ga = analyzeRhymeGroup135(lines, [0, 1, 2, 3], ""); return { scheme: "चतुष्पदी समतुकांत (AAAA)", radeef: ga.radeef ? ("‘" + ga.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: ga.qafiyas, issues: ga.issues, isChecked: true, isOptional: false }; }
-      if (r01 && r03 && !r02) { var gm = analyzeRhymeGroup135(lines, [0, 1, 3], ""); return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gm.radeef ? ("‘" + gm.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gm.qafiyas, issues: gm.issues, isChecked: true, isOptional: false }; }
-      if (r01 && r23) { var gp1 = analyzeRhymeGroup135(lines, [0, 1], ""), gp2 = analyzeRhymeGroup135(lines, [2, 3], ""); return { scheme: "युग्म समतुकांत (AABB — 1-2 व 3-4)", radeef: gp1.radeef || "युग्म समतुकांत", qafiyas: gp1.qafiyas.concat(gp2.qafiyas), issues: [], isChecked: true, isOptional: false }; }
-      if (r02 && r13) { var gb1 = analyzeRhymeGroup135(lines, [0, 2], ""), gb2 = analyzeRhymeGroup135(lines, [1, 3], ""); return { scheme: "एकांतर तुकांत (ABAB — 1-3 व 2-4)", radeef: gb2.radeef || "एकांतर समतुकांत", qafiyas: gb1.qafiyas.concat(gb2.qafiyas), issues: [], isChecked: true, isOptional: false }; }
-      if (r13 && !r01) { var gq = analyzeRhymeGroup135(lines, [1, 3], ""); return { scheme: "सम-चरण तुकांत (ABCB — पंक्ति 2 व 4)", radeef: gq.radeef ? ("‘" + gq.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gq.qafiyas, issues: gq.issues, isChecked: true, isOptional: false }; }
+      var r01 = linesRhyme135(lines[0], lines[1], { isUrdu: false }), r02 = linesRhyme135(lines[0], lines[2], { isUrdu: false }), r03 = linesRhyme135(lines[0], lines[3], { isUrdu: false }), r23 = linesRhyme135(lines[2], lines[3], { isUrdu: false }), r13 = linesRhyme135(lines[1], lines[3], { isUrdu: false });
+      if (r01 && r02 && r03) { var ga = analyzeRhymeGroup135(lines, [0, 1, 2, 3], "", { isUrdu: false }); return { scheme: "चतुष्पदी समतुकांत (AAAA)", radeef: ga.radeef ? ("‘" + ga.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: ga.qafiyas, issues: ga.issues, isChecked: true, isOptional: false }; }
+      if (r01 && r03 && !r02) { var gm = analyzeRhymeGroup135(lines, [0, 1, 3], "", { isUrdu: false }); return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gm.radeef ? ("‘" + gm.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gm.qafiyas, issues: gm.issues, isChecked: true, isOptional: false }; }
+      if (r01 && r23) { var gp1 = analyzeRhymeGroup135(lines, [0, 1], "युग्म 1", { isUrdu: false }), gp2 = analyzeRhymeGroup135(lines, [2, 3], "युग्म 2", { isUrdu: false }); return { scheme: "युग्म समतुकांत (AABB — 1-2 व 3-4)", radeef: gp1.radeef || "युग्म समतुकांत", qafiyas: gp1.qafiyas.concat(gp2.qafiyas), issues: gp1.issues.concat(gp2.issues), isChecked: true, isOptional: false }; }
+      if (r02 && r13) { var gb1 = analyzeRhymeGroup135(lines, [0, 2], "दल 1-3", { isUrdu: false }), gb2 = analyzeRhymeGroup135(lines, [1, 3], "दल 2-4", { isUrdu: false }); return { scheme: "एकांतर तुकांत (ABAB — 1-3 व 2-4)", radeef: gb2.radeef || "एकांतर समतुकांत", qafiyas: gb1.qafiyas.concat(gb2.qafiyas), issues: gb1.issues.concat(gb2.issues), isChecked: true, isOptional: false }; }
+      if (r13 && !r01) { var gq = analyzeRhymeGroup135(lines, [1, 3], "", { isUrdu: false }); return { scheme: "सम-चरण तुकांत (ABCB — पंक्ति 2 व 4)", radeef: gq.radeef ? ("‘" + gq.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gq.qafiyas, issues: gq.issues, isChecked: true, isOptional: false }; }
+      if (r01 && !r02 && !r23) {
+        // Attempted 4-line AABA Muktak where line 4 broke the Qafiya established by lines 1 & 2 (e.g. मिले / खिले / सवेरा / ढले)!
+        var gmErr = analyzeRhymeGroup135(lines, [0, 1, 3], "", { isUrdu: false });
+        return { scheme: "मुक्तक तुकांत (AABA — पंक्ति 1, 2 व 4 समतुकांत)", radeef: gmErr.radeef ? ("‘" + gmErr.radeef + "’") : "स्वतंत्र समतुकांत", qafiyas: gmErr.qafiyas, issues: gmErr.issues, isChecked: true, isOptional: false };
+      }
     }
     if (n >= 6 && n % 2 === 0) {
       var gIdxs = [0, 1];
@@ -43588,12 +44183,13 @@ window.addEventListener("beforeunload", function() {
 
     var rhymeLines = isSplit2Matrik ? evalItems.map(function(x) { return x.line; }) : lines;
     var tuk = null;
-    if (isRolaOrPairRhyme && !intent.vidhaHint && rhymeLines.length >= 4 && rhymeLines.length % 2 === 0) {
+    var isAuto4LineMuktakShape = (!intent.forced && rhymeLines.length === 4 && linesRhyme135(rhymeLines[0], rhymeLines[1], { isUrdu: false }) && !linesRhyme135(rhymeLines[0], rhymeLines[2], { isUrdu: false }) && !linesRhyme135(rhymeLines[2], rhymeLines[3], { isUrdu: false }));
+    if (isRolaOrPairRhyme && !intent.vidhaHint && !isAuto4LineMuktakShape && rhymeLines.length >= 4 && rhymeLines.length % 2 === 0) {
       var idxsPair = rhymeLines.map(function(_, idxR) { return idxR; });
       var rp = analyzeRolaPairRhyme135(rhymeLines, idxsPair, "");
       tuk = { scheme: rp.scheme, radeef: rp.radeef ? ("‘" + rp.radeef + "’") : "द्वि-द्वि चरण समतुकांत", qafiyas: rp.qafiyas, issues: rp.issues, isChecked: true, isOptional: false };
     } else {
-      tuk = checkVidhaRhyme135(rhymeLines, intent.vidhaHint || "");
+      tuk = checkVidhaRhyme135(rhymeLines, intent.vidhaHint || (isAuto4LineMuktakShape ? "मुक्तक" : ""));
     }
     var detVidha = intent.vidhaHint || ((rhymeLines.length === 4 && tuk.scheme.indexOf("AABA") !== -1) ? "मुक्तक" : ("छंदबद्ध पद्य (" + chName.split(" (")[0] + ")"));
     var exactR = isSplit2Matrik ? 1.0 : fullExact;
@@ -44764,7 +45360,9 @@ window.addEventListener("beforeunload", function() {
 
   function normTukWord(w) {
     var s = normPrecomposedNuqta(w).replace(/[^ऀ-ॿ]/g, "").replace(/\u093C/g, "");
-    s = s.replace(/िये$/, "िए").replace(/ये$/, "ए");
+    // Homorganic Panchamakshar <-> Anusvara equivalence (चन्दा=चंदा, सन्त=संत, हिन्दी=हिंदी, पङ्क=पंक, अम्बर=अंबर, मञ्जिल=मंजिल)
+    s = s.replace(/ङ्([कखगघ])/g, "ं$1").replace(/ञ्([चछजझ])/g, "ं$1").replace(/ण्([टठडढ])/g, "ं$1").replace(/न्([तथदध])/g, "ं$1").replace(/म्([पफबभ])/g, "ं$1");
+    s = s.replace(/िये$/, "िए").replace(/यी$/, "ई").replace(/यें$/, "एं").replace(/येँ$/, "एँ").replace(/ये$/, "ए");
     return s;
   }
 
@@ -44837,104 +45435,172 @@ window.addEventListener("beforeunload", function() {
     };
   }
 
-  function compareQafiyaPro(w1, w2) {
+  var GRAM_SUF_PRO = ["वाला", "वाली", "वाले", "एगा", "एगी", "ेंगे", "कर", "पन", "दार", "वान", "हीन", "ता", "ती", "ते", "ना", "नी", "ने", "ओं", "यों"];
+
+  function compareQafiyaPro(w1, w2, opts) {
+    var cfg = (opts && typeof opts === "object") ? opts : {};
+    var isUrduMode = (cfg.isUrdu !== undefined) ? !!cfg.isUrdu : true;
+    var reqSharedCons = !!cfg.requireSharedCons;
     var n1 = normTukWord(w1), n2 = normTukWord(w2);
-    if (!n1 || !n2) return { ok: false, dosh: "missing", reason: "क़ाफ़िया शब्द अनुपलब्ध" };
+    if (!n1 || !n2) return { ok: false, dosh: "missing", ko: 0, reason: "क़ाफ़िया/तुकांत शब्द अनुपलब्ध" };
     if (n1 === n2) {
-      return { ok: true, dosh: "eeta", reason: "ईता / पुनरुक्ति दोष: ‘" + w1 + "’ क़ाफ़िया दोहराया गया है (यदि अर्थ भिन्न न हों तो नया क़ाफ़िया चुनें)" };
+      return { ok: true, dosh: "eeta", ko: 99, reason: "ईता / पुनरुक्ति दोष: ‘" + w1 + "’ तुकांत शब्द दोहराया गया है (यदि अर्थ भिन्न न हों तो नया शब्द चुनें)" };
     }
     var u1 = extractCVUnits(n1), u2 = extractCVUnits(n2);
-    if (!u1.length || !u2.length) return { ok: false, dosh: "mismatch", reason: "तुक-साम्य नहीं मिला" };
-    var l1 = u1[u1.length - 1], l2 = u2[u2.length - 1];
-    var closed1 = !!(l1.c && l1.v === "अ" && !l1.nasal);
-    var closed2 = !!(l2.c && l2.v === "अ" && !l2.nasal);
-    if (closed1 !== closed2) {
-      return { ok: false, dosh: "mismatch", reason: "पदांत असमान (‘" + w1 + "’ बनाम ‘" + w2 + "’ — स्वरान्त बनाम व्यञ्जनान्त)" };
+    if (!u1.length || !u2.length) return { ok: false, dosh: "mismatch", ko: 0, reason: "तुक-साम्य नहीं मिला" };
+
+    // 1. Grammatical suffix-only Eeta + silent-schwa stem vowel check (करना/चलना, कहता/चलता, चुनते/बनते, लिखना/रखना, कहते/चाहते!)
+    for (var gsi = 0; gsi < GRAM_SUF_PRO.length; gsi++) {
+      var gSuf = GRAM_SUF_PRO[gsi];
+      if (n1.length > gSuf.length && n2.length > gSuf.length && n1.slice(-gSuf.length) === gSuf && n2.slice(-gSuf.length) === gSuf) {
+        var st1 = extractCVUnits(n1.slice(0, n1.length - gSuf.length));
+        var st2 = extractCVUnits(n2.slice(0, n2.length - gSuf.length));
+        if (st1.length && st2.length) {
+          var su1 = st1[st1.length - 1], su2 = st2[st2.length - 1];
+          if (su1.c && su2.c && su1.v === "अ" && su2.v === "अ" && !su1.nasal && !su2.nasal && !su1.halant && !su2.halant) {
+            if (su1.c !== su2.c) {
+              return {
+                ok: false,
+                dosh: "eeta_suffix_error",
+                ko: 0,
+                reason: "ईता / प्रत्यय-मात्र दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में केवल ‘" + gSuf + "’ प्रत्यय मिल रहा है, जबकि पूर्व व्यंजन (‘" + su1.c + "’ बनाम ‘" + su2.c + "’) भिन्न है"
+              };
+            }
+            // Same silent-schwa coda consonant before suffix (e.g. चुन-ते vs बन-ते, लिख-ना vs रख-ना, कह-ते vs चाह-ते): preceding vowel MUST match!
+            if (st1.length >= 2 && st2.length >= 2) {
+              var sp1 = st1[st1.length - 2], sp2 = st2[st2.length - 2];
+              if (!!sp1.halant !== !!sp2.halant || (sp1.halant && sp1.c !== sp2.c)) {
+                return { ok: false, dosh: "qaid_dosh", ko: 0, reason: "संयुक्त अक्षर / क़ैद दोष: ‘" + w1 + "’ व ‘" + w2 + "’ में मूल धातु की हलंत संरचना असमान है" };
+              }
+              var pv1 = (sp1.halant && st1.length >= 3) ? st1[st1.length - 3] : sp1;
+              var pv2 = (sp2.halant && st2.length >= 3) ? st2[st2.length - 3] : sp2;
+              if ((pv1.v || "") !== (pv2.v || "")) {
+                return {
+                  ok: false,
+                  dosh: "poorva_matra_dosh",
+                  ko: 0,
+                  reason: "पूर्व-मात्रा दोष: ‘" + w1 + "’ (पूर्व स्वर ‘" + (pv1.v || "") + "’) और ‘" + w2 + "’ (पूर्व स्वर ‘" + (pv2.v || "") + "’) में समान ‘" + su1.c + gSuf + "’ से पूर्व की मात्रा असमान है"
+                };
+              }
+              if (!!pv1.nasal !== !!pv2.nasal) {
+                return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में पूर्व अनुस्वार/चन्द्रबिन्दु असमान है" };
+              }
+            }
+          }
+        }
+        break;
+      }
     }
 
+    var l1 = u1[u1.length - 1], l2 = u2[u2.length - 1];
+    var closed1 = !!(l1.c && l1.v === "अ" && !l1.nasal && !l1.halant);
+    var closed2 = !!(l2.c && l2.v === "अ" && !l2.nasal && !l2.halant);
+    if (closed1 !== closed2) {
+      return { ok: false, dosh: "mismatch", ko: 0, reason: "पदांत असमान (‘" + w1 + "’ बनाम ‘" + w2 + "’ — स्वरान्त बनाम व्यञ्जनान्त)" };
+    }
+
+    // 2. CLOSED (व्यञ्जनान्त) — Non-greedy exact Ravi + Optional Qaid + Immediately Preceding Vowel (+ nasal)!
+    //    Ensures मान/अभिमान, गुमान/आसमान, बहार/विहार, पुकार/अधिकार, रात/बरात, गीत/संगीत, दिल/आदिल ALL match cleanly!
     if (closed1) {
       if (l1.c !== l2.c) {
-        return { ok: false, dosh: "ravi_break", reason: "हर्फ़-ए-रवी भिन्न है: ‘" + l1.c + "’ बनाम ‘" + l2.c + "’ (‘" + w1 + "’ ↔ ‘" + w2 + "’)" };
+        return { ok: false, dosh: "ravi_break", ko: 0, reason: "हर्फ़-ए-रवी भिन्न है: ‘" + l1.c + "’ बनाम ‘" + l2.c + "’ (‘" + w1 + "’ ↔ ‘" + w2 + "’)" };
       }
-      var kc = 1;
-      while (kc < u1.length && kc < u2.length) {
-        var ac = u1[u1.length - 1 - kc], bc = u2[u2.length - 1 - kc];
-        if (ac.c === bc.c && ac.v === bc.v && ac.nasal === bc.nasal && ac.halant === bc.halant) kc++;
-        else break;
+      var ic1 = u1.length - 2, ic2 = u2.length - 2;
+      var q1c = (ic1 >= 0 && u1[ic1].halant) ? u1[ic1].c : "";
+      var q2c = (ic2 >= 0 && u2[ic2].halant) ? u2[ic2].c : "";
+      if (q1c !== q2c) {
+        return {
+          ok: false,
+          dosh: "qaid_dosh",
+          ko: 0,
+          reason: "संयुक्त अक्षर / क़ैद दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में समान रवी ‘" + l1.c + "’ से पूर्व हलंत संरचना असमान है"
+        };
       }
-      var ic1 = u1.length - 1 - kc, ic2 = u2.length - 1 - kc;
-      if (ic1 >= 0 && u1[ic1].halant) ic1--;
-      if (ic2 >= 0 && u2[ic2].halant) ic2--;
+      if (q1c) ic1--;
+      if (q2c) ic2--;
       var vc1 = ic1 >= 0 ? (u1[ic1].v || "") : "", vc2 = ic2 >= 0 ? (u2[ic2].v || "") : "";
       var nc1 = ic1 >= 0 ? !!u1[ic1].nasal : false, nc2 = ic2 >= 0 ? !!u2[ic2].nasal : false;
       if (vc1 !== vc2) {
         return {
           ok: false,
           dosh: "poorva_matra_dosh",
+          ko: 0,
           reason: "पूर्व-मात्रा / तौजीह दोष: ‘" + w1 + "’ (पूर्व स्वर ‘" + vc1 + "’) और ‘" + w2 + "’ (पूर्व स्वर ‘" + vc2 + "’) में समान वर्ण ‘" + l1.c + "’ से पूर्व की मात्रा असमान है"
         };
       }
       if (nc1 !== nc2) {
-        return { ok: false, dosh: "nasal_dosh", reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में अनुस्वार/चन्द्रबिन्दु असमान है" };
+        return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में अनुस्वार/चन्द्रबिन्दु असमान है" };
       }
-      return { ok: true, dosh: "", reason: "शुद्ध व्यञ्जनान्त क़ाफ़िया (पूर्व स्वर ‘" + vc1 + "’ + रवी ‘" + l1.c + "’)" };
+      return { ok: true, dosh: "", ko: 1, reason: "शुद्ध व्यञ्जनान्त क़ाफ़िया/तुकांत (पूर्व स्वर ‘" + vc1 + "’ + रवी ‘" + l1.c + "’)" };
     }
 
-    // Open (vowel-ending) qafiya / samant — STRICT PRECEDING-VOWEL RULE (पूर्व-मात्रा अनिवार्य नियम)
+    // 3. OPEN (स्वरान्त) — Non-greedy exact Final Syllable + Optional Qaid + Immediately Preceding Vowel (+ nasal)!
+    //    Ensures रानी/महारानी, बजरंगी/नारंगी, मिले/खिले pass while मिले/ढले, नदी/वादी, सच्चे/बचे, पूरा/गिरा fail!
     if (l1.v !== l2.v) {
       var lv1 = l1.v.replace("ई", "इ").replace("ऊ", "उ");
       var lv2 = l2.v.replace("ई", "इ").replace("ऊ", "उ");
       if (lv1 === lv2) {
-        return { ok: false, dosh: "matra_tuk_dosh", reason: "मात्रा-तुक दोष: ‘" + w1 + "’ (" + l1.v + ") बनाम ‘" + w2 + "’ (" + l2.v + ") में ह्रस्व-दीर्घ स्वर असमान है" };
+        return { ok: false, dosh: "matra_tuk_dosh", ko: 0, reason: "मात्रा-तुक दोष: ‘" + w1 + "’ (" + l1.v + ") बनाम ‘" + w2 + "’ (" + l2.v + ") में ह्रस्व-दीर्घ स्वर असमान है" };
       }
-      return { ok: false, dosh: "ravi_break", reason: "अंतिम स्वर-रवी भिन्न: ‘" + l1.v + "’ बनाम ‘" + l2.v + "’ (‘" + w1 + "’ ↔ ‘" + w2 + "’)" };
+      return { ok: false, dosh: "ravi_break", ko: 0, reason: "अंतिम स्वर-रवी भिन्न: ‘" + l1.v + "’ बनाम ‘" + l2.v + "’ (‘" + w1 + "’ ↔ ‘" + w2 + "’)" };
     }
     if (l1.nasal !== l2.nasal) {
-      return { ok: false, dosh: "nasal_dosh", reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में चन्द्रबिन्दु/अनुस्वार असमान है" };
+      return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में चन्द्रबिन्दु/अनुस्वार असमान है" };
     }
 
-    var ko = 0;
-    while (ko < u1.length && ko < u2.length) {
-      var ao = u1[u1.length - 1 - ko], bo = u2[u2.length - 1 - ko];
-      if (ao.c === bo.c && ao.v === bo.v && ao.nasal === bo.nasal && ao.halant === bo.halant) ko++;
-      else break;
+    var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
+    if (ko === 0 && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
+      return {
+        ok: false,
+        dosh: "vyanjan_tuk_dosh",
+        ko: 0,
+        reason: "अंतिम व्यंजन तुक-दोष: ‘" + w1 + "’ (‘" + l1.c + l1.v + "’) और ‘" + w2 + "’ (‘" + l2.c + l2.v + "’) में अंतिम व्यंजन भिन्न है"
+      };
     }
-    var step = ko >= 1 ? ko : 1;
-    var io1 = u1.length - 1 - step, io2 = u2.length - 1 - step;
-    if (io1 >= 0 && u1[io1].halant) io1--;
-    if (io2 >= 0 && u2[io2].halant) io2--;
+
+    var io1 = u1.length - 2, io2 = u2.length - 2;
+    var q1o = (io1 >= 0 && u1[io1].halant) ? u1[io1].c : "";
+    var q2o = (io2 >= 0 && u2[io2].halant) ? u2[io2].c : "";
+    if (q1o !== q2o) {
+      return {
+        ok: false,
+        dosh: "qaid_dosh",
+        ko: 0,
+        reason: "संयुक्त अक्षर / क़ैद दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में समान पदांत से पूर्व हलंत संरचना असमान है"
+      };
+    }
+    if (q1o) io1--;
+    if (q2o) io2--;
 
     if (io1 < 0 && io2 < 0) {
-      return { ok: true, dosh: "", reason: "शुद्ध एकाक्षरी स्वरान्त क़ाफ़िया (‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
+      return { ok: true, dosh: "", ko: ko, reason: "शुद्ध एकाक्षरी स्वरान्त क़ाफ़िया (‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
     }
     if ((io1 < 0) !== (io2 < 0)) {
-      return { ok: false, dosh: "poorva_matra_dosh", reason: "पूर्व-मात्रा दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में समान पदांत से पूर्व अक्षर/मात्रा संरचना असमान है" };
+      return { ok: false, dosh: "poorva_matra_dosh", ko: 0, reason: "पूर्व-मात्रा दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में समान पदांत से पूर्व अक्षर/मात्रा संरचना असमान है" };
     }
     var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
     var no1 = !!u1[io1].nasal, no2 = !!u2[io2].nasal;
     if (vo1 !== vo2) {
-      // [v26.05] Classical Open-Ravi Exemption (अलिफ़/ई/ऊ/आँ रवी):
-      // When the final long vowel itself is the Harf-e-Ravi (ko === 0, e.g. हुआ/दवा/दुआ/माजरा/ख़ुदा/फ़िज़ा, ज़िंदगी/बेख़ुदी)
-      // OR nasal 'आँ' open-ravi (जहाँ/इम्तिहाँ/आसमाँ), AND BOTH preceding vowels are SHORT (अ/इ/उ — लघु भार 1),
-      // it is 100% valid classical Qafiya; while नदी(अ)–वादी(आ), पूरा(ऊ)–गिरा(इ), कहानी(आ)–बनी(अ), चुनते(उ)–बनते(अ) remain STRICTLY REJECTED!
+      // Classical Urdu Open-Ravi Exemption ONLY in Urdu mode when Matla has NOT locked a shared consonant:
       var isShortV1 = (vo1 === "अ" || vo1 === "इ" || vo1 === "उ");
       var isShortV2 = (vo2 === "अ" || vo2 === "इ" || vo2 === "उ");
       var isLongOpenRavi = (l1.v === "आ" || l1.v === "ई" || l1.v === "ऊ");
-      var isClassicalOpenRavi = (isShortV1 && isShortV2 && isLongOpenRavi && (ko === 0 || (l1.v === "आ" && l1.nasal)));
+      var isClassicalOpenRavi = (isUrduMode && !reqSharedCons && isShortV1 && isShortV2 && isLongOpenRavi && (ko === 0 || (l1.v === "आ" && l1.nasal)));
       if (isClassicalOpenRavi) {
-        return { ok: true, dosh: "", reason: "शुद्ध शास्त्रीय स्वरान्त क़ाफ़िया (अलामत-ए-क़ाफ़िया ‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
+        return { ok: true, dosh: "", ko: ko, reason: "शुद्ध शास्त्रीय उर्दू स्वरान्त क़ाफ़िया (अलामत-ए-क़ाफ़िया ‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
       }
       var sharedDisp = ko >= 1 ? (l1.c + l1.v) : l1.v;
       return {
         ok: false,
         dosh: "poorva_matra_dosh",
-        reason: "पूर्व-मात्रा दोष (अशुद्ध क़ाफ़िया/समांत): ‘" + w1 + "’ (पूर्व स्वर ‘" + vo1 + "’) और ‘" + w2 + "’ (पूर्व स्वर ‘" + vo2 + "’) में समान वर्णसमूह ‘" + sharedDisp + "’ से पूर्व की मात्रा असमान है — जैसे नदी–वादी या पूरा–गिरा अशुद्ध होते हैं"
+        ko: 0,
+        reason: "पूर्व-मात्रा दोष (अशुद्ध क़ाफ़िया/समांत): ‘" + w1 + "’ (पूर्व स्वर ‘" + vo1 + "’) और ‘" + w2 + "’ (पूर्व स्वर ‘" + vo2 + "’) में समान वर्णसमूह ‘" + sharedDisp + "’ से पूर्व की मात्रा असमान है — जैसे मिले–ढले या नदी–वादी अशुद्ध होते हैं"
       };
     }
     if (no1 !== no2) {
-      return { ok: false, dosh: "nasal_dosh", reason: "पूर्व अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में पूर्व स्वर की अनुनासिकता असमान है" };
+      return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "पूर्व अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में पूर्व स्वर की अनुनासिकता असमान है" };
     }
-    return { ok: true, dosh: "", reason: "शुद्ध समांत/क़ाफ़िया (पूर्व स्वर ‘" + vo1 + "’ + पदांत ‘" + (ko >= 1 ? (l1.c + l1.v) : l1.v) + (l1.nasal ? "ँ" : "") + "’)" };
+    return { ok: true, dosh: "", ko: ko, reason: "शुद्ध समांत/क़ाफ़िया (पूर्व स्वर ‘" + vo1 + "’ + पदांत ‘" + (ko >= 1 ? (l1.c + l1.v) : l1.v) + (l1.nasal ? "ँ" : "") + "’)" };
   }
 
   function cleanWordsForRhyme(line) {
@@ -45015,6 +45681,9 @@ window.addEventListener("beforeunload", function() {
         if (!mCmp.ok) {
           issues.push("शेर " + (mi / 2 + 1) + " (पंक्ति " + (mi + 1) + "–" + (mi + 2) + "): मसनवी के इस युग्म में ‘" + mw1 + "’ व ‘" + mw2 + "’ का क़ाफ़िया नहीं मिल रहा — " + mCmp.reason);
           if (doshTags.indexOf("मसनवी युग्म क़ाफ़िया दोष") === -1) doshTags.push("मसनवी युग्म क़ाफ़िया दोष");
+        } else if (mCmp.dosh === "eeta") {
+          issues.push("शेर " + (mi / 2 + 1) + " (पंक्ति " + (mi + 1) + "–" + (mi + 2) + "): " + mCmp.reason);
+          if (doshTags.indexOf("ईता (पुनरुक्ति) दोष") === -1) doshTags.push("ईता (पुनरुक्ति) दोष");
         }
       }
       if (N % 2 !== 0) {
@@ -45046,6 +45715,7 @@ window.addEventListener("beforeunload", function() {
             var kc = compareQafiyaPro(baseW, kw);
             marQafiyas.push({ lineNo: bi + k + 1, word: kw, ok: kc.ok });
             if (!kc.ok) issues.push("बंद " + bNum + " (पंक्ति " + (bi + k + 1) + "): मुसद्दस के प्रथम 4 मिसरों (AAAA) में ‘" + kw + "’ का क़ाफ़िया ‘" + baseW + "’ से नहीं मिल रहा — " + kc.reason);
+            else if (kc.dosh === "eeta") issues.push("बंद " + bNum + " (पंक्ति " + (bi + k + 1) + "): " + kc.reason);
           }
           var tipQ = stripGroupRadeefForVidha([bi + 4, bi + 5]);
           var tw1 = tipQ[0] || "", tw2 = tipQ[1] || "";
@@ -45053,6 +45723,7 @@ window.addEventListener("beforeunload", function() {
           marQafiyas.push({ lineNo: bi + 5, word: tw1, ok: tc.ok });
           marQafiyas.push({ lineNo: bi + 6, word: tw2, ok: tc.ok });
           if (!tc.ok) issues.push("बंद " + bNum + " टीप-शेर (पंक्ति " + (bi + 5) + "–" + (bi + 6) + "): मुसद्दस के अंतिम दो मिसरों (BB) में ‘" + tw1 + "’ व ‘" + tw2 + "’ का क़ाफ़िया मिलना चाहिए — " + tc.reason);
+          else if (tc.dosh === "eeta") issues.push("बंद " + bNum + " टीप-शेर (पंक्ति " + (bi + 5) + "–" + (bi + 6) + "): " + tc.reason);
         }
         if (N % 6 !== 0) {
           issues.push("अंतिम मुसद्दस बंद में " + (N % 6) + " पंक्तियाँ हैं — पूर्ण मुसद्दस हेतु 6 पंक्तियाँ (AAAA BB) अपेक्षित हैं।");
@@ -45160,11 +45831,16 @@ window.addEventListener("beforeunload", function() {
       return { lineNo: idx + 1, idx: idx, word: qWord, hasRadeef: matchR };
     });
 
-    // Anchor Qafiya = Matla's Qafiya (or modal Qafiya)
+    var isStrictUrduVidha = !isMuktak || isRubai;
+    // Anchor Qafiya = Matla / Pratham Yugm Qafiya (locks Harf-e-Ravi & Alamat-e-Qafiya for all following lines!)
     var anchor = qObjs[0] ? qObjs[0].word : "";
+    var matlaLockedCons = false;
     if (qObjs.length >= 2) {
-      var mChk = compareQafiyaPro(qObjs[0].word, qObjs[1].word);
+      var mChk = compareQafiyaPro(qObjs[0].word, qObjs[1].word, { isUrdu: isStrictUrduVidha });
       hasMatla = !isQata && qObjs[0].hasRadeef && qObjs[1].hasRadeef && mChk.ok;
+      if (mChk.ok && mChk.dosh !== "eeta" && (mChk.ko || 0) >= 1) {
+        matlaLockedCons = true;
+      }
     }
 
     // Track repeated qafiyas (Eeta dosh)
@@ -45182,11 +45858,13 @@ window.addEventListener("beforeunload", function() {
       }
       var normQ = normTukWord(q.word);
       if (qi > 0 && !isFardTwoLine) {
-        var cmp = compareQafiyaPro(anchor, q.word);
+        var cmp = compareQafiyaPro(anchor, q.word, { isUrdu: isStrictUrduVidha, requireSharedCons: matlaLockedCons });
         if (!cmp.ok) {
           issues.push("पंक्ति " + q.lineNo + " (क़ाफ़िया ‘" + q.word + "’): " + cmp.reason + "।");
-          if (cmp.dosh === "matra_tuk_dosh" && doshTags.indexOf("मात्रा-तुक दोष") === -1) doshTags.push("मात्रा-तुक दोष");
+          if ((cmp.dosh === "matra_tuk_dosh" || cmp.dosh === "poorva_matra_dosh") && doshTags.indexOf("पूर्व-मात्रा / तुक दोष") === -1) doshTags.push("पूर्व-मात्रा / तुक दोष");
           else if (cmp.dosh === "nasal_dosh" && doshTags.indexOf("अनुनासिकता दोष") === -1) doshTags.push("अनुनासिकता दोष");
+          else if (cmp.dosh === "qaid_dosh" && doshTags.indexOf("संयुक्त अक्षर / क़ैद दोष") === -1) doshTags.push("संयुक्त अक्षर / क़ैद दोष");
+          else if (cmp.dosh === "eeta_suffix_error" && doshTags.indexOf("प्रत्यय-मात्र ईता दोष") === -1) doshTags.push("प्रत्यय-मात्र ईता दोष");
           else if (doshTags.indexOf("क़ाफ़िया दोष") === -1) doshTags.push("क़ाफ़िया दोष");
         } else if (seenQ[normQ]) {
           issues.push("पंक्ति " + q.lineNo + " में क़ाफ़िया ‘" + q.word + "’ पहले (पंक्ति " + seenQ[normQ] + ") आ चुका है — ईता / पुनरुक्ति दोष से बचें।");
@@ -45196,22 +45874,20 @@ window.addEventListener("beforeunload", function() {
       if (normQ && !seenQ[normQ]) seenQ[normQ] = q.lineNo;
     });
 
-    // [v26.05] Strict Ghazal vs. Hindi Couplet / Chatushpadi / Muktak Rhyme Authenticator
+    // [v92] Strict Multi-Word Radeef-Aware Pair Matcher (NEVER blindly returns true on bare shared Radeef like "... है" / "... हैं"!)
     var pairEndMatch = function(aIdx, bIdx) {
       var wa = wordRows[aIdx] || [];
       var wb = wordRows[bIdx] || [];
       if (!wa.length || !wb.length) return false;
-      var lastA = normTukWord(wa[wa.length - 1]);
-      var lastB = normTukWord(wb[wb.length - 1]);
-      if (lastA && lastA === lastB) {
-        if (wa.length >= 2 && wb.length >= 2) {
-          var prevCmp = compareQafiyaPro(wa[wa.length - 2], wb[wb.length - 2]);
-          if (prevCmp.ok) return true;
-        }
-        return true;
+      var ia = wa.length - 1, ib = wb.length - 1, rStrip = 0;
+      while (ia > 0 && ib > 0 && rStrip < 4 && normTukWord(wa[ia]) === normTukWord(wb[ib])) {
+        ia--; ib--; rStrip++;
       }
-      return !!(compareQafiyaPro(wa[wa.length - 1], wb[wb.length - 1]).ok);
+      return !!(compareQafiyaPro(wa[ia], wb[ib], { isUrdu: isStrictUrduVidha }).ok);
     };
+    if (isMuktak && N === 4 && pairEndMatch(0, 2)) {
+      issues.push("मुक्तक सुझाव: तीसरी पंक्ति में भी पंक्ति 1 जैसा तुक आ गया है — श्रेष्ठ मुक्तक (AABA) में तीसरी पंक्ति अतुकांत रहती है।");
+    }
 
     var isFourLineAAAA = (N === 4 && pairEndMatch(0, 1) && pairEndMatch(0, 2) && pairEndMatch(0, 3));
     var isFourLineAABA = (N === 4 && pairEndMatch(0, 1) && pairEndMatch(0, 3) && !pairEndMatch(0, 2));
@@ -45244,7 +45920,7 @@ window.addEventListener("beforeunload", function() {
       matchedTargetCount = 1;
       for (var qi2 = 1; qi2 < qObjs.length; qi2++) {
         var rOk2 = (rLen === 0 || qObjs[qi2].hasRadeef);
-        if (rOk2 && compareQafiyaPro(anchor, qObjs[qi2].word).ok) matchedTargetCount++;
+        if (rOk2 && compareQafiyaPro(anchor, qObjs[qi2].word, { isUrdu: isStrictUrduVidha, requireSharedCons: matlaLockedCons }).ok) matchedTargetCount++;
       }
     }
 
@@ -46288,7 +46964,7 @@ window.addEventListener("beforeunload", function() {
     for (var i = 0; i < QF_POOL.length; i++) {
       var cand = QF_POOL[i];
       if (usedSet[cand.word.replace(/़/g, "")]) continue;
-      var cmp = API.compareQafiya(anchorW, cand.word);
+      var cmp = API.compareQafiya(anchorW, cand.word, { isUrdu: true, requireSharedCons: !!(anchorSig && anchorSig.cBefore) });
       if (!cmp.ok || cmp.dosh === "eeta") continue;
       var sameW = cand.pats.some(function(p) { return anchorPats.indexOf(p) !== -1; });
       if (sameW) {
@@ -47457,45 +48133,68 @@ window.addEventListener("beforeunload", function() {
 
   window.kcAdminAddShabdakoshWord = function() {
     var curQ = (document.getElementById("kc-dict-search-input") && document.getElementById("kc-dict-search-input").value.trim()) || "";
-    var w = prompt("शब्दकोश में जोड़ने हेतु शब्द लिखें (हिंदी या उर्दू):", curQ);
-    if (!w || !w.trim()) return;
-    var cleanW = w.trim();
-    var m = prompt("‘" + cleanW + "’ का सटीक हिंदी अर्थ लिखें:");
-    if (!m || !m.trim()) return;
-    var origRaw = prompt("मूल भाषा लिखें — ‘उ’ (उर्दू/फ़ारसी), ‘अव’ (अवधी/ब्रज/लोकभाषा) या ‘हिं’ (हिंदी/तत्सम):", /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(cleanW) ? "उ" : "हिं");
-    var oTrim = origRaw ? origRaw.trim() : "";
-    var orig = oTrim.indexOf("उ") === 0 ? "उ" : (oTrim.indexOf("अव") === 0 ? "अव" : "हिं");
-    var hRaw = prompt("हिंदी पर्यायवाची लिखें (अल्पविराम से अलग करें, वैकल्पिक):", "") || "";
-    var uRaw = prompt("उर्दू पर्यायवाची / समतुल्य लिखें (अल्पविराम से अलग करें, वैकल्पिक):", "") || "";
-    var ant = prompt("विलोम शब्द (वैकल्पिक):", "") || "";
-    var hArr = hRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
-    var uArr = uRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
-
-    var rec = {
-      id: cleanW,
-      word: cleanW,
-      meaning: m.trim(),
-      origin: orig,
-      hindiSyns: hArr,
-      urduSyns: uArr,
-      antonym: ant.trim(),
-      updatedAt: Date.now()
+    var old = document.getElementById("kc-shabdakosh-add-modal");
+    if (old) old.remove();
+    var isUrGuess = /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(curQ);
+    var ov = document.createElement("div");
+    ov.id = "kc-shabdakosh-add-modal";
+    ov.className = "modal-overlay open";
+    ov.style.zIndex = "999996";
+    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+    ov.innerHTML =
+      '<div class="modal-sheet" style="max-width:480px;">' +
+        '<div class="modal-head">' +
+          '<h3 class="modal-title">📚 महा-शब्दकोश में नया शब्द जोड़ें</h3>' +
+          '<button type="button" class="close-btn" data-kc-da-close="1">✕</button>' +
+        '</div>' +
+        '<div class="modal-body" style="text-align:left;">' +
+          '<div class="field"><label>शब्द (हिंदी या उर्दू) *</label><input id="kc-da-word" value="' + esc(curQ) + '" placeholder="जैसे: सारस्वत, महफ़िल…" /></div>' +
+          '<div class="field"><label>सटीक हिंदी अर्थ *</label><textarea id="kc-da-meaning" style="min-height:60px;" placeholder="शब्द का स्पष्ट हिंदी अर्थ लिखें…"></textarea></div>' +
+          '<div class="field"><label>मूल भाषा</label><select id="kc-da-origin">' +
+            '<option value="हिं"' + (!isUrGuess ? ' selected' : '') + '>हिं (हिंदी / तत्सम)</option>' +
+            '<option value="उ"' + (isUrGuess ? ' selected' : '') + '>उ (उर्दू / फ़ारसी)</option>' +
+            '<option value="अव">अव (अवधी / ब्रज / लोकभाषा)</option>' +
+          '</select></div>' +
+          '<div class="field"><label>हिंदी पर्यायवाची (अल्पविराम से अलग करें, वैकल्पिक)</label><input id="kc-da-hsyns" placeholder="जैसे: सभा, गोष्ठी" /></div>' +
+          '<div class="field"><label>उर्दू पर्यायवाची / समतुल्य (वैकल्पिक)</label><input id="kc-da-usyns" placeholder="जैसे: बज़्म, अंजुमन" /></div>' +
+          '<div class="field"><label>विलोम शब्द (वैकल्पिक)</label><input id="kc-da-ant" placeholder="वैकल्पिक" /></div>' +
+          '<div style="display:flex; gap:8px; justify-content:flex-end; margin-top:8px;">' +
+            '<button type="button" class="action-btn" data-kc-da-close="1">रद्द करें</button>' +
+            '<button type="button" class="action-btn primary" id="kc-da-save-btn">💾 शब्द सहेजें</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    ov.querySelectorAll("[data-kc-da-close]").forEach(function(b) { b.onclick = function() { ov.remove(); }; });
+    document.body.appendChild(ov);
+    var svBtn = document.getElementById("kc-da-save-btn");
+    if (svBtn) svBtn.onclick = function() {
+      var cleanW = ((document.getElementById("kc-da-word") || {}).value || "").trim();
+      var meanTxt = ((document.getElementById("kc-da-meaning") || {}).value || "").trim();
+      if (!cleanW || !meanTxt) { if (typeof showToast === "function") showToast("कृपया शब्द और उसका हिंदी अर्थ दोनों लिखें"); return; }
+      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिं").trim();
+      var hRaw = ((document.getElementById("kc-da-hsyns") || {}).value || "").trim();
+      var uRaw = ((document.getElementById("kc-da-usyns") || {}).value || "").trim();
+      var ant = ((document.getElementById("kc-da-ant") || {}).value || "").trim();
+      var hArr = hRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
+      var uArr = uRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
+      var rec = { id: cleanW, word: cleanW, meaning: meanTxt, origin: orig, hindiSyns: hArr, urduSyns: uArr, antonym: ant, updatedAt: Date.now() };
+      ov.remove();
+      window.kcApplyCloudShabdakosh([rec]);
+      if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+        db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(cleanW).set(rec, { merge: true }).then(function() {
+          if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("shabdakosh");
+          if (typeof showToast === "function") showToast("☁️ ‘" + cleanW + "’ क्लाउड महा-शब्दकोश में सभी पाठकों हेतु सेव हुआ ✓");
+        }).catch(function() {
+          if (typeof showToast === "function") showToast("✓ ‘" + cleanW + "’ लोकल शब्दकोश में सहेजा गया");
+        });
+      } else if (typeof showToast === "function") {
+        showToast("✓ ‘" + cleanW + "’ शब्दकोश में जुड़ गया");
+      }
+      dictModalState.query = cleanW;
+      var inp = document.getElementById("kc-dict-search-input");
+      if (inp) inp.value = cleanW;
+      runDictSearchNow(cleanW, false);
     };
-    window.kcApplyCloudShabdakosh([rec]);
-    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
-      db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(cleanW).set(rec, { merge: true }).then(function() {
-        if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("shabdakosh");
-        if (typeof showToast === "function") showToast("☁️ ‘" + cleanW + "’ क्लाउड महा-शब्दकोश में सभी पाठकों हेतु सेव हुआ ✓");
-      }).catch(function() {
-        if (typeof showToast === "function") showToast("✓ ‘" + cleanW + "’ लोकल शब्दकोश में सहेजा गया");
-      });
-    } else if (typeof showToast === "function") {
-      showToast("✓ ‘" + cleanW + "’ शब्दकोश में जुड़ गया");
-    }
-    dictModalState.query = cleanW;
-    var inp = document.getElementById("kc-dict-search-input");
-    if (inp) inp.value = cleanW;
-    runDictSearchNow(cleanW, false);
   };
 
   function runDictSearchNow(rawQ, forceOnline) {
@@ -48197,7 +48896,7 @@ window.addEventListener("beforeunload", function() {
       ia--; ib--;
     }
     var sa = wa[ia], sb = wb[ib];
-    var cmp = window.KC_AROOZ_API.compareQafiya(sa, sb);
+    var cmp = window.KC_AROOZ_API.compareQafiya(sa, sb, { isUrdu: false });
     return {
       ok: !!cmp.ok,
       dosh: cmp.dosh || "",
@@ -48283,7 +48982,7 @@ window.addEventListener("beforeunload", function() {
         for (var j = i + 1; j < bodyLines.length; j++) {
           var wi = cleanEndingWord(bodyLines[i]), wj = cleanEndingWord(bodyLines[j]);
           if (wi && wj && wi !== wj) {
-            var ic = window.KC_AROOZ_API.compareQafiya(wi, wj);
+            var ic = window.KC_AROOZ_API.compareQafiya(wi, wj, { isUrdu: false });
             if (ic.ok && !ic.dosh) {
               intRhymes.push("‘" + wi + "’ ↔ ‘" + wj + "’");
             }
@@ -50157,17 +50856,28 @@ window.addEventListener("beforeunload", function() {
   function kcFindRhymesForWord(rawWord) {
     var target = String(rawWord || "").trim().replace(/[^ऀ-ॿ]/g, "");
     if (!target) return { target: "", exact: [], qafiya: [] };
-    var tInfo = kcGetHindiRhymeTail(target);
     var lex = kcGetExpandedLexicon();
     var exact = [], qafiya = [];
+    var hasMasterCmp = !!(window.KC_AROOZ_API && typeof window.KC_AROOZ_API.compareQafiya === "function");
+    var tInfo = hasMasterCmp ? null : kcGetHindiRhymeTail(target);
     lex.forEach(function(w) {
-      if (w === target) return;
+      if (!w || w === target) return;
+      if (hasMasterCmp) {
+        var cHi = window.KC_AROOZ_API.compareQafiya(target, w, { isUrdu: false });
+        if (cHi && cHi.ok && cHi.dosh !== "eeta") {
+          exact.push({ word: w, score: 80 + Math.min(25, (cHi.ko || 1) * 10) });
+          return;
+        }
+        var cUr = window.KC_AROOZ_API.compareQafiya(target, w, { isUrdu: true });
+        if (cUr && cUr.ok && cUr.dosh !== "eeta") {
+          qafiya.push({ word: w, score: 60 });
+        }
+        return;
+      }
       var wi = kcGetHindiRhymeTail(w);
       if (tInfo.exact3.length >= 3 && wi.exact3 === tInfo.exact3) {
         exact.push({ word: w, score: 100 });
-      } else if (tInfo.exact2.length >= 2 && wi.exact2 === tInfo.exact2) {
-        exact.push({ word: w, score: 80 });
-      } else if (wi.lastChar === tInfo.lastChar && wi.lastMatra === tInfo.lastMatra) {
+      } else if (tInfo.exact2.length >= 2 && wi.exact2 === tInfo.exact2 && wi.lastMatra === tInfo.lastMatra) {
         qafiya.push({ word: w, score: 55 });
       }
     });
@@ -50778,7 +51488,9 @@ window.addEventListener("beforeunload", function() {
                 customCover: p.customCover || finalHttpUrl,
                 coverLocked: true,
                 coverUpdatedAt: Date.now()
-              }, { merge: true }).catch(function() {});
+              }, { merge: true }).then(function() {
+                if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems");
+              }).catch(function() {});
             } catch (ePersist) {}
           }
         }
@@ -55006,32 +55718,32 @@ window.addEventListener("beforeunload", function() {
   window.kcTapBgMusicIntoSwarSabhaRec = function(audioEl) {
     if (!ssState.isRecording || !audioEl) return;
     try {
-      if (typeof audioEl.captureStream === "function") {
-        var bgSt = audioEl._kcCapturedStream || audioEl.captureStream();
-        audioEl._kcCapturedStream = bgSt;
-        if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().length) {
-          addClonedTrackToRecBus("__bgmusic__", bgSt);
-          return;
-        }
-      }
-      var ctx = ensureRecAudioCtx();
-      if (ctx && ssState.recMixDest && !ssState.recSources.__bgmusic__) {
-        var mSrc = audioEl._kcRecElemSrc || ctx.createMediaElementSource(audioEl);
-        audioEl._kcRecElemSrc = mSrc;
-        var gBg = ctx.createGain();
-        gBg.gain.value = ssState.anySpeakingNow ? 0.16 : 0.28;
-        mSrc.connect(gBg);
-        if (ssState.recMasterComp) gBg.connect(ssState.recMasterComp);
-        else gBg.connect(ssState.recMixDest);
+      // NEVER use createMediaElementSource() on disposable recAudioCtx (closing recAudioCtx would permanently silence <audio>!).
+      // Always use non-destructive captureStream() — if audio is still buffering, retry automatically once 'playing' fires!
+      var capFn = (typeof audioEl.captureStream === "function")
+        ? function() { return audioEl.captureStream(); }
+        : ((typeof audioEl.mozCaptureStream === "function") ? function() { return audioEl.mozCaptureStream(); } : null);
+      if (!capFn) return;
+      var tryBind = function() {
+        if (!ssState.isRecording || !audioEl) return false;
         try {
-          var locPlayG = ctx.createGain();
-          locPlayG.gain.value = (ssState.localMusicMuted || ssState.speakerAudioMuted) ? 0 : Math.max(0.01, Math.min(0.60, Number(audioEl.volume || 0.22)));
-          mSrc.connect(locPlayG);
-          locPlayG.connect(ctx.destination);
-          ssState.bgLocalPlayGain = locPlayG;
-        } catch (eDst) {}
-        ssState.recSources.__bgmusic__ = mSrc;
-        ssState.recGains.__bgmusic__ = gBg;
+          var bgSt = audioEl._kcCapturedStream || capFn();
+          if (bgSt && bgSt.getAudioTracks && bgSt.getAudioTracks().some(function(t) { return t && t.readyState === "live"; })) {
+            audioEl._kcCapturedStream = bgSt;
+            addClonedTrackToRecBus("__bgmusic__", bgSt);
+            return true;
+          }
+        } catch (eCap) {}
+        return false;
+      };
+      if (!tryBind() && !audioEl._kcPendingRecTapBound) {
+        audioEl._kcPendingRecTapBound = true;
+        var onPlayRetry = function() {
+          audioEl._kcPendingRecTapBound = false;
+          audioEl.removeEventListener("playing", onPlayRetry);
+          tryBind();
+        };
+        audioEl.addEventListener("playing", onPlayRetry);
       }
     } catch (eTap) {}
   };
@@ -55104,7 +55816,7 @@ window.addEventListener("beforeunload", function() {
       if (!liveSig && !ssState.muted && ssState.localRawStream && ssState.mediaRecorder && !ssState.recUsedDirectFallback) {
         ssState._recSilentTicks = (ssState._recSilentTicks || 0) + 1;
         var remCntRec = Object.keys(ssState.remoteStreams || {}).length;
-        if (ssState._recSilentTicks === 4 && remCntRec === 0 && ssState.recChunks.length === 0) {
+        if (ssState._recSilentTicks === 4 && remCntRec === 0 && !ssState.recHasSignal) {
           try {
             var directMime = pickBestAudioRecMime();
             var dOpts = { audioBitsPerSecond: 96000 };
@@ -55113,6 +55825,8 @@ window.addEventListener("beforeunload", function() {
             oldMr.ondataavailable = null;
             oldMr.onstop = null;
             try { if (oldMr.state === "recording") oldMr.stop(); } catch (eSm) {}
+            // Clear pre-speech silent WebAudio chunks so direct MediaRecorder writes a 100% valid standalone header!
+            ssState.recChunks = [];
             var newMr = new MediaRecorder(ssState.localRawStream, dOpts);
             newMr.ondataavailable = function(ev2) { if (ev2 && ev2.data && ev2.data.size > 0) ssState.recChunks.push(ev2.data); };
             newMr.start(4000);
@@ -55166,7 +55880,6 @@ window.addEventListener("beforeunload", function() {
           if (ssState.recAnchorOsc) { try { ssState.recAnchorOsc.stop(); ssState.recAnchorOsc.disconnect(); } catch (eO) {} ssState.recAnchorOsc = null; }
           if (ssState.recAnchorGain) { try { ssState.recAnchorGain.disconnect(); } catch (eA) {} ssState.recAnchorGain = null; }
           if (ssState.recMasterComp) { try { ssState.recMasterComp.disconnect(); } catch (eC) {} ssState.recMasterComp = null; }
-          if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.disconnect(); } catch (eBgD) {} ssState.bgLocalPlayGain = null; }
     if (ssState.recAudioCtx) { try { ssState.recAudioCtx.close(); } catch (eRc) {} ssState.recAudioCtx = null; ssState.recMixDest = null; ssState.recAnalyser = null; }
         }
         var blob = ssState.recChunks.length ? new Blob(ssState.recChunks, { type: mime }) : null;
@@ -55422,7 +56135,7 @@ window.addEventListener("beforeunload", function() {
     if (ssState.activeRoom && ssState.activeRoom.roomMusic && ssState.activeRoom.roomMusic.playing && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
       var bgElU = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
       if (bgElU && bgElU.paused) {
-        bgElU.play().catch(function() {});
+        bgElU.play().then(function() { window.__kcRoomMusicNeedsUnlock = false; }).catch(function() {});
       } else if (!bgElU) {
         ssState.activeRoomMusicSig = "";
         ssApplySyncedRoomMusic(ssState.activeRoom.roomMusic);
@@ -55773,15 +56486,22 @@ window.addEventListener("beforeunload", function() {
   function ssCallWorkerEndRoomNow(roomId) {
     if (!roomId) return Promise.resolve(false);
     var myPid = ssState.myPeerId || ssGetMyIdentity().peerId;
-    var tokP = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
-      ? auth.currentUser.getIdToken(false).catch(function() { return ""; })
-      : Promise.resolve("");
-    return tokP.then(function(idTok) {
-      return fetch(ssGetWorkerBaseUrl() + "/sfu/room/end", {
-        method: "POST",
-        headers: Object.assign({ "Content-Type": "application/json" }, idTok ? { Authorization: "Bearer " + idTok } : {}),
-        body: JSON.stringify({ roomId: roomId, peerId: myPid, idToken: idTok })
-      }).then(function(r) { return r.ok; }).catch(function() { return false; });
+    var sendEnd = function(forceRef) {
+      var tokP = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
+        ? auth.currentUser.getIdToken(!!forceRef).catch(function() { return ""; })
+        : Promise.resolve("");
+      return tokP.then(function(idTok) {
+        return fetch(ssGetWorkerBaseUrl() + "/sfu/room/end", {
+          method: "POST",
+          headers: Object.assign({ "Content-Type": "application/json" }, idTok ? { Authorization: "Bearer " + idTok } : {}),
+          body: JSON.stringify({ roomId: roomId, peerId: myPid, idToken: idTok })
+        }).then(function(r) { return { ok: r.ok, status: r.status }; }).catch(function() { return { ok: false, status: 0 }; });
+      });
+    };
+    return sendEnd(false).then(function(res1) {
+      if (res1 && res1.ok) return true;
+      if (res1 && (res1.status === 401 || res1.status === 403)) return sendEnd(true).then(function(res2) { return !!(res2 && res2.ok); });
+      return false;
     });
   }
 
@@ -55794,6 +56514,20 @@ window.addEventListener("beforeunload", function() {
         body: JSON.stringify({ roomId: ssState.activeRoomId, patch: patchObj })
       }).catch(function() {});
     } catch (eMe) {}
+  }
+
+  function ssRemoveTargetFromEdgeSpeakers(targetPeerId) {
+    if (!ssState.activeRoomId || !targetPeerId) return;
+    if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[targetPeerId]) {
+      delete ssState.activeRoom.stageSpeakers[targetPeerId];
+    }
+    try {
+      fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: targetPeerId, remove: true })
+      }).catch(function() {});
+    } catch (eRmSp) {}
   }
 
   function ssPurgeEdgeLobbyNow() {
@@ -55922,6 +56656,7 @@ window.addEventListener("beforeunload", function() {
         var ics = pc.iceConnectionState || "";
         if (ics === "connected" || ics === "completed") {
           ssState.sfuDisconnectedSince = 0;
+          ssState.sfuRebuildStreak = 0;
           Object.keys(ssState.sfuRemoteSubs || {}).forEach(function(rpid) {
             ssState.peerAudioOk[rpid] = true;
             var d = document.getElementById("ss-aud-dot-" + rpid);
@@ -55981,6 +56716,22 @@ window.addEventListener("beforeunload", function() {
   function ssRebuildSfuSession() {
     var ep = ssState.joinEpoch;
     if (!ssState.activeRoomId) return;
+    var nowRb = Date.now();
+    if (!ssState.sfuLastRebuildAt || (nowRb - ssState.sfuLastRebuildAt) > 45000) {
+      ssState.sfuRebuildStreak = 1;
+    } else {
+      ssState.sfuRebuildStreak = (ssState.sfuRebuildStreak || 0) + 1;
+    }
+    ssState.sfuLastRebuildAt = nowRb;
+    // Circuit-breaker: if ISP/Wi-Fi blocks UDP to Cloudflare SFU (3 rapid failures in 45s), cleanly switch to P2P TURN-443 TCP fallback for 3 min instead of looping!
+    if (ssState.sfuRebuildStreak >= 3) {
+      ssState.sfuRebuildStreak = 0;
+      ssState.sfuFailedUntilMs = nowRb + 180000;
+      ssCloseSfuSession(true);
+      syncWebRTCPeers();
+      ssToast("🔄 नेटवर्क के अनुकूल बैकअप ऑडियो मोड स्वतः सक्रिय ✓");
+      return;
+    }
     ssCloseSfuSession(false);
     setTimeout(function() {
       if (ep === ssState.joinEpoch && ssState.activeRoomId) {
@@ -56279,6 +57030,18 @@ window.addEventListener("beforeunload", function() {
         if (jS.ts) ssSyncServerClock(jS.ts);
         var _pollAgeMs = Date.now() - (ssState.joinedAtMs || 0);
         var _confirmedEnded = (jS.exists === true && (jS.active === false || jS.status === "ended" || jS.endedAt)) || (jS.exists === false && _pollAgeMs > 25000);
+        if (jS.kickedPeers && ssState.myPeerId && jS.kickedPeers[ssState.myPeerId] && ssState.myRole !== "host") {
+          ssToast("🚫 सूत्रधार ने आपको स्वर-सभा से हटा दिया है");
+          leaveSwarSabhaRoom(false);
+          return;
+        }
+        if (jS.muteAllAt && Number(jS.muteAllAt) > (ssState.lastMuteAllAt || 0)) {
+          ssState.lastMuteAllAt = Number(jS.muteAllAt);
+          if (ssState.myRole !== "host" && !ssState.muted && (ssState.myRole === "speaker" || ssState.myRole === "cohost")) {
+            setLocalMicMute(true);
+            ssToast("🔇 सूत्रधार ने मंच के सभी वाचकों को मौन किया है");
+          }
+        }
         if (_confirmedEnded) {
           var wasM = !!ssState.minimized;
           ssMarkRoomEndedPersistent(pollRoomId, Date.now());
@@ -56323,8 +57086,9 @@ window.addEventListener("beforeunload", function() {
               }
             }
             if (Array.isArray(jS.clips)) {
-              var prevClLen = Array.isArray(ssState.activeRoom.clips) ? ssState.activeRoom.clips.length : 0;
-              if (jS.clips.length !== prevClLen) { ssState.activeRoom.clips = jS.clips; uiDirtySrv = true; }
+              var prevClSig = JSON.stringify(Array.isArray(ssState.activeRoom.clips) ? ssState.activeRoom.clips : []);
+              var nextClSig = JSON.stringify(jS.clips);
+              if (nextClSig !== prevClSig) { ssState.activeRoom.clips = jS.clips; uiDirtySrv = true; }
             }
           }
         }
@@ -56587,18 +57351,19 @@ window.addEventListener("beforeunload", function() {
   }
 
   document.addEventListener("visibilitychange", function() {
-    if (!ssState.activeRoomId) return;
-    if (document.visibilityState === "visible") {
-      ssAcquireWakeLockAndMediaSession(ssState.activeRoom);
-      window.ssUnlockAllRemoteAudio();
-      if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
-        ssState.recAudioCtx.resume().catch(function() {});
-      }
-      if (db && ssState.activeRoomId && ssState.myPeerId) {
-        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-          .collection("participants").doc(ssState.myPeerId)
-          .set({ lastSeen: ssServerNow(), present: true, leftAt: 0, role: ssState.myRole, muted: ssState.muted }, { merge: true }).catch(function() {});
-      }
+    if (!ssState.activeRoomId || document.visibilityState !== "visible") return;
+    ssAcquireWakeLockAndMediaSession(ssState.activeRoom);
+    ssPollRoomStateFromEdgeNow(true);
+    window.ssUnlockAllRemoteAudio();
+    if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
+      ssState.recAudioCtx.resume().catch(function() {});
+    }
+    // ZERO-LISTENER-WRITE RULE: Only Stage Speakers touch Firestore participants on app resume (Listeners use Edge!)
+    var amSpkVis = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (amSpkVis && db && ssState.activeRoomId && ssState.myPeerId) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+        .collection("participants").doc(ssState.myPeerId)
+        .set({ lastSeen: ssServerNow(), present: true, leftAt: 0, role: ssState.myRole, muted: ssState.muted }, { merge: true }).catch(function() {});
     }
   });
 
@@ -56621,7 +57386,12 @@ window.addEventListener("beforeunload", function() {
     fetch(ssGetWorkerBaseUrl() + "/swarsabha/lobby?fresh=1", { method: "GET", cache: "no-store" })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(j) {
-        if (j && j.ok && Array.isArray(j.rooms)) { if (j.ts) ssSyncServerClock(j.ts); applyRooms(j.rooms); return; }
+        if (j && j.ok && Array.isArray(j.rooms)) {
+          if (j.ts) ssSyncServerClock(j.ts);
+          ssState._kvLobbyRooms = { list: j.rooms.slice(), ts: Date.now() };
+          applyRooms(j.rooms);
+          return;
+        }
         throw new Error("edge_lobby_fallback");
       })
       .catch(function() {
@@ -56673,6 +57443,30 @@ window.addEventListener("beforeunload", function() {
           activeList.push(jc);
         }
       }
+      // Explicitly prune any room that Firestore just reported as "removed" (ended) so ended rooms disappear at 0ms!
+      var removedIdsNow = {};
+      try {
+        if (typeof snap.docChanges === "function") {
+          snap.docChanges().forEach(function(chg) {
+            if (chg && chg.type === "removed" && chg.doc && chg.doc.id) {
+              removedIdsNow[chg.doc.id] = true;
+            }
+          });
+        }
+      } catch (eRmC) {}
+      if (ssState._kvLobbyRooms && Array.isArray(ssState._kvLobbyRooms.list)) {
+        if (Object.keys(removedIdsNow).length) {
+          ssState._kvLobbyRooms.list = ssState._kvLobbyRooms.list.filter(function(kr) { return kr && kr.id && !removedIdsNow[kr.id]; });
+        }
+        var isFromCache = !!(snap.metadata && snap.metadata.fromCache);
+        if ((isFromCache || !Object.keys(removedIdsNow).length) && (now - ssState._kvLobbyRooms.ts) < 25000) {
+          ssState._kvLobbyRooms.list.forEach(function(kr) {
+            if (kr && kr.id && kr.active === true && !kr.endedAt && !removedIdsNow[kr.id] && !ssState.endedRoomIds[kr.id] && !activeList.some(function(x) { return x && x.id === kr.id; })) {
+              activeList.push(kr);
+            }
+          });
+        }
+      }
       activeList.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
       ssState.rooms = activeList;
 
@@ -56703,12 +57497,7 @@ window.addEventListener("beforeunload", function() {
         ssToast("🟢 नेटवर्क पुनः जुड़ा — आपकी आवाज़ व मंच पुनः सजीव ✓");
       }
     });
-    document.addEventListener("visibilitychange", function() {
-      if (document.visibilityState === "visible" && ssState.activeRoomId) {
-        ssPollRoomStateFromEdgeNow(true);
-        if (typeof window.ssUnlockAllRemoteAudio === "function") window.ssUnlockAllRemoteAudio();
-      }
-    });
+    /* Unified visibilitychange handled cleanly above (no duplicate audio unlock) */
     window.addEventListener("pagehide", function() {
       if (ssState.activeRoomId && ssState.myPeerId) {
         try {
@@ -57342,7 +58131,7 @@ window.addEventListener("beforeunload", function() {
             fetch(ssGetWorkerBaseUrl() + "/sfu/meter", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ activeRemoteTracks: estRemoteTracks, minutes: 1 })
+              body: JSON.stringify({ activeRemoteTracks: estRemoteTracks, minutes: 0.75 })
             }).then(function(rM) { return rM.ok ? rM.json() : null; }).then(function(jM) {
               if (jM && jM.sfuQuotaGuarded) {
                 ssState.sfuFailedUntilMs = Date.now() + 3600000;
@@ -57352,11 +58141,26 @@ window.addEventListener("beforeunload", function() {
               }
             }).catch(function() {});
           }
-          // 3) Host-only 4-minute keepalive touch (15 writes/hr -> prevents 3h zombie close!)
+          // 3) Stage-Speaker-Only 45s `participants/{myPeerId}.lastSeen` keepalive (Listeners still do ZERO periodic writes!):
+          //    Ensures older Play Store v1.0.0 tester phones NEVER time out the Host/Speakers ("0 मंच पर") or reconnect!
+          var amStgHb = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+          if (amStgHb && ssState.myPeerId && !ssState.endedRoomIds[roomId]) {
+            roomRef.collection("participants").doc(ssState.myPeerId).set({
+              present: true,
+              leftAt: 0,
+              role: ssState.myRole,
+              muted: !!ssState.muted,
+              lastSeen: ssServerNow()
+            }, { merge: true }).catch(function() {});
+          }
+          // 4) Host-only ~3-minute Firestore room keepalive touch + 60-minute KV index keepalive (1 KV write/hr -> supports 6+ hr Kavi Sammelans!)
           if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 4 === 0)) {
             roomRef.set({ updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
           }
-        }, 60000);
+          if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 80 === 0)) {
+            ssSyncRoomMetaToEdge({ keepalive: true });
+          }
+        }, 45000);
 
         // ENGINE A HELPER: Speaker/Moderator Real-Time Room Listener (Listeners use Cloudflare Edge Broadcast instead -> 98% fewer Firestore reads!)
         var attachSpeakerRoomListener = function() {
@@ -57392,6 +58196,13 @@ window.addEventListener("beforeunload", function() {
               kcLoadSwarSabhaArchiveOnDemand(true);
             }
             return;
+          }
+          var _prevRmEdge = ssState.activeRoom;
+          if (_prevRmEdge && _prevRmEdge.id === rd.id) {
+            rd.listenerCount = Math.max(Number(rd.listenerCount || 0), Number(_prevRmEdge.listenerCount || 0));
+            if ((!Array.isArray(rd.listenersPreview) || !rd.listenersPreview.length) && Array.isArray(_prevRmEdge.listenersPreview) && _prevRmEdge.listenersPreview.length) {
+              rd.listenersPreview = _prevRmEdge.listenersPreview;
+            }
           }
           ssState.activeRoom = rd;
           if (rd.netMode) ssState.netMode = rd.netMode;
@@ -57471,9 +58282,14 @@ window.addEventListener("beforeunload", function() {
           var nowS = ssServerNow();
           var amRoomHostS = isHost || ssIsUserHostOfRoom(ssState.activeRoom, me);
           var prevRole = ssState.myRole;
-          var _myCoAllowed = ssIsUserCohostOfRoom(ssState.activeRoom, me);
+          var _hostPidAuth = (ssState.activeRoom && ssState.activeRoom.hostPeerId) || "";
+          var _myCoAllowed = ssIsUserCohostOfRoom(ssState.activeRoom, me) || Boolean(_hostPidAuth && mine.cohostApprovedByHostPeerId === _hostPidAuth);
           var rawMineRole = mine.role || "listener";
           if (rawMineRole === "cohost" && !_myCoAllowed) rawMineRole = "listener";
+          if (rawMineRole === "cohost" && _myCoAllowed && ssState.activeRoom) {
+            if (!Array.isArray(ssState.activeRoom.cohostPeerIds)) ssState.activeRoom.cohostPeerIds = [];
+            if (ssState.activeRoom.cohostPeerIds.indexOf(me.peerId) === -1) ssState.activeRoom.cohostPeerIds.push(me.peerId);
+          }
           var nextRole = amRoomHostS ? "host" : rawMineRole;
           if (amRoomHostS && mine.role !== "host") {
             mine.role = "host";
@@ -57514,8 +58330,12 @@ window.addEventListener("beforeunload", function() {
               if (ssState.sfuActive) ssSyncSfuTracks();
             }).catch(function() {
               ssState.acquiringMic = false;
-              ssToast("कृपया माइक्रोफ़ोन अनुमति दें");
+              ssState.engineMode = "listener";
+              ssState.muted = true;
+              ssPrepareAndroidAudioForListener();
+              ssToast("⚠️ माइक्रोफ़ोन अनुमति नहीं मिली — सुनने की आवाज़ चालू है, बोलने हेतु ‘खोलें’ दबाएँ");
               syncWebRTCPeers();
+              renderSwarSabhaRoom();
             });
           } else if ((prevRole === "speaker" || prevRole === "cohost") && nextRole === "listener") {
             // SEAMLESS ENGINE DE-ESCALATION: Speaker Engine -> Listener Broadcast Engine (crisp Media Audio)!
@@ -57779,9 +58599,26 @@ window.addEventListener("beforeunload", function() {
     if (cachedRoom) {
       proceedJoin(cachedRoom);
     } else {
-      roomRef.get().then(function(doc) {
-        proceedJoin(doc.exists ? Object.assign({ id: doc.id }, doc.data() || {}) : null);
-      }).catch(function() { ssToast("सभा से जुड़ने में त्रुटि"); });
+      // KV-FIRST DEEP-LINK / WHATSAPP / NOTIFICATION JOIN (30ms, works even if Firestore hits 429!)
+      fetch(ssGetWorkerBaseUrl() + "/sfu/room/state?roomId=" + encodeURIComponent(roomId), { method: "GET", cache: "no-store" })
+        .then(function(rJ) { return rJ.ok ? rJ.json().catch(function() { return null; }) : null; })
+        .then(function(jJ) {
+          if (jJ && jJ.ok && jJ.exists && jJ.active !== false) {
+            proceedJoin(Object.assign({ id: roomId }, jJ));
+            return;
+          }
+          if (jJ && jJ.ok && jJ.exists && jJ.active === false) {
+            proceedJoin(null);
+            return;
+          }
+          return roomRef.get().then(function(doc) {
+            proceedJoin(doc.exists ? Object.assign({ id: doc.id }, doc.data() || {}) : null);
+          });
+        }).catch(function() {
+          roomRef.get().then(function(doc) {
+            proceedJoin(doc.exists ? Object.assign({ id: doc.id }, doc.data() || {}) : null);
+          }).catch(function() { ssToast("सभा से जुड़ने में त्रुटि — कृपया पुनः प्रयास करें"); });
+        });
     }
   };
   window.ssJoinRoomById = window.joinSwarSabhaRoom;
@@ -57946,6 +58783,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.ssToggleMic = function() {
+    if (ssState.acquiringMic) return;
     try { if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") ssState.recAudioCtx.resume().catch(function() {}); } catch (eR0) {}
     var canSpeak = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     if (!canSpeak) { ssToast("बोलने के लिए पहले ‘✋ वाचन अनुमति’ दबाएँ"); return; }
@@ -58037,18 +58875,20 @@ window.addEventListener("beforeunload", function() {
     var targetRole = (ssState.stageInvite.role === "cohost") ? "cohost" : "speaker";
     ssState.stageInvite = null;
     var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId);
-    if (targetRole === "cohost") {
-      var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
-        ? ssState.activeRoom.cohostPeerIds.slice() : [];
-      if (coList.indexOf(ssState.myPeerId) === -1) coList.push(ssState.myPeerId);
-      roomRef.set({ cohostPeerIds: coList, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
-    }
     ssState.engineMode = "speaker";
     ssState.acquiringMic = true;
     ssState.muted = true; // ALWAYS start mic OFF when joining stage!
     ssPrepareAndroidAudioForSpeaker().then(function() { return acquireRawMicStream(); }).then(function() {
       ssState.acquiringMic = false;
       ssState.myRole = targetRole;
+      if (targetRole === "cohost") {
+        var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
+          ? ssState.activeRoom.cohostPeerIds.slice() : [];
+        if (coList.indexOf(ssState.myPeerId) === -1) coList.push(ssState.myPeerId);
+        if (ssState.activeRoom) ssState.activeRoom.cohostPeerIds = coList;
+        ssSyncRoomMetaToEdge({ cohostPeerIds: coList });
+        roomRef.set({ cohostPeerIds: coList, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
+      }
       ssState.handRaised = false;
       ssState.myMediaSessionId = "ms_" + Date.now();
       return roomRef.collection("participants").doc(ssState.myPeerId).set({
@@ -58100,6 +58940,8 @@ window.addEventListener("beforeunload", function() {
     var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId);
     if (ssState.myRole === "cohost" && ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) {
       var nextCo = ssState.activeRoom.cohostPeerIds.filter(function(x) { return x !== ssState.myPeerId; });
+      ssState.activeRoom.cohostPeerIds = nextCo;
+      ssSyncRoomMetaToEdge({ cohostPeerIds: nextCo });
       roomRef.set({ cohostPeerIds: nextCo, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
     }
     releaseMicStream();
@@ -58111,6 +58953,7 @@ window.addEventListener("beforeunload", function() {
     ssState.stageInvite = null;
     ssState.myMediaSessionId = "ms_" + Date.now();
     ssPublishSelfToStageSpeakersMap(true);
+    if (ssState.sfuActive) ssSyncSfuTracks();
     ssPrepareAndroidAudioForListener();
     if (ssState.unsubRoom) { try { ssState.unsubRoom(); } catch (e) {} ssState.unsubRoom = null; }
     if (ssState.unsubParts) { try { ssState.unsubParts(); } catch (e) {} ssState.unsubParts = null; }
@@ -58158,13 +59001,21 @@ window.addEventListener("beforeunload", function() {
     if (ssState.activeRoom) ssState.activeRoom.cohostPeerIds = coList;
     ssSyncRoomMetaToEdge({ cohostPeerIds: coList });
     roomRef.set({ cohostPeerIds: coList, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
-    if (newRole === "listener" && window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
-      var delSp = {}; delSp["stageSpeakers." + targetPeerId] = firebase.firestore.FieldValue.delete();
-      roomRef.update(delSp).catch(function() {});
+    if (newRole === "listener") {
+      ssRemoveTargetFromEdgeSpeakers(targetPeerId);
+      if (ssState.participants && ssState.participants[targetPeerId]) ssState.participants[targetPeerId].role = "listener";
+      if (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
+        var delSp = {}; delSp["stageSpeakers." + targetPeerId] = firebase.firestore.FieldValue.delete();
+        roomRef.update(delSp).catch(function() {});
+      }
+      syncWebRTCPeers();
     }
-    roomRef.collection("participants").doc(targetPeerId).set({
-      role: newRole, handRaised: false, stageInviteRole: "", present: true, leftAt: 0, forceMuted: (newRole === "listener"), muted: true
-    }, { merge: true }).then(function() {
+    var rolePayload = {
+      role: newRole, handRaised: false, stageInviteRole: "", present: true, leftAt: 0,
+      forceMuted: (newRole === "listener"), muted: true,
+      cohostApprovedByHostPeerId: (newRole === "cohost" && ssState.activeRoom && ssState.activeRoom.hostPeerId) ? ssState.activeRoom.hostPeerId : ""
+    };
+    roomRef.collection("participants").doc(targetPeerId).set(rolePayload, { merge: true }).then(function() {
       ssToast(newRole === "cohost" ? "👑 सह-सूत्रधार (Co-Host) बनाया गया ✓" : (newRole === "speaker" ? "🎙️ काव्य-वाचक बनाया गया ✓" : "🎧 श्रोता-कक्ष में भेजा गया ✓"));
       ssCloseActionSheet();
     }).catch(function() {});
@@ -58201,8 +59052,10 @@ window.addEventListener("beforeunload", function() {
 
   window.ssMuteAllSpeakers = function() {
     if (!db || !ssState.activeRoomId || !ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) return;
+    var muteTsAll = ssServerNow();
+    ssSyncRoomMetaToEdge({ muteAllAt: muteTsAll });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .set({ muteAllAt: ssServerNow() }, { merge: true }).then(function() { ssToast("🔇 मंच के सभी वाचकों को मौन किया गया ✓"); }).catch(function() {});
+      .set({ muteAllAt: muteTsAll }, { merge: true }).then(function() { ssToast("🔇 मंच के सभी वाचकों को मौन किया गया ✓"); }).catch(function() {});
   };
 
   window.ssToggleAllowRequests = function() {
@@ -58222,11 +59075,20 @@ window.addEventListener("beforeunload", function() {
     var kickedPatch = {}; kickedPatch[targetPeerId] = true;
     var coList = Array.isArray(ssState.activeRoom && ssState.activeRoom.cohostPeerIds)
       ? ssState.activeRoom.cohostPeerIds.filter(function(x) { return x !== targetPeerId; }) : [];
+    if (ssState.activeRoom) {
+      ssState.activeRoom.cohostPeerIds = coList;
+      if (!ssState.activeRoom.kickedPeers) ssState.activeRoom.kickedPeers = {};
+      ssState.activeRoom.kickedPeers[targetPeerId] = true;
+    }
+    ssSyncRoomMetaToEdge({ cohostPeerIds: coList, kickedPeers: kickedPatch });
+    ssRemoveTargetFromEdgeSpeakers(targetPeerId);
+    if (ssState.participants && ssState.participants[targetPeerId]) delete ssState.participants[targetPeerId];
     roomRef.set({ kickedPeers: kickedPatch, cohostPeerIds: coList, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
     if (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
       var delKickSp = {}; delKickSp["stageSpeakers." + targetPeerId] = firebase.firestore.FieldValue.delete();
       roomRef.update(delKickSp).catch(function() {});
     }
+    syncWebRTCPeers();
     if (ssState._explicitLeftIds) ssState._explicitLeftIds[targetPeerId] = true;
     roomRef.collection("participants").doc(targetPeerId).set({ kicked: true, present: false, leftAt: ssServerNow(), role: "listener", muted: true, sfuTrackName: "" }, { merge: true }).then(function() {
       setTimeout(function() { roomRef.collection("participants").doc(targetPeerId).delete().catch(function() {}); }, 900);
@@ -58326,7 +59188,7 @@ window.addEventListener("beforeunload", function() {
   };
 
   window.ssToggleRecordingManual = function() {
-    if (!ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity()) && !ssIsAppAdmin()) {
+    if (!ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) {
       ssToast("केवल सूत्रधार या सह-सूत्रधार रिकॉर्डिंग नियंत्रित कर सकते हैं");
       return;
     }
@@ -58380,6 +59242,7 @@ window.addEventListener("beforeunload", function() {
               var latestClips = (ssState.activeRoom && Array.isArray(ssState.activeRoom.clips)) ? ssState.activeRoom.clips.slice() : existingClips;
               var cIdx = latestClips.findIndex(function(c) { return c && c.clipId === clipId; });
               if (cIdx !== -1) latestClips[cIdx] = clipMeta;
+              if (ssState.activeRoomId === rid) ssSyncRoomMetaToEdge({ clips: latestClips });
               if (roomDocRef) {
                 var cPatch = {
                   hasRecording: true,
@@ -58442,7 +59305,6 @@ window.addEventListener("beforeunload", function() {
 
   window.ssPlayClipById = function(roomId, clipId) {
     try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (ePm) {}
-    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSpeakerphone === "function") window.KCAndroidAudio.setSpeakerphone(true); } catch (eSpk) {}
     var roomObj = (ssState.activeRoom && ssState.activeRoom.id === roomId)
       ? ssState.activeRoom
       : (ssState.archivedRooms || []).find(function(x) { return x && x.id === roomId; });
@@ -58483,12 +59345,17 @@ window.addEventListener("beforeunload", function() {
       roomObj.clips = nextClips;
       if (ssState.replayUrlsById[clipId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[clipId]); } catch (e) {} delete ssState.replayUrlsById[clipId]; }
       if (typeof deleteSsRecFromDB === "function") { try { deleteSsRecFromDB(clipId); } catch (eDb) {} }
+      if (ssState.activeRoomId === roomId) ssSyncRoomMetaToEdge({ clips: nextClips });
       if (db && typeof ROOT_COL !== "undefined") {
         db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set({
           clips: nextClips,
           hasRecording: !!(nextClips.length || roomObj.audioUrl || Number(roomObj.audioChunkCount || 0) > 0),
-          updatedAt: Date.now()
+          updatedAt: ssServerNow()
         }, { merge: true }).catch(function() {});
+        // Clean up orphaned audio chunks for this clip so Firestore 1GB free storage never bloats!
+        db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(clipId).get().then(function(snapC) {
+          if (snapC && !snapC.empty) snapC.docs.forEach(function(dc) { dc.ref.delete().catch(function() {}); });
+        }).catch(function() {});
       }
       if (ssState.activeRoomId === roomId) renderSwarSabhaRoom(); else renderSwarSabhaLobby();
       ssToast("🗑️ रिकॉर्डेड काव्यपाठ हटा दिया गया ✓");
@@ -58565,6 +59432,8 @@ window.addEventListener("beforeunload", function() {
     var me = ssGetMyIdentity();
     if (!db || !roomId) return;
     if (!ssIsExactRoomCreator(roomObj, me)) return;
+    if (ssState._endingRoomId === roomId) return;
+    ssState._endingRoomId = roomId;
 
     var endNow = ssServerNow();
     // STEP 1 (0ms INSTANT CLOSE): End room in Firestore FIRST so ALL participants close instantaneously!
@@ -58674,18 +59543,42 @@ window.addEventListener("beforeunload", function() {
   window.ssDismissJustEndedReplay = function() { ssState.lastEndedReplay = null; renderSwarSabhaLobby(); };
 
   window.ssPlayArchiveById = function(roomId) {
+    var playLoadedArchive = function(ar) {
+      if (!ar) { ssToast("⚠️ इस सभा की रिकॉर्डिंग उपलब्ध नहीं मिली"); return; }
+      if (ssState.replayUrlsById[roomId]) { renderSwarSabhaLobby(); return; }
+      // If full-room recording is absent but recorded clips exist, play the first clip seamlessly!
+      var hasMainAud = !!(ar.audioUrl || Number(ar.audioChunkCount || 0) > 0 || (ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === roomId));
+      var firstClip = (!hasMainAud && Array.isArray(ar.clips)) ? ar.clips.find(function(c) { return c && c.clipId && (c.audioUrl || Number(c.audioChunkCount || 0) > 0); }) : null;
+      if (firstClip && typeof window.ssPlayClipById === "function") {
+        window.ssPlayClipById(roomId, firstClip.clipId);
+        return;
+      }
+      ssToast("⏳ ऑडियो रिकॉर्डिंग लोड हो रही है…");
+      fetchSsRecordingBlob(ar).then(function(blob) {
+        if (!blob) { ssToast("⚠️ इस सभा की रिकॉर्डिंग इस डिवाइस या क्लाउड पर उपलब्ध नहीं है"); return; }
+        if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
+        ssState.replayUrlsById[roomId] = URL.createObjectURL(blob);
+        renderSwarSabhaLobby();
+        ssToast("▶️ स्वर-सभा रिप्ले चालू ✓");
+      });
+    };
     var ar = ssState.archivedRooms.find(function(x) { return x && x.id === roomId; });
     if (!ar && ssState.lastEndedReplay && ssState.lastEndedReplay.roomId === roomId) ar = { id: roomId, title: ssState.lastEndedReplay.title };
-    if (!ar) return;
-    if (ssState.replayUrlsById[roomId]) { renderSwarSabhaLobby(); return; }
-    ssToast("⏳ ऑडियो रिकॉर्डिंग लोड हो रही है…");
-    fetchSsRecordingBlob(ar).then(function(blob) {
-      if (!blob) { ssToast("⚠️ इस सभा की रिकॉर्डिंग इस डिवाइस या क्लाउड पर उपलब्ध नहीं है"); return; }
-      if (ssState.replayUrlsById[roomId]) { try { URL.revokeObjectURL(ssState.replayUrlsById[roomId]); } catch (e) {} }
-      ssState.replayUrlsById[roomId] = URL.createObjectURL(blob);
-      renderSwarSabhaLobby();
-      ssToast("▶️ स्वर-सभा रिप्ले चालू ✓");
-    });
+    if (ar) { playLoadedArchive(ar); return; }
+    // Cold-boot WhatsApp deep-link recovery: fetch single archived room directly if archivedRooms list has not finished loading yet!
+    if (db && typeof ROOT_COL !== "undefined" && roomId) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).get().then(function(sn) {
+        if (sn && sn.exists) {
+          var fetched = Object.assign({ id: sn.id }, sn.data() || {});
+          if (!ssState.archivedRooms.some(function(x) { return x && x.id === fetched.id; })) {
+            ssState.archivedRooms = [fetched].concat(ssState.archivedRooms || []);
+          }
+          playLoadedArchive(fetched);
+        } else {
+          ssToast("⚠️ इस स्वर-सभा की रिकॉर्डिंग उपलब्ध नहीं है");
+        }
+      }).catch(function() { ssToast("⚠️ रिकॉर्डिंग लोड करने में त्रुटि"); });
+    }
   };
 
   window.ssDownloadArchiveById = function(roomId) {
@@ -58725,15 +59618,29 @@ window.addEventListener("beforeunload", function() {
 
       if (db && typeof ROOT_COL !== "undefined") {
         var tasks = [];
-        tasks.push(db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).delete());
+        var delRoomP = (typeof window.cloudDeleteDoc === "function")
+          ? window.cloudDeleteDoc(SS_COL, roomId).then(function(okD) { if (okD === false) throw new Error("क्लाउड से डिलीट नहीं हो सका"); })
+          : db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).delete();
+        tasks.push(delRoomP);
         try {
-          tasks.push(
-            db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(roomId).get().then(function(snap) {
-              if (snap && !snap.empty) {
-                return Promise.all(snap.docs.map(function(d) { return d.ref.delete().catch(function() {}); }));
+          var chunkColIds = [roomId];
+          if (ar && Array.isArray(ar.clips)) {
+            ar.clips.forEach(function(cl) {
+              if (cl && cl.clipId) {
+                chunkColIds.push(cl.clipId);
+                deleteSsRecFromDB(cl.clipId);
               }
-            }).catch(function() {})
-          );
+            });
+          }
+          chunkColIds.forEach(function(cidDel) {
+            tasks.push(
+              db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(cidDel).get().then(function(snap) {
+                if (snap && !snap.empty) {
+                  return Promise.all(snap.docs.map(function(d) { return d.ref.delete().catch(function() {}); }));
+                }
+              }).catch(function() {})
+            );
+          });
         } catch (ec) {}
         Promise.all(tasks).then(function() {
           ssToast("🗑️ स्वर-सभा रिकॉर्डिंग स्थायी रूप से हटा दी गई ✓");
@@ -58979,10 +59886,12 @@ window.addEventListener("beforeunload", function() {
     var raw = inp ? inp.value.trim() : "";
     var ytId = (typeof extractYouTubeId === "function") ? extractYouTubeId(raw) : "";
     if (!ytId && /^[A-Za-z0-9_-]{11}$/.test(raw)) ytId = raw;
+    if (ssState.activeRoom) { ssState.activeRoom.youtubeId = ytId; ssState.activeRoom.socialLiveUrl = raw; }
+    ssSyncRoomMetaToEdge({ youtubeId: ytId });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId).set({
       youtubeId: ytId,
       socialLiveUrl: raw,
-      updatedAt: Date.now()
+      updatedAt: ssServerNow()
     }, { merge: true }).then(function() {
       ssToast(raw ? "📡 लाइव सोशल मीडिया लिंक सभा से जुड़ गया ✓" : "लाइव लिंक हटाया गया");
       renderSwarSabhaDrawer(true);
@@ -58995,7 +59904,6 @@ window.addEventListener("beforeunload", function() {
     if (!el) return;
     if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
       el.volume = 0;
-      if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.gain.value = 0; } catch (eBg0) {} }
       if (ssState.recGains && ssState.recGains.__bgmusic__) {
         try { ssState.recGains.__bgmusic__.gain.value = (rm && rm.playing) ? (ssState.anySpeakingNow ? 0.14 : 0.26) : 0; } catch (eRg) {}
       }
@@ -59011,7 +59919,6 @@ window.addEventListener("beforeunload", function() {
     }
     var clampedVol = Math.max(0.01, Math.min(0.60, playVol));
     el.volume = clampedVol;
-    if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.gain.value = clampedVol; } catch (eBg1) {} }
     if (ssState.recGains && ssState.recGains.__bgmusic__) {
       try { ssState.recGains.__bgmusic__.gain.value = ssState.anySpeakingNow ? Math.max(0.10, baseVol * 0.65) : Math.max(0.18, baseVol * 1.15); } catch (eRg2) {}
     }
@@ -59382,12 +60289,15 @@ window.addEventListener("beforeunload", function() {
     Object.keys(ssState.recSources || {}).forEach(removeClonedTrackFromRecBus);
     if (ssState.recAnchorOsc) { try { ssState.recAnchorOsc.stop(); ssState.recAnchorOsc.disconnect(); } catch (eOsc) {} ssState.recAnchorOsc = null; }
     if (ssState.recAnchorGain) { try { ssState.recAnchorGain.disconnect(); } catch (eAg) {} ssState.recAnchorGain = null; }
-    if (ssState.bgLocalPlayGain) { try { ssState.bgLocalPlayGain.disconnect(); } catch (eBgD) {} ssState.bgLocalPlayGain = null; }
     if (ssState.recAudioCtx) { try { ssState.recAudioCtx.close(); } catch (eRc) {} ssState.recAudioCtx = null; ssState.recMixDest = null; ssState.recAnalyser = null; }
     ssCloseActionSheet();
 
     if (db && roomId && myPid) {
-      ssPublishSelfToStageSpeakersMap(true);
+      // Single atomic KV cleanup happens in POST /sfu/room/leave below (avoids 2ms double-write race on Cloudflare KV!).
+      // Only remove self from local room object + Firestore participants immediately:
+      if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[myPid]) {
+        delete ssState.activeRoom.stageSpeakers[myPid];
+      }
       // Mark present:false & leftAt cleanly so EVERY phone hides left user immediately!
       db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId)
         .collection("participants").doc(myPid).set({
@@ -59418,10 +60328,25 @@ window.addEventListener("beforeunload", function() {
     ssState.activeRoom = null;
     ssState.myRole = "listener";
     ssState.engineMode = "listener";
+    if (ssState._musVolSyncTmr) { clearTimeout(ssState._musVolSyncTmr); ssState._musVolSyncTmr = null; }
     ssState.useEarpiece = false;
+    ssState.speakerAudioMuted = false;
+    ssState.audioUnlockNeeded = false;
+    ssState.netReconnecting = false;
+    ssState.acquiringMic = false;
+    ssState.hostToolsOpen = false;
+    ssState.minimized = false;
     ssState.localMusicMuted = false;
     ssState.activeRoomMusicSig = "";
     ssState.anySpeakingNow = false;
+    ssState._localSpeakingUntilMs = 0;
+    ssState.lastMuteAllAt = 0;
+    ssState.sfuRebuildStreak = 0;
+    ssState.sfuLastRebuildAt = 0;
+    ssState._endingRoomId = "";
+    ssState.chatMsgs = [];
+    ssState.unreadChatCount = 0;
+    ssState.lastReadChatCount = 0;
     ssState.mySelfDoc = null;
     ssState.raisedHandsMap = {};
     ssState._attachChatListenerNow = null;
@@ -59992,7 +60917,7 @@ window.addEventListener("beforeunload", function() {
   window.renderSwarSabhaFooter = renderSwarSabhaFooter;
 
   document.addEventListener("click", function(ev) {
-    if (!ssState.activeRoomId || !ssState.audioUnlockNeeded) return;
+    if (!ssState.activeRoomId || (!ssState.audioUnlockNeeded && !window.__kcRoomMusicNeedsUnlock)) return;
     var tg = ev && ev.target ? (ev.target.tagName || "").toUpperCase() : "";
     if (tg === "SELECT" || tg === "OPTION" || tg === "INPUT" || tg === "TEXTAREA" || tg === "LABEL") return;
     window.ssUnlockAllRemoteAudio();
@@ -60450,13 +61375,7 @@ window.addEventListener("beforeunload", function() {
     };
   }
 
-  var _origOpenSwarSabhaLobby = window.openSwarSabhaLobby;
-  if (typeof _origOpenSwarSabhaLobby === "function") {
-    window.openSwarSabhaLobby = function() {
-      _origOpenSwarSabhaLobby.apply(this, arguments);
-      setTimeout(injectSwarSabhaArchiveInLobby, 80);
-    };
-  }
+  /* Legacy v22 openSwarSabhaLobby wrapper retired cleanly in v78 */
 
   setTimeout(function() {
     kcInjectViewsOnVideoCards();
@@ -60777,7 +61696,7 @@ window.addEventListener("beforeunload", function() {
       snap.forEach(function(rd) {
         var rData = rd.data() || {};
         if (rData.active !== true || rData.endedAt || rData.status === "ended") return;
-        pJobs.push(rd.ref.collection("participants").get().then(function(ps) {
+        pJobs.push(rd.ref.collection("participants").limit(60).get().then(function(ps) {
           var arr = [];
           var nowT = Date.now();
           ps.forEach(function(pd) {
@@ -60974,36 +61893,8 @@ window.addEventListener("beforeunload", function() {
     }
   }
 
-  // Enhanced Heartbeat with Device + Active Tab
-  var _origHeartbeat = window.sendMemberPresenceHeartbeat;
-  if (typeof _origHeartbeat === "function") {
-    window.sendMemberPresenceHeartbeat = function(isLeaving) {
-      _origHeartbeat.apply(this, arguments);
-      try {
-        if (!window.state || !state.currentUser || !state.currentUser.email) return;
-        var em = state.currentUser.email.toLowerCase().trim();
-        var rec = (state.socialUsers || []).find(function(u) { return (u.email || "").toLowerCase().trim() === em; });
-        if (rec) {
-          rec.device = getDeviceLabel();
-          rec.activeTab = state.activeTab || "poems";
-          rec.lastActiveAt = Date.now();
-          rec.isOffline = !!isLeaving;
-          if (!rec.joinedAt) rec.joinedAt = Date.now();
-          if (typeof cloudSaveDoc === "function" && rec.id) {
-            cloudSaveDoc("social_users", rec.id, rec);
-          }
-        }
-      } catch (e) {}
-    };
-  }
-
-  window.addEventListener("beforeunload", function() {
-    try {
-      if (typeof sendMemberPresenceHeartbeat === "function") {
-        sendMemberPresenceHeartbeat(true);
-      }
-    } catch (e) {}
-  });
+  // Expose device label helper so 01-core sendMemberPresenceHeartbeat includes device in 1 single write (ZERO duplicate write / ZERO KV purge bomb!)
+  window.kcGetTelemetryDeviceLabel = getDeviceLabel;
 
   // Hook cloudSaveDoc to automatically log real poem/profile/comment/call actions
   var _origCloudSave = window.cloudSaveDoc;
@@ -62886,8 +63777,10 @@ window.addEventListener("beforeunload", function() {
     // ZERO-QUOTA-BURN TARGETED LOOKUP: Reads max 3 docs per collection (~4 reads total instead of scanning 600+ docs!)
     var jobs = [
       rootRef.doc("poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
+      rootRef.doc("poets").collection("items").where("linkedEmails", "array-contains", em).limit(3).get().then(function(s) { mergeById("poets", s); }).catch(function() {}),
       rootRef.doc("pending_poets").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("pendingPoets", s); }).catch(function() {}),
       rootRef.doc("admins").collection("items").where("ownerEmail", "==", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
+      rootRef.doc("admins").collection("items").where("linkedEmails", "array-contains", em).limit(3).get().then(function(s) { mergeById("admins", s); }).catch(function() {}),
       rootRef.doc("social_users").collection("items").where("email", "==", em).limit(3).get().then(function(s) { mergeById("socialUsers", s); }).catch(function() {})
     ];
     Promise.all(jobs).then(function() {
@@ -64883,7 +65776,8 @@ window.addEventListener("beforeunload", function() {
     var boundEm = kcResolveCurrentLoginEmail("");
     var hasToken = !!(st.fcmToken && st.fcmToken.length > 15);
     var isMi = /xiaomi|redmi|poco|mi/i.test(st.manufacturer || "");
-    var allGood = st.postNotifications && st.fullScreenIntent && st.batteryUnrestricted && hasToken && !!boundEm;
+    var isPlaySafe = !!(window.KC_PLAY_STORE_BUILD || st.playStoreBuild);
+    var allGood = st.postNotifications && st.fullScreenIntent && (isPlaySafe || st.batteryUnrestricted) && hasToken && !!boundEm;
 
     var pill = function(ok, yesTxt, noTxt) {
       return "<span style=\"padding:2px 8px; border-radius:999px; font-size:11px; font-weight:800; " +
@@ -66056,6 +66950,14 @@ window.addEventListener("beforeunload", function() {
       return;
     }
 
+    var safetyOv = document.getElementById("kc-play-safety-modal");
+    if (safetyOv) { safetyOv.remove(); return; }
+    var ssSheet = document.getElementById("ss-action-sheet-ov");
+    if (ssSheet) {
+      if (typeof window.ssCloseActionSheet === "function") window.ssCloseActionSheet();
+      else ssSheet.remove();
+      return;
+    }
     var ssOv = document.getElementById("kc-ss24-overlay") || document.getElementById("kc-swarsabha-overlay");
     if (ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized")) {
       var ssDr = document.getElementById("ss24-drawer") || document.getElementById("ss-drawer");
@@ -66613,26 +67515,43 @@ window.addEventListener("beforeunload", function() {
         }, 700);
         return;
       }
-      // Check live room vs archived replay in Firestore
-      if (window.db && typeof ROOT_COL !== "undefined") {
-        db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items").doc(dl.dlId).get().then(function(snap) {
-          if (snap && snap.exists) {
-            var rd = snap.data() || {};
-            if (rd.active === false || rd.status === "ended") {
-              if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
-              if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+      // KV-FIRST DEEP LINK CHECK (30ms, works even if Firestore is slow or 429!)
+      var dlWBase = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
+      var fallbackFsDeepLink = function() {
+        if (window.db && typeof ROOT_COL !== "undefined") {
+          db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items").doc(dl.dlId).get().then(function(snap) {
+            if (snap && snap.exists) {
+              var rd = snap.data() || {};
+              if (rd.active === false || rd.status === "ended") {
+                if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
+                if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+              } else if (typeof window.joinSwarSabhaRoom === "function") {
+                window.joinSwarSabhaRoom(dl.dlId);
+              }
             } else if (typeof window.joinSwarSabhaRoom === "function") {
               window.joinSwarSabhaRoom(dl.dlId);
             }
-          } else if (typeof window.joinSwarSabhaRoom === "function") {
-            window.joinSwarSabhaRoom(dl.dlId);
+          }).catch(function() {
+            if (typeof window.joinSwarSabhaRoom === "function") window.joinSwarSabhaRoom(dl.dlId);
+          });
+        } else if (typeof window.joinSwarSabhaRoom === "function") {
+          setTimeout(function() { window.joinSwarSabhaRoom(dl.dlId); }, 450);
+        }
+      };
+      fetch(dlWBase + "/sfu/room/state?roomId=" + encodeURIComponent(dl.dlId), { method: "GET", cache: "no-store" })
+        .then(function(rD) { return rD.ok ? rD.json().catch(function() { return null; }) : null; })
+        .then(function(jD) {
+          if (jD && jD.ok && jD.exists) {
+            if (jD.active === false || jD.status === "ended") {
+              if (typeof showToast === "function") showToast("🎧 यह स्वर-सभा समाप्त हो चुकी है — रिप्ले खोला जा रहा है");
+              if (typeof window.ssPlayArchiveById === "function") setTimeout(function() { window.ssPlayArchiveById(dl.dlId); }, 450);
+            } else if (typeof window.joinSwarSabhaRoom === "function") {
+              window.joinSwarSabhaRoom(dl.dlId, undefined, Object.assign({ id: dl.dlId }, jD));
+            }
+            return;
           }
-        }).catch(function() {
-          if (typeof window.joinSwarSabhaRoom === "function") window.joinSwarSabhaRoom(dl.dlId);
-        });
-      } else if (typeof window.joinSwarSabhaRoom === "function") {
-        setTimeout(function() { window.joinSwarSabhaRoom(dl.dlId); }, 450);
-      }
+          fallbackFsDeepLink();
+        }).catch(fallbackFsDeepLink);
       return;
     }
 

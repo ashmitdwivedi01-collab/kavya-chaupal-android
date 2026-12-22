@@ -581,7 +581,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       if (typeof showToast === "function") showToast("✅ Firestore पहले से हल्का और साफ़ है (0 अनावश्यक ऑटो-कवर) ✓");
       return;
     }
-    if (!window.__kcPurgeConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("🧹 क्लाउड स्टोरेज सफ़ाई", targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)", "✅ हाँ, साफ़ करें", function() { window.__kcPurgeConfirmed = true; try { window.kcPurgeHeavyAutoCoversFromCloud(); } finally { window.__kcPurgeConfirmed = false; } }); return; }
+    if (!window.__kcPurgeConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("🧹 क्लाउड स्टोरेज सफ़ाई", targets.length + " रचनाओं से भारी ऑटो-जनरेटेड कवर कॉपी हटाकर Firestore स्टोरेज खाली करें? (कविताएँ व कवर स्क्रीन पर पहले जैसे ही दिखते रहेंगे!)", "✅ हाँ, साफ़ करें", function() { window.__kcPurgeConfirmed = true; try { window.kcReclaimFirestoreBloat(); } finally { window.__kcPurgeConfirmed = false; } }); return; }
     if (typeof showToast === "function") showToast("🧹 " + targets.length + " रचनाओं का क्लाउड स्टोरेज हल्का किया जा रहा है…");
     var totalChars = 0;
     var done = 0;

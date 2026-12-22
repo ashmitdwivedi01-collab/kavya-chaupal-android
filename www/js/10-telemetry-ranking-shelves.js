@@ -310,7 +310,7 @@
       snap.forEach(function(rd) {
         var rData = rd.data() || {};
         if (rData.active !== true || rData.endedAt || rData.status === "ended") return;
-        pJobs.push(rd.ref.collection("participants").get().then(function(ps) {
+        pJobs.push(rd.ref.collection("participants").limit(60).get().then(function(ps) {
           var arr = [];
           var nowT = Date.now();
           ps.forEach(function(pd) {
@@ -507,36 +507,8 @@
     }
   }
 
-  // Enhanced Heartbeat with Device + Active Tab
-  var _origHeartbeat = window.sendMemberPresenceHeartbeat;
-  if (typeof _origHeartbeat === "function") {
-    window.sendMemberPresenceHeartbeat = function(isLeaving) {
-      _origHeartbeat.apply(this, arguments);
-      try {
-        if (!window.state || !state.currentUser || !state.currentUser.email) return;
-        var em = state.currentUser.email.toLowerCase().trim();
-        var rec = (state.socialUsers || []).find(function(u) { return (u.email || "").toLowerCase().trim() === em; });
-        if (rec) {
-          rec.device = getDeviceLabel();
-          rec.activeTab = state.activeTab || "poems";
-          rec.lastActiveAt = Date.now();
-          rec.isOffline = !!isLeaving;
-          if (!rec.joinedAt) rec.joinedAt = Date.now();
-          if (typeof cloudSaveDoc === "function" && rec.id) {
-            cloudSaveDoc("social_users", rec.id, rec);
-          }
-        }
-      } catch (e) {}
-    };
-  }
-
-  window.addEventListener("beforeunload", function() {
-    try {
-      if (typeof sendMemberPresenceHeartbeat === "function") {
-        sendMemberPresenceHeartbeat(true);
-      }
-    } catch (e) {}
-  });
+  // Expose device label helper so 01-core sendMemberPresenceHeartbeat includes device in 1 single write (ZERO duplicate write / ZERO KV purge bomb!)
+  window.kcGetTelemetryDeviceLabel = getDeviceLabel;
 
   // Hook cloudSaveDoc to automatically log real poem/profile/comment/call actions
   var _origCloudSave = window.cloudSaveDoc;
