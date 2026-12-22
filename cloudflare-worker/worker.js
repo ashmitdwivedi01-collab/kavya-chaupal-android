@@ -2132,7 +2132,7 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
 
 // ==================== CLOUDFLARE REALTIME SFU PROXY + 12s EDGE LOBBY (SCALES TO THOUSANDS!) ====================
 let _ssLobbyMem = { b: "", t: 0 };
-const SS_LOBBY_TTL_MS = 12000;
+const SS_LOBBY_TTL_MS = 3000;
 
 
 // ==================== CLOUDFLARE SFU 900 GB ZERO-BILL HARD CIRCUIT BREAKER ====================
@@ -2484,7 +2484,7 @@ async function handleSfuRoomCreate(req, env) {
       initSpk[roomDoc.hostPeerId] = {
         peerId: roomDoc.hostPeerId, name: roomDoc.hostName || "सूत्रधार", email: roomDoc.hostEmail || "",
         photo: roomDoc.hostPhoto || "", role: "host", muted: true, handRaised: false,
-        sfuActive: false, sfuSessionId: "", sfuTrackName: "", present: true, leftAt: 0, lastSeen: now
+        sfuCapable: true, sfuActive: false, sfuSessionId: "", sfuTrackName: "", present: true, leftAt: 0, lastSeen: now
       };
     }
     const cleanDoc = Object.assign({}, roomDoc, {
@@ -2751,7 +2751,7 @@ async function handleSwarSabhaLobbyEdge(req, env, ctx) {
   const now = Date.now();
   const force = new URL(req.url).searchParams.get("fresh") === "1";
   if (!force && _ssLobbyMem.b && (now - _ssLobbyMem.t) < SS_LOBBY_TTL_MS) {
-    return new Response(_ssLobbyMem.b, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "HIT-MEM" }) });
+    return new Response(_ssLobbyMem.b, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "no-store", "X-KC-Lobby": "HIT-MEM" }) });
   }
   try {
     const mergedMap = {};
@@ -2793,7 +2793,7 @@ async function handleSwarSabhaLobbyEdge(req, env, ctx) {
     const c = kcGetSfuCreds(env);
     const body = JSON.stringify({ ok: true, sfuEnabled: c.ok, kvBacked: Boolean(env && env.KC_BHAV_KV), fsQuotaHit, rooms: live, ts: now });
     _ssLobbyMem = { b: body, t: now };
-    return new Response(body, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=6, s-maxage=12", "X-KC-Lobby": "FRESH" }) });
+    return new Response(body, { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "no-store", "X-KC-Lobby": "FRESH" }) });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
@@ -2924,7 +2924,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-zero-quota-v1-0-37",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-zero-echo-v1-0-39",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

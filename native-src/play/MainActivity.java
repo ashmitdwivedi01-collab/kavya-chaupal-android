@@ -439,6 +439,11 @@ public class MainActivity extends BridgeActivity {
             @JavascriptInterface
             public void exitCallAudioMode() { kcReleaseCallAudioRouting(); }
             @JavascriptInterface
+            public boolean isHeadsetConnected() {
+                try { AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE); return am != null && kcHasExternalHeadset(am); }
+                catch (Throwable ignored) { return false; }
+            }
+            @JavascriptInterface
             public void startOngoingCall(final String peerName, final boolean isVideo) {
                 boolean wasActive = kcOngoingCallActive;
                 kcOngoingCallActive = true;
