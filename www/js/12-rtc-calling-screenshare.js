@@ -867,7 +867,7 @@
   function kcStopConferenceCallRecording(silent) {
     if (!callRecState.active) return;
     callRecState.active = false;
-    if (callRecState.drawTimer) { clearInterval(callRecState.drawTimer); callRecState.drawTimer = null; }
+    if (callRecState.drawTimer) { clearTimeout(callRecState.drawTimer); clearInterval(callRecState.drawTimer); callRecState.drawTimer = null; }
     if (callRecState.syncTimer) { clearInterval(callRecState.syncTimer); callRecState.syncTimer = null; }
     if (callRecState.uiTimer) { clearInterval(callRecState.uiTimer); callRecState.uiTimer = null; }
     var mr = callRecState.mr;
@@ -932,10 +932,13 @@
     var AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     try {
-      var ctx = new AC({ latencyHint: "playback" });
-      if (ctx.state === "suspended") ctx.resume().catch(function() {});
+      // [v112 LIP-SYNC LOCK]: Interactive low-latency AudioContext (~20ms instead of ~350ms playback buffer!)
+      var ctx;
+      try { ctx = new AC({ latencyHint: "interactive" }); }
+      catch (eAcI) { ctx = new AC(); }
+      var resP = (ctx.state === "suspended" && typeof ctx.resume === "function") ? ctx.resume().catch(function() {}) : Promise.resolve();
       var dest = ctx.createMediaStreamDestination();
-      // [v110] Continuous inaudible 1Hz clock anchor -> MediaRecorder NEVER stalls or desyncs when mic is muted/quiet!
+      // Continuous inaudible 1Hz clock anchor -> MediaRecorder NEVER stalls when mic is muted/quiet!
       try {
         var aOsc = ctx.createOscillator();
         var aGain = ctx.createGain();
@@ -968,12 +971,14 @@
       var audTr = dest.stream.getAudioTracks()[0];
       if (audTr) outStream.addTrack(audTr);
 
+      var pushTrackRef = null;
+      var drawCallGrid = null;
       if (wantVideo) {
         var isMobRec = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
         var CW = isMobRec ? 540 : 720, CH = isMobRec ? 960 : 1280, HDR_H = isMobRec ? 52 : 66;
         var cv = document.createElement("canvas");
         cv.width = CW; cv.height = CH;
-        var cctx = cv.getContext("2d", { alpha: false });
+        var cctx = cv.getContext("2d", { alpha: false, desynchronized: true }) || cv.getContext("2d", { alpha: false });
         callRecState.canvas = cv;
         callRecState.cctx = cctx;
         var drawVidCover = function(vEl, dx, dy, dw, dh) {
@@ -992,7 +997,7 @@
           }
           cctx.restore();
         };
-        var drawCallGrid = function() {
+        drawCallGrid = function() {
           if (!callRecState.active || !cctx) return;
           cctx.fillStyle = "#120306";
           cctx.fillRect(0, 0, CW, CH);
@@ -1025,40 +1030,84 @@
           cctx.font = "bold " + (isMobRec ? 18 : 24) + "px sans-serif";
           cctx.textAlign = "center";
           cctx.fillText("🪔 काव्य चौपाल • लाइव कॉन्फ़्रेंस रिकॉर्डिंग", CW / 2, Math.round(HDR_H * 0.65));
+          if (pushTrackRef && pushTrackRef.readyState === "live") {
+            try { pushTrackRef.requestFrame(); } catch (eRfC) {}
+          }
         };
-        drawCallGrid();
-        callRecState.drawTimer = setInterval(drawCallGrid, 50);
         if (cv.captureStream) {
-          var vSt = cv.captureStream(20);
+          var vSt = null;
+          try {
+            var testZero = cv.captureStream(0);
+            var zTr = testZero && testZero.getVideoTracks ? testZero.getVideoTracks()[0] : null;
+            if (zTr && typeof zTr.requestFrame === "function") {
+              vSt = testZero;
+              pushTrackRef = zTr;
+            } else {
+              if (zTr) { try { zTr.stop(); } catch (eZ) {} }
+              vSt = cv.captureStream(20);
+            }
+          } catch (eCs0) {
+            vSt = cv.captureStream(20);
+          }
           var vTr = vSt && vSt.getVideoTracks ? vSt.getVideoTracks()[0] : null;
           if (vTr) { callRecState.vTrack = vTr; outStream.addTrack(vTr); }
         }
+        drawCallGrid();
       }
 
-      // [v110] PRIORITY #1: Native MP4 (H.264 + AAC) for 100% Mi/Android Gallery & WhatsApp playback, with finalized WebM fallback!
-      var cands = wantVideo
-        ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4", "video/webm;codecs=h264,opus", "video/webm;codecs=vp8,opus", "video/webm"]
-        : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
-      var mime = "";
-      for (var ci = 0; ci < cands.length; ci++) {
-        try { if (MediaRecorder.isTypeSupported(cands[ci])) { mime = cands[ci]; break; } } catch (eM) {}
-      }
-      var opts = wantVideo ? { videoBitsPerSecond: 1650000, audioBitsPerSecond: 96000 } : { audioBitsPerSecond: 96000 };
-      if (mime) opts.mimeType = mime;
-      var mr;
-      try { mr = new MediaRecorder(outStream, opts); }
-      catch (eMr1) { mr = mime ? new MediaRecorder(outStream, { mimeType: mime }) : new MediaRecorder(outStream); }
-      mr.ondataavailable = function(ev) { if (ev && ev.data && ev.data.size > 0) callRecState.chunks.push(ev.data); };
-      mr.onerror = function() { if (callRecState.active) kcStopConferenceCallRecording(true); };
-      mr.start(1000);
-      callRecState.mr = mr;
+      // Start MediaRecorder ONLY after AudioContext is running & Frame 0 is ready -> zero A/V start offset!
+      resP.then(function() {
+        if (!callRecState.active) return;
+        callRecState.startedAt = Date.now();
+        if (wantVideo && drawCallGrid) {
+          var frameBudget = 50;
+          var stepDraw = function() {
+            if (!callRecState.active) { callRecState.drawTimer = null; return; }
+            var t0 = Date.now();
+            try { drawCallGrid(); } catch (eDg) {}
+            if (!callRecState.active) { callRecState.drawTimer = null; return; }
+            var waitMs = Math.max(20, frameBudget - (Date.now() - t0));
+            callRecState.drawTimer = setTimeout(stepDraw, waitMs);
+          };
+          drawCallGrid();
+          callRecState.drawTimer = setTimeout(stepDraw, frameBudget);
+        }
+        // PRIORITY #1: Native MP4 (H.264 + AAC) for 100% Mi/Android Gallery & WhatsApp playback, with finalized WebM fallback!
+        var cands = wantVideo
+          ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4", "video/webm;codecs=h264,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+          : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+        var mime = "";
+        for (var ci = 0; ci < cands.length; ci++) {
+          try { if (MediaRecorder.isTypeSupported(cands[ci])) { mime = cands[ci]; break; } } catch (eM) {}
+        }
+        var opts = wantVideo ? { videoBitsPerSecond: 1650000, audioBitsPerSecond: 96000 } : { audioBitsPerSecond: 96000 };
+        if (mime) opts.mimeType = mime;
+        var mr;
+        try { mr = new MediaRecorder(outStream, opts); }
+        catch (eMr1) { mr = mime ? new MediaRecorder(outStream, { mimeType: mime }) : new MediaRecorder(outStream); }
+        mr.ondataavailable = function(ev) { if (ev && ev.data && ev.data.size > 0) callRecState.chunks.push(ev.data); };
+        mr.onerror = function() { if (callRecState.active) kcStopConferenceCallRecording(true); };
+        mr.start(1000);
+        callRecState.mr = mr;
 
-      callRecState.syncTimer = setInterval(kcAttachCallAudioStreamsToRecMix, 600);
-      callRecState.uiTimer = setInterval(kcUpdateCallRecBtnUI, 1000);
-      kcUpdateCallRecBtnUI();
-      if (typeof window.showToast === "function") {
-        window.showToast(wantVideo ? "⏺️ कॉन्फ्रेंस वीडियो रिकॉर्डिंग शुरू ✓" : "⏺️ कॉन्फ्रेंस ऑडियो रिकॉर्डिंग शुरू ✓");
-      }
+        callRecState.syncTimer = setInterval(kcAttachCallAudioStreamsToRecMix, 600);
+        callRecState.uiTimer = setInterval(kcUpdateCallRecBtnUI, 1000);
+        kcUpdateCallRecBtnUI();
+        if (typeof window.showToast === "function") {
+          window.showToast(wantVideo ? "⏺️ कॉन्फ्रेंस वीडियो रिकॉर्डिंग शुरू ✓" : "⏺️ कॉन्फ्रेंस ऑडियो रिकॉर्डिंग शुरू ✓");
+        }
+      }).catch(function() {
+        callRecState.active = false;
+        if (callRecState.drawTimer) { clearTimeout(callRecState.drawTimer); clearInterval(callRecState.drawTimer); callRecState.drawTimer = null; }
+        if (callRecState.syncTimer) { clearInterval(callRecState.syncTimer); callRecState.syncTimer = null; }
+        if (callRecState.uiTimer) { clearInterval(callRecState.uiTimer); callRecState.uiTimer = null; }
+        if (callRecState.vTrack) { try { callRecState.vTrack.stop(); } catch (eV1) {} callRecState.vTrack = null; }
+        if (callRecState.anchorOsc) { try { callRecState.anchorOsc.stop(); callRecState.anchorOsc.disconnect(); } catch (eA1) {} callRecState.anchorOsc = null; }
+        if (callRecState.anchorGain) { try { callRecState.anchorGain.disconnect(); } catch (eA2) {} callRecState.anchorGain = null; }
+        if (callRecState.ctx) { try { callRecState.ctx.close(); } catch (eC1) {} callRecState.ctx = null; callRecState.dest = null; }
+        kcUpdateCallRecBtnUI();
+        if (typeof window.showToast === "function") window.showToast("⚠️ रिकॉर्डिंग शुरू नहीं हो सकी");
+      });
     } catch (eStart) {
       callRecState.active = false;
       kcUpdateCallRecBtnUI();

@@ -1803,36 +1803,44 @@
               toast("⚠️ रिकॉर्डिंग डेटा खाली रह गया — कृपया पुनः प्रयास करें");
               return;
             }
-            if (st.lastRecordedUrl) { try { URL.revokeObjectURL(st.lastRecordedUrl); } catch (e) {} }
-            st.lastRecordedBlob = blob;
-            st.lastRecordedUrl = URL.createObjectURL(blob);
-            st.lastRecordedDur = durSec;
+            var finishWithFinalBlob = function(finalBlob) {
+              var useBlob = finalBlob || blob;
+              if (st.lastRecordedUrl) { try { URL.revokeObjectURL(st.lastRecordedUrl); } catch (e) {} }
+              st.lastRecordedBlob = useBlob;
+              st.lastRecordedUrl = URL.createObjectURL(useBlob);
+              st.lastRecordedDur = durSec;
 
-            // Update stage HUD, teleprompter & drawers IN-PLACE (NEVER destroy/rebuild #kcs18-live-video DOM on Stop!)
-            if (st.liveFullscreen) {
-              st.liveFullscreen = false;
-              st.cleanFocus = false;
-              syncFullscreenChrome(false);
-              var stgEl = document.getElementById("kcs18-stage");
-              if (stgEl) { stgEl.classList.remove("stage-fullscreen", "focus-clean"); }
-            }
-            syncOrientationPolicyForCurrentScreen();
-            syncStageHudInPlace();
-            syncTpInPlace();
-            syncLiveStageDrawerInPlace();
+              // Update stage HUD, teleprompter & drawers IN-PLACE (NEVER destroy/rebuild #kcs18-live-video DOM on Stop!)
+              if (st.liveFullscreen) {
+                st.liveFullscreen = false;
+                st.cleanFocus = false;
+                syncFullscreenChrome(false);
+                var stgEl = document.getElementById("kcs18-stage");
+                if (stgEl) { stgEl.classList.remove("stage-fullscreen", "focus-clean"); }
+              }
+              syncOrientationPolicyForCurrentScreen();
+              syncStageHudInPlace();
+              syncTpInPlace();
+              syncLiveStageDrawerInPlace();
 
-            var cb = recStopCallback;
-            recStopCallback = null;
-            if (typeof cb === "function") cb(blob, durSec);
-            else {
-              st.reviewOpen = true;
-              // Yield 120ms so Android MediaCodec finishes flushing cleanly before opening top-layer Review Overlay -> ZERO FREEZE!
-              var fmtTag = bareMime.indexOf("mp4") !== -1 ? "MP4 HD" : "WEBM HD";
-              var szStr = (blob.size / (1024 * 1024)).toFixed(1);
-              setTimeout(function() {
-                openStudioReviewOverlay();
-                toast((fromErr ? "🛡️ वीडियो सुरक्षित बचाया गया — " : "🎬 ") + fmtTag + " तैयार (" + fmtSec(durSec) + " • " + szStr + " MB) ✓");
-              }, 120);
+              var cb = recStopCallback;
+              recStopCallback = null;
+              if (typeof cb === "function") cb(useBlob, durSec);
+              else {
+                st.reviewOpen = true;
+                // Yield 120ms so Android MediaCodec finishes flushing cleanly before opening top-layer Review Overlay -> ZERO FREEZE!
+                var fmtTag = bareMime.indexOf("mp4") !== -1 ? "MP4 HD" : "WEBM HD";
+                var szStr = (useBlob.size / (1024 * 1024)).toFixed(1);
+                setTimeout(function() {
+                  openStudioReviewOverlay();
+                  toast((fromErr ? "🛡️ वीडियो सुरक्षित बचाया गया — " : "🎬 ") + fmtTag + " तैयार (" + fmtSec(durSec) + " • " + szStr + " MB) ✓");
+                }, 120);
+              }
+            };
+            if (bareMime.indexOf("webm") !== -1 && typeof window.kcFinalizeWebmBlob === "function") {
+              window.kcFinalizeWebmBlob(blob, Math.max(1000, durSec * 1000)).then(finishWithFinalBlob).catch(function() { finishWithFinalBlob(blob); });
+            } else {
+              finishWithFinalBlob(blob);
             }
           };
           activeFinalizeFn = finalizeRecordedBlob;

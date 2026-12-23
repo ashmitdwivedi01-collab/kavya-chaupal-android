@@ -1395,7 +1395,7 @@
       ssState.recAudioCtx.resume().catch(function() {});
     }
     if (ssState.recGains && ssState.recGains.__local__) {
-      try { ssState.recGains.__local__.gain.value = ssState.muted ? 0 : 1.65; } catch (eG) {}
+      try { ssState.recGains.__local__.gain.value = ssState.muted ? 0 : 1.75; } catch (eG) {}
     }
     if ((ssState.isRecording || ssIsHostStarMixerActive()) && !ssState.muted && ssState.localRawStream && !ssState.recSources.__local__) {
       addClonedTrackToRecBus("__local__", ssState.localRawStream);
@@ -1492,27 +1492,70 @@
         if (ssState.recSources[key]) { try { ssState.recSources[key].disconnect(); } catch (eDs) {} }
         src = ctx.createMediaStreamSource(new MediaStream([aTr]));
       }
-      var gNode = ctx.createGain();
-      // [v104 TRUE VOICE-FIRST MIXING]: Boost vocal clarity (1.65x local / 1.45x remote) & keep music strictly below voice!
-      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.65) : ((key === "__bgmusic__") ? 0.65 : 1.45);
-      src.connect(gNode);
-      if (key === "__bgmusic__") {
-        // CRITICAL: Music BYPASSES recMasterComp directly into recMixDest so loud MP3 peaks NEVER pump/duck the poet's voice!
-        gNode.connect(ssState.recMixDest);
-      } else if (ssState.recMasterComp) {
-        gNode.connect(ssState.recMasterComp);
-      } else {
-        gNode.connect(ssState.recMixDest);
-        if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn) {} }
+      if (ssState.recExtraNodes && Array.isArray(ssState.recExtraNodes[key])) {
+        ssState.recExtraNodes[key].forEach(function(nd) { try { nd.disconnect(); } catch (eNd) {} });
+        delete ssState.recExtraNodes[key];
       }
-      if (key === "__local__") {
+      ssState.recExtraNodes = ssState.recExtraNodes || {};
+      var extraNodes = [];
+      var gNode = ctx.createGain();
+      // [v112 STUDIO-GRADE VOICE-FIRST MIXING]:
+      // Local voice: 85Hz highpass + +2.5dB @ 2.6kHz Hindi clarity presence + 1.75x gain -> recMasterComp
+      // Music: -6.5dB @ 1.8kHz Vocal-Pocket EQ + 4.8kHz warm lowpass + real-time RMS auto-leveler (starts at 0.08, NEVER 0.65!) -> bypasses comp!
+      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.75) : ((key === "__bgmusic__") ? 0.08 : 1.50);
+      if (key === "__bgmusic__") {
+        try {
+          var bgAn = ctx.createAnalyser();
+          bgAn.fftSize = 256;
+          src.connect(bgAn);
+          ssState.recBgMusicAnalyser = bgAn;
+          extraNodes.push(bgAn);
+        } catch (eBgA) {}
+        try {
+          var bgPocket = ctx.createBiquadFilter();
+          bgPocket.type = "peaking"; bgPocket.frequency.value = 1800; bgPocket.Q.value = 0.65; bgPocket.gain.value = -6.5;
+          var bgWarm = ctx.createBiquadFilter();
+          bgWarm.type = "lowpass"; bgWarm.frequency.value = 4800; bgWarm.Q.value = 0.7;
+          src.connect(bgPocket); bgPocket.connect(bgWarm); bgWarm.connect(gNode);
+          extraNodes.push(bgPocket, bgWarm);
+        } catch (eBgEq) {
+          src.connect(gNode);
+        }
+        gNode.connect(ssState.recMixDest);
+      } else if (key === "__local__") {
         try {
           var lvAn = ctx.createAnalyser();
           lvAn.fftSize = 256;
           src.connect(lvAn);
           ssState.recLocalVoiceAnalyser = lvAn;
+          extraNodes.push(lvAn);
         } catch (eLvA) {}
+        try {
+          var vHp = ctx.createBiquadFilter();
+          vHp.type = "highpass"; vHp.frequency.value = 85; vHp.Q.value = 0.7;
+          var vPres = ctx.createBiquadFilter();
+          vPres.type = "peaking"; vPres.frequency.value = 2600; vPres.Q.value = 0.9; vPres.gain.value = 2.5;
+          src.connect(vHp); vHp.connect(vPres); vPres.connect(gNode);
+          extraNodes.push(vHp, vPres);
+        } catch (eVEq) {
+          src.connect(gNode);
+        }
+        if (ssState.recMasterComp) {
+          gNode.connect(ssState.recMasterComp);
+        } else {
+          gNode.connect(ssState.recMixDest);
+          if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn) {} }
+        }
+      } else {
+        src.connect(gNode);
+        if (ssState.recMasterComp) {
+          gNode.connect(ssState.recMasterComp);
+        } else {
+          gNode.connect(ssState.recMixDest);
+          if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn2) {} }
+        }
       }
+      if (extraNodes.length) ssState.recExtraNodes[key] = extraNodes;
       ssState.recSources[key] = src;
       ssState.recGains[key] = gNode;
       // Also wire local analyser into vadAnalyser so local speaking ring works even on Android!
@@ -1556,6 +1599,7 @@
   };
 
   function removeClonedTrackFromRecBus(key) {
+    if (ssState.recExtraNodes && Array.isArray(ssState.recExtraNodes[key])) { ssState.recExtraNodes[key].forEach(function(nd) { try { nd.disconnect(); } catch (eN) {} }); delete ssState.recExtraNodes[key]; }
     if (ssState.recSources[key]) { try { ssState.recSources[key].disconnect(); } catch (e) {} delete ssState.recSources[key]; }
     if (ssState.recGains && ssState.recGains[key]) { try { ssState.recGains[key].disconnect(); } catch (e) {} delete ssState.recGains[key]; }
     if (ssState.recClonedTracks[key]) { try { ssState.recClonedTracks[key].stop(); } catch (e) {} delete ssState.recClonedTracks[key]; }
@@ -1657,10 +1701,12 @@
         }
       }
     }, 1000);
-    // [v104] Real-Time 60ms Sidechain Voice-Over-Music Ducking Loop (reads isolated local voice RMS, NEVER music!)
+    // [v112] Pro Real-Time 60ms RMS-Normalized Sidechain Voice-Over-Music Ducking + Anti-AEC Loudspeaker Shield
     if (ssState.recSidechainInt) clearInterval(ssState.recSidechainInt);
     var _scVoiceBuf = new Uint8Array(256);
+    var _scBgBuf = new Uint8Array(256);
     ssState._voiceSidechainHoldUntil = 0;
+    ssState._bgRawRmsAvg = 0.20;
     ssState.recSidechainInt = setInterval(function() {
       if (!ssState.isRecording) return;
       try {
@@ -1674,31 +1720,51 @@
             sumSq += nv * nv;
           }
           var vRms = Math.sqrt(sumSq / _scVoiceBuf.length);
-          if (vRms > 0.016) {
+          if (vRms > 0.012) {
             localSpk = true;
-            ssState._localSpeakingUntilMs = nowSc + 480;
-            ssState._voiceSidechainHoldUntil = nowSc + 520;
+            ssState._localSpeakingUntilMs = nowSc + 650;
+            ssState._voiceSidechainHoldUntil = nowSc + 720;
+          }
+        }
+        if (ssState.recBgMusicAnalyser) {
+          ssState.recBgMusicAnalyser.getByteTimeDomainData(_scBgBuf);
+          var bSq = 0;
+          for (var bi = 0; bi < _scBgBuf.length; bi++) {
+            var bv = (_scBgBuf[bi] - 128) / 128;
+            bSq += bv * bv;
+          }
+          var bRms = Math.sqrt(bSq / _scBgBuf.length);
+          if (bRms > 0.008) {
+            ssState._bgRawRmsAvg = (ssState._bgRawRmsAvg || 0.20) * 0.88 + bRms * 0.12;
           }
         }
         var voiceActive = localSpk || !!ssState.anySpeakingNow || (nowSc < (ssState._voiceSidechainHoldUntil || 0));
         var bgNode = ssState.recGains && ssState.recGains.__bgmusic__;
         if (bgNode && ssState.recAudioCtx) {
-          // [v105] captureStream() is already scaled by el.volume (~0.06 speaking / ~0.22 pause),
-          // so trim gain 0.68 speaking / 0.65 pause yields exact -27.7dB velvet bed while reciting & -16.9dB warm swell on pauses!
-          var tgtG = voiceActive ? 0.68 : 0.65;
+          var rmSc = ssState.activeRoom && ssState.activeRoom.roomMusic;
+          var volScale = (rmSc && typeof rmSc.volume === "number") ? Math.max(0.45, Math.min(1.4, Number(rmSc.volume) / 0.22)) : 1.0;
+          // Auto-normalized target music RMS: works identically whether captureStream() is pre-volume OR post-volume!
+          // Speaking: ~0.011 RMS (-39dBFS velvet carpet, 20dB below voice); Pause: ~0.036 RMS (-29dBFS warm musical lift)
+          var targetRms = (voiceActive ? 0.011 : 0.036) * volScale;
+          var tgtG = Math.max(0.018, Math.min(0.85, targetRms / Math.max(0.025, ssState._bgRawRmsAvg || 0.20)));
           if (bgNode.gain && typeof bgNode.gain.setTargetAtTime === "function") {
-            bgNode.gain.setTargetAtTime(tgtG, ssState.recAudioCtx.currentTime, voiceActive ? 0.045 : 0.36);
+            bgNode.gain.setTargetAtTime(tgtG, ssState.recAudioCtx.currentTime, voiceActive ? 0.038 : 0.42);
           } else {
             bgNode.gain.value = tgtG;
           }
         }
-        // Also duck loudspeaker <audio> smoothly while speaking so Android hardware AEC NEVER suppresses mic!
+        // [v112 ANTI-AEC VOICE PRESERVATION]: When unmuted on bare loudspeaker (no headphones), keep speaker music
+        // whisper-quiet (0.012 speaking / 0.040 pause) so Android Hardware AEC3/NS/AGC NEVER shreds the poet's voice!
         var bgElSc = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
         if (bgElSc && !bgElSc.paused && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
           var rmEl = ssState.activeRoom && ssState.activeRoom.roomMusic;
           var baseElV = (rmEl && typeof rmEl.volume === "number") ? Math.max(0.04, Math.min(0.60, Number(rmEl.volume))) : 0.22;
-          var wantElV = voiceActive ? Math.max(0.025, baseElV * 0.26) : baseElV;
-          bgElSc.volume = bgElSc.volume * 0.65 + wantElV * 0.35;
+          var amSpkSc = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+          var bareUnmutedSpk = !!(amSpkSc && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece);
+          var wantElV = bareUnmutedSpk
+            ? (voiceActive ? 0.012 : Math.min(0.040, baseElV * 0.22))
+            : (voiceActive ? Math.max(0.025, baseElV * 0.30) : baseElV);
+          bgElSc.volume = bgElSc.volume * 0.60 + wantElV * 0.40;
         }
       } catch (eSc) {}
     }, 60);
@@ -1917,6 +1983,7 @@
       if (ssState.recTimerInt) { clearInterval(ssState.recTimerInt); ssState.recTimerInt = null; }
       if (ssState.recSidechainInt) { clearInterval(ssState.recSidechainInt); ssState.recSidechainInt = null; }
       ssState.recLocalVoiceAnalyser = null;
+      ssState.recBgMusicAnalyser = null;
       var rp = document.getElementById("ss24-hdr-rec-pill");
       if (rp) rp.style.display = "none";
       if (!ssState.isRecording || !ssState.mediaRecorder) {
@@ -6158,21 +6225,28 @@
     if (!el) return;
     if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
       el.volume = 0;
-      if (ssState.recGains && ssState.recGains.__bgmusic__) {
-        try { ssState.recGains.__bgmusic__.gain.value = (rm && rm.playing) ? (ssState.anySpeakingNow ? 0.14 : 0.26) : 0; } catch (eRg) {}
+      if (ssState.recGains && ssState.recGains.__bgmusic__ && !ssState.recSidechainInt) {
+        try { ssState.recGains.__bgmusic__.gain.value = (rm && rm.playing) ? (ssState.anySpeakingNow ? 0.05 : 0.15) : 0; } catch (eRg) {}
       }
       return;
     }
+    // [v113] While 60ms real-time sidechain auto-leveler is active, let it smoothly own BOTH el.volume & recGains.__bgmusic__ (zero 220ms volume pumping!)
+    if (ssState.recSidechainInt) return;
     var baseVol = (rm && typeof rm.volume === "number")
       ? Math.max(0.02, Math.min(0.60, Number(rm.volume)))
       : ((window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22);
-    // [v104] True Voice-Priority Music Ducking (28% while speaking so voice stays crystal-clear & Android AEC never crushes mic!)
+    // [v112] Anti-AEC Voice Preservation: Unmuted speaker on bare loudspeaker gets whisper-soft local music (0.012/0.040)
+    // so Android Hardware AEC/NS/AGC NEVER shreds vocal clarity; listeners & headset users hear full rich music!
     var _speakingVoiceNow = !!(ssState.anySpeakingNow || (ssState._localSpeakingUntilMs && Date.now() < ssState._localSpeakingUntilMs));
-    var playVol = _speakingVoiceNow ? (baseVol * 0.28) : baseVol;
-    var clampedVol = Math.max(0.025, Math.min(0.60, playVol));
+    var _amSpkD = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var _bareUnmutedD = !!(_amSpkD && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece);
+    var playVol = _bareUnmutedD
+      ? (_speakingVoiceNow ? 0.012 : Math.min(0.040, baseVol * 0.22))
+      : (_speakingVoiceNow ? (baseVol * 0.30) : baseVol);
+    var clampedVol = Math.max(0.012, Math.min(0.60, playVol));
     el.volume = clampedVol;
-    if (ssState.recGains && ssState.recGains.__bgmusic__ && !ssState.recSidechainInt) {
-      try { ssState.recGains.__bgmusic__.gain.value = _speakingVoiceNow ? 0.68 : 0.65; } catch (eRg2) {}
+    if (ssState.recGains && ssState.recGains.__bgmusic__) {
+      try { ssState.recGains.__bgmusic__.gain.value = _speakingVoiceNow ? 0.05 : 0.15; } catch (eRg2) {}
     }
   }
 
@@ -6527,6 +6601,7 @@
     cleanupListenersOnly();
     if (ssState.recSidechainInt) { clearInterval(ssState.recSidechainInt); ssState.recSidechainInt = null; }
     ssState.recLocalVoiceAnalyser = null;
+    ssState.recBgMusicAnalyser = null;
     if (ssState.isRecording) stopSabhaAudioRecordingAsync();
 
     ssCloseSfuSession(false);
