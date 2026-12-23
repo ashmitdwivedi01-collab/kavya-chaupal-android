@@ -2582,6 +2582,8 @@ async function handleSfuRoomState(req, env) {
       cohostPeerIds: Array.isArray(d.cohostPeerIds) ? d.cohostPeerIds : [],
       kickedPeers: (d.kickedPeers && typeof d.kickedPeers === "object") ? d.kickedPeers : {},
       muteAllAt: Number(d.muteAllAt || 0),
+      muteAllBy: String(d.muteAllBy || ""),
+      muteAllByAdmin: Boolean(d.muteAllByAdmin),
       stageSpeakers: (function() {
         const rawSp = (d.stageSpeakers && typeof d.stageSpeakers === "object") ? d.stageSpeakers : {};
         const cleanSp = {};
@@ -2722,7 +2724,15 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       return jr({ ok: false, error: "room_not_live" }, 409, { "Cache-Control": "no-store" });
     }
     const isSimpleKey = /^[_a-zA-Z][_a-zA-Z0-9]*$/.test(peerId);
-    if (removeFlag) kcMarkSpeakerRemoved(roomId, peerId, now); else kcClearSpeakerRemoved(roomId, peerId);
+    if (removeFlag) {
+      kcMarkSpeakerRemoved(roomId, peerId, now);
+    } else {
+      // [v117] Reject stale in-flight speaker heartbeat if Host just demoted/removed this speaker within last 4s!
+      if (kcIsSpeakerTombstoned(roomId, peerId, Number((rec && rec.lastSeen) || 0))) {
+        return jr({ ok: true, ignoredStaleTombstone: true, roomId, peerId }, 200, { "Cache-Control": "no-store" });
+      }
+      kcClearSpeakerRemoved(roomId, peerId);
+    }
     const cleanSpkObj = removeFlag ? null : Object.assign({}, rec, { peerId, present: true, leftAt: 0, lastSeen: now });
     // 1. Update KV + Edge Memory FIRST (30ms, ZERO risk of Firestore timeout silencing a live speaker!)
     let kvSpOk = false;
@@ -2808,7 +2818,7 @@ async function handleSfuRoomMetaUpdate(req, env) {
   const removeSpeakerPeerId = String((patch && patch.removeSpeakerPeerId) || "").trim();
   if (removeSpeakerPeerId) kcMarkSpeakerRemoved(roomId, removeSpeakerPeerId, Date.now());
   if (patch && patch.kickedPeers && typeof patch.kickedPeers === "object") { for (const kM of Object.keys(patch.kickedPeers)) { if (patch.kickedPeers[kM]) kcMarkSpeakerRemoved(roomId, kM, Date.now()); } }
-  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "roomMusic", "kickedPeers", "muteAllAt"];
+  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "roomMusic", "kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin"];
   const safePatch = {};
   for (const k of allowedKeys) {
     if (Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined) safePatch[k] = patch[k];
@@ -3203,7 +3213,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v116-verified-final-v1-0-79",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v120-playstore-final-v1-0-83",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
