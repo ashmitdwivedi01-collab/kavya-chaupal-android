@@ -302,6 +302,19 @@ async function runSuite3_WebmFinalizer() {
   // Verify idempotency (running finalizer twice returns identical blob untouched)
   const fixed2 = await ctx.kcFinalizeWebmBlob(fixed, 0);
   assertOk(fixed2.buf.length === out.length, "kcFinalizeWebmBlob is not idempotent!");
+
+  // [v109] Verify comma-safe base64 extraction on `data:video/webm;codecs=vp8,opus;base64,...`!
+  const s12 = readRel("www/js/12-rtc-calling-screenshare.js");
+  const mExt = s12.match(/(  function kcExtractCleanBase64\(dUrl\) \{[\s\S]*?\n  \})/);
+  assertOk(Boolean(mExt), "kcExtractCleanBase64 missing in 12-rtc-calling-screenshare.js");
+  if (mExt) {
+    const eCtx = vm.createContext({ String });
+    vm.runInContext(mExt[1] + "\nthis.kcExtractCleanBase64 = kcExtractCleanBase64;", eCtx);
+    const sampleB64 = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42, 0x86, 0x81, 0x01]).toString("base64");
+    const trickyDUrl = "data:video/webm;codecs=vp8,opus;base64," + sampleB64;
+    const gotB64 = eCtx.kcExtractCleanBase64(trickyDUrl);
+    assertOk(gotB64 === sampleB64, `Comma-in-codecs corrupted base64: got ${gotB64}, expected ${sampleB64}`);
+  }
 }
 
 
