@@ -2136,7 +2136,10 @@ window.kcGetPermanentCoverUrl = function(poem) {
     var s = String(cands[i] || "").trim();
     if (!s || s.indexOf("blob:") === 0 || s.indexOf("data:image/svg+xml") === 0) continue;
     if (s.indexOf("https://") === 0 || s.indexOf("http://") === 0) return s;
-    if (s.indexOf("data:image/") === 0 && (i === 0 || poem.isCustomUploadedCover || poem.coverLocked)) return s;
+  }
+  for (var j = 0; j < cands.length; j++) {
+    var d = String(cands[j] || "").trim();
+    if (d.indexOf("data:image/") === 0 && d.indexOf("data:image/svg+xml") !== 0 && (j === 0 || poem.isCustomUploadedCover || poem.coverLocked)) return d;
   }
   return "";
 };
@@ -5705,10 +5708,10 @@ function renderSpotlight(shouldFlash) {
   var posterTwoLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(feat) : pickCuratedLines(feat.content, 2);
   var linesArr = (spotlightLineMode === 2 && posterTwoLines.length) ? posterTwoLines : pickCuratedLines(feat.content, spotlightLineMode);
   var realVis = (typeof window.kcGetRealVisualForPoem === "function") ? window.kcGetRealVisualForPoem(feat) : null;
-  var hasRealPhotoBg = !!((feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0) || (realVis && realVis.url));
-  var imgUrl = (feat.customCover && feat.customCover.indexOf("data:image/svg+xml") !== 0)
-    ? feat.customCover
-    : ((realVis && realVis.url) || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false, true) : (feat.bhavImage || "")));
+  var bestSavedCov = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(feat) : "";
+  var imgUrl = (realVis && realVis.url)
+    || bestSavedCov
+    || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false, true) : "");
   var ptObjSp = (typeof getAllPoetObjects === "function") ? (getAllPoetObjects() || []).find(function(x) { return x && x.name === feat.poet; }) : null;
   var ptPhotoSp = (ptObjSp && ptObjSp.photo) ? ptObjSp.photo : "";
   var ptAvSp = ptPhotoSp
@@ -16408,12 +16411,7 @@ function handleSystemBackStep() {
 }
 function initSmartBackNavigation() { window.addEventListener("popstate", handleSystemBackStep); }
 
-// Ensure default poems have auto-generated Bhav Images on initial load
-state.poems.forEach(function(p) {
-  if (!p.bhavImage) {
-    p.bhavImage = generateAutoBhavImage(p);
-  }
-});
+// [v103] NEVER stamp legacy purple text-posters onto loaded poems at boot — preserve saved permanent covers cleanly!
 
 var KC_VIEW_STATE_KEY = "kavya_chaupal_view_state_v1";
 var KC_SPLASH_SEEN_KEY = "kavya_chaupal_splash_seen_v1";

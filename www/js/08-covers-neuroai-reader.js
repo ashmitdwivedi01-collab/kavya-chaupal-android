@@ -2033,10 +2033,14 @@
         for (var i = 0; i < keys.length; i++) {
           var k = String(keys[i]);
           var v = vals[i];
-          if (k && typeof v === "string" && v.length > 20 && !_kcAiBhavCache[k]) {
+          if (k && typeof v === "string" && v.length > 20 && v.indexOf("blob:") !== 0 && !_kcAiBhavCache[k]) {
             _kcAiBhavCache[k] = v;
-            kcApplyCoverUrlToAllDomNodes(k, v);
-            applied++;
+            var curPoemI = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && String(x.id) === k; }) : null;
+            var alreadyHasPermHttp = !!(curPoemI && (/^https?:\/\//i.test(String(curPoemI.customCover || "")) || /^https?:\/\//i.test(String(curPoemI.aiBhavImage || "")) || /^https?:\/\//i.test(String(curPoemI.bhavImage || ""))));
+            if (!alreadyHasPermHttp || /^https?:\/\//i.test(v)) {
+              kcApplyCoverUrlToAllDomNodes(k, v);
+              applied++;
+            }
           }
         }
         if (applied && typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
@@ -2103,15 +2107,19 @@
 
   window.kcGetCachedAiBhavForPoem = function(poem) {
     if (!poem) return "";
-    var okUrl = function(u) {
+    var isPermHttp = function(u) {
       if (!u || typeof u !== "string") return false;
       var s = u.trim();
-      if (!s) return false;
+      if (!s || (s.indexOf("https://") !== 0 && s.indexOf("http://") !== 0)) return false;
       if (kcIsBrokenExternalImage(s)) return false;
-      if (s.indexOf("data:image/svg+xml") === 0) return false;
-      if (s.indexOf("images.unsplash.com") !== -1) return false;
-      if (s.indexOf("upload.wikimedia.org") !== -1) return false;
-      return (s.indexOf("https://") === 0 || s.indexOf("http://") === 0 || s.indexOf("data:image/") === 0 || s.indexOf("blob:") === 0);
+      if (s.indexOf("images.unsplash.com") !== -1 || s.indexOf("upload.wikimedia.org") !== -1) return false;
+      return true;
+    };
+    var isValidDataImg = function(u) {
+      if (!u || typeof u !== "string") return false;
+      var s = u.trim();
+      if (!s || s.indexOf("data:image/") !== 0 || s.indexOf("data:image/svg+xml") === 0) return false;
+      return s.length > 200;
     };
     var resolveFast = function(u) {
       var clean = u.trim();
@@ -2124,16 +2132,17 @@
       }
       return clean;
     };
-    if (okUrl(poem.customCover)) return resolveFast(poem.customCover);
-    if (okUrl(poem.aiBhavImage)) return resolveFast(poem.aiBhavImage);
-    if (okUrl(poem.bhavImage)) {
-      var bh = poem.bhavImage.trim();
-      if (bh.indexOf("https://") === 0 || bh.indexOf("http://") === 0 || poem.isCustomUploadedCover || poem.coverLocked) {
-        return resolveFast(bh);
-      }
-    }
+    // [v103 PERMANENT COVER LAW]: Permanent https:// covers ALWAYS win over legacy data:image/ text-posters or dead blob: URLs!
+    if (isPermHttp(poem.customCover)) return resolveFast(poem.customCover);
+    if (isPermHttp(poem.aiBhavImage)) return resolveFast(poem.aiBhavImage);
+    if (isPermHttp(poem.bhavImage)) return resolveFast(poem.bhavImage);
     var cached = poem.id ? _kcAiBhavCache[String(poem.id)] : "";
-    if (okUrl(cached)) return resolveFast(cached);
+    if (isPermHttp(cached)) return resolveFast(cached);
+    // Only fall back to inline data:image/* if NO permanent https:// cover exists anywhere:
+    if (isValidDataImg(poem.customCover)) return poem.customCover.trim();
+    if (isValidDataImg(poem.aiBhavImage)) return poem.aiBhavImage.trim();
+    if (isValidDataImg(poem.bhavImage) && (poem.isCustomUploadedCover || poem.coverLocked)) return poem.bhavImage.trim();
+    if (isValidDataImg(cached)) return cached.trim();
     return "";
   };
 
@@ -3693,8 +3702,8 @@
       var coverUrl = "";
       if (p) {
         coverUrl = kcGetOrCreatePoemCover(p);
-        // Ensure original openReader ALWAYS sees a valid non-empty image
-        if (!p.isCustomUploadedCover) {
+        // [v103] NEVER overwrite permanent p.bhavImage with ephemeral blob: or SVG fallback!
+        if (!p.isCustomUploadedCover && coverUrl && /^https?:\/\//i.test(coverUrl) && !/^https?:\/\//i.test(String(p.bhavImage || ""))) {
           p.bhavImage = coverUrl;
         }
       }
@@ -4924,14 +4933,23 @@
             "<div style=\"display:flex; justify-content:center; gap:6px; flex-wrap:wrap;\">" +
               "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
               (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
-              "<span class=\"mood-tag\">⏱️ ~" + mins + " मिनट • " + lineCnt + " पंक्तियाँ</span>" +
+              "<span class=\"mood-tag\">🌐 " + esc(typeof window.kcGetPoemLanguageLabel === "function" ? window.kcGetPoemLanguageLabel(p.language || "हिन्दी") : (p.language || "हिन्दी")) + "</span>" +
+              "<span class=\"mood-tag\">⏱️ ~" + mins + " मिनट • " + lineCnt + " पङ्क्तियाँ</span>" +
               (!vHiddenP ? ("<span id=\"reader-views-badge\" class=\"mood-tag\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span>") : "") +
             "</div>" +
             "<h2 class=\"kc-paper-title\">" + esc(p.title) + "</h2>" +
-            "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;\">" +
+            "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;\">" +
               "<button class=\"reader-poet-btn\" style=\"margin-bottom:0;\" onclick=\"openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</button>" +
               (typeof buildFollowActionBtnHTML === "function" ? buildFollowActionBtnHTML(p.poet, "", "padding:5px 12px; font-size:12px; border-radius:99px;") : "") +
             "</div>" +
+            (function() {
+              var _pubTsR = (typeof window.kcResolvePoemPubTs === "function") ? window.kcResolvePoemPubTs(p) : Number(p.createdAt || 0);
+              var _pubStrR = (_pubTsR && typeof window.kcFormatDateTime === "function") ? window.kcFormatDateTime(_pubTsR, false) : "";
+              if (!_pubStrR) return "";
+              var _updTsR = Number(p.updatedAt || 0);
+              var _updStrR = (_updTsR && _pubTsR && (_updTsR - _pubTsR) > 120000 && typeof window.kcFormatDateOnly === "function") ? (" • अद्यतन: " + window.kcFormatDateOnly(_updTsR, true)) : "";
+              return "<div class=\"kc-reader-pub-date\" style=\"text-align:center; font-size:11.5px; color:var(--text-muted); margin-bottom:6px;\">📅 प्रकाशित: " + esc(_pubStrR) + esc(_updStrR) + "</div>";
+            })() +
             "<div class=\"kc-paper-divider\"><span></span>❖<span></span></div>" +
             coverAccHtml +
             "<div class=\"kc-reader-quick-font-bar\"><span style=\"font-size:11.5px;font-weight:800;color:var(--primary);\">फ़ॉन्ट:</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(-1.5)\">अ−</button><span class=\"kc-qf-size-pill\">19px</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(1.5)\">अ+</button><button type=\"button\" class=\"kc-qf-btn\" style=\"font-size:11px;padding:0 9px;\" onclick=\"resetReaderFont()\">↺ ऑटो</button></div><div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ जानें</div>" +

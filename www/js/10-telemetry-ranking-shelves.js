@@ -1623,7 +1623,7 @@
       if (imEl.getAttribute("data-realvis") === "1") return;
       var pid = imEl.getAttribute("data-kc-poem-id") || "";
       var pm = byId[pid];
-      if (!pm || pm.customCover || pm.isCustomUploadedCover) return;
+      if (!pm || (pm.customCover && /^https?:\/\//i.test(String(pm.customCover).trim()))) return;
       var vis2 = matchRealVisualForPoem(pm);
       if (!vis2 || !vis2.url) {
         var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);

@@ -3895,9 +3895,10 @@
     var broken = typeof window.kcIsBrokenExternalImage === "function" ? window.kcIsBrokenExternalImage : function() { return false; };
     var canvasFallback = (typeof window.kcGetOrCreatePoemCover === "function") ? window.kcGetOrCreatePoemCover(poem, false, true) : (poem.bhavImage || "");
 
-    // 1. Respect manually selected gallery or uploaded cover — AND apply the exact same Title + 2 Lines + Poet Photo/Name poster overlay!
+    // 1. Respect permanent https:// cover FIRST (uploaded or saved AI cover — NEVER let stale data:image/ beat https://!)
     if (hasCustomUploadedCover(poem)) {
-      var cu = (poem.customCover && !broken(poem.customCover)) ? poem.customCover : poem.bhavImage;
+      var permHttps = (typeof window.kcGetCachedAiBhavForPoem === "function") ? window.kcGetCachedAiBhavForPoem(poem) : "";
+      var cu = permHttps || ((poem.customCover && !broken(poem.customCover)) ? poem.customCover : poem.bhavImage);
       var isSvgBaked = String(cu || "").indexOf("data:image/svg+xml") === 0;
       return { url: cu, label: poem.mood || poem.genre || "काव्य चित्र", isPhoto: !isSvgBaked, isCustomCover: true, fallback: canvasFallback };
     }
@@ -3946,7 +3947,8 @@
     var vis = resolveExactCardVisualForPoem(p);
     if ((!vis.isPhoto || vis.isPureArtFallback) && !vis.isCustomCover && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
       rb.dataset.aiReqFor = String(p.id || "");
-      window.kcGenerateTrueAiBhavCover(p.id, { silent: true });
+      // [v103 ZERO-REGEN LAW] Opening an existing poem in Reader ONLY fetches already-saved permanent covers (cacheOnly: true)!
+      window.kcGenerateTrueAiBhavCover(p.id, { silent: true, cacheOnly: true });
     }
     if (!vis.url) return;
 
