@@ -127,8 +127,17 @@
       } else if (mode === "uhd") {
         maxVid = peerCount >= 4 ? 420000 : 850000;
         maxFps = peerCount >= 4 ? 22 : 28;
+      } else if (peerCount >= 7) {
+        // [v115 7-10+ Member Mesh Shield]: Keep total 9-stream upload under ~1 Mbps on 4G so ALL 10 members stay smooth!
+        maxVid = 115000;
+        maxFps = 15;
+        scaleDown = 2.0;
+      } else if (peerCount >= 5) {
+        maxVid = 165000;
+        maxFps = 15;
+        scaleDown = 1.5;
       } else {
-        maxVid = peerCount >= 5 ? 220000 : (peerCount >= 3 ? 320000 : 480000);
+        maxVid = peerCount >= 3 ? 300000 : 480000;
         maxFps = peerCount >= 4 ? 20 : 24;
       }
 
@@ -152,10 +161,27 @@
           } else if (sender.track.kind === "video") {
             params.encodings[0].maxBitrate = maxVid;
             params.encodings[0].maxFramerate = maxFps;
-            if (params.encodings[0].scaleResolutionDownBy) delete params.encodings[0].scaleResolutionDownBy;
+            if (scaleDown > 1.05) params.encodings[0].scaleResolutionDownBy = scaleDown;
+            else if (params.encodings[0].scaleResolutionDownBy) delete params.encodings[0].scaleResolutionDownBy;
             params.degradationPreference = isSharing ? "maintain-resolution" : "maintain-framerate";
           }
-          sender.setParameters(params).catch(function() {});
+          sender.setParameters(params).catch(function() {
+            // [v116] Fallback: if Android WebView rejects degradationPreference or fractional scaleResolutionDownBy,
+            // ALWAYS retry with pure maxBitrate + maxFramerate so 5-10 member 4G bandwidth cap never fails silently!
+            try {
+              var pSafe = sender.getParameters();
+              if (!pSafe.encodings || !pSafe.encodings.length) pSafe.encodings = [{}];
+              if (sender.track && sender.track.kind === "audio") {
+                pSafe.encodings[0].maxBitrate = maxAud;
+              } else if (sender.track && sender.track.kind === "video") {
+                pSafe.encodings[0].maxBitrate = maxVid;
+                pSafe.encodings[0].maxFramerate = maxFps;
+                if (pSafe.encodings[0].scaleResolutionDownBy) delete pSafe.encodings[0].scaleResolutionDownBy;
+                if (pSafe.degradationPreference) delete pSafe.degradationPreference;
+              }
+              sender.setParameters(pSafe).catch(function() {});
+            } catch (eSpFb) {}
+          });
         } catch (e) {}
       });
     } catch (e) {}
@@ -242,12 +268,13 @@
           var remVid = pKey ? document.getElementById("remote-rtc-video-" + pKey) : null;
           var partsList = (cs.activeCallSession && cs.activeCallSession.participants) || [];
           var pObj = partsList.find(function(x) { return x && String(x.email || "").toLowerCase().trim() === peerEm; });
-          var expectVideo = (cs.type === "video" && cs.networkMode !== "audio_only" && !(pObj && pObj.videoMuted));
+          var activeCallKind = String((cs.activeCallSession && cs.activeCallSession.type) || cs.callType || "").toLowerCase();
+          var expectVideo = (activeCallKind === "video" && cs.networkMode !== "audio_only" && !(pObj && pObj.videoMuted));
           var hasZeroFrames = !!(remVid && remVid.videoWidth === 0);
           var isSurfaceFrozen = Number(meta._vidFreezeStrikes || 0) >= 2;
-          var hasNoLiveVidTrack = !(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled; }));
+          var hasNoLiveVidTrack = !(rStream && rStream.getVideoTracks().some(function(t) { return t.readyState === "live" && t.enabled && !t.muted; }));
           if (expectVideo && (hasZeroFrames || hasNoLiveVidTrack || isSurfaceFrozen)) {
-            if (isSurfaceFrozen && remVid && rStream && !hasNoLiveVidTrack && Number(meta._vidFreezeStrikes) === 2) {
+            if (remVid && rStream && (hasZeroFrames || (isSurfaceFrozen && Number(meta._vidFreezeStrikes) === 2))) {
               var liveVt = rStream.getVideoTracks().find(function(t) { return t && t.readyState === "live"; });
               if (liveVt) {
                 try {
@@ -258,12 +285,12 @@
               }
             }
             if (!meta._zeroFrameSince) meta._zeroFrameSince = now;
-            if ((now - meta._zeroFrameSince > 5500 || Number(meta._vidFreezeStrikes || 0) >= 3) && (now - (meta._lastVidKickAt || 0) > 9500)) {
+            if ((now - meta._zeroFrameSince > 4500 || Number(meta._vidFreezeStrikes || 0) >= 3) && (now - (meta._lastVidKickAt || 0) > 8500)) {
               meta._lastVidKickAt = now;
               meta._vidFreezeStrikes = 0;
               if (typeof window.attachAllLocalTracksToPeer === "function") window.attachAllLocalTracksToPeer(pc, peerEm);
               if (typeof window.attachMediaStreamsToStage === "function") window.attachMediaStreamsToStage();
-              if (typeof window.kcRequestOrSendPairOffer === "function") window.kcRequestOrSendPairOffer(roomId, peerEm, false, false);
+              if (typeof window.kcRequestOrSendPairOffer === "function") window.kcRequestOrSendPairOffer(roomId, peerEm, true, false);
             }
           } else {
             meta._zeroFrameSince = 0;
@@ -690,11 +717,13 @@
      ============================================================================ */
   var callRecState = {
     active: false,
+    epoch: 0,
     isVideo: false,
     mr: null,
     chunks: [],
     ctx: null,
     dest: null,
+    recComp: null,
     anchorOsc: null,
     anchorGain: null,
     vTrack: null,
@@ -751,15 +780,29 @@
         var gn = callRecState.ctx.createGain();
         gn.gain.value = gainVal;
         src.connect(gn);
-        gn.connect(callRecState.dest);
+        gn.connect(callRecState.recComp || callRecState.dest);
         callRecState.sources[key] = { tid: aTr.id, src: src, gain: gn };
       } catch (eB) {}
     };
     var locSt = (typeof window.localMediaStream !== "undefined" && window.localMediaStream) ? window.localMediaStream : (cs.localStream || null);
     if (locSt) bindOne("__local__", locSt, (typeof window.isAudioMuted !== "undefined" && window.isAudioMuted) ? 0 : 1.25);
     var rems = cs.remoteStreams || {};
-    Object.keys(rems).forEach(function(em) { bindOne("rem_" + em, rems[em], 1.15); });
+    var activeRemKeys = {};
+    Object.keys(rems).forEach(function(em) {
+      var rk = "rem_" + em;
+      activeRemKeys[rk] = true;
+      bindOne(rk, rems[em], 1.15);
+    });
+    // [v116] Disconnect & prune audio sources for peers who left the conference mid-recording!
+    Object.keys(callRecState.sources || {}).forEach(function(sk) {
+      if (sk.indexOf("rem_") === 0 && !activeRemKeys[sk]) {
+        try { callRecState.sources[sk].src.disconnect(); } catch (eD1) {}
+        try { callRecState.sources[sk].gain.disconnect(); } catch (eG1) {}
+        delete callRecState.sources[sk];
+      }
+    });
   }
+  window.kcSyncCallRecMuteNow = function() { if (callRecState.active) kcAttachCallAudioStreamsToRecMix(); };
 
   function kcExtractCleanBase64(dUrl) {
     var s = String(dUrl || "");
@@ -867,6 +910,7 @@
   function kcStopConferenceCallRecording(silent) {
     if (!callRecState.active) return;
     callRecState.active = false;
+    callRecState.epoch = (callRecState.epoch || 0) + 1;
     if (callRecState.drawTimer) { clearTimeout(callRecState.drawTimer); clearInterval(callRecState.drawTimer); callRecState.drawTimer = null; }
     if (callRecState.syncTimer) { clearInterval(callRecState.syncTimer); callRecState.syncTimer = null; }
     if (callRecState.uiTimer) { clearInterval(callRecState.uiTimer); callRecState.uiTimer = null; }
@@ -884,6 +928,7 @@
       if (callRecState.vTrack) { try { callRecState.vTrack.stop(); } catch (eVt) {} callRecState.vTrack = null; }
       if (callRecState.anchorOsc) { try { callRecState.anchorOsc.stop(); callRecState.anchorOsc.disconnect(); } catch (eAo) {} callRecState.anchorOsc = null; }
       if (callRecState.anchorGain) { try { callRecState.anchorGain.disconnect(); } catch (eAg) {} callRecState.anchorGain = null; }
+      if (callRecState.recComp) { try { callRecState.recComp.disconnect(); } catch (eRc) {} callRecState.recComp = null; }
       if (callRecState.ctx) { try { callRecState.ctx.close(); } catch (eC) {} callRecState.ctx = null; callRecState.dest = null; }
       callRecState.canvas = null; callRecState.cctx = null;
       var chunks = callRecState.chunks || [];
@@ -938,6 +983,17 @@
       catch (eAcI) { ctx = new AC(); }
       var resP = (ctx.state === "suspended" && typeof ctx.resume === "function") ? ctx.resume().catch(function() {}) : Promise.resolve();
       var dest = ctx.createMediaStreamDestination();
+      var recComp = null;
+      try {
+        recComp = ctx.createDynamicsCompressor();
+        recComp.threshold.value = -12;
+        recComp.knee.value = 18;
+        recComp.ratio.value = 3;
+        recComp.attack.value = 0.005;
+        recComp.release.value = 0.20;
+        recComp.connect(dest);
+      } catch (eCmpC) { recComp = null; }
+      callRecState.recComp = recComp;
       // Continuous inaudible 1Hz clock anchor -> MediaRecorder NEVER stalls when mic is muted/quiet!
       try {
         var aOsc = ctx.createOscillator();
@@ -956,6 +1012,8 @@
       callRecState.sources = {};
       callRecState.chunks = [];
       callRecState.active = true;
+      callRecState.epoch = (callRecState.epoch || 0) + 1;
+      var myRecEpoch = callRecState.epoch;
       callRecState.startedAt = Date.now();
 
       var callMode = String(cs.callType || (cs.activeCallSession && cs.activeCallSession.callType) || "audio").toLowerCase();
@@ -997,14 +1055,103 @@
           }
           cctx.restore();
         };
+        // [v115 ZERO-TAINT CORS-SAFE AVATAR CACHE]: NEVER draw an untrusted cross-origin DOM <img> directly onto captureStream() canvas!
+        var _recSafeAvMap = {};
+        var kcGetSafeCorsAvatar = function(rawUrl) {
+          var u = String(rawUrl || "").trim();
+          if (!u) return null;
+          if (_recSafeAvMap[u]) return _recSafeAvMap[u].ok ? _recSafeAvMap[u].img : null;
+          var entry = { ok: false, img: null };
+          _recSafeAvMap[u] = entry;
+          var isLocalSafe = (u.indexOf("data:") === 0 || u.indexOf("blob:") === 0 || u.indexOf(location.origin) === 0);
+          var im = new Image();
+          if (!isLocalSafe) im.crossOrigin = "anonymous";
+          im.onload = function() {
+            try {
+              var pr = document.createElement("canvas"); pr.width = 2; pr.height = 2;
+              var px = pr.getContext("2d");
+              px.drawImage(im, 0, 0, 2, 2);
+              px.getImageData(0, 0, 1, 1); // Proves origin-clean (zero taint!)
+              entry.img = im;
+              entry.ok = true;
+            } catch (eTaint) {
+              entry.ok = false;
+            }
+          };
+          im.onerror = function() { entry.ok = false; };
+          im.src = u;
+          return null;
+        };
+        var drawTileSlot = function(tileEl, dx, dy, dw, dh, denseGrid) {
+          var vEl = tileEl ? tileEl.querySelector("video") : null;
+          var isAvMode = !!(tileEl && tileEl.classList && tileEl.classList.contains("audio-avatar-mode"));
+          var lblNode = tileEl ? tileEl.querySelector(".kc-tile-label") : null;
+          var dispName = (lblNode && lblNode.textContent) ? lblNode.textContent.trim() : "सदस्य";
+          var isSpkTile = !!(tileEl && tileEl.classList && tileEl.classList.contains("speaking-now"));
+          var canDrawVid = !!(vEl && !isAvMode && vEl.srcObject && vEl.readyState >= 2 && vEl.videoWidth > 0 && vEl.videoHeight > 0);
+          if (canDrawVid) {
+            drawVidCover(vEl, dx, dy, dw, dh);
+          } else {
+            var rg = cctx.createRadialGradient(dx + dw * 0.5, dy + dh * 0.40, 8, dx + dw * 0.5, dy + dh * 0.48, Math.max(dw, dh) * 0.68);
+            rg.addColorStop(0, "#4B141D");
+            rg.addColorStop(1, "#18050A");
+            cctx.fillStyle = rg;
+            cctx.fillRect(dx, dy, dw, dh);
+            var avR = Math.max(16, Math.round(Math.min(dw, dh) * (denseGrid ? 0.21 : 0.16)));
+            var cx = dx + dw * 0.5, cy = dy + dh * (denseGrid ? 0.38 : 0.42);
+            cctx.save();
+            cctx.beginPath(); cctx.arc(cx, cy, avR, 0, Math.PI * 2); cctx.closePath();
+            cctx.fillStyle = "#7B1620"; cctx.fill();
+            var avDom = tileEl ? tileEl.querySelector(".kc-audio-avatar-circle img") : null;
+            var safeAv = (avDom && avDom.src) ? kcGetSafeCorsAvatar(avDom.src) : null;
+            if (safeAv) {
+              try {
+                cctx.clip();
+                cctx.drawImage(safeAv, cx - avR, cy - avR, avR * 2, avR * 2);
+              } catch (eAvImg) {}
+            } else {
+              cctx.fillStyle = "#FEF08A";
+              cctx.font = "bold " + Math.max(14, Math.round(avR * 0.9)) + "px sans-serif";
+              cctx.textAlign = "center";
+              cctx.textBaseline = "middle";
+              cctx.fillText(dispName.charAt(0) || "क", cx, cy + 1);
+              cctx.textBaseline = "alphabetic";
+            }
+            cctx.restore();
+            cctx.strokeStyle = isSpkTile ? "#4ADE80" : "#F7DC8B";
+            cctx.lineWidth = isSpkTile ? 3.5 : 2;
+            cctx.beginPath(); cctx.arc(cx, cy, avR, 0, Math.PI * 2); cctx.stroke();
+            if (!denseGrid) {
+              var subNode = tileEl ? tileEl.querySelector(".kc-tile-substatus") : null;
+              var subTxt = (subNode && subNode.textContent) ? subNode.textContent.trim() : "🎙️ ऑडियो जुड़े";
+              cctx.fillStyle = "#FEF08A";
+              cctx.font = "bold " + (isMobRec ? 13 : 17) + "px sans-serif";
+              cctx.textAlign = "center";
+              cctx.fillText(dispName.slice(0, 20), cx, cy + avR + (isMobRec ? 20 : 26));
+              cctx.fillStyle = "#E2E8F0";
+              cctx.font = (isMobRec ? 11 : 14) + "px sans-serif";
+              cctx.fillText(subTxt.slice(0, 22), cx, cy + avR + (isMobRec ? 36 : 46));
+            }
+          }
+          var pillH = denseGrid ? (isMobRec ? 18 : 22) : (isMobRec ? 24 : 30);
+          var fSz = denseGrid ? (isMobRec ? 10 : 12) : (isMobRec ? 12 : 15);
+          cctx.fillStyle = "rgba(12,3,6,0.74)";
+          cctx.fillRect(dx + 4, dy + dh - pillH - 4, dw - 8, pillH);
+          cctx.fillStyle = "#FFFDF7";
+          cctx.font = "bold " + fSz + "px sans-serif";
+          cctx.textAlign = "left";
+          cctx.fillText(dispName.slice(0, denseGrid ? 13 : 20), dx + 9, dy + dh - (denseGrid ? 9 : 11));
+          cctx.strokeStyle = isSpkTile ? "#4ADE80" : "rgba(247,220,139,0.45)";
+          cctx.lineWidth = isSpkTile ? 3 : 1.5;
+          cctx.strokeRect(dx + 1, dy + 1, dw - 2, dh - 2);
+        };
         drawCallGrid = function() {
           if (!callRecState.active || !cctx) return;
           cctx.fillStyle = "#120306";
           cctx.fillRect(0, 0, CW, CH);
-          var vids = Array.prototype.filter.call(document.querySelectorAll("#kc-call-video-grid video"), function(v) {
-            return v && v.srcObject && v.readyState >= 2 && v.videoWidth > 0;
-          }).slice(0, 4);
-          var cnt = vids.length;
+          // [v115] Supports 1 to 12 conference participants seamlessly (1x1, 1x2, 2+1, 2x2, 2x3, 3x3, 3x4)!
+          var tiles = Array.prototype.slice.call(document.querySelectorAll("#kc-call-video-grid .kc-video-tile")).slice(0, 12);
+          var cnt = tiles.length;
           var bodyY = HDR_H + 4, bodyH = CH - bodyY;
           if (cnt === 0) {
             cctx.fillStyle = "#FEF08A";
@@ -1012,16 +1159,37 @@
             cctx.textAlign = "center";
             cctx.fillText("🎙️ काव्य चौपाल कॉन्फ़्रेंस ऑडियो सक्रिय", CW / 2, CH * 0.48);
           } else if (cnt === 1) {
-            drawVidCover(vids[0], 0, bodyY, CW, bodyH);
+            drawTileSlot(tiles[0], 0, bodyY, CW, bodyH, false);
           } else if (cnt === 2) {
             var h2 = Math.floor((bodyH - 4) / 2);
-            drawVidCover(vids[0], 0, bodyY, CW, h2);
-            drawVidCover(vids[1], 0, bodyY + h2 + 4, CW, bodyH - h2 - 4);
+            drawTileSlot(tiles[0], 0, bodyY, CW, h2, false);
+            drawTileSlot(tiles[1], 0, bodyY + h2 + 4, CW, bodyH - h2 - 4, false);
+          } else if (cnt === 3) {
+            var w2t = Math.floor((CW - 4) / 2), h2t = Math.floor((bodyH - 4) / 2);
+            drawTileSlot(tiles[0], 0, bodyY, w2t, h2t, false);
+            drawTileSlot(tiles[1], w2t + 4, bodyY, CW - w2t - 4, h2t, false);
+            drawTileSlot(tiles[2], 0, bodyY + h2t + 4, CW, bodyH - h2t - 4, false);
           } else {
-            var w2 = Math.floor((CW - 4) / 2), h2g = Math.floor((bodyH - 4) / 2);
+            var cols = (cnt <= 6) ? 2 : 3;
+            var rows = Math.ceil(cnt / cols);
+            var gap = 4;
+            var cellW = Math.floor((CW - gap * (cols - 1)) / cols);
+            var cellH = Math.floor((bodyH - gap * (rows - 1)) / rows);
+            var isDense = (cnt >= 5);
             for (var vi = 0; vi < cnt; vi++) {
-              var gx = (vi % 2) * (w2 + 4), gy = bodyY + Math.floor(vi / 2) * (h2g + 4);
-              drawVidCover(vids[vi], gx, gy, w2, h2g);
+              var rIdx = Math.floor(vi / cols), cIdx = vi % cols;
+              var isLastRow = (rIdx === rows - 1);
+              var remInLast = cnt - (rows - 1) * cols;
+              var gx, gw;
+              if (isLastRow && remInLast < cols) {
+                gw = Math.floor((CW - gap * (remInLast - 1)) / remInLast);
+                gx = cIdx * (gw + gap);
+              } else {
+                gw = cellW;
+                gx = cIdx * (cellW + gap);
+              }
+              var gy = bodyY + rIdx * (cellH + gap);
+              drawTileSlot(tiles[vi], gx, gy, gw, cellH, isDense);
             }
           }
           cctx.fillStyle = "rgba(18,3,6,0.84)";
@@ -1029,7 +1197,7 @@
           cctx.fillStyle = "#FEF08A";
           cctx.font = "bold " + (isMobRec ? 18 : 24) + "px sans-serif";
           cctx.textAlign = "center";
-          cctx.fillText("🪔 काव्य चौपाल • लाइव कॉन्फ़्रेंस रिकॉर्डिंग", CW / 2, Math.round(HDR_H * 0.65));
+          cctx.fillText("🪔 काव्य चौपाल • लाइव कॉन्फ्रेंस (" + cnt + " सदस्य)", CW / 2, Math.round(HDR_H * 0.65));
           if (pushTrackRef && pushTrackRef.readyState === "live") {
             try { pushTrackRef.requestFrame(); } catch (eRfC) {}
           }
@@ -1057,7 +1225,7 @@
 
       // Start MediaRecorder ONLY after AudioContext is running & Frame 0 is ready -> zero A/V start offset!
       resP.then(function() {
-        if (!callRecState.active) return;
+        if (!callRecState.active || callRecState.epoch !== myRecEpoch) return;
         callRecState.startedAt = Date.now();
         if (wantVideo && drawCallGrid) {
           var frameBudget = 50;
@@ -1097,6 +1265,7 @@
           window.showToast(wantVideo ? "⏺️ कॉन्फ्रेंस वीडियो रिकॉर्डिंग शुरू ✓" : "⏺️ कॉन्फ्रेंस ऑडियो रिकॉर्डिंग शुरू ✓");
         }
       }).catch(function() {
+        if (callRecState.epoch !== myRecEpoch) return;
         callRecState.active = false;
         if (callRecState.drawTimer) { clearTimeout(callRecState.drawTimer); clearInterval(callRecState.drawTimer); callRecState.drawTimer = null; }
         if (callRecState.syncTimer) { clearInterval(callRecState.syncTimer); callRecState.syncTimer = null; }

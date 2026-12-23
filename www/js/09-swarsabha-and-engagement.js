@@ -1668,7 +1668,8 @@
         ssState._recSilentTicks = (ssState._recSilentTicks || 0) + 1;
         var remCntRec = Object.keys(ssState.remoteStreams || {}).length;
         var otherStgCnt = Object.keys(ssState.participants || {}).filter(function(pidR) { var pR = ssState.participants[pidR]; return pidR !== ssState.myPeerId && pR && (pR.role === "host" || pR.role === "cohost" || pR.role === "speaker"); }).length;
-        if (ssState._recSilentTicks === 7 && remCntRec === 0 && otherStgCnt === 0 && !ssState.recHasSignal) {
+        var hasBgRecBus = !!(ssState.recSources && ssState.recSources.__bgmusic__);
+        if (ssState._recSilentTicks === 7 && remCntRec === 0 && otherStgCnt === 0 && !ssState.recHasSignal && !hasBgRecBus) {
           try {
             var directMime = pickBestAudioRecMime();
             var dOpts = { audioBitsPerSecond: 96000 };
