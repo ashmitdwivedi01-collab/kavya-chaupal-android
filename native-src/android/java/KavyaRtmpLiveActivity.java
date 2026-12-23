@@ -133,6 +133,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile int muxAudioTrack = -1;
     private volatile boolean muxerStarted = false;
     private volatile boolean muxGotFirstVideoKey = false;
+    private volatile long muxBasePtsUs = -1L;
     private volatile boolean muxRotate90Portrait = false;
     private volatile long muxLastVideoPtsUs = -1L;
     private volatile long muxLastAudioPtsUs = -1L;
@@ -797,13 +798,14 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         btrow.setOrientation(LinearLayout.HORIZONTAL);
         btrow.setPadding(0, dp(5), 0, 0);
         float curBt = glBridge != null ? glBridge.getBeautyLevel() : initialBeautyLevel;
-        float[] btVals = new float[]{0.0f, 0.50f, 0.85f};
-        String[] btLbls = new String[]{"ब्यूटी: बंद", "ब्यूटी: मध्यम", "✨ निखार"};
-        for (int bi = 0; bi < 3; bi++) {
+        float[] btVals = new float[]{0.0f, 0.45f, 0.75f, 1.0f};
+        String[] btLbls = new String[]{"ब्यूटी: बन्द", "सौम्य", "✨ निखार", "💎 ब्यूटी+"};
+        for (int bi = 0; bi < btVals.length; bi++) {
             final float bv = btVals[bi];
-            boolean bon = Math.abs(curBt - bv) < 0.18f;
+            boolean bon = Math.abs(curBt - bv) < 0.16f;
             Button bb = makeChipBtn(btLbls[bi], bon ? "#BE185D" : "#3B0A10", bon ? "#FBCFE8" : "#C6922C");
             bb.setOnClickListener(v -> {
+                initialBeautyLevel = bv;
                 if (glBridge != null) glBridge.setBeautyLevel(bv);
                 toggleStudioDrawer(""); toggleStudioDrawer("stage");
             });
@@ -1445,7 +1447,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 localMp4File = new File(recDir, "KC_Studio_" + System.currentTimeMillis() + ".mp4");
                 mediaMuxer = new MediaMuxer(localMp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
-                muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
+                muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
             } catch (Throwable exM) { mediaMuxer = null; }
         }
         publishers.clear();
@@ -1736,12 +1738,20 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                         if (outBuf != null && bi.size > 0) {
                             if (localRecordOnly && muxerStarted && muxVideoTrack >= 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                                 boolean isMuxKey = (bi.flags & MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0;
-                                if (!muxGotFirstVideoKey && isMuxKey) muxGotFirstVideoKey = true;
+                                if (!muxGotFirstVideoKey && isMuxKey) {
+                                    synchronized (muxerLock) {
+                                        if (!muxGotFirstVideoKey) {
+                                            muxBasePtsUs = Math.max(0L, bi.presentationTimeUs);
+                                            muxGotFirstVideoKey = true;
+                                        }
+                                    }
+                                }
                                 if (muxGotFirstVideoKey) {
                                     synchronized (muxerLock) {
                                         try {
                                             MediaCodec.BufferInfo mbi = new MediaCodec.BufferInfo();
-                                            long ptsV = bi.presentationTimeUs;
+                                            long baseUs = Math.max(0L, muxBasePtsUs);
+                                            long ptsV = Math.max(0L, bi.presentationTimeUs - baseUs);
                                             if (ptsV <= muxLastVideoPtsUs) ptsV = muxLastVideoPtsUs + 1000L;
                                             muxLastVideoPtsUs = ptsV;
                                             mbi.set(bi.offset, bi.size, ptsV, bi.flags);
@@ -1790,7 +1800,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
         audioRecThread = new Thread(() -> {
             byte[] pcm = new byte[2048];
+            long audioBasePtsUs = -1L;
             long samplesSent = 0L;
+            long lastQueuedAudioPtsUs = -1L;
             while (streaming.get() && audioEncoder != null) {
                 try {
                     int n = 0;
@@ -1798,6 +1810,25 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     if (ar != null) n = ar.read(pcm, 0, pcm.length);
                     else { Thread.sleep(23L); n = pcm.length; Arrays.fill(pcm, (byte) 0); }
                     if (n <= 0) continue;
+                    long readDoneNs = System.nanoTime();
+                    long bufDurUs = ((long) n * 1000000L) / (2L * AUDIO_SAMPLE_RATE);
+                    long wallPtsUs = Math.max(0L, ((readDoneNs - streamStartNs) / 1000L) - bufDurUs);
+                    // [v100 MASTER A/V SYNC LOCK]: Anchor audio PTS to the EXACT SAME `streamStartNs` monotonic clock as Video!
+                    if (audioBasePtsUs < 0L) {
+                        audioBasePtsUs = wallPtsUs;
+                        samplesSent = 0L;
+                    }
+                    long ptsUs = audioBasePtsUs + (samplesSent * 1000000L) / AUDIO_SAMPLE_RATE;
+                    long driftUs = wallPtsUs - ptsUs;
+                    if (Math.abs(driftUs) > 45000L) {
+                        audioBasePtsUs = wallPtsUs;
+                        samplesSent = 0L;
+                        ptsUs = wallPtsUs;
+                    }
+                    if (ptsUs <= lastQueuedAudioPtsUs) {
+                        ptsUs = lastQueuedAudioPtsUs + Math.max(1000L, bufDurUs);
+                    }
+                    samplesSent += (n / 2L);
                     // Mix Live Mic + Background MP3 Music + Auto-Ducking + Soft Limiter!
                     if (audioMixer != null) {
                         lastMicVu = audioMixer.mixIntoMicPcm(pcm, n, micMuted.get());
@@ -1812,8 +1843,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                             inBuf.clear();
                             int copy = Math.min(n, inBuf.remaining());
                             inBuf.put(pcm, 0, copy);
-                            long ptsUs = (samplesSent * 1000000L) / AUDIO_SAMPLE_RATE;
-                            samplesSent += (copy / 2L);
+                            lastQueuedAudioPtsUs = ptsUs;
                             audioEncoder.queueInputBuffer(inIdx, 0, copy, ptsUs, 0);
                         }
                     }
@@ -1851,15 +1881,20 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                         if (outBuf != null && bi.size > 0 && (bi.flags & MediaCodec.BUFFER_FLAG_CODEC_CONFIG) == 0) {
                             if (localRecordOnly && muxerStarted && muxAudioTrack >= 0 && muxGotFirstVideoKey) {
                                 synchronized (muxerLock) {
-                                    try {
-                                        MediaCodec.BufferInfo abi = new MediaCodec.BufferInfo();
-                                        long ptsA = bi.presentationTimeUs;
-                                        if (ptsA <= muxLastAudioPtsUs) ptsA = muxLastAudioPtsUs + 1000L;
-                                        muxLastAudioPtsUs = ptsA;
-                                        abi.set(bi.offset, bi.size, ptsA, bi.flags);
-                                        outBuf.position(bi.offset); outBuf.limit(bi.offset + bi.size);
-                                        mediaMuxer.writeSampleData(muxAudioTrack, outBuf, abi);
-                                    } catch (Throwable ignoredMa) {}
+                                    if (muxGotFirstVideoKey && muxBasePtsUs >= 0L) {
+                                        long relPtsA = bi.presentationTimeUs - muxBasePtsUs;
+                                        if (relPtsA >= -20000L) {
+                                            try {
+                                                MediaCodec.BufferInfo abi = new MediaCodec.BufferInfo();
+                                                long ptsA = Math.max(0L, relPtsA);
+                                                if (ptsA <= muxLastAudioPtsUs) ptsA = muxLastAudioPtsUs + 1000L;
+                                                muxLastAudioPtsUs = ptsA;
+                                                abi.set(bi.offset, bi.size, ptsA, bi.flags);
+                                                outBuf.position(bi.offset); outBuf.limit(bi.offset + bi.size);
+                                                mediaMuxer.writeSampleData(muxAudioTrack, outBuf, abi);
+                                            } catch (Throwable ignoredMa) {}
+                                        }
+                                    }
                                 }
                             }
                             if (localRecordOnly) { audioEncoder.releaseOutputBuffer(idx, false); continue; }

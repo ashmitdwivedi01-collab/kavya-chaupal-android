@@ -57,37 +57,39 @@ public class KavyaGlEncoderBridge {
         "  vec3 col = c;\n" +
         "  vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
         "  float lc = dot(c, lumaW);\n" +
-        "  float isSkin = smoothstep(0.012, 0.085, c.r - c.g) * smoothstep(0.015, 0.13, c.r - c.b) * smoothstep(0.12, 0.30, lc) * (1.0 - smoothstep(0.84, 0.97, lc));\n" +
-        "  // Real Visible Reels-Grade Bilateral Skin Smoothing (1080p: 9-tap wide radius; 4K: fast 5-tap wide radius -> works in BOTH!)\n" +
+        "  // [v101] Calibrated Indoor LED + Daylight Indian Skin-Tone Mask (rejects white walls, blue/green clothes & dark hair!)\n" +
+        "  float isSkin = smoothstep(0.005, 0.052, c.r - c.g) * smoothstep(0.008, 0.082, c.r - c.b) * smoothstep(0.10, 0.24, lc) * (1.0 - smoothstep(0.86, 0.97, lc));\n" +
+        "  // Real Visible Beauty+ Bilateral Skin Smoothing (1080p: 9-tap wide radius; 4K: 5-tap wide radius -> silky skin, sharp eyes/glasses!)\n" +
         "  if (uBeautyLevel > 0.05 && isSkin > 0.03) {\n" +
-        "    vec2 step1 = uTexelSize * (uIsUltraRes == 1 ? 3.8 : 2.0);\n" +
+        "    vec2 step1 = uTexelSize * (uIsUltraRes == 1 ? 3.8 : 2.0) * 1.25;\n" +
         "    vec3 n1 = texture2D(sTexture, vTexCoord + vec2(0.0, step1.y)).rgb;\n" +
         "    vec3 s1 = texture2D(sTexture, vTexCoord - vec2(0.0, step1.y)).rgb;\n" +
         "    vec3 e1 = texture2D(sTexture, vTexCoord + vec2(step1.x, 0.0)).rgb;\n" +
         "    vec3 w1 = texture2D(sTexture, vTexCoord - vec2(step1.x, 0.0)).rgb;\n" +
-        "    float wn1 = 1.0 - smoothstep(0.03, 0.13, abs(dot(c - n1, lumaW)));\n" +
-        "    float ws1 = 1.0 - smoothstep(0.03, 0.13, abs(dot(c - s1, lumaW)));\n" +
-        "    float we1 = 1.0 - smoothstep(0.03, 0.13, abs(dot(c - e1, lumaW)));\n" +
-        "    float ww1 = 1.0 - smoothstep(0.03, 0.13, abs(dot(c - w1, lumaW)));\n" +
+        "    float wn1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - n1, lumaW)));\n" +
+        "    float ws1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - s1, lumaW)));\n" +
+        "    float we1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - e1, lumaW)));\n" +
+        "    float ww1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - w1, lumaW)));\n" +
         "    float wSum = 1.0 + wn1 + ws1 + we1 + ww1;\n" +
         "    vec3 bAcc = c + n1 * wn1 + s1 * ws1 + e1 * we1 + w1 * ww1;\n" +
         "    if (uIsUltraRes == 0) {\n" +
-        "      vec2 step2 = uTexelSize * 4.2;\n" +
+        "      vec2 step2 = uTexelSize * 5.0;\n" +
         "      vec3 d1 = texture2D(sTexture, vTexCoord + vec2(step2.x, step2.y)).rgb;\n" +
         "      vec3 d2 = texture2D(sTexture, vTexCoord + vec2(-step2.x, step2.y)).rgb;\n" +
         "      vec3 d3 = texture2D(sTexture, vTexCoord + vec2(step2.x, -step2.y)).rgb;\n" +
         "      vec3 d4 = texture2D(sTexture, vTexCoord + vec2(-step2.x, -step2.y)).rgb;\n" +
-        "      float wd1 = (1.0 - smoothstep(0.03, 0.12, abs(dot(c - d1, lumaW)))) * 0.8;\n" +
-        "      float wd2 = (1.0 - smoothstep(0.03, 0.12, abs(dot(c - d2, lumaW)))) * 0.8;\n" +
-        "      float wd3 = (1.0 - smoothstep(0.03, 0.12, abs(dot(c - d3, lumaW)))) * 0.8;\n" +
-        "      float wd4 = (1.0 - smoothstep(0.03, 0.12, abs(dot(c - d4, lumaW)))) * 0.8;\n" +
+        "      float wd1 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d1, lumaW)))) * 0.85;\n" +
+        "      float wd2 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d2, lumaW)))) * 0.85;\n" +
+        "      float wd3 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d3, lumaW)))) * 0.85;\n" +
+        "      float wd4 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d4, lumaW)))) * 0.85;\n" +
         "      wSum += wd1 + wd2 + wd3 + wd4;\n" +
         "      bAcc += d1 * wd1 + d2 * wd2 + d3 * wd3 + d4 * wd4;\n" +
         "    }\n" +
         "    vec3 bAvg = bAcc / wSum;\n" +
-        "    col = mix(col, bAvg, isSkin * uBeautyLevel * 0.82);\n" +
-        "    // Natural warm complexion radiance on skin ONLY (zero glare on white lights/walls!)\n" +
-        "    col += vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel * (1.0 - lc);\n" +
+        "    col = mix(col, bAvg, clamp(isSkin * uBeautyLevel * 0.94, 0.0, 0.92));\n" +
+        "    // Natural complexion radiance & gentle under-eye shadow lift on skin ONLY (zero glare on white lights/walls!)\n" +
+        "    col += vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel * (1.0 - lc * 0.65);\n" +
+        "    col = mix(col, col * vec3(1.022, 1.006, 0.992), isSkin * uBeautyLevel * 0.35);\n" +
         "  }\n" +
         "  // Skin-Masked Micro-Sharpening (works in ALL filter modes including Stock when user enables Sharpness!)\n" +
         "  if (uIsUltraRes == 0 && uSharpStrength > 0.01) {\n" +

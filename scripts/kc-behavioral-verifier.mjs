@@ -268,7 +268,7 @@ async function runSuite3_WebmFinalizer() {
   // Walk finalized EBML byte-for-byte to exact EOF
   const segPos = out.indexOf(Buffer.from([0x18,0x53,0x80,0x67]));
   let segSz = 0n;
-  for (let i = 0; i < 8; i++) segSz = (segSz << 8n) | BigInt(i === 0 ? (0) : out[segPos + 4 + i]);
+  for (let i = 0; i < 8; i++) segSz = (segSz << 8n) | BigInt(i === 0 ? 0 : out[segPos + 4 + i]);
   const segStart = segPos + 12;
   assertOk(segStart + Number(segSz) === out.length, `WebM Segment size mismatch: ${segStart + Number(segSz)} !== ${out.length}`);
 

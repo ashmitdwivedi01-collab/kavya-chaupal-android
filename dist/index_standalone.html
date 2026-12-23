@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000099;
+    window.KC_BUILD_EPOCH = 1801400000101;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -30035,9 +30035,13 @@ window.addEventListener("beforeunload", function() {
         sy += (sh - nsh) * 0.5;
         sw = nsw; sh = nsh;
       }
-      if (!_kcStudioIsMobileUA && isHostTile) {
-        var filtCss = getActiveFilterCss();
-        if (filtCss && filtCss !== "none") { try { ctx.filter = filtCss; } catch (ef) {} }
+      if (isHostTile) {
+        if (!_kcStudioIsMobileUA) {
+          var filtCss = getActiveFilterCss();
+          if (filtCss && filtCss !== "none") { try { ctx.filter = filtCss; } catch (ef) {} }
+        } else if (st.activeFilter === "classic_bw") {
+          try { ctx.filter = "grayscale(1) contrast(1.10)"; } catch (efBw) {}
+        }
       }
       if (mirrorX) {
         ctx.translate(x + w, y);
@@ -30046,7 +30050,7 @@ window.addEventListener("beforeunload", function() {
       } else {
         ctx.drawImage(vidEl, sx, sy, sw, sh, x, y, w, h);
       }
-      if (!_kcStudioIsMobileUA) { try { ctx.filter = "none"; } catch (ef2) {} }
+      if (!_kcStudioIsMobileUA || st.activeFilter === "classic_bw") { try { ctx.filter = "none"; } catch (ef2) {} }
     }
     ctx.restore();
     if (labelText) {
@@ -30270,14 +30274,24 @@ window.addEventListener("beforeunload", function() {
     var oc = mgOverlayCanvas.getContext("2d");
     oc.clearRect(0, 0, W, H);
 
-    // Pre-bake color tint, beauty glow & ring light ONCE into cached overlay (0ms per frame during recording!)
+    // Pre-bake color tint, beauty+ portrait glow & ring light ONCE into cached overlay (0ms per frame during recording!)
     if (_kcStudioIsMobileUA && st.activeFilter && st.activeFilter !== "natural") {
-      var tintMap = { golden_hour: "rgba(255,196,110,0.09)", cinema_royal: "rgba(235,180,95,0.07)", soft_peach: "rgba(255,214,195,0.08)", cool_moon: "rgba(130,175,255,0.08)", vintage_sepia: "rgba(168,124,72,0.14)" };
+      var tintMap = {
+        studio_hd: "rgba(255,244,230,0.05)",
+        beauty_glow: "rgba(255,232,218,0.09)",
+        soft_glam: "rgba(255,226,204,0.11)",
+        warm_mehfil: "rgba(255,196,110,0.11)",
+        cinema_royal: "rgba(235,180,95,0.08)"
+      };
       var tCol = tintMap[st.activeFilter] || "";
       if (tCol) { oc.fillStyle = tCol; oc.fillRect(0, 0, W, H); }
     }
-    if (typeof st.beautyLevel === "number" && st.beautyLevel >= 20 && st.activeFilter !== "classic_bw") {
-      oc.fillStyle = "rgba(255, 245, 232, " + Math.min(0.09, (st.beautyLevel / 100) * 0.08).toFixed(3) + ")";
+    if (typeof st.beautyLevel === "number" && st.beautyLevel >= 10 && st.activeFilter !== "classic_bw") {
+      var bRatio = Math.max(0, Math.min(1, st.beautyLevel / 100));
+      var bgRad = oc.createRadialGradient(W * 0.5, H * 0.42, Math.min(W, H) * 0.08, W * 0.5, H * 0.46, Math.max(W, H) * 0.68);
+      bgRad.addColorStop(0, "rgba(255, 242, 230, " + (bRatio * 0.14).toFixed(3) + ")");
+      bgRad.addColorStop(1, "rgba(255, 238, 224, " + (bRatio * 0.04).toFixed(3) + ")");
+      oc.fillStyle = bgRad;
       oc.fillRect(0, 0, W, H);
     }
     if (st.ringLight) {
