@@ -689,8 +689,9 @@ public class MainActivity extends BridgeActivity {
             public String saveImageBase64(final String dataUrl, final String fileName, final String mimeType) {
                 try {
                     String raw = dataUrl;
-                    int commaIdx = raw.indexOf(",");
-                    if (commaIdx != -1) raw = raw.substring(commaIdx + 1);
+                    int b64Idx = raw.indexOf(";base64,");
+                    if (b64Idx != -1) raw = raw.substring(b64Idx + 8);
+                    else { int commaIdx = raw.lastIndexOf(","); if (commaIdx != -1) raw = raw.substring(commaIdx + 1); }
                     byte[] bytes = Base64.decode(raw, Base64.DEFAULT);
                     String safeMime = kcCleanBareMime(mimeType, "image/jpeg");
                     String safeName = (fileName != null && fileName.length() > 0) ? fileName : ("kavya_chaupal_" + System.currentTimeMillis() + ".jpg");
@@ -730,8 +731,9 @@ public class MainActivity extends BridgeActivity {
             public String saveAudioBase64(final String dataUrl, final String fileName, final String mimeType) {
                 try {
                     String raw = dataUrl;
-                    int commaIdx = raw.indexOf(",");
-                    if (commaIdx != -1) raw = raw.substring(commaIdx + 1);
+                    int b64Idx = raw.indexOf(";base64,");
+                    if (b64Idx != -1) raw = raw.substring(b64Idx + 8);
+                    else { int commaIdx = raw.lastIndexOf(","); if (commaIdx != -1) raw = raw.substring(commaIdx + 1); }
                     byte[] bytes = Base64.decode(raw, Base64.DEFAULT);
                     String safeMime = kcCleanBareMime(mimeType, "audio/mp4");
                     String safeName = (fileName != null && fileName.length() > 0) ? fileName : ("swarsabha_" + System.currentTimeMillis() + ".webm");
