@@ -203,6 +203,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private int stageDrawerSubTab = 0; // 0=Filter/Beauty, 1=Frames, 2=Overlays/Daad
     private int evMinSteps = -4, evMaxSteps = 4;
     private boolean camHasOis = false;
+    private boolean camTorchOn = false;
+    private float camZoomFactor = 1.0f;
+    private float camMaxDigitalZoom = 1.0f;
+    private android.graphics.Rect camSensorRect = null;
 
     private MediaCodec videoEncoder;
     private MediaCodec audioEncoder;
@@ -243,7 +247,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (statusPillTv != null) statusPillTv.setText(String.format(localRecordOnly ? "⏺️ REC  %02d:%02d" : "🔴 LIVE  %02d:%02d", sec / 60L, sec % 60L));
             int maxKbps = localRecordOnly ? videoBitrateKbps : 0;
             for (KavyaRtmpPublisher p : publishers) maxKbps = Math.max(maxKbps, p.getKbps());
-            if (bitrateTv != null) bitrateTv.setText(String.format("%s • %.1f Mbps", activeQualityBadge, maxKbps / 1000.0));
+            if (bitrateTv != null) {
+                String shortQ = activeQualityBadge.contains("8K") ? "8K" : (activeQualityBadge.contains("4K") ? "4K" : (activeQualityBadge.contains("1080") ? "1080p" : (activeQualityBadge.contains("720") ? "720p" : "HD")));
+                bitrateTv.setText(String.format("%s • %.0fM", shortQ, maxKbps / 1000.0));
+            }
             if (vuPillTv != null) {
                 if (micMuted.get()) vuPillTv.setText("🔇 म्यूट");
                 else vuPillTv.setText(lastMicVu > 0.25f ? "🎙️ ▮▮▮" : (lastMicVu > 0.08f ? "🎙️ ▮▮" : "🎙️ ▮"));
@@ -497,6 +504,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 if (glBridge != null) glBridge.replacePreviewSurface(null, 2, 2);
             }
         });
+        previewView.setOnClickListener(v -> triggerTapAutofocus());
         root.addView(previewView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // Top Telemetry Bar (NOT encoded into stream; only visible to host!)
@@ -554,7 +562,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         musicDockBtn.setOnClickListener(v -> toggleStudioDrawer("music"));
         dock.addView(musicDockBtn);
 
-        stageDockBtn = makeDockBtn("🎨 मंच", "#4A0B12", "#F7DC8B", 1.1f);
+        stageDockBtn = makeDockBtn("✨ ब्यूटी", "#4A0B12", "#F7DC8B", 1.15f);
         stageDockBtn.setOnClickListener(v -> toggleStudioDrawer("stage"));
         dock.addView(stageDockBtn);
 
@@ -1039,9 +1047,25 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(4), 0, 0);
 
+        Button btQuick = makeChipBtn("✨ ब्यूटी व फ़िल्टर", "#BE185D", "#FBCFE8");
+        btQuick.setOnClickListener(v -> { stageDrawerSubTab = 0; toggleStudioDrawer("stage"); });
+        row.addView(btQuick);
+
         Button flp = makeChipBtn("🔄 कैमरा पलटें", "#4A0B12", "#F3D47E");
         flp.setOnClickListener(v -> flipCameraMidStream());
         row.addView(flp);
+
+        if (!isFrontCamera) {
+            Button torchBtn = makeChipBtn(camTorchOn ? "🔦 फ़्लैश: ON" : "🔦 फ़्लैश: OFF", camTorchOn ? "#B45309" : "#3B0A10", "#FEF08A");
+            torchBtn.setOnClickListener(v -> { toggleBackTorch(); toggleStudioDrawer(""); toggleStudioDrawer("more"); });
+            row.addView(torchBtn);
+        }
+
+        if (camMaxDigitalZoom >= 1.5f) {
+            Button zmBtn = makeChipBtn(String.format("🔍 %.1fx", camZoomFactor), camZoomFactor > 1.05f ? "#0F766E" : "#3B0A10", "#99F6E4");
+            zmBtn.setOnClickListener(v -> { cycleCameraZoom(); toggleStudioDrawer(""); toggleStudioDrawer("more"); });
+            row.addView(zmBtn);
+        }
 
         Button rot = makeChipBtn("↻ फ़्रेम कोण", "#4A0B12", "#F3D47E");
         rot.setOnClickListener(v -> {
@@ -1328,6 +1352,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 if (oisModes != null) { for (int om : oisModes) { if (om == CameraMetadata.LENS_OPTICAL_STABILIZATION_MODE_ON) { camHasOis = true; break; } } }
                 Range<Integer> evR = chMeta.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
                 if (evR != null) { evMinSteps = Math.max(-8, evR.getLower()); evMaxSteps = Math.min(8, evR.getUpper()); }
+                camSensorRect = chMeta.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE);
+                Float maxZ = chMeta.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM);
+                camMaxDigitalZoom = (maxZ != null && maxZ > 1.0f) ? Math.min(4.0f, maxZ) : 1.0f;
+                camZoomFactor = 1.0f;
+                if (isFrontCamera) camTorchOn = false;
             } catch (Throwable ignoredMeta) {}
             cm.openCamera(cid, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice device) { cameraDevice = device; createCameraSession(device, fpsRange); flipBusy = false; }
@@ -1378,11 +1407,62 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 @Override
                 public void onConfigured(CameraCaptureSession session) {
                     captureSession = session;
-                    try { session.setRepeatingRequest(req.build(), null, camHandler); } catch (Throwable ignored) {}
+                    try {
+                        if (!isFrontCamera && camTorchOn) req.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_TORCH);
+                        session.setRepeatingRequest(req.build(), null, camHandler);
+                        if (!isFrontCamera) uiHandler.postDelayed(() -> triggerTapAutofocusSilent(), 260L);
+                    } catch (Throwable ignored) {}
                 }
                 @Override public void onConfigureFailed(CameraCaptureSession session) {}
             }, camHandler);
         } catch (Throwable ignored) {}
+    }
+
+    private void triggerTapAutofocusSilent() {
+        try {
+            if (captureSession == null || activeCapReq == null || isFrontCamera) return;
+            activeCapReq.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+            captureSession.capture(activeCapReq.build(), null, camHandler);
+            activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+            captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
+        } catch (Throwable ignored) {}
+    }
+
+    private void triggerTapAutofocus() {
+        if (openDrawer != null && !openDrawer.isEmpty()) return;
+        triggerTapAutofocusSilent();
+        if (!isFrontCamera) Toast.makeText(this, "🎯 ऑटो-फ़ोकस ताज़ा किया गया", Toast.LENGTH_SHORT).show();
+    }
+
+    private void toggleBackTorch() {
+        if (isFrontCamera) return;
+        camTorchOn = !camTorchOn;
+        try {
+            if (captureSession != null && activeCapReq != null) {
+                activeCapReq.set(CaptureRequest.FLASH_MODE, camTorchOn ? CameraMetadata.FLASH_MODE_TORCH : CameraMetadata.FLASH_MODE_OFF);
+                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
+            }
+        } catch (Throwable ignored) {}
+        Toast.makeText(this, camTorchOn ? "🔦 बैक फ़्लैश चालू" : "🔦 बैक फ़्लैश बन्द", Toast.LENGTH_SHORT).show();
+    }
+
+    private void cycleCameraZoom() {
+        if (camSensorRect == null || camMaxDigitalZoom < 1.5f) return;
+        if (camZoomFactor < 1.4f) camZoomFactor = Math.min(camMaxDigitalZoom, 1.5f);
+        else if (camZoomFactor < 1.9f && camMaxDigitalZoom >= 2.0f) camZoomFactor = 2.0f;
+        else camZoomFactor = 1.0f;
+        try {
+            if (captureSession != null && activeCapReq != null) {
+                int sw = camSensorRect.width(), sh = camSensorRect.height();
+                int cw = Math.max(2, Math.round(sw / camZoomFactor));
+                int ch = Math.max(2, Math.round(sh / camZoomFactor));
+                int dx = (sw - cw) / 2, dy = (sh - ch) / 2;
+                activeCapReq.set(CaptureRequest.SCALER_CROP_REGION, new android.graphics.Rect(dx, dy, dx + cw, dy + ch));
+                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
+            }
+        } catch (Throwable ignored) {}
+        Toast.makeText(this, String.format("🔍 ज़ूम: %.1fx", camZoomFactor), Toast.LENGTH_SHORT).show();
     }
 
     private void adjustExposureEv(int delta) {
