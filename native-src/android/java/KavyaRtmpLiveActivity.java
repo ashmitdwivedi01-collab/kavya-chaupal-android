@@ -180,6 +180,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private Button musicDockBtn;
     private Button stageDockBtn;
     private Button tpDockBtn;
+    private Button moreDockBtn;
+    private float tpScrollFrac = 0f;
 
     private LinearLayout activeDrawerContainer;
     private String openDrawer = ""; // "" | "music" | "stage" | "tp" | "more"
@@ -268,9 +270,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         @Override
         public void run() {
             if (!"tp".equals(openDrawer) || !tpAutoScroll || tpOverlay == null || activityClosing.get()) return;
-            int step = Math.max(1, Math.round(2.0f * tpSpeed));
-            tpOverlay.smoothScrollBy(0, step);
-            uiHandler.postDelayed(this, 45L);
+            float dens = getResources().getDisplayMetrics().density;
+            // Distinct non-linear speed curve: धीमा(0.6)=~18dp/s, सामान्य(1.0)=~36dp/s, तेज़(1.5)=~68dp/s, अति(2.0)=~110dp/s
+            float dpPerTick = (tpSpeed <= 0.7f) ? 0.60f : ((tpSpeed <= 1.15f) ? 1.25f : ((tpSpeed <= 1.7f) ? 2.35f : 3.85f));
+            tpScrollFrac += dpPerTick * dens;
+            int stepPx = (int) tpScrollFrac;
+            if (stepPx >= 1) {
+                tpScrollFrac -= stepPx;
+                tpOverlay.scrollBy(0, stepPx);
+            }
+            uiHandler.postDelayed(this, 33L);
         }
     };
 
@@ -290,6 +299,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (musicDockBtn != null) {
                 musicDockBtn.setText(playing ? "🎵 ON" : "🎵 संगीत");
             }
+            updateDockActiveStyles();
         }));
         audioMixer.setMusicVolume(initialMusicVol);
         audioMixer.setAutoDuck(initialAutoDuck);
@@ -570,9 +580,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         tpDockBtn.setOnClickListener(v -> toggleStudioDrawer("tp"));
         dock.addView(tpDockBtn);
 
-        Button moreBtn = makeDockBtn("⋯", "#4A0B12", "#F7DC8B", 0.85f);
-        moreBtn.setOnClickListener(v -> toggleStudioDrawer("more"));
-        dock.addView(moreBtn);
+        moreDockBtn = makeDockBtn("⋯", "#4A0B12", "#F7DC8B", 0.85f);
+        moreDockBtn.setOnClickListener(v -> toggleStudioDrawer("more"));
+        dock.addView(moreDockBtn);
 
         Button stopBtn = makeDockBtn("⏹️ रोकें", "#DC2626", "#FCA5A5", 1.25f);
         stopBtn.setOnClickListener(v -> confirmExitLive());
@@ -609,6 +619,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             uiHandler.removeCallbacks(tpScrollRunnable);
             activeDrawerContainer.setVisibility(View.GONE);
             activeDrawerContainer.removeAllViews();
+            updateDockActiveStyles();
             return;
         }
         openDrawer = which;
@@ -621,6 +632,25 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         else if ("stage".equals(which)) buildStageDrawer();
         else if ("tp".equals(which)) buildTeleprompterDrawer();
         else buildMoreToolsDrawer();
+        updateDockActiveStyles();
+    }
+
+    private void styleBtnBg(Button b, String bgHex, String strokeHex, int radiusDp, int strokeDp) {
+        if (b == null) return;
+        GradientDrawable gd = new GradientDrawable();
+        gd.setColor(Color.parseColor(bgHex));
+        gd.setCornerRadius(dp(radiusDp));
+        gd.setStroke(dp(strokeDp), Color.parseColor(strokeHex));
+        b.setBackground(gd);
+    }
+
+    private void updateDockActiveStyles() {
+        boolean musPlay = (audioMixer != null && audioMixer.getActiveTrackId() != null && !audioMixer.getActiveTrackId().isEmpty());
+        styleBtnBg(musicDockBtn, "music".equals(openDrawer) ? "#B45309" : (musPlay ? "#15803D" : "#4A0B12"), "music".equals(openDrawer) ? "#FEF08A" : (musPlay ? "#86EFAC" : "#F7DC8B"), 14, "music".equals(openDrawer) ? 2 : 1);
+        styleBtnBg(stageDockBtn, "stage".equals(openDrawer) ? "#B45309" : "#4A0B12", "stage".equals(openDrawer) ? "#FEF08A" : "#F7DC8B", 14, "stage".equals(openDrawer) ? 2 : 1);
+        styleBtnBg(tpDockBtn, "tp".equals(openDrawer) ? "#B45309" : "#4A0B12", "tp".equals(openDrawer) ? "#FEF08A" : "#F7DC8B", 14, "tp".equals(openDrawer) ? 2 : 1);
+        styleBtnBg(moreDockBtn, "more".equals(openDrawer) ? "#B45309" : "#4A0B12", "more".equals(openDrawer) ? "#FEF08A" : "#F7DC8B", 14, "more".equals(openDrawer) ? 2 : 1);
+        styleBtnBg(muteBtn, micMuted.get() ? "#DC2626" : "#4A0B12", micMuted.get() ? "#FCA5A5" : "#F7DC8B", 14, micMuted.get() ? 2 : 1);
     }
 
     private void buildMusicDrawer() {
@@ -641,9 +671,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
 
-        Button stopMus = makeChipBtn("⏹️ बंद करें", "#991B1B", "#FCA5A5");
+        Button stopMus = makeChipBtn("⏹️ बन्द करें", "#991B1B", "#FCA5A5");
         stopMus.setOnClickListener(v -> {
             if (audioMixer != null) audioMixer.stopMusic();
+            Toast.makeText(this, "⏹️ बैकग्राउण्ड संगीत बन्द", Toast.LENGTH_SHORT).show();
+            toggleStudioDrawer(""); toggleStudioDrawer("music");
         });
         row.addView(stopMus);
 
@@ -691,12 +723,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         });
         volRow.addView(sb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        final Button duckBtn = makeChipBtn((audioMixer != null && audioMixer.isAutoDuck()) ? "🎚️ डकिंग: ON" : "🎚️ डकिंग: OFF", "#3B0A10", "#F3D47E");
+        boolean initDuck = (audioMixer != null && audioMixer.isAutoDuck());
+        final Button duckBtn = makeChipBtn(initDuck ? "🎚️ डकिंग: ON ✓" : "🎚️ डकिंग: OFF", initDuck ? "#15803D" : "#3B0A10", initDuck ? "#86EFAC" : "#FCA5A5");
         duckBtn.setOnClickListener(v -> {
             if (audioMixer != null) {
                 boolean nv = !audioMixer.isAutoDuck();
                 audioMixer.setAutoDuck(nv);
-                duckBtn.setText(nv ? "🎚️ डकिंग: ON" : "🎚️ डकिंग: OFF");
+                duckBtn.setText(nv ? "🎚️ डकिंग: ON ✓" : "🎚️ डकिंग: OFF");
+                styleBtnBg(duckBtn, nv ? "#15803D" : "#3B0A10", nv ? "#86EFAC" : "#FCA5A5", 99, nv ? 2 : 1);
+                Toast.makeText(this, nv ? "🎚️ संगीत ऑटो-डकिंग चालू (बोलने पर संगीत दबेगा) ✓" : "🎚️ संगीत ऑटो-डकिंग बन्द", Toast.LENGTH_SHORT).show();
             }
         });
         volRow.addView(duckBtn);
@@ -772,8 +807,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 orow.addView(pmBtn);
             }
             for (final String d : new String[]{"👏 वाह! वाह!", "🌹 अद्भुत!", "🪔 सादर नमन"}) {
-                Button db = makeChipBtn(d, "#7B1620", "#FEF08A");
-                db.setOnClickListener(v -> { ovlState.daadText = d; ovlState.daadUntilMs = System.currentTimeMillis() + 3500L; refreshBroadcastOverlay(); });
+                boolean dAct = d.equals(ovlState.daadText) && System.currentTimeMillis() < ovlState.daadUntilMs;
+                Button db = makeChipBtn(d, dAct ? "#15803D" : "#7B1620", dAct ? "#86EFAC" : "#FEF08A");
+                db.setOnClickListener(v -> {
+                    ovlState.daadText = d;
+                    ovlState.daadUntilMs = System.currentTimeMillis() + 3800L;
+                    refreshBroadcastOverlay();
+                    styleBtnBg(db, "#15803D", "#86EFAC", 99, 2);
+                    Toast.makeText(this, d + " — ऊपर स्क्रीन पर दिखाया गया ✨", Toast.LENGTH_SHORT).show();
+                    uiHandler.postDelayed(() -> styleBtnBg(db, "#7B1620", "#FEF08A", 99, 1), 1600L);
+                });
                 orow.addView(db);
             }
             ohsv.addView(orow);
@@ -884,28 +927,40 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         tpBar.setGravity(Gravity.CENTER_VERTICAL);
         tpBar.setPadding(0, dp(2), 0, dp(6));
 
-        tpPlayBtn = makeChipBtn(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल", "#7B1620", "#FEF08A");
+        tpPlayBtn = makeChipBtn(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल", tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A");
         tpPlayBtn.setOnClickListener(v -> {
             tpAutoScroll = !tpAutoScroll;
             tpPlayBtn.setText(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल");
+            styleBtnBg(tpPlayBtn, tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A", 99, tpAutoScroll ? 2 : 1);
             uiHandler.removeCallbacks(tpScrollRunnable);
-            if (tpAutoScroll) uiHandler.post(tpScrollRunnable);
+            if (tpAutoScroll) { tpScrollFrac = 0f; uiHandler.post(tpScrollRunnable); }
         });
         tpBar.addView(tpPlayBtn);
 
-        float[] speeds = new float[]{0.6f, 1.0f, 1.5f, 2.0f};
-        String[] spLbls = new String[]{"धीमा", "सामान्य", "तेज़", "अति"};
+        final float[] speeds = new float[]{0.6f, 1.0f, 1.5f, 2.0f};
+        final String[] spLbls = new String[]{"धीमा", "सामान्य", "तेज़", "अति"};
+        final Button[] spBtns = new Button[speeds.length];
         for (int i = 0; i < speeds.length; i++) {
+            final int idxS = i;
             final float sv = speeds[i];
-            Button sb = makeChipBtn(spLbls[i], Math.abs(tpSpeed - sv) < 0.1f ? "#B45309" : "#3B0A10", "#F3D47E");
+            boolean spAct = Math.abs(tpSpeed - sv) < 0.1f;
+            Button sb = makeChipBtn(spLbls[i], spAct ? "#15803D" : "#3B0A10", spAct ? "#86EFAC" : "#F3D47E");
+            spBtns[i] = sb;
             sb.setOnClickListener(v -> {
                 tpSpeed = sv;
+                for (int k = 0; k < spBtns.length; k++) {
+                    boolean isSel = (k == idxS);
+                    styleBtnBg(spBtns[k], isSel ? "#15803D" : "#3B0A10", isSel ? "#86EFAC" : "#F3D47E", 99, isSel ? 2 : 1);
+                }
                 if (!tpAutoScroll) {
                     tpAutoScroll = true;
                     tpPlayBtn.setText("⏸ रोकें");
+                    styleBtnBg(tpPlayBtn, "#15803D", "#86EFAC", 99, 2);
+                    tpScrollFrac = 0f;
                     uiHandler.removeCallbacks(tpScrollRunnable);
                     uiHandler.post(tpScrollRunnable);
                 }
+                Toast.makeText(this, "📜 स्क्रॉल गति: " + spLbls[idxS], Toast.LENGTH_SHORT).show();
             });
             tpBar.addView(sb);
         }
@@ -1067,20 +1122,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             row.addView(zmBtn);
         }
 
-        Button rot = makeChipBtn("↻ फ़्रेम कोण", "#4A0B12", "#F3D47E");
+        int curRot = glBridge != null ? glBridge.getExtraRotation() : 0;
+        Button rot = makeChipBtn("↻ कोण: " + curRot + "°", curRot != 0 ? "#B45309" : "#4A0B12", curRot != 0 ? "#FEF08A" : "#F3D47E");
         rot.setOnClickListener(v -> {
             if (glBridge != null) {
                 glBridge.cycleExtraRotation();
                 Toast.makeText(this, "फ़्रेम कोण: " + glBridge.getExtraRotation() + "°", Toast.LENGTH_SHORT).show();
+                toggleStudioDrawer(""); toggleStudioDrawer("more");
             }
         });
         row.addView(rot);
 
-        Button mir = makeChipBtn("🪞 मिरर फ़िक्स", "#4A0B12", "#F3D47E");
+        boolean curMir = glBridge != null && glBridge.isMirrorOverrideActive();
+        Button mir = makeChipBtn(curMir ? "🪞 मिरर: ON" : "🪞 मिरर: OFF", curMir ? "#15803D" : "#4A0B12", curMir ? "#86EFAC" : "#F3D47E");
         mir.setOnClickListener(v -> {
             if (glBridge != null) {
                 glBridge.toggleMirrorOverride();
-                Toast.makeText(this, glBridge.isMirrorOverrideActive() ? "मिरर फ़िक्स: चालू" : "मिरर फ़िक्स: बंद", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, glBridge.isMirrorOverrideActive() ? "🪞 मिरर फ़िक्स: चालू" : "🪞 मिरर फ़िक्स: बन्द", Toast.LENGTH_SHORT).show();
+                toggleStudioDrawer(""); toggleStudioDrawer("more");
             }
         });
         row.addView(mir);
@@ -1089,16 +1148,17 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         edLt.setOnClickListener(v -> showEditLowerThirdDialog());
         row.addView(edLt);
 
-        Button evDown = makeChipBtn("🔅 लाइट कम", "#3B0A10", "#F3D47E");
-        evDown.setOnClickListener(v -> adjustExposureEv(-1));
+        Button evDown = makeChipBtn("🔅 लाइट कम", activeEvSteps < 0 ? "#B45309" : "#3B0A10", "#F3D47E");
+        evDown.setOnClickListener(v -> { adjustExposureEv(-1); toggleStudioDrawer(""); toggleStudioDrawer("more"); });
         row.addView(evDown);
 
-        Button evReset = makeChipBtn("☀️ लाइट ऑटो", "#3B0A10", "#F3D47E");
-        evReset.setOnClickListener(v -> adjustExposureEv(0));
+        String evLbl = (activeEvSteps == 0) ? "☀️ लाइट ऑटो" : ("☀️ EV " + (activeEvSteps > 0 ? "+" : "") + activeEvSteps);
+        Button evReset = makeChipBtn(evLbl, activeEvSteps == 0 ? "#15803D" : "#B45309", "#FEF08A");
+        evReset.setOnClickListener(v -> { adjustExposureEv(0); toggleStudioDrawer(""); toggleStudioDrawer("more"); });
         row.addView(evReset);
 
-        Button evUp = makeChipBtn("🔆 लाइट ज़्यादा", "#3B0A10", "#F3D47E");
-        evUp.setOnClickListener(v -> adjustExposureEv(1));
+        Button evUp = makeChipBtn("🔆 लाइट ज़्यादा", activeEvSteps > 0 ? "#B45309" : "#3B0A10", "#F3D47E");
+        evUp.setOnClickListener(v -> { adjustExposureEv(1); toggleStudioDrawer(""); toggleStudioDrawer("more"); });
         row.addView(evUp);
 
         hsv.addView(row);
@@ -1174,7 +1234,21 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34));
         lp.rightMargin = dp(6);
         b.setLayoutParams(lp);
+        attachPressFeedback(b);
         return b;
+    }
+
+    private void attachPressFeedback(final Button b) {
+        b.setOnTouchListener((v, ev) -> {
+            int act = ev.getActionMasked();
+            if (act == android.view.MotionEvent.ACTION_DOWN) {
+                v.animate().scaleX(0.93f).scaleY(0.93f).alpha(0.80f).setDuration(60L).start();
+                try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignoredH) {}
+            } else if (act == android.view.MotionEvent.ACTION_UP || act == android.view.MotionEvent.ACTION_CANCEL) {
+                v.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(90L).start();
+            }
+            return false;
+        });
     }
 
     private TextView makePill(String txt, String bgHex, String fgHex, String strokeHex) {
@@ -1208,6 +1282,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(46), weight);
         lp.leftMargin = dp(2); lp.rightMargin = dp(2);
         b.setLayoutParams(lp);
+        attachPressFeedback(b);
         return b;
     }
 
@@ -1319,14 +1394,25 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             CameraCharacteristics ch = cm.getCameraCharacteristics(cid);
             Range<Integer>[] ranges = ch.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES);
             if (ranges != null) {
-                Range<Integer> best = null;
+                // [v104 ZERO-FLICKER / LOW-ISO CLARITY]: For local 1080p/4K recording under Indian 50Hz LED lighting,
+                // prefer adaptive [15..24, 30] over rigid [30, 30] so AE can cleanly use 1/25s (40ms = exact 50Hz multiple)
+                // indoors -> 2x brighter exposure, 2x LOWER ISO noise (zero white speckles/flicker!) & crisp 30fps in good light!
+                Range<Integer> bestAdaptive = null;
+                Range<Integer> exact30 = null;
                 for (Range<Integer> r : ranges) {
                     if (r.getUpper() == 30) {
-                        if (r.getLower() == 30) return r; // Exact constant 30fps!
-                        if (best == null || r.getLower() > best.getLower()) best = r;
+                        if (r.getLower() == 30) {
+                            exact30 = r;
+                        } else if (r.getLower() <= 24 && r.getLower() >= 12) {
+                            if (bestAdaptive == null || r.getLower() > bestAdaptive.getLower()) bestAdaptive = r;
+                        } else if (bestAdaptive == null) {
+                            bestAdaptive = r;
+                        }
                     }
                 }
-                if (best != null) return best;
+                if (localRecordOnly && bestAdaptive != null) return bestAdaptive;
+                if (exact30 != null) return exact30;
+                if (bestAdaptive != null) return bestAdaptive;
             }
         } catch (Throwable ignored) {}
         return null;
@@ -1376,9 +1462,14 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             req.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO);
             // Real-Time 30fps ISP Tuning: Qualcomm/MediaTek drop to ~24fps with 120ms stalls if HIGH_QUALITY is forced at 4K!
             // Use zero-stall FAST real-time video ISP at 4K/8K & RTMP Live, and HIGH_QUALITY at 1080p/720p!
-            boolean useFastIsp = ((long) camW * camH > 2500000L) || !localRecordOnly;
+            boolean isUltra4kCam = ((long) camW * camH > 2500000L);
+            boolean useFastIsp = isUltra4kCam || !localRecordOnly;
             try { req.set(CaptureRequest.EDGE_MODE, useFastIsp ? CameraMetadata.EDGE_MODE_FAST : CameraMetadata.EDGE_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            // [v105] Zero-stall ISP: HIGH_QUALITY Noise Reduction at 1080p (zero grain), FAST NR at 4K (zero 120ms frame drops!),
+            // and lightweight HOT_PIXEL_MODE_HIGH_QUALITY on BOTH 1080p & 4K (eliminates white hot-pixel speckles cleanly!)
             try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastIsp ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.HOT_PIXEL_MODE, localRecordOnly ? CameraMetadata.HOT_PIXEL_MODE_HIGH_QUALITY : CameraMetadata.HOT_PIXEL_MODE_FAST); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.COLOR_CORRECTION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             // Stock-Camera / Reels Stabilization Rule:
             // - Front Selfie camera: DISABLE EIS (prevents 20% sensor crop blur!) + prioritize crisp face AE!
@@ -1485,14 +1576,21 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (captureSession != null) { captureSession.close(); captureSession = null; }
             if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; }
         } catch (Throwable ignored) {}
-        uiHandler.postDelayed(this::openCamera, 120L);
+        Toast.makeText(this, isFrontCamera ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय", Toast.LENGTH_SHORT).show();
+        uiHandler.postDelayed(() -> {
+            openCamera();
+            if ("more".equals(openDrawer)) {
+                uiHandler.postDelayed(() -> { if ("more".equals(openDrawer)) { toggleStudioDrawer(""); toggleStudioDrawer("more"); } }, 320L);
+            }
+        }, 120L);
     }
 
     private void toggleMute() {
         boolean m = !micMuted.get();
         micMuted.set(m);
         if (muteBtn != null) muteBtn.setText(m ? "🔇" : "🎙️");
-        Toast.makeText(this, m ? "माइक म्यूट (संगीत व स्ट्रीम चालू)" : "माइक चालू", Toast.LENGTH_SHORT).show();
+        updateDockActiveStyles();
+        Toast.makeText(this, m ? "🔇 माइक म्यूट (संगीत व स्ट्रीम चालू)" : "🎙️ माइक चालू", Toast.LENGTH_SHORT).show();
     }
 
     private void startEncodersAndPublishers() {

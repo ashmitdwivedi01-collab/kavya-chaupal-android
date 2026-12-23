@@ -405,7 +405,8 @@ public class KavyaBroadcastOverlayRenderer {
         float px = 22f * u;
         float ph = 48f * u;
         float rx = w - 34f * u - (tw + px * 2f);
-        float ry = h - 255f * u;
+        // [v104] Upper-right clean broadcast slot (right below logo — 100% visible even while Studio Drawer is open!)
+        float ry = (w > h) ? (122f * u) : (148f * u);
         RectF pill = new RectF(rx, ry, rx + tw + px * 2f, ry + ph);
 
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
