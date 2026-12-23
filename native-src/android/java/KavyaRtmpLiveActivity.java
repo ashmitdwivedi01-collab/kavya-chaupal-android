@@ -2169,8 +2169,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         streaming.set(false);
         tpAutoScroll = false;
         isBroadcastingNow = false;
-        uiHandler.removeCallbacks(timerRunnable);
-        uiHandler.removeCallbacks(tpScrollRunnable);
+        uiHandler.removeCallbacksAndMessages(null);
 
         long durSec = streamStartMs > 0 ? Math.max(1L, (System.currentTimeMillis() - streamStartMs) / 1000L) : 0L;
         long totBytes = 0L, totDropped = 0L;
