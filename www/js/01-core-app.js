@@ -7503,6 +7503,7 @@ function ensurePersistentCallOverlay() {
       "<button type=\"button\" id=\"kc-btn-flip\" class=\"call-ctrl-btn\" onclick=\"flipCallCameraFacing()\">🔄 फ़्लिप</button>" +
       "<button type=\"button\" id=\"kc-btn-screen\" class=\"call-ctrl-btn\" onclick=\"openOrToggleScreenShare()\">🖥️ स्क्रीन शेयर</button>" +
       "<button type=\"button\" id=\"kc-btn-poemshare\" class=\"call-ctrl-btn\" onclick=\"toggleCallStageDrawer()\">📜 कविता/चित्र</button>" +
+      "<button type=\"button\" id=\"kc-btn-callrec\" class=\"call-ctrl-btn\" onclick=\"kcToggleConferenceCallRecording()\">⏺️ रिकॉर्ड</button>" +
       "<button type=\"button\" class=\"call-ctrl-btn\" style=\"background:rgba(204,132,12,0.32);\" onclick=\"leaveActiveCallSelf()\">🚪 लेफ़्ट</button>" +
       "<button type=\"button\" id=\"kc-btn-endcall\" class=\"call-ctrl-btn hangup\" onclick=\"stopChaupalCallSession()\">📞 समाप्त</button>" +
     "</div>";

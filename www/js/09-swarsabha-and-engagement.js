@@ -1348,6 +1348,7 @@
       photo: (pCur.photo && pCur.photo.length < 35000) ? pCur.photo : "",
       role: ssState.myRole,
       muted: !!ssState.muted,
+      onPhoneCall: !!ssState.onPhoneCall,
       handRaised: !!ssState.handRaised,
       sfuCapable: true,
       sfuActive: !!ssState.sfuActive,
@@ -1390,7 +1391,7 @@
       ssState.recAudioCtx.resume().catch(function() {});
     }
     if (ssState.recGains && ssState.recGains.__local__) {
-      try { ssState.recGains.__local__.gain.value = ssState.muted ? 0 : 1.35; } catch (eG) {}
+      try { ssState.recGains.__local__.gain.value = ssState.muted ? 0 : 1.65; } catch (eG) {}
     }
     if ((ssState.isRecording || ssIsHostStarMixerActive()) && !ssState.muted && ssState.localRawStream && !ssState.recSources.__local__) {
       addClonedTrackToRecBus("__local__", ssState.localRawStream);
@@ -1488,13 +1489,25 @@
         src = ctx.createMediaStreamSource(new MediaStream([aTr]));
       }
       var gNode = ctx.createGain();
-      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.15) : ((key === "__bgmusic__") ? 0.26 : 1.10);
+      // [v104 TRUE VOICE-FIRST MIXING]: Boost vocal clarity (1.65x local / 1.45x remote) & keep music strictly below voice!
+      gNode.gain.value = (key === "__local__") ? (ssState.muted ? 0 : 1.65) : ((key === "__bgmusic__") ? 0.65 : 1.45);
       src.connect(gNode);
-      if (ssState.recMasterComp) {
+      if (key === "__bgmusic__") {
+        // CRITICAL: Music BYPASSES recMasterComp directly into recMixDest so loud MP3 peaks NEVER pump/duck the poet's voice!
+        gNode.connect(ssState.recMixDest);
+      } else if (ssState.recMasterComp) {
         gNode.connect(ssState.recMasterComp);
       } else {
         gNode.connect(ssState.recMixDest);
         if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn) {} }
+      }
+      if (key === "__local__") {
+        try {
+          var lvAn = ctx.createAnalyser();
+          lvAn.fftSize = 256;
+          src.connect(lvAn);
+          ssState.recLocalVoiceAnalyser = lvAn;
+        } catch (eLvA) {}
       }
       ssState.recSources[key] = src;
       ssState.recGains[key] = gNode;
@@ -1640,6 +1653,51 @@
         }
       }
     }, 1000);
+    // [v104] Real-Time 60ms Sidechain Voice-Over-Music Ducking Loop (reads isolated local voice RMS, NEVER music!)
+    if (ssState.recSidechainInt) clearInterval(ssState.recSidechainInt);
+    var _scVoiceBuf = new Uint8Array(256);
+    ssState._voiceSidechainHoldUntil = 0;
+    ssState.recSidechainInt = setInterval(function() {
+      if (!ssState.isRecording) return;
+      try {
+        var nowSc = Date.now();
+        var localSpk = false;
+        if (!ssState.muted && ssState.recLocalVoiceAnalyser) {
+          ssState.recLocalVoiceAnalyser.getByteTimeDomainData(_scVoiceBuf);
+          var sumSq = 0;
+          for (var vi = 0; vi < _scVoiceBuf.length; vi++) {
+            var nv = (_scVoiceBuf[vi] - 128) / 128;
+            sumSq += nv * nv;
+          }
+          var vRms = Math.sqrt(sumSq / _scVoiceBuf.length);
+          if (vRms > 0.016) {
+            localSpk = true;
+            ssState._localSpeakingUntilMs = nowSc + 480;
+            ssState._voiceSidechainHoldUntil = nowSc + 520;
+          }
+        }
+        var voiceActive = localSpk || !!ssState.anySpeakingNow || (nowSc < (ssState._voiceSidechainHoldUntil || 0));
+        var bgNode = ssState.recGains && ssState.recGains.__bgmusic__;
+        if (bgNode && ssState.recAudioCtx) {
+          // [v105] captureStream() is already scaled by el.volume (~0.06 speaking / ~0.22 pause),
+          // so trim gain 0.68 speaking / 0.65 pause yields exact -27.7dB velvet bed while reciting & -16.9dB warm swell on pauses!
+          var tgtG = voiceActive ? 0.68 : 0.65;
+          if (bgNode.gain && typeof bgNode.gain.setTargetAtTime === "function") {
+            bgNode.gain.setTargetAtTime(tgtG, ssState.recAudioCtx.currentTime, voiceActive ? 0.045 : 0.36);
+          } else {
+            bgNode.gain.value = tgtG;
+          }
+        }
+        // Also duck loudspeaker <audio> smoothly while speaking so Android hardware AEC NEVER suppresses mic!
+        var bgElSc = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+        if (bgElSc && !bgElSc.paused && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
+          var rmEl = ssState.activeRoom && ssState.activeRoom.roomMusic;
+          var baseElV = (rmEl && typeof rmEl.volume === "number") ? Math.max(0.04, Math.min(0.60, Number(rmEl.volume))) : 0.22;
+          var wantElV = voiceActive ? Math.max(0.025, baseElV * 0.26) : baseElV;
+          bgElSc.volume = bgElSc.volume * 0.65 + wantElV * 0.35;
+        }
+      } catch (eSc) {}
+    }, 60);
     var rp0 = document.getElementById("ss24-hdr-rec-pill");
     if (rp0) { rp0.style.display = "inline-flex"; rp0.textContent = "⏺️ REC 00:00"; }
   }
@@ -1819,9 +1877,13 @@
     }).catch(function() { return blob; });
   }
 
+  window.kcFinalizeWebmBlob = kcFinalizeWebmBlob;
+
   function stopSabhaAudioRecordingAsync() {
     return new Promise(function(resolve) {
       if (ssState.recTimerInt) { clearInterval(ssState.recTimerInt); ssState.recTimerInt = null; }
+      if (ssState.recSidechainInt) { clearInterval(ssState.recSidechainInt); ssState.recSidechainInt = null; }
+      ssState.recLocalVoiceAnalyser = null;
       var rp = document.getElementById("ss24-hdr-rec-pill");
       if (rp) rp.style.display = "none";
       if (!ssState.isRecording || !ssState.mediaRecorder) {
@@ -3085,7 +3147,8 @@
             var sp = jS.stageSpeakers[spId];
             if (!sp || !sp.peerId || sp.present === false) return;
             var hasLiveAudS = !!(ssState.remoteStreams && ssState.remoteStreams[spId]);
-            if (!hasLiveAudS && sp.lastSeen && (nowSrv - Number(sp.lastSeen)) > 10800000) return;
+            var spMaxAgeS = (sp.role === "host") ? 10800000 : (sp.onPhoneCall ? 600000 : 150000);
+            if (!hasLiveAudS && sp.lastSeen && (nowSrv - Number(sp.lastSeen)) > spMaxAgeS) return;
             var cur = ssState.participants[spId];
             var trackChg = !cur || cur.sfuTrackName !== sp.sfuTrackName || cur.sfuSessionId !== sp.sfuSessionId || cur.role !== sp.role;
             var justUnmutedSrv = !!(cur && cur.muted && !sp.muted);
@@ -3095,7 +3158,7 @@
             var _coArrSrv = Array.isArray(jS.cohostPeerIds) ? jS.cohostPeerIds : [];
             var _coOkSrv = (_coArrSrv.indexOf(spId) !== -1) || Boolean(jS.hostPeerId && sp.cohostApprovedByHostPeerId === jS.hostPeerId);
             if (sp.role === "cohost" && !_coOkSrv) sp = Object.assign({}, sp, { role: "speaker" });
-            if (trackChg || !!cur.muted !== !!sp.muted || !!cur.handRaised !== !!sp.handRaised) {
+            if (trackChg || !!cur.muted !== !!sp.muted || !!cur.handRaised !== !!sp.handRaised || !!cur.onPhoneCall !== !!sp.onPhoneCall) {
               ssState.participants[spId] = Object.assign({}, cur || {}, sp);
               uiDirtySrv = true;
               if (trackChg || (justUnmutedSrv && (!ssState.sfuRemoteSubs || !ssState.sfuRemoteSubs[spId]))) audioChangedSrv = true;
@@ -3218,6 +3281,31 @@
           }).catch(function() { ssState.acquiringMic = false; });
         }
       }
+      // 2B. [v106] Auto-sweep dead/swiped-away non-host speakers (>150s since last 45s heartbeat & no live audio)
+      var _sweptGhost = false;
+      var _srvNowSw = ssServerNow();
+      Object.keys(ssState.participants || {}).forEach(function(gPid) {
+        if (gPid === ssState.myPeerId) return;
+        var gp = ssState.participants[gPid];
+        if (!gp || (gp.role !== "speaker" && gp.role !== "cohost")) return;
+        if (ssState.remoteStreams && ssState.remoteStreams[gPid]) return;
+        var _swLim = gp.onPhoneCall ? 600000 : 150000;
+        if (gp.lastSeen && (_srvNowSw - Number(gp.lastSeen)) > _swLim) {
+          delete ssState.participants[gPid];
+          ssDisposeRemoteAudioEl(gPid);
+          removeClonedTrackFromRecBus(gPid);
+          _sweptGhost = true;
+          if (ssState.myRole === "host" && db && ssState.activeRoomId) {
+            if (ssState.activeRoom && ssState.activeRoom.stageSpeakers) delete ssState.activeRoom.stageSpeakers[gPid];
+            ssSyncRoomMetaToEdge({ removeSpeakerPeerId: gPid });
+            if (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
+              var _delG = {}; _delG["stageSpeakers." + gPid] = firebase.firestore.FieldValue.delete();
+              db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId).update(_delG).catch(function() {});
+            }
+          }
+        }
+      });
+      if (_sweptGhost) renderSwarSabhaRoom();
       // 3. Live Network Reconnection Banner
       var sIcsCheck = (ssState.sfuPc && ssState.sfuPc.iceConnectionState) || "";
       var isNetBad = (typeof navigator !== "undefined" && navigator.onLine === false) || (ssState.sfuActive && (sIcsCheck === "disconnected" || sIcsCheck === "failed"));
@@ -3332,6 +3420,84 @@
       if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "none";
     } catch (eMs2) {}
   }
+
+
+  // [v107] Unified Native Android GSM / Cellular Phone Call Interruption & Seamless Recovery Handler
+  window.kcOnNativePhoneCallState = function(onPhoneCall) {
+    var activeCall = !!onPhoneCall;
+    if (ssState.activeRoomId) {
+      ssState.onPhoneCall = activeCall;
+      var amSpkG = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+      if (activeCall) {
+        if (amSpkG && !ssState.muted) {
+          ssState._wasUnmutedBeforePhoneCall = true;
+          setLocalMicMute(true);
+        }
+        ssPauseResumeRemoteAudioPool(true);
+        try {
+          var bgG = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
+          if (bgG && !bgG.paused) bgG.volume = 0;
+        } catch (eBgG) {}
+        if (ssState.participants && ssState.participants[ssState.myPeerId]) {
+          ssState.participants[ssState.myPeerId].onPhoneCall = true;
+          ssState.participants[ssState.myPeerId].muted = true;
+        }
+        if (amSpkG && db && ssState.myPeerId) {
+          db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+            .collection("participants").doc(ssState.myPeerId)
+            .set({ onPhoneCall: true, muted: true, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
+          ssPublishSelfToStageSpeakersMap(false);
+        }
+        renderSwarSabhaRoom();
+      } else {
+        if (ssState.participants && ssState.participants[ssState.myPeerId]) {
+          ssState.participants[ssState.myPeerId].onPhoneCall = false;
+        }
+        if (amSpkG && db && ssState.myPeerId) {
+          db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+            .collection("participants").doc(ssState.myPeerId)
+            .set({ onPhoneCall: false, present: true, leftAt: 0, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
+          ssPublishSelfToStageSpeakersMap(false);
+        }
+        ssPauseResumeRemoteAudioPool(false);
+        window.ssUnlockAllRemoteAudio();
+        ssApplyDynamicRoomMusicVolume();
+        if (amSpkG && !ssState.acquiringMic) {
+          var micOkG = !!(ssState.localRawStream && ssState.localRawStream.getAudioTracks && ssState.localRawStream.getAudioTracks().some(function(t) { return t && t.readyState === "live" && !t.muted; }));
+          if (!micOkG) {
+            ssState.localRawStream = null;
+            ssState.acquiringMic = true;
+            acquireRawMicStream().then(function() {
+              ssState.acquiringMic = false;
+              setLocalMicMute(true);
+              if (ssState.sfuActive) ssSyncSfuTracks();
+              syncWebRTCPeers();
+            }).catch(function() { ssState.acquiringMic = false; });
+          }
+        }
+        ssToast("📞 फ़ोन कॉल समाप्त — आप पुनः मञ्च पर हैं (माइक सुरक्षित रूप से बन्द है, बोलने हेतु खोलें)");
+        renderSwarSabhaRoom();
+      }
+    }
+    try {
+      var csG = window.chaupalSocialState;
+      if (csG && csG.activeCallSession && csG.activeCallSession.roomId) {
+        if (activeCall) {
+          if (typeof window.isAudioMuted !== "undefined" && !window.isAudioMuted && typeof window.toggleCallAudioMute === "function") {
+            window.toggleCallAudioMute();
+          }
+          document.querySelectorAll("#kc-call-video-grid video, #kc-call-video-grid audio").forEach(function(mEl) {
+            try { mEl.muted = true; } catch (eM1) {}
+          });
+        } else {
+          document.querySelectorAll("#kc-call-video-grid video, #kc-call-video-grid audio").forEach(function(mEl) {
+            try { if (mEl.id !== "local-rtc-video" && !mEl.hasAttribute("data-local")) { mEl.muted = false; if (mEl.paused) mEl.play().catch(function() {}); } } catch (eM2) {}
+          });
+          if (typeof window.showToast === "function") window.showToast("📞 फ़ोन कॉल समाप्त — आप पुनः कॉन्फ़्रेंस कॉल में हैं (माइक बन्द है)");
+        }
+      }
+    } catch (eConfG) {}
+  };
 
   document.addEventListener("visibilitychange", function() {
     if (!ssState.activeRoomId || document.visibilityState !== "visible") return;
@@ -4031,6 +4197,7 @@
       ssState.muted = true;
       ssState.stageInvite = null;
       ssState.handRaised = false;
+      ssState.onPhoneCall = false;
       ssState.participants = {};
       ssState.chatMsgs = [];
       ssState.seenReactIds = {};
@@ -4212,7 +4379,8 @@
               if ((ssState._explicitLeftIds && ssState._explicitLeftIds[spId]) || (ssState._explicitListenerIds && ssState._explicitListenerIds[spId]) || (rd.kickedPeers && rd.kickedPeers[spId])) return;
               var spObj = rd.stageSpeakers[spId];
               if (!spObj || !spObj.peerId) return;
-              var spStale = !(ssState.remoteStreams && ssState.remoteStreams[spId]) && spObj.lastSeen && (ssServerNow() - Number(spObj.lastSeen)) > 10800000;
+              var spMaxAgeR = (spObj.role === "host") ? 10800000 : (spObj.onPhoneCall ? 600000 : 150000);
+              var spStale = !(ssState.remoteStreams && ssState.remoteStreams[spId]) && spObj.lastSeen && (ssServerNow() - Number(spObj.lastSeen)) > spMaxAgeR;
               if (!spStale && spObj.present !== false) {
                 var curP = ssState.participants[spId];
                 var spAudioChanged = !curP || curP.sfuTrackName !== spObj.sfuTrackName || curP.sfuSessionId !== spObj.sfuSessionId || curP.role !== spObj.role;
@@ -4222,7 +4390,7 @@
                 }
                 var _coOkR = (Array.isArray(rd.cohostPeerIds) && rd.cohostPeerIds.indexOf(spId) !== -1) || Boolean(rd.hostPeerId && spObj.cohostApprovedByHostPeerId === rd.hostPeerId);
                 if (spObj.role === "cohost" && !_coOkR) spObj = Object.assign({}, spObj, { role: "speaker" });
-                if (spAudioChanged || !!curP.muted !== !!spObj.muted || !!curP.handRaised !== !!spObj.handRaised) {
+                if (spAudioChanged || !!curP.muted !== !!spObj.muted || !!curP.handRaised !== !!spObj.handRaised || !!curP.onPhoneCall !== !!spObj.onPhoneCall) {
                   ssState.participants[spId] = Object.assign({}, curP || {}, spObj);
                   if (spAudioChanged || (justUnmutedR && (!ssState.sfuRemoteSubs || !ssState.sfuRemoteSubs[spId]))) stChanged = true;
                 }
@@ -4448,7 +4616,8 @@
             var isSpkRow = (pd.role === "host" || pd.role === "cohost" || pd.role === "speaker");
             if (!isSpkRow) listenerMap[d.id] = true;
             var hasLiveAud = !!(ssState.remoteStreams && ssState.remoteStreams[d.id]);
-            var maxAgeMs = 10800000;
+            var isNonHostSpk = (isSpkRow && pd.role !== "host" && d.id !== ssState.myPeerId);
+            var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 600000 : 150000) : 10800000;
             var notAncient = hasLiveAud || !pd.lastSeen || ((now - Number(pd.lastSeen)) < maxAgeMs);
             if (notAncient) {
               var _authCoList = (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) ? ssState.activeRoom.cohostPeerIds : [];
@@ -4483,7 +4652,8 @@
               var sp = ssState.activeRoom.stageSpeakers[spId];
               if (!sp || !sp.peerId || sp.present === false) return;
               var hasLiveAud2 = !!(ssState.remoteStreams && ssState.remoteStreams[spId]);
-              if (!hasLiveAud2 && sp.lastSeen && (now - Number(sp.lastSeen)) > 10800000) return;
+              var spMaxAge2 = (sp.role === "host" || spId === ssState.myPeerId) ? 10800000 : (sp.onPhoneCall ? 600000 : 150000);
+              if (!hasLiveAud2 && sp.lastSeen && (now - Number(sp.lastSeen)) > spMaxAge2) return;
               map[spId] = Object.assign({}, sp, map[spId] || {});
             });
           }
@@ -5963,12 +6133,13 @@
     var baseVol = (rm && typeof rm.volume === "number")
       ? Math.max(0.02, Math.min(0.60, Number(rm.volume)))
       : ((window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22);
-    // [v94] Gentle speech ducking (65% while speaking, full baseVol while silent) — clearly audible for ALL speakers & listeners!
-    var playVol = ssState.anySpeakingNow ? (baseVol * 0.65) : baseVol;
-    var clampedVol = Math.max(0.04, Math.min(0.60, playVol));
+    // [v104] True Voice-Priority Music Ducking (28% while speaking so voice stays crystal-clear & Android AEC never crushes mic!)
+    var _speakingVoiceNow = !!(ssState.anySpeakingNow || (ssState._localSpeakingUntilMs && Date.now() < ssState._localSpeakingUntilMs));
+    var playVol = _speakingVoiceNow ? (baseVol * 0.28) : baseVol;
+    var clampedVol = Math.max(0.025, Math.min(0.60, playVol));
     el.volume = clampedVol;
-    if (ssState.recGains && ssState.recGains.__bgmusic__) {
-      try { ssState.recGains.__bgmusic__.gain.value = ssState.anySpeakingNow ? Math.max(0.10, baseVol * 0.65) : Math.max(0.18, baseVol * 1.15); } catch (eRg2) {}
+    if (ssState.recGains && ssState.recGains.__bgmusic__ && !ssState.recSidechainInt) {
+      try { ssState.recGains.__bgmusic__.gain.value = _speakingVoiceNow ? 0.68 : 0.65; } catch (eRg2) {}
     }
   }
 
@@ -6321,6 +6492,8 @@
       ssState.lastLeftRoom = { id: roomId, title: roomMeta.title || "स्वर-सभा", hostName: roomMeta.hostName || "", leftAt: Date.now() };
     }
     cleanupListenersOnly();
+    if (ssState.recSidechainInt) { clearInterval(ssState.recSidechainInt); ssState.recSidechainInt = null; }
+    ssState.recLocalVoiceAnalyser = null;
     if (ssState.isRecording) stopSabhaAudioRecordingAsync();
 
     ssCloseSfuSession(false);
@@ -6382,6 +6555,7 @@
     ssState.activeRoom = null;
     ssState.myRole = "listener";
     ssState.engineMode = "listener";
+    ssState.onPhoneCall = false;
     if (ssState._musVolSyncTmr) { clearTimeout(ssState._musVolSyncTmr); ssState._musVolSyncTmr = null; }
     ssState.useEarpiece = false;
     ssState.speakerAudioMuted = false;
@@ -6552,8 +6726,8 @@
             ? ('<div style="font-size:9.5px; font-weight:800; color:' + (sp.muted ? '#FCA5A5' : '#86EFAC') + '; margin-top:2px;">' + (sp.muted ? '🔇 टैप: खोलें' : '🎙️ टैप: म्यूट') + '</div>')
             : ((canMod && sp.role !== "host") ? '<div style="font-size:9.5px; color:#FDE047; margin-top:2px;">⚙️ नियंत्रण</div>' : '');
           return '<div id="ss-tile-' + ssEsc(sp.peerId) + '" class="ss-avatar-tile" onclick="ssOpenMemberControlSheet(kcSafeDec(\'' + kcSafeArg(sp.peerId) + '\'))">' +
-            (sp.handRaised ? '<span style="position:absolute;top:5px;left:5px;background:#F59E0B;color:#240509;font-size:10px;font-weight:900;padding:1px 6px;border-radius:99px;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,0.4);">✋</span>' : '') +
-            '<span class="ss-mic-badge">' + (sp.muted ? "🔇" : "🎙️") + '</span>' +
+            (sp.onPhoneCall ? '<span style="position:absolute;top:5px;left:5px;background:#D97706;color:#FFFDF7;font-size:9px;font-weight:900;padding:1px 6px;border-radius:99px;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,0.45);">📞 कॉल पर</span>' : (sp.handRaised ? '<span style="position:absolute;top:5px;left:5px;background:#F59E0B;color:#240509;font-size:10px;font-weight:900;padding:1px 6px;border-radius:99px;z-index:2;box-shadow:0 2px 6px rgba(0,0,0,0.4);">✋</span>' : '')) +
+            '<span class="ss-mic-badge">' + (sp.onPhoneCall ? "📞" : (sp.muted ? "🔇" : "🎙️")) + '</span>' +
             '<div class="ss-avatar-ring">' + av + '</div>' +
             '<span class="ss-role-tag ' + roleCls + '">' + roleLabel + '</span>' +
             '<div class="ss-tile-name">' + ssEsc(sp.name) + '</div>' +
