@@ -304,10 +304,41 @@ async function runSuite3_WebmFinalizer() {
   assertOk(fixed2.buf.length === out.length, "kcFinalizeWebmBlob is not idempotent!");
 }
 
+
+/* ============================================================================
+   SUITE 4: PERMANENT POEM COVER PRIORITY & ZERO-REGRESSION LAW (v103+)
+   ============================================================================ */
+function runSuite4_PermanentCoverLaw() {
+  const s01 = readRel("www/js/01-core-app.js");
+  const mPerm = s01.match(/(window\.kcGetPermanentCoverUrl = function\(poem\) \{[\s\S]*?\n\};)/);
+  assertOk(Boolean(mPerm), "Could not locate kcGetPermanentCoverUrl in 01-core-app.js");
+  if (mPerm) {
+    const ctxObj = {};
+    ctxObj.window = ctxObj;
+    const ctx = vm.createContext(ctxObj);
+    vm.runInContext(mPerm[1], ctx);
+    const fn = ctx.kcGetPermanentCoverUrl;
+    const permUrl = "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/bhav-art/img/poem_123";
+    // 1. Permanent https:// aiBhavImage MUST beat stale data:image/jpeg customCover!
+    assertOk(fn({ customCover: "data:image/jpeg;base64," + "A".repeat(300), aiBhavImage: permUrl, bhavImage: "" }) === permUrl,
+      "Permanent https:// aiBhavImage must beat stale data:image/jpeg customCover!");
+    // 2. Dead blob: URL must NEVER be returned as a permanent cover!
+    assertOk(fn({ customCover: "blob:https://localhost/dead-1", aiBhavImage: permUrl, bhavImage: "blob:https://localhost/dead-2" }) === permUrl,
+      "Dead blob: URL must be ignored in favor of permanent https:// cover!");
+    assertOk(fn({ customCover: "blob:https://localhost/dead-1", aiBhavImage: "", bhavImage: "data:image/svg+xml,<svg/>" }) === "",
+      "Dead blob: and SVG fallback must return empty string!");
+    // 3. Explicit custom https:// cover wins over aiBhavImage!
+    const myCustom = "https://res.cloudinary.com/demo/image/upload/custom.jpg";
+    assertOk(fn({ customCover: myCustom, aiBhavImage: permUrl }) === myCustom,
+      "Custom https:// cover must take top priority!");
+  }
+}
+
 await (async () => {
   runSuite1_I18nDatesPanchamakshar();
   runSuite2_TukantQafiya();
   await runSuite3_WebmFinalizer();
+  runSuite4_PermanentCoverLaw();
   if (failures.length) {
     console.error(`❌ KAVYA CHAUPAL BEHAVIORAL VERIFIER FAILED (${failures.length} failure(s), ${passed} passed):`);
     for (const f of failures) console.error("  - " + f);
