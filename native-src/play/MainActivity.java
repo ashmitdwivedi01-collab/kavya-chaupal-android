@@ -88,6 +88,10 @@ public class MainActivity extends BridgeActivity {
                     kcGsmCallInterrupted = false;
                     try { if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR) {}
                     kcNotifyWebGsmCallState(false);
+                    // [v118] Re-assert speaker/AEC routing 450ms later after Android Telecom finishes releasing MODE_IN_CALL!
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        try { if (kcInCallAudioMode && !kcGsmCallInterrupted) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR2) {}
+                    }, 450L);
                 }
             }
         }
@@ -413,14 +417,26 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         if (kcGsmCallInterrupted && (kcInCallAudioMode || kcOngoingCallActive)) {
-            try {
-                AudioManager amRes = (AudioManager) getSystemService(AUDIO_SERVICE);
-                if (amRes == null || amRes.getMode() != AudioManager.MODE_IN_CALL) {
-                    kcGsmCallInterrupted = false;
-                    if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker);
-                    kcNotifyWebGsmCallState(false);
-                }
-            } catch (Throwable ignoredRes) {}
+            final Runnable checkResumeGsmEnd = () -> {
+                if (!kcGsmCallInterrupted) return;
+                try {
+                    AudioManager amRes = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    int mRes = (amRes != null) ? amRes.getMode() : AudioManager.MODE_NORMAL;
+                    if (mRes != AudioManager.MODE_IN_CALL && mRes != AudioManager.MODE_RINGTONE) {
+                        kcGsmCallInterrupted = false;
+                        if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker);
+                        kcNotifyWebGsmCallState(false);
+                        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                            try { if (kcInCallAudioMode && !kcGsmCallInterrupted) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR3) {}
+                        }, 450L);
+                    }
+                } catch (Throwable ignoredRes) {}
+            };
+            checkResumeGsmEnd.run();
+            if (kcGsmCallInterrupted) {
+                new Handler(Looper.getMainLooper()).postDelayed(checkResumeGsmEnd, 650L);
+                new Handler(Looper.getMainLooper()).postDelayed(checkResumeGsmEnd, 1500L);
+            }
         }
         if (KavyaRtmpLiveActivity.pendingResultReady) {
             KavyaRtmpLiveActivity.pendingResultReady = false;
