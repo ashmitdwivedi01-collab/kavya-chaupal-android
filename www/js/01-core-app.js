@@ -4122,10 +4122,13 @@ window.kcGetAppShareUrl = function() {
 
 window.kcDataUrlToBlob = function(dataUrl) {
   try {
-    var parts = String(dataUrl || "").split(",");
-    var mimeMatch = (parts[0] || "").match(/:(.*?);/);
+    var sD = String(dataUrl || "");
+    var bPos = sD.indexOf(";base64,");
+    var hdr = bPos !== -1 ? sD.slice(0, bPos + 7) : sD.split(",")[0];
+    var payloadB64 = bPos !== -1 ? sD.slice(bPos + 8) : (sD.indexOf(",") !== -1 ? sD.slice(sD.lastIndexOf(",") + 1) : "");
+    var mimeMatch = (hdr || "").match(/:(.*?);/);
     var mime = (mimeMatch && mimeMatch[1]) || "image/jpeg";
-    var bin = atob(parts[1] || "");
+    var bin = atob(payloadB64);
     var len = bin.length;
     var u8 = new Uint8Array(len);
     for (var i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
@@ -12926,10 +12929,13 @@ function saveCompetitionForm() {
 
 function dataUrlToBlob(dataUrl) {
   try {
-    var parts = String(dataUrl || "").split(",");
-    var mimeMatch = (parts[0] || "").match(/:(.*?);/);
+    var sD = String(dataUrl || "");
+    var bPos = sD.indexOf(";base64,");
+    var hdr = bPos !== -1 ? sD.slice(0, bPos + 7) : sD.split(",")[0];
+    var payloadB64 = bPos !== -1 ? sD.slice(bPos + 8) : (sD.indexOf(",") !== -1 ? sD.slice(sD.lastIndexOf(",") + 1) : "");
+    var mimeMatch = (hdr || "").match(/:(.*?);/);
     var mime = (mimeMatch && mimeMatch[1]) || "application/pdf";
-    var raw = atob(parts[1] || "");
+    var raw = atob(payloadB64);
     var arr = new Uint8Array(raw.length);
     for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
     return new Blob([arr], { type: mime });

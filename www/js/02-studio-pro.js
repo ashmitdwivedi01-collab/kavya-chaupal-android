@@ -437,8 +437,8 @@
       var fr = new FileReader();
       fr.onload = function() {
         var r = String(fr.result || "");
-        var idx = r.indexOf(",");
-        resolve(idx !== -1 ? r.slice(idx + 1) : r);
+        var bIdx = r.indexOf(";base64,");
+        resolve(bIdx !== -1 ? r.slice(bIdx + 8) : (r.indexOf(",") !== -1 ? r.slice(r.lastIndexOf(",") + 1) : r));
       };
       fr.onerror = reject;
       fr.readAsDataURL(blob);
@@ -577,8 +577,8 @@
       var fr = new FileReader();
       fr.onload = function() {
         var r = String(fr.result || "");
-        var idx = r.indexOf(",");
-        resolve(idx !== -1 ? r.slice(idx + 1) : r);
+        var bIdx = r.indexOf(";base64,");
+        resolve(bIdx !== -1 ? r.slice(bIdx + 8) : (r.indexOf(",") !== -1 ? r.slice(r.lastIndexOf(",") + 1) : r));
       };
       fr.onerror = reject;
       fr.readAsDataURL(sliceBlob);

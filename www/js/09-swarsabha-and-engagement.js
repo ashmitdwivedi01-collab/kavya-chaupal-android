@@ -1014,8 +1014,8 @@
     var tryChunks = function() {
       if (blob.size > 18 * 1024 * 1024) return Promise.resolve({ mode: "local" });
       return blobToDataUrl(blob).then(function(dataUrl) {
-        var comma = dataUrl.indexOf(",");
-        var b64 = comma !== -1 ? dataUrl.slice(comma + 1) : dataUrl;
+        var b64Pos = dataUrl.indexOf(";base64,");
+        var _lc09 = dataUrl.lastIndexOf(","); var b64 = b64Pos !== -1 ? dataUrl.slice(b64Pos + 8) : (_lc09 !== -1 ? dataUrl.slice(_lc09 + 1) : dataUrl);
         var chunkSize = 420000;
         var total = Math.ceil(b64.length / chunkSize);
         var colRef = db.collection(ROOT_COL).doc(SS_AUDIO_CHUNKS_COL).collection(roomId);
@@ -1181,6 +1181,10 @@
       ssState.localRawStream = raw;
       // Immediately honor ssState.muted so mic stays OFF by default when coming on stage!
       try { raw.getAudioTracks().forEach(function(t) { t.enabled = !ssState.muted; }); } catch (eM) {}
+      // [v111] If recording/star-mixer is active (e.g. mic recovered after GSM phone call), immediately re-wire fresh mic into recBus!
+      if (ssState.isRecording || ssIsHostStarMixerActive()) {
+        try { addClonedTrackToRecBus("__local__", raw); } catch (eReRec) {}
+      }
       // CRITICAL ANDROID CHROMIUM HARDWARE AEC3 FIX:
       // Rebuild remote <audio> elements AFTER getUserMedia is live so Android binds every remote AudioTrack INSIDE the AEC reference loop!
       setTimeout(function() {
@@ -1780,7 +1784,17 @@
         }
         var firstCluster = find4(u8, 0x1f, 0x43, 0xb6, 0x75, infoBodyEnd, n - 4);
         if (firstCluster === -1) return blob;
-        var existingCues = find4(u8, 0x1c, 0x53, 0xbb, 0x6b, firstCluster, n - 4);
+        var existingCues = -1, _ecScan = firstCluster;
+        while (_ecScan < n - 8) {
+          var _ecHit = find4(u8, 0x1c, 0x53, 0xbb, 0x6b, _ecScan, n - 8);
+          if (_ecHit === -1) break;
+          var _ecV = readVint(u8, _ecHit + 4);
+          if (_ecV && !_ecV.unk && _ecV.val > 4 && (_ecHit + 4 + _ecV.len + _ecV.val) <= n && u8[_ecHit + 4 + _ecV.len] === 0xbb) {
+            existingCues = _ecHit;
+            break;
+          }
+          _ecScan = _ecHit + 4;
+        }
         if (hasDur && existingCues !== -1 && !segV.unk) return blob;
         var mediaEnd = (existingCues !== -1) ? existingCues : n;
         var clusters = [], cpos = firstCluster;
@@ -1807,21 +1821,30 @@
         var tvL = readVint(u8, bp + 1);
         if (tvL) {
           bp = bp + 1 + tvL.len + tvL.val;
-          while (bp + 6 < lastC.end && u8[bp] === 0xa3) {
+          while (bp + 6 < lastC.end && (u8[bp] === 0xa3 || u8[bp] === 0xa0)) {
+            var isGrp = (u8[bp] === 0xa0);
             var bv = readVint(u8, bp + 1);
             if (!bv) break;
             var bStart = bp + 1 + bv.len;
             if (bStart + bv.val > lastC.end) break;
-            if (bv.val >= 4) {
+            if (!isGrp && bv.val >= 4) {
               var relTc = (u8[bStart + 1] << 8) | u8[bStart + 2];
               if (relTc >= 0x8000) relTc -= 0x10000;
               if (relTc > lastMaxRel) lastMaxRel = relTc;
+            } else if (isGrp && bv.val >= 6 && u8[bStart] === 0xa1) {
+              var gv = readVint(u8, bStart + 1);
+              if (gv && gv.val >= 4 && (bStart + 1 + gv.len + 3) <= lastC.end) {
+                var gRel = (u8[bStart + 1 + gv.len + 1] << 8) | u8[bStart + 1 + gv.len + 2];
+                if (gRel >= 0x8000) gRel -= 0x10000;
+                if (gRel > lastMaxRel) lastMaxRel = gRel;
+              }
             }
             bp = bStart + bv.val;
           }
         }
         var realTicks = lastC.tc + lastMaxRel + 60;
-        if (realTicks < 200 && fallbackDurMs && fallbackDurMs > 0) realTicks = (fallbackDurMs * 1000000) / timecodeScale;
+        var fbTicks = (fallbackDurMs && fallbackDurMs > 0) ? ((fallbackDurMs * 1000000) / timecodeScale) : 0;
+        if (fbTicks > 0 && (realTicks < 200 || (fbTicks > 3000 && realTicks < fbTicks * 0.25))) realTicks = fbTicks;
         var work = new Uint8Array(u8);
         for (var cl = 0; cl < clusters.length; cl++) {
           var cObj = clusters[cl];
@@ -1857,12 +1880,22 @@
         var shLen = 0, seekHeadEl = new Uint8Array(0);
         for (var it = 0; it < 4; it++) { seekHeadEl = buildSeekHead(shLen); if (seekHeadEl.length === shLen) break; shLen = seekHeadEl.length; }
         var shiftBeforeMid = seekHeadEl.length + newInfoEl.length - (infoBodyEnd - segBodyStart);
+        // Detect primary Video TrackNumber (TrackType=1) if present in Tracks so 2-track video+audio WebMs seek cleanly too!
+        var cueTrackNo = 1;
+        if (tracksRelInMid >= 0) {
+          var trSearchEnd = Math.min(midPayload.length - 6, tracksRelInMid + 512);
+          var lastTrNo = 1;
+          for (var tkP = tracksRelInMid; tkP < trSearchEnd; tkP++) {
+            if (midPayload[tkP] === 0xd7 && midPayload[tkP + 1] === 0x81) lastTrNo = midPayload[tkP + 2] || 1;
+            if (midPayload[tkP] === 0x83 && midPayload[tkP + 1] === 0x81 && midPayload[tkP + 2] === 0x01) { cueTrackNo = lastTrNo; break; }
+          }
+        }
         var cueParts = [];
         for (var cq = 0; cq < clusters.length; cq++) {
           var cRel = (clusters[cq].pos - segBodyStart) + shiftBeforeMid;
           var ctB = encUint(clusters[cq].tc), cTimeEl = concatU8([new Uint8Array([0xb3]), encVint(ctB.length), ctB]);
           var cpB = encUint(cRel), cPosEl = concatU8([new Uint8Array([0xf1]), encVint(cpB.length), cpB]);
-          var ctpBody = concatU8([new Uint8Array([0xf7, 0x81, 0x01]), cPosEl]);
+          var ctpBody = concatU8([new Uint8Array([0xf7, 0x81, cueTrackNo]), cPosEl]);
           var ctpEl = concatU8([new Uint8Array([0xb7]), encVint(ctpBody.length), ctpBody]);
           var cpBody = concatU8([cTimeEl, ctpEl]);
           cueParts.push(concatU8([new Uint8Array([0xbb]), encVint(cpBody.length), cpBody]));
@@ -2188,7 +2221,7 @@
     ssState.sfuTrackFailMap = {};
     ssState._lastRoomPollAt = 0;
     ssPollRoomStateFromEdgeNow(true);
-    window.ssUnlockAllRemoteAudio();
+    if (!ssState.onPhoneCall) window.ssUnlockAllRemoteAudio();
     if (ssState.sfuActive) {
       ssRebuildSfuSession();
     } else {
@@ -3258,8 +3291,8 @@
     ssState.healthTimer = setInterval(function() {
       if (!ssState.activeRoomId) return;
       var now = Date.now();
-      // 1. Auto-resume any remote <audio> paused by Android OS (e.g. incoming GSM call or notification!)
-      if (!ssState.speakerAudioMuted) {
+      // 1. Auto-resume any remote <audio> paused by Android OS (ONLY when NOT on an active GSM cellular call!)
+      if (!ssState.speakerAudioMuted && !ssState.onPhoneCall) {
         var pPoolH = document.getElementById("kc-ss24-audio-pool");
         if (pPoolH) {
           pPoolH.querySelectorAll("audio").forEach(function(a) {
@@ -3267,9 +3300,9 @@
           });
         }
       }
-      // 2. Auto-recover dead speaker mic track (e.g. killed by Android OS during a GSM phone call!)
+      // 2. Auto-recover dead speaker mic track (ONLY after GSM cellular call ends — never steal mic mid-call!)
       var amSpkH = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-      if (amSpkH && !ssState.acquiringMic && ssState.localRawStream) {
+      if (amSpkH && !ssState.onPhoneCall && !ssState.acquiringMic && ssState.localRawStream) {
         var hasLiveMic = ssState.localRawStream.getAudioTracks && ssState.localRawStream.getAudioTracks().some(function(t) { return t && t.readyState === "live"; });
         if (!hasLiveMic) {
           ssState.localRawStream = null;
@@ -3486,12 +3519,12 @@
           if (typeof window.isAudioMuted !== "undefined" && !window.isAudioMuted && typeof window.toggleCallAudioMute === "function") {
             window.toggleCallAudioMute();
           }
-          document.querySelectorAll("#kc-call-video-grid video, #kc-call-video-grid audio").forEach(function(mEl) {
-            try { mEl.muted = true; } catch (eM1) {}
+          document.querySelectorAll("audio[id^='remote-rtc-audio-']").forEach(function(aEl) {
+            try { aEl.muted = true; aEl.pause(); } catch (eM1) {}
           });
         } else {
-          document.querySelectorAll("#kc-call-video-grid video, #kc-call-video-grid audio").forEach(function(mEl) {
-            try { if (mEl.id !== "local-rtc-video" && !mEl.hasAttribute("data-local")) { mEl.muted = false; if (mEl.paused) mEl.play().catch(function() {}); } } catch (eM2) {}
+          document.querySelectorAll("audio[id^='remote-rtc-audio-']").forEach(function(aEl) {
+            try { aEl.muted = false; aEl.volume = 1.0; if (aEl.paused) aEl.play().catch(function() {}); } catch (eM2) {}
           });
           if (typeof window.showToast === "function") window.showToast("📞 फ़ोन कॉल समाप्त — आप पुनः कॉन्फ़्रेंस कॉल में हैं (माइक बन्द है)");
         }
@@ -3503,7 +3536,7 @@
     if (!ssState.activeRoomId || document.visibilityState !== "visible") return;
     ssAcquireWakeLockAndMediaSession(ssState.activeRoom);
     ssPollRoomStateFromEdgeNow(true);
-    window.ssUnlockAllRemoteAudio();
+    if (!ssState.onPhoneCall) window.ssUnlockAllRemoteAudio();
     if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
       ssState.recAudioCtx.resume().catch(function() {});
     }

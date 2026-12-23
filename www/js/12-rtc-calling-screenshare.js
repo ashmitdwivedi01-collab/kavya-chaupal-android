@@ -695,6 +695,9 @@
     chunks: [],
     ctx: null,
     dest: null,
+    anchorOsc: null,
+    anchorGain: null,
+    vTrack: null,
     sources: {},
     canvas: null,
     cctx: null,
@@ -758,20 +761,37 @@
     Object.keys(rems).forEach(function(em) { bindOne("rem_" + em, rems[em], 1.15); });
   }
 
+  function kcExtractCleanBase64(dUrl) {
+    var s = String(dUrl || "");
+    var bIdx = s.indexOf(";base64,");
+    if (bIdx !== -1) return s.slice(bIdx + 8);
+    var cIdx = s.lastIndexOf(",");
+    return cIdx !== -1 ? s.slice(cIdx + 1) : s;
+  }
+
+  function kcSliceToBase64Async(sliceBlob) {
+    return new Promise(function(resolve, reject) {
+      var fr = new FileReader();
+      fr.onload = function() { resolve(kcExtractCleanBase64(fr.result)); };
+      fr.onerror = reject;
+      fr.readAsDataURL(sliceBlob);
+    });
+  }
+
   function kcSaveConferenceRecordingBlob(blob, isVideo) {
     if (!blob || blob.size < 200) {
       if (typeof window.showToast === "function") window.showToast("⚠️ रिकॉर्डिंग बहुत छोटी थी");
       return;
     }
-    var ext = isVideo ? "webm" : "webm";
+    var bareMime = String(blob.type || (isVideo ? "video/webm" : "audio/webm")).split(";")[0].trim().toLowerCase() || (isVideo ? "video/webm" : "audio/webm");
+    var ext = (bareMime.indexOf("mp4") !== -1) ? (isVideo ? "mp4" : "m4a") : "webm";
     var fname = "kavya_call_" + (isVideo ? "video_" : "audio_") + Date.now() + "." + ext;
-    var mime = (blob.type || (isVideo ? "video/webm" : "audio/webm")).split(";")[0];
 
     var triggerFallbackDownload = function() {
       var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
       if (isCap && typeof File !== "undefined" && navigator.share) {
         try {
-          var fObj = new File([blob], fname, { type: mime });
+          var fObj = new File([blob], fname, { type: bareMime });
           if (!navigator.canShare || navigator.canShare({ files: [fObj] })) {
             navigator.share({ files: [fObj], title: "काव्य चौपाल कॉन्फ्रेंस रिकॉर्डिंग" }).catch(function() {});
             return;
@@ -791,50 +811,55 @@
     };
 
     if (!isVideo && blob.size <= 10 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
-      var fr = new FileReader();
-      fr.onloadend = function() {
-        try {
-          var res = window.KCAndroidMedia.saveAudioBase64(String(fr.result || ""), fname, mime);
-          if (res && String(res).indexOf("OK:") === 0) {
-            if (typeof window.showToast === "function") window.showToast("✅ ऑडियो कॉल रिकॉर्डिंग फ़ोन (Downloads/KavyaChaupal) में सेव हो गई ✨");
-            return;
-          }
-        } catch (eSv) {}
+      kcSliceToBase64Async(blob).then(function(cleanB64) {
+        var res = window.KCAndroidMedia.saveAudioBase64("data:" + bareMime + ";base64," + cleanB64, fname, bareMime);
+        if (res && String(res).indexOf("OK:") === 0) {
+          if (typeof window.showToast === "function") window.showToast("✅ ऑडियो कॉल रिकॉर्डिंग फ़ोन (Downloads/KavyaChaupal) में सेव हो गई ✨");
+          return;
+        }
         triggerFallbackDownload();
-      };
-      fr.readAsDataURL(blob);
+      }).catch(function() { triggerFallbackDownload(); });
       return;
     }
+
+    // [v109] Zero-OOM, Comma-Immune 256KB Binary-Slice Chunked MediaStore Gallery Saver (fixes codecs=vp8,opus bit-shift!)
     if (isVideo && window.KCAndroidMedia && typeof window.KCAndroidMedia.beginVideoSave === "function" && typeof window.KCAndroidMedia.appendVideoChunk === "function" && typeof window.KCAndroidMedia.finishVideoSave === "function") {
-      var frV = new FileReader();
-      frV.onloadend = function() {
-        try {
-          var dUrl = String(frV.result || "");
-          var cIdx = dUrl.indexOf(",");
-          var b64 = cIdx !== -1 ? dUrl.slice(cIdx + 1) : dUrl;
-          var hRaw = window.KCAndroidMedia.beginVideoSave(fname, mime || "video/webm");
-          if (hRaw && String(hRaw).indexOf("OK:") === 0) {
-            var h = String(hRaw).slice(3);
-            var chSz = 180000;
-            for (var off = 0; off < b64.length; off += chSz) {
-              var stC = window.KCAndroidMedia.appendVideoChunk(h, b64.slice(off, off + chSz));
-              if (!stC || String(stC).indexOf("OK") !== 0) {
+      try {
+        var hRaw = String(window.KCAndroidMedia.beginVideoSave(fname, bareMime) || "");
+        if (hRaw.indexOf("OK:") === 0) {
+          var h = hRaw.slice(3);
+          var chunkBytes = 256 * 1024; // Exact 256KB binary slices -> zero Base64 padding misalignment & zero OOM!
+          var totalSz = blob.size;
+          var off = 0;
+          var pumpNext = function() {
+            if (off >= totalSz) {
+              var finRes = String(window.KCAndroidMedia.finishVideoSave(h) || "");
+              if (finRes.indexOf("OK:") === 0) {
+                if (typeof window.showToast === "function") window.showToast("✅ वीडियो कॉल रिकॉर्डिंग गैलरी (Movies/KavyaChaupal) में सेव हो गई ✨");
+                return;
+              }
+              triggerFallbackDownload();
+              return;
+            }
+            var end = Math.min(totalSz, off + chunkBytes);
+            kcSliceToBase64Async(blob.slice(off, end)).then(function(b64Part) {
+              var stC = String(window.KCAndroidMedia.appendVideoChunk(h, b64Part) || "");
+              if (stC.indexOf("OK") !== 0) {
                 try { window.KCAndroidMedia.cancelVideoSave(h); } catch (eCc) {}
                 triggerFallbackDownload();
                 return;
               }
-            }
-            var finRes = window.KCAndroidMedia.finishVideoSave(h);
-            if (finRes && String(finRes).indexOf("OK:") === 0) {
-              if (typeof window.showToast === "function") window.showToast("✅ वीडियो कॉल रिकॉर्डिंग गैलरी (Movies/KavyaChaupal) में सेव हो गई ✨");
-              return;
-            }
-          }
-        } catch (eSvV) {}
-        triggerFallbackDownload();
-      };
-      frV.readAsDataURL(blob);
-      return;
+              off = end;
+              setTimeout(pumpNext, 16);
+            }).catch(function() {
+              try { window.KCAndroidMedia.cancelVideoSave(h); } catch (eCc2) {}
+              triggerFallbackDownload();
+            });
+          };
+          pumpNext();
+          return;
+        }
+      } catch (eSvV) {}
     }
     triggerFallbackDownload();
   }
@@ -856,6 +881,9 @@
         try { callRecState.sources[k].gain.disconnect(); } catch (e2) {}
       });
       callRecState.sources = {};
+      if (callRecState.vTrack) { try { callRecState.vTrack.stop(); } catch (eVt) {} callRecState.vTrack = null; }
+      if (callRecState.anchorOsc) { try { callRecState.anchorOsc.stop(); callRecState.anchorOsc.disconnect(); } catch (eAo) {} callRecState.anchorOsc = null; }
+      if (callRecState.anchorGain) { try { callRecState.anchorGain.disconnect(); } catch (eAg) {} callRecState.anchorGain = null; }
       if (callRecState.ctx) { try { callRecState.ctx.close(); } catch (eC) {} callRecState.ctx = null; callRecState.dest = null; }
       callRecState.canvas = null; callRecState.cctx = null;
       var chunks = callRecState.chunks || [];
@@ -864,11 +892,12 @@
       var mime = (mr && mr.mimeType) || (wasVid ? "video/webm" : "audio/webm");
       var rawBlob = new Blob(chunks, { type: mime });
       var durMs = Math.max(1000, Date.now() - (callRecState.startedAt || Date.now()));
-      if (!wasVid && typeof window.kcFinalizeWebmBlob === "function") {
+      var isWebmRec = (String(mime || "").toLowerCase().indexOf("webm") !== -1);
+      if (isWebmRec && typeof window.kcFinalizeWebmBlob === "function") {
         window.kcFinalizeWebmBlob(rawBlob, durMs).then(function(fb) {
-          kcSaveConferenceRecordingBlob(fb || rawBlob, false);
+          kcSaveConferenceRecordingBlob(fb || rawBlob, wasVid);
         }).catch(function() {
-          kcSaveConferenceRecordingBlob(rawBlob, false);
+          kcSaveConferenceRecordingBlob(rawBlob, wasVid);
         });
       } else {
         kcSaveConferenceRecordingBlob(rawBlob, wasVid);
@@ -906,8 +935,21 @@
       var ctx = new AC({ latencyHint: "playback" });
       if (ctx.state === "suspended") ctx.resume().catch(function() {});
       var dest = ctx.createMediaStreamDestination();
+      // [v110] Continuous inaudible 1Hz clock anchor -> MediaRecorder NEVER stalls or desyncs when mic is muted/quiet!
+      try {
+        var aOsc = ctx.createOscillator();
+        var aGain = ctx.createGain();
+        aOsc.frequency.value = 1;
+        aGain.gain.value = 0.00001;
+        aOsc.connect(aGain);
+        aGain.connect(dest);
+        aOsc.start();
+        callRecState.anchorOsc = aOsc;
+        callRecState.anchorGain = aGain;
+      } catch (eAnc) {}
       callRecState.ctx = ctx;
       callRecState.dest = dest;
+      callRecState.vTrack = null;
       callRecState.sources = {};
       callRecState.chunks = [];
       callRecState.active = true;
@@ -927,63 +969,91 @@
       if (audTr) outStream.addTrack(audTr);
 
       if (wantVideo) {
+        var isMobRec = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || "");
+        var CW = isMobRec ? 540 : 720, CH = isMobRec ? 960 : 1280, HDR_H = isMobRec ? 52 : 66;
         var cv = document.createElement("canvas");
-        cv.width = 720; cv.height = 1280;
+        cv.width = CW; cv.height = CH;
         var cctx = cv.getContext("2d", { alpha: false });
         callRecState.canvas = cv;
         callRecState.cctx = cctx;
+        var drawVidCover = function(vEl, dx, dy, dw, dh) {
+          var vw = vEl.videoWidth || dw, vh = vEl.videoHeight || dh;
+          var vr = vw / Math.max(1, vh), dr = dw / Math.max(1, dh);
+          var sx = 0, sy = 0, sw = vw, sh = vh;
+          if (vr > dr) { sw = vh * dr; sx = (vw - sw) * 0.5; }
+          else { sh = vw / dr; sy = (vh - sh) * 0.5; }
+          cctx.save();
+          if (vEl.id === "local-rtc-video" && vEl.classList && vEl.classList.contains("mirror-cam")) {
+            cctx.translate(dx + dw, dy);
+            cctx.scale(-1, 1);
+            cctx.drawImage(vEl, sx, sy, sw, sh, 0, 0, dw, dh);
+          } else {
+            cctx.drawImage(vEl, sx, sy, sw, sh, dx, dy, dw, dh);
+          }
+          cctx.restore();
+        };
         var drawCallGrid = function() {
           if (!callRecState.active || !cctx) return;
           cctx.fillStyle = "#120306";
-          cctx.fillRect(0, 0, 720, 1280);
+          cctx.fillRect(0, 0, CW, CH);
           var vids = Array.prototype.filter.call(document.querySelectorAll("#kc-call-video-grid video"), function(v) {
             return v && v.srcObject && v.readyState >= 2 && v.videoWidth > 0;
           }).slice(0, 4);
           var cnt = vids.length;
-          if (cnt === 1) {
-            cctx.drawImage(vids[0], 0, 70, 720, 1140);
+          var bodyY = HDR_H + 4, bodyH = CH - bodyY;
+          if (cnt === 0) {
+            cctx.fillStyle = "#FEF08A";
+            cctx.font = "bold " + (isMobRec ? 20 : 26) + "px sans-serif";
+            cctx.textAlign = "center";
+            cctx.fillText("🎙️ काव्य चौपाल कॉन्फ़्रेंस ऑडियो सक्रिय", CW / 2, CH * 0.48);
+          } else if (cnt === 1) {
+            drawVidCover(vids[0], 0, bodyY, CW, bodyH);
           } else if (cnt === 2) {
-            cctx.drawImage(vids[0], 0, 70, 720, 566);
-            cctx.drawImage(vids[1], 0, 644, 720, 566);
-          } else if (cnt >= 3) {
+            var h2 = Math.floor((bodyH - 4) / 2);
+            drawVidCover(vids[0], 0, bodyY, CW, h2);
+            drawVidCover(vids[1], 0, bodyY + h2 + 4, CW, bodyH - h2 - 4);
+          } else {
+            var w2 = Math.floor((CW - 4) / 2), h2g = Math.floor((bodyH - 4) / 2);
             for (var vi = 0; vi < cnt; vi++) {
-              var gx = (vi % 2) * 362, gy = 70 + Math.floor(vi / 2) * 572;
-              cctx.drawImage(vids[vi], gx, gy, 358, 566);
+              var gx = (vi % 2) * (w2 + 4), gy = bodyY + Math.floor(vi / 2) * (h2g + 4);
+              drawVidCover(vids[vi], gx, gy, w2, h2g);
             }
           }
-          cctx.fillStyle = "rgba(18,3,6,0.82)";
-          cctx.fillRect(0, 0, 720, 66);
+          cctx.fillStyle = "rgba(18,3,6,0.84)";
+          cctx.fillRect(0, 0, CW, HDR_H);
           cctx.fillStyle = "#FEF08A";
-          cctx.font = "bold 24px sans-serif";
+          cctx.font = "bold " + (isMobRec ? 18 : 24) + "px sans-serif";
           cctx.textAlign = "center";
-          cctx.fillText("🪔 काव्य चौपाल • लाइव कॉन्फ्रेंस रिकॉर्डिंग", 360, 42);
+          cctx.fillText("🪔 काव्य चौपाल • लाइव कॉन्फ़्रेंस रिकॉर्डिंग", CW / 2, Math.round(HDR_H * 0.65));
         };
         drawCallGrid();
         callRecState.drawTimer = setInterval(drawCallGrid, 50);
         if (cv.captureStream) {
           var vSt = cv.captureStream(20);
           var vTr = vSt && vSt.getVideoTracks ? vSt.getVideoTracks()[0] : null;
-          if (vTr) outStream.addTrack(vTr);
+          if (vTr) { callRecState.vTrack = vTr; outStream.addTrack(vTr); }
         }
       }
 
+      // [v110] PRIORITY #1: Native MP4 (H.264 + AAC) for 100% Mi/Android Gallery & WhatsApp playback, with finalized WebM fallback!
       var cands = wantVideo
-        ? ["video/webm;codecs=vp8,opus", "video/webm;codecs=h264,opus", "video/webm"]
-        : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+        ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4", "video/webm;codecs=h264,opus", "video/webm;codecs=vp8,opus", "video/webm"]
+        : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
       var mime = "";
       for (var ci = 0; ci < cands.length; ci++) {
         try { if (MediaRecorder.isTypeSupported(cands[ci])) { mime = cands[ci]; break; } } catch (eM) {}
       }
-      var opts = wantVideo ? { videoBitsPerSecond: 1800000, audioBitsPerSecond: 96000 } : { audioBitsPerSecond: 96000 };
+      var opts = wantVideo ? { videoBitsPerSecond: 1650000, audioBitsPerSecond: 96000 } : { audioBitsPerSecond: 96000 };
       if (mime) opts.mimeType = mime;
       var mr;
       try { mr = new MediaRecorder(outStream, opts); }
       catch (eMr1) { mr = mime ? new MediaRecorder(outStream, { mimeType: mime }) : new MediaRecorder(outStream); }
       mr.ondataavailable = function(ev) { if (ev && ev.data && ev.data.size > 0) callRecState.chunks.push(ev.data); };
+      mr.onerror = function() { if (callRecState.active) kcStopConferenceCallRecording(true); };
       mr.start(1000);
       callRecState.mr = mr;
 
-      callRecState.syncTimer = setInterval(kcAttachCallAudioStreamsToRecMix, 1500);
+      callRecState.syncTimer = setInterval(kcAttachCallAudioStreamsToRecMix, 600);
       callRecState.uiTimer = setInterval(kcUpdateCallRecBtnUI, 1000);
       kcUpdateCallRecBtnUI();
       if (typeof window.showToast === "function") {
