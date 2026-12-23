@@ -50,7 +50,39 @@ public class MainActivity extends BridgeActivity {
     private final Map<String, File> kcVidFiles = new ConcurrentHashMap<>();
     private final Map<String, String> kcVidMimes = new ConcurrentHashMap<>();
     private AudioFocusRequest kcCallAudioFocusReq = null;
+    private volatile boolean kcGsmCallInterrupted = false;
     private boolean kcInCallAudioMode = false;
+    private final AudioManager.OnAudioFocusChangeListener kcAudioFocusListener = new AudioManager.OnAudioFocusChangeListener() {
+        @Override
+        public void onAudioFocusChange(int focusChange) {
+            if (!kcInCallAudioMode && !kcOngoingCallActive) return;
+            if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || focusChange == AudioManager.AUDIOFOCUS_LOSS) {
+                if (!kcGsmCallInterrupted) {
+                    kcGsmCallInterrupted = true;
+                    kcNotifyWebGsmCallState(true);
+                }
+            } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+                if (kcGsmCallInterrupted) {
+                    kcGsmCallInterrupted = false;
+                    try { if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR) {}
+                    kcNotifyWebGsmCallState(false);
+                }
+            }
+        }
+    };
+    private void kcNotifyWebGsmCallState(final boolean onPhoneCall) {
+        try {
+            if (getBridge() == null || getBridge().getWebView() == null) return;
+            final String js = "if(window.kcOnNativePhoneCallState){window.kcOnNativePhoneCallState(" + (onPhoneCall ? "true" : "false") + ");}";
+            runOnUiThread(() -> {
+                try {
+                    getBridge().getWebView().onResume();
+                    getBridge().getWebView().resumeTimers();
+                    getBridge().getWebView().evaluateJavascript(js, null);
+                } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
     private int kcSavedCallVol = -1;
     private int kcBareLoudspeakerGuardLvl = 0;
     private boolean kcLastHeadsetState = false;
@@ -95,11 +127,12 @@ public class MainActivity extends BridgeActivity {
                         .build();
                     kcCallAudioFocusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
                         .setAudioAttributes(aa)
-                        .setAcceptsDelayedFocusGain(false)
+                        .setOnAudioFocusChangeListener(kcAudioFocusListener)
+                        .setAcceptsDelayedFocusGain(true)
                         .build();
                     am.requestAudioFocus(kcCallAudioFocusReq);
                 } else {
-                    am.requestAudioFocus(null, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
+                    am.requestAudioFocus(kcAudioFocusListener, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT);
                 }
             }
             am.setMode(AudioManager.MODE_IN_COMMUNICATION);
@@ -213,9 +246,10 @@ public class MainActivity extends BridgeActivity {
                     am.abandonAudioFocusRequest(kcCallAudioFocusReq);
                     kcCallAudioFocusReq = null;
                 } else {
-                    am.abandonAudioFocus(null);
+                    am.abandonAudioFocus(kcAudioFocusListener);
                 }
             }
+            kcGsmCallInterrupted = false;
             kcInCallAudioMode = false;
         } catch (Throwable ignored) {}
         }
@@ -356,6 +390,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onResume() {
         super.onResume();
+        if (kcGsmCallInterrupted && (kcInCallAudioMode || kcOngoingCallActive)) {
+            try {
+                AudioManager amRes = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (amRes == null || amRes.getMode() != AudioManager.MODE_IN_CALL) {
+                    kcGsmCallInterrupted = false;
+                    if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker);
+                    kcNotifyWebGsmCallState(false);
+                }
+            } catch (Throwable ignoredRes) {}
+        }
         if (KavyaRtmpLiveActivity.pendingResultReady) {
             KavyaRtmpLiveActivity.pendingResultReady = false;
             final String rJson = KavyaRtmpLiveActivity.lastResultJson;
