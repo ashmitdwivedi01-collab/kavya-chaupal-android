@@ -82,6 +82,7 @@ jobs:
             node --check "$f" || exit 1
           done
           python3 scripts/kc-regression-shield.py
+          node scripts/kc-behavioral-verifier.mjs
           echo "ALL 17 JS MODULES & REGRESSION SHIELD PASSED!"
 
       - name: 7. Sync Web App into Android Native Project

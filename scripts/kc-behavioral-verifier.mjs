@@ -1,0 +1,317 @@
+#!/usr/bin/env node
+/**
+ * KAVYA CHAUPAL — PERMANENT RUNTIME BEHAVIORAL VERIFICATION ENGINE (v99+)
+ * Actually executes the live production JS modules in a sandboxed Node.js VM to guarantee
+ * that NO future fix ever breaks Tukant/Qafiya, Bilingual EN/Panchamakshar, Dates, or WebM Recording!
+ *
+ * Run locally or in CI:
+ *   node scripts/kc-behavioral-verifier.mjs
+ */
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+let passed = 0;
+const failures = [];
+
+function assertOk(cond, msg) {
+  if (cond) passed++;
+  else failures.push(msg);
+}
+
+function readRel(rel) {
+  return fs.readFileSync(path.join(ROOT, rel), "utf8");
+}
+
+/* ============================================================================
+   SUITE 1: REAL RUNTIME BILINGUAL EN + CLASSICAL PANCHAMAKSHAR + TIMESTAMP SUITE
+   ============================================================================ */
+function runSuite1_I18nDatesPanchamakshar() {
+  const ctxObj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    document: {
+      readyState: "complete",
+      hidden: false,
+      addEventListener: () => {},
+      documentElement: { setAttribute: () => {} },
+      getElementById: () => null,
+      body: null
+    },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console
+  };
+  ctxObj.window = ctxObj;
+  const ctx = vm.createContext(ctxObj);
+  vm.runInContext(readRel("www/js/15-i18n-dates-orthography.js"), ctx);
+
+  // 1A. Classical Panchamakshar transformations + Antahstha/Ushma & Loanword preservation
+  const pCases = [
+    ["हिंदी काव्य मंच पर संगीत और छंद का संदेश", "हिन्दी काव्य मञ्च पर सङ्गीत और छन्द का सन्देश"],
+    ["कुंडलिया की पंक्तियाँ और तुकांत संपन्न हुए", "कुण्डलिया की पङ्क्तियाँ और तुकान्त सम्पन्न हुए"],
+    ["बंद करें • तुरंत निमंत्रण भेजें • अंताक्षरी व श्रृंगार", "बन्द करें • तुरन्त निमन्त्रण भेजें • अन्ताक्षरी व शृङ्गार"],
+    ["श्रद्धांजलि • जयंती • लंबित संख्या • पसंद • केंद्र", "श्रद्धाञ्जलि • जयन्ती • लम्बित सङ्ख्या • पसन्द • केन्द्र"],
+    ["संवाद संस्था संस्कृति संस्करण संसार संशोधन संवेदना अंश वंश सिंह", "संवाद संस्था संस्कृति संस्करण संसार संशोधन संवेदना अंश वंश सिंह"],
+    ["रिकॉर्डिंग लिंक सिंक इंजन सेटिंग्स बैकग्राउंड कमेंट", "रिकॉर्डिंग लिंक सिंक इंजन सेटिंग्स बैकग्राउंड कमेंट"]
+  ];
+  for (const [inp, exp] of pCases) {
+    const got = ctx.kcApplyPanchamaksharHi(inp);
+    assertOk(got === exp, `Panchamakshar FAIL: "${inp}" -> "${got}" (expected "${exp}")`);
+  }
+
+  // 1B. Zero half-word Devanagari+Latin corruption across ALL index.html visible strings + tricky sentences
+  const idxHtml = readRel("www/index.html")
+    .split("<body>")[1]
+    .replace(/<script[\s\S]*?<\/script>/g, "")
+    .replace(/<style[\s\S]*?<\/style>/g, "")
+    .replace(/<!--[\s\S]*?-->/g, "");
+  const uiNodes = [...new Set(
+    [...idxHtml.matchAll(/>([^<]+)</g)]
+      .map(m => m[1].trim())
+      .filter(t => /[\u0900-\u097F]/.test(t))
+  )];
+  let corruptCount = 0;
+  for (const txt of uiNodes) {
+    const tr = ctx.kcTranslateUiToEn(txt);
+    if (/[A-Za-z][\u0900-\u097F]|[\u0900-\u097F][A-Za-z]/.test(tr)) {
+      corruptCount++;
+      failures.push(`EN half-word corruption in index.html: "${txt}" -> "${tr}"`);
+    }
+  }
+  assertOk(corruptCount === 0, `EN index.html half-word corruption count = ${corruptCount}`);
+
+  const trickyEn = [
+    ["प्रवाह एवं लय", false],
+    ["दीपक और चाँदनी", false],
+    ["कविताओं का संग्रह", false],
+    ["शीर्षक और रचना भरें", false],
+    ["पाबंद नज़्म", false],
+    ["मुस्कान और आनंद", false],
+    ["🚪 बाहर", "🚪 Leave"],
+    ["👂 कान", "👂 Earpiece"],
+    ["▶️ सुनें", "▶️ Play"],
+    ["← वापस", "← Back"],
+    ["💬 संवाद", "💬 Chat"],
+    ["शब्द जहाँ संवाद बनें • भाव जहाँ उत्सव", "Where Words Spark Dialogue • Where Emotion Celebrates"],
+    ["काव्य-मंच (सूत्रधार, सह-सूत्रधार व वाचक • 2)", "Poetry Stage (Host, Co-Host & Speakers • 2)"]
+  ];
+  for (const [inp, exp] of trickyEn) {
+    const got = ctx.kcTranslateUiToEn(inp);
+    assertOk(!/[A-Za-z][\u0900-\u097F]|[\u0900-\u097F][A-Za-z]/.test(got), `EN corruption on "${inp}" -> "${got}"`);
+    if (typeof exp === "string") {
+      assertOk(got === exp, `EN exact mismatch on "${inp}": got "${got}", expected "${exp}"`);
+    } else {
+      assertOk(!got.includes("More"), `EN ambiguous "More" leaked into "${inp}" -> "${got}"`);
+    }
+  }
+
+  // 1C. Firestore Timestamp + ID fallback date resolvers (zero NaN!)
+  const sampleMs = 1766480000000;
+  assertOk(ctx.kcResolvePoemPubTs({ createdAt: { toMillis: () => sampleMs } }) === sampleMs, "Timestamp.toMillis() failed");
+  assertOk(ctx.kcResolvePoemPubTs({ createdAt: { seconds: 1766480000 } }) === sampleMs, "Timestamp.seconds failed");
+  assertOk(ctx.kcResolvePoemPubTs({ id: "poem_1766480000000" }) === sampleMs, "ID epoch fallback failed");
+  assertOk(ctx.kcResolvePoetJoinTs({ name: "Test" }, [{ poet: "Test", createdAt: sampleMs }]) === sampleMs, "Poet first-poem join fallback failed");
+  assertOk(ctx.kcFormatDateOnly(sampleMs, false).length > 4, "kcFormatDateOnly returned empty");
+}
+
+/* ============================================================================
+   SUITE 2: REAL RUNTIME CLASSICAL HINDI & URDU TUKANT / QAFIYA SUITE (05-arooz)
+   ============================================================================ */
+function runSuite2_TukantQafiya() {
+  const ctxObj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    document: {
+      hidden: false,
+      addEventListener: () => {},
+      getElementById: () => null,
+      querySelectorAll: () => [],
+      createElement: () => ({ style: {} })
+    },
+    state: {},
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    console
+  };
+  ctxObj.window = ctxObj;
+  const ctx = vm.createContext(ctxObj);
+  vm.runInContext(readRel("www/js/05-arooz-taqti-and-guru.js"), ctx);
+
+  assertOk(Boolean(ctx.KC_AROOZ_API && typeof ctx.KC_AROOZ_API.compareQafiya === "function"), "KC_AROOZ_API.compareQafiya not exported!");
+  const cmp = ctx.KC_AROOZ_API.compareQafiya;
+
+  const matrix = [
+    // Muktak exact case (मिले/खिले/गिले vs मिले/ढले vs मिले/गिरे)
+    ["मिले", "खिले", { isUrdu: false }, true, ""],
+    ["मिले", "गिले", { isUrdu: false }, true, ""],
+    ["मिले", "ढले",  { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["मिले", "ढले",  { isUrdu: true },  false, "poorva_matra_dosh"],
+    ["मिले", "गिरे", { isUrdu: false }, false, "vyanjan_tuk_dosh"],
+    ["मिले", "गिरे", { isUrdu: true, requireSharedCons: true }, false, "vyanjan_tuk_dosh"],
+    // Non-greedy multi-syllable classical rhymes
+    ["गुमान", "आसमान", { isUrdu: true },  true, ""],
+    ["मान",   "अभिमान",{ isUrdu: false }, true, ""],
+    ["बहार",  "विहार", { isUrdu: false }, true, ""],
+    ["पुकार", "अधिकार",{ isUrdu: false }, true, ""],
+    ["रात",   "बरात",  { isUrdu: false }, true, ""],
+    ["गीत",   "संगीत", { isUrdu: false }, true, ""],
+    ["रानी",  "महारानी",{ isUrdu: false }, true, ""],
+    // Panchamakshar <-> Anusvara & यी/ई equivalence
+    ["चंदा",  "बन्दा", { isUrdu: false }, true, ""],
+    ["संत",   "पन्त",  { isUrdu: false }, true, ""],
+    ["अंक",   "पङ्क",  { isUrdu: false }, true, ""],
+    ["गई",    "नयी",   { isUrdu: false }, true, ""],
+    // Ekakshari Hindi monosyllables
+    ["हो",    "सो",    { isUrdu: false }, true, ""],
+    ["पी",    "ली",    { isUrdu: false }, true, ""],
+    ["की",    "दी",    { isUrdu: false }, true, ""],
+    ["जा",    "गा",    { isUrdu: false }, true, ""],
+    ["मैं",   "हैं",   { isUrdu: false }, true, ""],
+    ["मैं",   "है",    { isUrdu: false }, false, "nasal_dosh"],
+    ["की",    "कि",    { isUrdu: false }, false, "matra_tuk_dosh"],
+    // Preceding vowel, short/long, conjunct Qaid, silent-schwa & Eeta
+    ["नदी",   "सदी",   { isUrdu: false }, true, ""],
+    ["नदी",   "वादी",  { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["दिन",   "दीन",   { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["कुल",   "कूल",   { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["चुनते", "सुनते", { isUrdu: false }, true, ""],
+    ["चुनते", "बनते",  { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["लिखना", "रखना",  { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["कहते",  "चाहते", { isUrdu: false }, false, "poorva_matra_dosh"],
+    ["सच्चे", "कच्चे", { isUrdu: false }, true, ""],
+    ["सच्चे", "बचे",   { isUrdu: false }, false, "qaid_dosh"],
+    ["पस्त",  "मस्त",  { isUrdu: true },  true, ""],
+    ["पस्त",  "मत",    { isUrdu: true },  false, "qaid_dosh"],
+    ["करना",  "मरना",  { isUrdu: false }, true, ""],
+    ["करना",  "चलना",  { isUrdu: false }, false, "eeta_suffix_error"],
+    ["सपना",  "अपना",  { isUrdu: false }, true, ""],
+    ["सपना",  "रचना",  { isUrdu: false }, false, "eeta_suffix_error"],
+    // Urdu Open-Ravi vs Hindi Strict
+    ["ख़ुदा", "दवा",   { isUrdu: true },  true, ""],
+    ["ख़ुदा", "दवा",   { isUrdu: false }, false, "vyanjan_tuk_dosh"],
+    ["जहाँ",  "आसमाँ", { isUrdu: true },  true, ""],
+    ["मिले",  "मिले",  { isUrdu: false }, true, "eeta"]
+  ];
+
+  for (const [w1, w2, opts, expOk, expDosh] of matrix) {
+    const r = cmp(w1, w2, opts);
+    assertOk(
+      r && r.ok === expOk && (!expDosh || r.dosh === expDosh),
+      `Tukant FAIL: "${w1}" vs "${w2}" (${JSON.stringify(opts)}) -> got ${JSON.stringify(r)}, expected ok=${expOk} dosh=${expDosh}`
+    );
+  }
+
+  // Full 4-line Muktak analysis test: मिले / खिले / सवेरा / ढले MUST flag line 4!
+  const muktakBad = ctx.kcAnalyzeTukantProV2541([
+    "मन के आँगन में फूल मिले",
+    "हर डाली पर नव पुष्प खिले",
+    "सूरज लाया है नया सवेरा",
+    "शाम हुई जब दिन यह ढले"
+  ], "मुक्तक");
+  assertOk(muktakBad.issues.length >= 1, `Muktak मिले/खिले/ढले MUST produce error, got issues=${JSON.stringify(muktakBad.issues)}`);
+
+  const muktakGood = ctx.kcAnalyzeTukantProV2541([
+    "मन के आँगन में फूल मिले",
+    "हर डाली पर नव पुष्प खिले",
+    "सूरज लाया है नया सवेरा",
+    "मिट जाएँ सब मन के गिले"
+  ], "मुक्तक");
+  assertOk(muktakGood.issues.length === 0, `Valid Muktak मिले/खिले/गिले should have 0 issues, got ${JSON.stringify(muktakGood.issues)}`);
+}
+
+/* ============================================================================
+   SUITE 3: REAL RUNTIME WEBM BINARY FINALIZER SUITE (09-swarsabha)
+   ============================================================================ */
+async function runSuite3_WebmFinalizer() {
+  const src09 = readRel("www/js/09-swarsabha-and-engagement.js");
+  const mFn = src09.match(/(  function kcFinalizeWebmBlob\(blob, fallbackDurMs\) \{[\s\S]*?\n  \})/);
+  assertOk(Boolean(mFn), "Could not locate kcFinalizeWebmBlob in 09-swarsabha-and-engagement.js");
+  if (!mFn) return;
+
+  class MockBlob {
+    constructor(parts, opts) {
+      this.buf = Buffer.concat(parts.map(p =>
+        Buffer.isBuffer(p) ? p : Buffer.from(p.buffer || p, p.byteOffset || 0, p.byteLength || p.length)
+      ));
+      this.type = (opts && opts.type) || "audio/webm";
+    }
+    async arrayBuffer() {
+      return this.buf.buffer.slice(this.buf.byteOffset, this.buf.byteOffset + this.buf.byteLength);
+    }
+  }
+  const ctx = vm.createContext({ Blob: MockBlob, console });
+  vm.runInContext(mFn[1] + "\nthis.kcFinalizeWebmBlob = kcFinalizeWebmBlob;", ctx);
+
+  // Build realistic Chromium MediaRecorder WebM (unknown Segment, Info without Duration, Tracks, 3 unknown-size Clusters = 15.12s)
+  const ebml = Buffer.from([0x1a,0x45,0xdf,0xa3, 0x84, 0x42,0x86,0x81,0x01]);
+  const segUnk = Buffer.from([0x18,0x53,0x80,0x67, 0x01,0xff,0xff,0xff,0xff,0xff,0xff,0xff]);
+  const infoBody = Buffer.from([0x2a,0xd7,0xb1,0x83,0x0f,0x42,0x40, 0x4d,0x80,0x86,0x43,0x68,0x72,0x6f,0x6d,0x65]);
+  const infoEl = Buffer.concat([Buffer.from([0x15,0x49,0xa9,0x66, 0x80 | infoBody.length]), infoBody]);
+  const tracksEl = Buffer.from([0x16,0x54,0xae,0x6b, 0x86, 0xae,0x84, 0xd7,0x81,0x01,0x00]);
+  const makeCluster = (tcMs, lastRelMs) => {
+    const tcBuf = tcMs === 0 ? Buffer.from([0x00]) : (tcMs < 256 ? Buffer.from([tcMs]) : Buffer.from([(tcMs >> 8) & 0xff, tcMs & 0xff]));
+    const tcEl = Buffer.concat([Buffer.from([0xe7, 0x80 | tcBuf.length]), tcBuf]);
+    const blk1 = Buffer.from([0xa3, 0x88, 0x81, 0x00, 0x00, 0x80, 1,2,3,4]);
+    const relHi = (lastRelMs >> 8) & 0xff, relLo = lastRelMs & 0xff;
+    const blk2 = Buffer.from([0xa3, 0x88, 0x81, relHi, relLo, 0x80, 5,6,7,8]);
+    return Buffer.concat([Buffer.from([0x1f,0x43,0xb6,0x75, 0x01,0xff,0xff,0xff,0xff,0xff,0xff,0xff]), tcEl, blk1, blk2]);
+  };
+  const rawWebm = Buffer.concat([ebml, segUnk, infoEl, tracksEl, makeCluster(0, 4980), makeCluster(5040, 4980), makeCluster(10080, 4980)]);
+  const fixed = await ctx.kcFinalizeWebmBlob(new MockBlob([rawWebm], { type: "audio/webm;codecs=opus" }), 0);
+  const out = fixed.buf;
+
+  // Walk finalized EBML byte-for-byte to exact EOF
+  const segPos = out.indexOf(Buffer.from([0x18,0x53,0x80,0x67]));
+  let segSz = 0n;
+  for (let i = 0; i < 8; i++) segSz = (segSz << 8n) | BigInt(i === 0 ? (0) : out[segPos + 4 + i]);
+  const segStart = segPos + 12;
+  assertOk(segStart + Number(segSz) === out.length, `WebM Segment size mismatch: ${segStart + Number(segSz)} !== ${out.length}`);
+
+  const readV = (p) => {
+    let b0 = out[p], m = 0x80, l = 1;
+    while (l <= 8 && (b0 & m) === 0) { m >>= 1; l++; }
+    let v = b0 & (m - 1);
+    for (let k = 1; k < l; k++) v = v * 256 + out[p + k];
+    return { v, l, unk: v === (Math.pow(2, 7 * l) - 1) };
+  };
+  let p = segStart;
+  const counts = {}, posMap = {};
+  while (p < out.length) {
+    const b = out[p];
+    const il = (b & 0x80) ? 1 : ((b & 0x40) ? 2 : ((b & 0x20) ? 3 : 4));
+    const eid = out.subarray(p, p + il).toString("hex");
+    if (!posMap[eid]) posMap[eid] = p - segStart;
+    const sv = readV(p + il);
+    assertOk(!sv.unk, `Unknown size left on element ${eid}`);
+    counts[eid] = (counts[eid] || 0) + 1;
+    p = p + il + sv.l + sv.v;
+  }
+  assertOk(p === out.length, "WebM EBML walk did not terminate at exact EOF");
+  assertOk(counts["114d9b74"] === 1 && counts["1549a966"] === 1 && counts["1654ae6b"] === 1 && counts["1f43b675"] === 3 && counts["1c53bb6b"] === 1, `WebM element counts unexpected: ${JSON.stringify(counts)}`);
+
+  const durIdx = out.indexOf(Buffer.from([0x44, 0x89, 0x88]), segStart + posMap["1549a966"]);
+  assertOk(durIdx > 0, "Missing patched Duration (0x4489) in Info");
+  const durMs = out.readDoubleBE(durIdx + 3);
+  assertOk(Math.abs(durMs - 15120) < 5, `WebM patched duration expected ~15120ms, got ${durMs}ms`);
+
+  // Verify idempotency (running finalizer twice returns identical blob untouched)
+  const fixed2 = await ctx.kcFinalizeWebmBlob(fixed, 0);
+  assertOk(fixed2.buf.length === out.length, "kcFinalizeWebmBlob is not idempotent!");
+}
+
+await (async () => {
+  runSuite1_I18nDatesPanchamakshar();
+  runSuite2_TukantQafiya();
+  await runSuite3_WebmFinalizer();
+  if (failures.length) {
+    console.error(`❌ KAVYA CHAUPAL BEHAVIORAL VERIFIER FAILED (${failures.length} failure(s), ${passed} passed):`);
+    for (const f of failures) console.error("  - " + f);
+    process.exit(1);
+  }
+  console.log(`✅ KAVYA CHAUPAL BEHAVIORAL VERIFIER PASSED ALL ${passed} RUNTIME TESTS (I18N/Panchamakshar + Tukant/Qafiya + WebM EBML Binary)!`);
+})();

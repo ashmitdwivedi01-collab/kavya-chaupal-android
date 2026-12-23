@@ -2460,6 +2460,25 @@ async function kcKvUpsertLiveRoom(env, roomObj, touchIndex) {
 
 // ==================== DUAL-ENGINE X-SPACES LISTENER BROADCAST EDGE STATE (v1-0-35 KV-BACKED) ====================
 const _ssRoomStateMem = new Map();
+const _ssRemovedSpeakersMem = new Map();
+function kcMarkSpeakerRemoved(roomId, peerId, ts) {
+  if (!roomId || !peerId) return;
+  let mp = _ssRemovedSpeakersMem.get(roomId);
+  if (!mp) { mp = new Map(); _ssRemovedSpeakersMem.set(roomId, mp); }
+  mp.set(peerId, ts || Date.now());
+}
+function kcClearSpeakerRemoved(roomId, peerId) {
+  const mp = _ssRemovedSpeakersMem.get(roomId);
+  if (mp) mp.delete(peerId);
+}
+function kcIsSpeakerTombstoned(roomId, peerId, spLastSeen) {
+  const mp = _ssRemovedSpeakersMem.get(roomId);
+  if (!mp) return false;
+  const remAt = mp.get(peerId) || 0;
+  if (!remAt) return false;
+  if ((Date.now() - remAt) > 180000) { mp.delete(peerId); return false; }
+  return Number(spLastSeen || 0) <= remAt + 2000;
+}
 const _ssRoomDaadMem = new Map();
 const _ssRoomPeersMem = new Map();
 const SS_ROOM_STATE_TTL_MS = 6000;
@@ -2545,6 +2564,7 @@ async function handleSfuRoomState(req, env) {
       exists: true,
       active: !isEnded,
       status: isEnded ? "ended" : "live",
+      createdAt: Number(d.createdAt || 0),
       endedAt: Number(d.endedAt || 0),
       updatedAt: Number(d.updatedAt || 0),
       hostPeerId: d.hostPeerId || "",
@@ -2562,7 +2582,16 @@ async function handleSfuRoomState(req, env) {
       cohostPeerIds: Array.isArray(d.cohostPeerIds) ? d.cohostPeerIds : [],
       kickedPeers: (d.kickedPeers && typeof d.kickedPeers === "object") ? d.kickedPeers : {},
       muteAllAt: Number(d.muteAllAt || 0),
-      stageSpeakers: (d.stageSpeakers && typeof d.stageSpeakers === "object") ? d.stageSpeakers : {},
+      stageSpeakers: (function() {
+        const rawSp = (d.stageSpeakers && typeof d.stageSpeakers === "object") ? d.stageSpeakers : {};
+        const cleanSp = {};
+        const kMap = (d.kickedPeers && typeof d.kickedPeers === "object") ? d.kickedPeers : {};
+        for (const [k, v] of Object.entries(rawSp)) {
+          if (kMap[k] || kcIsSpeakerTombstoned(roomId, k, v && v.lastSeen)) continue;
+          cleanSp[k] = v;
+        }
+        return cleanSp;
+      })(),
       listenerCount: Math.max(Number(d.listenerCount || 0), edgeOnlineListeners),
       listenersPreview: Array.isArray(d.listenersPreview) ? d.listenersPreview.slice(0, 32) : [],
       recentDaads: daadsNow,
@@ -2660,7 +2689,7 @@ async function handleSfuRoomCreate(req, env) {
     _ssLobbyMem = { b: "", t: 0 };
     _ssRoomStateMem.set(roomId, {
       obj: {
-        ok: true, roomId, exists: true, active: true, status: "live", endedAt: 0, updatedAt: now,
+        ok: true, roomId, exists: true, active: true, status: "live", createdAt: Number(cleanDoc.createdAt || now), endedAt: 0, updatedAt: now,
         hostPeerId: cleanDoc.hostPeerId || "", hostName: cleanDoc.hostName || "", title: cleanDoc.title || "",
         allowRequests: cleanDoc.allowRequests !== false, timerEndAt: 0,
         pinnedTitle: "", pinnedPoet: "", pinnedText: "", youtubeId: cleanDoc.youtubeId || "",
@@ -2693,6 +2722,7 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       return jr({ ok: false, error: "room_not_live" }, 409, { "Cache-Control": "no-store" });
     }
     const isSimpleKey = /^[_a-zA-Z][_a-zA-Z0-9]*$/.test(peerId);
+    if (removeFlag) kcMarkSpeakerRemoved(roomId, peerId, now); else kcClearSpeakerRemoved(roomId, peerId);
     const cleanSpkObj = removeFlag ? null : Object.assign({}, rec, { peerId, present: true, leftAt: 0, lastSeen: now });
     // 1. Update KV + Edge Memory FIRST (30ms, ZERO risk of Firestore timeout silencing a live speaker!)
     let kvSpOk = false;
@@ -2775,6 +2805,9 @@ async function handleSfuRoomMetaUpdate(req, env) {
     return jr({ ok: false, error: "invalid_params" }, 400, { "Cache-Control": "no-store" });
   }
   const isKeepalive = Boolean(patch && patch.keepalive);
+  const removeSpeakerPeerId = String((patch && patch.removeSpeakerPeerId) || "").trim();
+  if (removeSpeakerPeerId) kcMarkSpeakerRemoved(roomId, removeSpeakerPeerId, Date.now());
+  if (patch && patch.kickedPeers && typeof patch.kickedPeers === "object") { for (const kM of Object.keys(patch.kickedPeers)) { if (patch.kickedPeers[kM]) kcMarkSpeakerRemoved(roomId, kM, Date.now()); } }
   const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "roomMusic", "kickedPeers", "muteAllAt"];
   const safePatch = {};
   for (const k of allowedKeys) {
@@ -2815,9 +2848,13 @@ async function handleSfuRoomMetaUpdate(req, env) {
             mergedSp[spK] = spV;
           }
         }
+        if (removeSpeakerPeerId) delete mergedSp[removeSpeakerPeerId];
         if (safePatch.kickedPeers && typeof safePatch.kickedPeers === "object") {
           mergedKv.kickedPeers = Object.assign({}, (kvRoom.kickedPeers && typeof kvRoom.kickedPeers === "object") ? kvRoom.kickedPeers : {}, safePatch.kickedPeers);
           for (const kId of Object.keys(mergedKv.kickedPeers)) { delete mergedSp[kId]; }
+        }
+        for (const spChk of Object.keys(mergedSp)) {
+          if (kcIsSpeakerTombstoned(roomId, spChk, mergedSp[spChk] && mergedSp[spChk].lastSeen)) delete mergedSp[spChk];
         }
         mergedKv.stageSpeakers = mergedSp;
         kvOk = await kcKvUpsertLiveRoom(env, mergedKv, isKeepalive);
@@ -2829,7 +2866,9 @@ async function handleSfuRoomMetaUpdate(req, env) {
       Object.assign(cached.obj, safePatch);
       if (safePatch.kickedPeers && typeof safePatch.kickedPeers === "object") {
         cached.obj.kickedPeers = Object.assign({}, prevKicked, safePatch.kickedPeers);
+        if (cached.obj.stageSpeakers) { for (const kIdC of Object.keys(safePatch.kickedPeers)) delete cached.obj.stageSpeakers[kIdC]; }
       }
+      if (removeSpeakerPeerId && cached.obj.stageSpeakers) delete cached.obj.stageSpeakers[removeSpeakerPeerId];
       cached.t = now;
     } else {
       _ssRoomStateMem.delete(roomId);
@@ -2896,6 +2935,7 @@ async function handleSfuRoomEnd(req, env) {
     }, 8000).catch(() => null);
   } catch (eFsEnd) {}
   _ssRoomPeersMem.delete(roomId);
+  _ssRemovedSpeakersMem.delete(roomId);
   _ssRoomDaadMem.delete(roomId);
   const okEnd = Boolean(kvEndOk || (r && r.ok));
   return jr({ ok: okEnd, roomId, endedAt: endNow, kvEndOk, via: "worker_creator_end" }, okEnd ? 200 : 502, { "Cache-Control": "no-store" });
@@ -2911,6 +2951,7 @@ async function handleSfuRoomLeaveBeacon(req, env) {
   try {
     const now = Date.now();
     // 1. Remove departed peer from KV + Edge Memory FIRST (0ms, immune to OAuth/Firestore stalls!)
+    kcMarkSpeakerRemoved(roomId, peerId, now);
     const pmL = _ssRoomPeersMem.get(roomId);
     if (pmL) pmL.delete(peerId);
     const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
@@ -3162,7 +3203,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v94-swarsabha-v1-0-57",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v99-bulletproof-v1-0-62",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;

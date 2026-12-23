@@ -916,6 +916,13 @@ header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn {
   font-size: 14.5px !important;
   flex-shrink: 0 !important;
 }
+header.kc-native-appbar .kc-native-hdr-actions #kc-hdr-lang-btn {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+}
 header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
   width: 33px !important;
   height: 33px !important;

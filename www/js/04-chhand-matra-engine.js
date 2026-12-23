@@ -57,12 +57,27 @@
       }
     }
 
+    var lSel = document.getElementById("kosh-lang-select");
+    if (lSel) {
+      var prevL = lSel.value || "सभी";
+      var langsCatalog = Array.isArray(window.KC_POEM_LANGUAGES) ? window.KC_POEM_LANGUAGES : [{ id: "हिन्दी", labelHi: "हिन्दी", labelEn: "Hindi" }];
+      var _lSig = (window.kcGetAppLanguage ? window.kcGetAppLanguage() : "hi") + ":" + langsCatalog.map(function(x) { return x.id; }).join("|");
+      if (lSel.getAttribute("data-opts-sig") !== _lSig) {
+        lSel.setAttribute("data-opts-sig", _lSig);
+        lSel.innerHTML = "<option value=\"सभी\">🌐 सभी भाषाएँ</option>" +
+          langsCatalog.map(function(lc) {
+            var lDisp = (window.kcGetAppLanguage && window.kcGetAppLanguage() === "en") ? lc.labelEn : lc.labelHi;
+            return "<option value=\"" + esc(lc.id) + "\" " + (prevL === lc.id ? "selected" : "") + ">" + esc(lDisp) + "</option>";
+          }).join("");
+      }
+    }
     var pGrid = document.getElementById("kosh-poems-grid");
     var pCnt = document.getElementById("kosh-poems-count");
     if (pGrid) {
       var qPoem = ((document.getElementById("kosh-poem-search") || { value: "" }).value || "").toLowerCase().trim();
       var selG = gSel ? gSel.value : "सभी";
       var selP = pSel ? pSel.value : "सभी";
+      var selL = lSel ? lSel.value : "सभी";
       var _blkKk = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
       var _seenKoshId = {};
       var allPoems = (state.poems || []).filter(function(p) {
@@ -71,6 +86,7 @@
         if (_blkKk.length && p.poet && _blkKk.indexOf(String(p.poet).trim()) !== -1) return false;
         if (selG && selG !== "सभी" && p.genre !== selG) return false;
         if (selP && selP !== "सभी" && p.poet !== selP) return false;
+        if (selL && selL !== "सभी" && (p.language || "हिन्दी") !== selL) return false;
         if (qPoem && !(typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || ""), qPoem) : ((p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(qPoem) !== -1))) return false;
         return true;
       });
@@ -83,7 +99,7 @@
             : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस खोज से कोई रचना नहीं मिली।</div>");
         } else {
           // ULTRA-FAST PAGINATED KAVYA KOSH: Render first 20 poems in <15ms (ZERO 189-card freeze!), auto-append 24 on scroll!
-          var kSig = allPoems.length + "|" + selG + "|" + selP + "|" + qPoem + "|" + (allPoems[0] ? allPoems[0].id : "") + "|" + (allPoems[allPoems.length - 1] ? allPoems[allPoems.length - 1].id : "");
+          var kSig = allPoems.length + "|" + selG + "|" + selP + "|" + selL + "|" + qPoem + "|" + (allPoems[0] ? allPoems[0].id : "") + "|" + (allPoems[allPoems.length - 1] ? allPoems[allPoems.length - 1].id : "");
           window._kcKoshList = allPoems;
           if (window._kcKoshSig !== kSig || !pGrid.children.length || pGrid.querySelector(".empty-box")) {
             window._kcKoshSig = kSig;
@@ -4555,7 +4571,8 @@
       var inlineNm = ((document.getElementById("sub-poem-poet-name") || { value: "" }).value || "").trim();
       var inlineCt = ((document.getElementById("sub-poem-poet-city") || { value: "" }).value || "").trim();
       var autoNm = inlineNm || (state.currentUser && (state.currentUser.displayName || state.currentUser.name)) || userEmail.split("@")[0];
-      poetObj = { id: "poet_" + Date.now(), ownerEmail: userEmail, name: autoNm, city: inlineCt || "भारत", occupation: "कवि", photo: "", bio: "", views: 0, createdAt: Date.now(), updatedAt: Date.now() };
+      var _jNow0 = Date.now();
+      poetObj = { id: "poet_" + _jNow0, ownerEmail: userEmail, name: autoNm, city: inlineCt || "भारत", occupation: "कवि", photo: "", bio: "", views: 0, joinedAt: _jNow0, createdAt: _jNow0, updatedAt: _jNow0 };
       state.poets.push(poetObj);
       if (typeof window.kcSaveOwnLocalProfileByEmail === "function") window.kcSaveOwnLocalProfileByEmail(userEmail, poetObj);
       saveLocalCache(true);
@@ -4590,6 +4607,7 @@
       title: title,
       poet: poetObj.name,
       genre: genre,
+      language: ((document.getElementById("sub-poem-lang") || { value: "" }).value || (existingPubPoem && existingPubPoem.language) || "हिन्दी").trim(),
       mood: mood,
       bhavImage: autoImg || (existingPubPoem && existingPubPoem.bhavImage) || "",
       content: content,
@@ -4688,6 +4706,8 @@
       _photoExplicitlyCleared: photoCleared,
       bio: (existingPub && existingPub.bio) || "",
       views: Number((existingPub && existingPub.views) || 0),
+      joinedAt: Number((existingPub && (existingPub.joinedAt || existingPub.createdAt)) || Date.now()),
+      createdAt: Number((existingPub && existingPub.createdAt) || Date.now()),
       hideViews: !!((document.getElementById("sub-poet-hide-views") || { checked: false }).checked),
       updatedAt: Date.now()
     });
@@ -6027,7 +6047,8 @@
     if (l1.v !== l2.v) return { ok: false, dosh: "matra_tuk_dosh", ko: 0, reason: "अंतिम स्वर-मात्रा असमान (‘" + l1.v + "’ बनाम ‘" + l2.v + "’)" };
     if (l1.nasal !== l2.nasal) return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: चन्द्रबिन्दु/अनुस्वार असमान है" };
     var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
-    if (ko === 0 && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
+    var isBothMono = (u1.length === 1 && u2.length === 1);
+    if (ko === 0 && !isBothMono && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
       return { ok: false, dosh: "vyanjan_tuk_dosh", ko: 0, reason: "अंतिम व्यंजन तुक-दोष: ‘" + q1 + "’ (‘" + l1.c + l1.v + "’) व ‘" + q2 + "’ (‘" + l2.c + l2.v + "’) में अंतिम व्यंजन भिन्न है" };
     }
     var io1 = u1.length - 2, io2 = u2.length - 2;
@@ -6161,7 +6182,7 @@
       if (!t) { expandedRaw.push(""); return; }
       var orthoV = window.analyzeHindiLineOrthographic(t).tokens.length;
       if (orthoV >= 42 && /[।॥]/.test(t)) {
-        var parts = t.split(/(?<=[।॥])\s+/).map(function(x) { return x.trim(); }).filter(Boolean);
+        var parts = t.replace(/([।॥])\s+/g, "$1\n").split("\n").map(function(x) { return x.trim(); }).filter(Boolean);
         if (parts.length >= 2) {
           parts.forEach(function(p) { expandedRaw.push(p); });
           return;

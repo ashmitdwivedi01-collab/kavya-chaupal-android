@@ -1419,7 +1419,7 @@
     return "<article class=\"kc-cine-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
       "<div class=\"kc-poster-frame\">" +
         "<div class=\"kc-poster-top-row\">" +
-          "<span class=\"kc-poster-genre-pill\">" + esc(p.genre || "कविता") + "</span>" +
+          "<span class=\"kc-poster-genre-pill\">" + esc(p.genre || "कविता") + ((p.language && p.language !== "हिन्दी") ? (" • " + esc(p.language)) : "") + "</span>" +
           "<div style=\"display:flex; align-items:center; gap:4px;\">" +
             "<span class=\"kc-poster-star-pill\">" + esc(kcComputePoemStarBadge(p)) + "</span>" +
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
@@ -1436,6 +1436,11 @@
         "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
         "<div class=\"kc-cine-card-poet\" onclick=\"event.stopPropagation(); openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</div>" +
         (masterBar ? ("<div style=\"margin-bottom:5px;\">" + masterBar + "</div>") : "") +
+        (function() {
+          var _cTs = (typeof window.kcResolvePoemPubTs === "function") ? window.kcResolvePoemPubTs(p) : Number(p.createdAt || 0);
+          var _cDt = (_cTs && typeof window.kcFormatDateOnly === "function") ? window.kcFormatDateOnly(_cTs, true) : "";
+          return _cDt ? ("<div style=\"font-size:10.5px; color:var(--text-muted); margin-bottom:4px;\">📅 " + esc(_cDt) + "</div>") : "";
+        })() +
         "<div class=\"kc-cine-card-stats\">" +
           "<span>" + (!vHiddenP ? ("👁️ " + vCntP + " पाठक") : "📖 पढ़ें") + "</span>" +
           "<span>💬 " + cCnt + "</span>" +

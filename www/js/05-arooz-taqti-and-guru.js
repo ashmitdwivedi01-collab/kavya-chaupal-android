@@ -953,7 +953,8 @@
     }
 
     var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
-    if (ko === 0 && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
+    var isBothMono = (u1.length === 1 && u2.length === 1);
+    if (ko === 0 && !isBothMono && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
       return {
         ok: false,
         dosh: "vyanjan_tuk_dosh",

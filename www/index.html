@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.1";
     window.KC_ANDROID_VERSION_CODE = 2;
-    window.KC_BUILD_EPOCH = 1801400000095;
+    window.KC_BUILD_EPOCH = 1801400000099;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -97,6 +97,7 @@
         <button type="button" class="icon-btn kc-hdr-pill-btn" id="kc-hdr-notif-btn" title="सूचनाएँ" onclick="if(typeof openNotificationsModal==='function')openNotificationsModal()">
           🔔<span class="hdr-badge" id="hdr-notif-badge">0</span>
         </button>
+        <button type="button" class="icon-btn kc-hdr-pill-btn" id="kc-hdr-lang-btn" data-kc-no-i18n="1" title="भाषा बदलें (हिन्दी / English)" onclick="if(typeof kcToggleAppLanguage==='function')kcToggleAppLanguage()">EN</button>
         <button type="button" class="icon-btn kc-hdr-pill-btn" id="theme-toggle-btn" title="थीम बदलें" onclick="if(typeof toggleTheme==='function')toggleTheme()">🌙</button>
         <button type="button" class="icon-btn kc-hdr-pill-btn crown" id="kc-hdr-admin-btn" title="एडमिन स्टूडियो" onclick="if(typeof openAdminStudio==='function')openAdminStudio()">
           👑<span class="hdr-badge" id="hdr-pending-badge">0</span>
@@ -411,6 +412,9 @@
           <div class="field" style="margin-bottom:0;">
             <select id="kosh-poet-select" onchange="renderKavyaKoshTab()"></select>
           </div>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <select id="kosh-lang-select" onchange="renderKavyaKoshTab()"></select>
         </div>
         <div class="section-head">
           <h3 class="section-title">📚 संपूर्ण प्रकाशित रचनाएँ</h3>
@@ -971,5 +975,6 @@
   <script defer src="./js/12-rtc-calling-screenshare.js?v=1.0.1"></script>
   <script defer src="./js/13-impressions-wizard-prosody-plus.js?v=1.0.1"></script>
   <script defer src="./js/14-native-app-ui.js?v=1.0.1"></script>
+  <script defer src="./js/15-i18n-dates-orthography.js?v=1.0.1"></script>
 </body>
 </html>
