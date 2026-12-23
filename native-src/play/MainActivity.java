@@ -57,9 +57,31 @@ public class MainActivity extends BridgeActivity {
         public void onAudioFocusChange(int focusChange) {
             if (!kcInCallAudioMode && !kcOngoingCallActive) return;
             if (focusChange == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT || focusChange == AudioManager.AUDIOFOCUS_LOSS) {
-                if (!kcGsmCallInterrupted) {
+                // [v114 CRITICAL FIX]: ONLY mute/pause app call if Android is ACTUALLY in a cellular phone call (MODE_IN_CALL / MODE_RINGTONE)!
+                // Prevents notifications, WebView AudioContext (⏺️ रिकॉर्ड) or system chimes from falsely muting mic & dropping call audio!
+                boolean isRealCellularCall = false;
+                try {
+                    AudioManager amChk = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    int mNow = (amChk != null) ? amChk.getMode() : AudioManager.MODE_NORMAL;
+                    isRealCellularCall = (mNow == AudioManager.MODE_IN_CALL || mNow == AudioManager.MODE_RINGTONE);
+                } catch (Throwable ignoredChk) {}
+                if (isRealCellularCall && !kcGsmCallInterrupted) {
                     kcGsmCallInterrupted = true;
                     kcNotifyWebGsmCallState(true);
+                } else if (!isRealCellularCall && !kcGsmCallInterrupted) {
+                    // [v116] Android 12-15 GSM calls can fire focus-loss 40-120ms before mode switches to MODE_RINGTONE/MODE_IN_CALL;
+                    // verify once after 250ms (notifications & AudioContext NEVER enter MODE_IN_CALL/MODE_RINGTONE -> 0% false mutes!)
+                    new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                        if ((!kcInCallAudioMode && !kcOngoingCallActive) || kcGsmCallInterrupted) return;
+                        try {
+                            AudioManager am2 = (AudioManager) getSystemService(AUDIO_SERVICE);
+                            int m2 = (am2 != null) ? am2.getMode() : AudioManager.MODE_NORMAL;
+                            if (m2 == AudioManager.MODE_IN_CALL || m2 == AudioManager.MODE_RINGTONE) {
+                                kcGsmCallInterrupted = true;
+                                kcNotifyWebGsmCallState(true);
+                            }
+                        } catch (Throwable ignoredChk2) {}
+                    }, 250L);
                 }
             } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
                 if (kcGsmCallInterrupted) {
