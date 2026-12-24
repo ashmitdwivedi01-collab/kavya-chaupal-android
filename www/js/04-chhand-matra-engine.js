@@ -4589,6 +4589,10 @@
     var existingPendPoem = state.editingMyPendingPoemId ? state.pendingPoems.find(function(x) { return x.id === state.editingMyPendingPoemId; }) : null;
     var targetPubId = existingPendPoem ? (existingPendPoem.targetPublishedId || "") : (state.editingMyPoemId || "");
     var existingPubPoem = targetPubId ? state.poems.find(function(x) { return x.id === targetPubId; }) : null;
+    if (existingPubPoem && !(typeof window.kcIsPoemOwnedByCurrentUser === "function" && window.kcIsPoemOwnedByCurrentUser(existingPubPoem)) && !(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) {
+      showToast("आप केवल अपनी स्वयं की रचना संपादित कर सकते हैं 🔒");
+      return;
+    }
     var id = existingPubPoem ? existingPubPoem.id : ("poem_" + Date.now());
 
     var pickedPubCov = String(state.tempPublicPoemCover || "").trim();
@@ -4613,7 +4617,7 @@
       content: content,
       glossary: glossary,
       coverQuote: ((document.getElementById("kc-cover-quote-sub") || { value: "" }).value || "").trim(),
-      ownerEmail: userEmail,
+      ownerEmail: (existingPubPoem && existingPubPoem.ownerEmail) ? existingPubPoem.ownerEmail : userEmail,
       views: Number((existingPubPoem && existingPubPoem.views) || 0),
       daad: (existingPubPoem && existingPubPoem.daad) || { wah: 0, tali: 0, phool: 0 },
       createdAt: existingPubPoem ? existingPubPoem.createdAt : Date.now(),
@@ -4643,7 +4647,7 @@
       if (cloudOk) {
         if (pickedPubCov && pickedPubCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
           var _pb = window.kcDataUrlToBlob(pickedPubCov);
-          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; cloudSaveDoc("poems", id, item).catch(function(){}); } }).catch(function(){});
+          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; item.coverLocked=true; cloudSaveDoc("poems", id, item).catch(function(){}); } else if (typeof kcPersistUploadedCoverToWorkerKv === "function") { kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); } }).catch(function(){ if (typeof kcPersistUploadedCoverToWorkerKv === "function") kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); });
         } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
           setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
         }

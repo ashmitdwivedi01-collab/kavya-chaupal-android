@@ -201,7 +201,8 @@
     var now = Date.now();
     var lastHitTs = 0;
     try { lastHitTs = Number(localStorage.getItem("kc_last_visit_hit_ts") || 0); } catch (e) {}
-    if (lastHitTs && (now - lastHitTs) < 30000) {
+    // [v122 ZERO-QUOTA-BURN]: Throttle visit writes to once per 30 min per device + zero per-visit activity_logs bloat!
+    if (lastHitTs && (now - lastHitTs) < 1800000) {
       tele.dailyMap[todayKey] = Math.max(1, Number(tele.dailyMap[todayKey] || 0));
       tele.todayVisits = tele.dailyMap[todayKey];
       tele.totalVisits = Math.max(Number(tele.totalVisits || 0), tele.todayVisits);
@@ -218,9 +219,6 @@
     tele.todayVisits = tele.dailyMap[todayKey];
     saveTeleCache();
     renderLiveVisitorTicker(true);
-    try {
-      kcLogActivity("visit", "ऐप विज़िट: " + (actor.name || "अतिथि पाठक"), (actor.email ? (actor.email + " • ") : "") + dev + " • दिनांक: " + todayKey);
-    } catch (eLogV) {}
 
     if (window.db && window.ROOT_COL && window.firebase && firebase.firestore && firebase.firestore.FieldValue) {
       var inc = firebase.firestore.FieldValue.increment(1);
@@ -758,6 +756,14 @@
           "</div>" +
           "<div style=\"height:6px; border-radius:99px; background:rgba(123,22,32,0.12); overflow:hidden; margin-top:6px;\"><div style=\"height:100%; width:" + Math.max(2, pct) + "%; background:" + col + ";\"></div></div>" +
           "<div style=\"font-size:11px; color:var(--text-muted); margin-top:4px;\">" + (sq.sfuQuotaGuarded ? "🛡️ 900 GB सुरक्षा सीमा पर ऑटो-स्टॉप सक्रिय — कोई शुल्क नहीं कटेगा (₹0 P2P चालू)" : "✅ 1,000 GB मुफ़्त सीमा से 100 GB पहले ही 900 GB पर ऑटो-स्टॉप लॉक है — ₹0 बिलिंग सुरक्षित।") + "</div>" +
+        "</div>";
+      })() +
+      (function() {
+        var h = window.__KC_SYSTEM_HEALTH__ || { firestoreOk: true, workerOk: true };
+        var fsBadge = h.firestoreOk ? "🟢 Firestore: स्वस्थ (₹0 Spark सुरक्षित)" : (h.firestoreQuotaHit ? "🔴 Firestore: दैनिक सीमा पूर्ण (1:30 PM IST पर रीसेट)" : ("🟡 Firestore त्रुटि: " + escH(h.firestoreErr || "जाँचें")));
+        var colH = h.firestoreOk ? "#15803D" : "#DC2626";
+        return "<div style=\"padding:8px 11px; border-radius:11px; background:var(--bg); border:1px solid " + colH + "; margin-bottom:10px; font-size:11.5px; font-weight:700; color:" + colH + ";\">" +
+          "🛡️ सिस्टम स्वास्थ्य (v" + escH(window.KC_APP_VERSION || "1.0.2") + "): " + fsBadge + " • Cloudflare Edge: " + (h.workerOk ? "🟢 सक्रिय" : "🟡 पुनः प्रयास") +
         "</div>";
       })() +
       chartHtml +

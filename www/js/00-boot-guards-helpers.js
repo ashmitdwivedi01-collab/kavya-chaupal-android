@@ -1004,3 +1004,34 @@ window.kcConfirmAction = function(title, message, confirmLabel, onConfirm) {
   }
   document.body.appendChild(ov);
 };
+
+// [v122 MASTER ARCH — LIVE SYSTEM HEALTH & QUOTA VISIBILITY]
+window.__KC_SYSTEM_HEALTH__ = window.__KC_SYSTEM_HEALTH__ || {
+  firestoreOk: true,
+  firestoreErr: "",
+  firestoreErrAt: 0,
+  firestoreQuotaHit: false,
+  workerOk: true,
+  workerErrAt: 0
+};
+window.kcReportCloudHealth = function(layer, ok, errCode) {
+  try {
+    var h = window.__KC_SYSTEM_HEALTH__;
+    if (layer === "firestore") {
+      if (ok) {
+        h.firestoreOk = true;
+        h.firestoreErr = "";
+        h.firestoreQuotaHit = false;
+      } else {
+        var c = String(errCode || "error").toLowerCase();
+        h.firestoreOk = false;
+        h.firestoreErr = c;
+        h.firestoreErrAt = Date.now();
+        if (c.indexOf("resource-exhausted") !== -1 || c.indexOf("429") !== -1) h.firestoreQuotaHit = true;
+      }
+    } else if (layer === "worker") {
+      h.workerOk = !!ok;
+      if (!ok) h.workerErrAt = Date.now();
+    }
+  } catch (e) {}
+};

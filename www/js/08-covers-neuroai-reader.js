@@ -4817,18 +4817,32 @@
   function kcRefreshReaderAdminStrip(poemId) {
     var strip = document.getElementById("kc-reader-admin-strip");
     if (!strip) return;
-    if (!kcCheckAdminPerm()) { strip.style.display = "none"; return; }
-    var inSahitya = kcIsPoemInSahitya(poemId);
-    strip.style.display = "flex";
-    strip.innerHTML =
-      "<span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 एडमिन नियंत्रण:</span>" +
-      "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
-        "<button type=\"button\" class=\"" + (inSahitya ? "sm-btn del" : "btn-approve") + "\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(poemId) + "'))\">" +
-          (inSahitya ? "✦ चौपाल साहित्य में चयनित (हटाएँ)" : "📖 + चौपाल साहित्य में सम्मिलित करें") +
-        "</button>" +
-        "<button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('reader-modal'); openAdminStudio(); state.adminUnlocked=true; editPoem(dec('" + arg(poemId) + "'))\">✏️ संपादित</button>" +
-        "<button type=\"button\" class=\"sm-btn del\" onclick=\"closeModal('reader-modal'); deletePoem(dec('" + arg(poemId) + "'))\">🗑️ हटाएँ</button>" +
-      "</div>";
+    if (kcCheckAdminPerm()) {
+      var inSahitya = kcIsPoemInSahitya(poemId);
+      strip.style.display = "flex";
+      strip.innerHTML =
+        "<span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 एडमिन नियंत्रण:</span>" +
+        "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+          "<button type=\"button\" class=\"" + (inSahitya ? "sm-btn del" : "btn-approve") + "\" style=\"padding:6px 11px; font-size:12px;\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(poemId) + "'))\">" +
+            (inSahitya ? "✦ चौपाल साहित्य में चयनित (हटाएँ)" : "📖 + चौपाल साहित्य में सम्मिलित करें") +
+          "</button>" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('reader-modal'); openAdminStudio(); state.adminUnlocked=true; editPoem(dec('" + arg(poemId) + "'))\">✏️ संपादित</button>" +
+          "<button type=\"button\" class=\"sm-btn del\" onclick=\"closeModal('reader-modal'); deletePoem(dec('" + arg(poemId) + "'))\">🗑️ हटाएँ</button>" +
+        "</div>";
+      return;
+    }
+    var pObjOwn = (state.poems || []).find(function(x) { return x && x.id === poemId; });
+    if (pObjOwn && typeof window.kcIsPoemOwnedByCurrentUser === "function" && window.kcIsPoemOwnedByCurrentUser(pObjOwn)) {
+      strip.style.display = "flex";
+      strip.innerHTML =
+        "<span style=\"font-size:12px; font-weight:800; color:var(--primary);\">✒️ आपकी रचना (कवि अधिकार):</span>" +
+        "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+          "<button type=\"button\" class=\"sm-btn\" onclick=\"closeModal('reader-modal'); editMyOwnPoem(dec('" + arg(poemId) + "'))\">✏️ संपादित करें</button>" +
+          "<button type=\"button\" class=\"sm-btn del\" onclick=\"deleteMyOwnPoem(dec('" + arg(poemId) + "'))\">🗑️ हटाएँ</button>" +
+        "</div>";
+      return;
+    }
+    strip.style.display = "none";
   }
 
   /* ---------------- 6. UPGRADE openReader WITH ROYAL TYPESETTING, READING STUDIO & ADMIN CURATION ---------------- */
@@ -4859,7 +4873,8 @@
         var glossaryHtml = glossaryEl ? glossaryEl.outerHTML : "";
 
         // 1. Insert Admin Curation Strip right above Reading Studio Bar
-        var adminStripHtml = kcCheckAdminPerm() ? "<div id=\"kc-reader-admin-strip\" class=\"kc-reader-admin-strip\"></div>" : "";
+        var _canShowStrip = kcCheckAdminPerm() || (typeof window.kcIsPoemOwnedByCurrentUser === "function" && window.kcIsPoemOwnedByCurrentUser(p));
+        var adminStripHtml = _canShowStrip ? "<div id=\"kc-reader-admin-strip\" class=\"kc-reader-admin-strip\"></div>" : "";
 
         // 2. Build Compact Reading Studio Bar (Paper Mood + Font + Alignment + Font Size)
         var studioBarHtml =
@@ -4987,7 +5002,7 @@
           });
 
         }
-        if (kcCheckAdminPerm()) kcRefreshReaderAdminStrip(p.id);
+        if (_canShowStrip) kcRefreshReaderAdminStrip(p.id);
       } catch (e) {}
     };
   }

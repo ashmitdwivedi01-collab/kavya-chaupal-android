@@ -2097,6 +2097,24 @@
       displayName = (meId && meId.name) || (window.state && state.currentUser && state.currentUser.displayName) || "";
     } catch (e) {}
 
+    // [v122 FREE CLOUDFLARE KV FCM SYNC]: Syncs ONLY when token/email actually changes (0 wasted KV writes + 0 Firestore reads on calls!)
+    try {
+      var kvSigNow = finalEm + "|" + tk;
+      var kvSigPrev = "";
+      try { kvSigPrev = localStorage.getItem("kc_kv_fcm_sig_v1") || ""; } catch (eLsKv) {}
+      if (kvSigNow !== kvSigPrev) {
+        var kvPushBase = (typeof window.kcGetDefaultPushServerUrl === "function") ? String(window.kcGetDefaultPushServerUrl() || "").replace(/\/+$/, "") : "";
+        if (kvPushBase && /^https:\/\//i.test(kvPushBase)) {
+          fetch(kvPushBase + "/fcm/register", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: finalEm, token: tk, name: displayName })
+          }).then(function(rK) {
+            if (rK && rK.ok) { try { localStorage.setItem("kc_kv_fcm_sig_v1", kvSigNow); } catch (eLsK2) {} }
+          }).catch(function() {});
+        }
+      }
+    } catch (eKvTk) {}
     db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(docId).set({
       token: tk,
       email: finalEm,

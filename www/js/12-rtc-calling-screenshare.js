@@ -285,8 +285,10 @@
               }
             }
             if (!meta._zeroFrameSince) meta._zeroFrameSince = now;
-            if ((now - meta._zeroFrameSince > 4500 || Number(meta._vidFreezeStrikes || 0) >= 3) && (now - (meta._lastVidKickAt || 0) > 8500)) {
+            // [v122 ANTI-STORM CAP]: 25s cooldown + max 3 automatic ICE restarts per peer (kills 6,300 writes/hr storm!)
+            if ((now - meta._zeroFrameSince > 8000 || Number(meta._vidFreezeStrikes || 0) >= 4) && (now - (meta._lastVidKickAt || 0) > 25000) && Number(meta._vidKickCount || 0) < 3) {
               meta._lastVidKickAt = now;
+              meta._vidKickCount = Number(meta._vidKickCount || 0) + 1;
               meta._vidFreezeStrikes = 0;
               if (typeof window.attachAllLocalTracksToPeer === "function") window.attachAllLocalTracksToPeer(pc, peerEm);
               if (typeof window.attachMediaStreamsToStage === "function") window.attachMediaStreamsToStage();
@@ -294,6 +296,7 @@
             }
           } else {
             meta._zeroFrameSince = 0;
+            meta._vidKickCount = 0;
           }
         } catch (e) {}
         return;
