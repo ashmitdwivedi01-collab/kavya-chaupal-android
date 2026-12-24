@@ -425,6 +425,62 @@ async function handleMemberSaveDoc(req,env,ctx){
   return jr({ok:true,section,id,verifiedBy:verifiedEm,via:"worker_member_bridge"});
 }
 
+async function kcVerifyPoetDocOwnership(sa, tk, verifiedEm, exDoc) {
+  if (!verifiedEm || !exDoc) return false;
+  const exOwner = ne(exDoc.ownerEmail || exDoc.email || exDoc.authorEmail);
+  if (exOwner && exOwner === verifiedEm) return true;
+  if (Array.isArray(exDoc.linkedEmails) && exDoc.linkedEmails.some(e => ne(e) === verifiedEm)) return true;
+  try {
+    const rQ = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/poets:runQuery`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "items" }], where: { fieldFilter: { field: { fieldPath: "linkedEmails" }, op: "ARRAY_CONTAINS", value: { stringValue: verifiedEm } } }, limit: 3 } })
+    }, 4500).catch(() => null);
+    if (rQ && rQ.ok) {
+      const rows = await rQ.json().catch(() => []);
+      for (const row of (Array.isArray(rows) ? rows : [])) {
+        const pd = row && row.document ? toObj(row.document) : null;
+        if (pd && ((exOwner && ne(pd.ownerEmail || pd.email) === exOwner) || (exDoc.poet && pd.name && String(pd.name).trim() === String(exDoc.poet).trim()))) return true;
+      }
+    }
+    if (!exOwner && exDoc.poet) {
+      const rQ2 = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/poets:runQuery`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ structuredQuery: { from: [{ collectionId: "items" }], where: { fieldFilter: { field: { fieldPath: "ownerEmail" }, op: "EQUAL", value: { stringValue: verifiedEm } } }, limit: 3 } })
+      }, 4500).catch(() => null);
+      if (rQ2 && rQ2.ok) {
+        const rows2 = await rQ2.json().catch(() => []);
+        for (const row of (Array.isArray(rows2) ? rows2 : [])) {
+          const pd2 = row && row.document ? toObj(row.document) : null;
+          if (pd2 && pd2.name && String(pd2.name).trim() === String(exDoc.poet).trim()) return true;
+        }
+      }
+    }
+  } catch (eOwn) {}
+  return false;
+}
+
+async function kcPruneDeletedIdFromKvBackup(env, part, section, deletedId) {
+  if (!env || !env.KC_BHAV_KV || !part || !section || !deletedId) return;
+  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands" };
+  const arrK = secKeyMap[section];
+  if (!arrK) return;
+  try {
+    const rawBk = await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(() => null);
+    if (rawBk && rawBk.length > 40) {
+      const bkJ = JSON.parse(rawBk);
+      if (bkJ && Array.isArray(bkJ[arrK])) {
+        const beforeL = bkJ[arrK].length;
+        bkJ[arrK] = bkJ[arrK].filter(x => x && x.id !== deletedId);
+        if (bkJ[arrK].length !== beforeL) {
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
+        }
+      }
+    }
+  } catch (ePr) {}
+}
+
 async function handleMemberDeletePending(req,env){
   if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
   let b={};
@@ -441,26 +497,73 @@ async function handleMemberDeletePending(req,env){
   const docPath=`kavya_chaupal_data/${section}/items/${encodeURIComponent(id)}`;
   const exDoc=await getDoc(sa.project_id,tk,docPath).catch(()=>null);
   if(!exDoc)return jr({ok:true,deleted:false});
-  if(ne(exDoc.ownerEmail||exDoc.email)!==verifiedEm)return jr({ok:false,error:"ownership_mismatch"},403);
+  const isOwner = await kcVerifyPoetDocOwnership(sa, tk, verifiedEm, exDoc);
+  if(!isOwner)return jr({ok:false,error:"ownership_mismatch"},403);
   await fTo(`${fsBase(sa.project_id)}${docPath}`,{method:"DELETE",headers:{Authorization:`Bearer ${tk}`}},6500).catch(()=>{});
   return jr({ok:true,deleted:true});
 }
 
+// [v123 POET FULL SOVEREIGNTY]: Verified poet can permanently delete their OWN published poem (strictly ownership-locked!)
+async function handleMemberDeleteOwnPoem(req,env,ctx){
+  if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
+  let b={};
+  try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}
+  const id=String(b.id||"").trim();
+  if(!id||id.includes("/"))return jr({ok:false,error:"invalid_id"},400);
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String(b.idToken||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
+  const sa=getSA(env),tk=await getTok(sa);
+  const docPath=`kavya_chaupal_data/poems/items/${encodeURIComponent(id)}`;
+  const exDoc=await getDoc(sa.project_id,tk,docPath).catch(()=>null);
+  if(!exDoc)return jr({ok:true,deleted:false,alreadyGone:true});
+  const isOwner = await kcVerifyPoetDocOwnership(sa, tk, verifiedEm, exDoc);
+  const isAdm = isOwner ? false : await kcVerifyAdminEmail(env, verifiedEm);
+  if(!isOwner && !isAdm)return jr({ok:false,error:"ownership_mismatch"},403);
+  const r=await fTo(`${fsBase(sa.project_id)}${docPath}`,{method:"DELETE",headers:{Authorization:`Bearer ${tk}`}},8000);
+  if(!r.ok&&r.status!==404)return jr({ok:false,error:"firestore_delete_failed",status:r.status},502);
+  const originBase=new URL(req.url).origin;
+  _mc.core={b:"",t:0};
+  const pruneJob=(async()=>{
+    if(env&&env.KC_BHAV_KV){
+      await env.KC_BHAV_KV.delete("catalog_meta_core").catch(()=>{});
+      await kcPruneDeletedIdFromKvBackup(env,"core","poems",id);
+    }
+    try{const ec=caches.default;if(ec)await ec.delete(new Request(`${originBase}/catalog/core`,{method:"GET"})).catch(()=>{});}catch(e){}
+  })();
+  if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(pruneJob);else await pruneJob;
+  return jr({ok:true,section:"poems",id,deleted:true,verifiedBy:verifiedEm,via:"worker_member_delete_own_poem"});
+}
+
 const _lastPurgeKvAt={core:0,extra:0};
-async function handlePurge(req,env){
-  let tgt="both";try{const b=await req.json();if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;}catch(e){}
+async function handlePurge(req,env,ctx){
+  let tgt="both",delSec="",delId="";
+  try{
+    const b=await req.json();
+    if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;
+    if(b&&typeof b.section==="string")delSec=b.section.trim();
+    if(b&&typeof b.deletedId==="string")delId=b.deletedId.trim();
+  }catch(e){}
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
   const ps=tgt==="both"?["core","extra"]:[tgt];
   const nowP=Date.now();
   for(const p of ps){
     _mc[p]={b:"",t:0};
-    if(env&&env.KC_BHAV_KV&&(nowP-(_lastPurgeKvAt[p]||0))>15000){
-      _lastPurgeKvAt[p]=nowP;
-      await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});
+    if(env&&env.KC_BHAV_KV){
+      if((nowP-(_lastPurgeKvAt[p]||0))>15000||delId){
+        _lastPurgeKvAt[p]=nowP;
+        await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});
+      }
+      if(delSec&&delId){
+        const prTask=kcPruneDeletedIdFromKvBackup(env,p,delSec,delId);
+        if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(prTask);else await prTask;
+      }
     }
     if(ec)await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});
   }
-  return jr({ok:true,purged:ps,ts:nowP});
+  return jr({ok:true,purged:ps,prunedId:delId||undefined,ts:nowP});
 }
 async function cleanupGuests(env){
   const sa=getSA(env),tk=await getTok(sa),docs=await listDocs(sa.project_id,tk,"kavya_chaupal_data/fcm_tokens/items",2,null,300),gsL=[];
@@ -469,22 +572,91 @@ async function cleanupGuests(env){
   await Promise.all(del.map(n=>fTo(`https://firestore.googleapis.com/v1/${n}`,{method:"DELETE",headers:{Authorization:`Bearer ${tk}`}},6000).catch(()=>{})));
   return jr({ok:true,deletedGuests:del.length,remainingGuests:Math.max(0,gsL.length-del.length)});
 }
-async function getFairTokens(p,tk,emails,direct,fe){
+// [v122 MASTER ARCH — FREE CLOUDFLARE KV FCM CACHE]: Zero Firestore reads on calls/pushes + 0 redundant KV writes!
+const _fcmKvMem = new Map();
+function kcFcmKvKey(em) { return "fcm_em_v1_" + ne(em).replace(/[^a-z0-9@._\-+]/g, "_").slice(0, 96); }
+
+async function kcSaveFcmTokenKv(env, email, token, name) {
+  const em = ne(email);
+  const tk = String(token || "").trim();
+  if (!em || tk.length <= 15) return false;
+  const now = Date.now();
+  let arr = [];
+  const mem = _fcmKvMem.get(em);
+  if (mem && Array.isArray(mem.arr)) arr = mem.arr.slice();
+  else if (env && env.KC_BHAV_KV) {
+    try {
+      const raw = await env.KC_BHAV_KV.get(kcFcmKvKey(em));
+      if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) arr = parsed; }
+    } catch (e) {}
+  }
+  const prevTop = arr[0];
+  // Strictly skip KV write if same token already cached within 7 days (preserves Cloudflare 1,000 KV writes/day!)
+  if (prevTop && prevTop.token === tk && (now - Number(prevTop.updatedAt || 0)) < 7 * 86400000) {
+    _fcmKvMem.set(em, { arr, t: now });
+    return true;
+  }
+  arr = arr.filter(x => x && x.token && x.token !== tk).slice(0, 2);
+  arr.unshift({ token: tk, email: em, name: String(name || "").slice(0, 60), updatedAt: now });
+  _fcmKvMem.set(em, { arr, t: now });
+  if (_fcmKvMem.size > 400) { const fk = _fcmKvMem.keys().next().value; if (fk) _fcmKvMem.delete(fk); }
+  if (env && env.KC_BHAV_KV) {
+    try { await env.KC_BHAV_KV.put(kcFcmKvKey(em), JSON.stringify(arr), { expirationTtl: 60 * 86400 }); } catch (e) {}
+  }
+  return true;
+}
+
+async function handleFcmRegisterKv(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const ok = await kcSaveFcmTokenKv(env, b && b.email, b && b.token, b && b.name);
+  return jr({ ok }, ok ? 200 : 400, { "Cache-Control": "no-store" });
+}
+
+async function getFairTokens(p,tk,emails,direct,fe,env){
   const ce=[...new Set((emails||[]).map(ne).filter(Boolean))],ts=new Set(ce),byT=new Map(),sEm=ce.length===1?ce[0]:"";
   for(const x of(direct||[])){const c=String(x||"").trim();if(c.length>15&&!byT.has(c))byT.set(c,{docName:"",socialDocName:"",token:c,email:sEm,updatedAt:1,source:"direct"});}
+  const missingForFs=[];
   if(ts.size){
-    const[fq,sq]=await Promise.all([qEmailIn(p,tk,"kavya_chaupal_data/fcm_tokens","email",ce,fe),qEmailIn(p,tk,"kavya_chaupal_data/social_users","email",ce,fe)]);
-    const fDocs=fq.ok?fq.docs:await listDocs(p,tk,"kavya_chaupal_data/fcm_tokens/items",2,fe);
-    const sDocs=sq.ok?sq.docs:await listDocs(p,tk,"kavya_chaupal_data/social_users/items",2,fe);
+    const nowKv=Date.now();
+    await Promise.all(ce.map(async em=>{
+      const mem=_fcmKvMem.get(em);
+      if(mem&&Array.isArray(mem.arr)&&mem.arr.length&&(nowKv-mem.t)<900000){
+        for(const x of mem.arr){if(x&&x.token&&x.token.length>15&&!byT.has(x.token))byT.set(x.token,{docName:"",socialDocName:"",token:x.token,email:em,updatedAt:Number(x.updatedAt||2),source:"kv_mem"});}
+        return;
+      }
+      if(env&&env.KC_BHAV_KV){
+        try{
+          const raw=await env.KC_BHAV_KV.get(kcFcmKvKey(em));
+          if(raw){
+            const arr=JSON.parse(raw);
+            if(Array.isArray(arr)&&arr.length){
+              _fcmKvMem.set(em,{arr,t:nowKv});
+              for(const x of arr){if(x&&x.token&&x.token.length>15&&!byT.has(x.token))byT.set(x.token,{docName:"",socialDocName:"",token:x.token,email:em,updatedAt:Number(x.updatedAt||2),source:"kv_free"});}
+              return;
+            }
+          }
+        }catch(e){}
+      }
+      missingForFs.push(em);
+    }));
+  }
+  if(missingForFs.length){
+    const msSet=new Set(missingForFs);
+    const[fq,sq]=await Promise.all([qEmailIn(p,tk,"kavya_chaupal_data/fcm_tokens","email",missingForFs,fe),qEmailIn(p,tk,"kavya_chaupal_data/social_users","email",missingForFs,fe)]);
+    // [v122 ZERO-SCAN SHIELD]: NEVER fall back to 600-doc listDocs scan on error/429!
+    const fDocs=fq.ok?fq.docs:[];
+    const sDocs=sq.ok?sq.docs:[];
     for(const d of fDocs){
       const f=d&&d.fields;if(!f)continue;const t=gs(f,"token");if(t.length<=15)continue;
-      const m=[ne(gs(f,"email")),ne(gs(f,"ownerEmail")),ne(gs(f,"userEmail"))].find(x=>ts.has(x))||"";
-      if(m){const u=gn(f,"updatedAt")||2,pr=byT.get(t);if(!pr||u>=pr.updatedAt||!pr.docName)byT.set(t,{docName:d.name||(pr?pr.docName:""),socialDocName:pr?pr.socialDocName:"",token:t,email:m,updatedAt:Math.max(u,pr?pr.updatedAt:0),source:"fcm_tokens"});}
+      const m=[ne(gs(f,"email")),ne(gs(f,"ownerEmail")),ne(gs(f,"userEmail"))].find(x=>msSet.has(x))||"";
+      if(m){const u=gn(f,"updatedAt")||2,pr=byT.get(t);if(!pr||u>=pr.updatedAt||!pr.docName)byT.set(t,{docName:d.name||(pr?pr.docName:""),socialDocName:pr?pr.socialDocName:"",token:t,email:m,updatedAt:Math.max(u,pr?pr.updatedAt:0),source:"fcm_tokens"});kcSaveFcmTokenKv(env,m,t,gs(f,"name")).catch(()=>{});}
     }
     for(const d of sDocs){
       const f=d&&d.fields;if(!f)continue;const t=gs(f,"fcmToken")||gs(f,"token");if(t.length<=15)continue;
-      const m=[ne(gs(f,"email")),ne(gs(f,"ownerEmail"))].find(x=>ts.has(x))||"";
-      if(m){const u=gn(f,"fcmUpdatedAt")||gn(f,"updatedAt")||2,pr=byT.get(t);if(!pr)byT.set(t,{docName:"",socialDocName:d.name||"",token:t,email:m,updatedAt:u,source:"social_users"});else{if(!pr.socialDocName)pr.socialDocName=d.name||"";if(!pr.email)pr.email=m;}}
+      const m=[ne(gs(f,"email")),ne(gs(f,"ownerEmail"))].find(x=>msSet.has(x))||"";
+      if(m){const u=gn(f,"fcmUpdatedAt")||gn(f,"updatedAt")||2,pr=byT.get(t);if(!pr)byT.set(t,{docName:"",socialDocName:d.name||"",token:t,email:m,updatedAt:u,source:"social_users"});else{if(!pr.socialDocName)pr.socialDocName=d.name||"";if(!pr.email)pr.email=m;}kcSaveFcmTokenKv(env,m,t,gs(f,"name")).catch(()=>{});}
     }
   }
   const bk=new Map(),un=[];
@@ -2483,16 +2655,62 @@ const _ssRoomDaadMem = new Map();
 const _ssRoomPeersMem = new Map();
 const SS_ROOM_STATE_TTL_MS = 6000;
 
-function kcTrackEdgeListenerPeer(roomId, pid, now) {
+function kcTrackEdgeListenerPeer(roomId, pid, now, nameStr, handRaisedFlag) {
   let pm = _ssRoomPeersMem.get(roomId);
   if (!pm) { pm = new Map(); _ssRoomPeersMem.set(roomId, pm); }
-  if (pid && pid.length <= 80) pm.set(pid, now);
-  if (pm.size > 20) {
-    for (const [k, ts] of pm.entries()) {
-      if ((now - ts) > 95000) pm.delete(k);
-    }
+  if (pid && pid.length <= 80) {
+    const prev = pm.get(pid);
+    const prevObj = (prev && typeof prev === "object") ? prev : { peerId: pid, name: "श्रोता", handRaised: false, at: now };
+    pm.set(pid, {
+      peerId: pid,
+      name: (nameStr && String(nameStr).trim()) ? String(nameStr).trim().slice(0, 48) : (prevObj.name || "श्रोता"),
+      handRaised: (typeof handRaisedFlag === "boolean") ? handRaisedFlag : Boolean(prevObj.handRaised),
+      at: now
+    });
+  }
+  for (const [k, v] of pm.entries()) {
+    const ts = (v && typeof v === "object") ? Number(v.at || 0) : Number(v || 0);
+    if ((now - ts) > 95000) pm.delete(k);
   }
   return pm.size;
+}
+
+function kcGetEdgeListenersPreview(roomId, now) {
+  const pm = _ssRoomPeersMem.get(roomId);
+  if (!pm || !pm.size) return [];
+  const out = [];
+  for (const [k, v] of pm.entries()) {
+    const ts = (v && typeof v === "object") ? Number(v.at || 0) : Number(v || 0);
+    if ((now - ts) > 95000) { pm.delete(k); continue; }
+    out.push({
+      peerId: k,
+      name: (v && typeof v === "object" && v.name) ? v.name : "श्रोता",
+      handRaised: Boolean(v && typeof v === "object" && v.handRaised),
+      role: "listener",
+      present: true,
+      lastSeen: ts
+    });
+    if (out.length >= 48) break;
+  }
+  return out;
+}
+
+async function handleSfuRoomListenerPing(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const roomId = String((b && b.roomId) || "").trim();
+  const pid = String((b && b.peerId) || "").trim();
+  if (!roomId || !pid || roomId.includes("/") || pid.length > 80) return jr({ ok: false, error: "invalid_params" }, 400);
+  const now = Date.now();
+  if (b.remove === true) {
+    const pm = _ssRoomPeersMem.get(roomId);
+    if (pm) pm.delete(pid);
+    return jr({ ok: true, removed: true, listenerCount: pm ? pm.size : 0, ts: now }, 200, { "Cache-Control": "no-store" });
+  }
+  const hr = (typeof b.handRaised === "boolean") ? b.handRaised : undefined;
+  const cnt = kcTrackEdgeListenerPeer(roomId, pid, now, b.name || "", hr);
+  return jr({ ok: true, listenerCount: cnt, ts: now }, 200, { "Cache-Control": "no-store" });
 }
 
 async function handleSfuRoomDaad(req, env) {
@@ -2527,16 +2745,32 @@ async function handleSfuRoomState(req, env) {
   const u = new URL(req.url);
   const roomId = String(u.searchParams.get("roomId") || "").trim();
   const pid = String(u.searchParams.get("pid") || "").trim();
+  const pname = String(u.searchParams.get("pname") || "").trim();
+  const hrParam = u.searchParams.get("hr");
+  const hrBool = hrParam === "1" ? true : (hrParam === "0" ? false : undefined);
   if (!roomId || roomId.includes("/") || roomId.length > 90) {
     return jr({ ok: false, error: "invalid_room_id" }, 400, { "Cache-Control": "no-store" });
   }
   const now = Date.now();
-  const edgeOnlineListeners = kcTrackEdgeListenerPeer(roomId, pid, now);
+  const edgeOnlineListeners = kcTrackEdgeListenerPeer(roomId, pid, now, pname, hrBool);
+  const edgeLsList = kcGetEdgeListenersPreview(roomId, now);
+  const mergeLsPrev = (baseArr) => {
+    const seen = new Map();
+    for (const x of (Array.isArray(baseArr) ? baseArr : [])) {
+      if (x && x.peerId) seen.set(x.peerId, x);
+    }
+    for (const ex of edgeLsList) {
+      if (ex && ex.peerId) seen.set(ex.peerId, Object.assign({}, seen.get(ex.peerId) || {}, ex));
+    }
+    return [...seen.values()].slice(0, 48);
+  };
   const daadsNow = (_ssRoomDaadMem.get(roomId) || []).filter(x => x && (now - x.at) < 40000);
   const cached = _ssRoomStateMem.get(roomId);
   if (cached && cached.obj && (now - cached.t) < SS_ROOM_STATE_TTL_MS) {
+    const mergedPrevHit = mergeLsPrev(cached.obj.listenersPreview);
     const outHit = Object.assign({}, cached.obj, {
-      listenerCount: Math.max(Number(cached.obj.listenerCount || 0), edgeOnlineListeners),
+      listenerCount: Math.max(Number(cached.obj.listenerCount || 0), edgeOnlineListeners, mergedPrevHit.length),
+      listenersPreview: mergedPrevHit,
       recentDaads: daadsNow,
       ts: now
     });
@@ -2594,8 +2828,8 @@ async function handleSfuRoomState(req, env) {
         }
         return cleanSp;
       })(),
-      listenerCount: Math.max(Number(d.listenerCount || 0), edgeOnlineListeners),
-      listenersPreview: Array.isArray(d.listenersPreview) ? d.listenersPreview.slice(0, 32) : [],
+      listenerCount: Math.max(Number(d.listenerCount || 0), edgeOnlineListeners, edgeLsList.length),
+      listenersPreview: mergeLsPrev(d.listenersPreview),
       recentDaads: daadsNow,
       ts: now
     };
@@ -2734,32 +2968,43 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       kcClearSpeakerRemoved(roomId, peerId);
     }
     const cleanSpkObj = removeFlag ? null : Object.assign({}, rec, { peerId, present: true, leftAt: 0, lastSeen: now });
-    // 1. Update KV + Edge Memory FIRST (30ms, ZERO risk of Firestore timeout silencing a live speaker!)
-    let kvSpOk = false;
-    let kvRoom = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
-    if (!kvRoom && cachedPre && cachedPre.obj && cachedPre.obj.active !== false) {
-      kvRoom = Object.assign({ id: roomId }, cachedPre.obj);
-    }
-    if (!kvRoom) {
-      try {
-        const saH = getSA(env), tkH = await getTok(saH);
-        const fsHyd = await getDoc(saH.project_id, tkH, `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`).catch(() => null);
-        if (fsHyd && fsHyd.active !== false && fsHyd.status !== "ended") kvRoom = fsHyd;
-      } catch (eHydSp) {}
-    }
-    if (kvRoom && kvRoom.active !== false) {
-      const kvSp = (kvRoom.stageSpeakers && typeof kvRoom.stageSpeakers === "object") ? Object.assign({}, kvRoom.stageSpeakers) : {};
-      if (cachedPre && cachedPre.obj && cachedPre.obj.stageSpeakers && typeof cachedPre.obj.stageSpeakers === "object") {
-        for (const [mK, mV] of Object.entries(cachedPre.obj.stageSpeakers)) {
-          if (mK !== peerId && (!kvSp[mK] || Number((mV && mV.lastSeen) || 0) > Number((kvSp[mK] && kvSp[mK].lastSeen) || 0))) {
-            kvSp[mK] = mV;
+    // [v122 ZERO-KV-AND-FIRESTORE-BURN SHIELD]: Detect pure heartbeats where speaker state is unchanged -> update Edge RAM ONLY (0 KV writes + 0 Firestore writes!)
+    const prevSpForDiff = (cachedPre && cachedPre.obj && cachedPre.obj.stageSpeakers && cachedPre.obj.stageSpeakers[peerId]) || null;
+    const isHeartbeatOnly = !removeFlag && (Boolean(b && b.heartbeatOnly) || Boolean(prevSpForDiff &&
+      prevSpForDiff.role === cleanSpkObj.role &&
+      Boolean(prevSpForDiff.muted) === Boolean(cleanSpkObj.muted) &&
+      String(prevSpForDiff.sfuTrackName || "") === String(cleanSpkObj.sfuTrackName || "") &&
+      String(prevSpForDiff.sfuSessionId || "") === String(cleanSpkObj.sfuSessionId || "") &&
+      Boolean(prevSpForDiff.onPhoneCall) === Boolean(cleanSpkObj.onPhoneCall) &&
+      Boolean(prevSpForDiff.handRaised) === Boolean(cleanSpkObj.handRaised)));
+    // 1. Update KV ONLY on real state change (protects Cloudflare 1,000 KV writes/day free cap!); ALWAYS update Edge RAM!
+    let kvSpOk = isHeartbeatOnly;
+    if (!isHeartbeatOnly) {
+      let kvRoom = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
+      if (!kvRoom && cachedPre && cachedPre.obj && cachedPre.obj.active !== false) {
+        kvRoom = Object.assign({ id: roomId }, cachedPre.obj);
+      }
+      if (!kvRoom) {
+        try {
+          const saH = getSA(env), tkH = await getTok(saH);
+          const fsHyd = await getDoc(saH.project_id, tkH, `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`).catch(() => null);
+          if (fsHyd && fsHyd.active !== false && fsHyd.status !== "ended") kvRoom = fsHyd;
+        } catch (eHydSp) {}
+      }
+      if (kvRoom && kvRoom.active !== false) {
+        const kvSp = (kvRoom.stageSpeakers && typeof kvRoom.stageSpeakers === "object") ? Object.assign({}, kvRoom.stageSpeakers) : {};
+        if (cachedPre && cachedPre.obj && cachedPre.obj.stageSpeakers && typeof cachedPre.obj.stageSpeakers === "object") {
+          for (const [mK, mV] of Object.entries(cachedPre.obj.stageSpeakers)) {
+            if (mK !== peerId && (!kvSp[mK] || Number((mV && mV.lastSeen) || 0) > Number((kvSp[mK] && kvSp[mK].lastSeen) || 0))) {
+              kvSp[mK] = mV;
+            }
           }
         }
+        if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
+        kvRoom.stageSpeakers = kvSp;
+        kvRoom.updatedAt = now;
+        kvSpOk = await kcKvUpsertLiveRoom(env, kvRoom, false);
       }
-      if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
-      kvRoom.stageSpeakers = kvSp;
-      kvRoom.updatedAt = now;
-      kvSpOk = await kcKvUpsertLiveRoom(env, kvRoom, false);
     }
     const cached = _ssRoomStateMem.get(roomId);
     if (cached && cached.obj) {
@@ -2768,12 +3013,12 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       cached.obj.stageSpeakers = spMap;
       cached.obj.updatedAt = now;
       cached.t = now;
-    } else {
+    } else if (!isHeartbeatOnly) {
       _ssRoomStateMem.delete(roomId);
     }
-    // 2. Mirror atomically to Firestore inside isolated try/catch (never fails KV update!)
+    // 2. Mirror atomically to Firestore ONLY on real state change (0 Firestore writes on heartbeats!)
     let r = null;
-    try {
+    if (!isHeartbeatOnly) try {
       const sa = getSA(env), tk = await getTok(sa);
       const roomPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
       if (isSimpleKey) {
@@ -2960,10 +3205,14 @@ async function handleSfuRoomLeaveBeacon(req, env) {
   if (!roomId || !peerId || roomId.includes("/") || peerId.includes("/")) return jr({ ok: false, error: "invalid_params" }, 400);
   try {
     const now = Date.now();
-    // 1. Remove departed peer from KV + Edge Memory FIRST (0ms, immune to OAuth/Firestore stalls!)
-    kcMarkSpeakerRemoved(roomId, peerId, now);
     const pmL = _ssRoomPeersMem.get(roomId);
     if (pmL) pmL.delete(peerId);
+    // [v123 ZERO-QUOTA-BURN]: Pure listeners exiting never need KV or Firestore writes!
+    if (b.listenerOnly === true) {
+      return jr({ ok: true, roomId, peerId, listenerOnly: true, ts: now }, 200, { "Cache-Control": "no-store" });
+    }
+    // 1. Remove departed peer from KV + Edge Memory FIRST (0ms, immune to OAuth/Firestore stalls!)
+    kcMarkSpeakerRemoved(roomId, peerId, now);
     const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
     if (kvRoomL && kvRoomL.stageSpeakers && typeof kvRoomL.stageSpeakers === "object" && kvRoomL.stageSpeakers[peerId]) {
       delete kvRoomL.stageSpeakers[peerId];
@@ -3192,12 +3441,13 @@ export default{
         return jr({ok:Boolean(dC&&dC.ok),poemsCount:Array.isArray(dC.poems)?dC.poems.length:0,poetsCount:Array.isArray(dC.poets)?dC.poets.length:0,adminsCount:Array.isArray(dC.admins)?dC.admins.length:0,poemsComplete:dC.poemsComplete,poetsComplete:dC.poetsComplete,error:dC.error||undefined},dC&&dC.ok?200:503,{"Cache-Control":"no-store"});
       }
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
-      if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req,env);
+      if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req,env,ctx);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/admin/delete-doc")return await handleAdminDeleteDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/member/save-doc")return await handleMemberSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/member/delete-pending")return await handleMemberDeletePending(req,env);
+      if(req.method==="POST"&&path==="/member/delete-own-poem")return await handleMemberDeleteOwnPoem(req,env,ctx);
       if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
       if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
       if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
@@ -3208,12 +3458,14 @@ export default{
       if(req.method==="POST"&&path==="/sfu/room/end")return await handleSfuRoomEnd(req,env);
       if(req.method==="POST"&&path==="/sfu/room/leave")return await handleSfuRoomLeaveBeacon(req,env);
       if(req.method==="POST"&&path==="/sfu/room/daad")return await handleSfuRoomDaad(req,env);
+      if(req.method==="POST"&&path==="/sfu/room/listener")return await handleSfuRoomListenerPing(req,env);
+      if(req.method==="POST"&&path==="/fcm/register")return await handleFcmRegisterKv(req,env);
       if((req.method==="GET"||req.method==="POST"||req.method==="PUT")&&path.startsWith("/sfu/"))return await handleSfuRoute(req,env,path,ctx);
       if(req.method==="GET"){
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v120-playstore-final-v1-0-83",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v126-modular-final-v1-0-89",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
@@ -3226,7 +3478,7 @@ export default{
       }
       const dTks=Array.isArray(b.tokens)?b.tokens.filter(t=>typeof t==="string"&&t.trim().length>15):[];
       const ems=Array.isArray(b.targetEmails)?b.targetEmails:Array.isArray(b.targets)?b.targets:b.targetEmail?[b.targetEmail]:[];
-      const ce=[...new Set(ems.map(ne).filter(Boolean))],fe=[],entries=await getFairTokens(p,tk,ce,dTks,fe);
+      const ce=[...new Set(ems.map(ne).filter(Boolean))],fe=[],entries=await getFairTokens(p,tk,ce,dTks,fe,env);
       if(!entries.length)return jr({ok:true,mode:"targeted",targetEmails:ce,deliveredEmails:[],missingEmails:ce,matchedTokens:0,sent:0,failed:0,firestoreErrors:fe.length?fe:undefined,note:"No registered device tokens found"});
       const delSet=new Set(),errs=[];
       const res=await Promise.all(entries.map(async e=>{
