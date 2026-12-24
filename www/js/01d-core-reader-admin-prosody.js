@@ -2409,6 +2409,9 @@ function signOutAccount() {
     }
     if (window.KCNativeNotify && typeof window.KCNativeNotify.setLoggedInEmail === "function") window.KCNativeNotify.setLoggedInEmail("");
     localStorage.removeItem("kc_fcm_bound_email");
+    localStorage.removeItem("kc_fs_fcm_saved_v1");
+    localStorage.removeItem("kc_kv_fcm_sig_v1");
+    localStorage.removeItem("kc_web_fcm_saved_v1");
     if (typeof window.kcResetTokenSyncGuard === "function") window.kcResetTokenSyncGuard();
   } catch (e) {}
   if (auth) { auth.signOut().catch(function() {}); }

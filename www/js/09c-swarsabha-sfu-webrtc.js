@@ -601,7 +601,8 @@
     ssState.sfuCheckingSince = 0;
     ssState.sfuTrackFailMap = {};
     ssState.sfuOpQueue = Promise.resolve();
-    if (clearFirestoreFields && db && ssState.activeRoomId && ssState.myPeerId) {
+    var _amSpkCl = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    if (clearFirestoreFields && _amSpkCl && db && ssState.activeRoomId && ssState.myPeerId) {
       db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
         .collection("participants").doc(ssState.myPeerId)
         .set({ sfuActive: false, sfuSessionId: "", sfuTrackName: "" }, { merge: true }).catch(function() {});
@@ -699,15 +700,18 @@
         }
       };
 
-      // Advertise SFU session readiness to participant doc (so other SFU users skip P2P immediately!)
-      if (db && ssState.activeRoomId && ssState.myPeerId) {
+      // [v129 ZERO-LISTENER-SFU-WRITE]: Only Stage Speakers publish SFU tracks -> Listeners NEVER write sfuSessionId to Firestore!
+      if (ssState.activeRoomId && ssState.myPeerId) {
         if (ssState.participants && ssState.participants[ssState.myPeerId]) {
           ssState.participants[ssState.myPeerId].sfuActive = true;
           ssState.participants[ssState.myPeerId].sfuSessionId = ssState.sfuSessionId;
         }
-        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-          .collection("participants").doc(ssState.myPeerId)
-          .set({ sfuActive: true, sfuSessionId: ssState.sfuSessionId, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
+        var _amSpkSfu = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+        if (_amSpkSfu && db) {
+          db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+            .collection("participants").doc(ssState.myPeerId)
+            .set({ sfuActive: true, sfuSessionId: ssState.sfuSessionId, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
+        }
       }
 
       // Close redundant P2P connections with other SFU-capable peers & start SFU track sync!

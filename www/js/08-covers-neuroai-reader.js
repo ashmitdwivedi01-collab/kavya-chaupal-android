@@ -2552,34 +2552,36 @@
     }).catch(function() { return { items: [], totalAll: 0 }; });
   }
 
+  // [v129 ZERO-VAULT-READ-BURN]: Serve Saraswat Art Vault 100% from Cloudflare Worker Edge Cache (0 Firestore reads per click!)
+  // Fall back to direct Firestore ONLY if Worker failed/returned empty (and cache result for 5 min).
+  var _kcFsVaultCache = { ts: 0, all: null };
   function kcFetchVaultMerged(catId) {
     var wBase = window.kcGetWorkerBaseForBhavArt();
-    var wUrl = wBase + "/bhav-gallery?cat=" + encodeURIComponent(catId || "__ALL__") + "&t=" + Date.now();
-    var pWorker = fetch(wUrl, { cache: "no-store" })
+    var wUrl = wBase + "/bhav-gallery?cat=" + encodeURIComponent(catId || "__ALL__");
+    return fetch(wUrl, { cache: "no-store" })
       .then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
-      .catch(function() { return null; });
-    var pFs = kcFetchVaultFromFirestoreDirect(catId || "__ALL__");
-    return Promise.all([pWorker, pFs]).then(function(pair) {
-      var wd = pair[0];
-      var fd = pair[1] || { items: [], totalAll: 0 };
-      var wItems = (wd && wd.ok && Array.isArray(wd.items)) ? wd.items : [];
-      var fItems = Array.isArray(fd.items) ? fd.items : [];
-      var merged = [];
-      var seen = {};
-      var pushUnique = function(it) {
-        if (!it || !it.url) return;
-        var key = String(it.id || it.url);
-        if (seen[key] || seen[it.url]) return;
-        seen[key] = true;
-        seen[it.url] = true;
-        merged.push(Object.assign({ isVault: true }, it));
-      };
-      // Prefer Firestore-fresh items first so newly uploaded admin images ALWAYS appear instantly!
-      fItems.forEach(pushUnique);
-      wItems.forEach(pushUnique);
-      var totalAll = Math.max(Number((wd && wd.totalVaultImages) || 0), Number(fd.totalAll || 0), merged.length);
-      return { items: merged, totalAll: totalAll, hasMore: !!(wd && wd.hasMore) };
-    });
+      .catch(function() { return null; })
+      .then(function(wd) {
+        var wItems = (wd && wd.ok && Array.isArray(wd.items)) ? wd.items : [];
+        if (wd && wd.ok && (wItems.length > 0 || Number(wd.totalVaultImages || 0) > 0)) {
+          return {
+            items: wItems.map(function(it) { return Object.assign({ isVault: true }, it); }),
+            totalAll: Math.max(Number(wd.totalVaultImages || 0), wItems.length),
+            hasMore: !!wd.hasMore
+          };
+        }
+        var nowV = Date.now();
+        if (_kcFsVaultCache.all && (nowV - _kcFsVaultCache.ts) < 300000) {
+          var fltC = (!catId || catId === "__ALL__" || catId === "all") ? _kcFsVaultCache.all : _kcFsVaultCache.all.filter(function(it) { return it.cat === catId; });
+          return { items: fltC, totalAll: _kcFsVaultCache.all.length, hasMore: false };
+        }
+        return kcFetchVaultFromFirestoreDirect("__ALL__").then(function(fd) {
+          var allF = (fd && Array.isArray(fd.items)) ? fd.items : [];
+          _kcFsVaultCache = { ts: Date.now(), all: allF };
+          var fltF = (!catId || catId === "__ALL__" || catId === "all") ? allF : allF.filter(function(it) { return it.cat === catId; });
+          return { items: fltF, totalAll: allF.length, hasMore: false };
+        });
+      });
   }
 
   function kcSaveVaultItemReliable(cat, title, urlOrData, adminEmail) {

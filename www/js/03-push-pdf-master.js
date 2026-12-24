@@ -87,10 +87,17 @@
       }
       var token = await kcFcmMessaging.getToken({ vapidKey: vapid, serviceWorkerRegistration: reg });
       if (token && state.currentUser && state.currentUser.email) {
-        try { localStorage.setItem(KC_PUSH_TOKEN_KEY, token); } catch (e) {}
         var em = state.currentUser.email.toLowerCase().trim();
+        var _wSig = em + "|" + token;
+        var _skipWebFcm = false;
+        try {
+          var _prevW = JSON.parse(localStorage.getItem("kc_web_fcm_saved_v1") || "null");
+          if (_prevW && _prevW.sig === _wSig && (Date.now() - Number(_prevW.at || 0)) < 7 * 86400000) _skipWebFcm = true;
+          localStorage.setItem(KC_PUSH_TOKEN_KEY, token);
+        } catch (e) {}
         var docId = "web_" + em.replace(/[^a-zA-Z0-9_@.-]/g, "_");
-        if (db) {
+        if (db && !_skipWebFcm) {
+          try { localStorage.setItem("kc_web_fcm_saved_v1", JSON.stringify({ sig: _wSig, at: Date.now() })); } catch (e2) {}
           db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(docId).set({
             email: em,
             ownerEmail: em,

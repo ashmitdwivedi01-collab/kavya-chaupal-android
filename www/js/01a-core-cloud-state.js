@@ -1645,7 +1645,8 @@ function initFirebaseSync() {
   window.kcPurgeEdgeCatalog = function(section, deletedId) {
     try {
       var coreCols = { settings: 1, poems: 1, poets: 1, admins: 1, custom_riddles: 1, custom_sahityakars: 1 };
-      var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, comments: 1, follows: 1, social_users: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
+      // [v127 ZERO-REBUILD-STORM]: Routine comments/follows/social_users NEVER wipe /catalog/extra KV (prevents 1,000-read Firestore rebuilds!)
+      var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
       var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : (extraCols[section] ? "extra" : ""));
       if (!part) return;
       // [v123 ZERO-RESURRECTION DELETE]: When deleting a doc, prune it immediately from KV backup too!
@@ -1889,7 +1890,8 @@ function initFirebaseSync() {
       kcOneShotCollection("admins", "admins", "order");
     }
     if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false);
-    if (state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
+    // [v127 ZERO-BOOT-READ SHIELD]: Only query personal poems directly on boot if Edge catalog failed or cache is empty (My Corner fetches on-demand!)
+    if ((!edgeLoadedOk || !hasAnyPoemsNow) && state.currentUser && state.currentUser.email && typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
       window.kcFetchMyPoemsDirectlyFromFirestore(state.currentUser.email);
     }
   }, 7500);

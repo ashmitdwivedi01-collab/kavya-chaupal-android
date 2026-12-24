@@ -171,7 +171,7 @@
     }
   });
 
-  window.ssRefreshLiveRoomsNow = function() {
+  window.ssRefreshLiveRoomsNow = function(forceFresh) {
     var applyRooms = function(rawList) {
       var liveNow = [], tNow = Date.now();
       (rawList || []).forEach(function(d) {
@@ -186,8 +186,9 @@
       var ov = document.getElementById("kc-ss24-overlay");
       if (ov && ov.classList.contains("open") && !ssState.activeRoomId && !window.__KC_SS_ACTIVE_ROOM_ID__) renderSwarSabhaLobby();
     };
-    // Hit 12s Cloudflare Edge Cache first (scales to 10,000+ viewers with near-zero Firestore reads!)
-    fetch(ssGetWorkerBaseUrl() + "/swarsabha/lobby?fresh=1", { method: "GET", cache: "no-store" })
+    // [v128 SEALED EDGE LOBBY]: Routine homepage checks hit 15s Edge RAM/KV cache (0 Firestore reads!); ?fresh=1 ONLY on explicit refresh!
+    var lobUrl = ssGetWorkerBaseUrl() + "/swarsabha/lobby" + (forceFresh === true ? "?fresh=1" : "");
+    fetch(lobUrl, { method: "GET", cache: "no-store" })
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(j) {
         if (j && j.ok && Array.isArray(j.rooms)) {
@@ -244,13 +245,12 @@
         ssState._lastRoomPollAt = 0;
         var rIdOn = ssState.activeRoomId;
         var mPidOn = ssState.myPeerId;
-        if (db && mPidOn) {
+        var _amSpkOn = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+        if (_amSpkOn && db && mPidOn) {
           db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(rIdOn)
             .collection("participants").doc(mPidOn)
             .set({ present: true, leftAt: 0, lastSeen: ssServerNow(), role: ssState.myRole, muted: ssState.muted }, { merge: true }).catch(function() {});
-          if (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker") {
-            ssPublishSelfToStageSpeakersMap(false);
-          }
+          ssPublishSelfToStageSpeakersMap(false);
         }
         var curIcs = (ssState.sfuPc && ssState.sfuPc.iceConnectionState) || "";
         if (!ssState.sfuActive || curIcs !== "connected") {
@@ -264,7 +264,8 @@
     window.addEventListener("pagehide", function() {
       if (ssState.activeRoomId && ssState.myPeerId) {
         try {
-          var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId });
+          var _isStgPh = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+          var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, listenerOnly: !_isStgPh });
           if (navigator.sendBeacon) navigator.sendBeacon(ssGetWorkerBaseUrl() + "/sfu/room/leave", new Blob([payloadL], { type: "text/plain" }));
         } catch (eLv) {}
       }
@@ -563,7 +564,7 @@
     body.innerHTML =
       justEndedHtml +
       '<div class="ss-mandap-card">' +
-        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px;"><div class="font-royal" style="font-size:19px; color:#FCE49C;">🔴 सजीव स्वर-सभाएँ (' + ssState.rooms.length + ')</div><button type="button" class="ss-hdr-pill" onclick="window.ssRefreshLiveRoomsNow(); if(typeof showToast===\'function\')showToast(\'🔄 सजीव सभाएँ रिफ़्रेश हो रही हैं…\')">🔄 रिफ़्रेश</button></div>' +
+        '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px;"><div class="font-royal" style="font-size:19px; color:#FCE49C;">🔴 सजीव स्वर-सभाएँ (' + ssState.rooms.length + ')</div><button type="button" class="ss-hdr-pill" onclick="window.ssRefreshLiveRoomsNow(true); if(typeof showToast===\'function\')showToast(\'🔄 सजीव सभाएँ रिफ़्रेश हो रही हैं…\')">🔄 रिफ़्रेश</button></div>' +
         roomsHTML +
       '</div>' +
       (function() {
@@ -1416,8 +1417,8 @@
             if (lsCntH !== Number((ssState.activeRoom && ssState.activeRoom.listenerCount) || -1) && (!ssState._lastLsSyncAt || (nowLsM - ssState._lastLsSyncAt) > 18000)) {
               ssState._lastLsSyncAt = nowLsM;
               var lsPrev = lsListH.slice(0, 24).map(function(x) { return { peerId: x.peerId, name: x.name || "श्रोता" }; });
+              // [v127 ZERO-FANOUT]: Broadcast listenerCount/preview via FREE Cloudflare Edge RAM ONLY (0 Firestore writes & 0 speaker fan-out reads!)
               ssSyncRoomMetaToEdge({ listenerCount: lsCntH, listenersPreview: lsPrev });
-              roomRef.set({ listenerCount: lsCntH, listenersPreview: lsPrev }, { merge: true }).catch(function() {});
             }
           }
           syncWebRTCPeers();

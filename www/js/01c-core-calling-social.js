@@ -2406,10 +2406,14 @@ window.kcIsCallRoomDismissed = function(roomId) {
   return !!(ts && (Date.now() - ts) < 600000);
 };
 
+var _kcIncomingCallsBoundEmail = "";
 function listenForIncomingCalls(myEmail) {
   var me = normConfEmail(myEmail);
   if (!db || !me) return;
+  // [v128 ZERO-DUP-BOOT-SUB]: Never tear down & re-subscribe the exact same email 3x during boot!
+  if (incomingCallsUnsub && _kcIncomingCallsBoundEmail === me) return;
   if (incomingCallsUnsub) { try { incomingCallsUnsub(); } catch (e) {} incomingCallsUnsub = null; }
+  _kcIncomingCallsBoundEmail = me;
 
   // [v122 MASTER ARCH — DUAL-SCOPED ZERO-FANOUT CALL LISTENER]:
   // 1) Ringing-only listener (`status == "ringing"`): 100% compatible with v1.0.0/v1.0.1 callers, ZERO reads during ongoing connected calls!
@@ -2500,6 +2504,7 @@ function listenForIncomingCalls(myEmail) {
   }, function() {});
 
   incomingCallsUnsub = function() {
+    _kcIncomingCallsBoundEmail = "";
     try { _unsubRing(); } catch (e1) {}
     try { _unsubMine(); } catch (e2) {}
   };

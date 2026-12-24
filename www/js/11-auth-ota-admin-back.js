@@ -2071,7 +2071,14 @@
     var nowMs = Date.now();
     var tokenSig = tk + "|" + finalEm;
 
-    // Anti-loop shield: non-forced saves throttled to 10 min; forced saves still have 3s safety debounce!
+    // [v127 7-DAY PERSISTENT FCM DEDUPE]: Eliminates 2 redundant Firestore writes on every single app launch!
+    var _skipFsFcmWrite = false;
+    try {
+      var _prevFsFcm = JSON.parse(localStorage.getItem("kc_fs_fcm_saved_v1") || "null");
+      if (!forceNow && _prevFsFcm && _prevFsFcm.sig === tokenSig && (nowMs - Number(_prevFsFcm.at || 0)) < 7 * 86400000) {
+        _skipFsFcmWrite = true;
+      }
+    } catch (eLsFcm) {}
     if (!forceNow && _kcLastSavedTokenSig === tokenSig && (nowMs - _kcLastTokenWriteAt) < 600000) {
       return;
     }
@@ -2115,6 +2122,7 @@
         }
       }
     } catch (eKvTk) {}
+    if (_skipFsFcmWrite) return;
     db.collection(ROOT_COL).doc("fcm_tokens").collection("items").doc(docId).set({
       token: tk,
       email: finalEm,
@@ -2126,7 +2134,10 @@
       updatedAt: nowMs
     }, { merge: true }).then(function() {
       window.__KC_LAST_TOKEN_SAVED__ = { email: finalEm, at: Date.now() };
-      try { localStorage.setItem("kc_fcm_bound_email", finalEm); } catch (e) {}
+      try {
+        localStorage.setItem("kc_fcm_bound_email", finalEm);
+        localStorage.setItem("kc_fs_fcm_saved_v1", JSON.stringify({ sig: tokenSig, at: nowMs }));
+      } catch (e) {}
     }).catch(function(err) {
       _kcLastSavedTokenSig = "";
       window.__KC_LAST_TOKEN_ERR__ = String((err && err.message) || err || "write_failed");
@@ -2789,12 +2800,14 @@
   }
 
   function checkRingingCallsNow() {
+    // [v128 ZERO-REDUNDANT-POLL]: Skip completely when real-time incomingCallsUnsub is already active!
+    if (window.incomingCallsUnsub) return;
     if (document.visibilityState === "hidden") return;
     if (window.chaupalSocialState && chaupalSocialState.activeCallSession) return;
     var me = getActiveEmail();
     if (!window.db || !me || typeof ROOT_COL === "undefined") return;
     db.collection(ROOT_COL).doc("live_calls").collection("rooms")
-      .where("status", "in", ["ringing", "connected"])
+      .where("status", "==", "ringing")
       .get()
       .then(function(snap) {
         var nowTs = Date.now();

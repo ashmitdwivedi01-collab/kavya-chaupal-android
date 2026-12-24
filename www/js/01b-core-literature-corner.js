@@ -66,7 +66,8 @@ function kcReconcileHistoricalViewsOnce() {
       }
     }
   });
-  if (!toHeal.length || _kcBackfillStarted || !db) return;
+  // [v128 ZERO-NONADMIN-BACKFILL]: Only verified Admins commit historical view backfill writes (regular users get local floor at 0 writes!)
+  if (!toHeal.length || _kcBackfillStarted || !db || !(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) return;
   _kcBackfillStarted = true;
   try {
     var batch = db.batch();
@@ -144,8 +145,11 @@ function kcCheckAndMarkDailyImp(key) {
     } catch (e) {}
   }
   if (_kcDailySeenImpCache.m[key]) return false;
-  if (_kcSessionImpWrites >= 6) return false;
+  // [v127 ZERO-SCROLL-BURN]: Cap passive scroll Firestore writes to max 2/day/device (real poem opens ALWAYS count 100%!)
+  var _dayImpW = Number(_kcDailySeenImpCache.w || 0);
+  if (_kcSessionImpWrites >= 2 || _dayImpW >= 2) return false;
   _kcSessionImpWrites++;
+  _kcDailySeenImpCache.w = _dayImpW + 1;
   _kcDailySeenImpCache.m[key] = 1;
   try {
     var keys = Object.keys(_kcDailySeenImpCache.m);
@@ -685,8 +689,8 @@ function sendMemberPresenceHeartbeat(isLeaving) {
   var uObj = state.currentUser;
   if (!uObj || !uObj.email) return;
   var nowTs = Date.now();
-  // [v91 Quota & KV Shield] 2-minute rate-limit + NEVER purge /catalog/extra KV cache on routine presence ticks!
-  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 120000)) {
+  // [v127 Quota & KV Shield] 8-minute rate-limit on app-switch + NEVER purge /catalog/extra KV cache on routine presence ticks!
+  if (!isLeaving && _kcLastHeartbeatSentAt && (nowTs - _kcLastHeartbeatSentAt < 480000)) {
     return;
   }
   _kcLastHeartbeatSentAt = nowTs;

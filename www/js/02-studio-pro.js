@@ -1153,7 +1153,7 @@
 
   // Load saved local & cloud real MP3 library on boot
   loadAllSavedMusicTracks();
-  setTimeout(syncCloudOfficialMusic, 1200);
+  // [v128 ZERO-BOOT-READ]: studio_music arrives at 0 Firestore reads via Edge /catalog/extra (on-demand sync in Studio/Music drawer only!)
 
 /* ---------------- 5. ZERO-FREEZE NATIVE HARDWARE CAMERA, ANTI-ZOOM & RECORDING ENGINE ---------------- */
   var hostCamStream = null;
@@ -4435,6 +4435,7 @@
       closeStudioReviewOverlay(true);
       stopMultiGuestMixer(true);
       stopStudioCamera();
+      if (openRoomsUnsub) { try { openRoomsUnsub(); } catch (eOr) {} openRoomsUnsub = null; }
     }
   };
 

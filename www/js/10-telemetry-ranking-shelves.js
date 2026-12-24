@@ -350,7 +350,8 @@
         }).catch(function() {});
       } catch (eSq) {}
       window.kcApplyEdgeTelemetryData(statsDoc, dailyRows);
-      if (typeof window.kcLoadAdminTelemetryLogsNow === "function") window.kcLoadAdminTelemetryLogsNow(true);
+      var _isAdmTel = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || !!(window.state && state.adminUnlocked);
+      if (_isAdmTel && typeof window.kcLoadAdminTelemetryLogsNow === "function") window.kcLoadAdminTelemetryLogsNow(true);
       refreshAdminMonitorIfOpen();
       if (showDoneToast && typeof showToast === "function") showToast("🔄 लाइव विजिट्स, ऑनलाइन सदस्य व स्वर-सभा उपस्थिति ताज़ा हुई ✓");
     }).catch(function() {});
@@ -369,11 +370,8 @@
   });
 
   function initTelemetryCloudSync() {
-    setTimeout(function() {
-      if (typeof window.kcRefreshLiveTelemetryFromCloud === "function") {
-        window.kcRefreshLiveTelemetryFromCloud(false);
-      }
-    }, 2400);
+    // [v127 ZERO-BOOT-READ SHIELD]: Eliminated automatic 186-read Firestore telemetry scan on every app boot!
+    // Visitors & daily stats arrive at 0 Firestore reads via Cloudflare Edge /catalog/core; live Firestore refresh runs on-demand in Admin Monitor.
   }
 
   // Prominent Flashing Top Visitor Counter Bar
@@ -1556,7 +1554,8 @@
                 window.kcApplyCoverUrlToAllDomNodes(pid, u);
               }
             } else {
-              setTimeout(function() { delete window._kcAiEnqueued[pid]; }, 12000);
+              // [v130 ZERO-RETRY-STORM]: Remember cache miss for this session instead of re-polling /bhav-art every 12s!
+              window._kcAiEnqueued[pid] = "miss";
             }
           }).finally(function() {
             window._kcAiActive = Math.max(0, window._kcAiActive - 1);
