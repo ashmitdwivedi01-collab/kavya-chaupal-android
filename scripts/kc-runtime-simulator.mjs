@@ -140,13 +140,16 @@ function runSuiteA_SwarSabha() {
   let v3 = ctx.ssComputeSafeRemoteVolume();
   assertSim(v1 < 1.0 && v2 < v1 && v3 >= 0.62 && v3 < 0.78, `Suite A2: 10 open-mic speakers must smoothly glide toward 0.62 (got ${v1}, ${v2}, ${v3})`);
 
-  // A3: Clock-Skew-Invariant Mute Floor (fast phone clock +5 min synced back -> Admin Mute-All STILL works!)
+  // A3: Clock-Skew-Invariant Mute Floor (phone clock +5 min ahead of real Cloudflare server time -> Admin Mute-All STILL works!)
   const realNow = Date.now();
+  const realServerTs = realNow - 300000; // Cloudflare real server time is 5 min behind this fast phone clock
   ctx.ssState.serverClockOffsetMs = 0;
-  ctx.ssState.joinedAtServerMs = realNow + 300000; // Phone clock was 5 min fast before sync!
-  ctx.ssState.lastMuteAllAt = realNow + 300000;
-  ctx.ssSyncServerClock(realNow); // Syncs real Cloudflare time -> shifts floors cleanly!
-  assertSim(ctx.ssState.lastMuteAllAt <= realNow + 2000, `Suite A3: ssSyncServerClock must clamp fast-clock lastMuteAllAt (got delta=${ctx.ssState.lastMuteAllAt - realNow})`);
+  ctx.ssState.joinedAtServerMs = realNow; // Recorded using fast phone clock before sync
+  ctx.ssState.lastMuteAllAt = realNow;
+  ctx.ssSyncServerClock(realServerTs); // Syncs real Cloudflare serverTs -> deltaOff ≈ -300000 -> shifts & clamps floors cleanly!
+  assertSim(ctx.ssState.joinedAtServerMs <= realServerTs + 2000 && ctx.ssState.lastMuteAllAt <= realServerTs + 2000,
+    `Suite A3: ssSyncServerClock must clamp fast-clock joinedAt/lastMuteAllAt (got delta=${ctx.ssState.lastMuteAllAt - realServerTs})`);
+  ctx.ssState.serverClockOffsetMs = 0;
 
   // A4: Co-Host <-> Speaker Role Transition PRESERVES live unmuted mic (zero mic-flip glitch!)
   const hostId = ctx.ssGetMyIdentity().peerId;
