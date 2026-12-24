@@ -5,7 +5,7 @@ import os, re, shutil, base64
 # 0. Backup ALL Direct-APK files (native + web) so Step 10 Direct APK/OTA stays untouched
 bk_pairs = [
   "www/index.html",
-  "www/js/01-core-app.js",
+  "www/js/01b-core-literature-corner.js",
   "www/js/03-push-pdf-master.js",
   "www/js/11-auth-ota-admin-back.js",
   "android/app/src/main/AndroidManifest.xml",
@@ -55,8 +55,8 @@ if s5_m in j11_src and s6_m in j11_src:
 with open(j11_p, "w", encoding="utf-8") as f:
   f.write(j11_src)
 
-# 1C. Sanitize www/js/01-core-app.js & www/js/03-push-pdf-master.js (ZERO external PDF.js CDN URLs or script injection in Play .aab!)
-for _pdf_js_p in ["www/js/01-core-app.js", "www/js/03-push-pdf-master.js"]:
+# 1C. Sanitize www/js/01b-core-literature-corner.js & www/js/03-push-pdf-master.js (ZERO external PDF.js CDN URLs or script injection in Play .aab!)
+for _pdf_js_p in ["www/js/01b-core-literature-corner.js", "www/js/03-push-pdf-master.js"]:
   if os.path.exists(_pdf_js_p):
     _ptxt = open(_pdf_js_p, "r", encoding="utf-8").read()
     _ptxt = re.sub(

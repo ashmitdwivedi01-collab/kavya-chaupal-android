@@ -228,7 +228,7 @@ function runSuite2_TukantQafiya() {
    SUITE 3: REAL RUNTIME WEBM BINARY FINALIZER SUITE (09-swarsabha)
    ============================================================================ */
 async function runSuite3_WebmFinalizer() {
-  const src09 = readRel("www/js/09-swarsabha-and-engagement.js");
+  const src09 = readRel("www/js/09b-swarsabha-state-recorder.js");
   const mFn = src09.match(/(  function kcFinalizeWebmBlob\(blob, fallbackDurMs\) \{[\s\S]*?\n  \})/);
   assertOk(Boolean(mFn), "Could not locate kcFinalizeWebmBlob in 09-swarsabha-and-engagement.js");
   if (!mFn) return;
@@ -322,7 +322,7 @@ async function runSuite3_WebmFinalizer() {
    SUITE 4: PERMANENT POEM COVER PRIORITY & ZERO-REGRESSION LAW (v103+)
    ============================================================================ */
 function runSuite4_PermanentCoverLaw() {
-  const s01 = readRel("www/js/01-core-app.js");
+  const s01 = readRel("www/js/01a-core-cloud-state.js");
   const mPerm = s01.match(/(window\.kcGetPermanentCoverUrl = function\(poem\) \{[\s\S]*?\n\};)/);
   assertOk(Boolean(mPerm), "Could not locate kcGetPermanentCoverUrl in 01-core-app.js");
   if (mPerm) {
