@@ -83,7 +83,8 @@ jobs:
           done
           python3 scripts/kc-regression-shield.py
           node scripts/kc-behavioral-verifier.mjs
-          echo "ALL 17 JS MODULES & REGRESSION SHIELD PASSED!"
+          node scripts/kc-runtime-simulator.mjs
+          echo "ALL 24 MODULAR JS FILES, REGRESSION SHIELD & RUNTIME STATE-MACHINE SIMULATOR PASSED!"
 
       - name: 7. Sync Web App into Android Native Project
         run: |
@@ -101,7 +102,7 @@ jobs:
       - name: 9. Upload Ready-to-Install APK
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v1.0.1-APK
+          name: KavyaChaupal-v1.0.2-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
       - name: 9B. Build 100% Google Play Store Compliant Android App Bundle (.aab — API 36, Clean Bytecode & Web Assets)
@@ -124,7 +125,7 @@ jobs:
             keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -E "SHA1:|SHA256:" || true
           fi
           cd ..
-          for f in www/index.html www/js/01-core-app.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/build.gradle; do
+          for f in www/index.html www/js/01b-core-literature-corner.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/build.gradle; do
             if [ -f "/tmp/kc_direct_bak/${f}" ]; then
               mv "/tmp/kc_direct_bak/${f}" "${f}"
             fi
@@ -134,7 +135,7 @@ jobs:
       - name: 9C. Upload Google Play Store App Bundle (.aab)
         uses: actions/upload-artifact@v4
         with:
-          name: KavyaChaupal-v1.0.1-PlayStore-AAB
+          name: KavyaChaupal-v1.0.2-PlayStore-AAB
           path: android/app/build/outputs/bundle/**/*.aab
 
       - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
