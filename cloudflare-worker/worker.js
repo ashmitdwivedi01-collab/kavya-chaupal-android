@@ -80,6 +80,8 @@ async function handleCatalog(part,req,env,ctx){
   const cc=fresh?"no-store, max-age=0":`public, max-age=120, s-maxage=600, stale-while-revalidate=3600`;
   const mk=(b,x)=>new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"X-KC-Cache":x})});
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
+  // [v131 FRESH-REFRESH SHIELD]: Coalesce/rate-limit manual ?fresh=1 bursts to max 1 rebuild per 30s (Admin saves/deletes still zero _mc[part].t immediately!)
+  if(fresh&&_mc[part].b&&(now-_mc[part].t)<30000)return mk(_mc[part].b,"HIT-FRESH-COOLDOWN");
   let ec=null;try{ec=caches.default;}catch(e){}
   if(!fresh&&ec){const h=await ec.match(ck);if(h){const txt=await h.text();_mc[part]={b:txt,t:now};return mk(txt,"HIT-EDGE");}}
   // GLOBAL KV-FIRST SHIELD (4-hour TTL across ALL Cloudflare PoPs -> cuts 90%+ daily Firestore reads!)
@@ -97,7 +99,7 @@ async function handleCatalog(part,req,env,ctx){
       }
     }catch(eKvCat){}
   }
-  if(!fresh&&_inf[part]){const sb=await _inf[part];if(sb)return mk(sb,"HIT-COALESCED");}
+  if(_inf[part]){const sb=await _inf[part];if(sb)return mk(sb,"HIT-COALESCED");}
   const readBestBackup=async()=>{
     let best=null,bestCnt=-1,bestTag="";
     const consider=(txt,tag)=>{
@@ -118,7 +120,7 @@ async function handleCatalog(part,req,env,ctx){
     if(bk){_mc[part]={b:bk.txt,t:now};return mk(bk.txt,bk.tag+"-ON-429");}
     return jr({ok:false,error:"firestore_quota_exceeded_429",details:fe.slice(0,4)},503);
   };
-  let resF=null;if(!fresh)_inf[part]=new Promise(r=>{resF=r;});
+  let resF=null;_inf[part]=new Promise(r=>{resF=r;});
   const fin=v=>{if(resF){try{resF(v);}catch(e){}resF=null;}_inf[part]=null;};
   try{
     const sa=getSA(env),tk=await getTok(sa),p=sa.project_id,fe=[];let pay=null;
@@ -1574,7 +1576,7 @@ function kcCleanImgUrl(u) {
 
 async function kcGetFreeAiCfg(env) {
   const now = Date.now();
-  if (_aiCfgCache.cfg && (now - _aiCfgCache.t) < 300000) return _aiCfgCache.cfg;
+  if (_aiCfgCache.cfg && (now - _aiCfgCache.t) < 1800000) return _aiCfgCache.cfg;
   const cld = [];
   const addCld = (n, p) => { n = String(n || "").trim(); p = String(p || "").trim(); if (n && p && !cld.some(x => x.name === n && x.preset === p)) cld.push({ name: n, preset: p }); };
   let geminiKey = String((env && env.GEMINI_API_KEY) || "").trim();
@@ -2261,7 +2263,7 @@ async function handleBhavArt(req, env, ctx) {
   const selfUrl = `${u.origin}/bhav-art/img/${artKey}`;
 
   const cacheOnly = !!b.cacheOnly;
-  const kcHasStoredArt = async (k) => {
+  const kcHasStoredArt = async (k, skipFs) => {
     if (!k) return "";
     if (env && env.KC_BHAV_KV) {
       try {
@@ -2269,9 +2271,25 @@ async function handleBhavArt(req, env, ctx) {
         if (kvMeta && kvMeta.value && kvMeta.value.byteLength > 200) return "kv_permanent";
       } catch (e) {}
     }
-    if (await kcReadFsVault(env, k)) return "firestore_permanent";
+    if (!skipFs && (await kcReadFsVault(env, k))) return "firestore_permanent";
     return "";
   };
+
+  // [v130 ZERO-PASSIVE-FIRESTORE-READ]: Passive browsing (`cacheOnly: true`) checks ONLY Cloudflare KV & R2 (0 Firestore reads!)
+  if (!force && cacheOnly) {
+    if (env && env.KC_MEDIA_BUCKET) {
+      try {
+        if (await env.KC_MEDIA_BUCKET.head(r2Key)) {
+          return jr({ ok: true, cached: true, permanent: true, storage: "r2", url: `${u.origin}/media/${r2Key}` });
+        }
+      } catch (e) {}
+    }
+    const kvDirectHit = await kcHasStoredArt(artKey, true);
+    if (kvDirectHit) {
+      return jr({ ok: true, cached: true, permanent: true, storage: kvDirectHit, url: selfUrl });
+    }
+    return jr({ ok: false, cacheMiss: true, error: "cached_cover_not_found" }, 404);
+  }
 
   // 1. Verified permanent saved painting (KV FIRST, then R2/CDN/Firestore) returns immediately with ZERO AI quota used!
   if (!force) {
@@ -2412,7 +2430,7 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
 
 // ==================== CLOUDFLARE REALTIME SFU PROXY + 12s EDGE LOBBY (SCALES TO THOUSANDS!) ====================
 let _ssLobbyMem = { b: "", t: 0 };
-const SS_LOBBY_TTL_MS = 3000;
+const SS_LOBBY_TTL_MS = 15000;
 
 
 // ==================== CLOUDFLARE SFU 900 GB ZERO-BILL HARD CIRCUIT BREAKER ====================
@@ -3277,7 +3295,9 @@ async function handleSwarSabhaLobbyEdge(req, env, ctx) {
       }
     }
     let fsQuotaHit = false;
-    try {
+    // [v128 SEALED KV-FIRST LOBBY]: When Cloudflare KV is bound & not force-refreshed, serve 100% from KV/RAM (0 Firestore reads!)
+    const needFsLobbyQuery = force || !(env && env.KC_BHAV_KV);
+    if (needFsLobbyQuery) try {
       const sa = getSA(env), tk = await getTok(sa);
       // ZERO-WASTE QUERY: Fetch ONLY `active == true` rooms via Firestore :runQuery (1-3 reads instead of scanning 240 historical rooms!)
       const rq = await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/swarsabha_rooms:runQuery`, {
@@ -3465,7 +3485,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v126-modular-final-v1-0-89",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v131-final-locked-v1-0-94",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
