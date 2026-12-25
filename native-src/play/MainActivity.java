@@ -50,6 +50,7 @@ public class MainActivity extends BridgeActivity {
     private final Map<String, File> kcVidFiles = new ConcurrentHashMap<>();
     private final Map<String, String> kcVidMimes = new ConcurrentHashMap<>();
     private AudioFocusRequest kcCallAudioFocusReq = null;
+    private AudioFocusRequest kcListenerAudioFocusReq = null;
     private volatile boolean kcGsmCallInterrupted = false;
     private boolean kcInCallAudioMode = false;
     private final AudioManager.OnAudioFocusChangeListener kcAudioFocusListener = new AudioManager.OnAudioFocusChangeListener() {
@@ -86,7 +87,7 @@ public class MainActivity extends BridgeActivity {
             } else if (focusChange == AudioManager.AUDIOFOCUS_GAIN) {
                 if (kcGsmCallInterrupted) {
                     kcGsmCallInterrupted = false;
-                    try { if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR) {}
+                    try { if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker); else if (kcOngoingCallActive) kcRequestListenerMediaFocus(); } catch (Throwable ignoredR) {}
                     kcNotifyWebGsmCallState(false);
                     // [v118] Re-assert speaker/AEC routing 450ms later after Android Telecom finishes releasing MODE_IN_CALL!
                     new Handler(Looper.getMainLooper()).postDelayed(() -> {
@@ -139,8 +140,54 @@ public class MainActivity extends BridgeActivity {
         return false;
     }
 
+
+    // [v138 LISTENER BACKGROUND & GSM FOCUS]: Gives Swar-Sabha Listeners proper USAGE_MEDIA AudioFocus
+    // without touching MODE_IN_COMMUNICATION — ensures background continuity AND automatic GSM call pause/resume!
+    private void kcRequestListenerMediaFocus() {
+        synchronized (kcAudioLock) {
+            if (kcInCallAudioMode) return;
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am == null) return;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    if (kcListenerAudioFocusReq == null) {
+                        AudioAttributes aa = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_MEDIA)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build();
+                        kcListenerAudioFocusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                            .setAudioAttributes(aa)
+                            .setOnAudioFocusChangeListener(kcAudioFocusListener)
+                            .setAcceptsDelayedFocusGain(true)
+                            .build();
+                    }
+                    am.requestAudioFocus(kcListenerAudioFocusReq);
+                } else {
+                    am.requestAudioFocus(kcAudioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    private void kcAbandonListenerMediaFocus() {
+        synchronized (kcAudioLock) {
+            try {
+                AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+                if (am != null) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && kcListenerAudioFocusReq != null) {
+                        am.abandonAudioFocusRequest(kcListenerAudioFocusReq);
+                        kcListenerAudioFocusReq = null;
+                    } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && !kcInCallAudioMode) {
+                        am.abandonAudioFocus(kcAudioFocusListener);
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
     private String kcApplyCallAudioRouting(boolean wantSpeaker) {
         synchronized (kcAudioLock) {
+        kcAbandonListenerMediaFocus();
         try {
             AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
             if (am == null) return "unknown";
@@ -279,6 +326,7 @@ public class MainActivity extends BridgeActivity {
             kcInCallAudioMode = false;
         } catch (Throwable ignored) {}
         }
+        if (kcOngoingCallActive && !kcOngoingCallIsVideo) kcRequestListenerMediaFocus();
     }
 
     private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {
@@ -425,6 +473,7 @@ public class MainActivity extends BridgeActivity {
                     if (mRes != AudioManager.MODE_IN_CALL && mRes != AudioManager.MODE_RINGTONE) {
                         kcGsmCallInterrupted = false;
                         if (kcInCallAudioMode) kcApplyCallAudioRouting(kcLastWantSpeaker);
+                        else if (kcOngoingCallActive) kcRequestListenerMediaFocus();
                         kcNotifyWebGsmCallState(false);
                         new Handler(Looper.getMainLooper()).postDelayed(() -> {
                             try { if (kcInCallAudioMode && !kcGsmCallInterrupted) kcApplyCallAudioRouting(kcLastWantSpeaker); } catch (Throwable ignoredR3) {}
@@ -436,7 +485,10 @@ public class MainActivity extends BridgeActivity {
             if (kcGsmCallInterrupted) {
                 new Handler(Looper.getMainLooper()).postDelayed(checkResumeGsmEnd, 650L);
                 new Handler(Looper.getMainLooper()).postDelayed(checkResumeGsmEnd, 1500L);
+                new Handler(Looper.getMainLooper()).postDelayed(checkResumeGsmEnd, 2800L);
             }
+        } else if (kcOngoingCallActive && !kcInCallAudioMode && !kcOngoingCallIsVideo) {
+            kcRequestListenerMediaFocus();
         }
         if (KavyaRtmpLiveActivity.pendingResultReady) {
             KavyaRtmpLiveActivity.pendingResultReady = false;
@@ -502,7 +554,7 @@ public class MainActivity extends BridgeActivity {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         runOnUiThread(() -> {
             try {
-                if (!kcOngoingCallActive || isFinishing() || isDestroyed()) return;
+                if (!kcOngoingCallActive || !kcOngoingCallIsVideo || isFinishing() || isDestroyed()) return;
                 if (!getPackageManager().hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return;
                 if (isInPictureInPictureMode()) return;
                 PictureInPictureParams p = kcBuildCallPipParams(true);
@@ -514,7 +566,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onUserLeaveHint() {
         super.onUserLeaveHint();
-        if (kcOngoingCallActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < 31) {
+        if (kcOngoingCallActive && kcOngoingCallIsVideo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Build.VERSION.SDK_INT < 31) {
             kcTryEnterCallPipNow();
         }
     }
@@ -550,8 +602,26 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onStop() {
+        super.onStop();
+        // [v135 BACKGROUND AUDIO SHIELD]: Keep WebView & WebRTC audio/mic alive when user switches to WhatsApp/Notes!
+        if (kcOngoingCallActive || kcInCallAudioMode) {
+            try {
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().onResume();
+                    getBridge().getWebView().resumeTimers();
+                }
+            } catch (Throwable ignored) {}
+        }
+    }
+
+    @Override
     public void onDestroy() {
+        if (isFinishing()) {
+            try { KavyaOngoingCallService.dispatchSwarSabhaLeaveAsync(); } catch (Throwable ignored) {}
+        }
         try { KavyaOngoingCallService.stopOngoing(this); } catch (Throwable ignored) {}
+        kcAbandonListenerMediaFocus();
         try {
             for (OutputStream os : kcVidStreams.values()) { if (os != null) { try { os.close(); } catch (Throwable ignored) {} } }
             for (Uri u : kcVidUris.values()) { if (u != null) { try { getContentResolver().delete(u, null, null); } catch (Throwable ignored) {} } }
@@ -606,12 +676,14 @@ public class MainActivity extends BridgeActivity {
                 kcOngoingCallIsVideo = isVideo;
                 kcOngoingCallPeer = (peerName != null && peerName.trim().length() > 0) ? peerName.trim() : "काव्य चौपाल कॉल";
                 try { KavyaOngoingCallService.startOngoing(MainActivity.this, kcOngoingCallPeer, isVideo); } catch (Throwable ignored) {}
-                if (!wasActive) kcApplyAutoPipFlag(true);
+                if (!kcInCallAudioMode && !isVideo) kcRequestListenerMediaFocus();
+                kcApplyAutoPipFlag(isVideo);
             }
             @JavascriptInterface
             public void stopOngoingCall() {
                 kcOngoingCallActive = false;
                 kcOngoingCallIsVideo = false;
+                kcAbandonListenerMediaFocus();
                 try { KavyaOngoingCallService.stopOngoing(MainActivity.this); } catch (Throwable ignored) {}
                 kcApplyAutoPipFlag(false);
             }
@@ -620,6 +692,26 @@ public class MainActivity extends BridgeActivity {
             @JavascriptInterface
             public boolean isInPipMode() {
                 try { return Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInPictureInPictureMode(); } catch (Throwable ignored) { return false; }
+            }
+            @JavascriptInterface
+            public void setSwarSabhaSession(final String roomId, final String peerId, final String workerUrl, final boolean listenerOnly) {
+                try { KavyaOngoingCallService.setSwarSabhaSession(roomId, peerId, workerUrl, listenerOnly); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface
+            public void clearSwarSabhaSession() {
+                try { KavyaOngoingCallService.clearSwarSabhaSession(); } catch (Throwable ignored) {}
+            }
+            @JavascriptInterface
+            public void moveAppToBackground() {
+                runOnUiThread(() -> { try { moveTaskToBack(true); } catch (Throwable ignored) {} });
+            }
+            @JavascriptInterface
+            public boolean isCellularCallActiveNow() {
+                try {
+                    AudioManager amC = (AudioManager) getSystemService(AUDIO_SERVICE);
+                    int mC = (amC != null) ? amC.getMode() : AudioManager.MODE_NORMAL;
+                    return (mC == AudioManager.MODE_IN_CALL || mC == AudioManager.MODE_RINGTONE);
+                } catch (Throwable ignored) { return false; }
             }
         }, "KCAndroidAudio");
 
