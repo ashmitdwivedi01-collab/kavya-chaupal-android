@@ -1,6 +1,7 @@
 // KC_BUILD_2026_12_10_V1_0_0_PLAYSTORE_READY
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
-const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=600e3,EDGE_TTL=600;
+// [v140 INSTANT GLOBAL PROPAGATION]: 15s PoP RAM + 20s PoP Edge reads from global KV (4-hr Firestore shield stays intact -> 0 extra Firestore reads!)
+const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=15e3,EDGE_TTL=20;
 const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
 const jr=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({},CORS,h||{})});
 const ne=e=>String(e||"").trim().toLowerCase();
@@ -77,7 +78,7 @@ async function handleCatalog(part,req,env,ctx){
   const fresh=new URL(req.url).searchParams.get("fresh")==="1",cu=new URL(req.url);cu.pathname=`/catalog/${part}`;cu.search="";
   const ck=new Request(cu.toString(),{method:"GET"}),staleUrl=new URL(req.url);staleUrl.pathname=`/catalog/${part}_backup`;staleUrl.search="";
   const staleCk=new Request(staleUrl.toString(),{method:"GET"}),now=Date.now();
-  const cc=fresh?"no-store, max-age=0":`public, max-age=120, s-maxage=600, stale-while-revalidate=3600`;
+  const cc=fresh?"no-store, max-age=0":`public, max-age=10, s-maxage=20, stale-while-revalidate=20`;
   const mk=(b,x)=>new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"X-KC-Cache":x})});
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
   // [v131 FRESH-REFRESH SHIELD]: Coalesce/rate-limit manual ?fresh=1 bursts to max 1 rebuild per 30s (Admin saves/deletes still zero _mc[part].t immediately!)
@@ -93,7 +94,7 @@ async function handleCatalog(part,req,env,ctx){
         const kvFull=await env.KC_BHAV_KV.get(`catalog_backup_${part}`);
         if(kvFull&&kvFull.length>40){
           _mc[part]={b:kvFull,t:now};
-          if(ec&&ctx&&typeof ctx.waitUntil==="function"){ctx.waitUntil(ec.put(ck,new Response(kvFull,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":`public, max-age=120, s-maxage=${EDGE_TTL}`}})).catch(()=>{}));}
+          if(ec&&ctx&&typeof ctx.waitUntil==="function"){ctx.waitUntil(ec.put(ck,new Response(kvFull,{status:200,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":`public, max-age=10, s-maxage=${EDGE_TTL}`}})).catch(()=>{}));}
           return mk(kvFull,"HIT-KV-GLOBAL");
         }
       }
@@ -187,7 +188,7 @@ async function handleCatalog(part,req,env,ctx){
     const resp=mk(bs,isTruncated?"MISS-PARTIAL":"MISS-REFRESHED");
     if(!isTruncated){
       _mc[part]={b:bs,t:now};
-      const cResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=120, s-maxage=600, stale-while-revalidate=3600","X-KC-Cache":"EDGE-STORED"})});
+      const cResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=10, s-maxage=20, stale-while-revalidate=20","X-KC-Cache":"EDGE-STORED"})});
       const bResp=new Response(bs,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=86400","X-KC-Cache":"EDGE-BACKUP"})});
       if(ec&&ctx&&typeof ctx.waitUntil==="function"){
         ctx.waitUntil(ec.put(ck,cResp).catch(()=>{}));
@@ -299,7 +300,7 @@ async function handleAdminSaveDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const dpK=env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(dpK);else await dpK;}}catch(e){}
+    try{if(env&&env.KC_BHAV_KV){const upAdm=(async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},data,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(upAdm);else await upAdm;}}catch(e){}
     try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
   }
   return jr({ok:true,section,id:id||section,verifiedBy:verifiedEm,via:"worker_admin_bridge"});
@@ -421,7 +422,7 @@ async function handleMemberSaveDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const dpK=env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(dpK);else await dpK;}}catch(e){}
+    try{if(env&&env.KC_BHAV_KV){const upMem=(async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},safeCopy,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(upMem);else await upMem;}}catch(e){}
     try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
   }
   return jr({ok:true,section,id,verifiedBy:verifiedEm,via:"worker_member_bridge"});
@@ -460,6 +461,52 @@ async function kcVerifyPoetDocOwnership(sa, tk, verifiedEm, exDoc) {
       }
     }
   } catch (eOwn) {}
+  return false;
+}
+
+// [v136 ZERO-POEM-LOSS INSTANT KV UPSERT]: Immediately merges newly saved poems/poets/etc. into KV backup & Edge RAM!
+// Prevents posting 8-10 poems in a row from ever being hidden by a 4-hour stale KV catalog or 15s purge cooldown!
+async function kcUpsertDocInKvBackup(env, part, section, docObj) {
+  if (!part || !section || !docObj || typeof docObj !== "object" || !docObj.id) return false;
+  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands" };
+  const arrK = secKeyMap[section];
+  if (!arrK) return false;
+  const cleanDoc = Object.assign({}, docObj);
+  if (typeof cleanDoc.bhavImage === "string" && cleanDoc.bhavImage.startsWith("data:") && cleanDoc.bhavImage.length > 4096) cleanDoc.bhavImage = "";
+  if (typeof cleanDoc.customCover === "string" && cleanDoc.customCover.startsWith("data:") && cleanDoc.customCover.length > 4096) cleanDoc.customCover = "";
+  const mergeArr = (arr) => {
+    const list = Array.isArray(arr) ? arr.slice() : [];
+    const idx = list.findIndex(x => x && x.id === cleanDoc.id);
+    if (idx >= 0) list[idx] = Object.assign({}, list[idx], cleanDoc);
+    else list.unshift(cleanDoc);
+    return list;
+  };
+  try {
+    if (_mc[part] && _mc[part].b && _mc[part].b.length > 40) {
+      const memJ = JSON.parse(_mc[part].b);
+      if (memJ && Array.isArray(memJ[arrK])) {
+        memJ[arrK] = mergeArr(memJ[arrK]);
+        if (part === "core" && arrK === "poems") memJ.poemsCount = memJ.poems.length;
+        if (part === "core" && arrK === "poets") memJ.poetsCount = memJ.poets.length;
+        _mc[part] = { b: JSON.stringify(memJ), t: Date.now() };
+      }
+    }
+  } catch (eMemU) {}
+  if (env && env.KC_BHAV_KV) {
+    try {
+      const rawBk = await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(() => null);
+      if (rawBk && rawBk.length > 40) {
+        const bkJ = JSON.parse(rawBk);
+        if (bkJ && Array.isArray(bkJ[arrK])) {
+          bkJ[arrK] = mergeArr(bkJ[arrK]);
+          if (part === "core" && arrK === "poems") bkJ.poemsCount = bkJ.poems.length;
+          if (part === "core" && arrK === "poets") bkJ.poetsCount = bkJ.poets.length;
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
+          return true;
+        }
+      }
+    } catch (eKvU) {}
+  }
   return false;
 }
 
@@ -541,31 +588,38 @@ async function handleMemberDeleteOwnPoem(req,env,ctx){
 
 const _lastPurgeKvAt={core:0,extra:0};
 async function handlePurge(req,env,ctx){
-  let tgt="both",delSec="",delId="";
+  let tgt="both",delSec="",delId="",upDoc=null;
   try{
     const b=await req.json();
     if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;
     if(b&&typeof b.section==="string")delSec=b.section.trim();
     if(b&&typeof b.deletedId==="string")delId=b.deletedId.trim();
+    if(b&&b.upsertDoc&&typeof b.upsertDoc==="object"&&b.upsertDoc.id)upDoc=b.upsertDoc;
   }catch(e){}
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
   const ps=tgt==="both"?["core","extra"]:[tgt];
   const nowP=Date.now();
   for(const p of ps){
-    _mc[p]={b:"",t:0};
+    let kvPatchedCleanly=false;
     if(env&&env.KC_BHAV_KV){
-      if((nowP-(_lastPurgeKvAt[p]||0))>15000||delId){
+      if(delSec&&upDoc){
+        kvPatchedCleanly=await kcUpsertDocInKvBackup(env,p,delSec,upDoc).catch(()=>false);
+      }
+      if(delSec&&delId){
+        await kcPruneDeletedIdFromKvBackup(env,p,delSec,delId).catch(()=>{});
+        kvPatchedCleanly=true;
+      }
+      // [v137 ZERO-REBUILD-QUOTA-BURN]: When KV backup was cleanly upserted/pruned in place, do NOT wipe catalog_meta!
+      // Next visitor gets fresh KV backup at 0 Firestore reads instead of triggering a 300-600 read full rebuild!
+      if(!kvPatchedCleanly&&(nowP-(_lastPurgeKvAt[p]||0))>15000){
         _lastPurgeKvAt[p]=nowP;
         await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});
       }
-      if(delSec&&delId){
-        const prTask=kcPruneDeletedIdFromKvBackup(env,p,delSec,delId);
-        if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(prTask);else await prTask;
-      }
     }
+    if(!kvPatchedCleanly||!upDoc)_mc[p]={b:"",t:0};
     if(ec)await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});
   }
-  return jr({ok:true,purged:ps,prunedId:delId||undefined,ts:nowP});
+  return jr({ok:true,purged:ps,prunedId:delId||undefined,upsertedId:(upDoc&&upDoc.id)||undefined,ts:nowP});
 }
 async function cleanupGuests(env){
   const sa=getSA(env),tk=await getTok(sa),docs=await listDocs(sa.project_id,tk,"kavya_chaupal_data/fcm_tokens/items",2,null,300),gsL=[];
@@ -1315,8 +1369,12 @@ let _cfQuotaDay = "";
 const _vaultMem = { t: 0, items: [] };
 const kcUtcDay = () => new Date().toISOString().slice(0, 10);
 const kcCfExhausted = () => _cfQuotaDay === kcUtcDay();
+// [v136 AI-COVER RELIABILITY]: NEVER mark the entire 24-hour day exhausted on a transient 5-second per-minute rate limit!
+let _cfRatePauseUntil = 0;
 const kcCheckCfQuota = (s) => {
-  if (/4006|daily free allocation|neurons|quota|rate.?limit/i.test(String(s || ""))) { _cfQuotaDay = kcUtcDay(); return true; }
+  const txt = String(s || "");
+  if (/4006|daily free allocation|exceeded.*free.*neurons|neurons.*limit|quota.?exhausted/i.test(txt)) { _cfQuotaDay = kcUtcDay(); return true; }
+  if (/rate.?limit|429|too many requests/i.test(txt)) { _cfRatePauseUntil = Date.now() + 8000; return false; }
   return false;
 };
 const kcU8ToB64 = (u8) => {
@@ -1850,9 +1908,9 @@ async function kcPatchPoemAiBhavUrl(env, pid, url) {
         if (it) { it.aiBhavImage = url; if (!it.customCover || String(it.customCover).indexOf("data:image/") === 0) { it.customCover = url; it.bhavImage = url; } it.coverLocked = true; _mc.core.b = JSON.stringify(parsed); }
       }
     }
-    // CRITICAL KV CATALOG SYNC: Immediately invalidate 4-hour KV catalog_meta_core AND patch backup so new poem covers show at 0ms for EVERY user!
+    // [v137 ZERO-REBUILD COVER SYNC]: Patch catalog_backup_core in place FIRST; delete catalog_meta_core ONLY if poem wasn't in backup yet!
     if (env && env.KC_BHAV_KV) {
-      try { await env.KC_BHAV_KV.delete("catalog_meta_core"); } catch (eDelMeta) {}
+      let patchedBk = false;
       try {
         const prevBk = await env.KC_BHAV_KV.get("catalog_backup_core");
         if (prevBk && prevBk.length > 40) {
@@ -1864,10 +1922,14 @@ async function kcPatchPoemAiBhavUrl(env, pid, url) {
               if (!bkIt.customCover || String(bkIt.customCover).indexOf("data:image/") === 0) { bkIt.customCover = url; bkIt.bhavImage = url; }
               bkIt.coverLocked = true;
               await env.KC_BHAV_KV.put("catalog_backup_core", JSON.stringify(bkObj));
+              patchedBk = true;
             }
           }
         }
       } catch (ePatchBk) {}
+      if (!patchedBk) {
+        try { await env.KC_BHAV_KV.delete("catalog_meta_core"); } catch (eDelMeta) {}
+      }
     }
   } catch (e) {}
 }
@@ -2200,6 +2262,7 @@ async function kcRunCloudflareFluxRaw(env, prompt) {
     if (kcCheckCfQuota(err)) quotaHit = true;
   }
   if (!imgB64 && !quotaHit) {
+    if (_cfRatePauseUntil && Date.now() < _cfRatePauseUntil) { await new Promise(r => setTimeout(r, 1200)); }
     try {
       imgB64 = await extCf(await env.AI.run("@cf/bytedance/stable-diffusion-xl-lightning", { prompt, num_steps: 4 }));
       if (imgB64) { imgMime = "image/png"; provider = "cloudflare_sdxl_lightning"; }
@@ -2666,8 +2729,9 @@ function kcIsSpeakerTombstoned(roomId, peerId, spLastSeen) {
   if (!mp) return false;
   const remAt = mp.get(peerId) || 0;
   if (!remAt) return false;
-  if ((Date.now() - remAt) > 180000) { mp.delete(peerId); return false; }
-  return Number(spLastSeen || 0) <= remAt + 2000;
+  // [v133 NATURAL-REJOIN]: 12s tombstone blocks stale in-flight packets without blocking a speaker who leaves & rejoins on a skewed clock!
+  if ((Date.now() - remAt) > 12000) { mp.delete(peerId); return false; }
+  return Number(spLastSeen || 0) <= remAt + 1000;
 }
 const _ssRoomDaadMem = new Map();
 const _ssRoomPeersMem = new Map();
@@ -3232,14 +3296,25 @@ async function handleSfuRoomLeaveBeacon(req, env) {
     // 1. Remove departed peer from KV + Edge Memory FIRST (0ms, immune to OAuth/Firestore stalls!)
     kcMarkSpeakerRemoved(roomId, peerId, now);
     const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
-    if (kvRoomL && kvRoomL.stageSpeakers && typeof kvRoomL.stageSpeakers === "object" && kvRoomL.stageSpeakers[peerId]) {
-      delete kvRoomL.stageSpeakers[peerId];
-      kvRoomL.updatedAt = now;
-      await kcKvUpsertLiveRoom(env, kvRoomL, false);
+    if (kvRoomL) {
+      let kvDirtyL = false;
+      if (kvRoomL.stageSpeakers && typeof kvRoomL.stageSpeakers === "object" && kvRoomL.stageSpeakers[peerId]) {
+        delete kvRoomL.stageSpeakers[peerId];
+        kvDirtyL = true;
+      }
+      if (Array.isArray(kvRoomL.cohostPeerIds) && kvRoomL.cohostPeerIds.includes(peerId)) {
+        kvRoomL.cohostPeerIds = kvRoomL.cohostPeerIds.filter(x => x !== peerId);
+        kvDirtyL = true;
+      }
+      if (kvDirtyL) {
+        kvRoomL.updatedAt = now;
+        await kcKvUpsertLiveRoom(env, kvRoomL, false);
+      }
     }
     const cachedL = _ssRoomStateMem.get(roomId);
-    if (cachedL && cachedL.obj && cachedL.obj.stageSpeakers && cachedL.obj.stageSpeakers[peerId]) {
-      delete cachedL.obj.stageSpeakers[peerId];
+    if (cachedL && cachedL.obj) {
+      if (cachedL.obj.stageSpeakers && cachedL.obj.stageSpeakers[peerId]) delete cachedL.obj.stageSpeakers[peerId];
+      if (Array.isArray(cachedL.obj.cohostPeerIds)) cachedL.obj.cohostPeerIds = cachedL.obj.cohostPeerIds.filter(x => x !== peerId);
       cachedL.t = now;
     } else {
       _ssRoomStateMem.delete(roomId);
@@ -3248,7 +3323,7 @@ async function handleSfuRoomLeaveBeacon(req, env) {
     try {
       const sa = getSA(env), tk = await getTok(sa);
       const partPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}/participants/${encodeURIComponent(peerId)}`;
-      await fTo(`${fsBase(sa.project_id)}${partPath}?updateMask.fieldPaths=present&updateMask.fieldPaths=leftAt&updateMask.fieldPaths=muted&updateMask.fieldPaths=role&updateMask.fieldPaths=sfuActive&updateMask.fieldPaths=sfuTrackName`, {
+      await fTo(`${fsBase(sa.project_id)}${partPath}?updateMask.fieldPaths=present&updateMask.fieldPaths=leftAt&updateMask.fieldPaths=muted&updateMask.fieldPaths=role&updateMask.fieldPaths=cohostApprovedByHostPeerId&updateMask.fieldPaths=sfuActive&updateMask.fieldPaths=sfuTrackName`, {
         method: "PATCH",
         headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -3257,6 +3332,7 @@ async function handleSfuRoomLeaveBeacon(req, env) {
             leftAt: { integerValue: String(now) },
             muted: { booleanValue: true },
             role: { stringValue: "listener" },
+            cohostApprovedByHostPeerId: { stringValue: "" },
             sfuActive: { booleanValue: false },
             sfuTrackName: { stringValue: "" }
           }
@@ -3264,14 +3340,28 @@ async function handleSfuRoomLeaveBeacon(req, env) {
       }, 5500).catch(() => {});
       const roomPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
       const rmDoc = await getDoc(sa.project_id, tk, roomPath).catch(() => null);
-      if (rmDoc && rmDoc.stageSpeakers && typeof rmDoc.stageSpeakers === "object" && rmDoc.stageSpeakers[peerId]) {
-        const nextSpk = Object.assign({}, rmDoc.stageSpeakers);
-        delete nextSpk[peerId];
-        await fTo(`${fsBase(sa.project_id)}${roomPath}?updateMask.fieldPaths=stageSpeakers`, {
-          method: "PATCH",
-          headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
-          body: JSON.stringify({ fields: { stageSpeakers: kcJsToFsValue(nextSpk) } })
-        }, 5500).catch(() => {});
+      if (rmDoc) {
+        const hasSpRm = Boolean(rmDoc.stageSpeakers && typeof rmDoc.stageSpeakers === "object" && rmDoc.stageSpeakers[peerId]);
+        const hasCoRm = Boolean(Array.isArray(rmDoc.cohostPeerIds) && rmDoc.cohostPeerIds.includes(peerId));
+        if (hasSpRm || hasCoRm) {
+          const patchFields = {};
+          const masks = [];
+          if (hasSpRm) {
+            const nextSpk = Object.assign({}, rmDoc.stageSpeakers);
+            delete nextSpk[peerId];
+            patchFields.stageSpeakers = kcJsToFsValue(nextSpk);
+            masks.push("updateMask.fieldPaths=stageSpeakers");
+          }
+          if (hasCoRm) {
+            patchFields.cohostPeerIds = kcJsToFsValue(rmDoc.cohostPeerIds.filter(x => x !== peerId));
+            masks.push("updateMask.fieldPaths=cohostPeerIds");
+          }
+          await fTo(`${fsBase(sa.project_id)}${roomPath}?${masks.join("&")}`, {
+            method: "PATCH",
+            headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ fields: patchFields })
+          }, 5500).catch(() => {});
+        }
       }
     } catch (eFsLv) {}
     return jr({ ok: true }, 200, { "Cache-Control": "no-store" });
@@ -3485,7 +3575,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v131-final-locked-v1-0-94",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v140-realtime-final-v1-1-03",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
