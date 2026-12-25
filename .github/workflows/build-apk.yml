@@ -75,6 +75,8 @@ jobs:
           curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o "www/vendor/pdf.min.js"
           curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o "www/vendor/pdf.worker.min.js"
           ls -lh www/vendor/pdf.min.js www/vendor/pdf.worker.min.js
+          curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" -o "www/vendor/lame.min.js" || curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js" -o "www/vendor/lame.min.js"
+          ls -lh www/vendor/lame.min.js
 
       - name: 6C. Mandatory Node.js Syntax Gate + Anti-Regression Quality Shield
         run: |
