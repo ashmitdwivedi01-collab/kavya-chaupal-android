@@ -300,6 +300,25 @@ function runSuiteA_SwarSabha() {
     "Suite A13: Room background music MUST stay muted during phone calls!");
   assertSim(s09c.includes("window.KCAndroidAudio.isCellularCallActiveNow()"),
     "Suite A13: healthTimer must auto-heal stuck onPhoneCall state if Android reports no active cellular call!");
+  // A14: [v144 CROSS-SYSTEM ISOLATION + PURE MP3 AUDIO CALL RECORDING]
+  const j01cSim = readRel("www/js/01c-core-calling-social.js");
+  const j12Sim = readRel("www/js/12-rtc-calling-screenshare.js");
+  assertSim(j01cSim.includes("if (!window.__KC_SS_ACTIVE_ROOM_ID__ && window.KCAndroidAudio"),
+    "Suite A14: Idle Call UI sync MUST NEVER kill live Swar-Sabha foreground service!");
+  assertSim(j12Sim.includes("window.kcEncodeAudioBlobToMp3") && j12Sim.includes('["audio/mp4;codecs=mp4a.40.2", "audio/mp4"'),
+    "Suite A14: Audio Call recordings MUST encode to pure MP3/M4A in Music/KavyaChaupal!");
+  // A15: [v145 NESTED GSM-OVER-INAPPCALL SHIELD]
+  ctx.ssState.activeRoomId = "ss_sim_room_15";
+  ctx.ssState.myRole = "speaker";
+  ctx.ssState.onPhoneCall = false;
+  ctx.ssState._pausedForInAppCall = false;
+  ctx.window.kcPauseSwarSabhaForInAppCall(true);
+  ctx.window.kcOnNativePhoneCallState(false); // Simulated GSM call ending while In-App Call is STILL active!
+  assertSim(ctx.ssState.onPhoneCall === true && ctx.ssState._pausedForInAppCall === true,
+    "Suite A15: GSM call ending during active In-App Call MUST NOT prematurely wake Swar-Sabha!");
+  ctx.window.kcPauseSwarSabhaForInAppCall(false);
+  assertSim(ctx.ssState.onPhoneCall === false && ctx.ssState._pausedForInAppCall === false,
+    "Suite A15: Ending In-App Call must cleanly resume Swar-Sabha!");
 }
 
 /* ============================================================================

@@ -64,6 +64,61 @@ function runSuite1_I18nDatesPanchamakshar() {
     assertOk(got === exp, `Panchamakshar FAIL: "${inp}" -> "${got}" (expected "${exp}")`);
   }
 
+  // 1C. [v142] Traditional Hindi Poetry Orthography (Panchamakshar + Chandrabindu + Protected Exceptions + Context-Aware हंस)
+  const poetryOrthoCases = [
+    ["सांप और दांव का खेल", "साँप और दाँव का खेल", "हिन्दी"],
+    ["चांद, आंख, कांटा, दांत, पांच, पांव, गांव, छांव, आंगन", "चाँद, आँख, काँटा, दाँत, पाँच, पाँव, गाँव, छाँव, आँगन", "हिन्दी"],
+    ["बूंदें गिरीं, बांसुरी गूंज उठी, मैं पहुंचकर हंसने लगा", "बूँदें गिरीं, बाँसुरी गूँज उठी, मैं पहुँचकर हँसने लगा", "हिन्दी"],
+    ["सफेद हंस सरोवर में तैरा और बालक हंस पड़ा", "सफेद हंस सरोवर में तैरा और बालक हँस पड़ा", "हिन्दी"],
+    ["बांधव ने बांध बांधकर सांपों और सांप्रदायिक विष से बचाया", "बान्धव ने बाँध बाँधकर साँपों और साम्प्रदायिक विष से बचाया", "हिन्दी"],
+    ["मांगलिक कार्य में मांग, आंचलिक साहित्य में आंचल, कांचन महल में कांच", "माङ्गलिक कार्य में माँग, आञ्चलिक साहित्य में आँचल, काञ्चन महल में काँच", "हिन्दी"],
+    ["पांचाली ने पांच दीप जलाए, सांसारिक मोह छोड़ गहरी सांस ली", "पाञ्चाली ने पाँच दीप जलाए, सांसारिक मोह छोड़ गहरी साँस ली", "हिन्दी"],
+    ["प्रचंड ब्रह्मांड में अखंड आनंद, वसंत, सौंदर्य, श्रृंगार और रवींद्र", "प्रचण्ड ब्रह्माण्ड में अखण्ड आनन्द, वसन्त, सौन्दर्य, शृङ्गार और रवीन्द्र", "हिन्दी"],
+    ["कविताएं लिखूं, नदियां गाएं, वहां जाऊं और कहूं", "कविताएँ लिखूँ, नदियाँ गाएँ, वहाँ जाऊँ और कहूँ", "हिन्दी"],
+    ["नींद में गेंद खींच, सींच, ईंट, होंठ, सोंधी गोंद, भैंस और कैंची", "नींद में गेंद खींच, सींच, ईंट, होंठ, सोंधी गोंद, भैंस और कैंची", "हिन्दी"],
+    ["संवाद, संसार, संस्था, संस्कृति, अंश, वंश, सिंह, संज्ञा, स्वयं एवं अहं", "संवाद, संसार, संस्था, संस्कृति, अंश, वंश, सिंह, संज्ञा, स्वयं एवं अहं", "हिन्दी"],
+    ["बैंक लिंक सिंक कमेंट इंजन नंबर पेंट टेंट साउंड बैकग्राउंड कांट्रैक्ट", "बैंक लिंक सिंक कमेंट इंजन नंबर पेंट टेंट साउंड बैकग्राउंड कांट्रैक्ट", "हिन्दी"],
+    ["मंज़िल मंज़ूर तंज़ और इंतज़ार", "मंज़िल मंज़ूर तंज़ और इन्तज़ार", "हिन्दी"],
+    ["गीतां पठति, हिंदी छंदः, संबंधः, मंगलम्", "गीतां पठति, हिन्दी छन्दः, सम्बन्धः, मङ्गलम्", "संस्कृत"],
+    ["शाम की मंदी रोशनी में जिंदगी", "शाम की मंदी रोशनी में जिंदगी", "उर्दू"]
+  ];
+  for (const [inp, exp, lng] of poetryOrthoCases) {
+    const got = ctx.kcNormalizePoetryOrthographyHi(inp, lng, false);
+    assertOk(got === exp, `PoetryOrtho [${lng}] FAIL: "${inp}" -> "${got}" (expected "${exp}")`);
+  }
+
+  // 1D. [v143] Scholarly Hindi Spelling Proofreader (Detection + Exact Whole-Word Fix + Ignore + Zero Poetic False-Positives)
+  const spRes1 = ctx.kcAnalyzePoemSpelling(
+    "कवित्री का आशिर्वाद",
+    "शरस कवीता में उज्वल प्रकास और स्वास्थ का महत्वपुर्ण स्थान\nकिवता की दुनिया में आकााश खुला है\nप्रसंसा और क्योकि संबध में सुधार",
+    "हिन्दी",
+    "poem_test_spell_1"
+  );
+  const foundMap = Object.fromEntries(spRes1.map(x => [x.wrong, x.right]));
+  assertOk(foundMap["कवित्री"] === "कवयित्री", "SpellProof FAIL: कवित्री -> कवयित्री");
+  assertOk(foundMap["आशिर्वाद"] === "आशीर्वाद", "SpellProof FAIL: आशिर्वाद -> आशीर्वाद");
+  assertOk(foundMap["शरस"] === "सरस", "SpellProof FAIL: शरस -> सरस");
+  assertOk(foundMap["उज्वल"] === "उज्ज्वल", "SpellProof FAIL: उज्वल -> उज्ज्वल");
+  assertOk(foundMap["प्रकास"] === "प्रकाश", "SpellProof FAIL: प्रकास -> प्रकाश");
+  assertOk(foundMap["स्वास्थ"] === "स्वास्थ्य", "SpellProof FAIL: स्वास्थ -> स्वास्थ्य");
+  assertOk(foundMap["महत्वपुर्ण"] === "महत्त्वपूर्ण", "SpellProof FAIL: महत्वपुर्ण -> महत्त्वपूर्ण");
+  assertOk(foundMap["किवता"] === "कविता", "SpellProof FAIL: adjacent transposition किवता -> कविता");
+  assertOk(foundMap["आकााश"] === "आकाश", "SpellProof FAIL: double matra आकााश -> आकाश");
+  assertOk(foundMap["प्रसंसा"] === "प्रशंसा", "SpellProof FAIL: anusvara correction प्रसंसा -> प्रशंसा (infinite-loop guard!)");
+  assertOk(foundMap["क्योकि"] === "क्योंकि", "SpellProof FAIL: anusvara correction क्योकि -> क्योंकि");
+  assertOk(foundMap["संबध"] === "सम्बन्ध", "SpellProof FAIL: संबध -> सम्बन्ध");
+  // Zero false positives on valid Avadhi/Braj/Classical Hindi poetry!
+  const spClean = ctx.kcAnalyzePoemSpelling(
+    "सनेह और परदेस",
+    "धीरे धीरे पल पल नयन बयन में बिरह की पीर है\nससि और नीर संग देस परदेस में प्रीत की रीत है",
+    "हिन्दी",
+    "poem_test_clean_2"
+  );
+  assertOk(spClean.length === 0, `SpellProof FALSE-POSITIVE on valid Avadhi/Braj poetry: ${JSON.stringify(spClean)}`);
+  // Whole-word safe replacement MUST NOT corrupt longer words!
+  assertOk(ctx.kcReplaceExactDevaWord("कवी ने कवीन्द्र को कविता सुनाई", "कवी", "कवि") === "कवि ने कवीन्द्र को कविता सुनाई",
+    "SpellProof FAIL: kcReplaceExactDevaWord must never corrupt substrings inside longer words!");
+
   // 1B. Zero half-word Devanagari+Latin corruption across ALL index.html visible strings + tricky sentences
   const idxHtml = readRel("www/index.html")
     .split("<body>")[1]
