@@ -1161,7 +1161,9 @@ function savePoemForm() {
       autoImg = _finalAdmUrl ? (pickedAdmIsData ? "" : _finalAdmUrl) : generateAutoBhavImage({ id: id, title: title, poet: poet, genre: genre, mood: mood, content: content });
     } catch (eImg) { autoImg = ""; }
 
-    var origOwnerEmail = (ex && (ex.ownerEmail || ex.email || ex.authorEmail)) || "";
+    // [v136 POET-EMAIL AUTO-LINK]: Automatically bind matched poet ownerEmail on Admin-published poems so they ALWAYS appear on Poet Profile & मेरा कॉर्नर!
+    var _matchedPtAdm = (Array.isArray(state.poets) && poet) ? state.poets.find(function(x) { return x && x.name && (typeof window.kcNormPoetMatchStr === "function" ? window.kcNormPoetMatchStr(x.name) === window.kcNormPoetMatchStr(poet) : x.name.trim() === poet); }) : null;
+    var origOwnerEmail = (ex && (ex.ownerEmail || ex.email || ex.authorEmail)) || (_matchedPtAdm && (_matchedPtAdm.ownerEmail || _matchedPtAdm.email)) || "";
     var origOwnerUid = (ex && ex.ownerUid) || "";
     var item = Object.assign({}, ex || {}, {
       customCover: clearedAdmCov ? "" : (_finalAdmUrl || ""),
@@ -1216,8 +1218,9 @@ function savePoemForm() {
           if (r && r.url) { item.customCover = r.url; item.bhavImage = r.url; item.aiBhavImage = r.url; cloudSaveDoc("poems", id, item).catch(function() {}); }
           else { kcPersistUploadedCoverToWorkerKv(id, pickedAdmCov, item); }
         });
-      } else if (!keepCustomCover && typeof window.kcGenerateTrueAiBhavCover === "function") {
-        setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
+      } else if (!keepCustomCover) {
+        if (typeof window.kcQueueAutoBhavCoverForNewPoem === "function") window.kcQueueAutoBhavCoverForNewPoem(id);
+        else if (typeof window.kcGenerateTrueAiBhavCover === "function") setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
       }
       try { renderAll(); } catch (eR2) {}
       showToast(okCloud

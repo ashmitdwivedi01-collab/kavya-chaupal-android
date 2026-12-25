@@ -3778,6 +3778,30 @@
       return;
     }
 
+    // [v135 ZERO-ACCIDENTAL-KILL BACK SHIELD]: NEVER exitApp() while user is live in Swar-Sabha or an active Call!
+    // Pressing Back on Home tab while minimized simply re-expands the live room/call (or moves app to background cleanly).
+    if (window.__KC_SS_ACTIVE_ROOM_ID__) {
+      var ssOvB = document.getElementById("kc-ss24-overlay");
+      if (ssOvB && ssOvB.classList.contains("minimized") && typeof window.ssToggleMinimize === "function") {
+        try { window.ssToggleMinimize(); return; } catch (eSsB) {}
+      }
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") {
+        try { window.KCAndroidAudio.moveAppToBackground(); return; } catch (eBgB) {}
+      }
+      if (typeof window.showToast === "function") window.showToast("🎙️ स्वर-सभा सजीव है — बाहर निकलने हेतु ‘🚪 बाहर’ दबाएँ");
+      return;
+    }
+    if (window.chaupalSocialState && chaupalSocialState.activeCallSession) {
+      var callOvB = document.getElementById("kc-persistent-call-overlay");
+      if (callOvB && callOvB.classList.contains("minimized") && typeof window.toggleCallOverlayMinimize === "function") {
+        try { window.toggleCallOverlayMinimize(); return; } catch (eClB) {}
+      }
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") {
+        try { window.KCAndroidAudio.moveAppToBackground(); return; } catch (eBgC) {}
+      }
+      return;
+    }
+
     if (now - _lastExitTapTs < 2500) {
       if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
         try { window.Capacitor.Plugins.App.exitApp(); } catch (e) {}

@@ -3254,10 +3254,14 @@ function renderPoetDetail(poetName) {
   var pt = getAllPoetObjects().find(function(p) { return p.name === poetName; }) || { name: poetName, city: "", bio: "", photo: "" };
   var _linkedAdmForPt = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
   var allPoems = kcGetPoemsForAuthor(pt, _linkedAdmForPt);
-  if (!allPoems.length && pt && pt.name && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+  var _curMePd = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+  var _ptEmPd = String((pt && (pt.ownerEmail || pt.email)) || "").toLowerCase().trim();
+  var _isOwnProfPd = !!(_curMePd && _ptEmPd && _curMePd === _ptEmPd);
+  // [v136 OWN-PROFILE COMPLETENESS]: Probe Firestore once (2-min cooldown) if 0 poems OR opening own profile so ALL newly posted poems show!
+  if ((!allPoems.length || _isOwnProfPd) && pt && pt.name && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
     window._kcPoetDetailProbed = window._kcPoetDetailProbed || {};
     var _pkProbe = String(pt.name).trim();
-    if (!window._kcPoetDetailProbed[_pkProbe]) {
+    if (!window._kcPoetDetailProbed[_pkProbe] || (_isOwnProfPd && (Date.now() - window._kcPoetDetailProbed[_pkProbe]) > 120000)) {
       window._kcPoetDetailProbed[_pkProbe] = Date.now();
       var _probeJobs = [
         db.collection(ROOT_COL).doc("poems").collection("items").where("poet", "==", _pkProbe).get().catch(function() { return null; })

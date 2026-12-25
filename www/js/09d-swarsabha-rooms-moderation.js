@@ -47,6 +47,15 @@
       ssState.onPhoneCall = activeCall;
       var amSpkG = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
       if (activeCall) {
+        // [v138 CALL-MINIMIZE & AUDIO-ISOLATION]: Auto-minimize Swar-Sabha overlay while on GSM/In-App call & cut all audio in/out!
+        try {
+          var ovCallM = document.getElementById("kc-ss24-overlay");
+          if (ovCallM && ovCallM.classList.contains("open") && !ovCallM.classList.contains("minimized")) {
+            ssState._autoMinimizedForCall = true;
+            ssState.minimized = true;
+            ovCallM.classList.add("minimized");
+          }
+        } catch (eMinC) {}
         if (amSpkG && !ssState.muted) {
           ssState._wasUnmutedBeforePhoneCall = true;
           setLocalMicMute(true);
@@ -68,6 +77,17 @@
         }
         renderSwarSabhaRoom();
       } else {
+        ssState._wasUnmutedBeforePhoneCall = false;
+        if (ssState._autoMinimizedForCall) {
+          ssState._autoMinimizedForCall = false;
+          try {
+            var ovCallR = document.getElementById("kc-ss24-overlay");
+            if (ovCallR && ovCallR.classList.contains("open") && ovCallR.classList.contains("minimized")) {
+              ssState.minimized = false;
+              ovCallR.classList.remove("minimized");
+            }
+          } catch (eMinR) {}
+        }
         if (ssState.participants && ssState.participants[ssState.myPeerId]) {
           ssState.participants[ssState.myPeerId].onPhoneCall = false;
         }
@@ -154,10 +174,34 @@
     } catch (eConfG) {}
   };
 
+  // [v138 IN-APP CALL <-> SWAR-SABHA COORDINATION]:
+  // If user answers/starts a Kavya Chaupal call while in Swar-Sabha: minimize & pause Swar-Sabha (0 double audio!);
+  // when the in-app call ends: restore foreground service + Swar-Sabha audio seamlessly (mic stays safely OFF)!
+  window.kcPauseSwarSabhaForInAppCall = function(isPaused) {
+    if (!ssState.activeRoomId) return;
+    if (isPaused) {
+      ssState._pausedForInAppCall = true;
+      window.kcOnNativePhoneCallState(true);
+    } else if (ssState._pausedForInAppCall) {
+      ssState._pausedForInAppCall = false;
+      try {
+        if (window.KCAndroidAudio && typeof window.KCAndroidAudio.startOngoingCall === "function") {
+          var _tRes = (ssState.activeRoom && ssState.activeRoom.title) ? ("स्वर-सभा • " + ssState.activeRoom.title) : "काव्य चौपाल स्वर-सभा";
+          window.KCAndroidAudio.startOngoingCall(_tRes, false);
+        }
+        if (typeof ssSyncNativeSessionMeta === "function") ssSyncNativeSessionMeta();
+      } catch (eInRes) {}
+      window.kcOnNativePhoneCallState(false);
+    }
+  };
+
   document.addEventListener("visibilitychange", function() {
     if (!ssState.activeRoomId || document.visibilityState !== "visible") return;
     ssAcquireWakeLockAndMediaSession(ssState.activeRoom);
     ssPollRoomStateFromEdgeNow(true);
+    if (ssState.onPhoneCall && !ssState._pausedForInAppCall && window.KCAndroidAudio && typeof window.KCAndroidAudio.isCellularCallActiveNow === "function") {
+      try { if (!window.KCAndroidAudio.isCellularCallActiveNow()) window.kcOnNativePhoneCallState(false); } catch (eVisC) {}
+    }
     if (!ssState.onPhoneCall) window.ssUnlockAllRemoteAudio();
     if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
       ssState.recAudioCtx.resume().catch(function() {});
@@ -261,15 +305,25 @@
       }
     });
     /* Unified visibilitychange handled cleanly above (no duplicate audio unlock) */
-    window.addEventListener("pagehide", function() {
-      if (ssState.activeRoomId && ssState.myPeerId) {
-        try {
-          var _isStgPh = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-          var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, listenerOnly: !_isStgPh });
-          if (navigator.sendBeacon) navigator.sendBeacon(ssGetWorkerBaseUrl() + "/sfu/room/leave", new Blob([payloadL], { type: "text/plain" }));
-        } catch (eLv) {}
-      }
-    });
+    // [v135 X-SPACES TRUE-MINIMIZE SHIELD]:
+    // On Native Android (Capacitor), minimizing the app to check WhatsApp/Notes/Poems MUST NEVER fire /sfu/room/leave!
+    // Native KavyaOngoingCallService.onTaskRemoved() handles true Recents swipe-close exclusively;
+    // Web browsers still use pagehide/beforeunload (skipping ev.persisted bfcache minimizes).
+    var _kcSendSwarSabhaUnloadBeacon = function(ev) {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSwarSabhaSession === "function") return;
+      if (ev && ev.persisted) return;
+      if (!ssState.activeRoomId || !ssState.myPeerId) return;
+      var _bkKey = ssState.activeRoomId + "|" + ssState.joinEpoch;
+      if (ssState._unloadBeaconSentKey === _bkKey) return;
+      ssState._unloadBeaconSentKey = _bkKey;
+      try {
+        var _isStgPh = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+        var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, listenerOnly: !_isStgPh });
+        if (navigator.sendBeacon) navigator.sendBeacon(ssGetWorkerBaseUrl() + "/sfu/room/leave", new Blob([payloadL], { type: "text/plain" }));
+      } catch (eLv) {}
+    };
+    window.addEventListener("pagehide", _kcSendSwarSabhaUnloadBeacon);
+    window.addEventListener("beforeunload", _kcSendSwarSabhaUnloadBeacon);
   }
 
   function renderSwarSabhaHomeBanner() {
@@ -293,7 +347,7 @@
           '<div class="font-royal" style="font-size:18px; color:#FFE8A3;">🪔 ' + ssEsc(r.title || "काव्य चौपाल स्वर-सभा") + '</div>' +
           '<div style="font-size:12px; color:rgba(255,249,236,0.88);">सूत्रधार: ' + ssEsc(r.hostName || "काव्य चौपाल") + '</div>' +
         '</div>' +
-        '<button type="button" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;">' + (amHost ? "👑 सूत्रधार जुड़ें →" : "🎧 सभा में जुड़ें →") + '</button>' +
+        '<button type="button" class="action-btn gold" style="padding:8px 14px; font-size:12.5px;">' + ((ssState.activeRoomId === r.id) ? "🔊 सजीव सभा में लौटें →" : (amHost ? "👑 सूत्रधार जुड़ें →" : "🎧 सभा में जुड़ें →")) + '</button>' +
       '</div>';
   }
 
@@ -761,12 +815,36 @@
     if (ssState.timerInterval) { clearInterval(ssState.timerInterval); ssState.timerInterval = null; }
   }
 
+  function ssSyncNativeSessionMeta() {
+    try {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSwarSabhaSession === "function") {
+        if (ssState.activeRoomId && ssState.myPeerId) {
+          var _isStgNat = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+          window.KCAndroidAudio.setSwarSabhaSession(ssState.activeRoomId, ssState.myPeerId, ssGetWorkerBaseUrl(), !_isStgNat);
+        } else if (typeof window.KCAndroidAudio.clearSwarSabhaSession === "function") {
+          window.KCAndroidAudio.clearSwarSabhaSession();
+        }
+      }
+    } catch (eNatM) {}
+  }
+
   window.joinSwarSabhaRoom = function(roomId, forcedRole, preloadedRoom) {
     if (!db || !roomId) return;
     try { if (typeof window.kcStopIdleStudioIfAway === "function") window.kcStopIdleStudioIfAway(); } catch (eStC2) {}
     ensureSwarSabhaDOM();
 
-    // Always clean up old listeners & old room cleanly (even if rejoining same room!)
+    // [v135 ZERO-DISCONNECT RE-EXPAND]: If user is ALREADY live in this exact room (e.g. minimized via लघु/Back
+    // to search a poem in Kavya Chaupal and then tapped the Home live banner or room card), simply EXPAND cleanly!
+    // NEVER close SFU, NEVER drop audio, and NEVER demote their Speaker/Co-Host role!
+    if (ssState.activeRoomId && ssState.activeRoomId === roomId && ssState.activeRoom && (!forcedRole || forcedRole === ssState.myRole)) {
+      var ovRe = document.getElementById("kc-ss24-overlay");
+      if (ovRe) { ovRe.classList.add("open"); ovRe.classList.remove("minimized"); }
+      ssState.minimized = false;
+      renderSwarSabhaRoom();
+      return;
+    }
+
+    // Cleanly leave any DIFFERENT active room before entering the new one
     if (ssState.activeRoomId && ssState.activeRoomId !== roomId) {
       leaveSwarSabhaRoom(true);
     } else {
@@ -799,9 +877,15 @@
       ov.classList.remove("minimized");
       ssState.minimized = false;
 
-      var _existingStageRec = (roomData && roomData.stageSpeakers && roomData.stageSpeakers[me.peerId]) || null;
-      var _rejoinStageRole = (_existingStageRec && _existingStageRec.present !== false && (_existingStageRec.role === "speaker" || _existingStageRec.role === "cohost")) ? (_existingStageRec.role === "cohost" && !isCo ? "speaker" : _existingStageRec.role) : "";
-      var resolvedRole = isHost ? "host" : (isCo ? "cohost" : (forcedRole || _rejoinStageRole || "listener"));
+      // [v134 STRICT NATURAL ROLE LAW]: ONLY the exact Room Creator (Host) enters directly on Stage.
+      // Every other member — including any Speaker or Co-Host who clicked Leave or closed the app — ALWAYS rejoins cleanly as "listener"!
+      // They move to Stage ONLY when Host/Co-Host brings them up or they accept a fresh Stage Invite.
+      var resolvedRole = isHost ? "host" : "listener";
+      if (!isHost && roomData && Array.isArray(roomData.cohostPeerIds) && roomData.cohostPeerIds.indexOf(me.peerId) !== -1) {
+        roomData = Object.assign({}, roomData, {
+          cohostPeerIds: roomData.cohostPeerIds.filter(function(x) { return x !== me.peerId; })
+        });
+      }
 
       ssState.myPeerId = me.peerId;
       ssState.activeRoomId = roomId;
@@ -859,6 +943,7 @@
           present: true,
           leftAt: 0,
           stageInviteRole: "",
+          cohostApprovedByHostPeerId: "",
           forceMuted: false,
           forceMutedAt: 0,
           lastSeen: joinNowMs
@@ -884,6 +969,7 @@
           if (window.KCAndroidAudio && typeof window.KCAndroidAudio.startOngoingCall === "function") {
             window.KCAndroidAudio.startOngoingCall("स्वर-सभा • " + (roomData.title || "काव्य चौपाल"), false);
           }
+          ssSyncNativeSessionMeta();
         } catch (eBgA) {}
         if (isInitialSpeaker) {
           roomRef.collection("participants").doc(me.peerId).set(myPartObj).catch(function(errJ) {
@@ -901,9 +987,12 @@
               body: JSON.stringify({ roomId: roomId, peerId: me.peerId, name: me.name || "श्रोता", handRaised: false })
             }).catch(function() {});
           } catch (eLsP) {}
-          if (Number((roomData && roomData.listenerCount) || 0) < 100) {
+          var _wasPrevStageHere = false;
+          try { _wasPrevStageHere = (localStorage.getItem("kc_ss_last_stage_room") === roomId) || !!(roomData && roomData.stageSpeakers && roomData.stageSpeakers[me.peerId]); } catch (eLsSt) {}
+          if (Number((roomData && roomData.listenerCount) || 0) < 100 || _wasPrevStageHere) {
             roomRef.collection("participants").doc(me.peerId).set(myPartObj).catch(function() {});
           }
+          if (_wasPrevStageHere) { try { localStorage.removeItem("kc_ss_last_stage_room"); } catch (eLsSt2) {} }
         }
         // Rejoin race guard: confirm present:true & leftAt:0 after 1.4s for stage speakers or recent rejoiners (saves 50% join writes at 1,000 listeners!)
         var _myJoinNonce = ssState.activeJoinNonce;
@@ -1070,7 +1159,7 @@
               if ((ssState._explicitLeftIds && ssState._explicitLeftIds[spId]) || (ssState._explicitListenerIds && ssState._explicitListenerIds[spId]) || (rd.kickedPeers && rd.kickedPeers[spId])) return;
               var spObj = rd.stageSpeakers[spId];
               if (!spObj || !spObj.peerId) return;
-              var spMaxAgeR = (spObj.role === "host") ? 10800000 : (spObj.onPhoneCall ? 600000 : 420000);
+              var spMaxAgeR = (spObj.role === "host") ? 10800000 : (spObj.onPhoneCall ? 1800000 : 1800000);
               var spHasLive = !!((ssState.remoteStreams && ssState.remoteStreams[spId]) || (ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[spId]));
               var spStale = !spHasLive && ssIsPeerTrulyStale(spId, spObj.lastSeen, spMaxAgeR);
               if (!spStale && spObj.present !== false) {
@@ -1157,7 +1246,7 @@
             leaveSwarSabhaRoom(false);
             return;
           }
-          // Shield quick rejoin against stale local-cache leave snapshot (prevents false Co-Host demotion!)
+          // Shield quick rejoin against stale local-cache leave snapshot
           if ((Date.now() - ssState.joinedAtMs) < 4500 && (mine.present === false || (mine.joinNonce && ssState.activeJoinNonce && mine.joinNonce !== ssState.activeJoinNonce))) {
             return;
           }
@@ -1167,6 +1256,15 @@
           var _hostPidAuth = (ssState.activeRoom && ssState.activeRoom.hostPeerId) || "";
           var _myCoAllowed = ssIsUserCohostOfRoom(ssState.activeRoom, me) || Boolean(_hostPidAuth && mine.cohostApprovedByHostPeerId === _hostPidAuth);
           var rawMineRole = mine.role || "listener";
+          // [v134 ZERO-STALE-AUTO-ESCALATION SHIELD]: A rejoined Listener can NEVER be pulled onto Stage by a stale doc from an older session!
+          var _isStaleOldSessionDoc = Boolean(mine.joinNonce && ssState.activeJoinNonce && mine.joinNonce !== ssState.activeJoinNonce);
+          var _hasFreshRoleChange = Boolean(Number(mine.roleChangedAt || 0) >= ((ssState.joinedAtServerMs || 0) - 2000));
+          if (!amRoomHostS && prevRole === "listener" && (rawMineRole === "speaker" || rawMineRole === "cohost") && _isStaleOldSessionDoc && !_hasFreshRoleChange) {
+            rawMineRole = "listener";
+            roomRef.collection("participants").doc(ssState.myPeerId).set({
+              role: "listener", joinNonce: ssState.activeJoinNonce, cohostApprovedByHostPeerId: "", muted: true, present: true, leftAt: 0, lastSeen: nowS
+            }, { merge: true }).catch(function() {});
+          }
           if (rawMineRole === "listener" && (prevRole === "speaker" || prevRole === "cohost") && selfSnap.metadata && selfSnap.metadata.fromCache && ssState._stagePromotedAtMs && (Date.now() - ssState._stagePromotedAtMs) < 5000) {
             return;
           }
@@ -1185,6 +1283,7 @@
           ssState.participants[ssState.myPeerId] = mine;
           ssState.myRole = nextRole;
           ssState.handRaised = !!mine.handRaised;
+          if (prevRole !== nextRole) ssSyncNativeSessionMeta();
 
           if (nextRole === "listener" && mine.stageInviteRole && (!mine.stageInviteAt || (nowS - Number(mine.stageInviteAt) < 120000))) {
             var isNewInv = !ssState.stageInvite || Number(ssState.stageInvite.at || 0) !== Number(mine.stageInviteAt || 0);
@@ -1319,14 +1418,14 @@
             var hasLiveAud = !!(ssState.remoteStreams && ssState.remoteStreams[d.id]);
             var isNonHostSpk = (isSpkRow && pd.role !== "host" && d.id !== ssState.myPeerId);
             var hasSfuSubU = !!(ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[d.id]);
-            var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 600000 : 420000) : 10800000;
+            var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 1800000 : 1800000) : 10800000;
             var notAncient = hasLiveAud || hasSfuSubU || !isNonHostSpk || !ssIsPeerTrulyStale(d.id, pd.lastSeen, maxAgeMs);
             if (notAncient) {
               var _authCoList = (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) ? ssState.activeRoom.cohostPeerIds : [];
               if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) {
                 pd.role = "host";
-              } else if (_authCoList.indexOf(d.id) !== -1) {
-                if (pd.role === "listener") pd.role = "cohost";
+              } else if (_authCoList.indexOf(d.id) !== -1 && pd.role === "cohost") {
+                // Authorized active Co-Host stays Co-Host (if they rejoined as listener, NEVER force them back onto stage!)
               } else if (pd.role === "cohost") {
                 var _hPidU = (ssState.activeRoom && ssState.activeRoom.hostPeerId) || "";
                 if (_hPidU && pd.cohostApprovedByHostPeerId === _hPidU) {
@@ -1357,7 +1456,7 @@
               var sp = ssState.activeRoom.stageSpeakers[spId];
               if (!sp || !sp.peerId || sp.present === false) return;
               var hasLiveAud2 = !!(ssState.remoteStreams && ssState.remoteStreams[spId]);
-              var spMaxAge2 = (sp.role === "host" || spId === ssState.myPeerId) ? 10800000 : (sp.onPhoneCall ? 600000 : 420000);
+              var spMaxAge2 = (sp.role === "host" || spId === ssState.myPeerId) ? 10800000 : (sp.onPhoneCall ? 1800000 : 1800000);
               if (!hasLiveAud2 && ssIsPeerTrulyStale(spId, sp.lastSeen, spMaxAge2)) return;
               var exP2 = map[spId];
               map[spId] = (exP2 && Number(exP2.lastSeen || 0) >= Number(sp.lastSeen || 0)) ? Object.assign({}, sp, exP2) : Object.assign({}, exP2 || {}, sp);
@@ -1438,7 +1537,7 @@
           ssState.unsubChat = roomRef.collection("chat").orderBy("createdAt", "desc").limit(40).onSnapshot(function(snap) {
             if (myEpoch !== ssState.joinEpoch) return;
             var msgs = [];
-            snap.forEach(function(d) { msgs.push(Object.assign({ id: d.id }, d.data() || {})); });
+            snap.forEach(function(d) { var md = Object.assign({ id: d.id }, d.data() || {}); msgs.push(md); if (md.peerId && md.createdAt && (Date.now() - Number(md.createdAt)) < 60000 && typeof ssMarkPeerAliveNow === "function") ssMarkPeerAliveNow(md.peerId); });
             msgs.sort(function(a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
             ssState.chatMsgs = msgs.slice(-50);
             if (ssState.openDrawer === "chat") {
@@ -1467,6 +1566,7 @@
                 if (ssState.seenReactIds[chg.doc.id]) return;
                 ssState.seenReactIds[chg.doc.id] = true;
                 var rd = chg.doc.data() || {};
+                if (rd.peerId && typeof ssMarkPeerAliveNow === "function") ssMarkPeerAliveNow(rd.peerId);
                 if (rd.kind === "sfx" && rd.sfxId) ssPlayRealSfxFile(rd.sfxId, false);
                 spawnSwarSabhaDaad(rd.emoji || "👏", rd.label || "", rd.from || "");
               }
@@ -1820,6 +1920,7 @@
       }
       ssState.handRaised = false;
       ssState.myMediaSessionId = "ms_" + Date.now();
+      ssSyncNativeSessionMeta();
       return roomRef.collection("participants").doc(ssState.myPeerId).set({
         role: targetRole,
         cohostApprovedByHostPeerId: (targetRole === "cohost" && ssState.activeRoom && ssState.activeRoom.hostPeerId) ? ssState.activeRoom.hostPeerId : "",
@@ -1878,6 +1979,7 @@
     releaseMicStream();
     ssState.myRole = "listener";
     ssState.engineMode = "listener";
+    ssSyncNativeSessionMeta();
     ssState.useEarpiece = false;
     ssState.muted = true;
     ssState.handRaised = false;
@@ -2007,7 +2109,7 @@
     var _prevPtR = (ssState.participants && ssState.participants[targetPeerId]) || {};
     var _keepPayMuted = (newRole === "listener") ? true : (typeof _keepStageMuted === "boolean" ? _keepStageMuted : (_prevPtR.muted !== undefined ? !!_prevPtR.muted : true));
     var rolePayload = {
-      role: newRole, handRaised: false, stageInviteRole: "", stageInviteAt: 0, present: true, leftAt: 0,
+      role: newRole, roleChangedAt: ssServerNow(), handRaised: false, stageInviteRole: "", stageInviteAt: 0, present: true, leftAt: 0,
       forceMuted: (newRole === "listener"), muted: _keepPayMuted,
       cohostApprovedByHostPeerId: (newRole === "cohost" && ssState.activeRoom && ssState.activeRoom.hostPeerId) ? ssState.activeRoom.hostPeerId : ""
     };
@@ -2941,7 +3043,7 @@
     var rm = ssState.activeRoom && ssState.activeRoom.roomMusic;
     var el = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
     if (!el) return;
-    if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
+    if (ssState.onPhoneCall || ssState.localMusicMuted || ssState.speakerAudioMuted) {
       el.volume = 0;
       if (ssState.recGains && ssState.recGains.__bgmusic__ && !ssState.recSidechainInt) {
         try { ssState.recGains.__bgmusic__.gain.value = (rm && rm.playing) ? (ssState.anySpeakingNow ? 0.05 : 0.15) : 0; } catch (eRg) {}
@@ -2955,14 +3057,23 @@
       : ((window.chaupalStudioState && Number(window.chaupalStudioState.musicVolume)) || 0.22);
     // [v112] Anti-AEC Voice Preservation: Unmuted speaker on bare loudspeaker gets whisper-soft local music (0.012/0.040)
     // so Android Hardware AEC/NS/AGC NEVER shreds vocal clarity; listeners & headset users hear full rich music!
-    var _speakingVoiceNow = !!(ssState.anySpeakingNow || (ssState._localSpeakingUntilMs && Date.now() < ssState._localSpeakingUntilMs));
+    // [v136 VELVET LIVE MUSIC-POETRY COORDINATION]: 750ms voice-hold + smooth glide ramp (fast dip / gentle swell)
+    // eliminates abrupt 220ms volume pumping between poetry lines even when recording is OFF!
+    var _nowDynV = Date.now();
+    var _rawVoiceNow = !!(ssState.anySpeakingNow || (ssState._localSpeakingUntilMs && _nowDynV < ssState._localSpeakingUntilMs));
+    if (_rawVoiceNow) ssState._liveMusicVoiceHoldUntil = _nowDynV + 750;
+    var _speakingVoiceNow = _rawVoiceNow || (_nowDynV < (ssState._liveMusicVoiceHoldUntil || 0));
     var _amSpkD = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
     var _bareUnmutedD = !!(_amSpkD && !ssState.muted && !ssIsHeadsetActiveNow() && !ssState.useEarpiece);
     var playVol = _bareUnmutedD
       ? (_speakingVoiceNow ? 0.012 : Math.min(0.040, baseVol * 0.22))
-      : (_speakingVoiceNow ? (baseVol * 0.30) : baseVol);
-    var clampedVol = Math.max(0.012, Math.min(0.60, playVol));
-    el.volume = clampedVol;
+      : (_speakingVoiceNow ? (baseVol * 0.28) : baseVol);
+    var targetVol = Math.max(0.012, Math.min(0.60, playVol));
+    var curElVol = (typeof el.volume === "number" && isFinite(el.volume)) ? el.volume : targetVol;
+    var glideAlpha = (targetVol < curElVol) ? 0.48 : 0.14;
+    var smoothVol = curElVol + (targetVol - curElVol) * glideAlpha;
+    if (Math.abs(smoothVol - targetVol) < 0.008) smoothVol = targetVol;
+    el.volume = Math.max(0.012, Math.min(0.60, smoothVol));
     if (ssState.recGains && ssState.recGains.__bgmusic__) {
       try { ssState.recGains.__bgmusic__.gain.value = _speakingVoiceNow ? 0.05 : 0.15; } catch (eRg2) {}
     }
@@ -2977,7 +3088,7 @@
       }
       return;
     }
-    if (ssState.localMusicMuted || ssState.speakerAudioMuted) {
+    if (ssState.onPhoneCall || ssState.localMusicMuted || ssState.speakerAudioMuted) {
       var elM = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
       if (elM && !elM.paused) elM.volume = 0;
       return;
@@ -3331,6 +3442,7 @@
     ssState._forceLobbyRerender = true;
     releaseMicStream();
     ssReleaseWakeLockAndMediaSession();
+    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.clearSwarSabhaSession === "function") window.KCAndroidAudio.clearSwarSabhaSession(); } catch (e) {}
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (e) {}
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") window.KCAndroidAudio.exitCallAudioMode(); } catch (e) {}
     if (typeof window.ssStopBuiltinTanpura === "function") window.ssStopBuiltinTanpura(true);
@@ -3342,12 +3454,22 @@
     ssCloseActionSheet();
 
     var _wasStageLeaving = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
+    var _wasCohostLeaving = (ssState.myRole === "cohost");
+    if (_wasStageLeaving && ssState.myRole !== "host" && roomId) {
+      try { localStorage.setItem("kc_ss_last_stage_room", roomId); } catch (eLsLv) {}
+    }
     var _lsCntLeaving = Number((roomMeta && roomMeta.listenerCount) || 0);
     var _isPureEdgeListener = (!_wasStageLeaving && _lsCntLeaving >= 100 && !ssState.handRaised);
     if (db && roomId && myPid && !_isPureEdgeListener) {
       // Single atomic KV cleanup happens in POST /sfu/room/leave below (avoids 2ms double-write race on Cloudflare KV!).
       if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[myPid]) {
         delete ssState.activeRoom.stageSpeakers[myPid];
+      }
+      // [v134 CLEAN COHOST EXIT]: If a Co-Host leaves, also remove them from cohostPeerIds so rejoining returns as Listener!
+      if (_wasCohostLeaving && roomMeta && Array.isArray(roomMeta.cohostPeerIds) && roomMeta.cohostPeerIds.indexOf(myPid) !== -1) {
+        var nextCoLv = roomMeta.cohostPeerIds.filter(function(x) { return x !== myPid; });
+        roomMeta.cohostPeerIds = nextCoLv;
+        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(roomId).set({ cohostPeerIds: nextCoLv, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
       }
       if (_wasStageLeaving && window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
         var delSelfSp = {}; delSelfSp["stageSpeakers." + myPid] = firebase.firestore.FieldValue.delete();
@@ -3359,6 +3481,7 @@
           present: false,
           leftAt: ssServerNow(),
           role: "listener",
+          cohostApprovedByHostPeerId: "",
           muted: true,
           handRaised: false,
           stageInviteRole: "",

@@ -939,7 +939,8 @@
                     sessionId: matchObj.sessionId,
                     trackName: matchObj.trackName,
                     mid: midStr,
-                    key: matchObj.key
+                    key: matchObj.key,
+                    subscribedAt: Date.now()
                   };
                   if (ssState.peers && ssState.peers[matchObj.peerId]) closePeerConnection(matchObj.peerId);
                   addedThisPull.push({ peerId: matchObj.peerId, mid: midStr });
@@ -1177,7 +1178,7 @@
             var sp = jS.stageSpeakers[spId];
             if (!sp || !sp.peerId || sp.present === false) return;
             var hasLiveAudS = !!(ssState.remoteStreams && ssState.remoteStreams[spId]);
-            var spMaxAgeS = (sp.role === "host") ? 10800000 : (sp.onPhoneCall ? 600000 : 420000);
+            var spMaxAgeS = (sp.role === "host") ? 10800000 : (sp.onPhoneCall ? 1800000 : 1800000);
             if (!hasLiveAudS && ssIsPeerTrulyStale(spId, sp.lastSeen, spMaxAgeS)) return;
             var cur = ssState.participants[spId];
             // Monotonic timestamp guard: stale Edge KV replica NEVER rolls back newer state or kills a live SFU track!
@@ -1214,17 +1215,22 @@
                 audioChangedSrv = true;
                 return;
               }
-              if (hasLiveTrackE) { ssState._edgeMissCount[exId] = 0; return; }
+              // [v133 NATURAL-LEAVE FIX]: In Android WebView WebRTC, remote SFU MediaStream.active stays true even AFTER
+              // the speaker clicked Leave or swiped the app closed (until receiver closes the transceiver)!
+              // Therefore 4 consecutive Edge misses (~24s) MUST prune the departed speaker & close their SFU subscription cleanly!
               ssState._edgeMissCount[exId] = (ssState._edgeMissCount[exId] || 0) + 1;
               if (ssState._edgeMissCount[exId] >= 4) {
                 delete ssState.participants[exId];
                 delete ssState._edgeMissCount[exId];
+                ssDisposeRemoteAudioEl(exId);
+                removeClonedTrackFromRecBus(exId);
+                if (ssState.remoteStreams && ssState.remoteStreams[exId]) delete ssState.remoteStreams[exId];
                 uiDirtySrv = true;
                 audioChangedSrv = true;
               }
             });
           }
-          if (audioChangedSrv) syncWebRTCPeers();
+          if (audioChangedSrv) { syncWebRTCPeers(); if (ssState.sfuActive) ssSyncSfuTracks(); }
         }
         if (uiDirtySrv) renderSwarSabhaRoom();
       }).catch(function() { ssState._roomPollInFlight = 0; });
@@ -1292,6 +1298,18 @@
     ssState.healthTimer = setInterval(function() {
       if (!ssState.activeRoomId) return;
       var now = Date.now();
+      // 0. [v139 ZERO-STUCK-CALL SELF-HEAL]: If Android AudioManager confirms NO cellular call is active, NEVER stay stuck on 📞 कॉल पर!
+      if (ssState.onPhoneCall && !ssState._pausedForInAppCall && window.KCAndroidAudio && typeof window.KCAndroidAudio.isCellularCallActiveNow === "function") {
+        try {
+          if (!window.KCAndroidAudio.isCellularCallActiveNow()) {
+            ssState._noCallHealStrikes = (ssState._noCallHealStrikes || 0) + 1;
+            if (ssState._noCallHealStrikes >= 2) {
+              ssState._noCallHealStrikes = 0;
+              if (typeof window.kcOnNativePhoneCallState === "function") window.kcOnNativePhoneCallState(false);
+            }
+          } else { ssState._noCallHealStrikes = 0; }
+        } catch (eHc) {}
+      } else { ssState._noCallHealStrikes = 0; }
       // 1. Auto-resume any remote <audio> paused by Android OS (ONLY when NOT on an active GSM cellular call!)
       if (!ssState.speakerAudioMuted && !ssState.onPhoneCall) {
         var pPoolH = document.getElementById("kc-ss24-audio-pool");
@@ -1326,7 +1344,7 @@
         var hasSubSw = !!(ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[gPid]);
         var hasStmSw = !!(ssState.remoteStreams && ssState.remoteStreams[gPid] && ssState.remoteStreams[gPid].getAudioTracks && ssState.remoteStreams[gPid].getAudioTracks().some(function(t) { return t && t.readyState === "live"; }));
         if (hasSubSw || hasStmSw) return;
-        var _swLim = gp.onPhoneCall ? 600000 : 420000;
+        var _swLim = gp.onPhoneCall ? 1800000 : 1800000;
         if (ssIsPeerTrulyStale(gPid, gp.lastSeen, _swLim)) {
           delete ssState.participants[gPid];
           ssDisposeRemoteAudioEl(gPid);
@@ -1343,15 +1361,18 @@
         }
       });
       if (_sweptGhost) renderSwarSabhaRoom();
-      // 2C. [v117 SFU AUDIO SELF-HEALER]: If any subscribed speaker's audio track died/ended or <audio> detached, force immediate clean re-pull!
+      // 2C. [v117 SFU AUDIO SELF-HEALER] + [v132 15s GRACE ANTI-THRASH SHIELD]:
+      // Never tear down a freshly-subscribed (<15s) or muted speaker's SFU subscription in a 3s loop!
       if (ssState.sfuActive && ssState.sfuRemoteSubs) {
         var needSfuHeal = false;
         Object.keys(ssState.sfuRemoteSubs).forEach(function(hPid) {
+          var subObjH = ssState.sfuRemoteSubs[hPid];
+          var subAgeMs = (subObjH && subObjH.subscribedAt) ? (now - Number(subObjH.subscribedAt)) : 20000;
+          if (subAgeMs < 15000) return; // 15s handshake/ontrack grace window (prevents 2-second appear/vanish ping-pong!)
           var stH = ssState.remoteStreams && ssState.remoteStreams[hPid];
           var liveH = !!(stH && stH.getAudioTracks && stH.getAudioTracks().some(function(t) { return t && t.readyState === "live"; }));
           if (!liveH) {
-            var oldSubH = ssState.sfuRemoteSubs[hPid];
-            if (oldSubH && oldSubH.mid) delete ssState.sfuMidToPeerId[String(oldSubH.mid)];
+            if (subObjH && subObjH.mid) delete ssState.sfuMidToPeerId[String(subObjH.mid)];
             delete ssState.sfuRemoteSubs[hPid];
             delete ssState.remoteStreams[hPid];
             ssDisposeRemoteAudioEl(hPid);

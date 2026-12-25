@@ -1324,11 +1324,13 @@ function initFirebaseSync() {
             ? Object.assign({}, p0, item0) : Object.assign({}, item0, p0);
         }
       }
+      // [v136 PERSISTENT RECENT-SAVES SHIELD]: Hydrate 24-hr local saves from localStorage so app restart NEVER drops newly posted poems!
+      if (typeof window.kcHydrateRecentLocalSaves === "function") window.kcHydrateRecentLocalSaves();
       var recMap = (window.__KC_RECENT_LOCAL_SAVES__ && window.__KC_RECENT_LOCAL_SAVES__[stateKey]) || {};
       var nowR = Date.now();
       Object.keys(recMap).forEach(function(rid) {
         var ent = recMap[rid];
-        if (!ent || !ent.doc || (nowR - (ent.savedAt || 0)) > 600000) return;
+        if (!ent || !ent.doc || (nowR - (ent.savedAt || 0)) > 86400000) return;
         if (!mapById[rid]) {
           mapById[rid] = ent.doc;
           orderKeys.unshift(rid);
@@ -1486,7 +1488,9 @@ function initFirebaseSync() {
     var url = kcGetEdgeBaseUrl() + "/catalog/" + part + (forceFresh ? ("?fresh=1&t=" + Date.now()) : "");
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var tId = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
-    var fOpts = { method: "GET", cache: forceFresh ? "no-store" : "default" };
+    // [v140 ZERO-STALE-DISK-CACHE]: Always revalidate with Cloudflare Edge/KV (0 Firestore reads, instant new poems!)
+    var fOpts = { method: "GET", cache: forceFresh ? "no-store" : "no-cache" };
+    if (part === "core") window._kcLastEdgeCoreSyncAt = Date.now();
     if (ctrl) fOpts.signal = ctrl.signal;
     return fetch(url, fOpts).then(function(r) {
       if (tId) clearTimeout(tId);
@@ -1642,7 +1646,7 @@ function initFirebaseSync() {
   };
 
   var _kcPurgeEdgeTimers = {};
-  window.kcPurgeEdgeCatalog = function(section, deletedId) {
+  window.kcPurgeEdgeCatalog = function(section, deletedId, upsertDoc) {
     try {
       var coreCols = { settings: 1, poems: 1, poets: 1, admins: 1, custom_riddles: 1, custom_sahityakars: 1 };
       // [v127 ZERO-REBUILD-STORM]: Routine comments/follows/social_users NEVER wipe /catalog/extra KV (prevents 1,000-read Firestore rebuilds!)
@@ -1655,6 +1659,21 @@ function initFirebaseSync() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ part: part, section: section, deletedId: String(deletedId) })
+        }).catch(function() {});
+        return;
+      }
+      // [v136 INSTANT KV UPSERT]: When saving a poem/poet/event/video/ebook, immediately upsert into Worker KV backup so 0 new poems are ever lost!
+      if (upsertDoc && typeof upsertDoc === "object" && upsertDoc.id) {
+        var slimUp = {};
+        Object.keys(upsertDoc).forEach(function(uk) {
+          var uv = upsertDoc[uk];
+          if (typeof uv === "string" && uv.indexOf("data:") === 0 && uv.length > 4096) slimUp[uk] = "";
+          else slimUp[uk] = uv;
+        });
+        fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ part: part, section: section, upsertDoc: slimUp })
         }).catch(function() {});
         return;
       }
@@ -1923,6 +1942,15 @@ function initFirebaseSync() {
   }, function() {});
   window.__KC_GLOBAL_UNSUBS__.push(_unsubLiveVideos);
 
+  var _kcNotifFirstSnapDone = false;
+  var _kcLiveCatalogPullTimers = { core: null, extra: null };
+  var _kcScheduleZeroReadEdgePull = function(partName, delayMs) {
+    if (_kcLiveCatalogPullTimers[partName]) clearTimeout(_kcLiveCatalogPullTimers[partName]);
+    _kcLiveCatalogPullTimers[partName] = setTimeout(function() {
+      _kcLiveCatalogPullTimers[partName] = null;
+      if (typeof kcFetchCatalogPart === "function") kcFetchCatalogPart(partName, false).catch(function() {});
+    }, delayMs || 2200);
+  };
   var _unsubNotifications = rootRef.doc("notifications").collection("items")
     .orderBy("createdAt", "desc")
     .limit(15)
@@ -1939,17 +1967,44 @@ function initFirebaseSync() {
           kcScheduleSilentBgSync("notifications");
         }
         var nowMs = Date.now();
+        var needLiveCorePull = false;
+        var needLiveExtraPull = false;
         snap.docChanges().forEach(function(chg) {
           if (chg.type === "added") {
             var nd = Object.assign({ id: chg.doc.id }, chg.doc.data() || {});
             if (nd.createdAt && (nowMs - Number(nd.createdAt) < 120000)) {
               triggerDeviceSystemNotification(nd);
+              if (_kcNotifFirstSnapDone) {
+                var nt = String(nd.type || "").toLowerCase();
+                if (nt === "poem" || nt === "admin_edit" || nt === "poet") needLiveCorePull = true;
+                else if (nt === "event" || nt === "video" || nt === "ebook") needLiveExtraPull = true;
+              }
             }
           }
         });
+        _kcNotifFirstSnapDone = true;
+        // [v140 LIVE FEED SYNC AT 0 FIRESTORE READS]: Every open phone worldwide sees newly published poems within ~2-15s!
+        if (needLiveCorePull) _kcScheduleZeroReadEdgePull("core", 2200);
+        if (needLiveExtraPull) _kcScheduleZeroReadEdgePull("extra", 2600);
+      } else {
+        _kcNotifFirstSnapDone = true;
       }
     }, function() {});
   window.__KC_GLOBAL_UNSUBS__.push(_unsubNotifications);
+
+  // [v140 RESUME FRESHNESS AT 0 FIRESTORE READS]: Returning to app after >45s silently pulls latest Edge-KV poems!
+  if (!window.__kcCoreVisSyncBound) {
+    window.__kcCoreVisSyncBound = true;
+    document.addEventListener("visibilitychange", function() {
+      if (document.visibilityState !== "visible") return;
+      if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
+      var lastAt = Number(window._kcLastEdgeCoreSyncAt || 0);
+      if (Date.now() - lastAt > 45000) {
+        window._kcLastEdgeCoreSyncAt = Date.now();
+        if (typeof kcFetchCatalogPart === "function") kcFetchCatalogPart("core", false).catch(function() {});
+      }
+    });
+  }
 }
 
 function seedInitialCloudData() {
@@ -2218,6 +2273,58 @@ window.kcTryDeleteOwnPendingViaWorker = function(section, id) {
   } catch (e) { return Promise.resolve(false); }
 };
 
+
+var _kcRecentSavesHydrated = false;
+window.kcHydrateRecentLocalSaves = function() {
+  if (_kcRecentSavesHydrated) return;
+  _kcRecentSavesHydrated = true;
+  try {
+    var raw = localStorage.getItem("kc_recent_local_saves_v1");
+    if (!raw) return;
+    var parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object") return;
+    var nowH = Date.now();
+    window.__KC_RECENT_LOCAL_SAVES__ = window.__KC_RECENT_LOCAL_SAVES__ || {};
+    Object.keys(parsed).forEach(function(mk) {
+      var bucket = parsed[mk];
+      if (!bucket || typeof bucket !== "object") return;
+      if (!window.__KC_RECENT_LOCAL_SAVES__[mk]) window.__KC_RECENT_LOCAL_SAVES__[mk] = {};
+      Object.keys(bucket).forEach(function(id) {
+        var ent = bucket[id];
+        if (ent && ent.doc && (nowH - Number(ent.savedAt || 0)) <= 86400000 && !window.__KC_RECENT_LOCAL_SAVES__[mk][id]) {
+          window.__KC_RECENT_LOCAL_SAVES__[mk][id] = ent;
+        }
+      });
+    });
+  } catch (e) {}
+};
+window.kcPersistRecentLocalSaves = function() {
+  try {
+    var src = window.__KC_RECENT_LOCAL_SAVES__ || {};
+    var nowP = Date.now();
+    var out = {};
+    Object.keys(src).forEach(function(mk) {
+      var b = src[mk];
+      if (!b || typeof b !== "object") return;
+      var entries = Object.keys(b).map(function(id) { return { id: id, ent: b[id] }; })
+        .filter(function(x) { return x.ent && x.ent.doc && (nowP - Number(x.ent.savedAt || 0)) <= 86400000; })
+        .sort(function(a, b2) { return Number(b2.ent.savedAt || 0) - Number(a.ent.savedAt || 0); })
+        .slice(0, 25);
+      if (!entries.length) return;
+      out[mk] = {};
+      entries.forEach(function(x) {
+        var slim = {};
+        Object.keys(x.ent.doc).forEach(function(k) {
+          var v = x.ent.doc[k];
+          slim[k] = (typeof v === "string" && v.indexOf("data:") === 0 && v.length > 4096) ? "" : v;
+        });
+        out[mk][x.id] = { doc: slim, savedAt: x.ent.savedAt };
+      });
+    });
+    localStorage.setItem("kc_recent_local_saves_v1", JSON.stringify(out));
+  } catch (e) {}
+};
+
 function cloudSaveDoc(section, id, data) {
   saveLocalCache(section === "poems" || section === "pending_poems" || section === "poets" || section === "videos");
   var safeData = kcPrepareSafeFirestoreDoc(section, data);
@@ -2232,6 +2339,7 @@ function cloudSaveDoc(section, id, data) {
       var mapKey = section === "pending_poems" ? "pendingPoems" : section;
       if (!window.__KC_RECENT_LOCAL_SAVES__[mapKey]) window.__KC_RECENT_LOCAL_SAVES__[mapKey] = {};
       window.__KC_RECENT_LOCAL_SAVES__[mapKey][id] = { doc: safeData, savedAt: Date.now() };
+      if (typeof window.kcPersistRecentLocalSaves === "function") window.kcPersistRecentLocalSaves();
     }
   } catch (e) {}
   if (!db) {
@@ -2264,7 +2372,7 @@ function cloudSaveDoc(section, id, data) {
     cloudStatus = "live";
     updateSyncUI();
     kcRemoveFromRetryQueue(section, id);
-    if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog(section);
+    if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog(section, "", safeData);
     return true;
   }).catch(function(err) {
     console.warn("cloudSaveDoc primary failed, trying verified admin worker fallback:", section, id, err);

@@ -2562,6 +2562,7 @@ async function startChaupalCallSession(callType, label, peerEmail, peerName, ext
     showToast("पहले से एक कॉल सक्रिय है");
     return;
   }
+  if (typeof window.kcPauseSwarSabhaForInAppCall === "function") window.kcPauseSwarSabhaForInAppCall(true);
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var me = normConfEmail((meObj && meObj.email) || state.currentUser.email);
   var myName = (meObj && meObj.name) || state.currentUser.displayName || me.split("@")[0];
@@ -2747,6 +2748,7 @@ async function rejoinActiveRoomSession(callDoc, audioOnlyAnswer) {
   var myName = (meObj && meObj.name) || state.currentUser.displayName || me.split("@")[0];
   var cType = audioOnlyAnswer ? "audio" : (callDoc.callType || "video");
 
+  if (typeof window.kcPauseSwarSabhaForInAppCall === "function") window.kcPauseSwarSabhaForInAppCall(true);
   isAudioMuted = false;
   isVideoMuted = (cType === "audio" || chaupalSocialState.networkMode === "audio_only");
   chaupalSocialState.isHandRaised = false;
@@ -3131,9 +3133,12 @@ function stopChaupalCallSession(skipRemoteUpdate, endReason) {
 
   syncPersistentCallStageDOM();
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
+  if (typeof window.kcPauseSwarSabhaForInAppCall === "function") setTimeout(function() { window.kcPauseSwarSabhaForInAppCall(false); }, 180);
 }
 
-window.addEventListener("pagehide", function() {
+window.addEventListener("pagehide", function(ev) {
+  if (ev && ev.persisted) return;
+  if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") return;
   try {
     var cs = chaupalSocialState && chaupalSocialState.activeCallSession;
     if (!cs || !cs.roomId || !cs.isCaller || cs.status !== "ringing") return;

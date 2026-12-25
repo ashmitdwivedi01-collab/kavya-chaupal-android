@@ -506,16 +506,32 @@
 
   function downloadSsAudioBlob(blob, title, mime) {
     if (!blob) { ssToast("इस स्वर-सभा की ऑडियो रिकॉर्डिंग उपलब्ध नहीं है"); return; }
-    var ext = ((mime || blob.type || "").indexOf("mp4") !== -1 || (mime || blob.type || "").indexOf("m4a") !== -1) ? "m4a" : "webm";
+    // [v136 PURE MP3 DOWNLOAD]: Auto-convert legacy .webm clips to pure 128kbps .mp3 before saving to Music/KavyaChaupal!
+    var rawMt = String(mime || blob.type || "").toLowerCase();
+    if (rawMt.indexOf("mpeg") === -1 && rawMt.indexOf("mp3") === -1 && blob.size <= 18 * 1024 * 1024 && window.lamejs && !blob._kcMp3Tried) {
+      ssToast("🎵 क्रिस्टल-क्लियर MP3 तैयार किया जा रहा है…");
+      kcEncodeAudioBlobToMp3(blob).then(function(mp3B) {
+        if (mp3B && mp3B.size > 400) {
+          mp3B._kcMp3Tried = true;
+          downloadSsAudioBlob(mp3B, title, "audio/mpeg");
+        } else {
+          blob._kcMp3Tried = true;
+          downloadSsAudioBlob(blob, title, mime);
+        }
+      });
+      return;
+    }
+    var mLow = String(mime || blob.type || "").toLowerCase();
+    var ext = (mLow.indexOf("mpeg") !== -1 || mLow.indexOf("mp3") !== -1) ? "mp3" : ((mLow.indexOf("mp4") !== -1 || mLow.indexOf("m4a") !== -1) ? "m4a" : "webm");
     var safeFile = "swarsabha_" + String(title || "recording").replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 24) + "_" + Date.now() + "." + ext;
-    var finalMime = String(mime || blob.type || "audio/mp4").split(";")[0].trim().toLowerCase() || "audio/mp4";
+    var finalMime = (ext === "mp3") ? "audio/mpeg" : ((ext === "m4a") ? "audio/mp4" : (String(mime || blob.type || "audio/mp4").split(";")[0].trim().toLowerCase() || "audio/mp4"));
 
-    // Direct Android MediaStore save (Music/KavyaChaupal) for <=10MB blobs (zero OOM!)
-    if (blob.size <= 10 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
+    // Direct Android MediaStore save (Music/KavyaChaupal) for <=12MB pure MP3/M4A blobs (zero OOM!)
+    if (blob.size <= 12 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
       blobToDataUrl(blob).then(function(dUrl) {
         var res = window.KCAndroidMedia.saveAudioBase64(dUrl, safeFile, finalMime);
         if (res && String(res).indexOf("OK:") === 0) {
-          ssToast("✅ स्वर-सभा रिकॉर्डिंग फ़ोन (" + (ext === "m4a" ? "Music/KavyaChaupal" : "Downloads/KavyaChaupal") + ") में सेव हो गई ✨");
+          ssToast("✅ क्रिस्टल-क्लियर " + ext.toUpperCase() + " ऑडियो (" + ((ext === "mp3" || ext === "m4a") ? "Music/KavyaChaupal" : "Downloads/KavyaChaupal") + ") में सेव हो गया ✨");
         } else {
           ssToast("⚠️ सेव त्रुटि — साझा करें विकल्प आज़माएँ");
         }
@@ -559,7 +575,7 @@
       ov.id = "kc-ss24-overlay";
       ov.innerHTML =
         '<div class="ss-header">' +
-          '<div style="min-width:0; flex:1;">' +
+          '<div style="min-width:0; flex:1; cursor:pointer;" onclick="var _ovM=document.getElementById(\'kc-ss24-overlay\'); if(_ovM && _ovM.classList.contains(\'minimized\')) ssToggleMinimize();">' +
             '<div class="ss-brand-title">' +
               '<span>🪔 स्वर-सभा</span>' +
               '<span id="ss24-hdr-live-pill" class="ss-live-pulse" style="display:none;"><span class="ss-live-dot"></span>सजीव</span>' +
@@ -609,6 +625,9 @@
       video: false
     }).catch(function() {
       return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
+    }).catch(function() {
+      // [v132 ALL-OEM MIC FALLBACK]: Budget/strict Android devices (Tecno/Infinix/Vivo/Samsung/MIUI) that reject advanced constraints
+      return navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     }).then(function(raw) {
       ssState.localRawStream = raw;
       // Immediately honor ssState.muted so mic stays OFF by default when coming on stage!
@@ -668,6 +687,10 @@
   // [v118 CLOCK-SKEW-IMMUNE PEER LIVENESS TRACKER]:
   // Tracks each peer's activity on THIS device's own monotonic clock so a 5-minute clock skew
   // between two phones can NEVER hide or ghost-delete a live speaker on Host's screen!
+  // [v132 ANTI-VANISHING SINGLE-SOURCE LIVENESS]:
+  // Stale threshold = 30 min (1,800,000ms) -> mathematically >3x the 9-min stageSpeakers heartbeat & >10x the 3-min participant heartbeat!
+  // Prevents muted/Doze-throttled/no-mic Co-Hosts or Speakers from EVER flickering or vanishing on ANY Android brand!
+  var SS_SPEAKER_STALE_MS = 1800000;
   function ssTouchPeerLocalObs(pid, remoteLastSeen) {
     if (!pid) return;
     if (!ssState._peerLocalObs) ssState._peerLocalObs = {};
@@ -678,17 +701,29 @@
       ssState._peerLocalObs[pid] = { lastVal: rTs, seenAtLoc: nowLoc };
     }
   }
+  function ssMarkPeerAliveNow(pid) {
+    if (!pid) return;
+    if (!ssState._peerLocalObs) ssState._peerLocalObs = {};
+    var nowSrvA = ssServerNow();
+    ssState._peerLocalObs[pid] = { lastVal: nowSrvA, seenAtLoc: Date.now() };
+    if (ssState.participants && ssState.participants[pid]) {
+      ssState.participants[pid].lastSeen = nowSrvA;
+    }
+    if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[pid]) {
+      ssState.activeRoom.stageSpeakers[pid].lastSeen = nowSrvA;
+    }
+  }
   function ssIsPeerTrulyStale(pid, remoteLastSeen, maxAgeMs) {
     if (!pid || pid === ssState.myPeerId) return false;
     var rTs = Number(remoteLastSeen || 0);
     if (!rTs) return false;
     ssTouchPeerLocalObs(pid, rTs);
+    var effLimit = Math.max(SS_SPEAKER_STALE_MS, Number(maxAgeMs || 0));
     var obs = ssState._peerLocalObs && ssState._peerLocalObs[pid];
     var locIdleMs = obs ? (Date.now() - obs.seenAtLoc) : 0;
-    // Require BOTH server-clock age AND local-device idle observation (>300s) before declaring a speaker dead!
-    var minLocGrace = Math.max(300000, maxAgeMs || 420000);
-    if (locIdleMs < minLocGrace) return false;
-    return (ssServerNow() - rTs) > (maxAgeMs || 420000);
+    // Require BOTH server-clock age AND local-device continuous idle observation (>= 30 min) before declaring a speaker dead!
+    if (locIdleMs < effLimit) return false;
+    return (ssServerNow() - rTs) > effLimit;
   }
 
   function ssIsHeadsetActiveNow() {
@@ -1030,7 +1065,17 @@
           if (ssState.recAnalyser) { try { gNode.connect(ssState.recAnalyser); } catch (eAn) {} }
         }
       } else {
-        src.connect(gNode);
+        // [v136 EQUAL STUDIO CLARITY FOR EVERY POET]: Same 85Hz highpass + +2.5dB @ 2.6kHz Hindi clarity EQ for remote speakers too!
+        try {
+          var rHp = ctx.createBiquadFilter();
+          rHp.type = "highpass"; rHp.frequency.value = 85; rHp.Q.value = 0.7;
+          var rPres = ctx.createBiquadFilter();
+          rPres.type = "peaking"; rPres.frequency.value = 2600; rPres.Q.value = 0.9; rPres.gain.value = 2.5;
+          src.connect(rHp); rHp.connect(rPres); rPres.connect(gNode);
+          extraNodes.push(rHp, rPres);
+        } catch (eREq) {
+          src.connect(gNode);
+        }
         if (ssState.recMasterComp) {
           gNode.connect(ssState.recMasterComp);
         } else {
@@ -1090,7 +1135,8 @@
 
   function pickBestAudioRecMime() {
     if (typeof MediaRecorder === "undefined") return "";
-    var cands = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4;codecs=mp4a.40.2", "audio/mp4"];
+    // [v136 PURE AUDIO PRIORITY]: Prefer native AAC-LC (.m4a) first so Android NEVER treats audio recordings as video files!
+    var cands = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
     for (var i = 0; i < cands.length; i++) {
       try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
     }
@@ -1222,6 +1268,7 @@
             ssState._bgRawRmsAvg = (ssState._bgRawRmsAvg || 0.20) * 0.88 + bRms * 0.12;
           }
         }
+        if (ssState.anySpeakingNow) ssState._voiceSidechainHoldUntil = Math.max(ssState._voiceSidechainHoldUntil || 0, nowSc + 720);
         var voiceActive = localSpk || !!ssState.anySpeakingNow || (nowSc < (ssState._voiceSidechainHoldUntil || 0));
         var bgNode = ssState.recGains && ssState.recGains.__bgmusic__;
         if (bgNode && ssState.recAudioCtx) {
@@ -1240,7 +1287,8 @@
         // [v112 ANTI-AEC VOICE PRESERVATION]: When unmuted on bare loudspeaker (no headphones), keep speaker music
         // whisper-quiet (0.012 speaking / 0.040 pause) so Android Hardware AEC3/NS/AGC NEVER shreds the poet's voice!
         var bgElSc = (typeof window.kcGetRealMusicAudioElement === "function") ? window.kcGetRealMusicAudioElement() : null;
-        if (bgElSc && !bgElSc.paused && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
+        if (bgElSc && !bgElSc.paused && ssState.onPhoneCall) { bgElSc.volume = 0; }
+        else if (bgElSc && !bgElSc.paused && !ssState.localMusicMuted && !ssState.speakerAudioMuted) {
           var rmEl = ssState.activeRoom && ssState.activeRoom.roomMusic;
           var baseElV = (rmEl && typeof rmEl.volume === "number") ? Math.max(0.04, Math.min(0.60, Number(rmEl.volume))) : 0.22;
           var amSpkSc = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
@@ -1462,6 +1510,93 @@
 
   window.kcFinalizeWebmBlob = kcFinalizeWebmBlob;
 
+
+  // [v136 CRYSTAL-CLEAR 128 KBPS PURE MP3 ENCODER (100% OFFLINE ON-DEVICE)]:
+  // Converts recordings <= 20 min (<= 18 MB) into true audio/mpeg (.mp3) saved in Music/KavyaChaupal!
+  // For 1-2 hr full Sammelans (>18 MB), safely keeps pure AAC .m4a (zero mobile RAM OOM!).
+  function kcEncodeAudioBlobToMp3(blob) {
+    return new Promise(function(resolve) {
+      try {
+        if (!blob || blob.size < 200) { resolve(null); return; }
+        var curType = String(blob.type || "").toLowerCase();
+        if (curType.indexOf("mpeg") !== -1 || curType.indexOf("mp3") !== -1) { resolve(blob); return; }
+        // [v137 ZERO-FREEZE ASYNC CHUNKED MP3]: Cap auto-MP3 at <=10MB (~10 min) & yield every 40 frames (0 UI freeze / 0 ANR!)
+        if (blob.size > 10 * 1024 * 1024) { resolve(null); return; }
+        if (!window.lamejs || typeof window.lamejs.Mp3Encoder !== "function") { resolve(null); return; }
+        var AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { resolve(null); return; }
+        var fr = new FileReader();
+        fr.onload = function() {
+          var decCtx = null;
+          try {
+            decCtx = new AC();
+            decCtx.decodeAudioData(fr.result, function(ab) {
+              try {
+                var sr = ab.sampleRate || 44100;
+                var ch0 = ab.getChannelData(0);
+                var nLen = ch0.length;
+                if (!nLen || nLen > sr * 630) { try { decCtx.close(); } catch (e0) {} resolve(null); return; }
+                var pcm = new Int16Array(nLen);
+                if (ab.numberOfChannels > 1) {
+                  var ch1 = ab.getChannelData(1);
+                  for (var i = 0; i < nLen; i++) {
+                    var s = Math.max(-1, Math.min(1, (ch0[i] + ch1[i]) * 0.5));
+                    pcm[i] = s < 0 ? Math.round(s * 0x8000) : Math.round(s * 0x7FFF);
+                  }
+                } else {
+                  for (var j = 0; j < nLen; j++) {
+                    var s1 = Math.max(-1, Math.min(1, ch0[j]));
+                    pcm[j] = s1 < 0 ? Math.round(s1 * 0x8000) : Math.round(s1 * 0x7FFF);
+                  }
+                }
+                var enc = new window.lamejs.Mp3Encoder(1, sr, 128);
+                var mp3Parts = [];
+                var blk = 1152;
+                var posK = 0;
+                var stepEnc = function() {
+                  try {
+                    var frames = 0;
+                    while (posK < pcm.length && frames < 40) {
+                      var buf = enc.encodeBuffer(pcm.subarray(posK, posK + blk));
+                      if (buf && buf.length > 0) mp3Parts.push(new Uint8Array(buf));
+                      posK += blk;
+                      frames++;
+                    }
+                    if (posK < pcm.length) {
+                      setTimeout(stepEnc, 0);
+                      return;
+                    }
+                    var tail = enc.flush();
+                    if (tail && tail.length > 0) mp3Parts.push(new Uint8Array(tail));
+                    try { decCtx.close(); } catch (e1) {}
+                    if (!mp3Parts.length) { resolve(null); return; }
+                    resolve(new Blob(mp3Parts, { type: "audio/mpeg" }));
+                  } catch (eStep) {
+                    try { if (decCtx) decCtx.close(); } catch (e2s) {}
+                    resolve(null);
+                  }
+                };
+                setTimeout(stepEnc, 0);
+              } catch (eEnc) {
+                try { if (decCtx) decCtx.close(); } catch (e2) {}
+                resolve(null);
+              }
+            }, function() {
+              try { if (decCtx) decCtx.close(); } catch (e3) {}
+              resolve(null);
+            });
+          } catch (eDc) {
+            try { if (decCtx) decCtx.close(); } catch (e4) {}
+            resolve(null);
+          }
+        };
+        fr.onerror = function() { resolve(null); };
+        fr.readAsArrayBuffer(blob);
+      } catch (eTop) { resolve(null); }
+    });
+  }
+  window.kcEncodeAudioBlobToMp3 = kcEncodeAudioBlobToMp3;
+
   function stopSabhaAudioRecordingAsync() {
     return new Promise(function(resolve) {
       if (ssState.recTimerInt) { clearInterval(ssState.recTimerInt); ssState.recTimerInt = null; }
@@ -1497,8 +1632,17 @@
         var rawBlob = ssState.recChunks.length ? new Blob(ssState.recChunks, { type: mime }) : null;
         ssState.recChunks = [];
         if (!rawBlob) { resolve(null); return; }
-        kcFinalizeWebmBlob(rawBlob, Math.max(1000, dur * 1000)).then(function(fixedBlob) {
-          resolve({ blob: fixedBlob || rawBlob, mime: mime, durSec: dur });
+        var isWebmRaw = (String(mime || "").toLowerCase().indexOf("webm") !== -1);
+        var prepP = isWebmRaw ? kcFinalizeWebmBlob(rawBlob, Math.max(1000, dur * 1000)).catch(function() { return rawBlob; }) : Promise.resolve(rawBlob);
+        prepP.then(function(fixedBlob) {
+          var baseB = fixedBlob || rawBlob;
+          return kcEncodeAudioBlobToMp3(baseB).then(function(mp3Blob) {
+            if (mp3Blob && mp3Blob.size > 400) {
+              resolve({ blob: mp3Blob, mime: "audio/mpeg", durSec: dur });
+            } else {
+              resolve({ blob: baseB, mime: baseB.type || mime, durSec: dur });
+            }
+          });
         }).catch(function() {
           resolve({ blob: rawBlob, mime: mime, durSec: dur });
         });

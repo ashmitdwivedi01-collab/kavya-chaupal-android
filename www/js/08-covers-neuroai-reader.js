@@ -2266,7 +2266,7 @@
                 coverLocked: true,
                 coverUpdatedAt: Date.now()
               }, { merge: true }).then(function() {
-                if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems");
+                if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poems", "", p);
               }).catch(function() {});
             } catch (ePersist) {}
           }
@@ -2312,6 +2312,44 @@
 
     _kcAiBhavInFlight[pid] = prom;
     return prom;
+  };
+
+
+  // [v136 SERIALIZED AUTO-BHAV-CHITRA ENGINE]:
+  // Generates permanent AI covers for newly published poems 1-by-1 (2.2s gap + 1 automatic retry after 8s)
+  // so posting 8-10 poems back-to-back NEVER collides on Cloudflare Workers AI rate limits!
+  var _kcNewPoemCoverQueue = [];
+  var _kcNewPoemCoverRunning = false;
+  var _kcNewPoemCoverRetries = {};
+  function kcDrainNewPoemCoverQueue() {
+    if (_kcNewPoemCoverRunning || !_kcNewPoemCoverQueue.length) return;
+    var nextId = _kcNewPoemCoverQueue.shift();
+    if (!nextId) return;
+    _kcNewPoemCoverRunning = true;
+    window.kcGenerateTrueAiBhavCover(nextId, { silent: true }).then(function(url) {
+      if (!url) {
+        var rCnt = Number(_kcNewPoemCoverRetries[nextId] || 0);
+        if (rCnt < 1 && !(window.__kcAiQuotaPausedUntil && Date.now() < window.__kcAiQuotaPausedUntil)) {
+          _kcNewPoemCoverRetries[nextId] = rCnt + 1;
+          setTimeout(function() {
+            if (_kcNewPoemCoverQueue.indexOf(nextId) === -1) _kcNewPoemCoverQueue.push(nextId);
+            kcDrainNewPoemCoverQueue();
+          }, 8000);
+        }
+      } else {
+        delete _kcNewPoemCoverRetries[nextId];
+      }
+    }).catch(function() {}).finally(function() {
+      _kcNewPoemCoverRunning = false;
+      if (_kcNewPoemCoverQueue.length) setTimeout(kcDrainNewPoemCoverQueue, 2200);
+    });
+  }
+  window.kcQueueAutoBhavCoverForNewPoem = function(poemId) {
+    if (!poemId) return;
+    var pid = String(poemId).trim();
+    if (!pid) return;
+    if (_kcNewPoemCoverQueue.indexOf(pid) === -1) _kcNewPoemCoverQueue.push(pid);
+    setTimeout(kcDrainNewPoemCoverQueue, 450);
   };
 
   var _kcBatchStopFlag = false;
