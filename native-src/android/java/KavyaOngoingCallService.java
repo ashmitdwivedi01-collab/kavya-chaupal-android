@@ -11,6 +11,10 @@ import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
 import androidx.core.content.ContextCompat;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
 
 public class KavyaOngoingCallService extends Service {
     public static final String ACTION_START = "com.kavyachaupal.app.START_ONGOING_CALL";
@@ -21,6 +25,65 @@ public class KavyaOngoingCallService extends Service {
 
     public static volatile String activePeerName = "";
     public static volatile boolean activeIsVideo = false;
+    // [v135 X-SPACES TRUE-CLOSE TRACKER]: Stores active Swar-Sabha session ONLY for Recents swipe-close cleanup
+    public static volatile String ssRoomId = "";
+    public static volatile String ssPeerId = "";
+    public static volatile String ssWorkerUrl = "";
+    public static volatile boolean ssListenerOnly = true;
+    private static volatile String ssLeaveSentKey = "";
+
+    public static void setSwarSabhaSession(String roomId, String peerId, String workerUrl, boolean listenerOnly) {
+        ssRoomId = roomId != null ? roomId.trim() : "";
+        ssPeerId = peerId != null ? peerId.trim() : "";
+        ssWorkerUrl = workerUrl != null ? workerUrl.trim() : "";
+        ssListenerOnly = listenerOnly;
+        ssLeaveSentKey = "";
+    }
+
+    public static void clearSwarSabhaSession() {
+        ssRoomId = "";
+        ssPeerId = "";
+        ssWorkerUrl = "";
+        ssListenerOnly = true;
+        ssLeaveSentKey = "";
+    }
+
+    public static void dispatchSwarSabhaLeaveAsync() {
+        final String rid = ssRoomId;
+        final String pid = ssPeerId;
+        final String base = ssWorkerUrl;
+        final boolean lsOnly = ssListenerOnly;
+        if (rid == null || rid.isEmpty() || pid == null || pid.isEmpty() || base == null || !base.startsWith("https://")) return;
+        final String dedupeKey = rid + "|" + pid;
+        if (dedupeKey.equals(ssLeaveSentKey)) return;
+        clearSwarSabhaSession();
+        ssLeaveSentKey = dedupeKey;
+        Thread t = new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                String cleanBase = base.endsWith("/") ? base.substring(0, base.length() - 1) : base;
+                URL url = new URL(cleanBase + "/sfu/room/leave");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("POST");
+                conn.setConnectTimeout(3500);
+                conn.setReadTimeout(3500);
+                conn.setDoOutput(true);
+                conn.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
+                String safeRid = rid.replace("\\", "").replace("\"", "");
+                String safePid = pid.replace("\\", "").replace("\"", "");
+                String body = "{\"roomId\":\"" + safeRid + "\",\"peerId\":\"" + safePid + "\",\"listenerOnly\":" + (lsOnly ? "true" : "false") + "}";
+                byte[] out = body.getBytes(StandardCharsets.UTF_8);
+                conn.setFixedLengthStreamingMode(out.length);
+                try (OutputStream os = conn.getOutputStream()) { os.write(out); os.flush(); }
+                conn.getResponseCode();
+            } catch (Throwable ignored) {
+            } finally {
+                if (conn != null) { try { conn.disconnect(); } catch (Throwable ignored) {} }
+            }
+        }, "kc-ss-task-removed-leave");
+        t.setDaemon(false);
+        t.start();
+    }
 
     public static void startOngoing(Context ctx, String peerName, boolean isVideo) {
         if (ctx == null) return;
@@ -136,6 +199,14 @@ public class KavyaOngoingCallService extends Service {
             else stopForeground(true);
         } catch (Throwable ignored) {}
         stopSelf();
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        // Fires EXCLUSIVELY when user swipes the app away from Android Recents (NEVER on minimize/Home/app-switch!)
+        try { dispatchSwarSabhaLeaveAsync(); } catch (Throwable ignored) {}
+        try { stopSelfSafely(); } catch (Throwable ignored) {}
+        super.onTaskRemoved(rootIntent);
     }
 
     @Override
