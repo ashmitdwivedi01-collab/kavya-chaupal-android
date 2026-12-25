@@ -3728,10 +3728,10 @@ function renderChaupalSocial() {
         rows[i].style.display = ok ? "flex" : "none";
         if (ok) vis++;
       }
-      if (cnt) cnt.textContent = vis + " / " + rows.length;
+      if (cnt) cnt.textContent = vis + " / " + rows.length + " सदस्य";
     };
     var checkboxesHtml = members.length
-      ? ("<div class=\"search-box\" style=\"margin:0 0 7px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"कॉन्फ्रेंस हेतु सदस्य का नाम या शहर खोजें…\" oninput=\"kcFilterSocialConfMembersInPlace(this.value)\" /><span id=\"kc-soc-conf-match-cnt\" style=\"font-size:11px; color:var(--text-muted); font-weight:700; padding-right:8px; white-space:nowrap;\">" + members.length + "</span></div>" +
+      ? ("<div class=\"search-box\" style=\"margin:0 0 7px; display:flex; align-items:center; gap:6px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" style=\"flex:1; min-width:0;\" placeholder=\"कॉन्फ्रेंस हेतु सदस्य का नाम या शहर खोजें…\" oninput=\"kcFilterSocialConfMembersInPlace(this.value)\" /><span id=\"kc-soc-conf-match-cnt\" style=\"font-size:11px; color:var(--text-muted); font-weight:700; padding-right:8px; white-space:nowrap; flex-shrink:0;\">कुल " + members.length + " सदस्य</span></div>" +
          "<div id=\"kc-soc-conf-cb-list\" style=\"display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto; padding:8px; border-radius:12px; border:1px solid var(--border); background:var(--bg);\">" +
           members.map(function(pt) {
             var pem = (pt.email || pt.ownerEmail || "").toLowerCase().trim();

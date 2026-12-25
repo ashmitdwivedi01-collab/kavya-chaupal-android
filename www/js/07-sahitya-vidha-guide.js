@@ -78,7 +78,7 @@
           var picks = ["उल्लू","समुंदर","कल्पतरु","व्याख्यान","समिधा","पाहुन","जियरा","निहोरा","अगोरना","अँजोरिया","भिनसार","पिरितिया","बखरी","दियना"];
           strip.innerHTML = "<span style=\"font-size:11px; color:#FCE49C; font-weight:700;\">🌾 हिंदी • उर्दू • अवधी त्वरित खोज:</span>" +
             picks.map(function(pw) {
-              return "<button type=\"button\" style=\"padding:2.5px 8px; border-radius:999px; border:1px solid rgba(247,220,139,0.55); background:rgba(255,255,255,0.12); color:#FFFDF7; font-size:11px; cursor:pointer; font-family:inherit;\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(pw) + "')\">" + esc(pw) + "</button>";
+              return "<button type=\"button\" style=\"padding:2.5px 8px; border-radius:999px; border:1px solid rgba(247,220,139,0.55); background:rgba(255,255,255,0.12); color:#FFFDF7; font-size:11px; cursor:pointer; font-family:inherit;\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(pw).replace(/'/g, "%27") + "')\">" + esc(pw) + "</button>";
             }).join("");
           hero.appendChild(strip);
         }

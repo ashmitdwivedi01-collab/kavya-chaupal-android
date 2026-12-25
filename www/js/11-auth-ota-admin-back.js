@@ -2610,9 +2610,22 @@
   window.kcCleanupGuestTokensNow = function() {
     if (typeof showToast === "function") showToast("🧹 पुराने बेकार guest टोकन साफ़ किए जा रहे हैं…");
     var whUrl = String(window.kcGetDefaultPushServerUrl() || "").replace(/\/+$/, "");
-    fetch(whUrl + "/admin/cleanup-guests", { method: "POST" })
-      .then(function(r) { return r.json(); })
+    var tokP = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
+      ? auth.currentUser.getIdToken(false).catch(function() { return ""; })
+      : Promise.resolve("");
+    tokP.then(function(idTok) {
+      if (!idTok) {
+        if (typeof showToast === "function") showToast("🔒 यह कार्य केवल लॉगिन एडमिन मण्डल के लिए है");
+        return null;
+      }
+      return fetch(whUrl + "/admin/cleanup-guests", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
+        body: JSON.stringify({ idToken: idTok })
+      }).then(function(r) { return r.json(); });
+    })
       .then(function(res) {
+        if (!res) return;
         if (res && res.ok) {
           if (typeof showToast === "function") showToast("🎉 " + Number(res.deletedGuests || 0) + " पुराने guest टोकन हटा दिए गए ✓");
           if (typeof window.kcLoadRegisteredPushDevices === "function") window.kcLoadRegisteredPushDevices();

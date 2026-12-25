@@ -2346,7 +2346,7 @@
             clipId: clipId,
             title: clipTitle,
             durSec: rec.durSec,
-            mime: rec.mime || "audio/webm",
+            mime: rec.mime || (rec.blob && rec.blob.type) || "audio/webm",
             sizeBytes: rec.blob.size,
             savedAt: Date.now(),
             audioUrl: "",
@@ -2456,7 +2456,7 @@
       audioUrl: (clip && clip.audioUrl) || "",
       audioChunkCount: (clip && clip.audioChunkCount) || 0,
       durSec: (clip && clip.durSec) || 0,
-      audioMime: (clip && clip.mime) || "audio/webm"
+      audioMime: (clip && clip.mime) || (/\.mp3(?:$|\?)/i.test((clip && clip.audioUrl) || "") ? "audio/mpeg" : (/\.m4a(?:$|\?)/i.test((clip && clip.audioUrl) || "") ? "audio/mp4" : "audio/webm"))
     };
     fetchSsRecordingBlob(proxyDoc).then(function(blob) {
       if (!blob) { ssToast("⚠️ यह क्लिप अभी उपलब्ध नहीं है"); return; }
@@ -2520,7 +2520,7 @@
       audioUrl: (clip && clip.audioUrl) || "",
       audioChunkCount: (clip && clip.audioChunkCount) || 0,
       durSec: (clip && clip.durSec) || 0,
-      audioMime: (clip && clip.mime) || "audio/webm"
+      audioMime: (clip && clip.mime) || (/\.mp3(?:$|\?)/i.test((clip && clip.audioUrl) || "") ? "audio/mpeg" : (/\.m4a(?:$|\?)/i.test((clip && clip.audioUrl) || "") ? "audio/mp4" : "audio/webm"))
     };
     fetchSsRecordingBlob(proxyDoc).then(function(blob) {
       if (!blob) { ssToast("⚠️ डाउनलोड के लिए ऑडियो उपलब्ध नहीं मिला"); return; }
@@ -2624,7 +2624,7 @@
         };
         patch.hasRecording = true;
         patch.audioDurationSec = recRes.durSec;
-        patch.audioMime = recRes.mime;
+        patch.audioMime = recRes.mime || (recRes.blob && recRes.blob.type) || "audio/webm";
         patch.audioSizeBytes = recRes.blob.size;
         patch.audioExpiresAt = endNow + SS_SEVEN_DAYS_MS;
         patch.audioWarningSent = false;
@@ -2735,7 +2735,8 @@
     ssToast("⏳ डाउनलोड हेतु ऑडियो तैयार हो रहा है…");
     fetchSsRecordingBlob(ar).then(function(blob) {
       if (!blob) { ssToast("⚠️ इस सभा की रिकॉर्डिंग उपलब्ध नहीं है"); return; }
-      downloadSsAudioBlob(blob, ar.title || "swarsabha", ar.audioMime || blob.type);
+      var _arMime = ar.audioMime || (/\.mp3(?:$|\?)/i.test(ar.audioUrl || "") ? "audio/mpeg" : (/\.m4a(?:$|\?)/i.test(ar.audioUrl || "") ? "audio/mp4" : blob.type));
+      downloadSsAudioBlob(blob, ar.title || "swarsabha", _arMime);
     });
   };
 

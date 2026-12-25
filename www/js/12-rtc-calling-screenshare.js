@@ -869,7 +869,8 @@
       if (typeof window.showToast === "function") window.showToast("⬇️ कॉन्फ्रेंस रिकॉर्डिंग डाउनलोड हो रही है ✓");
     };
 
-    if (!isVideo && blob.size <= 12 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
+    // [v153 LOW-RAM SAFE]: Cap single-shot JNI Base64 bridge at <=8MB; larger files fall through cleanly to triggerFallbackDownload()!
+    if (!isVideo && blob.size <= 8 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
       kcSliceToBase64Async(blob).then(function(cleanB64) {
         var res = window.KCAndroidMedia.saveAudioBase64("data:" + bareMime + ";base64," + cleanB64, fname, bareMime);
         if (res && String(res).indexOf("OK:") === 0) {

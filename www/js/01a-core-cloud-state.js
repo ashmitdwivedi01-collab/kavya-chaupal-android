@@ -1664,13 +1664,22 @@ function initFirebaseSync() {
       var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
       var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : (extraCols[section] ? "extra" : ""));
       if (!part) return;
+      // [v153 AUTHENTICATED PURGE]: Attach verified Firebase ID token so Worker /catalog/purge rejects anonymous spoofing!
+      var kcSendPurgeAuthed = function(payload) {
+        if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return;
+        auth.currentUser.getIdToken(false).then(function(idTok) {
+          if (!idTok) return;
+          var bodyObj = Object.assign({}, payload, { idToken: idTok });
+          fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTok },
+            body: JSON.stringify(bodyObj)
+          }).catch(function() {});
+        }).catch(function() {});
+      };
       // [v123 ZERO-RESURRECTION DELETE]: When deleting a doc, prune it immediately from KV backup too!
       if (deletedId) {
-        fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ part: part, section: section, deletedId: String(deletedId) })
-        }).catch(function() {});
+        kcSendPurgeAuthed({ part: part, section: section, deletedId: String(deletedId) });
         return;
       }
       // [v136 INSTANT KV UPSERT]: When saving a poem/poet/event/video/ebook, immediately upsert into Worker KV backup so 0 new poems are ever lost!
@@ -1678,25 +1687,17 @@ function initFirebaseSync() {
         var slimUp = {};
         Object.keys(upsertDoc).forEach(function(uk) {
           var uv = upsertDoc[uk];
-          if (typeof uv === "string" && uv.indexOf("data:") === 0 && uv.length > 4096) slimUp[uk] = "";
-          else slimUp[uk] = uv;
+          if (typeof uv === "string" && uv.indexOf("data:") === 0 && uv.length > 4096) return;
+          slimUp[uk] = uv;
         });
-        fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ part: part, section: section, upsertDoc: slimUp })
-        }).catch(function() {});
+        kcSendPurgeAuthed({ part: part, section: section, upsertDoc: slimUp });
         return;
       }
       // 1.2s per-part debounce coalesces bulk Admin merges/saves into 1 clean KV purge (prevents 1-write/sec KV throttling!)
       if (_kcPurgeEdgeTimers[part]) clearTimeout(_kcPurgeEdgeTimers[part]);
       _kcPurgeEdgeTimers[part] = setTimeout(function() {
         delete _kcPurgeEdgeTimers[part];
-        fetch(kcGetEdgeBaseUrl() + "/catalog/purge", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ part: part })
-        }).catch(function() {});
+        kcSendPurgeAuthed({ part: part });
       }, 1200);
     } catch (e) {}
   };
@@ -1788,9 +1789,12 @@ function initFirebaseSync() {
       try {
         if (!docSnap.exists) return;
         var rd = docSnap.data() || {};
-        var isAct = !!(rd.active && rd.frameData && (Date.now() - Number(rd.updatedAt || 0) < 12000));
+        // [v156 LIVE-RELAY SYNC FIX]: 35s window (host writes every 6-10s) + broadcastId match so stale streams never bleed in!
+        var _matchBid = (!window.__KC_VIEWER_LIVE_BID__ || !rd.broadcastId || rd.broadcastId === window.__KC_VIEWER_LIVE_BID__);
+        var isAct = !!(rd.active && rd.frameData && _matchBid && (Date.now() - Number(rd.updatedAt || 0) < 35000));
         window.chaupalLiveRelayState = {
           active: isAct,
+          broadcastId: rd.broadcastId || "",
           frameData: isAct ? rd.frameData : "",
           title: rd.title || "",
           poet: rd.poet || "",
@@ -1807,6 +1811,7 @@ function initFirebaseSync() {
           imgEl.src = rd.frameData;
           imgEl.style.display = "block";
           if (phEl) phEl.style.display = "none";
+          if (window.__KC_VIEWER_LIVE_TMR__) { clearTimeout(window.__KC_VIEWER_LIVE_TMR__); window.__KC_VIEWER_LIVE_TMR__ = null; }
         } else if ((!isAct || rtcActive) && imgEl) {
           imgEl.style.display = "none";
         }
@@ -2339,6 +2344,30 @@ window.kcPersistRecentLocalSaves = function() {
   } catch (e) {}
 };
 
+window.kcClearRecentLocalSave = function(section, id) {
+  try {
+    if (!section || !id) return;
+    if (typeof window.kcHydrateRecentLocalSaves === "function") window.kcHydrateRecentLocalSaves();
+    var mapKey = section === "pending_poems" ? "pendingPoems" : (section === "pending_poets" ? "pendingPoets" : section);
+    var changed = false;
+    if (window.__KC_RECENT_LOCAL_SAVES__) {
+      if (window.__KC_RECENT_LOCAL_SAVES__[mapKey] && Object.prototype.hasOwnProperty.call(window.__KC_RECENT_LOCAL_SAVES__[mapKey], id)) {
+        delete window.__KC_RECENT_LOCAL_SAVES__[mapKey][id];
+        changed = true;
+      }
+      if (window.__KC_RECENT_LOCAL_SAVES__[section] && Object.prototype.hasOwnProperty.call(window.__KC_RECENT_LOCAL_SAVES__[section], id)) {
+        delete window.__KC_RECENT_LOCAL_SAVES__[section][id];
+        changed = true;
+      }
+    }
+    if (changed && typeof window.kcPersistRecentLocalSaves === "function") window.kcPersistRecentLocalSaves();
+    if (typeof kcRemoveFromRetryQueue === "function") {
+      kcRemoveFromRetryQueue(section, id);
+      if (mapKey !== section) kcRemoveFromRetryQueue(mapKey, id);
+    }
+  } catch (eClr) {}
+};
+
 function cloudSaveDoc(section, id, data) {
   saveLocalCache(section === "poems" || section === "pending_poems" || section === "poets" || section === "videos");
   var safeData = kcPrepareSafeFirestoreDoc(section, data);
@@ -2349,8 +2378,8 @@ function cloudSaveDoc(section, id, data) {
     });
   }
   try {
-    if (section === "poems" || section === "poets" || section === "pending_poems" || section === "videos") {
-      var mapKey = section === "pending_poems" ? "pendingPoems" : section;
+    if (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "videos") {
+      var mapKey = section === "pending_poems" ? "pendingPoems" : (section === "pending_poets" ? "pendingPoets" : section);
       if (!window.__KC_RECENT_LOCAL_SAVES__[mapKey]) window.__KC_RECENT_LOCAL_SAVES__[mapKey] = {};
       window.__KC_RECENT_LOCAL_SAVES__[mapKey][id] = { doc: safeData, savedAt: Date.now() };
       if (typeof window.kcPersistRecentLocalSaves === "function") window.kcPersistRecentLocalSaves();
@@ -2430,6 +2459,8 @@ function kcTryAdminWorkerDeleteDoc(section, id) {
 }
 
 function cloudDeleteDoc(section, id) {
+  // [v153 ZERO-GHOST-RESURRECTION]: Clear 24h local save + retry queue immediately on delete/approve/reject!
+  if (typeof window.kcClearRecentLocalSave === "function") window.kcClearRecentLocalSave(section, id);
   saveLocalCache();
   if (!db) return kcTryAdminWorkerDeleteDoc(section, id);
   var delP = new Promise(function(resolve, reject) {

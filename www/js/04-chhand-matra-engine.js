@@ -2241,7 +2241,7 @@
       "<div class=\"form-box\" style=\"margin-bottom:10px;\">" + subBar +
         "<div style=\"display:flex; gap:6px; flex-wrap:wrap; margin-bottom:8px;\">" +
           ["सभी", "सालिम", "मुरक़्क़ब/मुज़ाहिफ़"].map(function(g) {
-            return "<button type=\"button\" class=\"sm-btn\" style=\"" + (grp === g ? "background:var(--primary); color:#F7DC8B; border-color:var(--gold);" : "") + "\" onclick=\"pathshalaSubState_setUGrp('" + encodeURIComponent(g) + "')\">" + esc(g) + "</button>";
+            return "<button type=\"button\" class=\"sm-btn\" style=\"" + (grp === g ? "background:var(--primary); color:#F7DC8B; border-color:var(--gold);" : "") + "\" onclick=\"pathshalaSubState_setUGrp('" + encodeURIComponent(g).replace(/'/g, "%27") + "')\">" + esc(g) + "</button>";
           }).join("") +
         "</div>" +
         "<div class=\"field\" style=\"margin-bottom:0;\">" +

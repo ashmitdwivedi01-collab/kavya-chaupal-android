@@ -21,9 +21,10 @@
       .replace(/[^ऀ-ॿa-zA-Z-]/g, "").replace(/\u093C/g, "").trim();
   }
 
-  function addEntry(word, m, l, hArr, uArr, ant, wazan) {
+  function addEntry(word, m, l, hArr, uArr, ant, wazan, sArr, forceOverride) {
     var cleanW = String(word || "").trim();
     if (!cleanW) return;
+    var sClean = (sArr || []).filter(function(x) { return x && x !== cleanW; });
     var hClean = (hArr || []).filter(function(x) { return x && x !== cleanW; });
     var uClean = (uArr || []).filter(function(x) { return x && x !== cleanW; });
     if (!DICT[cleanW]) {
@@ -31,22 +32,40 @@
         word: cleanW,
         m: m || "",
         l: l || "हिं",
+        s: sClean,
         h: hClean,
         u: uClean,
         a: ant || "",
-        w: wazan || ""
+        w: wazan || "",
+        verified: !!forceOverride,
+        _verifiedTrilingual: !!forceOverride
       };
       ALL_KEYS.push(cleanW);
+    } else if (forceOverride) {
+      var ov = DICT[cleanW];
+      if (m) ov.m = m;
+      if (l) ov.l = l;
+      if (sClean.length) ov.s = sClean;
+      if (hClean.length) ov.h = hClean;
+      if (uClean.length) ov.u = uClean;
+      if (ant !== undefined && ant !== null) ov.a = ant;
+      if (wazan) ov.w = wazan;
+      ov.verified = true;
+      ov._verifiedTrilingual = true;
     } else {
       var ex = DICT[cleanW];
       if (!ex.m && m) ex.m = m;
       if (!ex.a && ant) ex.a = ant;
       if (!ex.w && wazan) ex.w = wazan;
-      hClean.forEach(function(x) { if (ex.h.indexOf(x) === -1 && ex.h.length < 14) ex.h.push(x); });
-      uClean.forEach(function(x) { if (ex.u.indexOf(x) === -1 && ex.u.length < 14) ex.u.push(x); });
+      if (!Array.isArray(ex.s)) ex.s = [];
+      if (!ex._verifiedTrilingual) {
+        sClean.forEach(function(x) { if (ex.s.indexOf(x) === -1 && ex.s.length < 10) ex.s.push(x); });
+        hClean.forEach(function(x) { if (ex.h.indexOf(x) === -1 && ex.h.length < 14) ex.h.push(x); });
+        uClean.forEach(function(x) { if (ex.u.indexOf(x) === -1 && ex.u.length < 14) ex.u.push(x); });
+      }
     }
     var nk = stripNuqta(cleanW);
-    if (nk && !NORM_INDEX[nk]) NORM_INDEX[nk] = cleanW;
+    if (nk && (forceOverride || !NORM_INDEX[nk])) NORM_INDEX[nk] = cleanW;
   }
 
   var _dictHydrated2579 = false;
@@ -63,6 +82,88 @@
       hList.forEach(function(hw) { addEntry(hw, meaning, "हिं", hList, uList, ant, ""); });
       uList.forEach(function(uw) { addEntry(uw, meaning, "उ", hList, uList, ant, ""); });
     });
+
+
+    // [v148 AUTHORITATIVE TRILINGUAL MASTER LEXICON]: Dedicated exact definitions + explicit संस्कृत (s), हिन्दी (h), उर्दू (u), विलोम (a) & वज़्न (w)!
+    // Overrides vague cluster meanings (e.g. विद्वान != कवि; गुरु != उर्दू शायरी सम्मान-शब्द!)
+    var KC_TRILINGUAL_MASTER_LEXICON_V148 = [
+      // [word, exactMeaning, lang, sanskritArr, hindiArr, urduArr, antonym, wazan]
+      ["विद्वान", "गहन ज्ञान, शास्त्र-अध्ययन और विवेक से सम्पन्न ज्ञानी व पाण्डित्यपूर्ण व्यक्ति।", "सं", ["विद्वस्", "पण्डित", "मनीषी", "प्राज्ञ", "सुधी", "बुध", "विपश्चित्"], ["ज्ञानी", "पण्डित", "प्रबुद्ध", "जानकार", "बुद्धिजीवी"], ["आलिम", "फ़ाज़िल", "दानिशवर", "अदीब", "फ़हमदार"], "मूर्ख / अज्ञानी", "221"],
+      ["विद्वान्", "गहन ज्ञान, शास्त्र-अध्ययन और विवेक से सम्पन्न ज्ञानी व पाण्डित्यपूर्ण व्यक्ति।", "सं", ["विद्वस्", "पण्डित", "मनीषी", "प्राज्ञ", "सुधी", "बुध"], ["विद्वान", "ज्ञानी", "पण्डित", "प्रबुद्ध", "बुद्धिजीवी"], ["आलिम", "फ़ाज़िल", "दानिशवर", "अदीब"], "मूर्ख / अज्ञानी", "221"],
+      ["पण्डित", "शास्त्रों का गहन ज्ञाता, विद्वान्, मनीषी और निपुण आचार्य।", "सं", ["विद्वस्", "मनीषी", "प्राज्ञ", "सुधी", "शास्त्रज्ञ", "आचार्य"], ["विद्वान", "ज्ञानी", "बुद्धिमान", "विचारक"], ["आलिम", "फ़ाज़िल", "दानिशवर", "मौलाना"], "मूर्ख / अज्ञानी", "211"],
+      ["ज्ञानी", "सच्चा ज्ञान और आत्मबोध रखने वाला विवेकशील एवं प्रबुद्ध व्यक्ति।", "हिं", ["ज्ञानिन्", "विद्वस्", "प्रबुद्ध", "तत्त्वज्ञ", "प्राज्ञ"], ["विद्वान", "समझदार", "विवेकी", "प्रबुद्ध"], ["आलिम", "आरिफ़", "दानिशमन्द", "शऊरमन्द"], "अज्ञानी / मूर्ख", "22"],
+      ["मनीषी", "गम्भीर चिन्तक, सूक्ष्म द्रष्टा, प्रबुद्ध और ऊँचे स्तर का विद्वान् व्यक्ति।", "सं", ["मनीषिन्", "विद्वस्", "प्राज्ञ", "सुधी", "विचारक"], ["विद्वान", "चिन्तक", "विचारक", "बुद्धिजीवी"], ["दानिशवर", "मुफ़क्किर", "आलिम", "फ़लसफ़ी"], "मूर्ख / जड़बुद्धि", "122"],
+      ["चिन्तक", "जीवन, समाज और दर्शन पर गहन विचार एवं मनन करने वाला दार्शनिक व्यक्ति।", "सं", ["चिन्तक", "मनीषी", "दार्शनिक", "विचारक", "मननशील"], ["विचारक", "दार्शनिक", "विद्वान", "मनीषी"], ["मुफ़क्किर", "दानिशवर", "फ़लसफ़ी"], "विचारहीन", "211"],
+      ["लेखक", "पुस्तक, कथा, निबन्ध अथवा किसी भी साहित्यिक कृति की रचना करने वाला व्यक्ति।", "सं", ["ग्रन्थकार", "रचयिता", "प्रणेता", "साहित्यकार"], ["रचनाकार", "साहित्यकार", "ग्रन्थकार", "लिखने वाला"], ["मुसन्निफ़", "अदीब", "निगारिन्दा", "क़लमकार"], "पाठक", "211"],
+      ["कवि", "छन्द, लय और संवेदना से युक्त कविता या काव्य रचने वाला सृजनशील रचनाकार।", "सं", ["कवि", "काव्यकार", "रचयिता", "सारस्वत"], ["रचनाकार", "काव्यकार", "गीतकार", "साहित्यकार"], ["शायर", "शाइर", "सुख़नवर", "ग़ज़लगो"], "अकवि / पाठक", "11"],
+      ["कवयित्री", "कविता या काव्य की रचना करने वाली विदुषी स्त्री।", "सं", ["कवयित्री", "विदुषी", "काव्यरचयित्री"], ["काव्य-लेखिका", "रचनाकार", "गीतकार"], ["शायरा", "शाइरा", "सुख़नवर"], "", "1122"],
+      ["गुरु", "अज्ञान का अन्धकार दूर कर विद्या, सन्मार्ग और जीवन-दृष्टि देने वाला शिक्षक या आचार्य।", "सं", ["आचार्य", "उपाध्याय", "शिक्षक", "देशिक", "सद्गुरु"], ["शिक्षक", "अध्यापक", "आचार्य", "मार्गदर्शक"], ["उस्ताद", "मुअल्लिम", "मुर्शिद", "रहबर"], "शिष्य / लघु", "11"],
+      ["शिष्य", "गुरु से विद्या, कला अथवा साधना सीखने वाला विद्यार्थी या अनुयायी।", "सं", ["शिष्य", "अन्तेवासी", "छात्र", "विनेय"], ["विद्यार्थी", "छात्र", "चेला", "अनुयायी"], ["शागिर्द", "मुरीद", "तालिब-ए-इल्म"], "गुरु / आचार्य", "21"],
+      ["अभिवादन", "श्रद्धा और आदरपूर्वक किया जाने वाला प्रणाम, नमस्कार या स्वागत।", "सं", ["अभिवादन", "प्रणाम", "नमन", "वन्दन", "अभिनन्दन"], ["नमस्कार", "प्रणाम", "नमन", "सत्कार"], ["आदाब", "सलाम", "तस्लीमात", "इस्तिक़बाल"], "अनादर / तिरस्कार", "11211"],
+      ["संशोधन", "किसी लेख, रचना या नियम की त्रुटियाँ दूर कर उसे शुद्ध व परिष्कृत करना।", "सं", ["संशोधन", "परिष्करण", "शुद्धीकरण", "सम्पादन"], ["सुधार", "दुरुस्ती", "परिष्कार", "शुद्धि"], ["इस्लाह", "तरमीम", "दुरुस्तगी"], "विकृति / बिगाड़", "2211"],
+      ["प्रेम", "हृदय का गहरा, निश्छल स्नेह, अनुराग और आत्मीय लगाव।", "सं", ["प्रणय", "अनुराग", "स्नेह", "प्रीति", "रागात्मकता"], ["प्यार", "स्नेह", "नेह", "अनुराग", "चाह", "ममता"], ["इश्क़", "मुहब्बत", "मोहब्बत", "उल्फ़त", "चाहत"], "घृणा / नफ़रत", "21"],
+      ["इश्क़", "अत्यन्त गहरा, समर्पित प्रेम या प्रेमावेग (लौकिक अथवा ईश्वरीय अनुराग)।", "उ", ["प्रणय", "अनुराग", "प्रेम", "आसक्ति"], ["प्रेम", "प्यार", "अनुराग", "स्नेह", "चाह"], ["मुहब्बत", "मोहब्बत", "उल्फ़त", "आशिक़ी"], "नफ़रत / घृणा", "21"],
+      ["मुहब्बत", "दिल से किया जाने वाला सच्चा प्रेम, अपनापन और स्नेह।", "उ", ["प्रेम", "स्नेह", "अनुराग", "प्रणय", "सौहार्द"], ["प्रेम", "प्यार", "स्नेह", "अपनापन", "लगाव"], ["मोहब्बत", "इश्क़", "उल्फ़त", "चाहत", "दिलदारी"], "नफ़रत / अदावत", "122"],
+      ["मित्र", "सुख-दुःख में साथ निभाने वाला सच्चा सखा, सुहृद और हितैषी साथी।", "सं", ["मित्र", "सखा", "सुहृद", "वयस्य", "सहचर"], ["साथी", "सखा", "मीत", "सङ्गी", "हितैषी"], ["दोस्त", "यार", "हमदम", "रफ़ीक़", "आशना"], "शत्रु / दुश्मन", "21"],
+      ["शत्रु", "विरोध या अहित चाहने वाला वैरी, विपक्षी और अमित्र।", "सं", ["शत्रु", "अरि", "रिपु", "द्विष्", "प्रत्यर्थी"], ["बैरी", "विरोधी", "विपक्षी", "वैरी"], ["दुश्मन", "अदू", "रक़ीब", "मुख़ालिफ़"], "मित्र / दोस्त", "21"],
+      ["अदू", "दुश्मन, शत्रु, विरोधी अथवा प्रतिद्वन्द्वी (उर्दू शायरी का प्रमुख शब्द)।", "उ", ["शत्रु", "अरि", "रिपु", "प्रतिद्वन्द्वी"], ["शत्रु", "बैरी", "विरोधी", "वैरी"], ["दुश्मन", "रक़ीब", "मुख़ालिफ़", "ग़ैर"], "दोस्त / रफ़ीक़", "12"],
+      ["सत्य", "जो यथार्थ, अटल और सर्वथा वास्तविक हो; सच और ऋत।", "सं", ["सत्य", "ऋत", "तथ्य", "यथार्थ", "परमार्थ"], ["सच", "सच्चाई", "यथार्थ", "वास्तविकता"], ["हक़ीक़त", "सदाक़त", "हक़", "रास्ती"], "असत्य / झूठ", "21"],
+      ["ज्ञान", "किसी विषय, सत्य या तत्त्व की स्पष्ट समझ, बोध और विद्या।", "सं", ["ज्ञान", "विद्या", "बोध", "प्रज्ञा", "विवेक", "अवबोध"], ["जानकारी", "समझ", "विद्या", "बोध", "चेतना"], ["इल्म", "आगही", "शऊर", "इरफ़ान", "दानाई"], "अज्ञान / जहालत", "21"],
+      ["बुद्धि", "सोचने-समझने, उचित-अनुचित का निर्णय करने की मानसिक शक्ति।", "सं", ["बुद्धि", "प्रज्ञा", "मेधा", "धी", "मति", "विवेक"], ["समझ", "विवेक", "सूझबूझ", "चतुराई"], ["अक़्ल", "फ़हम", "ज़ेहन", "दानिश", "शऊर"], "मूर्खता / जड़ता", "21"],
+      ["धर्म", "धारण करने योग्य सद्गुण, नैतिक कर्तव्य, न्याय और जीवन-मूल्य।", "सं", ["धर्म", "सदाचार", "कर्तव्य", "नीति", "ऋत"], ["कर्तव्य", "सदाचार", "पन्थ", "सम्प्रदाय", "नीति"], ["मज़हब", "दीन", "ईमान", "फ़र्ज़"], "अधर्म", "21"],
+      ["कर्म", "मनुष्य द्वारा किया जाने वाला सार्थक कार्य, उद्यम और कर्तव्य-आचरण।", "सं", ["कर्म", "क्रिया", "कृत्य", "उद्यम", "पुरुषार्थ"], ["काम", "कार्य", "कर्तव्य", "प्रयास"], ["अमल", "काम", "फ़ेल", "मेहनत"], "अकर्म / आलस्य", "21"],
+      ["शान्ति", "मन, समाज या वातावरण की स्थिर, निश्चल और द्वन्द्वरहित अवस्था।", "सं", ["शान्ति", "प्रशान्ति", "शम", "स्थैर्य", "सन्तोष"], ["चैन", "स्थिरता", "सन्तोष", "निश्चिन्तता"], ["अमन", "सुकून", "सुकूँ", "क़रार", "इत्मीनान"], "अशान्ति / कोलाहल", "21"],
+      ["शांति", "मन, समाज या वातावरण की स्थिर, निश्चल और द्वन्द्वरहित अवस्था।", "सं", ["शान्ति", "प्रशान्ति", "शम", "स्थैर्य"], ["चैन", "स्थिरता", "सन्तोष", "निश्चिन्तता"], ["अमन", "सुकून", "सुकूँ", "क़रार", "इत्मीनान"], "अशान्ति / कोलाहल", "21"],
+      ["साहस", "भय या सङ्कट के सामने डटकर खड़े रहने का निर्भीक मनोबल।", "सं", ["साहस", "शौर्य", "पराक्रम", "निर्भीकता", "धैर्य"], ["हिम्मत", "वीरता", "निर्भयता", "हौसला"], ["हिम्मत", "हौसला", "जुर्रत", "दलेरी", "शुजाअत"], "कायरता / भय", "211"],
+      ["विजय", "सङ्घर्ष, युद्ध या परीक्षा में प्राप्त सफलता और जीत।", "सं", ["विजय", "जय", "सिद्धि", "उत्कर्ष", "अभ्युदय"], ["जीत", "सफलता", "उपलब्धि", "बढ़त"], ["फ़तह", "कामयाबी", "ज़फ़र", "जीत"], "पराजय / शिकस्त", "111"],
+      ["पराजय", "सङ्घर्ष या युद्ध में हुई हार और विफलता।", "सं", ["पराजय", "पराभव", "भङ्ग", "अवसान"], ["हार", "विफलता", "मात", "पतन"], ["शिकस्त", "नाकामी", "पस्ती", "ज़वाल"], "विजय / फ़तह", "1211"],
+      ["आकाश", "पृथ्वी के ऊपर फैला अनन्त नीला व्योम और अन्तरिक्ष।", "सं", ["व्योम", "गगन", "अम्बर", "नभ", "अन्तरिक्ष", "द्यौ"], ["नभ", "गगन", "अम्बर", "अन्तरिक्ष"], ["आसमान", "आसमाँ", "फ़लक", "अर्श", "गर्दूँ"], "धरती / पाताल", "221"],
+      ["धरती", "मनुष्य और समस्त जीवों को धारण करने वाली पृथ्वी भूमि।", "हिं", ["पृथ्वी", "वसुधा", "वसुन्धरा", "धरा", "अवनि", "क्षिति", "मही"], ["भूमि", "धरा", "पृथ्वी", "माटी", "मिट्टी"], ["ज़मीन", "ज़मीं", "अर्ज़", "फ़र्श", "ख़ाक"], "आकाश / आसमान", "112"],
+      ["सूर्य", "समस्त जगत को प्रकाश और ऊष्मा देने वाला दिनकर तारा।", "सं", ["सूर्य", "दिनकर", "दिवाकर", "भास्कर", "रवि", "भानु", "आदित्य", "सविता"], ["सूरज", "रवि", "दिनकर", "भास्कर"], ["आफ़ताब", "शम्स", "ख़ुर्शीद", "मेहर"], "चन्द्रमा / शशि", "21"],
+      ["चन्द्रमा", "रात्रि के आकाश को शीतल चाँदनी से आलोकित करने वाला उपग्रह।", "सं", ["चन्द्र", "शशि", "इन्दु", "मयङ्क", "शशाङ्क", "निशाकर", "सुधाकर", "सोम"], ["चाँद", "चन्दा", "शशि", "राकेश"], ["क़मर", "माह", "महताब", "हिलाल"], "सूर्य / आफ़ताब", "212"],
+      ["चाँद", "रात्रि में शीतल प्रकाश बिखेरने वाला चन्द्रमा।", "हिं", ["चन्द्र", "चन्द्रमा", "शशि", "इन्दु", "सुधांशु", "मयङ्क"], ["चन्द्रमा", "चन्दा", "शशि", "निशाकर"], ["क़मर", "माह", "महताब", "हिलाल"], "सूरज / आफ़ताब", "21"],
+      ["जल", "जीवन का आधारभूत स्वच्छ, शीतल पेय द्रव—पानी।", "सं", ["जल", "सलिल", "नीर", "वारि", "तोय", "अम्बु", "उदक", "पय"], ["पानी", "नीर", "सलिल", "वारि"], ["आब", "पानी"], "अग्नि / आग", "11"],
+      ["अग्नि", "प्रकाश और ऊष्मा उत्पन्न करने वाली प्रज्वलित ज्वाला—आग।", "सं", ["अग्नि", "अनल", "पावक", "वह्नि", "हुताशन", "कृशानु", "वैश्वानर"], ["आग", "अनल", "पावक", "ज्वाला"], ["आतिश", "नार", "शोला", "अँगारा"], "जल / आब", "21"],
+      ["वायु", "पृथ्वी के चारों ओर प्रवाहित होने वाली प्राणदायिनी हवा।", "सं", ["वायु", "पवन", "समीर", "समीरण", "मारुत", "अनिल", "वात"], ["हवा", "पवन", "बयार", "समीर"], ["बाद", "सबा", "नसीम", "हवा"], "निर्वात / निस्तब्धता", "21"],
+      ["फूल", "पौधे पर खिलने वाला सुगन्धित व कोमल पुष्प।", "हिं", ["पुष्प", "कुसुम", "सुमन", "प्रसून", "पुहुप"], ["पुष्प", "सुमन", "कुसुम", "कली"], ["गुल", "लाला", "शगूफ़ा"], "काँटा / ख़ार", "21"],
+      ["नदी", "पर्वत से निकलकर सागर की ओर बहने वाली अविरल जलधारा।", "सं", ["सरिता", "तटिनी", "तरङ्गिणी", "निर्झरिणी", "स्रोतस्विनी", "वाहिनी"], ["सरिता", "जलधारा", "धारा", "तटिनी"], ["दरिया", "नहर", "जू-ए-आब"], "मरुस्थल", "12"],
+      ["सागर", "अथाह और विस्तृत खारे जल का महाभण्डार—समुद्र।", "सं", ["समुद्र", "सिन्धु", "रत्नाकर", "जलधि", "पयोधि", "वारिधि", "अर्णव"], ["समुद्र", "सिन्धु", "महासागर", "जलधि"], ["समन्दर", "बह्र", "कुलज़ुम"], "मरुस्थल / थल", "211"],
+      ["समय", "निरन्तर गतिमान काल-प्रवाह, अवधि और अवसर।", "सं", ["काल", "वेला", "क्षण", "अवधि", "समयः"], ["काल", "वेला", "घड़ी", "पल", "अवसर"], ["वक़्त", "दौर", "ज़माना", "लम्हा", "अहद"], "अकाल", "111"],
+      ["वक़्त", "समय, काल-खण्ड, घड़ी या उचित अवसर।", "उ", ["काल", "समय", "वेला", "अवधि", "क्षण"], ["समय", "काल", "घड़ी", "पल", "वेला"], ["दौर", "ज़माना", "अहद", "लम्हा", "मौक़ा"], "", "21"],
+      ["जीवन", "प्राणों का स्पन्दन, जन्म से मृत्यु तक की सचेत यात्रा और आयु।", "सं", ["जीवन", "प्राण", "आयु", "जीवितत्व", "चैतन्य"], ["आयु", "प्राण", "जीवन-यात्रा", "जीना"], ["ज़िन्दगी", "हयात", "ज़ीस्त", "उम्र"], "मृत्यु / मौत", "211"],
+      ["ज़िन्दगी", "जीवन, आयु और जीने की सम्पूर्ण यात्रा।", "उ", ["जीवन", "आयु", "प्राण", "चैतन्य"], ["जीवन", "आयु", "प्राण", "जीना"], ["हयात", "ज़ीस्त", "उम्र", "बक़ा"], "मौत / मरण", "212"],
+      ["मृत्यु", "प्राणों का देह से वियोग, जीवन का अवसान—मौत।", "सं", ["मृत्यु", "मरण", "निधन", "देहावसान", "महाप्रयाण", "काल"], ["मरण", "निधन", "अन्त", "देहान्त"], ["मौत", "क़ज़ा", "अजल", "वफ़ात", "इन्तक़ाल"], "जीवन / हयात", "21"],
+      ["हृदय", "भावों, प्रेम और संवेदनाओं का केन्द्र—मन और उर।", "सं", ["हृदय", "उर", "मानस", "अन्तःकरण", "चित्त", "वक्ष"], ["मन", "उर", "अन्तर्मन", "हिया", "कलेजा"], ["दिल", "क़ल्ब", "सीना", "जिगर"], "मस्तिष्क", "111"],
+      ["दिल", "हृदय, मन, भावनाओं और प्रेम का वास-स्थान।", "उ", ["हृदय", "उर", "चित्त", "मानस", "अन्तःकरण"], ["हृदय", "मन", "हिया", "अन्तर्मन"], ["क़ल्ब", "जिगर", "सीना", "ख़ातिर"], "", "11"],
+      ["आँख", "देखने की इन्द्रिय और भाव अभिव्यक्त करने वाला नयन।", "हिं", ["नेत्र", "नयन", "लोचन", "चक्षु", "दृग", "अक्षि"], ["नयन", "नेत्र", "लोचन", "दृष्टि"], ["चश्म", "दीदा", "निगाह", "नज़र"], "", "21"],
+      ["आँसू", "दुःख, करुणा या अत्यधिक हर्ष में आँखों से बहने वाला अश्रु।", "हिं", ["अश्रु", "नेत्रजल", "बाष्प", "नयननीर"], ["अश्रु", "लोर", "नयनजल"], ["अश्क", "आब-ए-चश्म", "गिरिया"], "मुस्कान / तबस्सुम", "22"],
+      ["अश्क", "आँखों से बहने वाले आँसू या अश्रु-कण।", "उ", ["अश्रु", "नेत्रजल", "बाष्प"], ["आँसू", "अश्रु", "लोर", "नयनजल"], ["गिरिया", "आब-ए-चश्म"], "तबस्सुम / मुस्कान", "21"],
+      ["मुस्कान", "होंठों पर खिलने वाली सौम्य, मधुर और स्नेहिल हँसी।", "हिं", ["स्मित", "मन्दहास", "हास", "विहसित"], ["हँसी", "स्मित", "मुस्कराहट", "मन्दहास"], ["तबस्सुम", "इब्तिसाम", "ख़न्दा"], "रुदन / आँसू", "221"],
+      ["स्वप्न", "निद्रा या कल्पना में देखा गया दृश्य, आकाङ्क्षा और मनोरथ।", "सं", ["स्वप्न", "परिकल्पना", "मनोरथ", "दिवास्वप्न"], ["सपना", "कल्पना", "आकाङ्क्षा"], ["ख़्वाब", "तसव्वुर", "ताबीर", "अरमान"], "यथार्थ / हक़ीक़त", "21"],
+      ["ख़्वाब", "नींद में देखा गया सपना अथवा मन की मधुर कल्पना।", "उ", ["स्वप्न", "कल्पना", "मनोरथ"], ["सपना", "स्वप्न", "कल्पना"], ["तसव्वुर", "तख़य्युल", "अरमान"], "हक़ीक़त / यथार्थ", "21"],
+      ["स्मृति", "बीती घटनाओं, प्रियजनों और अनुभवों को मन में सँजोकर रखने की शक्ति—याद।", "सं", ["स्मृति", "स्मरण", "अनुस्मृति", "संस्मरण"], ["याद", "सुधि", "स्मरण", "सुमिरन"], ["यादगार", "ज़िक्र", "ख़याल"], "विस्मृति / भूल", "11"],
+      ["ईश्वर", "सम्पूर्ण सृष्टि का सृजनकर्ता, नियन्ता और परम सत्ता—भगवान।", "सं", ["ईश्वर", "परमात्मा", "परमेश्वर", "प्रभु", "विधाता", "जगदीश", "ब्रह्म"], ["भगवान", "प्रभु", "ईश", "विधाता"], ["ख़ुदा", "अल्लाह", "रब", "मौला", "परवरदिगार"], "अनीश्वर", "211"],
+      ["राजा", "राज्य का शासन और प्रजा का पालन करने वाला सम्राट या नृप।", "सं", ["नृप", "नृपति", "नरेश", "भूपति", "सम्राट", "महीप", "अधिपति"], ["सम्राट", "नरेश", "महाराज", "शासक"], ["बादशाह", "सुल्तान", "शाह", "शहंशाह"], "प्रजा / रङ्क", "22"],
+      ["देश", "समान संस्कृति, भूभाग और संविधान से जुड़ा राष्ट्र या मातृभूमि।", "सं", ["राष्ट्र", "देश", "स्वदेश", "मातृभूमि", "जनपद"], ["राष्ट्र", "स्वदेश", "मातृभूमि", "भूमि"], ["वतन", "मुल्क", "दयार", "ममलिकत"], "विदेश / परदेश", "21"],
+      ["स्वतन्त्रता", "पराधीनता से मुक्त होकर स्वतन्त्र रूप से जीने और सोचने का अधिकार।", "सं", ["स्वतन्त्रता", "स्वाधीनता", "मुक्ति", "मोक्ष", "स्वराज्य"], ["आज़ादी", "स्वाधीनता", "मुक्ति", "स्वराज्य"], ["आज़ादी", "रिहाई", "निजात", "ख़ुदमुख़्तारी"], "परतन्त्रता / ग़ुलामी", "1212"],
+      ["आज़ादी", "बन्धन या ग़ुलामी से पूर्ण मुक्ति—स्वतन्त्रता।", "उ", ["स्वतन्त्रता", "स्वाधीनता", "मुक्ति", "स्वराज्य"], ["स्वतन्त्रता", "स्वाधीनता", "मुक्ति", "छुटकारा"], ["रिहाई", "निजात", "इख़्तियार", "ख़ुदमुख़्तारी"], "ग़ुलामी / क़ैद", "222"],
+      ["करुणा", "दूसरों के दुःख को देखकर हृदय में उपजने वाली कोमल दया और संवेदना।", "सं", ["करुणा", "दया", "अनुकम्पा", "कृपा", "दयार्द्रता"], ["दया", "ममता", "संवेदना", "सहानुभूति"], ["रहम", "शफ़क़त", "मेहरबानी", "हमदर्दी", "तरस"], "निष्ठुरता / क्रूरता", "112"],
+      ["आनन्द", "हृदय की गहरी प्रसन्नता, आत्मीय तृप्ति और उल्लास।", "सं", ["आनन्द", "हर्ष", "आह्लाद", "प्रमोद", "उल्लास", "मुद"], ["सुख", "प्रसन्नता", "उल्लास", "उमङ्ग", "हर्ष"], ["ख़ुशी", "मसर्रत", "शादमानी", "सुरूर", "फ़रहत"], "विषाद / दुःख", "221"],
+      ["दुःख", "शारीरिक या मानसिक पीड़ा, कष्ट, व्यथा और शोक।", "सं", ["दुःख", "व्यथा", "वेदना", "कष्ट", "क्लेश", "विषाद", "सन्ताप"], ["पीड़ा", "पीर", "कष्ट", "दर्द", "शोक"], ["ग़म", "दर्द", "रञ्ज", "अलम", "मलाल", "अफ़सोस"], "सुख / आनन्द", "21"],
+      ["ग़म", "मन का गहरा दुःख, शोक, विषाद और उदासी।", "उ", ["दुःख", "विषाद", "शोक", "वेदना", "व्यथा"], ["दुःख", "पीड़ा", "शोक", "उदासी", "कष्ट"], ["रञ्ज", "अलम", "मलाल", "अफ़सोस", "दर्द"], "ख़ुशी / मसर्रत", "11"],
+      ["सौन्दर्य", "रूप, भाव या कला में विद्यमान मनोहारी शोभा और लावण्य।", "सं", ["सौन्दर्य", "लावण्य", "चारुता", "रमणीयता", "कमनीयता", "सुषमा"], ["सुन्दरता", "छवि", "आभा", "शोभा", "माधुर्य"], ["हुस्न", "जमाल", "ख़ूबसूरती", "रौनक़", "नज़ाकत"], "कुरूपता / बदसूरती", "221"],
+      ["सम्मान", "योग्यता, शील और गरिमा के प्रति प्रकट किया जाने वाला आदर।", "सं", ["सम्मान", "आदर", "सत्कार", "प्रतिष्ठा", "गौरव", "गरिमा"], ["आदर", "मान", "प्रतिष्ठा", "गौरव", "मर्यादा"], ["इज़्ज़त", "एहतराम", "वक़ार", "आबरू", "क़द्र"], "अपमान / ज़िल्लत", "221"],
+      ["आशा", "भविष्य में शुभ और अनुकूल घटित होने का सकारात्मक विश्वास।", "सं", ["आशा", "प्रत्याशा", "अपेक्षा", "आलम्बन", "सम्बल"], ["आस", "भरोसा", "विश्वास", "अपेक्षा"], ["उम्मीद", "उमीद", "तवक़्क़ो", "आसरा"], "निराशा / मायूसी", "22"],
+      ["विश्वास", "किसी व्यक्ति, सत्य या वचन पर दृढ़ भरोसा और आस्था।", "सं", ["विश्वास", "आस्था", "श्रद्धा", "प्रतीति", "निष्ठा"], ["भरोसा", "आस्था", "श्रद्धा", "निष्ठा"], ["यक़ीन", "एतबार", "ऐतबार", "ईमान"], "अविश्वास / सन्देह", "221"],
+      ["प्रतीक्षा", "किसी के आगमन या शुभ घटना की उत्सुकतापूर्वक राह देखना।", "सं", ["प्रतीक्षा", "अपेक्षा", "उत्कण्ठा"], ["इन्तज़ार", "राह देखना", "बाट जोहना", "अगोरना"], ["इन्तज़ार", "इन्तिज़ार", "मुन्तज़िरी"], "", "122"],
+      ["सुकून", "मन की गहरी शान्ति, चैन, तसल्ली और स्थिरता।", "उ", ["शान्ति", "प्रशान्ति", "सन्तोष", "स्थैर्य", "तृप्ति"], ["चैन", "शान्ति", "राहत", "तसल्ली", "सन्तोष"], ["सुकूँ", "क़रार", "इत्मीनान", "तस्कीन", "अमन"], "बेचैनी / इज़्तिराब", "121"],
+      ["वफ़ा", "प्रेम, मित्रता या वचन के प्रति अटूट निष्ठा और ईमानदारी।", "उ", ["निष्ठा", "सत्यनिष्ठा", "समर्पण", "प्रतिबद्धता"], ["निष्ठा", "ईमानदारी", "वचनबद्धता", "सच्चा साथ"], ["वफ़ादारी", "इख़्लास", "सदाक़त", "ईमान"], "बेवफ़ाई / दग़ा", "12"],
+      ["सहर", "सूर्योदय से ठीक पहले का स्वच्छ, शान्त प्रभातकाल—भोर।", "उ", ["प्रभात", "उषा", "उषाकाल", "प्रत्युष", "प्राची"], ["सुबह", "सवेरा", "भोर", "विहान", "तड़का"], ["सुब्ह", "फ़ज्र", "बामदाद"], "शाम / शब", "12"],
+      ["शब", "सूर्यास्त के बाद अन्धकार से घिरी रात्रि—रात।", "उ", ["रात्रि", "निशा", "रजनी", "यामिनी", "विभावरी", "शर्वरी"], ["रात", "निशा", "रैन", "रात्रि"], ["लैल", "शब-ए-तार"], "रोज़ / दिन", "11"],
+      ["दुनिया", "समस्त जीवों और मानव-समाज का आवास—संसार और जगत।", "उ", ["संसार", "जगत", "विश्व", "भुवन", "सृष्टि", "ब्रह्माण्ड"], ["संसार", "जग", "जगत", "विश्व"], ["जहाँ", "जहान", "आलम", "कायनात", "ज़माना"], "", "112"],
+      ["हुस्न", "रूप, भाव या कला का मनोहारी सौन्दर्य, आकर्षण और लावण्य।", "उ", ["सौन्दर्य", "लावण्य", "चारुता", "सुषमा", "कान्ति"], ["सुन्दरता", "छवि", "शोभा", "माधुर्य", "आभा"], ["जमाल", "ख़ूबसूरती", "ज़ेबाई", "रौनक़", "नज़ाकत"], "बदसूरती / कुरूपता", "21"]
+    ];
+    // [v149 ORDER FIX]: Apply KC_TRILINGUAL_MASTER_LEXICON_V148 AFTER V2 & CURATED below so zero core words lose Sanskrit `s`!
 
   // [Phase-2 Verified Literary Lexicon] High-accuracy Hindi-Urdu poetic words
   var KC_VERIFIED_LITERARY_LEXICON_V2 = [
@@ -183,6 +284,10 @@
       if (nkC) NORM_INDEX[nkC] = wKey;
       if (ALL_KEYS.indexOf(wKey) === -1) ALL_KEYS.push(wKey);
     });
+    // [v149 HIGHEST-PRIORITY HYDRATION]: Run V148 Trilingual Master Lexicon LAST so 0 entries are downgraded!
+    KC_TRILINGUAL_MASTER_LEXICON_V148.forEach(function(r) {
+      addEntry(r[0], r[1], r[2], r[4], r[5], r[6], r[7], r[3], true);
+    });
     if (typeof window.kcEnsureExtraDictMerged === "function") { try { window.kcEnsureExtraDictMerged(); } catch (e) {} }
     if (!_guruSynced2579 && window.KC_GURU_HOOKS) {
       _guruSynced2579 = true;
@@ -257,11 +362,12 @@
       if (!item || !item.word || !item.meaning) return;
       if (item.autoDiscovered && !item.adminVerified) return;
       var w = String(item.word).trim();
-      if (DICT[w] && DICT[w].verified) return;
+      if (DICT[w] && (DICT[w].verified || DICT[w]._verifiedTrilingual)) return;
       var entry = {
         word: w,
         m: String(item.meaning),
         l: item.origin || "हिं",
+        s: Array.isArray(item.sanskritSyns) ? item.sanskritSyns : [],
         h: Array.isArray(item.hindiSyns) ? item.hindiSyns : [],
         u: Array.isArray(item.urduSyns) ? item.urduSyns : [],
         a: item.antonym || "",
@@ -296,7 +402,10 @@
     var nkO = stripNuqta(qNorm);
     if (nk && NORM_INDEX[nk] && DICT[NORM_INDEX[nk]]) return DICT[NORM_INDEX[nk]];
     if (nkO && NORM_INDEX[nkO] && DICT[NORM_INDEX[nkO]]) return Object.assign({}, DICT[NORM_INDEX[nkO]], { matchedFrom: q });
-    var cachedHit = idbMemCache[nk || q.toLowerCase()] || idbMemCache[nkO || qNorm.toLowerCase()];
+    // [v153 v2_ CACHE PARITY]: Match fetchWordGlobalOnline() v2_ keys in 0ms offline lookup before legacy keys!
+    var _ck1 = nk || q.toLowerCase();
+    var _ck2 = nkO || qNorm.toLowerCase();
+    var cachedHit = idbMemCache["v2_" + _ck1] || idbMemCache["v2_" + _ck2] || idbMemCache[_ck1] || idbMemCache[_ck2];
     if (cachedHit && cachedHit.m && !/https?:\/\/|www\.|sanskritexam|archive\.org/i.test(cachedHit.m)) return cachedHit;
 
     var cands = [];
@@ -463,6 +572,72 @@
     } catch (e) {}
   }
 
+  // [v149 ZERO-QUOTA LAZY R2 SHARD + WIKIDATA CLIENT LAYER]
+  var _kcDictShardMem = {};
+  var _kcDictShardFail = {};
+  function kcTryLoadShardWord(q) {
+    // [v150 ZERO-404-STORM]: Opt-in only — skips useless 404 R2 shard probe when no shards are hosted (0 setup needed!)
+    var _shardsOn = false;
+    try { _shardsOn = (localStorage.getItem("kc_dict_shards_enabled") === "1"); } catch (eShLs) {}
+    if (!_shardsOn) return Promise.resolve(null);
+    var w = String(q || "").trim();
+    if (!w || w.length < 1) return Promise.resolve(null);
+    var ch = w.charAt(0);
+    if (!/[\u0900-\u097F]/.test(ch)) return Promise.resolve(null);
+    if (_kcDictShardMem[ch]) {
+      var hit = _kcDictShardMem[ch][w] || _kcDictShardMem[ch][stripNuqta(w)];
+      return Promise.resolve(hit ? Object.assign({ word: w }, hit) : null);
+    }
+    if (_kcDictShardFail[ch]) return Promise.resolve(null);
+    return fetch(getWorkerBaseUrl() + "/dict/shard/" + encodeURIComponent(ch))
+      .then(function(r) {
+        if (!r || !r.ok) { _kcDictShardFail[ch] = true; return null; }
+        return r.json().catch(function() { _kcDictShardFail[ch] = true; return null; });
+      })
+      .then(function(data) {
+        if (!data || typeof data !== "object") return null;
+        _kcDictShardMem[ch] = data;
+        var hit2 = data[w] || data[stripNuqta(w)];
+        if (hit2 && hit2.m) {
+          return {
+            word: hit2.word || w, m: hit2.m, l: hit2.l || "हिं",
+            s: Array.isArray(hit2.s) ? hit2.s : [],
+            h: Array.isArray(hit2.h) ? hit2.h : [],
+            u: Array.isArray(hit2.u) ? hit2.u : [],
+            a: hit2.a || "", w: hit2.w || "",
+            src: hit2.src || "काव्य चौपाल मुक्त महाकोश (CC BY-SA)"
+          };
+        }
+        return null;
+      }).catch(function() { _kcDictShardFail[ch] = true; return null; });
+  }
+  function kcFetchWikidataCors(q) {
+    var term = String(q || "").trim();
+    if (!term || term.length < 2 || /^[a-zA-Z\s'-]+$/.test(term)) return Promise.resolve(null);
+    var url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=" + encodeURIComponent(term) + "&language=hi&uselang=hi&limit=2&format=json&origin=*";
+    return fetch(url).then(function(r) { return r.ok ? r.json() : null; }).then(function(sd) {
+      var hits = (sd && Array.isArray(sd.search)) ? sd.search : [];
+      var hit = hits.find(function(h) { return h && h.id && h.label === term; }) || hits[0];
+      if (!hit || !hit.id) return null;
+      var u2 = "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=" + encodeURIComponent(hit.id) + "&props=labels|descriptions|aliases&languages=hi|sa|ur&format=json&origin=*";
+      return fetch(u2).then(function(r2) { return r2.ok ? r2.json() : null; }).then(function(ed) {
+        var ent = ed && ed.entities && ed.entities[hit.id];
+        if (!ent) return null;
+        var gLbl = function(l) { return (ent.labels && ent.labels[l] && ent.labels[l].value) || ""; };
+        var gDesc = function(l) { return (ent.descriptions && ent.descriptions[l] && ent.descriptions[l].value) || ""; };
+        var gAli = function(l) { return ((ent.aliases && ent.aliases[l]) || []).map(function(x) { return String((x && x.value) || "").trim(); }).filter(Boolean); };
+        var dHi = gDesc("hi");
+        // [v150 ANTI-ENTITY-POLLUTION]: Reject films/actors/politicians/places/books as dictionary meanings!
+        if (/बहुविकल्पी|विकिमीडिया|नाम वाला व्यक्ति|उपनाम|फ़िल्म|फिल्म|मूवी|उपन्यास|गीत|धारावाहिक|सीरियल|अभिनेता|अभिनेत्री|राजनेता|नेता|क्रिकेटर|खिलाड़ी|गायक|गायिका|शहर|गाँव|गांव|नगर|ज़िला|जिला|राज्य|देश|कंपनी|कम्पनी|संगठन|संस्था|बैंक|एल्बम|अल्बम|द्वीप|तहसील|प्रखंड|रेलवे|पुस्तक|पत्रिका|योजना|विश्वविद्यालय|विद्यालय|अस्पताल|स्टेशन|एयरपोर्ट|चुनाव|व्यक्ति|फ़ुटबॉलर|फुटबॉलर|राजनीतिक|पार्टी|अध्यक्ष|मंत्री|क्रिकेट|खेल|अधिनियम|अनुच्छेद|\b\d{4}\b/.test(dHi)) dHi = "";
+        return {
+          desc: dHi,
+          sa: [gLbl("sa")].concat(gAli("sa")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6),
+          hi: [gLbl("hi")].concat(gAli("hi")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6),
+          ur: [gLbl("ur")].concat(gAli("ur")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6)
+        };
+      });
+    }).catch(function() { return null; });
+  }
   function fetchWordDirectCorsFailover(q) {
     var isLat = /^[a-zA-Z\s'-]+$/.test(q);
     var isUr = /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(q);
@@ -485,22 +660,24 @@
       !isLat ? kcFetchWikiPageTextCors("sa.wiktionary.org", q) : Promise.resolve(""),
       !isLat ? kcFetchHiWikiSummaryCors(q) : Promise.resolve(""),
       kcFetchWikiPageTextCors("en.wiktionary.org", q),
-      fetchFreeDictApi(isLat ? "en" : "hi", q)
+      fetchFreeDictApi(isLat ? "en" : "hi", q),
+      kcFetchWikidataCors(q)
     ]).then(function(arr) {
-      var hiWt = arr[0], saWt = arr[1], hiWk = arr[2], enWt = arr[3], fdaDef = arr[4] || "";
+      var hiWt = arr[0], saWt = arr[1], hiWk = arr[2], enWt = arr[3], fdaDef = arr[4] || "", wd = arr[5] || null;
       var pHi = kcParseDevanagariWikitextClient(hiWt, false);
       var pSa = kcParseDevanagariWikitextClient(saWt, true);
-      var meaning = (pHi && pHi.meaning) || (pSa && pSa.meaning) || hiWk || "";
-      var origin = (pHi && pHi.origin) || (pSa ? "हिं" : (isUr ? "उ" : "हिं"));
-      var syns = ((pHi && pHi.syns) || []).concat((pSa && pSa.syns) || []).filter(function(w, idx, a) { return w && w !== q && a.indexOf(w) === idx; }).slice(0, 12);
+      var meaning = (pHi && pHi.meaning) || (pSa && pSa.meaning) || (wd && wd.desc) || hiWk || "";
+      var origin = (pHi && pHi.origin) || (pSa ? "सं" : (isUr ? "उ" : "हिं"));
+      var sSyns = ((pSa && pSa.syns) || []).concat((wd && wd.sa) || []).filter(function(w, idx, a) { return w && w !== q && a.indexOf(w) === idx; }).slice(0, 8);
+      var syns = ((pHi && pHi.syns) || []).concat((wd && wd.hi) || []).filter(function(w, idx, a) { return w && w !== q && a.indexOf(w) === idx; }).slice(0, 12);
       var ant = (pHi && pHi.antonym) || (pSa && pSa.antonym) || "";
-      var src = pHi ? "काव्य चौपाल विश्व शब्दकोश" : (pSa ? "काव्य चौपाल संस्कृत-तत्सम कोश" : (hiWk ? "काव्य चौपाल साहित्य कोश" : "काव्य चौपाल विश्व शब्दकोश"));
+      var src = pHi ? "हिन्दी विक्शनरी (CC BY-SA)" : (pSa ? "संस्कृत विक्शनरी (CC BY-SA)" : (wd && wd.desc ? "विकीडेटा त्रिभाषी कोश (CC0)" : (hiWk ? "हिन्दी विकिपीडिया (CC BY-SA)" : "काव्य चौपाल विश्व शब्दकोश")));
 
       var finish = function(finalM, finalOrig, finalSrc) {
         if (!finalM) return null;
-        var uSyns = syns.filter(function(w) { return /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(w); }).slice(0, 8);
-        var hSyns = syns.filter(function(w) { return uSyns.indexOf(w) === -1; }).slice(0, 8);
-        return { word: q, m: finalM, l: finalOrig || origin, h: hSyns, u: uSyns, a: ant, w: "", src: finalSrc || src };
+        var uSyns = syns.filter(function(w) { return /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(w); }).concat((wd && wd.ur) || []).filter(function(w, idx, a) { return w && w !== q && a.indexOf(w) === idx; }).slice(0, 8);
+        var hSyns = syns.filter(function(w) { return uSyns.indexOf(w) === -1 && sSyns.indexOf(w) === -1; }).slice(0, 8);
+        return { word: q, m: finalM, l: finalOrig || origin, s: sSyns, h: hSyns, u: uSyns, a: ant, w: "", src: finalSrc || src };
       };
 
       if (meaning) return finish(meaning, origin, src);
@@ -542,7 +719,7 @@
   function fetchWordGlobalOnline(queryStr) {
     var q = String(queryStr || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
     if (!q) return Promise.resolve(null);
-    var idbKey = stripNuqta(q) || q.toLowerCase();
+    var idbKey = "v2_" + (stripNuqta(q) || q.toLowerCase());
     return new Promise(function(resolve) {
       idbGetWord(idbKey, function(cached) {
         if (cached && cached.m) { resolve(cached); return; }
@@ -558,7 +735,9 @@
             resolve(null);
           }
         };
-        fetch(getWorkerBaseUrl() + "/dict/lookup?q=" + encodeURIComponent(q))
+        kcTryLoadShardWord(q).then(function(shardHit) {
+          if (shardHit && shardHit.m) { finalizeEntry(shardHit); return; }
+          fetch(getWorkerBaseUrl() + "/dict/lookup?q=" + encodeURIComponent(q))
           .then(function(r) { return r.ok ? r.json() : null; })
           .then(function(d) {
             if (d && d.ok && d.found && d.meaning) {
@@ -566,6 +745,7 @@
                 word: d.word || q,
                 m: d.meaning,
                 l: d.origin || "हिं",
+                s: Array.isArray(d.sanskritSyns) ? d.sanskritSyns : [],
                 h: Array.isArray(d.hindiSyns) ? d.hindiSyns : [],
                 u: Array.isArray(d.urduSyns) ? d.urduSyns : [],
                 a: d.antonym || "",
@@ -579,6 +759,7 @@
           .catch(function() {
             fetchWordDirectCorsFailover(q).then(finalizeEntry);
           });
+        });
       });
     });
   }
@@ -587,7 +768,7 @@
     if (!entry) return "";
     var langBadge = entry.l === "उ"
       ? "🕌 उर्दू / फ़ारसी-अरबी मूल"
-      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : "🪔 हिंदी / संस्कृत तत्सम"));
+      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "सं" ? "📿 संस्कृत तत्सम" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : "🪔 हिन्दी / तत्सम-तद्भव")));
     var wazanDisp = entry.w
       ? (window.KC_AROOZ_API ? window.KC_AROOZ_API.toDevNums(entry.w) : entry.w)
       : getComputedWazanForWord(entry.word);
@@ -608,28 +789,28 @@
     if (!hList.length && hRawList.length) hList = hRawList;
 
     var sChips = sList.length
-      ? ("<div class=\"kc-dict-syn-lbl\">📿 संस्कृत / तत्सम पर्याय (" + sList.length + "):</div>" +
+      ? ("<div class=\"kc-dict-syn-lbl\">📿 संस्कृत में (तत्सम समतुल्य • " + sList.length + "):</div>" +
          "<div class=\"kc-dict-syn-wrap\">" +
            sList.map(function(sw) {
-             return "<button type=\"button\" class=\"kc-dict-syn-chip\" style=\"border-color:#D97706; background:rgba(217,119,6,0.12);\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
+             return "<button type=\"button\" class=\"kc-dict-syn-chip\" style=\"border-color:#D97706; background:rgba(217,119,6,0.12);\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw).replace(/'/g, "%27") + "')\">" + esc(sw) + "</button>";
            }).join("") +
          "</div>")
       : "";
 
     var hChips = hList.length
-      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिंदी समानार्थी (" + hList.length + "):</div>" +
+      ? ("<div class=\"kc-dict-syn-lbl\">🪔 हिन्दी में (समानार्थी / अर्थ • " + hList.length + "):</div>" +
          "<div class=\"kc-dict-syn-wrap\">" +
            hList.map(function(sw) {
-             return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
+             return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw).replace(/'/g, "%27") + "')\">" + esc(sw) + "</button>";
            }).join("") +
          "</div>")
       : "";
 
     var uChips = (entry.u || []).length
-      ? ("<div class=\"kc-dict-syn-lbl\">🕌 उर्दू / फ़ारसी समतुल्य व पर्यायवाची (" + entry.u.length + "):</div>" +
+      ? ("<div class=\"kc-dict-syn-lbl\">🕌 उर्दू में (उर्दू शब्द व पर्याय • " + entry.u.length + "):</div>" +
          "<div class=\"kc-dict-syn-wrap\">" +
            entry.u.map(function(sw) {
-             return "<button type=\"button\" class=\"kc-dict-syn-chip urdu\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw) + "')\">" + esc(sw) + "</button>";
+             return "<button type=\"button\" class=\"kc-dict-syn-chip urdu\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(sw).replace(/'/g, "%27") + "')\">" + esc(sw) + "</button>";
            }).join("") +
          "</div>")
       : "";
@@ -651,7 +832,7 @@
       sChips + hChips + uChips + antHtml +
       "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:10px; padding-top:8px; border-top:1px dashed var(--border); font-size:11px; color:var(--text-muted);\">" +
         "<span>📚 स्रोत: " + esc(srcLabel) + " <span style=\"opacity:0.8;\">(CC BY-SA / पब्लिक डोमेन)</span></span>" +
-        "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m) + "')\">📋 अर्थ कॉपी</button>" +
+        "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcCopyDictEntry('" + encodeURIComponent(entry.word + " — " + entry.m).replace(/'/g, "%27") + "')\">📋 अर्थ कॉपी</button>" +
       "</div>"  +
     "</div>";
   }
@@ -704,7 +885,8 @@
     dictModalState.query = String(val || "");
     if (_dictOnlineDebounce) { clearTimeout(_dictOnlineDebounce); _dictOnlineDebounce = null; }
     var qTrim = dictModalState.query.trim();
-    if (!qTrim || lookupOfflineLocal(qTrim)) {
+    var _quickHit = qTrim ? ((window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function") ? window.KC_MAHA_DICT_API.lookupLocal(qTrim) : lookupOfflineLocal(qTrim)) : null;
+    if (!qTrim || _quickHit) {
       runDictSearchNow(qTrim, false);
       return;
     }
@@ -833,7 +1015,7 @@
                 "<summary class=\"kc-subfolder-sum\"><span>" + esc(sf.name) + "</span><span>" + sf.words.length + " शब्द ▾</span></summary>" +
                 "<div class=\"kc-subfolder-body\">" +
                   sf.words.map(function(fw) {
-                    return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(fw) + "')\">" + esc(fw) + "</button>";
+                    return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(fw).replace(/'/g, "%27") + "')\">" + esc(fw) + "</button>";
                   }).join("") +
                 "</div>" +
               "</details>";
@@ -870,7 +1052,7 @@
       ? ("<div style=\"margin-bottom:9px;\"><span style=\"font-size:11.5px; color:var(--text-muted); font-weight:700;\">मिलते-जुलते शब्द:</span> " +
          "<div class=\"kc-dict-suggest-row\" style=\"margin-top:4px; margin-bottom:0;\">" +
            partials.map(function(pk) {
-             return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(pk) + "')\">" + esc(pk) + "</button>";
+             return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(pk).replace(/'/g, "%27") + "')\">" + esc(pk) + "</button>";
            }).join("") +
          "</div></div>")
       : "";
@@ -955,7 +1137,7 @@
     for (var i = 0; i < tokens.length; i++) {
       var raw = tokens[i].replace(/[^ऀ-ॿ]/g, "");
       if (!raw || raw.length < 3 || COMMON_STOPWORDS[raw] || COMMON_STOPWORDS[stripNuqta(raw)]) continue;
-      var entry = lookupOfflineLocal(raw);
+      var entry = (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function") ? window.KC_MAHA_DICT_API.lookupLocal(raw) : lookupOfflineLocal(raw);
       if (entry && !seenCanon[entry.word]) {
         seenCanon[entry.word] = true;
         found.push({ surface: raw, entry: entry });
@@ -981,11 +1163,13 @@
       ? ("<div class=\"kc-gloss-grid\">" +
           items.map(function(it) {
             var e = it.entry;
-            var tag = e.l === "उ" ? "उर्दू" : (e.l === "अव" ? "अवधी" : "हिंदी");
-            var eqPeek = e.l === "उ"
-              ? ((e.h && e.h.length) ? (" • हिंदी: " + e.h.slice(0, 2).join(", ")) : "")
-              : ((e.u && e.u.length) ? (" • उर्दू: " + e.u.slice(0, 2).join(", ")) : "");
-            return "<div class=\"kc-gloss-item\" onclick=\"kcShowWordMeaningPopover(decodeURIComponent('" + encodeURIComponent(e.word) + "'))\">" +
+            var tag = e.l === "उ" ? "उर्दू" : (e.l === "अव" ? "अवधी" : (e.l === "सं" ? "संस्कृत" : "हिन्दी"));
+            var eqParts = [];
+            if (e.s && e.s.length) eqParts.push("संस्कृत: " + e.s.slice(0, 2).join(", "));
+            if (e.l === "उ" && e.h && e.h.length) eqParts.push("हिन्दी: " + e.h.slice(0, 2).join(", "));
+            if (e.l !== "उ" && e.u && e.u.length) eqParts.push("उर्दू: " + e.u.slice(0, 2).join(", "));
+            var eqPeek = eqParts.length ? (" • " + eqParts.join(" • ")) : "";
+            return "<div class=\"kc-gloss-item\" onclick=\"kcShowWordMeaningPopover(decodeURIComponent('" + encodeURIComponent(e.word).replace(/'/g, "%27") + "'))\">" +
               "<div class=\"kc-gloss-w\"><span>" + esc(it.surface) + (it.surface !== e.word ? (" <span style=\"font-size:11px; color:var(--text-muted); font-weight:500;\">(" + esc(e.word) + ")</span>") : "") + "</span><span class=\"mini-badge\" style=\"font-size:10px;\">" + tag + "</span></div>" +
               "<div class=\"kc-gloss-m\">" + esc(e.m) + esc(eqPeek) + "</div>" +
             "</div>";
@@ -1064,19 +1248,27 @@
           "</div>";
         return;
       }
-      var tag = entry.l === "उ" ? "उर्दू" : (entry.l === "अव" ? "अवधी" : (entry.l === "सं" ? "संस्कृत" : "हिंदी"));
+      var tag = entry.l === "उ" ? "उर्दू" : (entry.l === "अव" ? "अवधी" : (entry.l === "सं" ? "संस्कृत" : "हिन्दी"));
       var rootNote = (entry.word && entry.word !== cleanW) ? (" <span style=\"font-size:12px; color:var(--text-muted); font-family:inherit;\">(मूल: " + esc(entry.word) + ")</span>") : "";
-      var wazanPill = entry.w ? (" <span class=\"mini-badge\" style=\"font-size:10.5px;\">वज़न: " + esc(entry.w) + "</span>") : "";
-      var syns = []
-        .concat((entry.h || []).slice(0, 4).map(function(s) { return { w: s, u: false }; }))
-        .concat((entry.u || []).slice(0, 4).map(function(s) { return { w: s, u: true }; }));
-      var synHtml = syns.length
-        ? ("<div class=\"kc-dict-syn-wrap\" style=\"margin-bottom:8px;\">" +
-            syns.map(function(s) {
-              return "<button type=\"button\" class=\"kc-dict-syn-chip" + (s.u ? " urdu" : "") + "\" onclick=\"kcShowWordMeaningPopover(decodeURIComponent('" + encodeURIComponent(s.w).replace(/'/g, "%27") + "'))\">" + esc(s.w) + "</button>";
+      var wazanPill = entry.w ? (" <span class=\"mini-badge\" style=\"font-size:10.5px;\">वज़्न: " + esc(entry.w) + "</span>") : "";
+      // [v148 TRILINGUAL POPOVER]: Explicitly show संस्कृत, हिन्दी, उर्दू & विलोम on tap-any-word!
+      var _isTatP = function(w) { return /(?:क्ष|त्र|ज्ञ|श्र|शृ|ऋ|ृ|ष|ः|म्$|्य|्व|्र|्न|्त|्ण|्क|्प|श|ण)/.test(String(w || "")); };
+      var pSa = Array.isArray(entry.s) && entry.s.length ? entry.s.slice(0, 4) : (entry.h || []).filter(_isTatP).slice(0, 3);
+      var pHi = (entry.h || []).filter(function(x) { return pSa.indexOf(x) === -1; }).slice(0, 4);
+      if (!pHi.length && (entry.h || []).length) pHi = (entry.h || []).slice(0, 4);
+      var pUr = (entry.u || []).slice(0, 4);
+      var mkPopRow = function(lbl, arr, isUr, isSa) {
+        if (!arr || !arr.length) return "";
+        return "<div style=\"font-size:11px; font-weight:800; color:var(--text-muted); margin:4px 0 3px;\">" + lbl + "</div>" +
+          "<div class=\"kc-dict-syn-wrap\" style=\"margin-bottom:5px;\">" +
+            arr.map(function(sw) {
+              var st = isSa ? " style=\"border-color:#D97706; background:rgba(217,119,6,0.12);\"" : "";
+              return "<button type=\"button\" class=\"kc-dict-syn-chip" + (isUr ? " urdu" : "") + "\"" + st + " onclick=\"kcShowWordMeaningPopover(decodeURIComponent('" + encodeURIComponent(sw).replace(/'/g, "%27") + "'))\">" + esc(sw) + "</button>";
             }).join("") +
-          "</div>")
-        : "";
+          "</div>";
+      };
+      var synHtml = mkPopRow("📿 संस्कृत:", pSa, false, true) + mkPopRow("🪔 हिन्दी:", pHi, false, false) + mkPopRow("🕌 उर्दू:", pUr, true, false) +
+        (entry.a ? ("<div style=\"font-size:11.5px; margin:4px 0 6px;\">⚖️ <strong>विलोम:</strong> <span style=\"color:var(--primary); font-weight:700;\">" + esc(entry.a) + "</span></div>") : "");
       pop.innerHTML =
         "<div class=\"kc-wmp-hdr\">" +
           "<div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\">" +
@@ -1094,7 +1286,7 @@
         "</div>";
     };
 
-    var localHit = lookupOfflineLocal(cleanW);
+    var localHit = (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function") ? window.KC_MAHA_DICT_API.lookupLocal(cleanW) : lookupOfflineLocal(cleanW);
     if (localHit && localHit.m) {
       renderEntryInPop(localHit, false);
       return;
@@ -1186,6 +1378,7 @@
     hasExactWord: function(w) { ensureDictHydrated(); return !!(w && DICT[w]); },
     lookupLocal: lookupOfflineLocal,
     lookupGlobal: fetchWordGlobalOnline,
+    renderCardHTML: renderWordCardHTML,
     extractPoemGlossary: extractHardWordsFromPoem
   };
 })();
@@ -1213,6 +1406,7 @@
 
   var HIGH_PRECISION_ENTRIES = {
     "उत्तिष्ठ": {
+      s: ["उत्तिष्ठ", "जागृहि", "उद्बुध्यस्व"],
       m: "उठो, खड़े हो जाओ, जागृत हो जाओ, आलस्य त्यागकर कर्म के लिए तत्पर हो जाओ। (उर्दू: اٹھو، بیدار ہو جاؤ، کمر بستہ ہو جاؤ)",
       l: "हिं",
       h: ["उठो", "जागो", "जागृत होओ", "खड़े होओ", "प्रबुद्ध होओ", "तत्पर होओ"],
@@ -1221,6 +1415,7 @@
       w: "221"
     },
     "उत्कृष्ट": {
+      s: ["श्रेष्ठ", "उत्तम", "प्रवर", "विशिष्ट"],
       m: "सर्वश्रेष्ठ, उच्चकोटि का, अत्यंत उत्तम, श्रेष्ठतम। (उर्दू: بہترین، اعلیٰ درجے کا، عمدہ)",
       l: "हिं",
       h: ["श्रेष्ठ", "उत्तम", "सर्वोत्तम", "प्रवर", "उन्नत", "महान"],
@@ -1229,6 +1424,7 @@
       w: "221"
     },
     "समुंदर": {
+      s: ["समुद्र", "सिन्धु", "जलधि", "पयोधि", "रत्नाकर"],
       m: "विशाल खारे जल की अथाह राशि, महासागर, सागर, रत्नाकर। (उर्दू: سمندر، بحر، ساگر)",
       l: "हिं",
       h: ["सागर", "महासागर", "सिंधु", "जलधि", "रत्नाकर", "उदधि", "पयोधि"],
@@ -1237,6 +1433,7 @@
       w: "122"
     },
     "कल्पतरु": {
+      s: ["कल्पवृक्ष", "कल्पद्रुम", "सुरतरु", "पारिजात"],
       m: "पौराणिक देववृक्ष जो सभी मनोकामनाएँ पूर्ण करता है; उदार व सर्वदायी आश्रय। (उर्दू: شجرِ مراد، کلپ ورکش)",
       l: "हिं",
       h: ["कल्पवृक्ष", "सुरतरु", "पारिजात", "देववृक्ष", "कल्पद्रुम"],
@@ -1245,6 +1442,7 @@
       w: "2111"
     },
     "अँजोरिया": {
+      s: ["ज्योत्स्ना", "कौमुदी", "चन्द्रिका"],
       m: "चाँदनी रात, उजाला, धवल प्रकाश की मनोरम छटा। (उर्दू: چاندنی رات، اجالا)",
       l: "अव",
       h: ["चाँदनी", "ज्योत्स्ना", "कौमुदी", "उजियारा", "चंद्रिका"],
@@ -1253,6 +1451,7 @@
       w: "1212"
     },
     "भिनसार": {
+      s: ["प्रभात", "उषाकाल", "प्रत्युष", "ब्राह्ममुहूर्त"],
       m: "प्रातःकाल, तड़के सुबह, सूर्योदय से पूर्व की पावन बेला। (उर्दू: صبح سویرے، بھور، سحر)",
       l: "अव",
       h: ["प्रभात", "भोर", "उषाकाल", "प्रातः", "सवेरा", "अरुणोदय"],
@@ -1261,6 +1460,7 @@
       w: "221"
     },
     "जियरा": {
+      s: ["हृदय", "मानस", "चित्त", "प्राण"],
       m: "हृदय, अंतर्मन, प्राण, संवेदनशील आत्मा। (उर्दू: دل، من، جان، روح)",
       l: "अव",
       h: ["हृदय", "मन", "प्राण", "अंतःकरण", "चित्त", "उर"],
@@ -1269,6 +1469,7 @@
       w: "112"
     },
     "तितिक्षा": {
+      s: ["सहिष्णुता", "धृति", "धैर्य", "क्षमा"],
       m: "सुख-दुख, शीत-उष्ण आदि द्वंद्वों को बिना व्याकुल हुए सहने की मानसिक शक्ति; धैर्य। (उर्दू: صبر و تحمل، برداشت)",
       l: "हिं",
       h: ["सहनशीलता", "धैर्य", "सहिष्णुता", "धीरता", "संयम"],
@@ -1277,6 +1478,7 @@
       w: "122"
     },
     "महफ़िल": {
+      s: ["सभा", "गोष्ठी", "परिषद्", "समागम"],
       m: "काव्य-संगीत या मित्रों की सुंदर सभा, गोष्ठी, दरबार। (हिंदी: सभा, संगोष्ठी, मजलिस)",
       l: "उ",
       h: ["सभा", "गोष्ठी", "समागम", "समारोह", "दरबार"],
@@ -1285,6 +1487,7 @@
       w: "212"
     },
     "ग़ज़ल": {
+      s: ["गीतिकाव्य", "छन्दोबद्ध पद्य"],
       m: "समान बहर व क़ाफ़िया-रदीफ़ में रचित संवेदनशील शे'रों की सुप्रसिद्ध काव्य-विधा। (हिंदी: प्रेम-संवेदना व जीवन-दर्शन का छंदबद्ध काव्य)",
       l: "उ",
       h: ["काव्य-विधा", "गीति-काव्य", "मुक्तक-शृंखला"],
@@ -1293,6 +1496,7 @@
       w: "12"
     },
     "उन्मीलन": {
+      s: ["प्रस्फुटन", "विकास", "उन्मेष", "जागरण"],
       m: "खिलना, आँखों या कमल की पंखुड़ियों का खुलना, प्रस्फुटन। (उर्दू: کھلنا، شگفتگی، کشادگی)",
       l: "हिं",
       h: ["प्रस्फुटन", "विकास", "खिलना", "जागरण", "उद्घाटन"],
@@ -1302,10 +1506,10 @@
     }
   };
 
-  // Inject into window.KC_MAHA_DICT_API if exposed, and wrap lookup cleanly
-  if (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookup === "function" && !window.KC_MAHA_DICT_API._v2605Wrapped) {
-    var origLookup = window.KC_MAHA_DICT_API.lookup;
-    window.KC_MAHA_DICT_API.lookup = function(rawWord) {
+  // Inject into window.KC_MAHA_DICT_API.lookupLocal cleanly
+  if (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function" && !window.KC_MAHA_DICT_API._v2605Wrapped) {
+    var origLookup = window.KC_MAHA_DICT_API.lookupLocal;
+    window.KC_MAHA_DICT_API.lookupLocal = function(rawWord) {
       var w = String(rawWord || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
       var canonical = SPELLING_ALIASES[w] || w;
       if (HIGH_PRECISION_ENTRIES[canonical]) {
@@ -1313,7 +1517,7 @@
         return {
           word: canonical,
           matchedFrom: (canonical !== w) ? w : "",
-          m: e.m, l: e.l, h: e.h, u: e.u, a: e.a, w: e.w,
+          m: e.m, l: e.l, s: e.s || [], h: e.h, u: e.u, a: e.a, w: e.w,
           src: "काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश"
         };
       }
@@ -1332,26 +1536,13 @@
         var outBox = document.getElementById("kc-dict-results-box");
         var e = HIGH_PRECISION_ENTRIES[canonical];
         var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
-        if (outBox) {
-          outBox.innerHTML =
-            '<div class="kc-dict-card">' +
-              '<div class="kc-dict-word-hdr">' +
-                '<div class="kc-dict-word-title">📖 ' + escFn(canonical) + '</div>' +
-                '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">' +
-                  '<span class="kc-dict-origin-pill">🪔 हिंदी • उर्दू प्रमाणित कोश</span>' +
-                  (e.w ? '<span class="mini-badge">⚖️ वज़्न: ' + escFn(e.w) + '</span>' : '') +
-                '</div>' +
-              '</div>' +
-              (canonical !== q ? '<div style="font-size:12px;color:var(--text-muted);margin-bottom:6px;">शुद्ध मानक रूप: <strong>' + escFn(q) + ' → ' + escFn(canonical) + '</strong></div>' : '') +
-              '<div style="font-size:12.5px;font-weight:800;color:var(--primary);margin-bottom:4px;">१. सटीक अर्थ (हिंदी व उर्दू):</div>' +
-              '<div class="kc-dict-meaning">' + escFn(e.m) + '</div>' +
-              '<div class="kc-dict-syn-lbl" style="margin-top:8px;">२. हिंदी पर्यायवाची:</div>' +
-              '<div class="kc-dict-syn-wrap">' + e.h.map(function(sw) { return '<button type="button" class="kc-dict-syn-chip" onclick="kcSearchMahaDict(\'' + encodeURIComponent(sw) + '\')">' + escFn(sw) + '</button>'; }).join("") + '</div>' +
-              '<div class="kc-dict-syn-lbl" style="margin-top:8px;">उर्दू / फ़ारसी समतुल्य व पर्यायवाची:</div>' +
-              '<div class="kc-dict-syn-wrap">' + e.u.map(function(sw) { return '<button type="button" class="kc-dict-syn-chip urdu" onclick="kcSearchMahaDict(\'' + encodeURIComponent(sw) + '\')">' + escFn(sw) + '</button>'; }).join("") + '</div>' +
-              '<div style="margin-top:9px;font-size:13px;">⚖️ <strong>३. विलोम / विपरीतार्थक:</strong> <span style="color:var(--primary);font-weight:700;">' + escFn(e.a) + '</span></div>' +
-              '<div style="margin-top:9px;font-size:11.5px;color:var(--text-muted);">📚 स्रोत: काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश</div>' +
-            '</div>';
+        if (outBox && window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.renderCardHTML === "function") {
+          outBox.innerHTML = window.KC_MAHA_DICT_API.renderCardHTML({
+            word: canonical,
+            matchedFrom: (canonical !== q) ? q : "",
+            m: e.m, l: e.l, s: e.s || [], h: e.h || [], u: e.u || [], a: e.a || "", w: e.w || "",
+            src: "काव्य चौपाल प्रमाणित त्रिभाषी महा-शब्दकोश"
+          });
           return;
         }
       }

@@ -1744,7 +1744,7 @@
               var cleanW = String(it.rawWord || it.word || "").replace(/[^ऀ-ॿ]/g, "");
               var isOvr = !!(cleanW && wordOverrides[cleanW]);
               var cls = "kc-word-tap" + (it.drop ? " is-drop" : "") + (isOvr ? " is-ovr" : "");
-              return "<span class=\"" + cls + "\" title=\"वज़्न बदलने हेतु टैप करें\" onclick=\"kcEditAroozWordWeight('" + encodeURIComponent(cleanW) + "','" + esc(it.wStr.replace(/⌄/g, "")) + "')\">" +
+              return "<span class=\"" + cls + "\" title=\"वज़्न बदलने हेतु टैप करें\" onclick=\"kcEditAroozWordWeight('" + encodeURIComponent(cleanW).replace(/'/g, "%27") + "','" + esc(it.wStr.replace(/⌄/g, "")) + "')\">" +
                 "<span>" + esc(it.word) + "</span>" +
                 "<span class=\"kc-word-wtag\">" + esc(it.wStr) + "</span>" +
               "</span>";
@@ -2051,7 +2051,7 @@
               "</div>" +
               "<div class=\"kc-bahar-fam-bar\" id=\"kc-arooz-fam-bar-2541\">" +
                 famOrder.map(function(f) {
-                  return "<button type=\"button\" class=\"kc-bahar-fam-chip " + (baharKoshState.fam === f ? "active" : "") + "\" data-fam=\"" + esc(f) + "\" onclick=\"kcSetBaharKoshFam('" + encodeURIComponent(f) + "')\">" + esc(f) + " (" + (famCounts[f] || 0) + ")</button>";
+                  return "<button type=\"button\" class=\"kc-bahar-fam-chip " + (baharKoshState.fam === f ? "active" : "") + "\" data-fam=\"" + esc(f) + "\" onclick=\"kcSetBaharKoshFam('" + encodeURIComponent(f).replace(/'/g, "%27") + "')\">" + esc(f) + " (" + (famCounts[f] || 0) + ")</button>";
                 }).join("") +
               "</div>" +
             "</div>" +
@@ -2692,7 +2692,7 @@
           "<div class=\"kc-autofix-row\">" +
             "<span>🛠️ <strong>पंक्ति " + dl.lineNo + " तुरंत सध सकती है:</strong></span>" +
             fixes.map(function(fx) {
-              return "<button type=\"button\" class=\"kc-autofix-btn\" onclick=\"kcApplyAutoFixToLine(" + idx + "," + (typeof fx.wordIdx === "number" ? fx.wordIdx : -1) + ",'" + encodeURIComponent(fx.orig) + "','" + encodeURIComponent(fx.repl) + "')\">✨ " + esc(fx.label) + "</button>";
+              return "<button type=\"button\" class=\"kc-autofix-btn\" onclick=\"kcApplyAutoFixToLine(" + idx + "," + (typeof fx.wordIdx === "number" ? fx.wordIdx : -1) + ",'" + encodeURIComponent(fx.orig).replace(/'/g, "%27") + "','" + encodeURIComponent(fx.repl).replace(/'/g, "%27") + "')\">✨ " + esc(fx.label) + "</button>";
             }).join("") +
           "</div>"
         );
@@ -2726,7 +2726,7 @@
             ? ("<div style=\"font-size:11px; color:#15803D; font-weight:700; margin-top:5px;\">✓ सटीक वज़्न व तुक दोनों में शुद्ध (" + qf.exactWeight.length + " क़ाफ़िये):</div>" +
                "<div class=\"kc-qfactory-chips\">" +
                  qf.exactWeight.map(function(it) {
-                   return "<button type=\"button\" class=\"kc-qf-chip exact-w\" onclick=\"kcCopyQafiyaWord('" + encodeURIComponent(it.word) + "')\">" + esc(it.word) + "</button>";
+                   return "<button type=\"button\" class=\"kc-qf-chip exact-w\" onclick=\"kcCopyQafiyaWord('" + encodeURIComponent(it.word).replace(/'/g, "%27") + "')\">" + esc(it.word) + "</button>";
                  }).join("") +
                "</div>")
             : "") +
@@ -2734,7 +2734,7 @@
             ? ("<div style=\"font-size:11px; color:var(--text-muted); margin-top:7px;\">अन्य समान तुक वाले शब्द (वज़्न अनुसार प्रयोग करें):</div>" +
                "<div class=\"kc-qfactory-chips\">" +
                  qf.otherRhymes.map(function(it) {
-                   return "<button type=\"button\" class=\"kc-qf-chip\" onclick=\"kcCopyQafiyaWord('" + encodeURIComponent(it.word) + "')\">" + esc(it.word) + " <span style=\"font-size:10px; color:var(--text-muted);\">" + esc(API.toDevNums(it.w)) + "</span></button>";
+                   return "<button type=\"button\" class=\"kc-qf-chip\" onclick=\"kcCopyQafiyaWord('" + encodeURIComponent(it.word).replace(/'/g, "%27") + "')\">" + esc(it.word) + " <span style=\"font-size:10px; color:var(--text-muted);\">" + esc(API.toDevNums(it.w)) + "</span></button>";
                  }).join("") +
                "</div>")
             : "") +

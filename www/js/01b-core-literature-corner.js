@@ -2518,45 +2518,48 @@ function getActiveLiveBroadcast() {
         id: "live_broadcast_current",
         title: window.chaupalStudioState.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण",
         platform: window.chaupalStudioState.platform || "काव्य चौपाल ऐप लाइव",
-        url: window.chaupalStudioState.liveStreamUrl || ((state.settings && state.settings.socials && state.settings.socials.youtube) || "https://youtube.com/@kavyachaupal"),
+        // [v157 IN-APP LIVE URL FIX]: Never attach YouTube channel URL to pure in-app camera streams!
+        url: (window.chaupalStudioState.liveSourceMode === "app") ? "" : (window.chaupalStudioState.liveStreamUrl || ""),
         isLive: true
       }
     : null;
   if (stLive) return stLive;
   var vids = Array.isArray(state.videos) ? state.videos : [];
   var now = Date.now();
+  // [v156 GHOST-LIVE AUTO-EXPIRY]: Streams with heartbeat expire in 4 min if host vanishes; legacy streams expire in 2h instead of 6h!
   return vids.find(function(v) {
-    return v && v.isLive === true && (!v.createdAt || (now - Number(v.createdAt) < 6 * 3600 * 1000));
+    if (!v || v.isLive !== true) return false;
+    if (v.heartbeatAt) return (now - Number(v.heartbeatAt)) < 4 * 60 * 1000;
+    return (!v.createdAt || (now - Number(v.createdAt) < 2 * 3600 * 1000));
   }) || null;
 }
 
 function renderActiveLiveBroadcastBanner() {
   var liveObj = getActiveLiveBroadcast();
+  // [v157 UNIFIED LIVE BANNER]: Single template for both Home & Manch banners with consistent owner/admin End Live button!
+  var _buildLiveBannerHtml = function(extraCls) {
+    var canEndLive = !!((typeof window.chaupalStudioState !== "undefined" && window.chaupalStudioState && window.chaupalStudioState.isLiveOnApp) || (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || (window.state && state.currentUser && state.currentUser.email && liveObj.ownerEmail && String(liveObj.ownerEmail).toLowerCase().trim() === String(state.currentUser.email).toLowerCase().trim()));
+    var encLiveId = arg(liveObj.id || "live_broadcast_current");
+    return "<div" + (extraCls ? (" class=\"" + extraCls + "\"") : "") + " style=\"margin-bottom:14px; padding:14px 16px; border-radius:20px; background:radial-gradient(circle at 85% 20%, rgba(254,202,202,0.22), transparent 50%), linear-gradient(135deg, #7F1D1D 0%, #450A0A 58%, #1E060A 100%); color:#FFFDF7; border:2px solid #F7DC8B; box-shadow:0 16px 38px rgba(127,29,29,0.28);\">" +
+      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
+        "<div style=\"display:flex; align-items:center; gap:8px;\">" +
+          "<span style=\"width:11px; height:11px; border-radius:50%; background:#EF4444; box-shadow:0 0 12px #EF4444; animation:livePulse 1.2s infinite; display:inline-block;\"></span>" +
+          "<span style=\"font-size:12px; font-weight:800; letter-spacing:1px; color:#FCA5A5;\">LIVE BROADCAST • अभी सजीव प्रसारण जारी</span>" +
+        "</div>" +
+        "<span style=\"font-size:11.5px; padding:3px 10px; border-radius:999px; background:rgba(247,220,139,0.18); border:1px solid rgba(247,220,139,0.55); color:#FCE49C; font-weight:700;\">" + esc(liveObj.category || liveObj.platform || "काव्य चौपाल लाइव") + "</span>" +
+      "</div>" +
+      "<div class=\"font-royal\" style=\"font-size:21px; color:#F7DC8B; margin:8px 0 4px;\">" + esc(liveObj.title) + "</div>" +
+      "<div style=\"font-size:12.5px; color:rgba(255,253,247,0.88); margin-bottom:12px;\">काव्य चौपाल मंच से सजीव प्रसारण चल रहा है — कहीं से भी जुड़े दर्शक लाइव विवरण व प्रसारण देख सकते हैं।</div>" +
+      "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
+        "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px; font-weight:800;\" onclick=\"openVideoModal(dec('" + encLiveId + "'))\">🔴 लाइव प्रसारण देखें</button>" +
+        (canEndLive ? ("<button type=\"button\" class=\"action-btn danger\" style=\"padding:8px 14px; font-size:12.5px; font-weight:800;\" onclick=\"if(typeof window.toggleFallbackLive==='function'){window.toggleFallbackLive(dec('" + encLiveId + "'));}\">⏹️ लाइव समाप्त करें</button>") : "") +
+        (liveObj.url ? ("<a class=\"action-btn primary\" style=\"padding:8px 14px; font-size:12.5px;\" href=\"" + esc(liveObj.url) + "\" target=\"_blank\" rel=\"noopener\">📺 बाहरी लाइव स्ट्रीम खोलें ↗</a>") : "") +
+        "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.12); color:#FFFDF7; border-color:rgba(247,220,139,0.45);\" onclick=\"openManchSub('studio')\">🎙️ स्टूडियो कक्ष</button>" +
+      "</div>" +
+    "</div>";
+  };
   var topGlobal = document.getElementById("global-live-broadcast-banner");
-  if (topGlobal) {
-    if (!liveObj) {
-      topGlobal.innerHTML = "";
-    } else {
-      topGlobal.innerHTML =
-        "<div style=\"margin-bottom:14px; padding:14px 16px; border-radius:20px; background:radial-gradient(circle at 85% 20%, rgba(254,202,202,0.22), transparent 50%), linear-gradient(135deg, #7F1D1D 0%, #450A0A 58%, #1E060A 100%); color:#FFFDF7; border:2px solid #F7DC8B; box-shadow:0 16px 38px rgba(127,29,29,0.28);\">" +
-          "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
-            "<div style=\"display:flex; align-items:center; gap:8px;\">" +
-              "<span style=\"width:11px; height:11px; border-radius:50%; background:#EF4444; box-shadow:0 0 12px #EF4444; animation:livePulse 1.2s infinite; display:inline-block;\"></span>" +
-              "<span style=\"font-size:12px; font-weight:800; letter-spacing:1px; color:#FCA5A5;\">LIVE BROADCAST • अभी सजीव प्रसारण जारी</span>" +
-            "</div>" +
-            "<span style=\"font-size:11.5px; padding:3px 10px; border-radius:999px; background:rgba(247,220,139,0.18); border:1px solid rgba(247,220,139,0.55); color:#FCE49C; font-weight:700;\">" + esc(liveObj.category || liveObj.platform || "काव्य चौपाल लाइव") + "</span>" +
-          "</div>" +
-          "<div class=\"font-royal\" style=\"font-size:21px; color:#F7DC8B; margin:8px 0 4px;\">" + esc(liveObj.title) + "</div>" +
-          "<div style=\"font-size:12.5px; color:rgba(255,253,247,0.88); margin-bottom:12px;\">काव्य चौपाल मंच से सजीव प्रसारण चल रहा है — कहीं से भी जुड़े दर्शक लाइव विवरण व प्रसारण देख सकते हैं।</div>" +
-          "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
-            "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px; font-weight:800;\" onclick=\"openVideoModal(dec('" + arg(liveObj.id || "live_broadcast_current") + "'))\">🔴 लाइव प्रसारण देखें</button>" +
-            "<button type=\"button\" class=\"action-btn danger\" style=\"padding:8px 14px; font-size:12.5px; font-weight:800;\" onclick=\"if(typeof window.toggleFallbackLive==='function'){window.toggleFallbackLive();}\">⏹️ लाइव समाप्त करें</button>" +
-            (liveObj.url ? ("<a class=\"action-btn primary\" style=\"padding:8px 14px; font-size:12.5px;\" href=\"" + esc(liveObj.url) + "\" target=\"_blank\" rel=\"noopener\">📺 बाहरी लाइव स्ट्रीम खोलें ↗</a>") : "") +
-            "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.12); color:#FFFDF7; border-color:rgba(247,220,139,0.45);\" onclick=\"openManchSub('studio')\">🎙️ स्टूडियो कक्ष</button>" +
-          "</div>" +
-        "</div>";
-    }
-  }
+  if (topGlobal) topGlobal.innerHTML = liveObj ? _buildLiveBannerHtml("") : "";
   var targets = ["manch-events"];
   targets.forEach(function(id) {
     var host = document.getElementById(id);
@@ -2566,23 +2569,7 @@ function renderActiveLiveBroadcastBanner() {
       if (existing) existing.remove();
       return;
     }
-    var html =
-      "<div class=\"kc-global-live-banner\" style=\"margin-bottom:14px; padding:14px 16px; border-radius:20px; background:radial-gradient(circle at 85% 20%, rgba(254,202,202,0.22), transparent 50%), linear-gradient(135deg, #7F1D1D 0%, #450A0A 58%, #1E060A 100%); color:#FFFDF7; border:2px solid #F7DC8B; box-shadow:0 16px 38px rgba(127,29,29,0.28);\">" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;\">" +
-          "<div style=\"display:flex; align-items:center; gap:8px;\">" +
-            "<span style=\"width:11px; height:11px; border-radius:50%; background:#EF4444; box-shadow:0 0 12px #EF4444; animation:livePulse 1.2s infinite; display:inline-block;\"></span>" +
-            "<span style=\"font-size:12px; font-weight:800; letter-spacing:1px; color:#FCA5A5;\">LIVE BROADCAST • अभी सजीव प्रसारण जारी</span>" +
-          "</div>" +
-          "<span style=\"font-size:11.5px; padding:3px 10px; border-radius:999px; background:rgba(247,220,139,0.18); border:1px solid rgba(247,220,139,0.55); color:#FCE49C; font-weight:700;\">" + esc(liveObj.category || liveObj.platform || "काव्य चौपाल लाइव") + "</span>" +
-        "</div>" +
-        "<div class=\"font-royal\" style=\"font-size:21px; color:#F7DC8B; margin:8px 0 4px;\">" + esc(liveObj.title) + "</div>" +
-        "<div style=\"font-size:12.5px; color:rgba(255,253,247,0.88); margin-bottom:12px;\">काव्य चौपाल मंच से सजीव प्रसारण चल रहा है — कहीं से भी जुड़े दर्शक लाइव विवरण व प्रसारण देख सकते हैं।</div>" +
-        "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
-          "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px; font-weight:800;\" onclick=\"openVideoModal(dec('" + arg(liveObj.id || "live_broadcast_current") + "'))\">🔴 लाइव प्रसारण देखें</button>" +
-          (liveObj.url ? ("<a class=\"action-btn primary\" style=\"padding:8px 14px; font-size:12.5px;\" href=\"" + esc(liveObj.url) + "\" target=\"_blank\" rel=\"noopener\">📺 बाहरी लाइव स्ट्रीम खोलें ↗</a>") : "") +
-          "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.12); color:#FFFDF7; border-color:rgba(247,220,139,0.45);\" onclick=\"openManchSub('studio')\">🎙️ स्टूडियो कक्ष</button>" +
-        "</div>" +
-      "</div>";
+    var html = _buildLiveBannerHtml("kc-global-live-banner");
     if (existing) {
       existing.outerHTML = html;
     } else {
@@ -4035,7 +4022,8 @@ function openPdfReader(id) {
     } else if (typeof rawRecord === "string" && rawRecord.indexOf("data:application/pdf") === 0) {
       setupDownloadLink(rawRecord);
       try {
-        var base64 = (rawRecord.split(",")[1] || "").replace(/\s+/g, "");
+        var _pB64Idx = rawRecord.indexOf(";base64,");
+        var base64 = (_pB64Idx !== -1 ? rawRecord.slice(_pB64Idx + 8) : (rawRecord.lastIndexOf(",") !== -1 ? rawRecord.slice(rawRecord.lastIndexOf(",") + 1) : rawRecord)).replace(/\s+/g, "");
         var bin = atob(base64);
         var bytes = new Uint8Array(bin.length);
         for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);

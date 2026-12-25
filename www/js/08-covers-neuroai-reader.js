@@ -1662,6 +1662,14 @@
   /* ---- 2B. SAHITYA SHASTRA ENCYCLOPEDIA & METERED POEM COMPOSER ---- */
   var KC_SAHITYA_KB = [
     {
+      keys: /(?:भारत|हिन्दुस्तान|हिंदुस्तान|भारतवर्ष)\s*(?:के\s*नाम\s*की\s*(?:उत्पत्ति|व्युत्पत्ति|कहानी)|का\s*(?:नामकरण|नाम\s*(?:भारत|हिन्दुस्तान|हिंदुस्तान|भारतवर्ष|कैसे|क्यों|किसके|पड़ा|रखा|कहाँ))|नामकरण|नाम\s*(?:कैसे|क्यों|किसके|पड़ा|रखा|कहाँ)|को\s*(?:भारत|हिन्दुस्तान|हिंदुस्तान|भारतवर्ष)\s*क्यों)|भारतवर्ष\s*कैसे\s*(?:पड़ा|बना)|आर्यावर्त|नाम\s*(?:भारत|हिन्दुस्तान|हिंदुस्तान|भारतवर्ष)\s*(?:कैसे|क्यों|पड़ा)/i,
+      ans: "🇮🇳 **भारत का नाम ‘भारत’ कैसे पड़ा? (प्रामाणिक साहित्यिक व ऐतिहासिक सन्दर्भ):**\n\n• **पौराणिक मत (ऋषभदेव-पुत्र भरत):** भागवत, विष्णु और वायुपुराण के अनुसार प्रथम तीर्थंकर ऋषभदेव के पुत्र चक्रवर्ती सम्राट **भरत** के नाम पर इस भूभाग को ‘भारतवर्ष’ कहा गया।\n• **महाभारत मत (दुष्यन्त-शकुन्तला पुत्र भरत):** महाभारत (आदिपर्व) के अनुसार हस्तिनापुर के राजा दुष्यन्त और शकुन्तला के प्रतापी पुत्र **भरत** के नाम से यह देश ‘भारत’ प्रसिद्ध हुआ।\n• **वैदिक ‘भरत’ जन:** ऋग्वेद में वर्णित प्रमुख **भरत** कबीले (जिसके राजा सुदास थे) से भी देश का नाम ‘भारत’ जुड़ा माना जाता है।\n• **अन्य ऐतिहासिक नाम:** वेदों/शास्त्रों में *आर्यावर्त*, यूनानियों द्वारा सिन्धु से *इण्डिया (India)*, तथा फ़ारसी साहित्य में *हिन्द / हिन्दुस्तान* नाम प्रचलित हुए।"
+    },
+    {
+      keys: /हिंदी साहित्य के काल|हिन्दी साहित्य के काल|आदिकाल.*भक्तिकाल|रीतिकाल|आधुनिक काल/i,
+      ans: "📚 **हिन्दी साहित्य के चार प्रमुख काल (आचार्य रामचन्द्र शुक्ल):**\n\n1. **आदिकाल / वीरगाथा काल (1050–1375 ई.):** रासो काव्य, अमीर ख़ुसरो, विद्यापति।\n2. **भक्तिकाल / पूर्व मध्यकाल (1375–1700 ई.):** सगुण व निर्गुण धारा — कबीर, तुलसीदास, सूरदास, मीराबाई, जायसी।\n3. **रीतिकाल / उत्तर मध्यकाल (1700–1900 ई.):** शृङ्गार व अलङ्कार काव्य — केशव, बिहारी, घनानन्द, भूषण।\n4. **आधुनिक काल (1900 ई. से अब तक):** भारतेन्दु युग, द्विवेदी युग, छायावाद, प्रगतिवाद, प्रयोगवाद व नयी कविता।"
+    },
+    {
       keys: /दोहा|doha/i,
       ans: "📜 **दोहा छंद (अर्द्धसम मात्रिक • मापनीमुक्त)**\n• कुल 4 चरण (2 दल) होते हैं।\n• विषम चरण (1 व 3) = **13 मात्राएँ**, सम चरण (2 व 4) = **11 मात्राएँ** (कुल 24 मात्रा प्रति दल)।\n• **अनिवार्य नियम:** विषम चरण के आदि में जगण (`१२१`) वर्जित; सम चरण का अंत लघु (`२१` / गाल) से होता है और सम चरणों में तुक मिलती है।\n\n✨ **मानक उदाहरण:**\nरहिमन पानी राखिए, बिन पानी सब सून।\nपानी गए न ऊबरै, मोती मानुस चून।।"
     },
@@ -1754,20 +1762,103 @@
     return out;
   }
 
+  // [v148 LIVE WORKERS AI NEURO-AI]: Accurate scholarly Hindi answers via Cloudflare Workers AI (/ai/chat)
+  function kcAskWorkerNeuroAi(queryText) {
+    var q = String(queryText || "").trim();
+    if (!q || q.length < 2) return Promise.resolve("");
+    var base = (typeof window.kcGetEdgeBaseUrl === "function") ? window.kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var tmr = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
+    var opts = {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: q })
+    };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(base + "/ai/chat", opts).then(function(r) {
+      if (tmr) clearTimeout(tmr);
+      if (!r || !r.ok) return "";
+      return r.json().catch(function() { return null; }).then(function(d) {
+        return (d && d.ok && d.answer) ? String(d.answer).trim() : "";
+      });
+    }).catch(function() {
+      if (tmr) clearTimeout(tmr);
+      return "";
+    });
+  }
+
+  // [v149 ZERO-QUOTA SECTION-TARGETED WIKIPEDIA ENGINE]: Never dumps blind "भारत सरकार" article!
+  // Fetches top 6 candidates, scores title relevance, filters unrelated admin pages, and pulls exact matching section (नामकरण / व्युत्पत्ति / इतिहास)!
+  function kcStripHtmlMini(h) {
+    return String(h || "")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<sup[^>]*>[\s\S]*?<\/sup>/gi, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'")
+      .replace(/\[संपादित करें\]|\[edit\]/gi, "")
+      .replace(/\s+/g, " ").trim();
+  }
   function kcFetchHindiWikipedia(query) {
-    var cleanQ = String(query || "").replace(/बताइए|बताओ|क्या है|कौन हैं|के बारे में|परिचय|लिखो|लिखिए|\?|।/g, " ").trim();
+    var rawQ = String(query || "").trim();
+    var isWhyHowQ = /कैसे पड़ा|कैसे बना|क्यों कहा|कैसे हुआ|कैसे रखते|अंतर क्या|भेद क्या|नामकरण|उत्पत्ति|व्युत्पत्ति|इतिहास/.test(rawQ);
+    var wantNameSec = /नाम|नामकरण|व्युत्पत्ति|उत्पत्ति|कैसे पड़ा/.test(rawQ);
+    var wantHistSec = /इतिहास|कब|शुरुआत|उद्भव/.test(rawQ);
+    // [v150 EXACT-TOKEN CLEANER]: Remove whole question words ONLY — NEVER chop substrings inside अकबर/अनामिका/परिणाम!
+    var _wkStops = {"बताइए":1,"बताओ":1,"क्या":1,"है":1,"हैं":1,"था":1,"थी":1,"थे":1,"कौन":1,"क्यों":1,"कब":1,"कहाँ":1,"कहा":1,"कैसे":1,"पड़ा":1,"बना":1,"हुआ":1,"हुई":1,"हुए":1,"के":1,"बारे":1,"में":1,"का":1,"की":1,"को":1,"से":1,"पर":1,"परिचय":1,"लिखो":1,"लिखिए":1,"किसने":1,"लिखी":1,"लिखा":1,"नामकरण":1,"नाम":1,"अर्थ":1,"बताएँ":1,"दें":1,"दो":1};
+    var cleanQ = rawQ.replace(/[।॥?,!;:()"'“”‘’\-—]/g, " ").split(/\s+/).filter(function(tok) { return tok && !_wkStops[tok]; }).join(" ").trim();
     if (!cleanQ || cleanQ.length < 2) return Promise.resolve("");
-    var url = "https://hi.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(cleanQ) + "&utf8=1&format=json&origin=*&srlimit=1";
+    var url = "https://hi.wikipedia.org/w/api.php?action=query&list=search&srsearch=" + encodeURIComponent(cleanQ) + "&utf8=1&format=json&origin=*&srlimit=6";
     return fetch(url)
       .then(function(r) { if (!r.ok) throw new Error("wiki"); return r.json(); })
       .then(function(d) {
-        var hit = d && d.query && d.query.search && d.query.search[0];
-        if (!hit || !hit.title) return "";
-        return fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(hit.title))
+        var hits = (d && d.query && Array.isArray(d.query.search)) ? d.query.search : [];
+        if (!hits.length) return "";
+        var qWords = cleanQ.split(/\s+/).filter(function(w) { return w.length >= 2; });
+        var scored = hits.map(function(h) {
+          var t = String((h && h.title) || "");
+          var sc = 0;
+          if (isWhyHowQ && /सरकार|संविधान|चुनाव|मंत्रालय|बजट|यातायात|रेलवे|वायुसेना/.test(t)) sc -= 100;
+          if (t === cleanQ) sc += 50;
+          qWords.forEach(function(w) { if (t.indexOf(w) !== -1) sc += 10; });
+          sc -= Math.min(20, Math.floor(t.length / 4));
+          return { hit: h, score: sc };
+        }).sort(function(a, b) { return b.score - a.score; });
+        var best = (scored[0] && (!isWhyHowQ || scored[0].score > 0)) ? scored[0].hit : null;
+        if (!best || !best.title) return "";
+        var title = best.title;
+        if (wantNameSec || wantHistSec) {
+          var secRe = wantNameSec ? /नामकरण|नाम|व्युत्पत्ति|उत्पत्ति/ : /इतिहास|उद्भव|पृष्ठभूमि/;
+          var secUrl = "https://hi.wikipedia.org/w/api.php?action=parse&page=" + encodeURIComponent(title) + "&prop=sections&format=json&origin=*";
+          return fetch(secUrl).then(function(sr) { return sr.ok ? sr.json() : null; }).then(function(sd) {
+            var secs = (sd && sd.parse && Array.isArray(sd.parse.sections)) ? sd.parse.sections : [];
+            var mSec = secs.find(function(s) { return s && s.line && secRe.test(s.line); });
+            if (mSec && mSec.index) {
+              var txtUrl = "https://hi.wikipedia.org/w/api.php?action=parse&page=" + encodeURIComponent(title) + "&section=" + encodeURIComponent(mSec.index) + "&prop=text&format=json&origin=*";
+              return fetch(txtUrl).then(function(tr) { return tr.ok ? tr.json() : null; }).then(function(td) {
+                var rawHtml = td && td.parse && td.parse.text && td.parse.text["*"];
+                var cleanTxt = kcStripHtmlMini(rawHtml).slice(0, 720);
+                if (cleanTxt && cleanTxt.length > 40) {
+                  return "📚 **" + title + " — " + mSec.line + "** (हिन्दी विश्वकोश • ₹0 स्थायी सन्दर्भ):\n\n" + cleanTxt + (cleanTxt.length >= 720 ? "…" : "");
+                }
+                return "";
+              });
+            }
+            return "";
+          }).then(function(secAns) {
+            if (secAns) return secAns;
+            return fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title))
+              .then(function(r2) { return r2.ok ? r2.json() : null; })
+              .then(function(sum) {
+                return (sum && sum.extract) ? ("📚 **" + sum.title + "** (हिन्दी विश्वकोश सन्दर्भ):\n\n" + sum.extract) : "";
+              });
+          });
+        }
+        return fetch("https://hi.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title))
           .then(function(r2) { return r2.ok ? r2.json() : null; })
           .then(function(sum) {
             if (!sum || !sum.extract) return "";
-            return "📚 **" + sum.title + "** (हिंदी विश्वकोश से प्रामाणिक जानकारी):\n\n" + sum.extract;
+            return "📚 **" + sum.title + "** (हिन्दी विश्वकोश सन्दर्भ):\n\n" + sum.extract;
           });
       })
       .catch(function() { return ""; });
@@ -1868,14 +1959,16 @@
 
     // 1. Live Prosody Analysis if user pasted 2+ lines or explicitly asks for matra/chhand check!
     if (lines.length >= 2 || /मात्रा गिन|छंद बता|छंद जाँच|छंद जांच|बह्र बता|वज़्न/.test(q)) {
-      var poemText = lines.length >= 2 ? q : q.replace(/मात्रा गिनो|छंद बताओ|छंद जाँचो|की|का|:/g, "").trim();
+      var _prStops = {"मात्रा":1,"गिनो":1,"छंद":1,"छन्द":1,"बताओ":1,"जाँचो":1,"जांचो":1,"जाँच":1,"जांच":1,"बताइए":1,"की":1,"का":1,"के":1};
+      var poemText = lines.length >= 2 ? q : q.replace(/[:।॥?,]/g, " ").split(/\s+/).filter(function(tok) { return tok && !_prStops[tok]; }).join(" ").trim();
       var rep = kcFormatLocalProsodyReport(poemText);
       if (rep) { finish(rep); return; }
     }
 
     // 2. Rhyme / Qafiya AI request
     if (/तुकांत|काफ़िया|काफिया|क़ाफ़िया|rhyme/i.test(q)) {
-      var wMatch = q.replace(/के|का|की|शब्द|शब्दों|सुंदर|बताइए|बताओ|तुकांत|काफ़िया|काफिया|क़ाफ़िया|rhyme|और|दो/gi, " ").trim().split(/\s+/).filter(Boolean);
+      var _rhStops = {"के":1,"का":1,"की":1,"शब्द":1,"शब्दों":1,"सुंदर":1,"सुन्दर":1,"बताइए":1,"बताओ":1,"तुकांत":1,"तुकान्त":1,"काफ़िया":1,"काफिया":1,"क़ाफ़िया":1,"rhyme":1,"rhymes":1,"और":1,"दो":1,"दें":1,"दीजिए":1,"बनाओ":1};
+      var wMatch = q.replace(/[।॥?,!;:()"'“”‘’]/g, " ").split(/\s+/).filter(function(tok) { return tok && !_rhStops[tok.toLowerCase()]; });
       if (wMatch.length) {
         var rOut = wMatch.slice(0, 3).map(function(w) {
           var rf = kcFindRhymesForWord(w);
@@ -1902,7 +1995,7 @@
       }
     }
 
-    // 5. Try On-Device Browser Gemini Nano first -> then Free Unlimited Hindi Wikipedia API -> then helpful literary guide!
+    // 5. [v149 ZERO-QUOTA PRIORITY CHAIN]: On-Device Nano AI (₹0) -> Smart Section-Targeted Wikipedia (₹0, unlimited!) -> Workers AI (last resort, cached 30d!) -> Gemini link!
     kcTryBrowserNanoAI(q).then(function(nanoAns) {
       if (nanoAns) {
         finish("⚡ **ऑन-डिवाइस न्यूरो-AI उत्तर:**\n\n" + nanoAns);
@@ -1911,9 +2004,15 @@
       kcFetchHindiWikipedia(q).then(function(wikiAns) {
         if (wikiAns) {
           finish(wikiAns);
-        } else {
-          finish("✨ **काव्य चौपाल न्यूरो-AI सुझाव:**\nआपके विषय “" + q + "” पर सीधे साहित्यिक उपयोग हेतु:\n• यदि आप इस विषय पर **मुक्तक/दोहा** लिखवाना चाहते हैं तो लिखें: *“" + q + " पर मुक्तक लिखिए”*\n• यदि किसी शब्द के **तुकांत/क़ाफ़िया** चाहिए तो ऊपर **🔤 तुकांत लैब** टैब खोलें\n• यदि किसी कविता की **मात्रा/छंद** जाँचनी हो तो उसकी पंक्तियाँ यहाँ पेस्ट करें!");
+          return;
         }
+        kcAskWorkerNeuroAi(q).then(function(llmAns) {
+          if (llmAns) {
+            finish("✨ **काव्य चौपाल न्यूरो-AI उत्तर:**\n\n" + llmAns);
+          } else {
+            finish("✨ **काव्य चौपाल न्यूरो-AI:**\nइस विषय पर सटीक विश्वकोश सन्दर्भ अभी उपलब्ध नहीं मिला। साहित्यिक शब्दार्थ हेतु **📖 महा-शब्दकोश**, तुकान्त हेतु **🔤 तुकान्त लैब**, अथवा गहन विमर्श हेतु नीचे **Google Gemini में खोलें** बटन उपयोग करें।");
+          }
+        });
       });
     });
   };
@@ -5005,7 +5104,7 @@
             })() +
             "<div class=\"kc-paper-divider\"><span></span>❖<span></span></div>" +
             coverAccHtml +
-            "<div class=\"kc-reader-quick-font-bar\"><span style=\"font-size:11.5px;font-weight:800;color:var(--primary);\">फ़ॉन्ट:</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(-1.5)\">अ−</button><span class=\"kc-qf-size-pill\">19px</span><button type=\"button\" class=\"kc-qf-btn\" onclick=\"adjustReaderFont(1.5)\">अ+</button><button type=\"button\" class=\"kc-qf-btn\" style=\"font-size:11px;padding:0 9px;\" onclick=\"resetReaderFont()\">↺ ऑटो</button></div><div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ जानें</div>" +
+            "<div class=\"kc-reader-tap-tip\">💡 किसी भी शब्द को छूकर तुरंत उसका अर्थ (संस्कृत • हिन्दी • उर्दू) जानें</div>" +
             "<div id=\"reader-poem-text\" class=\"kc-typeset-body\">" + kcFormatPoemTypographyHTML(p) + "</div>" +
             glossaryHtml +
             "<div class=\"kc-paper-colophon\">" +

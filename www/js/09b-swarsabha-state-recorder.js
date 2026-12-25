@@ -420,11 +420,12 @@
           try { storage = window.kcEnsureFirebaseStorage(); } catch (eStI) {}
         }
         if (typeof storage === "undefined" || !storage) { reject(new Error("no_storage")); return; }
-        var ext = (blob.type || "").indexOf("mp4") !== -1 ? "m4a" : "webm";
+        var _mtSt = String(blob.type || "").toLowerCase();
+        var ext = (_mtSt.indexOf("mpeg") !== -1 || _mtSt.indexOf("mp3") !== -1) ? "mp3" : (_mtSt.indexOf("mp4") !== -1 || _mtSt.indexOf("m4a") !== -1 ? "m4a" : "webm");
         var ref = storage.ref().child("swarsabha_recordings/" + roomId + "." + ext);
         var settled = false;
         var guard = setTimeout(function() { if (!settled) { settled = true; reject(new Error("timeout")); } }, 55000);
-        var task = ref.put(blob, { contentType: blob.type || "audio/webm" });
+        var task = ref.put(blob, { contentType: blob.type || (ext === "mp3" ? "audio/mpeg" : (ext === "m4a" ? "audio/mp4" : "audio/webm")) });
         task.on("state_changed", null, function(err) {
           clearTimeout(guard);
           if (!settled) { settled = true; reject(err); }
@@ -461,7 +462,8 @@
 
     var tryFreeVaultSs = function() {
       if (typeof window.kcUploadToFreeMediaVault !== "function") return Promise.reject(new Error("no_vault"));
-      var extA = (blob.type || "").indexOf("mp4") !== -1 ? "m4a" : "webm";
+      var _mtFv = String(blob.type || "").toLowerCase();
+      var extA = (_mtFv.indexOf("mpeg") !== -1 || _mtFv.indexOf("mp3") !== -1) ? "mp3" : (_mtFv.indexOf("mp4") !== -1 || _mtFv.indexOf("m4a") !== -1 ? "m4a" : "webm");
       return window.kcUploadToFreeMediaVault(blob, "kavya_chaupal/swarsabha", roomId + "." + extA);
     };
     return tryFreeVaultSs().catch(function() { return tryStorage(); }).catch(function() { return tryChunks(); }).catch(function() { return { mode: "local" }; });
@@ -491,7 +493,9 @@
             var bin = atob(fullB64);
             var u8 = new Uint8Array(bin.length);
             for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-            var blob = new Blob([u8], { type: roomObj.audioMime || "audio/webm" });
+            var _uInf = String(roomObj.audioUrl || "");
+            var _infMime = roomObj.audioMime || (/\.mp3(?:$|\?)/i.test(_uInf) ? "audio/mpeg" : (/\.m4a(?:$|\?)/i.test(_uInf) ? "audio/mp4" : "audio/webm"));
+            var blob = new Blob([u8], { type: _infMime });
             return kcFinalizeWebmBlob(blob, _durHintMs).then(function(fbChunk) {
               var finalB = fbChunk || blob;
               saveSsRecToDB(roomObj.id, finalB, { title: roomObj.title });
@@ -526,42 +530,45 @@
     var safeFile = "swarsabha_" + String(title || "recording").replace(/[^a-zA-Z0-9]+/g, "_").slice(0, 24) + "_" + Date.now() + "." + ext;
     var finalMime = (ext === "mp3") ? "audio/mpeg" : ((ext === "m4a") ? "audio/mp4" : (String(mime || blob.type || "audio/mp4").split(";")[0].trim().toLowerCase() || "audio/mp4"));
 
-    // Direct Android MediaStore save (Music/KavyaChaupal) for <=12MB pure MP3/M4A blobs (zero OOM!)
-    if (blob.size <= 12 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
+    var triggerShareOrAnchorFallback = function() {
+      var isCapF = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+      if (isCapF && typeof File !== "undefined" && navigator.share) {
+        try {
+          var fObjF = new File([blob], safeFile, { type: finalMime });
+          if (!navigator.canShare || navigator.canShare({ files: [fObjF] })) {
+            navigator.share({ files: [fObjF], title: title || "काव्य चौपाल स्वर-सभा रिकॉर्डिंग" }).then(function() {
+              ssToast("✅ रिकॉर्डिंग साझा / सेव हो गई ✨");
+            }).catch(function() {});
+            return;
+          }
+        } catch (eShF) {}
+      }
+      var urlF = URL.createObjectURL(blob);
+      var aF = document.createElement("a");
+      aF.href = urlF; aF.download = safeFile; aF.style.display = "none";
+      document.body.appendChild(aF);
+      aF.click();
+      setTimeout(function() {
+        try { document.body.removeChild(aF); } catch (eRmF) {}
+        try { URL.revokeObjectURL(urlF); } catch (eRvF) {}
+      }, 2000);
+      ssToast("⬇️ स्वर-सभा ऑडियो डाउनलोड हो रहा है ✓");
+    };
+
+    // [v153 LOW-RAM SAFE]: Cap single-shot JNI Base64 bridge at <=8MB; larger files or bridge errors cleanly fall through to Share/Download!
+    if (blob.size <= 8 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
       blobToDataUrl(blob).then(function(dUrl) {
         var res = window.KCAndroidMedia.saveAudioBase64(dUrl, safeFile, finalMime);
         if (res && String(res).indexOf("OK:") === 0) {
           ssToast("✅ क्रिस्टल-क्लियर " + ext.toUpperCase() + " ऑडियो (" + ((ext === "mp3" || ext === "m4a") ? "Music/KavyaChaupal" : "Downloads/KavyaChaupal") + ") में सेव हो गया ✨");
         } else {
-          ssToast("⚠️ सेव त्रुटि — साझा करें विकल्प आज़माएँ");
+          triggerShareOrAnchorFallback();
         }
-      }).catch(function() { ssToast("⚠️ सेव त्रुटि — कृपया पुनः प्रयास करें"); });
+      }).catch(function() { triggerShareOrAnchorFallback(); });
       return;
     }
 
-    var isCap = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
-    if (isCap && typeof File !== "undefined" && navigator.share) {
-      try {
-        var fObj = new File([blob], safeFile, { type: finalMime });
-        if (!navigator.canShare || navigator.canShare({ files: [fObj] })) {
-          navigator.share({ files: [fObj], title: title || "काव्य चौपाल स्वर-सभा रिकॉर्डिंग" }).then(function() {
-            ssToast("✅ रिकॉर्डिंग साझा / सेव हो गई ✨");
-          }).catch(function() {});
-          return;
-        }
-      } catch (e) {}
-    }
-
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement("a");
-    a.href = url; a.download = safeFile; a.style.display = "none";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function() {
-      try { document.body.removeChild(a); } catch (e) {}
-      try { URL.revokeObjectURL(url); } catch (e) {}
-    }, 2000);
-    ssToast("⬇️ स्वर-सभा ऑडियो डाउनलोड हो रहा है ✓");
+    triggerShareOrAnchorFallback();
   }
 
   // ==================== 2. PERSISTENT DOM + DIRECT RAW AUDIO + CLONE-BASED RECORDER ====================

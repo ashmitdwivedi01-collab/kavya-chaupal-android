@@ -1266,6 +1266,8 @@ function deletePoem(id) {
   var _t = _p && _p.title ? ("“" + _p.title + "”") : "इस रचना";
   window.kcConfirmAction("🗑️ रचना हटाएँ", "क्या आप " + _t + " को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
     state.poems = (state.poems || []).filter(function(x) { return x && x.id !== id; });
+    if (Array.isArray(state.favorites)) state.favorites = state.favorites.filter(function(x) { return x !== id; });
+    if (Array.isArray(state.chaupalSahityaIds)) state.chaupalSahityaIds = state.chaupalSahityaIds.filter(function(x) { return x !== id; });
     renderAll();
     if (typeof renderKavyaKoshTab === "function") try { renderKavyaKoshTab(); } catch (e) {}
     if (typeof renderAdminStudio === "function" && document.getElementById("admin-modal") && document.getElementById("admin-modal").classList.contains("open")) renderAdminStudio();
@@ -2648,7 +2650,9 @@ function deleteMyOwnPoem(poemId) {
   }
   var _t = pm.title ? ("“" + pm.title + "”") : "अपनी इस रचना";
   window.kcConfirmAction("🗑️ अपनी रचना हटाएँ", "क्या आप " + _t + " को स्थायी रूप से हटाना चाहते हैं? हटाने के बाद यह पुनः प्राप्त नहीं होगी।", "🗑️ हाँ, हटाएँ", function() {
+    if (typeof window.kcClearRecentLocalSave === "function") window.kcClearRecentLocalSave("poems", poemId);
     state.poems = (state.poems || []).filter(function(x) { return x && x.id !== poemId; });
+    if (Array.isArray(state.favorites)) state.favorites = state.favorites.filter(function(x) { return x !== poemId; });
     if (Array.isArray(state.chaupalSahityaIds)) state.chaupalSahityaIds = state.chaupalSahityaIds.filter(function(x) { return x !== poemId; });
     saveLocalCache(true);
     try { if (state.currentReaderPoemId === poemId) closeModal("reader-modal"); } catch (eCl) {}
@@ -2680,6 +2684,7 @@ function deleteMyPendingPoem(pendId) {
   }
   var _t = pm.title ? ("“" + pm.title + "”") : "इस समीक्षाधीन रचना";
   window.kcConfirmAction("🗑️ समीक्षाधीन रचना हटाएँ", "क्या आप " + _t + " को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() {
+    if (typeof window.kcClearRecentLocalSave === "function") window.kcClearRecentLocalSave("pending_poems", pendId);
     state.pendingPoems = (state.pendingPoems || []).filter(function(x) { return x && x.id !== pendId; });
     saveLocalCache(true);
     renderAll();

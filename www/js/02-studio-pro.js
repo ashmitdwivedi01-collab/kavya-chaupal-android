@@ -1173,13 +1173,17 @@
   var viewerClientUnsubs = [];
   var viewerClientPc = null;
   var viewerActiveBroadcastId = "";
+  var viewerLiveIceQueue = [];
   var hostLivePeers = {};
+  var hostLiveIceQueues = {};
   var hostLiveUnsubs = [];
   var liveTimerInt = null;
+  var liveHeartbeatInt = null;
   var liveStartMs = 0;
   var liveRelayInt = null;
   var hostGuestRoomUnsub = null;
   var guestClientPc = null;
+  var guestClientIceQueue = [];
   var guestClientUnsubs = [];
   var guestClientReturnStream = null;
   var guestClientId = "";
@@ -1468,6 +1472,7 @@
 
   var _lastCamStartMs = 0;
   var _camStartInFlight = false;
+  var _camStartPromise = null;
 
   function getUserMediaWithTimeout(constraints, ms) {
     return new Promise(function(resolve, reject) {
@@ -1488,7 +1493,8 @@
 
   function startStudioCamera(silent) {
     var st = ensureStudioState();
-    if (_camStartInFlight) return Promise.resolve(hostCamStream);
+    // [v157 CAM-INFLIGHT FIX]: Return actual opening promise instead of resolving prematurely to null!
+    if (_camStartInFlight && _camStartPromise) return _camStartPromise;
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       toast("⚠️ इस डिवाइस/WebView में कैमरा API उपलब्ध नहीं है");
       return Promise.reject(new Error("no_media"));
@@ -1545,8 +1551,9 @@
       });
     };
 
-    return runAttempt().then(function(stream) {
+    _camStartPromise = runAttempt().then(function(stream) {
       _camStartInFlight = false;
+      _camStartPromise = null;
       _lastCamStartMs = Date.now();
       hostCamStream = stream;
       if (st.micMuted) stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
@@ -1586,6 +1593,7 @@
       return stream;
     }).catch(function(err) {
       _camStartInFlight = false;
+      _camStartPromise = null;
       st.isCameraReady = false;
       if (startBtn) { startBtn.textContent = "🎥 अल्ट्रा-HD कैमरा शुरू करें"; startBtn.disabled = false; }
       var eName = String((err && err.name) || (err && err.message) || "");
@@ -1599,6 +1607,7 @@
       syncStageHudInPlace();
       throw err;
     });
+    return _camStartPromise;
   }
 
   function stopStudioCamera() {
@@ -3104,6 +3113,7 @@
     var st = ensureStudioState();
     guestClientUnsubs.forEach(function(u) { try { u(); } catch (e) {} });
     guestClientUnsubs = [];
+    guestClientIceQueue = [];
     if (guestRoomMetaUnsub) { try { guestRoomMetaUnsub(); } catch (e) {} guestRoomMetaUnsub = null; }
     if (guestRoomRosterUnsub) { try { guestRoomRosterUnsub(); } catch (e) {} guestRoomRosterUnsub = null; }
     if (guestLiveChatUnsub) { try { guestLiveChatUnsub(); } catch (e) {} guestLiveChatUnsub = null; }
@@ -3282,10 +3292,23 @@
             toast("🔇 संचालक ने आपका माइक म्यूट किया है");
             renderStudioPane();
           }
-          if (d.answer && pc.signalingState === "have-local-offer") pc.setRemoteDescription(new RTCSessionDescription(d.answer)).catch(function() {});
+          if (d.answer && pc.signalingState === "have-local-offer") {
+            pc.setRemoteDescription(new RTCSessionDescription(d.answer)).then(function() {
+              var qG = guestClientIceQueue.slice();
+              guestClientIceQueue = [];
+              qG.forEach(function(qc) { pc.addIceCandidate(new RTCIceCandidate(qc)).catch(function() {}); });
+            }).catch(function() {});
+          }
         });
         var u2 = gDocRef.collection("hostCandidates").onSnapshot(function(snap) {
-          snap.docChanges().forEach(function(c) { if (c.type === "added") { var cand = c.doc.data(); if (cand) pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {}); } });
+          snap.docChanges().forEach(function(c) {
+            if (c.type === "added") {
+              var cand = c.doc.data();
+              if (!cand) return;
+              if (pc.remoteDescription && pc.remoteDescription.type) pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+              else guestClientIceQueue.push(cand);
+            }
+          });
         });
         guestClientUnsubs.push(u1, u2);
       });
@@ -3429,32 +3452,43 @@
     hostLiveUnsubs = [];
     Object.keys(hostLivePeers).forEach(function(pid) { try { hostLivePeers[pid].close(); } catch (e) {} });
     hostLivePeers = {};
+    hostLiveIceQueues = {};
     if (liveTimerInt) { clearInterval(liveTimerInt); liveTimerInt = null; }
+    if (liveHeartbeatInt) { clearInterval(liveHeartbeatInt); liveHeartbeatInt = null; }
     if (liveRelayInt) { clearInterval(liveRelayInt); liveRelayInt = null; }
   }
 
-  function startStudioLiveBroadcast() {
+  function startStudioLiveBroadcast(notifyMembersOnStart) {
     var st = ensureStudioState();
-    if (st.isLiveOnApp) return;
+    if (st.isLiveOnApp) return Promise.resolve(true);
     var needCam = (st.liveSourceMode === "app");
-    if (!needCam && !String(st.liveStreamUrl || "").trim()) { toast("कृपया बाहरी लाइव स्ट्रीम / प्रसारण लिंक दर्ज करें"); return; }
+    if (!needCam && !String(st.liveStreamUrl || "").trim()) { toast("कृपया बाहरी लाइव स्ट्रीम / प्रसारण लिंक दर्ज करें"); return Promise.resolve(false); }
     if (needCam && window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
       window._kcStudioPausedSwarSabha = true;
       window.kcPauseSwarSabhaForInAppCall(true);
     }
 
     var prep = (needCam && (!st.isCameraReady || !hostCamStream)) ? startStudioCamera(true) : Promise.resolve(hostCamStream);
-    prep.then(function() {
+    return prep.then(function() {
+      if (needCam && !hostCamStream) {
+        toast("⚠️ कैमरा उपलब्ध नहीं हुआ — लाइव प्रसारण शुरू नहीं हुआ");
+        if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+          window._kcStudioPausedSwarSabha = false;
+          window.kcPauseSwarSabhaForInAppCall(false);
+        }
+        return false;
+      }
       var bId = genId("live_kcs18");
       var owner = getCurrentOwnerInfo();
-      st.liveBroadcastId = bId; st.isLiveOnApp = true; st.pendingEndChoice = false; st.liveElapsedSec = 0; liveStartMs = Date.now();
+      var startNow = Date.now();
+      st.liveBroadcastId = bId; st.isLiveOnApp = true; st.pendingEndChoice = false; st.liveElapsedSec = 0; liveStartMs = startNow;
       var liveRec = {
         id: bId, broadcastId: bId,
         title: st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण",
         url: needCam ? "" : String(st.liveStreamUrl || "").trim(),
         category: "🔴 LIVE • " + (st.liveSourceMode === "vmix" ? "स्टूडियो लाइव प्रसारण" : (st.liveSourceMode === "external" ? "YouTube / FB लाइव" : "चौपाल HD लाइव")),
         date: "अभी सजीव (LIVE)", orientation: (st.liveSourceMode === "vmix" ? "horizontal" : st.orientation), thumb: captureVideoSnapshotDataUrl(480),
-        ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
+        ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: startNow, updatedAt: startNow, heartbeatAt: startNow
       };
       if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
       if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", bId, liveRec);
@@ -3466,21 +3500,45 @@
           var vp = document.getElementById("kcs18-viewer-pill");
           if (vp) { vp.style.display = "inline-flex"; vp.textContent = "👁️ " + st.viewerCount; }
           snap.docChanges().forEach(function(chg) {
+            var pid = chg.doc.id;
+            if (chg.type === "removed") {
+              if (hostLivePeers[pid]) { try { hostLivePeers[pid].close(); } catch (eRmP) {} delete hostLivePeers[pid]; }
+              delete hostLiveIceQueues[pid];
+              return;
+            }
             if (chg.type !== "added") return;
-            var pid = chg.doc.id; var pd = chg.doc.data() || {};
+            var pd = chg.doc.data() || {};
             if (!pd.offer || hostLivePeers[pid] || !hostCamStream) return;
             var pc = new RTCPeerConnection(getStudioIceConfig());
             hostLivePeers[pid] = pc;
+            // [v156 ICE CANDIDATE QUEUE]: Buffer early viewer ICE candidates until remoteDescription is set!
+            hostLiveIceQueues[pid] = [];
             var liveOut = getActiveBroadcastOutputStream() || hostCamStream;
             liveOut.getTracks().forEach(function(tr) { pc.addTrack(tr, liveOut); });
             var pRef = bDocRef.collection("peers").doc(pid);
             pc.onicecandidate = function(ev) { if (ev.candidate) pRef.collection("hostCandidates").add(ev.candidate.toJSON()).catch(function() {}); };
-            pc.setRemoteDescription(new RTCSessionDescription(pd.offer)).then(function() { return pc.createAnswer(); }).then(function(ans) {
+            pc.onconnectionstatechange = function() {
+              if (pc.connectionState === "failed") { try { pc.restartIce(); } catch (eRfH) {} }
+              else if (pc.connectionState === "closed") { delete hostLivePeers[pid]; delete hostLiveIceQueues[pid]; }
+            };
+            pc.setRemoteDescription(new RTCSessionDescription(pd.offer)).then(function() {
+              var qList = hostLiveIceQueues[pid] || [];
+              hostLiveIceQueues[pid] = [];
+              qList.forEach(function(qc) { pc.addIceCandidate(new RTCIceCandidate(qc)).catch(function() {}); });
+              return pc.createAnswer();
+            }).then(function(ans) {
               ans.sdp = optimizeSdpForUltraSmooth(ans.sdp, 36000);
               return pc.setLocalDescription(ans).then(function() { return pRef.set({ answer: { type: ans.type, sdp: ans.sdp } }, { merge: true }); });
             }).catch(function() {});
             var uVc = pRef.collection("viewerCandidates").onSnapshot(function(cs) {
-              cs.docChanges().forEach(function(cc) { if (cc.type === "added") { var c = cc.doc.data(); if (c) pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {}); } });
+              cs.docChanges().forEach(function(cc) {
+                if (cc.type === "added") {
+                  var c = cc.doc.data();
+                  if (!c) return;
+                  if (pc.remoteDescription && pc.remoteDescription.type) pc.addIceCandidate(new RTCIceCandidate(c)).catch(function() {});
+                  else if (hostLiveIceQueues[pid]) hostLiveIceQueues[pid].push(c);
+                }
+              });
             });
             hostLiveUnsubs.push(uVc);
           });
@@ -3491,15 +3549,20 @@
           st.liveComments = arr.reverse(); renderLiveChatPanelInPlace();
         });
         hostLiveUnsubs.push(uChat);
-        var _lrTick = 0;
-        if (liveRelayInt) clearInterval(liveRelayInt);
-        liveRelayInt = setInterval(function() {
+        var pushLiveRelayFrame = function() {
           if (!st.isLiveOnApp || !db) return;
-          _lrTick++;
-          if (!st.viewerCount && (_lrTick % 2 !== 0)) return;
           var snapImg = captureVideoSnapshotDataUrl(360);
           if (snapImg) db.collection(ROOT_COL).doc("live_relay").set({ active: true, broadcastId: bId, frameData: snapImg, updatedAt: Date.now() }, { merge: true }).catch(function() {});
-        }, 8000);
+        };
+        setTimeout(pushLiveRelayFrame, 800);
+        if (liveRelayInt) clearInterval(liveRelayInt);
+        liveRelayInt = setInterval(pushLiveRelayFrame, 7000);
+        if (liveHeartbeatInt) clearInterval(liveHeartbeatInt);
+        liveHeartbeatInt = setInterval(function() {
+          if (!st.isLiveOnApp || !db || !bId) return;
+          var hbNow = Date.now();
+          db.collection(ROOT_COL).doc("videos").collection("items").doc(bId).set({ isLive: true, heartbeatAt: hbNow, updatedAt: hbNow }, { merge: true }).catch(function() {});
+        }, 60000);
         if (st.autoRecordLive && !st.isRecording) beginHardwareRecording(true);
       }
 
@@ -3511,17 +3574,22 @@
         if (txtEl) txtEl.textContent = "LIVE • " + fmtSec(st.liveElapsedSec);
       }, 1000);
 
+      if (notifyMembersOnStart && typeof pushNotification === "function") {
+        pushNotification("🚨 त्वरित सुरक्षित लाइव शुरू!", (owner.name || "एक सदस्य") + " ने लाइव शुरू किया है — अभी जुड़ें!", "video", bId, "");
+      }
       syncHostRoomMetaToFirestore();
       acquireStudioWakeLock();
       if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
       if (typeof renderVideosPane === "function") renderVideosPane();
       renderStudioPane();
       toast("🔴 अल्ट्रा-HD सजीव प्रसारण शुरू ✓");
+      return true;
     }).catch(function() {
       if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
         window._kcStudioPausedSwarSabha = false;
         window.kcPauseSwarSabhaForInAppCall(false);
       }
+      return false;
     });
   }
 
@@ -3801,7 +3869,13 @@
     setTimeout(function() {
       if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") { window._kcStudioPausedSwarSabha = true; window.kcPauseSwarSabhaForInAppCall(true); }
       try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
-      catch (ex) { toast("⚠️ नेटिव लाइव खोलने में त्रुटि"); }
+      catch (ex) {
+        if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+          window._kcStudioPausedSwarSabha = false;
+          window.kcPauseSwarSabhaForInAppCall(false);
+        }
+        toast("⚠️ नेटिव लाइव खोलने में त्रुटि");
+      }
     }, 180);
   }
 
@@ -3904,6 +3978,10 @@
 
   // ZERO-SETUP EMERGENCY / INSTANT SAFE LIVE (1 tap from anywhere in the app!)
   window.kcEmergencyInstantLiveNow = function() {
+    if (!window.state || !state.currentUser || !state.currentUser.email) {
+      toast("🔒 लाइव शुरू करने के लिए कृपया पहले लॉगिन करें");
+      return;
+    }
     var st = ensureStudioState();
     var p = kcLoadRtmpPrefs();
     var owner = getCurrentOwnerInfo();
@@ -3922,21 +4000,18 @@
       return;
     }
 
-    // Otherwise open Studio and immediately launch Free Unlimited In-App Live + Auto-Recording!
+    // [v156 NO-FALSE-ALERT LIVE]: Start camera & broadcast FIRST; notify members ONLY once stream genuinely begins!
     try { if (typeof openManchSub === "function") openManchSub("studio"); } catch (e) {}
     st.subMode = "live";
     st.liveSourceMode = "app";
     st.dockTab = "livecfg";
     st.autoRecordLive = true;
     st.liveTitle = emTitle;
-    if (typeof pushNotification === "function") {
-      pushNotification("🚨 त्वरित सुरक्षित लाइव शुरू!", (owner.name || "एक सदस्य") + " ने तुरंत लाइव शुरू किया है — अभी जुड़ें!", "info", "", "");
-    }
     renderStudioPane();
     setTimeout(function() {
-      if (!st.isLiveOnApp) startStudioLiveBroadcast();
+      if (!st.isLiveOnApp) startStudioLiveBroadcast(true);
     }, 280);
-    toast("🚨 तुरंत सुरक्षित लाइव + ऑटो-रिकॉर्डिंग शुरू (₹0 फ्री व अनलिमिटेड)!");
+    toast("⏳ सुरक्षित लाइव व कैमरा तैयार हो रहा है…");
   };
 
   var _kcCachedDevVidCaps = null;
@@ -4045,7 +4120,13 @@
     setTimeout(function() {
       if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") { window._kcStudioPausedSwarSabha = true; window.kcPauseSwarSabhaForInAppCall(true); }
       try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
-      catch (ex) { toast("⚠️ 1080p स्टूडियो रिकॉर्डर खोलने में त्रुटि"); }
+      catch (ex) {
+        if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+          window._kcStudioPausedSwarSabha = false;
+          window.kcPauseSwarSabhaForInAppCall(false);
+        }
+        toast("⚠️ 1080p स्टूडियो रिकॉर्डर खोलने में त्रुटि");
+      }
     }, 180);
   };
 
@@ -5759,6 +5840,9 @@
   function cleanupViewerLiveRtc() {
     viewerClientUnsubs.forEach(function(u) { try { u(); } catch (e) {} });
     viewerClientUnsubs = [];
+    viewerLiveIceQueue = [];
+    if (window.__KC_VIEWER_LIVE_TMR__) { clearTimeout(window.__KC_VIEWER_LIVE_TMR__); window.__KC_VIEWER_LIVE_TMR__ = null; }
+    window.__KC_VIEWER_LIVE_BID__ = "";
     if (viewerClientPc) { try { viewerClientPc.close(); } catch (e) {} viewerClientPc = null; }
     viewerActiveBroadcastId = "";
   }
@@ -5773,6 +5857,32 @@
     if (!targetBid || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     broadcastId = targetBid;
     viewerActiveBroadcastId = targetBid;
+    window.__KC_VIEWER_LIVE_BID__ = targetBid;
+    // [v156 ENABLE RELAY FROM HOME]: Always start live_relay fallback even when opened straight from Home banner!
+    if (typeof window.kcEnsureLiveRelaySync === "function") window.kcEnsureLiveRelaySync(true);
+
+    // [v156 NO-INFINITE-BLACK-SCREEN]: If neither WebRTC nor live_relay arrives in 14s, show honest offline/retry/end controls!
+    window.__KC_VIEWER_LIVE_TMR__ = setTimeout(function() {
+      window.__KC_VIEWER_LIVE_TMR__ = null;
+      var vElT = document.getElementById("viewer-live-rtc-video");
+      var imgElT = document.getElementById("viewer-live-relay-img");
+      var phElT = document.getElementById("viewer-live-rtc-placeholder");
+      var hasVidT = !!(vElT && vElT.style.display !== "none");
+      var hasImgT = !!(imgElT && imgElT.style.display !== "none" && imgElT.getAttribute("src"));
+      if (hasVidT || hasImgT || !phElT) return;
+      var liveObjT = (window.state && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && (x.id === broadcastId || x.broadcastId === broadcastId); }) : null;
+      var myEmT = (window.state && state.currentUser && state.currentUser.email) ? String(state.currentUser.email).toLowerCase().trim() : "";
+      var canEndT = !!((typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || (myEmT && liveObjT && liveObjT.ownerEmail && String(liveObjT.ownerEmail).toLowerCase().trim() === myEmT) || ensureStudioState().isLiveOnApp);
+      var encBidT = encodeURIComponent(broadcastId).replace(/'/g, "%27");
+      phElT.innerHTML =
+        "<div style=\"font-size:32px; margin-bottom:8px;\">📡</div>" +
+        "<div class=\"font-royal\" style=\"font-size:17px; color:#FDE68A;\">प्रसारण अभी उपलब्ध नहीं है या समाप्त हो चुका है</div>" +
+        "<div style=\"font-size:12px; opacity:0.85; margin:6px 0 12px; line-height:1.45;\">प्रसारक का कैमरा/नेटवर्क बन्द हो सकता है या पिछला लाइव बिना समाप्त किए बन्द कर दिया गया है।</div>" +
+        "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\">" +
+          "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 14px; font-size:12px;\" onclick=\"connectViewerToLiveStream(decodeURIComponent('" + encBidT + "'))\">🔄 पुनः जुड़ें</button>" +
+          (canEndT ? ("<button type=\"button\" class=\"action-btn danger\" style=\"padding:7px 14px; font-size:12px;\" onclick=\"kcEndGhostLiveBroadcast(decodeURIComponent('" + encBidT + "'))\">⏹️ यह लाइव हटाएँ</button>") : "") +
+        "</div>";
+    }, 14000);
 
     var peerId = genId("vwr");
     var bDocRef = db.collection(ROOT_COL).doc("studio_live_viewers").collection("broadcasts").doc(broadcastId);
@@ -5783,6 +5893,7 @@
 
     pc.ontrack = function(ev) {
       if (ev.track) {
+        if (window.__KC_VIEWER_LIVE_TMR__) { clearTimeout(window.__KC_VIEWER_LIVE_TMR__); window.__KC_VIEWER_LIVE_TMR__ = null; }
         remoteStream.addTrack(ev.track);
         var vEl = document.getElementById("viewer-live-rtc-video");
         var imgEl = document.getElementById("viewer-live-relay-img");
@@ -5823,14 +5934,20 @@
       var u1 = peerRef.onSnapshot(function(snap) {
         var d = snap.data() || {};
         if (d.answer && pc.signalingState === "have-local-offer") {
-          pc.setRemoteDescription(new RTCSessionDescription(d.answer)).catch(function() {});
+          pc.setRemoteDescription(new RTCSessionDescription(d.answer)).then(function() {
+            var qV = viewerLiveIceQueue.slice();
+            viewerLiveIceQueue = [];
+            qV.forEach(function(qc) { pc.addIceCandidate(new RTCIceCandidate(qc)).catch(function() {}); });
+          }).catch(function() {});
         }
       });
       var u2 = peerRef.collection("hostCandidates").onSnapshot(function(snap) {
         snap.docChanges().forEach(function(c) {
           if (c.type === "added") {
             var cand = c.doc.data();
-            if (cand) pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+            if (!cand) return;
+            if (pc.remoteDescription && pc.remoteDescription.type) pc.addIceCandidate(new RTCIceCandidate(cand)).catch(function() {});
+            else viewerLiveIceQueue.push(cand);
           }
         });
       });
@@ -5945,6 +6062,7 @@
           "</div>" +
         "</div>";
       body.innerHTML = playerHtml;
+      if (!modal.classList.contains("open") && typeof pushAppView === "function") { try { pushAppView("video"); } catch (ePv) {} }
       modal.classList.add("open");
       connectViewerToLiveStream(bId);
       return;
@@ -5972,6 +6090,7 @@
         (canManageVideo(v) ? ("<button type=\"button\" class=\"action-btn danger\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"kcs16DeleteVideo('" + safeArg(v.id) + "')\">🗑️ हटाएँ</button>") : "") +
       "</div>";
 
+    if (!modal.classList.contains("open") && typeof pushAppView === "function") { try { pushAppView("video"); } catch (ePvV) {} }
     modal.classList.add("open");
 
     if (!ytId && !rawUrl && (v.hasLocalBlob || v.cloudMode === "firestore_chunks")) {
@@ -5998,6 +6117,9 @@
 
   function closeVideoModal(fromPop) {
     cleanupViewerLiveRtc();
+    if (typeof window.kcEnsureLiveRelaySync === "function" && !(window.state && state.activeTab === "manch" && (state.manchSub === "videos" || state.manchSub === "studio"))) {
+      window.kcEnsureLiveRelaySync(false);
+    }
     if (typeof window.kcRevokeVideoModalBlobUrl === "function") window.kcRevokeVideoModalBlobUrl();
     var b = document.getElementById("video-modal-body");
     if (b) b.innerHTML = "";
@@ -6399,12 +6521,86 @@
     renderStudioPane();
   }
 
-  function toggleFallbackLive() {
+  // [v156 GHOST-LIVE CLEANUP]: Allows Admin or Broadcast Owner to end any stale/abandoned live banner immediately!
+  window.kcEndGhostLiveBroadcast = function(videoId) {
+    var targetId = String(videoId || "").trim();
+    var vids = (window.state && Array.isArray(state.videos)) ? state.videos : [];
+    var targetObj = targetId ? vids.find(function(x) { return x && (x.id === targetId || x.broadcastId === targetId); }) : vids.find(function(x) { return x && x.isLive === true; });
+    if (!targetObj) {
+      if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+      return;
+    }
+    var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
+    var myEm = (window.state && state.currentUser && state.currentUser.email) ? String(state.currentUser.email).toLowerCase().trim() : "";
+    var isOwner = !!(myEm && targetObj.ownerEmail && String(targetObj.ownerEmail).toLowerCase().trim() === myEm);
+    if (!isAdm && !isOwner) {
+      toast("🔒 यह लाइव प्रसारण केवल प्रसारक अथवा एडमिन मण्डल समाप्त कर सकते हैं");
+      return;
+    }
+    var doEndGhost = function() {
+      var realId = targetObj.id;
+      if (window.state && Array.isArray(state.videos)) {
+        state.videos = state.videos.filter(function(x) { return x && x.id !== realId; });
+      }
+      if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+        db.collection(ROOT_COL).doc("live_relay").set({ active: false, updatedAt: Date.now() }, { merge: true }).catch(function() {});
+      }
+      var endP = isAdm && typeof cloudDeleteDoc === "function"
+        ? cloudDeleteDoc("videos", realId)
+        : (typeof cloudSaveDoc === "function" ? cloudSaveDoc("videos", realId, Object.assign({}, targetObj, { isLive: false, date: "समाप्त लाइव", updatedAt: Date.now() })) : Promise.resolve(false));
+      endP.then(function() {
+        try { if (typeof closeVideoModal === "function") closeVideoModal(); } catch (eCv) {}
+        if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+        if (typeof renderVideosPane === "function") renderVideosPane();
+        toast("⏹️ पुराना / निष्क्रिय लाइव प्रसारण समाप्त कर दिया गया ✓");
+      }).catch(function() {
+        toast("⚠️ लाइव हटाने में नेटवर्क त्रुटि — पुनः प्रयास करें");
+      });
+    };
+    if (typeof window.kcConfirmAction === "function") {
+      window.kcConfirmAction("⏹️ लाइव प्रसारण समाप्त करें", "क्या आप “" + (targetObj.title || "सजीव प्रसारण") + "” को सभी दर्शकों की होम स्क्रीन से समाप्त कर हटाना चाहते हैं?", "हाँ, समाप्त करें", doEndGhost);
+    } else {
+      doEndGhost();
+    }
+  };
+
+  function toggleFallbackLive(videoId) {
     var st = ensureStudioState();
+    if (st.isLiveOnApp) {
+      if (typeof openManchSub === "function") openManchSub("studio");
+      st.subMode = "live";
+      requestEndStudioLive();
+      return;
+    }
+    if (videoId && videoId !== "live_broadcast_current") {
+      window.kcEndGhostLiveBroadcast(videoId);
+      return;
+    }
+    var activeGhost = (window.state && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.isLive === true; }) : null;
+    if (activeGhost && activeGhost.id) {
+      window.kcEndGhostLiveBroadcast(activeGhost.id);
+      return;
+    }
     if (typeof openManchSub === "function") openManchSub("studio");
     st.subMode = "live";
-    if (st.isLiveOnApp) requestEndStudioLive();
-    else renderStudioPane();
+    renderStudioPane();
+  }
+
+  // [v156 HOST UNLOAD CLEANUP]: If host closes tab/app unexpectedly while live, attempt to clear live_relay & isLive flag!
+  if (!window._kcs18LiveUnloadBound) {
+    window._kcs18LiveUnloadBound = true;
+    var kcCleanupHostLiveOnUnload = function() {
+      var stU = window.chaupalStudioState;
+      if (!stU || !stU.isLiveOnApp || !stU.liveBroadcastId) return;
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") return;
+      try {
+        if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+          db.collection(ROOT_COL).doc("live_relay").set({ active: false, updatedAt: Date.now() }, { merge: true }).catch(function() {});
+          db.collection(ROOT_COL).doc("videos").collection("items").doc(stU.liveBroadcastId).set({ isLive: false, updatedAt: Date.now() }, { merge: true }).catch(function() {});
+        }
+      } catch (eU) {}
+    };
+    window.addEventListener("pagehide", kcCleanupHostLiveOnUnload);
   }
 
   if (!window._kcs1810OriBound) {
