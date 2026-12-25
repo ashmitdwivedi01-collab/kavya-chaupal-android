@@ -2,7 +2,7 @@
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
 // [v140 INSTANT GLOBAL PROPAGATION]: 15s PoP RAM + 20s PoP Edge reads from global KV (4-hr Firestore shield stays intact -> 0 extra Firestore reads!)
 const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=15e3,EDGE_TTL=20;
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App","Content-Type":"application/json; charset=utf-8"};
+const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App, If-None-Match","Access-Control-Expose-Headers":"ETag, X-KC-Cache","Content-Type":"application/json; charset=utf-8"};
 const jr=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({},CORS,h||{})});
 const ne=e=>String(e||"").trim().toLowerCase();
 const fsBase=p=>`https://firestore.googleapis.com/v1/projects/${p}/databases/(default)/documents/`;
@@ -79,7 +79,20 @@ async function handleCatalog(part,req,env,ctx){
   const ck=new Request(cu.toString(),{method:"GET"}),staleUrl=new URL(req.url);staleUrl.pathname=`/catalog/${part}_backup`;staleUrl.search="";
   const staleCk=new Request(staleUrl.toString(),{method:"GET"}),now=Date.now();
   const cc=fresh?"no-store, max-age=0":`public, max-age=10, s-maxage=20, stale-while-revalidate=20`;
-  const mk=(b,x)=>new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"X-KC-Cache":x})});
+  const reqEtag=(!fresh&&req&&req.headers)?String(req.headers.get("If-None-Match")||"").trim():"";
+  // [v141 ZERO-BANDWIDTH 304 ETAG]: Unchanged catalog fetches return 304 (0 bytes mobile data & 0 JSON parse!)
+  const kcCatalogEtag=(b)=>{
+    const s=String(b||"");
+    const sample=s.length>1024?(s.slice(0,512)+"|"+s.slice(s.length>>1,(s.length>>1)+256)+"|"+s.slice(-256)):s;
+    let h=2166136261;
+    for(let i=0;i<sample.length;i++){h^=sample.charCodeAt(i);h=Math.imul(h,16777619);}
+    return `W/"kc-${part}-${s.length}-${(h>>>0).toString(36)}"`;
+  };
+  const mk=(b,x)=>{
+    const et=kcCatalogEtag(b);
+    if(reqEtag&&reqEtag===et)return new Response(null,{status:304,headers:Object.assign({},CORS,{"Cache-Control":cc,"ETag":et,"X-KC-Cache":x+"-304"})});
+    return new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"ETag":et,"X-KC-Cache":x})});
+  };
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
   // [v131 FRESH-REFRESH SHIELD]: Coalesce/rate-limit manual ?fresh=1 bursts to max 1 rebuild per 30s (Admin saves/deletes still zero _mc[part].t immediately!)
   if(fresh&&_mc[part].b&&(now-_mc[part].t)<30000)return mk(_mc[part].b,"HIT-FRESH-COOLDOWN");
@@ -339,7 +352,7 @@ async function handleAdminDeleteDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const pruneTask=(async()=>{await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});const secKeyMap={poems:"poems",poets:"poets",admins:"admins",events:"events",videos:"videos",ebooks:"ebooks",comments:"comments",follows:"follows",social_users:"socialUsers",studio_music:"studioMusic",custom_chhands:"customChhands"};const arrK=secKeyMap[section];if(arrK){const rawBk=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);if(rawBk&&rawBk.length>40){const bkJ=JSON.parse(rawBk);if(bkJ&&Array.isArray(bkJ[arrK])){const beforeL=bkJ[arrK].length;bkJ[arrK]=bkJ[arrK].filter(x=>x&&x.id!==id);if(bkJ[arrK].length!==beforeL)await env.KC_BHAV_KV.put(`catalog_backup_${part}`,JSON.stringify(bkJ)).catch(()=>{});}}}})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(pruneTask);else await pruneTask;}}catch(e){}
+    try{if(env&&env.KC_BHAV_KV){const pruneTask=(async()=>{const prOk=await kcPruneDeletedIdFromKvBackup(env,part,section,id);if(!prOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(pruneTask);else await pruneTask;}}catch(e){}
     try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
   }
   return jr({ok:true,section,id,deleted:true,verifiedBy:verifiedEm,via:"worker_admin_delete"});
@@ -511,10 +524,10 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
 }
 
 async function kcPruneDeletedIdFromKvBackup(env, part, section, deletedId) {
-  if (!env || !env.KC_BHAV_KV || !part || !section || !deletedId) return;
+  if (!env || !env.KC_BHAV_KV || !part || !section || !deletedId) return false;
   const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands" };
   const arrK = secKeyMap[section];
-  if (!arrK) return;
+  if (!arrK) return false;
   try {
     const rawBk = await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(() => null);
     if (rawBk && rawBk.length > 40) {
@@ -522,12 +535,16 @@ async function kcPruneDeletedIdFromKvBackup(env, part, section, deletedId) {
       if (bkJ && Array.isArray(bkJ[arrK])) {
         const beforeL = bkJ[arrK].length;
         bkJ[arrK] = bkJ[arrK].filter(x => x && x.id !== deletedId);
+        if (part === "core" && arrK === "poems") bkJ.poemsCount = bkJ.poems.length;
+        if (part === "core" && arrK === "poets") bkJ.poetsCount = bkJ.poets.length;
         if (bkJ[arrK].length !== beforeL) {
           await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
         }
+        return true;
       }
     }
   } catch (ePr) {}
+  return false;
 }
 
 async function handleMemberDeletePending(req,env){
@@ -577,8 +594,8 @@ async function handleMemberDeleteOwnPoem(req,env,ctx){
   _mc.core={b:"",t:0};
   const pruneJob=(async()=>{
     if(env&&env.KC_BHAV_KV){
-      await env.KC_BHAV_KV.delete("catalog_meta_core").catch(()=>{});
-      await kcPruneDeletedIdFromKvBackup(env,"core","poems",id);
+      const prOwnOk=await kcPruneDeletedIdFromKvBackup(env,"core","poems",id);
+      if(!prOwnOk)await env.KC_BHAV_KV.delete("catalog_meta_core").catch(()=>{});
     }
     try{const ec=caches.default;if(ec)await ec.delete(new Request(`${originBase}/catalog/core`,{method:"GET"})).catch(()=>{});}catch(e){}
   })();
@@ -3575,7 +3592,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v140-realtime-final-v1-1-03",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v141-zero-leak-final-v1-1-04",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
