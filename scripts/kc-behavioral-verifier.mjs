@@ -118,6 +118,43 @@ function runSuite1_I18nDatesPanchamakshar() {
   // Whole-word safe replacement MUST NOT corrupt longer words!
   assertOk(ctx.kcReplaceExactDevaWord("कवी ने कवीन्द्र को कविता सुनाई", "कवी", "कवि") === "कवि ने कवीन्द्र को कविता सुनाई",
     "SpellProof FAIL: kcReplaceExactDevaWord must never corrupt substrings inside longer words!");
+  // 1E. [v148] Authoritative Trilingual Maha-Shabdakosh (Exact Meaning + Sanskrit + Hindi + Urdu!)
+  const dictCtxObj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    document: { getElementById: () => null, querySelectorAll: () => [], addEventListener: () => {}, body: { appendChild: () => {} } },
+    esc: (s) => String(s == null ? "" : s),
+    encodeURIComponent, decodeURIComponent,
+    state: { settings: {} },
+    setTimeout: () => 0, clearTimeout: () => {}, console
+  };
+  dictCtxObj.window = dictCtxObj;
+  const dCtx = vm.createContext(dictCtxObj);
+  vm.runInContext(readRel("www/js/06-maha-shabdakosh.js"), dCtx);
+  const vVid = dCtx.KC_MAHA_DICT_API.lookupLocal("विद्वान");
+  assertOk(vVid && vVid.m && !vVid.m.includes("कवि, रचनाकार") && vVid.m.includes("ज्ञान"), "Dict FAIL: विद्वान must NOT show कवि meaning!");
+  assertOk(vVid && Array.isArray(vVid.s) && vVid.s.length >= 3 && Array.isArray(vVid.h) && vVid.h.length >= 2 && Array.isArray(vVid.u) && vVid.u.includes("आलिम"),
+    "Dict FAIL: विद्वान must include explicit Sanskrit, Hindi & Urdu (आलिम) equivalents!");
+  const vAdu = dCtx.KC_MAHA_DICT_API.lookupLocal("अदू");
+  assertOk(vAdu && vAdu.m.includes("दुश्मन") && Array.isArray(vAdu.s) && vAdu.s.includes("शत्रु") && Array.isArray(vAdu.h) && vAdu.h.length >= 2,
+    "Dict FAIL: उर्दू शब्द अदू must show exact meaning + Sanskrit (शत्रु) + Hindi equivalents!");
+  const vGuru = dCtx.KC_MAHA_DICT_API.lookupLocal("गुरु");
+  assertOk(vGuru && !vGuru.m.includes("शायरी") && Array.isArray(vGuru.s) && vGuru.s.includes("आचार्य") && Array.isArray(vGuru.u) && vGuru.u.includes("उस्ताद"),
+    "Dict FAIL: गुरु must show exact meaning + Sanskrit (आचार्य) + Urdu (उस्ताद)!");
+  const vPrem = dCtx.KC_MAHA_DICT_API.lookupLocal("प्रेम");
+  assertOk(vPrem && Array.isArray(vPrem.s) && vPrem.s.includes("प्रणय") && Array.isArray(vPrem.u) && vPrem.u.includes("इश्क़"),
+    "Dict FAIL: प्रेम must show Sanskrit (प्रणय) + Urdu (इश्क़)!");
+  const vCardHtml = dCtx.KC_MAHA_DICT_API.renderCardHTML(vVid);
+  assertOk(vCardHtml.includes("संस्कृत में") && vCardHtml.includes("हिन्दी में") && vCardHtml.includes("उर्दू में") && vCardHtml.includes("विलोम"),
+    "Dict FAIL: renderCardHTML must display explicit Sanskrit, Hindi, Urdu & Antonym sections!");
+  // [v149] Verify V2/CURATED NEVER overwrite V148 Sanskrit `s` arrays on core words!
+  for (const wCheck of ["प्रेम", "सूर्य", "हृदय", "जल", "शब", "सहर", "आकाश", "नदी", "हुस्न"]) {
+    const eCheck = dCtx.KC_MAHA_DICT_API.lookupLocal(wCheck);
+    assertOk(eCheck && eCheck._verifiedTrilingual && Array.isArray(eCheck.s) && eCheck.s.length >= 2 && Array.isArray(eCheck.u) && eCheck.u.length >= 1,
+      `Dict [v149] FAIL: ${wCheck} lost verified trilingual Sanskrit/Urdu arrays!`);
+  }
+  const vUtt = dCtx.KC_MAHA_DICT_API.lookupLocal("उत्तिष्ठ");
+  assertOk(vUtt && Array.isArray(vUtt.s) && vUtt.s.length >= 2, "Dict [v149] FAIL: HIGH_PRECISION उत्तिष्ठ missing Sanskrit array!");
+
 
   // 1B. Zero half-word Devanagari+Latin corruption across ALL index.html visible strings + tricky sentences
   const idxHtml = readRel("www/index.html")
