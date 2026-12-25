@@ -208,6 +208,98 @@ function runSuiteA_SwarSabha() {
   assertSim(fsWrites.length === 0, `Suite A6: Pure listener exiting 500-listener room must make 0 Firestore writes (got ${fsWrites.length})`);
   assertSim(Boolean(lvEdge && lvEdge.body && lvEdge.body.listenerOnly === true),
     "Suite A6: Pure listener exit beacon must set listenerOnly:true!");
+
+  // A7: [v132 ANTI-VANISHING INVARIANT] Muted Co-Host with NO live audio track after 10 minutes (600s) MUST NEVER be treated as stale,
+  //     AND sending Daad via ssMarkPeerAliveNow() MUST refresh liveness immediately!
+  const tenMinAgo = Date.now() - 600000;
+  ctx.ssState._peerLocalObs = { u_snehlata_test: { lastVal: tenMinAgo, seenAtLoc: tenMinAgo } };
+  assertSim(ctx.ssIsPeerTrulyStale("u_snehlata_test", tenMinAgo, 1800000) === false,
+    "Suite A7: Muted Co-Host without live audio track MUST NOT be marked stale at 10 min (600s < 1800s)!");
+  ctx.ssState.participants = { u_snehlata_test: { peerId: "u_snehlata_test", role: "cohost", muted: true, lastSeen: tenMinAgo } };
+  ctx.ssMarkPeerAliveNow("u_snehlata_test");
+  assertSim((Date.now() - ctx.ssState.participants.u_snehlata_test.lastSeen) < 5000,
+    "Suite A7: ssMarkPeerAliveNow() on Daad/Chat MUST immediately refresh peer lastSeen!");
+
+  // A8: [v133 NATURAL-LEAVE INVARIANT] On a Listener's phone, a speaker who cleanly left (`stageSpeakers` no longer contains them)
+  //     MUST be pruned after 4 Edge polls even if WebRTC `remoteStreams[exId].active === true`!
+  assertSim(!s09c.includes("if (hasLiveTrackE) { ssState._edgeMissCount[exId] = 0; return; }"),
+    "Suite A8: Listener Engine MUST NOT let stale WebRTC remoteStreams.active block removal of departed speakers!");
+  assertSim(s09d.includes('window.addEventListener("beforeunload", _kcSendSwarSabhaUnloadBeacon);'),
+    "Suite A8: Deduplicated leave beacon must be bound to both pagehide and beforeunload!");
+
+  // A9: [v134 STRICT NO-AUTO-SPEAKER LAW]
+  //     1) Co-Host clicking Leave MUST clear cohostPeerIds + set role:"listener" + present:false!
+  //     2) Rejoining (even with stale stageSpeakers/cohostPeerIds in roomData!) MUST land strictly as "listener"!
+  const coPid = "u_cohost_exiter_d777";
+  ctx.state.currentUser = { email: "cohost777@kavyachaupal.in", displayName: "सह-सूत्रधार 777" };
+  ctx.ssState.activeRoomId = "ss_sim_room_9";
+  ctx.ssState.myPeerId = coPid;
+  ctx.ssState.myRole = "cohost";
+  ctx.ssState.activeRoom = {
+    id: "ss_sim_room_9", title: "कवि सम्मेलन", hostPeerId: "u_real_host_d1",
+    cohostPeerIds: [coPid],
+    stageSpeakers: { [coPid]: { peerId: coPid, role: "cohost", present: true } }
+  };
+  fsWrites.length = 0;
+  ctx.leaveSwarSabhaRoom(false);
+  const coClearedW = fsWrites.find(w => w.path.endsWith("/items/ss_sim_room_9") && w.data && Array.isArray(w.data.cohostPeerIds));
+  const coPartLeaveW = fsWrites.find(w => w.path.endsWith("/participants/" + coPid));
+  assertSim(Boolean(coClearedW && !coClearedW.data.cohostPeerIds.includes(coPid)),
+    "Suite A9: Co-Host clicking Leave MUST remove their peerId from cohostPeerIds!");
+  assertSim(Boolean(coPartLeaveW && coPartLeaveW.data.present === false && coPartLeaveW.data.role === "listener" && coPartLeaveW.data.cohostApprovedByHostPeerId === ""),
+    "Suite A9: Co-Host clicking Leave MUST reset participant doc to role:'listener' & present:false!");
+  // Now simulate rejoining the SAME room even if cached roomData still had stale stageSpeakers & cohostPeerIds!
+  const staleCachedRoom = {
+    id: "ss_sim_room_9", active: true, title: "कवि सम्मेलन", hostPeerId: "u_real_host_d1",
+    cohostPeerIds: [ctx.ssGetMyIdentity().peerId],
+    stageSpeakers: { [ctx.ssGetMyIdentity().peerId]: { peerId: ctx.ssGetMyIdentity().peerId, role: "speaker", present: true } }
+  };
+  ctx.window.joinSwarSabhaRoom("ss_sim_room_9", undefined, staleCachedRoom);
+  assertSim(ctx.ssState.myRole === "listener" && ctx.ssState.engineMode === "listener",
+    `Suite A9: Returning ex-Speaker/Co-Host MUST ALWAYS rejoin as 'listener', NEVER auto-jump onto stage (got role=${ctx.ssState.myRole})!`);
+
+  // A10: [v135 X-SPACES MINIMIZE & RE-EXPAND INVARIANT]
+  //      1) Speaker minimizes room (`ssToggleMinimize`) and taps Home Banner (`joinSwarSabhaRoom(sameRoomId)`) ->
+  //         MUST simply re-expand WITHOUT disconnecting or demoting role!
+  //      2) Native Android `KCAndroidAudio` presence MUST block `pagehide` from sending false `/sfu/room/leave`!
+  ctx.ssState.activeRoomId = "ss_sim_room_10";
+  ctx.ssState.activeRoom = { id: "ss_sim_room_10", active: true, title: "काव्य गोष्ठी", hostPeerId: "u_real_host_d1" };
+  ctx.ssState.myRole = "cohost";
+  ctx.ssState.engineMode = "speaker";
+  ctx.ssState.minimized = true;
+  const epochBeforeReopen = ctx.ssState.joinEpoch;
+  ctx.window.joinSwarSabhaRoom("ss_sim_room_10");
+  assertSim(ctx.ssState.myRole === "cohost" && ctx.ssState.minimized === false && ctx.ssState.joinEpoch === epochBeforeReopen,
+    `Suite A10: Tapping Home banner while minimized MUST expand cleanly without disconnect or demotion (role=${ctx.ssState.myRole}, min=${ctx.ssState.minimized})!`);
+  assertSim(s09d.includes('if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSwarSabhaSession === "function") return;'),
+    "Suite A10: Native Android minimize must never trigger false pagehide leave beacon!");
+
+  // A11: [v136 PURE AUDIO MP3/M4A + VELVET MUSIC COORDINATION]
+  assertSim(s09b.includes('var cands = ["audio/mp4;codecs=mp4a.40.2", "audio/mp4"') && typeof ctx.window.kcEncodeAudioBlobToMp3 === "function",
+    "Suite A11: Pure audio M4A priority and offline 128kbps MP3 encoder must be active!");
+  assertSim(s09d.includes("ssState._liveMusicVoiceHoldUntil = _nowDynV + 750;"),
+    "Suite A11: Live music-poetry coordination must include 750ms velvet hold!");
+
+  // A12: [v138 GSM & IN-APP CALL COORDINATION + ZERO AUTO-UNMUTE LAW]
+  ctx.ssState.activeRoomId = "ss_sim_room_12";
+  ctx.ssState.activeRoom = { id: "ss_sim_room_12", active: true, title: "कवि सम्मेलन", hostPeerId: "u_h1" };
+  ctx.ssState.myPeerId = "u_spk_call_12";
+  ctx.ssState.myRole = "speaker";
+  ctx.ssState.muted = false;
+  ctx.ssState.minimized = false;
+  ctx.ssState.onPhoneCall = false;
+  ctx.window.kcPauseSwarSabhaForInAppCall(true);
+  assertSim(ctx.ssState.onPhoneCall === true && ctx.ssState.muted === true,
+    "Suite A12: Active call MUST set onPhoneCall:true & mute Swar-Sabha mic!");
+  ctx.window.kcPauseSwarSabhaForInAppCall(false);
+  assertSim(ctx.ssState.onPhoneCall === false && ctx.ssState.muted === true,
+    "Suite A12: Ending call MUST resume Swar-Sabha audio while keeping mic safely OFF (NEVER auto-unmute!)");
+
+  // A13: [v139 ZERO-MUSIC-BLEED & ZERO-FALSE-CALL INVARIANT]
+  assertSim(s09d.includes("if (ssState.onPhoneCall || ssState.localMusicMuted || ssState.speakerAudioMuted)"),
+    "Suite A13: Room background music MUST stay muted during phone calls!");
+  assertSim(s09c.includes("window.KCAndroidAudio.isCellularCallActiveNow()"),
+    "Suite A13: healthTimer must auto-heal stuck onPhoneCall state if Android reports no active cellular call!");
 }
 
 /* ============================================================================
@@ -342,6 +434,38 @@ async function runSuiteD_Worker() {
     assertSim(listPrev.length === 2 && listPrev[0].name === "सुनील गुप्त 'विचित्र'" && listPrev[0].handRaised === true,
       "Suite D4: Edge listener registry must retain real names & handRaised state at 0 KV writes!");
   }
+  // D5: [v136 INSTANT KV UPSERT FOR 10 RAPIDLY POSTED POEMS] + D6: [TRANSIENT RATE-LIMIT != 24H AI SHUTDOWN]
+  const mUp = wrk.match(/(async function kcUpsertDocInKvBackup[\s\S]*?\n\})/);
+  assertSim(Boolean(mUp), "Suite D5: Could not extract kcUpsertDocInKvBackup from worker.js");
+  if (mUp) {
+    const kv2 = new Map();
+    kv2.set("catalog_backup_core", JSON.stringify({ poems: [{ id: "p_old", title: "पुरानी" }], poemsCount: 1 }));
+    const ctx2 = vm.createContext({ Map, Set, Array, Object, String, Number, Boolean, Date, JSON, Promise, _mc: { core: { b: "", t: 0 } } });
+    vm.runInContext(mUp[1], ctx2);
+    const env2 = { KC_BHAV_KV: { get: async (k) => kv2.get(k) || null, put: async (k, v) => { kv2.set(k, v); } } };
+    for (let i = 1; i <= 10; i++) {
+      await ctx2.kcUpsertDocInKvBackup(env2, "core", "poems", { id: "p_new_" + i, title: "नई रचना " + i, poet: "राहुल" });
+    }
+    const parsed2 = JSON.parse(kv2.get("catalog_backup_core"));
+    assertSim(parsed2.poems.length === 11 && parsed2.poems[0].id === "p_new_10",
+      `Suite D5: Posting 10 rapid poems must upsert ALL 10 into KV backup immediately (got ${parsed2.poems.length})`);
+  }
+  const mCq = wrk.match(/(let _cfQuotaDay = "";[\s\S]*?const kcCheckCfQuota = \(s\) => \{[\s\S]*?\};)/);
+  assertSim(Boolean(mCq), "Suite D6: Could not extract kcCheckCfQuota from worker.js");
+  if (mCq) {
+    const ctx3 = vm.createContext({ Date, String, RegExp, Math, __exp: {} });
+    vm.runInContext(mCq[1] + "\n__exp.kcCheckCfQuota = kcCheckCfQuota; __exp.kcCfExhausted = kcCfExhausted;", ctx3);
+    ctx3.__exp.kcCheckCfQuota("429 Too Many Requests: rate limit exceeded");
+    assertSim(ctx3.__exp.kcCfExhausted() === false, "Suite D6: Transient rate limit MUST NOT disable AI covers for 24 hours!");
+    ctx3.__exp.kcCheckCfQuota("Error 4006: daily free allocation of neurons exceeded");
+    assertSim(ctx3.__exp.kcCfExhausted() === true, "Suite D6: Genuine 4006 daily free allocation must pause AI cleanly!");
+  }
+  // D7: [v140 INSTANT GLOBAL PROPAGATION AT ZERO EXTRA FIRESTORE READS]
+  assertSim(wrk.includes("MEM_TTL=15e3,EDGE_TTL=20") && !wrk.includes("stale-while-revalidate=3600"),
+    "Suite D7: Worker must use 15s RAM / 20s Edge TTL (NOT 10-min/60-min stale caches) while keeping 4-hr KV Firestore shield!");
+  const j01aSim = readRel("www/js/01a-core-cloud-state.js");
+  assertSim(j01aSim.includes('if (needLiveCorePull) _kcScheduleZeroReadEdgePull("core", 2200);') && j01aSim.includes('cache: forceFresh ? "no-store" : "no-cache"'),
+    "Suite D7: Open phones must auto-pull new poems from Edge KV on notification & revalidate cleanly!");
 }
 
 await (async () => {
