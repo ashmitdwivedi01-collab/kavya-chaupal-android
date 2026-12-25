@@ -2246,7 +2246,7 @@
       window._kcLastAiCoverWasCached = !!(res.cached || res.locked || res.storage === "self_vault_permanent" || res.storage === "relinked_vault");
       var imgUrl = res.url || res.dataUrl;
       kcSaveAiBhavPermanent(pid, imgUrl);
-      var lockPermanentHttpCover = function(finalHttpUrl) {
+      var lockPermanentHttpCover = function(finalHttpUrl, alreadyLockedByWorker) {
         if (!finalHttpUrl || finalHttpUrl.indexOf("http") !== 0) return;
         kcSaveAiBhavPermanent(pid, finalHttpUrl);
         if (p) {
@@ -2257,7 +2257,8 @@
             p.bhavImage = finalHttpUrl;
           }
           if (typeof saveLocalCache === "function") saveLocalCache();
-          if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
+          // [v141 ZERO-DUPLICATE-WRITE]: Worker kcPersistArt ALREADY locked Firestore + KV backup; skip redundant 2nd write!
+          if (!alreadyLockedByWorker && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
             try {
               db.collection(ROOT_COL).doc("poems").collection("items").doc(p.id).set({
                 aiBhavImage: finalHttpUrl,
@@ -2274,7 +2275,8 @@
         kcApplyCoverUrlToAllDomNodes(pid, finalHttpUrl);
       };
       if (imgUrl && imgUrl.indexOf("http") === 0) {
-        lockPermanentHttpCover(imgUrl);
+        var _workerAlreadyLocked = !!(res.permanent && res.url && !res.cached);
+        lockPermanentHttpCover(imgUrl, _workerAlreadyLocked);
       } else if (imgUrl && imgUrl.indexOf("data:image/") === 0 && p && p.id && !/^(?:art_|studio_|test|draft_)/i.test(p.id)) {
         // Compress oversized inline AI PNG to ~55KB JPEG and permanently lock it on Worker + Firestore so it NEVER regenerates!
         try {

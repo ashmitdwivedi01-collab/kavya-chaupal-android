@@ -1488,18 +1488,29 @@ function initFirebaseSync() {
     var url = kcGetEdgeBaseUrl() + "/catalog/" + part + (forceFresh ? ("?fresh=1&t=" + Date.now()) : "");
     var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var tId = ctrl ? setTimeout(function() { try { ctrl.abort(); } catch (e) {} }, 12000) : null;
-    // [v140 ZERO-STALE-DISK-CACHE]: Always revalidate with Cloudflare Edge/KV (0 Firestore reads, instant new poems!)
-    var fOpts = { method: "GET", cache: forceFresh ? "no-store" : "no-cache" };
+    // [v141 ZERO-BANDWIDTH ETAG 304]: Revalidate with Cloudflare Edge/KV using If-None-Match -> 0 bytes when unchanged!
+    window._kcCatalogEtags = window._kcCatalogEtags || {};
+    var reqHdrs = {};
+    if (!forceFresh && window._kcCatalogEtags[part]) reqHdrs["If-None-Match"] = window._kcCatalogEtags[part];
+    var fOpts = { method: "GET", cache: forceFresh ? "no-store" : "no-cache", headers: reqHdrs };
     if (part === "core") window._kcLastEdgeCoreSyncAt = Date.now();
     if (ctrl) fOpts.signal = ctrl.signal;
     return fetch(url, fOpts).then(function(r) {
       if (tId) clearTimeout(tId);
+      if (r.status === 304) return { __kcNotModified304: true, ok: true };
       if (!r.ok) throw new Error("HTTP " + r.status);
+      try { var etH = r.headers && r.headers.get && r.headers.get("ETag"); if (etH) window._kcCatalogEtags[part] = etH; } catch (eEt) {}
       return r.json();
     }, function(err) {
       if (tId) clearTimeout(tId);
       throw err;
     }).then(function(d) {
+      if (d && d.__kcNotModified304) {
+        window.__KC_EDGE_CATALOG_STATUS__ = "edge_live";
+        cloudStatus = "live";
+        updateSyncUI();
+        return true;
+      }
       if (!d || !d.ok) throw new Error("bad_catalog");
       window.__KC_EDGE_CATALOG_STATUS__ = "edge_live";
       cloudStatus = "live";
@@ -1997,6 +2008,7 @@ function initFirebaseSync() {
     window.__kcCoreVisSyncBound = true;
     document.addEventListener("visibilitychange", function() {
       if (document.visibilityState !== "visible") return;
+      if (window.__KC_SS_ACTIVE_ROOM_ID__ || (window.chaupalSocialState && chaupalSocialState.activeCallSession)) return;
       if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
       var lastAt = Number(window._kcLastEdgeCoreSyncAt || 0);
       if (Date.now() - lastAt > 45000) {
@@ -2381,7 +2393,7 @@ function cloudSaveDoc(section, id, data) {
         cloudStatus = "live";
         updateSyncUI();
         kcRemoveFromRetryQueue(section, id);
-        if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog(section);
+        // [v141 ZERO-REBUILD]: Worker bridge ALREADY upserted KV backup & Edge RAM cleanly — do NOT trigger blank purge!
         return true;
       }
       kcEnqueueFailedCloudSave(section, id, safeData);
