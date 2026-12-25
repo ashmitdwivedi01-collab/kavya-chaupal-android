@@ -466,6 +466,11 @@ async function runSuiteD_Worker() {
   const j01aSim = readRel("www/js/01a-core-cloud-state.js");
   assertSim(j01aSim.includes('if (needLiveCorePull) _kcScheduleZeroReadEdgePull("core", 2200);') && j01aSim.includes('cache: forceFresh ? "no-store" : "no-cache"'),
     "Suite D7: Open phones must auto-pull new poems from Edge KV on notification & revalidate cleanly!");
+  // D8: [v141 ZERO-BANDWIDTH 304 ETAG + ZERO-REBUILD DELETE + ZERO-DUPLICATE COVER WRITE]
+  assertSim(wrk.includes("If-None-Match") && wrk.includes("status:304") && j01aSim.includes("if (r.status === 304) return"),
+    "Suite D8: Worker & client must support ETag/304 Not Modified for 0-byte unchanged catalog checks!");
+  assertSim(wrk.includes("const prOwnOk=await kcPruneDeletedIdFromKvBackup") && readRel("www/js/08-covers-neuroai-reader.js").includes("if (!alreadyLockedByWorker &&"),
+    "Suite D8: Zero-rebuild delete prune and zero-duplicate AI cover write guards must be active!");
 }
 
 await (async () => {
