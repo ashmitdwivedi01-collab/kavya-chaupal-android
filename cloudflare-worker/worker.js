@@ -485,13 +485,26 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   const arrK = secKeyMap[section];
   if (!arrK) return false;
   const cleanDoc = Object.assign({}, docObj);
-  if (typeof cleanDoc.bhavImage === "string" && cleanDoc.bhavImage.startsWith("data:") && cleanDoc.bhavImage.length > 4096) cleanDoc.bhavImage = "";
-  if (typeof cleanDoc.customCover === "string" && cleanDoc.customCover.startsWith("data:") && cleanDoc.customCover.length > 4096) cleanDoc.customCover = "";
+  // [v153 COVER-SAFE UPSERT]: Omit stripped oversized data: URIs and never overwrite an existing HTTPS cover URL with empty ""!
+  const covKeys = ["bhavImage", "customCover", "aiBhavImage"];
+  for (const ck of covKeys) {
+    if (typeof cleanDoc[ck] === "string" && cleanDoc[ck].startsWith("data:") && cleanDoc[ck].length > 4096) delete cleanDoc[ck];
+  }
   const mergeArr = (arr) => {
     const list = Array.isArray(arr) ? arr.slice() : [];
     const idx = list.findIndex(x => x && x.id === cleanDoc.id);
-    if (idx >= 0) list[idx] = Object.assign({}, list[idx], cleanDoc);
-    else list.unshift(cleanDoc);
+    if (idx >= 0) {
+      const prevDoc = list[idx] || {};
+      const patched = Object.assign({}, cleanDoc);
+      if (!patched._coverExplicitlyCleared) {
+        for (const ck of covKeys) {
+          if ((patched[ck] === "" || patched[ck] === undefined) && typeof prevDoc[ck] === "string" && /^https?:\/\//i.test(prevDoc[ck])) {
+            patched[ck] = prevDoc[ck];
+          }
+        }
+      }
+      list[idx] = Object.assign({}, prevDoc, patched);
+    } else list.unshift(cleanDoc);
     return list;
   };
   try {
@@ -605,18 +618,81 @@ async function handleMemberDeleteOwnPoem(req,env,ctx){
 
 const _lastPurgeKvAt={core:0,extra:0};
 async function handlePurge(req,env,ctx){
-  let tgt="both",delSec="",delId="",upDoc=null;
+  let tgt="both",delSec="",delId="",upDoc=null,b={};
   try{
-    const b=await req.json();
+    b=await req.json();
     if(b&&(b.part==="core"||b.part==="extra"||b.part==="both"))tgt=b.part;
     if(b&&typeof b.section==="string")delSec=b.section.trim();
     if(b&&typeof b.deletedId==="string")delId=b.deletedId.trim();
     if(b&&b.upsertDoc&&typeof b.upsertDoc==="object"&&b.upsertDoc.id)upDoc=b.upsertDoc;
   }catch(e){}
+  // [v153 AUTH-HARDENED /catalog/purge]: Prevent unauthenticated KV cache poisoning or rebuild storms!
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String((b&&b.idToken)||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
+  const isAdm=await kcVerifyAdminEmail(env,verifiedEm);
+  if(!isAdm&&(delSec&&upDoc||delSec&&delId)){
+    const memberMutSecs={poems:1,poets:1,videos:1,comments:1,follows:1,social_users:1};
+    if(!memberMutSecs[delSec])return jr({ok:false,error:"admin_auth_required"},403);
+    const ptCheck=kcCatalogPartForSection(delSec)||(tgt==="extra"?"extra":"core");
+    const arrMapP={poems:"poems",poets:"poets",videos:"videos",comments:"comments",follows:"follows",social_users:"socialUsers"};
+    if(upDoc){
+      const claimedEm=ne(delSec==="social_users"?(upDoc.email||upDoc.ownerEmail):(delSec==="follows"?(upDoc.followerEmail||upDoc.ownerEmail):(upDoc.ownerEmail||upDoc.email||upDoc.authorEmail)));
+      const linkedOk=Array.isArray(upDoc.linkedEmails)&&upDoc.linkedEmails.some(e=>ne(e)===verifiedEm);
+      let ownerAllowed=(claimedEm===verifiedEm||linkedOk);
+      // [v154 EXISTING-DOC OWNERSHIP CHECK]: Never allow a member to overwrite another poet's existing doc in KV backup via forged upDoc!
+      try{
+        const saU=getSA(env),tkU=await getTok(saU);
+        const exFsU=await getDoc(saU.project_id,tkU,`kavya_chaupal_data/${delSec}/items/${encodeURIComponent(String(upDoc.id))}`).catch(()=>null);
+        if(exFsU){
+          ownerAllowed=await kcVerifyPoetDocOwnership(saU,tkU,verifiedEm,exFsU);
+        } else if(env&&env.KC_BHAV_KV){
+          const bkRawU=await env.KC_BHAV_KV.get(`catalog_backup_${ptCheck}`).catch(()=>null);
+          if(bkRawU&&bkRawU.length>40){
+            const bkObjU=JSON.parse(bkRawU);
+            const listU=bkObjU&&arrMapP[delSec]&&Array.isArray(bkObjU[arrMapP[delSec]])?bkObjU[arrMapP[delSec]]:[];
+            const exItemU=listU.find(x=>x&&x.id===upDoc.id);
+            if(exItemU){
+              const exEmU=ne(exItemU.ownerEmail||exItemU.email||exItemU.authorEmail);
+              const exLkU=Array.isArray(exItemU.linkedEmails)&&exItemU.linkedEmails.some(e=>ne(e)===verifiedEm);
+              ownerAllowed=(!exEmU||exEmU===verifiedEm||exLkU);
+            }
+          }
+        }
+      }catch(eChkU){return jr({ok:false,error:"verify_failed"},403);}
+      if(!ownerAllowed)return jr({ok:false,error:"ownership_mismatch"},403);
+    }
+    if(delId){
+      try{
+        const saP=getSA(env),tkP=await getTok(saP);
+        const fsDoc=await getDoc(saP.project_id,tkP,`kavya_chaupal_data/${delSec}/items/${encodeURIComponent(delId)}`).catch(()=>null);
+        if(fsDoc){
+          const ownOk=await kcVerifyPoetDocOwnership(saP,tkP,verifiedEm,fsDoc);
+          if(!ownOk)return jr({ok:false,error:"ownership_mismatch"},403);
+        } else if(env&&env.KC_BHAV_KV){
+          const bkRaw=await env.KC_BHAV_KV.get(`catalog_backup_${ptCheck}`).catch(()=>null);
+          if(bkRaw&&bkRaw.length>40){
+            const bkObj=JSON.parse(bkRaw);
+            const list=bkObj&&arrMapP[delSec]&&Array.isArray(bkObj[arrMapP[delSec]])?bkObj[arrMapP[delSec]]:[];
+            const exItem=list.find(x=>x&&x.id===delId);
+            if(exItem){
+              const exEm=ne(exItem.ownerEmail||exItem.email||exItem.authorEmail);
+              const exLk=Array.isArray(exItem.linkedEmails)&&exItem.linkedEmails.some(e=>ne(e)===verifiedEm);
+              if(exEm&&exEm!==verifiedEm&&!exLk)return jr({ok:false,error:"ownership_mismatch"},403);
+            }
+          }
+        }
+      }catch(eChk){return jr({ok:false,error:"verify_failed"},403);}
+    }
+  }
   const base=new URL(req.url).origin;let ec=null;try{ec=caches.default;}catch(e){}
   const ps=tgt==="both"?["core","extra"]:[tgt];
   const nowP=Date.now();
+  const secPart=delSec?kcCatalogPartForSection(delSec):"";
   for(const p of ps){
+    if(secPart&&(upDoc||delId)&&secPart!==p)continue;
     let kvPatchedCleanly=false;
     if(env&&env.KC_BHAV_KV){
       if(delSec&&upDoc){
@@ -638,7 +714,14 @@ async function handlePurge(req,env,ctx){
   }
   return jr({ok:true,purged:ps,prunedId:delId||undefined,upsertedId:(upDoc&&upDoc.id)||undefined,ts:nowP});
 }
-async function cleanupGuests(env){
+async function cleanupGuests(req,env){
+  // [v153 AUTH-HARDENED /admin/cleanup-guests]: Admin Firebase ID token required!
+  let b={};try{b=await req.json();}catch(e){}
+  const authHdr=req.headers.get("Authorization")||"";
+  const idTok=String((b&&b.idToken)||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
+  if(!verifiedEm||!(await kcVerifyAdminEmail(env,verifiedEm)))return jr({ok:false,error:"admin_auth_required"},403);
   const sa=getSA(env),tk=await getTok(sa),docs=await listDocs(sa.project_id,tk,"kavya_chaupal_data/fcm_tokens/items",2,null,300),gsL=[];
   for(const d of docs){const f=d&&d.fields;if(!f)continue;const em=ne(gs(f,"email")||gs(f,"ownerEmail"));if((!em||em==="guest")&&d.name)gsL.push(d.name);}
   const del=gsL.slice(0,35);
@@ -920,23 +1003,91 @@ async function handleApkManifest(req,ctx){
   }
   return resp;
 }
+
+// [v149 ZERO-QUOTA WIKIDATA TRILINGUAL BRIDGE]: Cross-language exact labels/descriptions in hi/sa/ur with ZERO API key & ZERO AI neurons!
+async function getWikidataTrilingual(q){
+  const term=String(q||"").trim();
+  if(!term||term.length<2||term.length>40)return null;
+  try{
+    const sr=await fTo(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=hi&uselang=hi&limit=2&format=json`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3200);
+    if(!sr.ok)return null;
+    const sd=await sr.json().catch(()=>null);
+    const hits=(sd&&Array.isArray(sd.search))?sd.search:[];
+    const hit=hits.find(h=>h&&h.id&&(h.label===term||(h.match&&h.match.text===term)))||hits[0];
+    if(!hit||!hit.id)return null;
+    const er=await fTo(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(hit.id)}&props=labels|descriptions|aliases&languages=hi|sa|ur&format=json`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3200);
+    if(!er.ok)return null;
+    const ed=await er.json().catch(()=>null);
+    const ent=ed&&ed.entities&&ed.entities[hit.id];
+    if(!ent)return null;
+    const lbl=l=>(ent.labels&&ent.labels[l]&&ent.labels[l].value)||"";
+    const desc=l=>(ent.descriptions&&ent.descriptions[l]&&ent.descriptions[l].value)||"";
+    const ali=l=>((ent.aliases&&ent.aliases[l])||[]).map(x=>String((x&&x.value)||"").trim()).filter(Boolean);
+    const hiDesc=desc("hi");
+    const isNoise=/बहुविकल्पी|विकिमीडिया|नाम वाला व्यक्ति|उपनाम|फ़िल्म|फिल्म|मूवी|उपन्यास|गीत|धारावाहिक|सीरियल|अभिनेता|अभिनेत्री|राजनेता|नेता|क्रिकेटर|खिलाड़ी|गायक|गायिका|शहर|गाँव|गांव|नगर|ज़िला|जिला|राज्य|देश|कंपनी|कम्पनी|संगठन|संस्था|बैंक|एल्बम|अल्बम|द्वीप|तहसील|प्रखंड|रेलवे|पुस्तक|पत्रिका|योजना|विश्वविद्यालय|विद्यालय|अस्पताल|स्टेशन|एयरपोर्ट|चुनाव|व्यक्ति|फ़ुटबॉलर|फुटबॉलर|राजनीतिक|पार्टी|अध्यक्ष|मंत्री|क्रिकेट|खेल|अधिनियम|अनुच्छेद|\b\d{4}\b/.test(hiDesc);
+    if(isNoise)return null;
+    const saList=[...new Set([lbl("sa"),...ali("sa")].filter(w=>w&&w!==term&&/[ऀ-ॿ]/.test(w)))].slice(0,6);
+    const hiList=[...new Set([lbl("hi"),...ali("hi")].filter(w=>w&&w!==term&&/[ऀ-ॿ]/.test(w)))].slice(0,6);
+    const urList=[...new Set([lbl("ur"),...ali("ur")].filter(w=>w&&w!==term&&(/[ऀ-ॿ]/.test(w)||/[\u0600-\u06FF]/.test(w))))].slice(0,6);
+    return{desc:hiDesc,sa:saList,hi:hiList,ur:urList};
+  }catch(e){return null;}
+}
+const kcDictR2Key=k=>{
+  let h=2166136261;const s=String(k||"").toLowerCase();
+  for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
+  return `dict/v3/${(h>>>0).toString(36)}_${s.length}.json`;
+};
+async function handleDictShard(req,env,ctx,rawKey){
+  if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"shards_not_hosted"},404);
+  let sk="";try{sk=decodeURIComponent(String(rawKey||"").trim());}catch(e){return jr({ok:false,error:"invalid_key"},400);}
+  if(!sk||sk.includes("..")||sk.includes("/")||sk.length>16)return jr({ok:false,error:"invalid_key"},400);
+  const cu=new URL(req.url);cu.pathname=`/dict/shard/${encodeURIComponent(sk)}`;cu.search="";
+  const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
+  if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Shard":"HIT-EDGE"})});}
+  const obj=await env.KC_MEDIA_BUCKET.get(`dict/shards/${sk}.json`).catch(()=>null);
+  if(!obj){
+    const rp404=jr({ok:false,error:"shard_missing"},404,{"Cache-Control":"public, max-age=21600, s-maxage=21600","X-KC-Shard":"MISS-404-CACHED"});
+    if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp404.clone()).catch(()=>{}));
+    return rp404;
+  }
+  const txt=await obj.text();
+  const rp=new Response(txt,{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Shard":"HIT-R2"})});
+  if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()).catch(()=>{}));
+  return rp;
+}
 async function lookupDict(req,env,ctx){
   const q=normNuq(new URL(req.url).searchParams.get("q")||"").replace(/[।॥,|!?;:"“”‘’()—–\[\]\/\\.]+/g,"").trim().slice(0,60);
   if(!q)return jr({ok:false,error:"empty_query"},400);
   const qNorm=q.replace(/श्रृ/g,"शृ").replace(/ङ्(?=[कखगघ])/g,"ं").replace(/ञ्(?=[चछजझ])/g,"ं").replace(/ण्(?=[टठडढ])/g,"ं").replace(/न्(?=[तथदध])/g,"ं").replace(/म्(?=[पफबभ])/g,"ं");
-  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=12&q="+encodeURIComponent(qNorm.toLowerCase());
-  const kvDictKey="dict_v1_"+qNorm.toLowerCase().slice(0,48);
+  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=14&q="+encodeURIComponent(qNorm.toLowerCase());
+  const r2DictKey=kcDictR2Key(qNorm);
+  const kvDictKey="dict_v2_"+qNorm.toLowerCase().slice(0,48);
+  const kvDictKeyV1="dict_v1_"+qNorm.toLowerCase().slice(0,48);
   const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
-  if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=86400, s-maxage=604800","X-KC-Dict-Cache":"HIT-EDGE"})});}
+  if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Dict-Cache":"HIT-EDGE"})});}
   const nn=normNuq(qNorm).replace(/\u093C/g,""),isLat=/^[a-zA-Z\s'-]+$/.test(q),isAr=/[\u0600-\u06FF]/.test(q),stem=stemHiUr(qNorm);
+  // [v149 PERMANENT R2 CACHE FIRST]: 10GB free, 1M writes/month -> ZERO KV daily write exhaustion!
+  if(env&&env.KC_MEDIA_BUCKET){
+    try{
+      const r2Obj=await env.KC_MEDIA_BUCKET.get(r2DictKey);
+      if(r2Obj){
+        const parsedR2=JSON.parse(await r2Obj.text());
+        if(parsedR2&&parsedR2.meaning){
+          const rpR2=jr(Object.assign({ok:true,found:true,word:q},parsedR2),200,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Dict-Cache":"HIT-R2"});
+          if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rpR2.clone()).catch(()=>{}));
+          return rpR2;
+        }
+      }
+    }catch(eR2D){}
+  }
   if(env&&env.KC_BHAV_KV){
     try{
-      const kvHit=await env.KC_BHAV_KV.get(kvDictKey);
+      const kvHit=(await env.KC_BHAV_KV.get(kvDictKey))||(await env.KC_BHAV_KV.get(kvDictKeyV1));
       if(kvHit){
         const parsedKv=JSON.parse(kvHit);
         if(parsedKv&&parsedKv.meaning){
-          const rpKv=jr(Object.assign({ok:true,found:true,word:q},parsedKv),200,{"Cache-Control":"public, max-age=86400, s-maxage=604800","X-KC-Dict-Cache":"HIT-KV"});
-          if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rpKv.clone()));
+          const rpKv=jr(Object.assign({ok:true,found:true,word:q,sanskritSyns:Array.isArray(parsedKv.sanskritSyns)?parsedKv.sanskritSyns:[]},parsedKv),200,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Dict-Cache":"HIT-KV"});
+          if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rpKv.clone()).catch(()=>{}));
           return rpKv;
         }
       }
@@ -945,23 +1096,26 @@ async function lookupDict(req,env,ctx){
   try{
     const sa=getSA(env),tk=await getTok(sa),fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
     if(fd&&fd.meaning&&(!fd.autoDiscovered||fd.adminVerified)){
-      const rp=jr({ok:true,found:true,word:fd.word||q,meaning:fd.meaning,origin:fd.origin||"हिं",hindiSyns:Array.isArray(fd.hindiSyns)?fd.hindiSyns:[],urduSyns:Array.isArray(fd.urduSyns)?fd.urduSyns:[],antonym:fd.antonym||"",wazan:fd.wazan||"",source:"काव्य चौपाल क्लाउड शब्दकोश"},200,{"Cache-Control":"public, max-age=3600, s-maxage=86400","X-KC-Dict-Cache":"CLOUD-FS"});
-      if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()));
+      const rp=jr({ok:true,found:true,word:fd.word||q,meaning:fd.meaning,origin:fd.origin||"हिं",sanskritSyns:Array.isArray(fd.sanskritSyns)?fd.sanskritSyns:[],hindiSyns:Array.isArray(fd.hindiSyns)?fd.hindiSyns:[],urduSyns:Array.isArray(fd.urduSyns)?fd.urduSyns:[],antonym:fd.antonym||"",wazan:fd.wazan||"",source:"काव्य चौपाल क्लाउड शब्दकोश"},200,{"Cache-Control":"public, max-age=3600, s-maxage=86400","X-KC-Dict-Cache":"CLOUD-FS"});
+      if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()).catch(()=>{}));
       return rp;
     }
   }catch(e){}
-  const[w1,w2,urW,saW,ew,wk,fda]=await Promise.all([
+  // [v149 ZERO-KEY OPEN WIKIMEDIA LAYER]: Wiktionary (hi/sa/ur/en) + Wikidata (hi/sa/ur) + Wikipedia + FreeDictAPI — UNLIMITED & ₹0!
+  const[w1,w2,urW,saW,ew,wk,fda,wd]=await Promise.all([
     !isAr?getWt("hi.wiktionary.org",qNorm,true).catch(()=>""):Promise.resolve(""),
     (!isAr&&nn!==qNorm)?getWt("hi.wiktionary.org",nn).catch(()=>""):Promise.resolve(""),
     isAr?getWt("ur.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     (!isLat&&!isAr)?getWt("sa.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     getWt("en.wiktionary.org",q).catch(()=>""),
     (!isLat&&!isAr)?getHiWiki(q).catch(()=>""):Promise.resolve(""),
-    getFreeDictApi(isLat?"en":(isAr?"ur":"hi"),q).catch(()=>null)
+    getFreeDictApi(isLat?"en":(isAr?"ur":"hi"),q).catch(()=>null),
+    (!isLat)?getWikidataTrilingual(qNorm).catch(()=>null):Promise.resolve(null)
   ]);
   const ph=parseHiWt(w1||w2,false),psa=parseHiWt(saW,true),pe=parseEnWt(ew);
-  let meaning=(ph&&ph.meaning)||(psa&&psa.meaning)||"",origin=(ph&&ph.origin)||(psa?"हिं":"")||(pe&&pe.origin)||(isAr||isUrduW(q)?"उ":"हिं"),source=(ph&&ph.source)||(psa?"संस्कृत विक्शनरी (CC BY-SA)":""),antonym=(ph&&ph.antonym)||(psa&&psa.antonym)||"";
-  const syns=[...new Set([...((ph&&ph.syns)||[]),...((psa&&psa.syns)||[]),...((pe&&pe.syns)||[]),...((fda&&fda.syns)||[])].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,12);
+  let meaning=(ph&&ph.meaning)||(psa&&psa.meaning)||(wd&&wd.desc)||"",origin=(ph&&ph.origin)||(psa?"सं":"")||(pe&&pe.origin)||(isAr||isUrduW(q)?"उ":"हिं"),source=(ph&&ph.source)||(psa?"संस्कृत विक्शनरी (CC BY-SA)":(wd&&wd.desc?"विकीडेटा त्रिभाषी कोश (CC0)":"")),antonym=(ph&&ph.antonym)||(psa&&psa.antonym)||"";
+  const syns=[...new Set([...((ph&&ph.syns)||[]),...((psa&&psa.syns)||[]),...((pe&&pe.syns)||[]),...((fda&&fda.syns)||[]),...((wd&&wd.hi)||[])].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,12);
+  let wdUr=[...((wd&&wd.ur)||[])].filter(w=>w&&w!==q&&(/[ऀ-ॿ]/.test(w)||/[\u0600-\u06FF]/.test(w)));
   if(!meaning&&urW){
     const urTr=await trGTX(cleanWM(urW.slice(0,400)),"ur","hi").catch(()=>"");
     if(urTr&&/[ऀ-ॿ]/.test(urTr)){meaning=urTr.slice(0,220);origin="उ";source="उर्दू विक्शनरी (CC BY-SA)";}
@@ -978,44 +1132,112 @@ async function lookupDict(req,env,ctx){
     if(pst&&pst.meaning){meaning=`(मूल रूप ‘${stem}’): ${pst.meaning}`;source="हिंदी विक्शनरी रूप-मूल (CC BY-SA)";}
   }
   if(!meaning&&(isLat||isAr)){const hd=await trGTX(q,isAr?"ur":"en","hi").catch(()=>"");if(hd&&/[ऀ-ॿ]/.test(hd)){meaning=hd;origin=isAr?"उ":"अं→हिं";source="विश्व द्विभाषी शब्दकोश";}}
-  // Free Cloudflare Workers AI Literary Lexicographer Fallback (99% Hindi/Urdu/Sanskrit poetic word coverage, permanently cached in KV!)
-  let aiSynsHi=[], aiSynsUr=[];
+  // [v149 NEURON-SAFE LAST-RESORT AI]: Invoke Workers AI ONLY when ALL open sources (Wiktionary + Wikidata + Wikipedia + FreeDict) found NO meaning!
+  // Protects daily CF AI neurons for AI Bhav-Chitra poem covers; once found, cached permanently in R2 (or KV fallback)!
+  let aiSynsSa=[], aiSynsHi=[], aiSynsUr=[];
   if(!meaning&&env&&env.AI&&!kcCfExhausted()){
     try{
-      const sysLex="You are an authoritative Hindi, Sanskrit, and Urdu poetic lexicographer for Kavya Chaupal. Given a word, reply ONLY with compact valid JSON (no markdown, no explanation): {\"found\":true,\"meaning\":\"स्पष्ट शुद्ध हिंदी अर्थ (1-2 वाक्यांश)\",\"origin\":\"हिं\" or \"उ\" or \"सं\",\"hindiSyns\":[\"पर्याय1\",\"पर्याय2\",\"पर्याय3\"],\"urduSyns\":[\"उर्दू पर्याय1\",\"पर्याय2\"],\"antonym\":\"विलोम शब्द या खाली\"}. If the input is total gibberish with no real word in Hindi/Urdu/Sanskrit/English, reply {\"found\":false}.";
+      const sysLex="You are an authoritative Sanskrit, Hindi, and Urdu poetic lexicographer for Kavya Chaupal. Given ANY word, reply ONLY with compact valid JSON (no markdown, no extra text): {\"found\":true,\"meaning\":\"सटीक व प्रामाणिक शुद्ध हिन्दी अर्थ (1-2 स्पष्ट वाक्य)\",\"origin\":\"हिं\" or \"उ\" or \"सं\",\"sanskritSyns\":[\"संस्कृत शब्द 1\",\"संस्कृत शब्द 2\"],\"hindiSyns\":[\"हिन्दी पर्याय 1\",\"हिन्दी पर्याय 2\"],\"urduSyns\":[\"उर्दू शब्द 1\",\"उर्दू शब्द 2\"],\"antonym\":\"विलोम शब्द या खाली\"}. Use Devanagari with proper nuqta for Urdu words. Never confuse a word with a broader category. If gibberish, reply {\"found\":false}.";
       const aiRes=await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast",{
         messages:[{role:"system",content:sysLex},{role:"user",content:"शब्द: "+qNorm}],
-        max_tokens:240,
-        temperature:0.15
+        max_tokens:280,
+        temperature:0.12
       });
       const rawAi=String((aiRes&&(aiRes.response||(aiRes.choices&&aiRes.choices[0]&&aiRes.choices[0].message&&aiRes.choices[0].message.content)))||"").trim();
       const jm=rawAi.match(/\{[\s\S]*\}/);
       if(jm){
         const jd=JSON.parse(jm[0]);
         if(jd&&jd.found!==false&&typeof jd.meaning==="string"&&jd.meaning.trim().length>=2&&/[ऀ-ॿ]/.test(jd.meaning)){
-          meaning=jd.meaning.trim().slice(0,240);
+          meaning=jd.meaning.trim().slice(0,260);
           if(jd.origin==="उ"||jd.origin==="सं"||jd.origin==="हिं") origin=jd.origin;
+          if(Array.isArray(jd.sanskritSyns)) aiSynsSa=jd.sanskritSyns.map(x=>String(x||"").trim()).filter(x=>x&&x!==q&&/[ऀ-ॿ]/.test(x)).slice(0,8);
           if(Array.isArray(jd.hindiSyns)) aiSynsHi=jd.hindiSyns.map(x=>String(x||"").trim()).filter(x=>x&&x!==q&&/[ऀ-ॿ]/.test(x)).slice(0,8);
           if(Array.isArray(jd.urduSyns)) aiSynsUr=jd.urduSyns.map(x=>String(x||"").trim()).filter(x=>x&&x!==q&&/[ऀ-ॿ]/.test(x)).slice(0,8);
-          if(!antonym&&typeof jd.antonym==="string"&&/[ऀ-ॿ]/.test(jd.antonym)) antonym=jd.antonym.trim().slice(0,50);
+          if(!antonym&&typeof jd.antonym==="string"&&/[ऀ-ॿ]/.test(jd.antonym)) antonym=jd.antonym.trim().slice(0,60);
           source="काव्य चौपाल साहित्यिक महाकोश (AI सत्यापित)";
         }
       }
-    }catch(eAiLex){}
+    }catch(eAiLex){kcCheckCfQuota(eAiLex&&eAiLex.message);}
   }
-  const urduSyns=[...new Set([...syns.filter(w=>isUrduW(w)),...aiSynsUr])].slice(0,8);
-  const hindiSyns=[...new Set([...syns.filter(w=>!isUrduW(w)),...aiSynsHi])].slice(0,8);
-  const out={ok:true,found:Boolean(meaning),word:q,meaning:meaning||"",origin,hindiSyns,urduSyns,antonym,source:source||"काव्य चौपाल विश्व शब्दकोश (CC BY-SA)"};
-  const rp=jr(out,200,{"Cache-Control":out.found?"public, max-age=86400, s-maxage=604800":"public, max-age=600, s-maxage=1200","X-KC-Dict-Cache":out.found?"MISS-LIVE":"MISS-EMPTY"});
+  const sanskritSyns=[...new Set([...((psa&&psa.syns)||[]),...((wd&&wd.sa)||[]),...aiSynsSa].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,8);
+  const preUr=syns.filter(w=>isUrduW(w)), preHi=syns.filter(w=>!isUrduW(w));
+  const urduSyns=[...new Set([...preUr,...wdUr.filter(w=>/[ऀ-ॿ]/.test(w)),...aiSynsUr])].slice(0,8);
+  const hindiSyns=[...new Set([...preHi,...aiSynsHi])].slice(0,8);
+  const out={ok:true,found:Boolean(meaning),word:q,meaning:meaning||"",origin,sanskritSyns,hindiSyns,urduSyns,antonym,source:source||"काव्य चौपाल विश्व शब्दकोश (CC BY-SA)"};
+  const rp=jr(out,200,{"Cache-Control":out.found?"public, max-age=604800, s-maxage=2592000":"public, max-age=600, s-maxage=1200","X-KC-Dict-Cache":out.found?"MISS-LIVE":"MISS-EMPTY"});
   if(out.found){
-    if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()));
-    if(env&&env.KC_BHAV_KV){
-      const kvVal=JSON.stringify({word:q,meaning:out.meaning,origin:out.origin,hindiSyns:out.hindiSyns,urduSyns:out.urduSyns,antonym:out.antonym,source:out.source});
-      const putKv=env.KC_BHAV_KV.put(kvDictKey,kvVal,{expirationTtl:365*86400}).catch(()=>{});
+    if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()).catch(()=>{}));
+    const storeVal=JSON.stringify({word:q,meaning:out.meaning,origin:out.origin,sanskritSyns:out.sanskritSyns,hindiSyns:out.hindiSyns,urduSyns:out.urduSyns,antonym:out.antonym,source:out.source});
+    if(env&&env.KC_MEDIA_BUCKET){
+      const putR2=env.KC_MEDIA_BUCKET.put(r2DictKey,storeVal,{httpMetadata:{contentType:"application/json; charset=utf-8"}}).catch(()=>{});
+      if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(putR2);
+    } else if(env&&env.KC_BHAV_KV){
+      const putKv=env.KC_BHAV_KV.put(kvDictKey,storeVal,{expirationTtl:365*86400}).catch(()=>{});
       if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(putKv);
     }
   }
   return rp;
+}
+
+
+// [v148 SCHOLARLY NEURO-AI CHAT ENDPOINT]: Direct accurate Hindi answers via Cloudflare Workers AI (+ Groq fallback) with 6-hr Edge cache!
+const _aiChatRateMap = new Map();
+async function handleAiChat(req, env, ctx) {
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  const q = String(b.q || b.question || "").trim().slice(0, 600);
+  if (!q || q.length < 2) return jr({ ok: false, error: "empty_query" }, 400);
+  const normQ = q.toLowerCase().replace(/\s+/g, " ").trim();
+  const base = new URL(req.url).origin;
+  const ck = new Request(`${base}/ai/chat?v=1&q=${encodeURIComponent(normQ.slice(0, 220))}`, { method: "GET" });
+  let ec = null; try { ec = caches.default; } catch (e) {}
+  if (ec) {
+    const hit = await ec.match(ck);
+    if (hit) return new Response(await hit.text(), { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=2592000", "X-KC-AI-Cache": "HIT-EDGE" }) });
+  }
+  // [v153 NEURON-ABUSE RATE LIMIT]: Max 15 uncached AI questions per 10 min per IP (cached hits stay unlimited!)
+  const ipKey = String(req.headers.get("CF-Connecting-IP") || req.headers.get("x-forwarded-for") || "anon").split(",")[0].trim().slice(0, 64);
+  const nowRl = Date.now();
+  if (_aiChatRateMap.size > 400) {
+    for (const [k, v] of _aiChatRateMap.entries()) { if (!v || nowRl - v.s > 600000) _aiChatRateMap.delete(k); }
+  }
+  let rEnt = _aiChatRateMap.get(ipKey);
+  if (!rEnt || (nowRl - rEnt.s) > 600000) rEnt = { s: nowRl, c: 0 };
+  if (rEnt.c >= 15) return jr({ ok: false, error: "rate_limited" }, 429);
+  rEnt.c++;
+  _aiChatRateMap.set(ipKey, rEnt);
+  const sysPrompt = "तुम 'काव्य चौपाल' भारतीय साहित्य, इतिहास, संस्कृति, हिन्दी-संस्कृत-उर्दू भाषा और सामान्य ज्ञान के अत्यन्त विद्वान व प्रामाणिक AI सहायक हो। प्रश्न का सीधा, तथ्यपरक, सटीक और स्पष्ट उत्तर शुद्ध देवनागरी हिन्दी में (4 से 8 वाक्यों या संक्षिप्त बिन्दुओं में) दो। कोई अप्रासंगिक जानकारी या मनगढ़न्त बात कभी मत लिखो। यदि कोई शब्द-अर्थ पूछे तो उसका सटीक अर्थ तथा संस्कृत, हिन्दी व उर्दू समतुल्य शब्द भी बताओ। यदि कोई कविता/दोहा/मुक्तक लिखने को कहे तो सुन्दर, लयबद्ध और मौलिक काव्य रचो।";
+  let answer = "";
+  let engine = "";
+  if (env && env.AI && !kcCfExhausted()) {
+    try {
+      const rAi = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
+        messages: [{ role: "system", content: sysPrompt }, { role: "user", content: q }],
+        max_tokens: 480,
+        temperature: 0.25
+      });
+      const txt = String((rAi && (rAi.response || (rAi.choices && rAi.choices[0] && rAi.choices[0].message && rAi.choices[0].message.content))) || "").trim();
+      if (txt && txt.length >= 8) { answer = txt; engine = "cf_llama_3_1"; }
+    } catch (eCfC) { kcCheckCfQuota(eCfC && eCfC.message); }
+  }
+  if (!answer && env && env.GROQ_API_KEY) {
+    try {
+      const rG = await fTo("https://api.groq.com/openai/v1/chat/completions", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${env.GROQ_API_KEY}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ model: "llama-3.3-70b-versatile", messages: [{ role: "system", content: sysPrompt }, { role: "user", content: q }], max_tokens: 480, temperature: 0.25 })
+      }, 9500);
+      if (rG && rG.ok) {
+        const dG = await rG.json().catch(() => null);
+        const tG = String((dG && dG.choices && dG.choices[0] && dG.choices[0].message && dG.choices[0].message.content) || "").trim();
+        if (tG && tG.length >= 8) { answer = tG; engine = "groq_llama"; }
+      }
+    } catch (eGr) {}
+  }
+  if (!answer) return jr({ ok: false, error: "ai_unavailable" }, 503);
+  const resp = jr({ ok: true, answer, engine }, 200, { "Cache-Control": "public, max-age=2592000", "X-KC-AI-Cache": "MISS-LIVE" });
+  if (ec && ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(ec.put(ck, resp.clone()).catch(() => {}));
+  return resp;
 }
 
 // ================= v1.0.0 SMART DEEP-LINK GATEWAY, ANDROID APP LINKS & GOOGLE PLAY LEGAL PAGES =================
@@ -1065,12 +1287,13 @@ async function handleStageAudio(req, ctx, fileName) {
   const rangeHdr = req.headers.get("Range") || "";
   const fetchHdrs = { "User-Agent": "KavyaChaupal-AudioEdge/1.0.4" };
   if (rangeHdr) fetchHdrs["Range"] = rangeHdr;
+  const _saCtrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  const _saTmr = _saCtrl ? setTimeout(() => { try { _saCtrl.abort(); } catch (eAb) {} }, 8000) : null;
   try {
-    const upstream = await fetch(srcUrl, {
-      method: req.method === "HEAD" ? "HEAD" : "GET",
-      headers: fetchHdrs,
-      cf: { cacheEverything: true, cacheTtl: 2592000 }
-    });
+    const _saOpts = { method: req.method === "HEAD" ? "HEAD" : "GET", headers: fetchHdrs, cf: { cacheEverything: true, cacheTtl: 2592000 } };
+    if (_saCtrl) _saOpts.signal = _saCtrl.signal;
+    const upstream = await fetch(srcUrl, _saOpts);
+    if (_saTmr) clearTimeout(_saTmr);
     if (!upstream.ok && upstream.status !== 206) {
       return new Response("Audio Not Found", { status: upstream.status, headers: { "Access-Control-Allow-Origin": "*" } });
     }
@@ -1087,6 +1310,7 @@ async function handleStageAudio(req, ctx, fileName) {
     if (cr) outH.set("Content-Range", cr);
     return new Response(req.method === "HEAD" ? null : upstream.body, { status: upstream.status, headers: outH });
   } catch (e) {
+    if (_saTmr) clearTimeout(_saTmr);
     return new Response("Audio Stream Error", { status: 502, headers: { "Access-Control-Allow-Origin": "*" } });
   }
 }
@@ -1129,7 +1353,7 @@ async function fetchDeepLinkMetaFromFirestore(env, dlType, dlId) {
     if (!docPath) return null;
     const r = await fTo(`${fsBase(p)}${docPath}`, { headers: { Authorization: `Bearer ${tk}` } }, 2800);
     if (!r.ok) return null;
-    const j = await r.json();
+    const j = await r.json().catch(() => null);
     const f = (j && j.fields) || {};
     const sv = k => (f[k] && (f[k].stringValue || "")) || "";
     return {
@@ -3554,6 +3778,8 @@ export default{
       if((req.method==="GET"||req.method==="HEAD")&&path==="/apk-manifest")return await handleApkManifest(req,ctx);
       if((req.method==="GET"||req.method==="HEAD")&&path==="/ota-bundle")return await handleOtaBundle(req,ctx);
       if(req.method==="GET"&&path==="/dict/lookup")return await lookupDict(req,env,ctx);
+      if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/dict/shard/"))return await handleDictShard(req,env,ctx,path.slice(12));
+      if(req.method==="POST"&&path==="/ai/chat")return await handleAiChat(req,env,ctx);
       if(req.method==="GET"&&path==="/resolve-fb")return await resolveFb(req);
       if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/bhav-art/img/"))return await handleBhavArtEdgeImg(req,env,ctx);
       if(req.method==="GET"&&path==="/bhav-gallery")return await handleBhavGallery(req,env,ctx);
@@ -3569,7 +3795,7 @@ export default{
       }
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req,env,ctx);
-      if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(env);
+      if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(req,env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/admin/delete-doc")return await handleAdminDeleteDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/member/save-doc")return await handleMemberSaveDoc(req,env,ctx);
@@ -3592,7 +3818,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v147-clean-ux-final-v1-1-10",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v157-final-v1-1-20",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
