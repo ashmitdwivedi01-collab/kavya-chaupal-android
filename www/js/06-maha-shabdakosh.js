@@ -1183,6 +1183,7 @@
   window.KC_MAHA_DICT_API = {
     get count() { ensureDictHydrated(); return ALL_KEYS.length; },
     getCount: function() { ensureDictHydrated(); return ALL_KEYS.length; },
+    hasExactWord: function(w) { ensureDictHydrated(); return !!(w && DICT[w]); },
     lookupLocal: lookupOfflineLocal,
     lookupGlobal: fetchWordGlobalOnline,
     extractPoemGlossary: extractHardWordsFromPoem

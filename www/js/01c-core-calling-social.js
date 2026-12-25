@@ -562,11 +562,14 @@ function kcExitNativeCallAudio() {
     if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setBareLoudspeakerGuard === "function") {
       window.KCAndroidAudio.setBareLoudspeakerGuard(0);
     }
-    if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") {
-      window.KCAndroidAudio.stopOngoingCall();
-    }
-    if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") {
-      window.KCAndroidAudio.exitCallAudioMode();
+    // [v144 CROSS-SYSTEM SHIELD]: Never kill active Swar-Sabha foreground service or audio routing when a 1:1 call exits!
+    if (!window.__KC_SS_ACTIVE_ROOM_ID__) {
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") {
+        window.KCAndroidAudio.stopOngoingCall();
+      }
+      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") {
+        window.KCAndroidAudio.exitCallAudioMode();
+      }
     }
   } catch (e) {}
   try { document.body.classList.remove("kc-native-pip-mode"); } catch (e) {}
@@ -1106,7 +1109,7 @@ function syncPersistentCallStageDOM() {
   var ov = document.getElementById("kc-persistent-call-overlay");
   if (!cs) {
     try { document.body.classList.remove("kc-native-pip-mode"); } catch (e) {}
-    try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (e) {}
+    try { if (!window.__KC_SS_ACTIVE_ROOM_ID__ && window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (e) {}
     if (ov) {
       ov.classList.remove("open", "minimized");
       var gEmpty = document.getElementById("kc-call-video-grid");

@@ -627,8 +627,9 @@ function syncLinkedProfilesForCurrentUser(userObj) {
   if (typeof window.kcFetchMyPoemsDirectlyFromFirestore === "function") {
     window.kcFetchMyPoemsDirectlyFromFirestore(em, matchedPoet && matchedPoet.name);
   }
+  // [v147 ZERO-BOOT-SYNC-TOAST]: Flush any offline writes silently in background without interrupting user!
   if (typeof window.kcFlushPendingCloudWritesNow === "function") {
-    setTimeout(function() { window.kcFlushPendingCloudWritesNow(true); }, 1000);
+    setTimeout(function() { window.kcFlushPendingCloudWritesNow(false); }, 1000);
   }
   try {
     if ("Notification" in window && Notification.permission === "default") {
@@ -1054,7 +1055,6 @@ function openMyCorner(subTab) {
   switchTab("corner");
 }
 window.kcManualSyncMyCornerPoems = function() {
-  if (typeof showToast === "function") showToast("☁️ क्लाउड से आपकी सभी रचनाएँ लाई जा रही हैं…");
   var jobs = [];
   if (typeof window.kcFlushPendingCloudWritesNow === "function") jobs.push(window.kcFlushPendingCloudWritesNow(false));
   if (typeof window.kcRefreshCloudCatalogNow === "function") jobs.push(window.kcRefreshCloudCatalogNow(true));
@@ -1063,7 +1063,7 @@ window.kcManualSyncMyCornerPoems = function() {
   }
   Promise.all(jobs).then(function() {
     renderMyCorner();
-    if (typeof showToast === "function") showToast("✅ क्लाउड से आपकी सभी रचनाएँ ताज़ा हो गईं ✓");
+    if (typeof showToast === "function") showToast("सूची ताज़ा हो गई ✓");
   });
 };
 
@@ -2875,14 +2875,15 @@ function renderSpotlight(shouldFlash) {
       "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
       "<div style=\"position:absolute; left:12px; right:12px; bottom:14px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:7px;\">" +
-        "<div class=\"font-royal\" style=\"font-size:21px; line-height:1.22; color:#FFFDF7; text-shadow:0 2px 12px rgba(0,0,0,0.95), 0 0 16px rgba(204,132,12,0.5);\">" + esc(feat.title) + "</div>" +
+        "<div class=\"font-royal\" style=\"font-size:21px; line-height:1.22; color:#FFFDF7; text-shadow:0 2px 12px rgba(0,0,0,0.95), 0 0 16px rgba(204,132,12,0.5);\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(feat.title, feat.language) : feat.title) + "</div>" +
         "<div style=\"width:90px; height:1.5px; background:linear-gradient(90deg, transparent, #F7DC8B, transparent);\"></div>" +
         (posterTwoLines.length
           ? ("<div style=\"width:100%; padding:8px 10px; border-radius:13px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.45); font-family:'Tiro Devanagari Hindi','Noto Serif Devanagari',serif; font-size:" + (posterTwoLines.length >= 3 ? "12px" : "13px") + "; line-height:1.58; color:#FFF8E7; text-shadow:0 1px 4px rgba(0,0,0,0.8);\">" +
               posterTwoLines.map(function(ln, li) {
                 var prefix = li === 0 ? "“" : "";
                 var suffix = li === posterTwoLines.length - 1 ? "”" : "";
-                return "<div style=\"white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(prefix + ln + suffix) + "</div>";
+                var fmtLn = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(ln, feat.language) : ln;
+                return "<div style=\"white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(prefix + fmtLn + suffix) + "</div>";
               }).join("") +
             "</div>")
           : "") +
@@ -3024,8 +3025,8 @@ function poemCardHTML(p) {
       "<button type=\"button\" class=\"fav-mini " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec(\'" + arg(p.id) + "\'))\">" + (liked ? "♥" : "♡") + "</button>" +
     "</div>" +
     (p.bhavImage ? ("<img class=\"poem-bhav-banner\" src=\"" + p.bhavImage + "\" alt=\"भाव चित्र\" />") : "") +
-    "<h3 class=\"poem-card-title\">" + esc(p.title) + "</h3>" +
-    "<p class=\"poem-card-excerpt\">" + esc(p.content) + "</p>" +
+    "<h3 class=\"poem-card-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h3>" +
+    "<p class=\"poem-card-excerpt\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</p>" +
     "<div class=\"poem-card-foot\">" +
       "<span class=\"poem-author-link\" onclick=\"event.stopPropagation(); openPoetProfile(dec(\'" + arg(p.poet) + "\'))\">✒️ " + esc(p.poet) + "</span>" +
       "<span class=\"read-more-link\">" + (!vHiddenP ? ("👁️ " + vCntP + " • ") : "") + (dCnt > 0 ? ("👏 " + dCnt + " • ") : "") + (cCnt > 0 ? ("💬 " + cCnt + " • ") : "") + "पढ़ें →</span>" +
@@ -3445,9 +3446,9 @@ function renderMyCorner() {
   var subHtml = "";
   if (state.cornerSubTab === "poems") {
     var _cloudSyncBarHtml =
-      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:8px 11px; border-radius:12px; background:var(--bg-elevated); border:1px solid var(--border); font-size:12px; color:var(--text-muted);\">" +
-        "<span>☁️ आपकी सभी प्रकाशित रचनाएँ क्लाउड पर सुरक्षित हैं (" + myPublishedPoems.length + " रचनाएँ)</span>" +
-        "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"kcManualSyncMyCornerPoems()\">🔄 क्लाउड से रचनाएँ ताज़ा करें</button>" +
+      "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px; padding:6px 10px; border-radius:11px; background:var(--bg-elevated); border:1px solid var(--border); font-size:12.5px; font-weight:700; color:var(--primary);\">" +
+        "<span>📜 मेरी रचनाएँ (" + myPublishedPoems.length + ")</span>" +
+        "<button type=\"button\" class=\"sm-btn\" style=\"font-size:11.5px;\" onclick=\"kcManualSyncMyCornerPoems()\">↻ ताज़ा करें</button>" +
       "</div>";
     var pubCards = _cloudSyncBarHtml + (myPublishedPoems.length ? ("<div class=\"cards-grid two-col\">" + myPublishedPoems.map(function(pm) {
       return "<div>" + poemCardHTML(pm) +

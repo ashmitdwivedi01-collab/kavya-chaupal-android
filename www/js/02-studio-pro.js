@@ -1737,6 +1737,11 @@
             toast("कैमरा स्ट्रीम उपलब्ध नहीं है");
             return;
           }
+          // [v144 STUDIO <-> SWAR-SABHA MIC ISOLATION]: Pause live Swar-Sabha ONLY once camera/mic stream is verified & recording starts!
+          if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+            window._kcStudioPausedSwarSabha = true;
+            window.kcPauseSwarSabhaForInAppCall(true);
+          }
           // If no mgAudioCtx was needed (pure direct mic), re-enable lightweight VU meter cleanly
           if (!mgAudioCtx && hostCamStream) {
             try { startLightweightMicVu(hostCamStream); } catch (eV1) {}
@@ -1783,6 +1788,10 @@
                 try { mgAudioCtx.suspend().catch(function() {}); } catch (eSusp) {}
               }
               releaseStudioWakeLock();
+              if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+                window._kcStudioPausedSwarSabha = false;
+                setTimeout(function() { window.kcPauseSwarSabhaForInAppCall(false); }, 220);
+              }
             }
             // Only start lightweight VU if mgAudioCtx is NOT present
             if (!mgAudioCtx && hostCamStream && hostCamStream.active) {
@@ -3429,6 +3438,10 @@
     if (st.isLiveOnApp) return;
     var needCam = (st.liveSourceMode === "app");
     if (!needCam && !String(st.liveStreamUrl || "").trim()) { toast("कृपया बाहरी लाइव स्ट्रीम / प्रसारण लिंक दर्ज करें"); return; }
+    if (needCam && window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+      window._kcStudioPausedSwarSabha = true;
+      window.kcPauseSwarSabhaForInAppCall(true);
+    }
 
     var prep = (needCam && (!st.isCameraReady || !hostCamStream)) ? startStudioCamera(true) : Promise.resolve(hostCamStream);
     prep.then(function() {
@@ -3504,7 +3517,12 @@
       if (typeof renderVideosPane === "function") renderVideosPane();
       renderStudioPane();
       toast("🔴 अल्ट्रा-HD सजीव प्रसारण शुरू ✓");
-    }).catch(function() {});
+    }).catch(function() {
+      if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+        window._kcStudioPausedSwarSabha = false;
+        window.kcPauseSwarSabhaForInAppCall(false);
+      }
+    });
   }
 
   function requestEndStudioLive() {
@@ -3781,6 +3799,7 @@
       targets: targets
     };
     setTimeout(function() {
+      if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") { window._kcStudioPausedSwarSabha = true; window.kcPauseSwarSabhaForInAppCall(true); }
       try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
       catch (ex) { toast("⚠️ नेटिव लाइव खोलने में त्रुटि"); }
     }, 180);
@@ -4024,6 +4043,7 @@
       targets: []
     };
     setTimeout(function() {
+      if (window.__KC_SS_ACTIVE_ROOM_ID__ && typeof window.kcPauseSwarSabhaForInAppCall === "function") { window._kcStudioPausedSwarSabha = true; window.kcPauseSwarSabhaForInAppCall(true); }
       try { window.KCAndroidRtmpLive.startBroadcast(JSON.stringify(cfg)); }
       catch (ex) { toast("⚠️ 1080p स्टूडियो रिकॉर्डर खोलने में त्रुटि"); }
     }, 180);
@@ -4031,6 +4051,10 @@
 
   window.kcOnNativeRtmpEvent = function(rawJson) {
     try {
+      if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+        window._kcStudioPausedSwarSabha = false;
+        setTimeout(function() { window.kcPauseSwarSabhaForInAppCall(false); }, 250);
+      }
       var res = typeof rawJson === "string" ? JSON.parse(rawJson) : rawJson;
       if (!res) return;
       var dur = Number(res.durationSec || 0);
@@ -4218,6 +4242,10 @@
       if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
       if (typeof renderVideosPane === "function") renderVideosPane();
       renderStudioPane();
+      if (window._kcStudioPausedSwarSabha && typeof window.kcPauseSwarSabhaForInAppCall === "function") {
+        window._kcStudioPausedSwarSabha = false;
+        setTimeout(function() { window.kcPauseSwarSabhaForInAppCall(false); }, 220);
+      }
     };
     if (st.isRecording) stopStudioRecording(finishCleanup);
     else finishCleanup(null, dur);

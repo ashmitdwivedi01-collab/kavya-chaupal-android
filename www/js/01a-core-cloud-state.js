@@ -1984,9 +1984,10 @@ function initFirebaseSync() {
           if (chg.type === "added") {
             var nd = Object.assign({ id: chg.doc.id }, chg.doc.data() || {});
             if (nd.createdAt && (nowMs - Number(nd.createdAt) < 120000)) {
-              triggerDeviceSystemNotification(nd);
+              var nt = String(nd.type || "").toLowerCase();
               if (_kcNotifFirstSnapDone) {
-                var nt = String(nd.type || "").toLowerCase();
+                var _isBgOrPersonal = (document.visibilityState !== "visible") || (nt === "approval" || nt === "reply" || nt === "admin_edit");
+                if (_isBgOrPersonal) triggerDeviceSystemNotification(nd);
                 if (nt === "poem" || nt === "admin_edit" || nt === "poet") needLiveCorePull = true;
                 else if (nt === "event" || nt === "video" || nt === "ebook") needLiveExtraPull = true;
               }
@@ -2113,7 +2114,7 @@ window.kcFlushPendingCloudWritesNow = function(showFeedback) {
   });
   if (q.length !== rawQ.length) kcWriteRetryQueue(q);
   if (!q.length) {
-    if (showFeedback && typeof showToast === "function") showToast("✅ सभी प्रविष्टियाँ पहले से क्लाउड पर सिंक हैं ✓");
+    if (showFeedback && typeof showToast === "function") showToast("सब कुछ अद्यतन है ✓");
     if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
     return Promise.resolve(0);
   }
@@ -2144,11 +2145,11 @@ window.kcFlushPendingCloudWritesNow = function(showFeedback) {
     var rem = kcReadRetryQueue().length;
     if (showFeedback && typeof showToast === "function") {
       if (synced > 0 && rem === 0) {
-        showToast("✅ सभी " + synced + " लंबित प्रविष्टियाँ क्लाउड पर सुरक्षित सिंक हो गईं ✨");
+        showToast("✅ सभी " + synced + " प्रविष्टियाँ सुरक्षित रूप से सहेजी गईं ✓");
       } else if (synced > 0 && rem > 0) {
-        showToast("☁️ " + synced + " सिंक हुईं • " + rem + " अभी लंबित हैं (पुनः प्रयास या कतार साफ़ करें)");
+        showToast(synced + " सहेजी गईं • " + rem + " शेष हैं");
       } else {
-        showToast("⚠️ " + rem + " प्रविष्टि सिंक नहीं हो सकीं — यदि आपकी रचनाएँ पहले से दिख रही हैं तो ‘कतार साफ़ करें’ दबाएँ");
+        showToast("⚠️ नेटवर्क धीमा है — कृपया कुछ क्षण बाद पुनः प्रयास करें");
       }
     }
     if (typeof renderMyCorner === "function") { try { renderMyCorner(); } catch (e) {} }
@@ -2164,8 +2165,9 @@ window.kcFlushPendingCloudWritesNow = function(showFeedback) {
   });
 };
 
+// [v147 SILENT X-STYLE BACKGROUND SYNC]: Flush pending writes silently on reconnect — ZERO popup spam!
 window.addEventListener("online", function() {
-  setTimeout(function() { window.kcFlushPendingCloudWritesNow(true); }, 1200);
+  setTimeout(function() { window.kcFlushPendingCloudWritesNow(false); }, 1200);
 });
 
 function kcPrepareSafeFirestoreDoc(section, data) {

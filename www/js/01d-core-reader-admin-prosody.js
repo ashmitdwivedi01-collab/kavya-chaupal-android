@@ -300,7 +300,7 @@ function openReader(poemId) {
 
   document.getElementById("reader-head-genre").textContent = (p.genre || "काव्य") + " • काव्य पाठ";
   document.getElementById("reader-body").innerHTML =
-    "<div class=\"mehfil-strip\"><div style=\"display:flex; gap:6px;\"><button id=\"mehfil-music-btn\" class=\"mehfil-pill " + (mehfilPlaying ? "on" : "") + "\" onclick=\"toggleMehfilMusic()\">" + (mehfilPlaying ? "🎶 धुन चल रही है" : "🎶 महफ़िल धुन") + "</button><button id=\"tp-toggle-btn\" class=\"mehfil-pill\" onclick=\"toggleTeleprompter()\">📜 मंच पाठ</button></div></div>" +
+    "<div class=\"mehfil-strip\"><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button id=\"mehfil-music-btn\" class=\"mehfil-pill " + (mehfilPlaying ? "on" : "") + "\" onclick=\"toggleMehfilMusic()\">" + (mehfilPlaying ? "🎶 धुन चल रही है" : "🎶 महफ़िल धुन") + "</button><button id=\"tp-toggle-btn\" class=\"mehfil-pill\" onclick=\"toggleTeleprompter()\">📜 मंच पाठ</button>" + ((typeof window.kcIsOrthoEligibleLanguage !== "function" || window.kcIsOrthoEligibleLanguage(p.language || "हिन्दी")) ? ("<button type=\"button\" class=\"mehfil-pill " + ((typeof window.kcIsPoetryOrthoDisplayOn === "function" && window.kcIsPoetryOrthoDisplayOn()) ? "on" : "") + "\" onclick=\"kcTogglePoetryOrthoDisplay()\">🪔 पारम्परिक वर्तनी</button>") : "") + "</div></div>" +
     "<div class=\"reader-paper\">" +
       "<div style=\"display:flex; justify-content:center; gap:6px; flex-wrap:wrap;\">" +
         "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
@@ -308,7 +308,7 @@ function openReader(poemId) {
         "<span class=\"mood-tag\">🌐 " + esc(typeof window.kcGetPoemLanguageLabel === "function" ? window.kcGetPoemLanguageLabel(p.language || "हिन्दी") : (p.language || "हिन्दी")) + "</span>" +
         (!isViewsHiddenForPoetName(p.poet) ? ("<span id=\"reader-views-badge\" class=\"mood-tag\">👁️ " + Number(p.views || 0) + " बार देखा गया</span>") : "") +
       "</div>" +
-      "<h2 class=\"reader-poem-title\">" + esc(p.title) + "</h2>" +
+      "<h2 class=\"reader-poem-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h2>" +
       "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;\"><button class=\"reader-poet-btn\" style=\"margin-bottom:0;\" onclick=\"openPoetProfile(dec(\'" + arg(p.poet) + "\'))\">✒️ " + esc(p.poet) + "</button>" + buildFollowActionBtnHTML(p.poet, "", "padding:5px 12px; font-size:12px; border-radius:99px;") + "</div>" +
       (function() {
         var _pubTs = (typeof window.kcResolvePoemPubTs === "function") ? window.kcResolvePoemPubTs(p) : Number(p.createdAt || 0);
@@ -322,7 +322,7 @@ function openReader(poemId) {
         var _rCov = (typeof window.kcGetCachedAiBhavForPoem === "function" ? window.kcGetCachedAiBhavForPoem(p) : "") || p.customCover || p.aiBhavImage || p.bhavImage || "";
         return _rCov ? ("<div><img class=\"reader-bhav-img\" data-kc-poem-id=\"" + esc(p.id) + "\" src=\"" + esc(_rCov) + "\" referrerpolicy=\"no-referrer\" alt=\"रचना भाव-चित्र\" /><div style=\"margin-bottom:10px;\"><button type=\"button\" class=\"sm-btn\" onclick=\"kcDownloadPoemCoverById(dec('" + arg(p.id) + "'))\">⬇️ भाव चित्र गैलरी में सेव करें</button></div></div>") : "";
       })() +
-      "<div id=\"reader-poem-text\" class=\"reader-text\" style=\"font-size:" + state.readerFontSize + "px;\">" + esc(p.content) + "</div>" +
+      "<div id=\"reader-poem-text\" class=\"reader-text\" style=\"font-size:" + state.readerFontSize + "px;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</div>" +
     "</div>" +
     "<div class=\"daad-bar\"><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'wah\')\">👏 वाह-वाह <span class=\"daad-cnt\" id=\"daad-cnt-wah\">" + d.wah + "</span></button><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'naman\')\">🪔 नमन <span class=\"daad-cnt\" id=\"daad-cnt-naman\">" + d.naman + "</span></button><button class=\"daad-btn\" onclick=\"givePoemDaad(dec(\'" + arg(p.id) + "\'), \'adbhut\')\">🌹 अद्भुत <span class=\"daad-cnt\" id=\"daad-cnt-adbhut\">" + d.adbhut + "</span></button></div>" +
     "<div class=\"reader-toolbar\"><button class=\"action-btn\" onclick=\"adjustReaderFont(-2)\">अ-</button><button class=\"action-btn\" onclick=\"adjustReaderFont(2)\">अ+</button><button class=\"action-btn\" onclick=\"toggleFavorite(dec(\'" + arg(p.id) + "\'))\">" + (liked ? "♥ सहेजा गया" : "♡ पसंदीदा") + "</button><button class=\"action-btn\" onclick=\"copyPoem(dec(\'" + arg(p.id) + "\'))\">📋 कॉपी</button><button class=\"action-btn primary\" onclick=\"shareWhatsApp(dec(\'" + arg(p.id) + "\'))\">📲 WhatsApp</button><button class=\"action-btn gold\" onclick=\"openBhavStudio(dec(\'" + arg(p.id) + "\'))\">🎨 भाव-कार्ड स्टूडियो</button><button type=\"button\" class=\"action-btn\" style=\"border-color:rgba(217,38,78,0.45);color:#D9264E;\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal(\'poem\', dec(\'" + arg(p.id) + "\'), dec(\'" + arg(p.title || "") + "\'), dec(\'" + arg(p.poet || "") + "\'))\">🚩 रिपोर्ट</button></div>" +
@@ -392,13 +392,14 @@ function deletePoemComment(cmtId, poemId) {
 
 (function(){ try { var savedFs = parseFloat(localStorage.getItem("kc_reader_font_size_v1") || ""); if (savedFs >= 14 && savedFs <= 28 && window.state) state.readerFontSize = savedFs; } catch (e) {} })();
 function adjustReaderFont(delta) { state.readerFontSize = Math.max(14, Math.min(28, Number(state.readerFontSize || 19) + delta)); try { localStorage.setItem("kc_reader_font_size_v1", String(state.readerFontSize)); } catch (e) {} var el = document.getElementById("reader-poem-text"); if (el) el.style.fontSize = state.readerFontSize + "px"; }
-function copyPoem(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; window.kcCopyTextUniversal("*" + p.title + "*\n\n" + p.content + "\n\n— " + p.poet, "कविता कॉपी हो गई 📋"); }
-function shareWhatsApp(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; var _appLnk = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("poem", p.id, { t: p.title, sub: p.poet }) : window.kcGetAppShareUrl(); window.open("https://wa.me/?text=" + encodeURIComponent("*" + p.title + "*\n\n" + p.content + "\n\n— *" + p.poet + "*\n🪔 काव्य चौपाल ऐप में सीधे पढ़ें (या इंस्टॉल करें):\n" + _appLnk), "_blank"); }
+function copyPoem(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; var _ct = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title; var _cc = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content; window.kcCopyTextUniversal("*" + _ct + "*\n\n" + _cc + "\n\n— " + p.poet, "कविता कॉपी हो गई 📋"); }
+function shareWhatsApp(id) { var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return; var _st = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title; var _sc = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content; var _appLnk = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("poem", p.id, { t: _st, sub: p.poet }) : window.kcGetAppShareUrl(); window.open("https://wa.me/?text=" + encodeURIComponent("*" + _st + "*\n\n" + _sc + "\n\n— *" + p.poet + "*\n🪔 काव्य चौपाल ऐप में सीधे पढ़ें (या इंस्टॉल करें):\n" + _appLnk), "_blank"); }
 
 function openBhavStudio(id) {
   var p = state.poems.find(function(x) { return x.id === id; }); if (!p) return;
   state.bhavPoemId = id;
-  var linesArr = (p.content || "").split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l && l.indexOf("--") !== 0; });
+  var _bhavRaw = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || "");
+  var linesArr = _bhavRaw.split("\n").map(function(l) { return l.trim(); }).filter(function(l) { return l && l.indexOf("--") !== 0; });
   state.bhavCustomText = linesArr.slice(0, 4).join("\n");
   if (!document.getElementById("bhav-modal").classList.contains("open")) pushAppView("bhav");
   document.getElementById("bhav-modal").classList.add("open");
@@ -805,6 +806,17 @@ function renderAdminStudio() {
         "<div style=\"margin:6px 0 9px; padding:8px 11px; border-radius:11px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary);\">⚠️ विशेष निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ। कविता बॉक्स में केवल कविता लिखें, शब्दार्थ नीचे अलग बॉक्स में दें।</div>" +
         "<div class=\"field\"><label>✍️ कविता फ़ॉन्ट शैली</label><select id=\"f-poem-font\">" + [["yatra","✨ यात्रा वन (सारस्वत काव्य लिपि)"],["tiro","📜 तिरो साहित्यिक (क्लासिक)"],["sahitya","📖 साहित्य ग्रंथ"],["rozha","🪔 रोज़ा भव्य"],["modern","🖋️ आधुनिक सुस्पष्ट"]].map(function(f) { var curF = (ep && ep.fontStyle) || "yatra"; return "<option value=\"" + f[0] + "\" " + (curF === f[0] ? "selected" : "") + ">" + f[1] + "</option>"; }).join("") + "</select></div>" +
         "<div class=\"field\"><label>संपूर्ण रचना *</label><textarea id=\"f-poem-content\" style=\"min-height:130px;\" placeholder=\"यहाँ केवल कविता लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(ep ? ep.content : "") + "</textarea></div>" +
+        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:-4px 0 8px; padding:7px 10px; border-radius:11px; background:rgba(198,146,44,0.10); border:1px solid rgba(198,146,44,0.42);\">" +
+          "<span style=\"font-size:12px; font-weight:700; color:var(--primary);\">🪔 पञ्चमाक्षर व चन्द्रबिन्दु नियम स्वतः लागू होगा</span>" +
+          "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+            "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:800;\" onclick=\"kcPreviewAndApplyFormOrthography('adm')\">✨ पञ्चमाक्षर देखें</button>" +
+            "<button type=\"button\" class=\"sm-btn\" style=\"border-color:#B45309; color:#B45309; font-weight:800;\" onclick=\"kcRefreshFormSpellingPanel('adm', true)\">🔍 वर्तनी जाँचें</button>" +
+          "</div>" +
+        "</div>" +
+        "<details id=\"kc-form-spell-panel-adm\" class=\"kc-folder-card\" data-kc-no-i18n=\"1\" style=\"margin:0 0 10px; padding:0;\" ontoggle=\"if(this.open && window.kcRefreshFormSpellingPanel)kcRefreshFormSpellingPanel('adm', false)\">" +
+          "<summary class=\"kc-folder-sum\" style=\"padding:8px 11px;\"><span class=\"kc-folder-sum-title\" style=\"font-size:13px;\">✍️ वर्तनी अशुद्धि एवं सुधार सुझाव</span><span class=\"kc-folder-sum-meta\"><span id=\"kc-form-spell-cnt-adm\">जाँचें</span><span class=\"kc-folder-chev\">▾</span></span></summary>" +
+          "<div class=\"kc-folder-body\" id=\"kc-form-spell-inner-adm\" style=\"font-size:12.5px;\">खोलने पर रचना की वर्तनी स्वतः जाँची जाएगी।</div>" +
+        "</details>" +
         "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"f-poem-glossary\" style=\"min-height:68px;\" placeholder=\"जैसे: ललाट = मस्तक • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दकोश बॉक्स में दिखेगा)\">" + esc(ep ? (ep.glossary || "") : "") + "</textarea></div>" +
         (typeof window.kcRenderBhavGalleryPickerHtml === "function" ? window.kcRenderBhavGalleryPickerHtml("adm", ep ? window.kcGetPermanentCoverUrl(ep) : "", ep ? (ep.coverQuote || "") : "") : "") +
         "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
@@ -1146,6 +1158,15 @@ function savePoemForm() {
     var mood = (mEl ? mEl.value.trim() : "") || detectPoemMood(cEl ? cEl.value : "");
     var content = cEl ? cEl.value.trim() : "";
     if (!title || !poet || !content) { showToast("शीर्षक, कवि और रचना भरें"); return; }
+    var _admLang = ((document.getElementById("f-poem-lang") || { value: "" }).value || "हिन्दी").trim();
+    var _admGloss = ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim();
+    var _admQuote = ((document.getElementById("kc-cover-quote-adm") || { value: "" }).value || "").trim();
+    if (typeof window.kcNormalizePoetryOrthographyHi === "function") {
+      title = window.kcNormalizePoetryOrthographyHi(title, _admLang, false);
+      content = window.kcNormalizePoetryOrthographyHi(content, _admLang, false);
+      _admGloss = window.kcNormalizePoetryOrthographyHi(_admGloss, _admLang, false);
+      _admQuote = window.kcNormalizePoetryOrthographyHi(_admQuote, _admLang, false);
+    }
     var id = state.editingPoemId || ("poem_" + Date.now());
     var ex = (state.poems || []).find(function(x) { return x && x.id === id; });
     var pickedAdmCov = String(state.tempAdminPoemCover || "").trim();
@@ -1179,8 +1200,8 @@ function savePoemForm() {
       fontStyle: ((document.getElementById("f-poem-font") || { value: "" }).value || (ex && ex.fontStyle) || "yatra"),
       bhavImage: clearedAdmCov ? autoImg : (autoImg || (ex && ex.bhavImage && String(ex.bhavImage).indexOf("blob:") !== 0 ? ex.bhavImage : "") || ""),
       content: content,
-      glossary: ((document.getElementById("f-poem-glossary") || { value: "" }).value || "").trim(),
-      coverQuote: ((document.getElementById("kc-cover-quote-adm") || { value: "" }).value || "").trim(),
+      glossary: _admGloss,
+      coverQuote: _admQuote,
       ownerEmail: origOwnerEmail,
       ownerUid: origOwnerUid,
       views: Number((ex && ex.views) || 0),
@@ -1198,7 +1219,6 @@ function savePoemForm() {
     try { renderAll(); } catch (eR) {}
     try { if (typeof renderKavyaKoshTab === "function") renderKavyaKoshTab(); } catch (eK) {}
     try { openReader(id); } catch (eRd) {}
-    showToast(ex ? "⏳ रचना अपडेट हो रही है…" : "⏳ रचना प्रकाशित हो रही है…");
 
     cloudSaveDoc("poems", id, item).then(function(okCloud) {
       if (!ex) {
@@ -1224,8 +1244,8 @@ function savePoemForm() {
       }
       try { renderAll(); } catch (eR2) {}
       showToast(okCloud
-        ? (ex ? "✅ रचना सफलतापूर्वक क्लाउड पर अपडेट हो गई ✨" : "✅ रचना व भाव-चित्र प्रकाशित हुए ✨")
-        : "💾 रचना फ़ोन में अपडेट हुई — नेट मिलते ही क्लाउड सिंक होगा ✓");
+        ? (ex ? "रचना अपडेट हुई ✓" : "रचना प्रकाशित हुई ✨")
+        : "ऑफ़लाइन सहेजा गया — नेटवर्क आते ही प्रकाशित होगा");
     });
   } catch (errSp) {
     console.error("savePoemForm error:", errSp);
@@ -2492,6 +2512,17 @@ function renderSubmitModal() {
           "</div>" +
           "<div style=\"margin:6px 0 10px; padding:9px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px dashed var(--gold); font-size:12.5px; font-weight:700; color:var(--primary); line-height:1.55;\">⚠️ महत्वपूर्ण निर्देश: मात्रापतन को ( ' ) चिन्ह से अवश्य दर्शाएँ।<br/><span style=\"font-weight:500; font-size:11.5px; color:var(--text-muted);\">कविता बॉक्स में केवल रचना की पंक्तियाँ लिखें — कठिन शब्दों के अर्थ नीचे दिए अलग बॉक्स में लिखें ताकि छंद व मात्रा-गणना त्रुटिहीन रहे।</span></div>" +
           "<div class=\"field\"><label>संपूर्ण रचना (केवल कविता की पंक्तियाँ) *</label><textarea id=\"sub-poem-content\" style=\"min-height:135px;\" placeholder=\"अपनी कविता, गीत, ग़ज़ल, दोहा, कहानी या लेख यहाँ लिखें (मात्रापतन को ' चिन्ह से दर्शाएँ)...\">" + esc(editingOwnObj ? editingOwnObj.content : "") + "</textarea></div>" +
+          "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:-4px 0 8px; padding:7px 10px; border-radius:11px; background:rgba(198,146,44,0.10); border:1px solid rgba(198,146,44,0.42);\">" +
+            "<span style=\"font-size:12px; font-weight:700; color:var(--primary);\">🪔 पारम्परिक पञ्चमाक्षर व चन्द्रबिन्दु स्वतः लागू होगा</span>" +
+            "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+              "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:800;\" onclick=\"kcPreviewAndApplyFormOrthography('sub')\">✨ पञ्चमाक्षर देखें</button>" +
+              "<button type=\"button\" class=\"sm-btn\" style=\"border-color:#B45309; color:#B45309; font-weight:800;\" onclick=\"kcRefreshFormSpellingPanel('sub', true)\">🔍 वर्तनी जाँचें</button>" +
+            "</div>" +
+          "</div>" +
+          "<details id=\"kc-form-spell-panel-sub\" class=\"kc-folder-card\" data-kc-no-i18n=\"1\" style=\"margin:0 0 10px; padding:0;\" ontoggle=\"if(this.open && window.kcRefreshFormSpellingPanel)kcRefreshFormSpellingPanel('sub', false)\">" +
+            "<summary class=\"kc-folder-sum\" style=\"padding:8px 11px;\"><span class=\"kc-folder-sum-title\" style=\"font-size:13px;\">✍️ वर्तनी अशुद्धि एवं सुधार सुझाव</span><span class=\"kc-folder-sum-meta\"><span id=\"kc-form-spell-cnt-sub\">जाँचें</span><span class=\"kc-folder-chev\">▾</span></span></summary>" +
+            "<div class=\"kc-folder-body\" id=\"kc-form-spell-inner-sub\" style=\"font-size:12.5px;\">खोलने पर आपकी रचना की वर्तनी स्वतः जाँची जाएगी।</div>" +
+          "</details>" +
           "<div class=\"field\"><label>📖 कठिन शब्दों के अर्थ (वैकल्पिक — कविता से पृथक दिखेगा)</label><textarea id=\"sub-poem-glossary\" style=\"min-height:70px;\" placeholder=\"जैसे: ललाट = मस्तक • प्लावन = प्रवाह • अजेय = जिसे जीता न जा सके (कविता के नीचे अलग शब्दार्थ बॉक्स में दिखेगा)\">" + esc(editingOwnObj ? (editingOwnObj.glossary || "") : "") + "</textarea></div>" +
           (typeof window.kcRenderBhavGalleryPickerHtml === "function" ? window.kcRenderBhavGalleryPickerHtml("sub", editingOwnObj ? (editingOwnObj.customCover || editingOwnObj.aiBhavImage || "") : "", editingOwnObj ? (editingOwnObj.coverQuote || "") : "") : "") +
           "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:10px; line-height:1.55;\">✨ आपकी रचना व संपादन <strong>बिना प्रतीक्षा सीधे काव्य चौपाल पर प्रकाशित</strong> होंगे और चुने हुए भाव के अनुसार सुंदर <strong>भाव चित्र</strong> स्वतः बन जाएगा।<br/>🛡️ प्रकाशन कर आप काव्य चौपाल की <a href=\"https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/terms\" target=\"_blank\" rel=\"noopener\" style=\"color:var(--primary);font-weight:700;\">सामुदायिक शर्तों</a> व मौलिक साहित्य मानकों से सहमति जताते हैं।</div>" +
@@ -2932,9 +2963,11 @@ function approvePendingPoem(id) {
   var _lockedCov = _pCov || _exCov || "";
   var _lockedIsData = _lockedCov.indexOf("data:image/") === 0;
   var autoImg = (_lockedCov && !_lockedIsData) ? _lockedCov : (p.bhavImage || generateAutoBhavImage(p));
+  var _appLang = p.language || (exPub && exPub.language) || "हिन्दी";
+  var _normAp = function(s) { return (typeof window.kcNormalizePoetryOrthographyHi === "function") ? window.kcNormalizePoetryOrthographyHi(s, _appLang, false) : s; };
   var pub = Object.assign({}, exPub || {}, {
     id: newId,
-    title: p.title,
+    title: _normAp(p.title),
     poet: p.poet,
     genre: p.genre || "कविता",
     language: p.language || (exPub && exPub.language) || "हिन्दी",
@@ -2944,9 +2977,9 @@ function approvePendingPoem(id) {
     aiBhavImage: (_lockedCov && !_lockedIsData) ? _lockedCov : ((exPub && exPub.aiBhavImage) || ""),
     isCustomUploadedCover: !!(_lockedCov || p.isCustomUploadedCover || (exPub && exPub.isCustomUploadedCover)),
     coverLocked: !!_lockedCov,
-    coverQuote: p.coverQuote || (exPub && exPub.coverQuote) || "",
+    coverQuote: _normAp(p.coverQuote || (exPub && exPub.coverQuote) || ""),
     bhavImage: autoImg,
-    content: p.content,
+    content: _normAp(p.content),
     ownerEmail: p.ownerEmail || (exPub && exPub.ownerEmail) || "",
     views: Number((exPub && exPub.views) || 0),
     daad: (exPub && exPub.daad) || {},

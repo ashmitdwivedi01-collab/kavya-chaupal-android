@@ -4585,6 +4585,14 @@
     var content = ((document.getElementById("sub-poem-content") || { value: "" }).value || "").trim();
     var glossary = ((document.getElementById("sub-poem-glossary") || { value: "" }).value || "").trim();
     if (!title || !content) { showToast("कृपया शीर्षक और रचना भरें"); return; }
+    var _pubLang = ((document.getElementById("sub-poem-lang") || { value: "" }).value || "हिन्दी").trim();
+    var _pubQuote = ((document.getElementById("kc-cover-quote-sub") || { value: "" }).value || "").trim();
+    if (typeof window.kcNormalizePoetryOrthographyHi === "function") {
+      title = window.kcNormalizePoetryOrthographyHi(title, _pubLang, false);
+      content = window.kcNormalizePoetryOrthographyHi(content, _pubLang, false);
+      glossary = window.kcNormalizePoetryOrthographyHi(glossary, _pubLang, false);
+      _pubQuote = window.kcNormalizePoetryOrthographyHi(_pubQuote, _pubLang, false);
+    }
 
     var existingPendPoem = state.editingMyPendingPoemId ? state.pendingPoems.find(function(x) { return x.id === state.editingMyPendingPoemId; }) : null;
     var targetPubId = existingPendPoem ? (existingPendPoem.targetPublishedId || "") : (state.editingMyPoemId || "");
@@ -4616,7 +4624,7 @@
       bhavImage: autoImg || (existingPubPoem && existingPubPoem.bhavImage) || "",
       content: content,
       glossary: glossary,
-      coverQuote: ((document.getElementById("kc-cover-quote-sub") || { value: "" }).value || "").trim(),
+      coverQuote: _pubQuote,
       ownerEmail: (existingPubPoem && existingPubPoem.ownerEmail) ? existingPubPoem.ownerEmail : userEmail,
       views: Number((existingPubPoem && existingPubPoem.views) || 0),
       daad: (existingPubPoem && existingPubPoem.daad) || { wah: 0, tali: 0, phool: 0 },
@@ -4660,13 +4668,13 @@
           ""
         );
         state.submitSuccessMsg = existingPubPoem
-          ? ("आपकी रचना “" + title + "” क्लाउड पर स्थायी रूप से अपडेट व प्रकाशित हो गई है ✨")
-          : ("बधाई! आपकी रचना “" + title + "” क्लाउड सर्वर पर स्थायी रूप से सुरक्षित व प्रकाशित हो चुकी है 🎉 (ऐप डेटा क्लियर करने पर भी यह सुरक्षित रहेगी)");
-        showToast(existingPubPoem ? "☁️ रचना क्लाउड पर अपडेट हुई ✓" : "☁️ रचना क्लाउड पर स्थायी प्रकाशित हुई 🎉");
+          ? ("आपकी रचना “" + title + "” सफलतापूर्वक अपडेट हो गई है ✨")
+          : ("बधाई! आपकी रचना “" + title + "” काव्य चौपाल पर प्रकाशित हो गई है 🎉");
+        showToast(existingPubPoem ? "रचना अपडेट हुई ✓" : "रचना प्रकाशित हुई ✨");
       } else {
-        state.submitSuccessMsg = "⚠️ नेटवर्क अस्थिर होने से रचना “" + title + "” अभी केवल फ़ोन की सिंक कतार में सहेजी गई है। कृपया इंटरनेट चालू रखें और ‘मेरा कॉर्नर’ में सिंक पूर्ण होने तक ऐप डेटा क्लियर न करें।";
-        showToast("⚠️ इंटरनेट धीमा है — रचना क्लाउड सिंक कतार में रखी गई है");
-        setTimeout(function() { if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(true); }, 3500);
+        state.submitSuccessMsg = "रचना “" + title + "” सहेज ली गई है — नेटवर्क स्थिर होते ही स्वतः प्रकाशित हो जाएगी।";
+        showToast("नेटवर्क धीमा है — रचना स्वतः प्रकाशित हो जाएगी");
+        setTimeout(function() { if (typeof window.kcFlushPendingCloudWritesNow === "function") window.kcFlushPendingCloudWritesNow(false); }, 3500);
       }
       renderAll();
       renderSubmitModal();
@@ -4926,7 +4934,7 @@
             "<span class=\"kc-folder-sum-title\" style=\"font-size:14px;\">📖 कवि द्वारा प्रदत्त शब्दार्थ देखें</span>" +
             "<span class=\"kc-folder-sum-meta\"><span>विकल्प</span><span class=\"kc-folder-chev\">▾</span></span>" +
           "</summary>" +
-          "<div class=\"kc-folder-body font-literary\" style=\"font-size:13.5px; line-height:1.72; color:var(--text); white-space:pre-line;\">" + esc(p.glossary.trim()) + "</div>";
+          "<div class=\"kc-folder-body font-literary\" style=\"font-size:13.5px; line-height:1.72; color:var(--text); white-space:pre-line;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.glossary.trim(), p.language) : p.glossary.trim()) + "</div>";
         if (textEl) textEl.insertAdjacentElement("afterend", gBox);
         else if (paper) paper.appendChild(gBox);
       }

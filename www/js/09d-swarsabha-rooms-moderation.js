@@ -42,8 +42,11 @@
 
   // [v107] Unified Native Android GSM / Cellular Phone Call Interruption & Seamless Recovery Handler
   window.kcOnNativePhoneCallState = function(onPhoneCall) {
+    var skipInAppConfPause = !!arguments[1];
     var activeCall = !!onPhoneCall;
-    if (ssState.activeRoomId) {
+    // [v145 NESTED CALL-OVER-CALL SHIELD]: If Swar-Sabha is paused for an active In-App Call or Studio session,
+    // a GSM call ending MUST resume ONLY the In-App Call and NEVER prematurely wake Swar-Sabha underneath!
+    if (ssState.activeRoomId && (activeCall || !ssState._pausedForInAppCall)) {
       ssState.onPhoneCall = activeCall;
       var amSpkG = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
       if (activeCall) {
@@ -156,7 +159,7 @@
     }
     try {
       var csG = window.chaupalSocialState;
-      if (csG && csG.activeCallSession && csG.activeCallSession.roomId) {
+      if (!skipInAppConfPause && csG && csG.activeCallSession && csG.activeCallSession.roomId) {
         if (activeCall) {
           if (typeof window.isAudioMuted !== "undefined" && !window.isAudioMuted && typeof window.toggleCallAudioMute === "function") {
             window.toggleCallAudioMute();
@@ -181,7 +184,7 @@
     if (!ssState.activeRoomId) return;
     if (isPaused) {
       ssState._pausedForInAppCall = true;
-      window.kcOnNativePhoneCallState(true);
+      window.kcOnNativePhoneCallState(true, true);
     } else if (ssState._pausedForInAppCall) {
       ssState._pausedForInAppCall = false;
       try {
@@ -191,7 +194,7 @@
         }
         if (typeof ssSyncNativeSessionMeta === "function") ssSyncNativeSessionMeta();
       } catch (eInRes) {}
-      window.kcOnNativePhoneCallState(false);
+      window.kcOnNativePhoneCallState(false, true);
     }
   };
 
@@ -3507,6 +3510,11 @@
     ssState.myRole = "listener";
     ssState.engineMode = "listener";
     ssState.onPhoneCall = false;
+    ssState._pausedForInAppCall = false;
+    ssState._autoMinimizedForCall = false;
+    ssState._wasUnmutedBeforePhoneCall = false;
+    ssState._noCallHealStrikes = 0;
+    window._kcStudioPausedSwarSabha = false;
     if (ssState._musVolSyncTmr) { clearTimeout(ssState._musVolSyncTmr); ssState._musVolSyncTmr = null; }
     ssState.useEarpiece = false;
     ssState.speakerAudioMuted = false;

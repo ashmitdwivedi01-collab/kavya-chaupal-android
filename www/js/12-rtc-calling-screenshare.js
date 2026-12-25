@@ -829,8 +829,21 @@
       if (typeof window.showToast === "function") window.showToast("⚠️ रिकॉर्डिंग बहुत छोटी थी");
       return;
     }
-    var bareMime = String(blob.type || (isVideo ? "video/webm" : "audio/webm")).split(";")[0].trim().toLowerCase() || (isVideo ? "video/webm" : "audio/webm");
-    var ext = (bareMime.indexOf("mp4") !== -1) ? (isVideo ? "mp4" : "m4a") : "webm";
+    // [v144 PURE MP3 AUDIO CALL RECORDING]: Convert <=10MB audio call recordings to crystal-clear 128kbps .mp3 saved in Music/KavyaChaupal!
+    var rawMtC = String(blob.type || "").toLowerCase();
+    if (!isVideo && rawMtC.indexOf("mpeg") === -1 && rawMtC.indexOf("mp3") === -1 && blob.size <= 10 * 1024 * 1024 && typeof window.kcEncodeAudioBlobToMp3 === "function" && !blob._kcCallMp3Tried) {
+      if (typeof window.showToast === "function") window.showToast("🎵 कॉल ऑडियो MP3 में तैयार हो रहा है…");
+      window.kcEncodeAudioBlobToMp3(blob).then(function(mp3B) {
+        if (mp3B && mp3B.size > 400) { mp3B._kcCallMp3Tried = true; kcSaveConferenceRecordingBlob(mp3B, false); }
+        else { blob._kcCallMp3Tried = true; kcSaveConferenceRecordingBlob(blob, false); }
+      }).catch(function() { blob._kcCallMp3Tried = true; kcSaveConferenceRecordingBlob(blob, false); });
+      return;
+    }
+    var bareMime = String(blob.type || (isVideo ? "video/mp4" : "audio/mp4")).split(";")[0].trim().toLowerCase() || (isVideo ? "video/mp4" : "audio/mp4");
+    var ext = (!isVideo && (bareMime.indexOf("mpeg") !== -1 || bareMime.indexOf("mp3") !== -1))
+      ? "mp3"
+      : ((bareMime.indexOf("mp4") !== -1 || bareMime.indexOf("m4a") !== -1) ? (isVideo ? "mp4" : "m4a") : "webm");
+    if (ext === "mp3") bareMime = "audio/mpeg";
     var fname = "kavya_call_" + (isVideo ? "video_" : "audio_") + Date.now() + "." + ext;
 
     var triggerFallbackDownload = function() {
@@ -856,11 +869,12 @@
       if (typeof window.showToast === "function") window.showToast("⬇️ कॉन्फ्रेंस रिकॉर्डिंग डाउनलोड हो रही है ✓");
     };
 
-    if (!isVideo && blob.size <= 10 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
+    if (!isVideo && blob.size <= 12 * 1024 * 1024 && window.KCAndroidMedia && typeof window.KCAndroidMedia.saveAudioBase64 === "function") {
       kcSliceToBase64Async(blob).then(function(cleanB64) {
         var res = window.KCAndroidMedia.saveAudioBase64("data:" + bareMime + ";base64," + cleanB64, fname, bareMime);
         if (res && String(res).indexOf("OK:") === 0) {
-          if (typeof window.showToast === "function") window.showToast("✅ ऑडियो कॉल रिकॉर्डिंग फ़ोन (Downloads/KavyaChaupal) में सेव हो गई ✨");
+          var _audDir = (ext === "mp3" || ext === "m4a") ? "Music/KavyaChaupal" : "Downloads/KavyaChaupal";
+          if (typeof window.showToast === "function") window.showToast("✅ ऑडियो कॉल रिकॉर्डिंग (" + ext.toUpperCase() + " • " + _audDir + ") में सेव हो गई ✨");
           return;
         }
         triggerFallbackDownload();
@@ -1246,7 +1260,7 @@
         // PRIORITY #1: Native MP4 (H.264 + AAC) for 100% Mi/Android Gallery & WhatsApp playback, with finalized WebM fallback!
         var cands = wantVideo
           ? ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=h264,aac", "video/mp4", "video/webm;codecs=h264,opus", "video/webm;codecs=vp8,opus", "video/webm"]
-          : ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"];
+          : ["audio/mp4;codecs=mp4a.40.2", "audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
         var mime = "";
         for (var ci = 0; ci < cands.length; ci++) {
           try { if (MediaRecorder.isTypeSupported(cands[ci])) { mime = cands[ci]; break; } } catch (eM) {}

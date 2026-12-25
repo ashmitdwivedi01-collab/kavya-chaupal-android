@@ -1385,7 +1385,7 @@
                 "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" />" +
                 "<div class=\"kc-poster-bottom-pill\"><span data-kc-views-pid=\"" + esc(p.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span> • " + esc(firstWordPoet) + "</div>" +
               "</div>" +
-              "<div class=\"kc-cine-meta-title\">" + esc(p.title) + "</div>" +
+              "<div class=\"kc-cine-meta-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</div>" +
               "<div class=\"kc-cine-meta-poet\">✒️ " + esc(p.poet) + "</div>" +
             "</div>";
           }).join("") +
@@ -1428,12 +1428,12 @@
         "<img src=\"" + cov + "\" alt=\"" + esc(p.title) + "\" loading=\"lazy\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
-          "<div style=\"font-family:'Yatra One',serif;font-size:15.5px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
+          "<div style=\"font-family:'Yatra One',serif;font-size:15.5px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</div>" +
         "</div>" +
         "<div class=\"kc-poster-bottom-pill\">" + ((p.hasRecitation || p.recitationUrl) ? "🎧 स्वर-पाठ • " : "") + dna.scene.icon + " " + esc(dna.scene.label) + "</div>" +
       "</div>" +
       "<div class=\"kc-cine-card-body\">" +
-        "<h3 class=\"kc-cine-card-title\">" + esc(p.title) + "</h3>" +
+        "<h3 class=\"kc-cine-card-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h3>" +
         "<div class=\"kc-cine-card-poet\" onclick=\"event.stopPropagation(); openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</div>" +
         (masterBar ? ("<div style=\"margin-bottom:5px;\">" + masterBar + "</div>") : "") +
         (function() {
@@ -3856,7 +3856,6 @@
             "<button class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"enableDevicePushNotifications()\">🔔 फ़ोन अलर्ट</button>" +
             "<button class=\"sm-btn\" onclick=\"openMyCorner()\">🏛️ मेरा कॉर्नर</button>" +
             "<button class=\"sm-btn\" onclick=\"openSubmitModal('poem')\">✍️ रचना लिखें</button>" +
-            "<button class=\"sm-btn\" onclick=\"syncMyProfilePhotoEverywhere()\">🔄 चित्र सिंक</button>" +
             "<button class=\"sm-btn del\" onclick=\"signOutAccount()\">लॉगआउट</button>" +
           "</div>" +
         "</div>";
@@ -3899,16 +3898,12 @@
         avEl.innerHTML = "<img src=\"" + bestPhoto + "\" alt=\"कवि चित्र\" />";
       }
 
-      // 2. Add compact Photo Sync verification bar inside .corner-hero
+      // 2. [v147 CLEAN X-STYLE PROFILE ACTION]: Quiet portrait edit button (photo sync happens silently in background!)
       var hero = box.querySelector(".corner-hero");
       if (hero && !hero.querySelector(".kc-photo-sync-strip")) {
         hero.insertAdjacentHTML("beforeend",
-          "<div class=\"kc-photo-sync-strip\">" +
-            "<span>" + (bestPhoto ? "✅ आपका कवि चित्र सभी जगह सिंक है" : "📷 अपना कवि चित्र जोड़ें व सिंक करें") + "</span>" +
-            "<div style=\"display:flex; gap:6px;\">" +
-              "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"openSubmitModal('poet')\">🖼️ चित्र बदलें</button>" +
-              "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"syncMyProfilePhotoEverywhere()\">🔄 सिंक करें</button>" +
-            "</div>" +
+          "<div class=\"kc-photo-sync-strip\" style=\"justify-content:flex-end;\">" +
+            "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"openSubmitModal('poet')\">" + (bestPhoto ? "🖼️ प्रोफ़ाइल चित्र बदलें" : "📷 प्रोफ़ाइल चित्र जोड़ें") + "</button>" +
           "</div>");
       }
 
@@ -4573,7 +4568,8 @@
   }
 
   function kcFormatPoemTypographyHTML(poem) {
-    var raw = String((poem && poem.content) || "").replace(/\r\n/g, "\n").trim();
+    var _raw0 = String((poem && poem.content) || "").replace(/\r\n/g, "\n").trim();
+    var raw = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(_raw0, poem && poem.language) : _raw0;
     var genre = String((poem && poem.genre) || "कविता").trim();
     if (!raw) return "<div class=\"kc-stanza-block\">—</div>";
 
@@ -4994,7 +4990,7 @@
               "<span class=\"mood-tag\">⏱️ ~" + mins + " मिनट • " + lineCnt + " पङ्क्तियाँ</span>" +
               (!vHiddenP ? ("<span id=\"reader-views-badge\" class=\"mood-tag\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(p) : (p.views || 0)) + "</span>") : "") +
             "</div>" +
-            "<h2 class=\"kc-paper-title\">" + esc(p.title) + "</h2>" +
+            "<h2 class=\"kc-paper-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h2>" +
             "<div style=\"display:flex; justify-content:center; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:5px;\">" +
               "<button class=\"reader-poet-btn\" style=\"margin-bottom:0;\" onclick=\"openPoetProfile(dec('" + arg(p.poet) + "'))\">✒️ " + esc(p.poet) + "</button>" +
               (typeof buildFollowActionBtnHTML === "function" ? buildFollowActionBtnHTML(p.poet, "", "padding:5px 12px; font-size:12px; border-radius:99px;") : "") +
