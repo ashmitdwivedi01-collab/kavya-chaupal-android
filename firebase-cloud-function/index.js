@@ -303,11 +303,20 @@ exports.cleanupExpiredSwarSabhaRecordings = functions.pubsub
           });
         }
       } else if (rem <= 0) {
-        const chSnap = await db.collection(ROOT_COL).doc("swarsabha_audio_chunks").collection(doc.id).get().catch(() => null);
-        if (chSnap && !chSnap.empty) {
-          await Promise.all(chSnap.docs.map((c) => c.ref.delete().catch(() => {})));
+        // [v157 CLIP-CHUNK PARITY]: Clean up both main room chunks AND per-clip chunks on 7-day expiry!
+        const chunkTargets = [doc.id];
+        if (Array.isArray(r.clips)) {
+          for (const cl of r.clips) {
+            if (cl && cl.clipId) chunkTargets.push(String(cl.clipId));
+          }
         }
-        await doc.ref.set({ hasRecording: false, audioUrl: "", audioChunkCount: 0, audioExpiredDeletedAt: now }, { merge: true }).catch(() => {});
+        for (const cid of chunkTargets) {
+          const chSnap = await db.collection(ROOT_COL).doc("swarsabha_audio_chunks").collection(cid).get().catch(() => null);
+          if (chSnap && !chSnap.empty) {
+            await Promise.all(chSnap.docs.map((c) => c.ref.delete().catch(() => {})));
+          }
+        }
+        await doc.ref.set({ hasRecording: false, audioUrl: "", audioChunkCount: 0, clips: [], audioExpiredDeletedAt: now }, { merge: true }).catch(() => {});
       }
     }
     return null;
