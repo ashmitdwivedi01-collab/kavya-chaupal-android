@@ -2102,9 +2102,10 @@
       if (!fr) return;
       var im = fr.querySelector("img:not(.kc-real-photo-layer)");
       if (im) {
+        var cardImgUrl = kcOptCardCoverUrl(imgUrl);
         im.referrerPolicy = "no-referrer";
         im.style.objectFit = "cover";
-        if (im.src !== imgUrl) { delete im.dataset.kcFbDone; im.src = imgUrl; }
+        if (im.src !== cardImgUrl) { delete im.dataset.kcFbDone; im.src = cardImgUrl; }
       }
       fr.setAttribute("data-realvis", "1");
     });
@@ -2155,60 +2156,62 @@
     } catch (e) {}
   });
 
-  // [Persistent On-Device Disk Cover Cache] Stores JPEG cover files in Android CacheStorage -> 0ms instant paint, NEVER re-downloads!
-  var KC_COVER_DISK_CACHE = "kc-bhav-covers-disk-v1";
-  var _kcDiskBlobUrls = {};
-  var _kcDiskPending = {};
+  // [v162 ZERO-STORM NATIVE-CACHE COVER ENGINE]:
+  // Worker /bhav-art/img/, /media/ & Cloudinary already send `Cache-Control: public, max-age=31536000, immutable`.
+  // Let Chromium's native HTTP disk cache serve every <img> in 0ms without duplicate CORS fetch() calls or 140 blob: RAM leaks!
+  var _kcCoverWarmQueue = [];
+  var _kcCoverWarmQueuedSet = {};
+  var _kcCoverWarmInFlight = 0;
+  var _kcCoverWarmDelayTmr = null;
 
-  function kcWarmSingleCoverOnDisk(httpsUrl, poemId) {
-    if (!httpsUrl || httpsUrl.indexOf("https://") !== 0) return;
-    if (_kcDiskBlobUrls[httpsUrl] || _kcDiskPending[httpsUrl]) return;
-    if (typeof caches === "undefined" || !caches.open) {
-      var imFb = new Image(); imFb.referrerPolicy = "no-referrer"; imFb.decoding = "async"; imFb.src = httpsUrl;
-      return;
-    }
-    _kcDiskPending[httpsUrl] = true;
-    caches.open(KC_COVER_DISK_CACHE).then(function(cache) {
-      return cache.match(httpsUrl).then(function(hit) {
-        if (hit) return hit.blob();
-        return fetch(httpsUrl, { mode: "cors", cache: "force-cache" }).then(function(resp) {
-          if (!resp || !resp.ok) return null;
-          cache.put(httpsUrl, resp.clone()).catch(function() {});
-          return resp.blob();
-        }).catch(function() { return null; });
-      });
-    }).then(function(blob) {
-      delete _kcDiskPending[httpsUrl];
-      if (!blob || blob.size < 200) return;
-      var bUrl = URL.createObjectURL(blob);
-      _kcDiskBlobUrls[httpsUrl] = bUrl;
-      if (poemId && typeof window.kcApplyCoverUrlToAllDomNodes === "function") {
-        window.kcApplyCoverUrlToAllDomNodes(poemId, bUrl);
+  function kcOptCardCoverUrl(u) {
+    if (!u || typeof u !== "string") return u || "";
+    var s = u.trim();
+    if (s.indexOf("res.cloudinary.com/") !== -1 && s.indexOf("/image/upload/") !== -1) {
+      if (s.indexOf("/image/upload/f_auto,q_auto:good,w_720/") !== -1) {
+        return s.replace("/image/upload/f_auto,q_auto:good,w_720/", "/image/upload/f_auto,q_auto:eco,w_400,c_limit/");
       }
-    }).catch(function() { delete _kcDiskPending[httpsUrl]; });
+      if (!/\/image\/upload\/[a-z]+_/.test(s)) {
+        return s.replace("/image/upload/", "/image/upload/f_auto,q_auto:eco,w_400,c_limit/");
+      }
+    }
+    return s;
+  }
+  window.kcOptCardCoverUrl = kcOptCardCoverUrl;
+
+  function kcPumpCoverWarmQueue() {
+    while (_kcCoverWarmInFlight < 2 && _kcCoverWarmQueue.length > 0) {
+      var nextUrl = _kcCoverWarmQueue.shift();
+      if (!nextUrl) continue;
+      _kcCoverWarmInFlight++;
+      var im = new Image();
+      im.referrerPolicy = "no-referrer";
+      im.decoding = "async";
+      var doneW = function() {
+        _kcCoverWarmInFlight = Math.max(0, _kcCoverWarmInFlight - 1);
+        if (_kcCoverWarmQueue.length > 0) setTimeout(kcPumpCoverWarmQueue, 120);
+      };
+      im.onload = doneW;
+      im.onerror = doneW;
+      im.src = nextUrl;
+    }
+  }
+
+  function kcWarmSingleCoverOnDisk(httpsUrl) {
+    if (!httpsUrl || httpsUrl.indexOf("https://") !== 0) return;
+    var optU = kcOptCardCoverUrl(httpsUrl);
+    if (_kcCoverWarmQueuedSet[optU]) return;
+    _kcCoverWarmQueuedSet[optU] = true;
+    if (_kcCoverWarmQueue.length >= 12) return;
+    _kcCoverWarmQueue.push(optU);
+    if (!_kcCoverWarmDelayTmr) {
+      _kcCoverWarmDelayTmr = setTimeout(function() {
+        _kcCoverWarmDelayTmr = null;
+        kcPumpCoverWarmQueue();
+      }, 1500);
+    }
   }
   window.kcWarmSingleCoverOnDisk = kcWarmSingleCoverOnDisk;
-
-  // Hydrate previously saved disk cover blobs on boot (<40ms, 0KB network!)
-  (function kcHydrateDiskCoversOnBoot() {
-    if (typeof caches === "undefined" || !caches.open) return;
-    caches.open(KC_COVER_DISK_CACHE).then(function(cache) {
-      return cache.keys().then(function(reqs) {
-        var sliceReqs = (reqs || []).slice(0, 140);
-        sliceReqs.forEach(function(rq) {
-          var u = rq && rq.url;
-          if (!u || _kcDiskBlobUrls[u]) return;
-          cache.match(rq).then(function(resp) {
-            return resp ? resp.blob() : null;
-          }).then(function(b) {
-            if (b && b.size > 200 && !_kcDiskBlobUrls[u]) {
-              _kcDiskBlobUrls[u] = URL.createObjectURL(b);
-            }
-          }).catch(function() {});
-        });
-      });
-    }).catch(function() {});
-  })();
 
   window.kcGetCachedAiBhavForPoem = function(poem) {
     if (!poem) return "";
@@ -2227,15 +2230,7 @@
       return s.length > 200;
     };
     var resolveFast = function(u) {
-      var clean = u.trim();
-      if (clean.indexOf("https://") === 0) {
-        if (_kcDiskBlobUrls[clean]) return _kcDiskBlobUrls[clean];
-        // Silently cache on device disk so next visit paints in 0ms!
-        if (clean.indexOf("/bhav-art/img/") !== -1 || clean.indexOf("res.cloudinary.com") !== -1) {
-          kcWarmSingleCoverOnDisk(clean, poem.id || "");
-        }
-      }
-      return clean;
+      return u.trim();
     };
     // [v103 PERMANENT COVER LAW]: Permanent https:// covers ALWAYS win over legacy data:image/ text-posters or dead blob: URLs!
     if (isPermHttp(poem.customCover)) return resolveFast(poem.customCover);
@@ -2253,28 +2248,18 @@
 
   window.kcPreloadTopPoemCovers = function(poemsList) {
     try {
+      // [v162 POLITE VIEWPORT-FIRST PRELOAD]: Never starve visible <img> tags! Queue max 8 upcoming covers at concurrency 2 after 1.5s!
       var list = Array.isArray(poemsList) ? poemsList : ((window.state && state.poems) || []);
-      var seen = window._kcPreloadedImgUrls || (window._kcPreloadedImgUrls = {});
-      var toLoad = [];
-      for (var i = 0; i < list.length && toLoad.length < 72; i++) {
+      var added = 0;
+      for (var i = 0; i < list.length && added < 8; i++) {
         var pm = list[i];
         if (!pm) continue;
         var raw = (pm.customCover || pm.aiBhavImage || pm.bhavImage || "").trim();
-        if (raw && raw.indexOf("https://") === 0 && !seen[raw] && !_kcDiskBlobUrls[raw]) {
-          seen[raw] = true;
-          toLoad.push({ u: raw, id: pm.id || "" });
+        if (raw && raw.indexOf("https://") === 0) {
+          kcWarmSingleCoverOnDisk(raw);
+          added++;
         }
       }
-      var idx = 0;
-      var fireBatch = function() {
-        var end = Math.min(toLoad.length, idx + 12);
-        for (var j = idx; j < end; j++) {
-          kcWarmSingleCoverOnDisk(toLoad[j].u, toLoad[j].id);
-        }
-        idx = end;
-        if (idx < toLoad.length) setTimeout(fireBatch, 80);
-      };
-      if (toLoad.length) fireBatch();
     } catch (e) {}
   };
 
@@ -2790,7 +2775,17 @@
     if (!kcIsVaultAdminNow()) return;
     var cat = _kcGalSelectedCat[prefix] || ((document.getElementById("kc-gal-cat-" + prefix) || { value: "" }).value || "");
     if (!cat || cat === "__ALL__") cat = "prakriti_gaon";
+    // [v162 VAULT-PIN EDIT FIX]: When editing an existing poem, state.tempAdminPoemCover starts empty even though preview shows its cover!
     var url = kcGetTempCoverForPrefix(prefix);
+    if (!url && prefix === "adm" && window.state && state.editingPoemId && Array.isArray(state.poems)) {
+      var edP = state.poems.find(function(x) { return x && x.id === state.editingPoemId; });
+      if (edP) url = String(edP.customCover || edP.aiBhavImage || edP.bhavImage || "").trim();
+    }
+    if (!url) {
+      var prevIm = document.querySelector("#kc-gal-preview-" + prefix + " img");
+      var srcIm = prevIm ? String(prevIm.getAttribute("src") || "").trim() : "";
+      if (srcIm && srcIm.indexOf("blob:") !== 0) url = srcIm;
+    }
     var em = kcGetVaultAdminEmail();
     if (!url || !em) { if (typeof showToast === "function") showToast("पहले चित्र चुनें"); return; }
     if (typeof showToast === "function") showToast("⭐ स्थायी सारस्वत कोष में सेव हो रहा है…");
@@ -4322,13 +4317,14 @@
   /* ---------------- 3. ENHANCED CINEMATIC POEM CARD WITH LITERARY TEASER + ADMIN CURATION BAR ---------------- */
   window._kcCardEagerSeq = 0;
   window.poemCardHTML = function(p) {
-    var _isEagerCard = (++window._kcCardEagerSeq <= 12);
+    var _isEagerCard = (++window._kcCardEagerSeq <= 6);
     var liked = (state.favorites || []).indexOf(p.id) !== -1;
     var cCnt = (typeof kcFastCommentCount === "function") ? kcFastCommentCount(p.id) : (state.comments || []).filter(function(c) { return c.poemId === p.id; }).length;
     var dCnt = (typeof getTotalDaad === "function") ? getTotalDaad(p) : 0;
     var vHiddenP = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(p.poet) : false;
     var vCntP = (typeof kcGetEffectivePoemViews === "function") ? kcGetEffectivePoemViews(p) : Number(p.views || 0);
-    var cov = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p, false, true) : "";
+    var covRaw = (typeof kcGetOrCreatePoemCover === "function") ? kcGetOrCreatePoemCover(p, false, true) : "";
+    var cov = kcOptCardCoverUrl(covRaw);
     var dna = (typeof kcExtractPoemVisualDNA === "function") ? kcExtractPoemVisualDNA(p) : { scene: { icon: "🪔", label: "काव्य" }, mood: p.mood || "" };
     var masterBar = window.buildPoemMasterActionsHTML(p.id);
     var inSahitya = kcIsPoemInSahitya(p.id);

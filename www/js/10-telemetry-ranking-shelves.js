@@ -1613,7 +1613,9 @@
         baseImg.style.objectFit = "cover";
         baseImg.style.filter = "contrast(1.04) saturate(1.06)";
         if (vis.pos) baseImg.style.objectPosition = vis.pos;
-        if (baseImg.src !== vis.url) baseImg.src = vis.url;
+        // [v163 ZERO-DOUBLE-DOWNLOAD]: Match poemCardHTML w_400 card URL so enhancePosterFrames NEVER re-downloads w_720!
+        var cardVisUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis.url) : vis.url;
+        if (baseImg.src !== cardVisUrl) baseImg.src = cardVisUrl;
       }
       if (!frame.querySelector(".kc-pratilipi-scrim")) {
         var scDiv = document.createElement("div");
@@ -1647,7 +1649,7 @@
       if (vis2.filter) imEl.style.filter = vis2.filter;
       var origFallback = imEl.getAttribute("src") || "";
       imEl.onerror = function() { if (origFallback && this.src !== origFallback) this.src = origFallback; };
-      imEl.src = vis2.url;
+      if (imEl.src !== vis2.url) imEl.src = vis2.url;
     });
   }
 

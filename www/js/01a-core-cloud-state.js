@@ -1433,7 +1433,7 @@ function initFirebaseSync() {
       }
     }
     if (stateKey === "poems" && arr.length && typeof window.kcPreloadTopPoemCovers === "function") {
-      try { window.kcPreloadTopPoemCovers(arr); } catch (e) {}
+      try { window.kcPreloadTopPoemCovers(arr.slice(0, 8)); } catch (e) {}
     }
     _kcColFingerprints[stateKey] = fp;
     state[stateKey] = arr;

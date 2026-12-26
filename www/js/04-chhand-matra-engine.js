@@ -109,7 +109,7 @@
               batchHtml += "<div id=\"kc-kosh-more-wrap\" style=\"grid-column:1/-1; text-align:center; padding:12px 0;\"><button type=\"button\" class=\"action-btn gold\" style=\"padding:9px 20px; font-size:13px; border-radius:99px;\" onclick=\"window.kcLoadMoreKoshPoems()\">📜 और रचनाएँ देखें (" + window._kcKoshRendered + " / " + allPoems.length + ")</button></div>";
             }
             pGrid.innerHTML = batchHtml;
-            if (typeof window.kcPreloadTopPoemCovers === "function") window.kcPreloadTopPoemCovers(allPoems.slice(0, 48));
+            if (typeof window.kcPreloadTopPoemCovers === "function") window.kcPreloadTopPoemCovers(allPoems.slice(0, 8));
             if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
             if (typeof window.kcAttachKoshScrollObserver === "function") window.kcAttachKoshScrollObserver();
           } else if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
@@ -218,7 +218,7 @@
     pGrid.insertAdjacentHTML("beforeend", fragHtml);
     window._kcKoshRendered = nextEnd;
     if (typeof window.kcPreloadTopPoemCovers === "function") {
-      window.kcPreloadTopPoemCovers(list.slice(cur, Math.min(list.length, nextEnd + 24)));
+      window.kcPreloadTopPoemCovers(list.slice(nextEnd, Math.min(list.length, nextEnd + 6)));
     }
     if (typeof window.kcEnhancePosterFramesWithRealVisuals === "function") {
       requestAnimationFrame(window.kcEnhancePosterFramesWithRealVisuals);
