@@ -3549,14 +3549,18 @@
           st.liveComments = arr.reverse(); renderLiveChatPanelInPlace();
         });
         hostLiveUnsubs.push(uChat);
-        var pushLiveRelayFrame = function() {
+        var _lrTickV160 = 0;
+        var pushLiveRelayFrame = function(forceFirst) {
           if (!st.isLiveOnApp || !db) return;
+          _lrTickV160++;
+          // [v160 QUOTA-SMART LIVE RELAY]: 10s cadence when viewers present, 20s when 0 viewers (both well inside 35s window -> cuts idle writes 65%!)
+          if (!forceFirst && !st.viewerCount && (_lrTickV160 % 2 !== 0)) return;
           var snapImg = captureVideoSnapshotDataUrl(360);
           if (snapImg) db.collection(ROOT_COL).doc("live_relay").set({ active: true, broadcastId: bId, frameData: snapImg, updatedAt: Date.now() }, { merge: true }).catch(function() {});
         };
-        setTimeout(pushLiveRelayFrame, 800);
+        setTimeout(function() { pushLiveRelayFrame(true); }, 800);
         if (liveRelayInt) clearInterval(liveRelayInt);
-        liveRelayInt = setInterval(pushLiveRelayFrame, 7000);
+        liveRelayInt = setInterval(function() { pushLiveRelayFrame(false); }, 10000);
         if (liveHeartbeatInt) clearInterval(liveHeartbeatInt);
         liveHeartbeatInt = setInterval(function() {
           if (!st.isLiveOnApp || !db || !bId) return;

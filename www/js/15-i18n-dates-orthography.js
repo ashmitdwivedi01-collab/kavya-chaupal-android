@@ -598,7 +598,34 @@
     ["इसलिये","इसलिए","मानक वर्तनी"],["इसलीए","इसलिए","ह्रस्व इ अशुद्धि"],["चाहिये","चाहिए","मानक वर्तनी"],["चाहीए","चाहिए","ह्रस्व इ अशुद्धि"],
     ["कीजिये","कीजिए","मानक वर्तनी"],["किजिए","कीजिए","दीर्घ ई अशुद्धि"],["दीजिये","दीजिए","मानक वर्तनी"],["दिजिए","दीजिए","दीर्घ ई अशुद्धि"],
     ["लीजिये","लीजिए","मानक वर्तनी"],["लिजिए","लीजिए","दीर्घ ई अशुद्धि"],["आइये","आइए","मानक वर्तनी"],["जाइये","जाइए","मानक वर्तनी"],
-    ["सुनिये","सुनिए","मानक वर्तनी"],["देखिये","देखिए","मानक वर्तनी"],["लिखिये","लिखिए","मानक वर्तनी"],["बोलिये","बोलिए","मानक वर्तनी"],["पढ़िये","पढ़िए","मानक वर्तनी"]
+    ["सुनिये","सुनिए","मानक वर्तनी"],["देखिये","देखिए","मानक वर्तनी"],["लिखिये","लिखिए","मानक वर्तनी"],["बोलिये","बोलिए","मानक वर्तनी"],["पढ़िये","पढ़िए","मानक वर्तनी"],
+    // 4. [v158] काव्य-पाठ व उच्च-साहित्यिक अशुद्धियाँ
+    ["स्वेत","श्वेत","स/श अशुद्धि"],["श्वैत","श्वेत","मात्रा अशुद्धि"],["सुचिता","शुचिता","स/श अशुद्धि"],["सुचितामय","शुचितामय","स/श अशुद्धि"],["सुचितामयी","शुचितामयी","स/श अशुद्धि"],
+    ["हंसावाहिनि","हंसवाहिनी","दीर्घ आ व ई अशुद्धि"],["हंसावाहिनी","हंसवाहिनी","अतिरिक्त आ-मात्रा अशुद्धि"],["हंसवाहिनि","हंसवाहिनी","दीर्घ ई अशुद्धि"],["वीणावादिनि","वीणावादिनी","दीर्घ ई अशुद्धि"],["सम्यक","सम्यक्","हलन्त अशुद्धि"],
+    ["पृथक","पृथक्","हलन्त अशुद्धि"],["साक्षात","साक्षात्","हलन्त अशुद्धि"],["पश्चात","पश्चात्","हलन्त अशुद्धि"],["अकस्मात","अकस्मात्","हलन्त अशुद्धि"],["विद्वत","विद्वत्","हलन्त अशुद्धि"],
+    ["स्वास","श्वास","स/श अशुद्धि"],["स्वांस","श्वास","स/श व अनुस्वार अशुद्धि"],["श्रृंगार","शृङ्गार","श्रृ/शृ अशुद्धि"],["श्रंगार","शृङ्गार","ऋ-मात्रा अशुद्धि"],["श्रृंखला","शृङ्खला","श्रृ/शृ अशुद्धि"],
+    ["श्रंखला","शृङ्खला","ऋ-मात्रा अशुद्धि"],["आशिष","आशीष","दीर्घ ई अशुद्धि"],["आशीस","आशीष","स/ष अशुद्धि"],["आसिष","आशीष","स/श व दीर्घ ई अशुद्धि"],["अनिस्ट","अनिष्ट","स/ष अशुद्धि"],
+    ["इर्ष्या","ईर्ष्या","दीर्घ ई अशुद्धि"],["ईर्षा","ईर्ष्या","अर्ध-अक्षर अशुद्धि"],["प्रफुलित","प्रफुल्लित","द्वित्व ल अशुद्धि"],["सन्मुख","सम्मुख","सन्धि अशुद्धि"],["कुतुहल","कौतूहल","मात्रा अशुद्धि"],
+    ["कौतुहल","कौतूहल","दीर्घ ऊ अशुद्धि"],["तदोपरांत","तदुपरान्त","सन्धि अशुद्धि"],["तदोपरान्त","तदुपरान्त","सन्धि अशुद्धि"],["निरपराधी","निरपराध","अतिरिक्त प्रत्यय दोष"],["महात्म्य","माहात्म्य","मात्रा अशुद्धि"],
+    ["अनुषंगिक","आनुषङ्गिक","इक-प्रत्यय अशुद्धि"],["अंताक्षरी","अन्त्याक्षरी","अर्ध-अक्षर अशुद्धि"],["अन्ताक्षरी","अन्त्याक्षरी","अर्ध-अक्षर अशुद्धि"],["कनिष्ट","कनिष्ठ","ट/ठ अशुद्धि"],["वरिष्ट","वरिष्ठ","ट/ठ अशुद्धि"],
+    ["गरिष्ट","गरिष्ठ","ट/ठ अशुद्धि"],["घनिष्ट","घनिष्ठ","ट/ठ अशुद्धि"],["ज्येष्ट","ज्येष्ठ","ट/ठ अशुद्धि"],["विशिस्ट","विशिष्ट","स/ष अशुद्धि"],["स्वादिस्ट","स्वादिष्ट","स/ष अशुद्धि"],
+    ["अभिष्ट","अभीष्ट","दीर्घ ई अशुद्धि"],["निस्टा","निष्ठा","स/ष व ठ अशुद्धि"],["प्रतिस्टा","प्रतिष्ठा","स/ष व ठ अशुद्धि"],["सन्तुस्ट","सन्तुष्ट","स/ष अशुद्धि"],["संतुस्ट","सन्तुष्ट","स/ष अशुद्धि"],
+    ["दुस्ट","दुष्ट","स/ष अशुद्धि"],["भ्रस्ट","भ्रष्ट","स/ष अशुद्धि"],["प्रविस्ट","प्रविष्ट","स/ष अशुद्धि"],["कविन्द्र","कवीन्द्र","दीर्घ सन्धि अशुद्धि"],["रविन्द्र","रवीन्द्र","दीर्घ सन्धि अशुद्धि"],
+    ["मुनिन्द्र","मुनीन्द्र","दीर्घ सन्धि अशुद्धि"],["योगिन्द्र","योगीन्द्र","दीर्घ सन्धि अशुद्धि"],["हरिश","हरीश","दीर्घ ई अशुद्धि"],["समिप","समीप","दीर्घ ई अशुद्धि"],["विनित","विनीत","दीर्घ ई अशुद्धि"],
+    ["प्रतिक","प्रतीक","दीर्घ ई अशुद्धि"],["शरिर","शरीर","दीर्घ ई अशुद्धि"],["धिरज","धीरज","दीर्घ ई अशुद्धि"],["निरव","नीरव","दीर्घ ई अशुद्धि"],["वांग्मय","वाङ्मय","पञ्चमाक्षर अशुद्धि"],
+    ["सुश्रुषा","शुश्रूषा","स/श व दीर्घ ऊ अशुद्धि"],["सुसमा","सुषमा","स/ष अशुद्धि"],["सुसोभित","सुशोभित","स/श अशुद्धि"],["ससक्त","सशक्त","स/श अशुद्धि"],["संसोधन","संशोधन","स/श अशुद्धि"],
+    ["प्रसस्त","प्रशस्त","स/श अशुद्धि"],["आस्चर्य","आश्चर्य","स/श अशुद्धि"],["पास्चात्य","पाश्चात्य","स/श अशुद्धि"],["निस्चय","निश्चय","स/श अशुद्धि"],["निस्चल","निश्चल","स/श अशुद्धि"],
+    ["दुस्चिन्ता","दुश्चिन्ता","स/श अशुद्धि"],["पस्चिम","पश्चिम","स/श अशुद्धि"],["प्रसान्त","प्रशान्त","स/श अशुद्धि"],["विसाल","विशाल","स/श अशुद्धि"],["विनर्म","विनम्र","अक्षर-क्रम अशुद्धि"],
+    ["दुग्रम","दुर्गम","रेफ़ अशुद्धि"],["आकर्सण","आकर्षण","स/ष अशुद्धि"],["हर्स","हर्ष","स/ष अशुद्धि"],["उत्कर्स","उत्कर्ष","स/ष अशुद्धि"],["सङ्घर्स","सङ्घर्ष","स/ष अशुद्धि"],
+    ["संघर्स","सङ्घर्ष","स/ष अशुद्धि"],["आदर्स","आदर्श","स/श अशुद्धि"],["स्पर्स","स्पर्श","स/श अशुद्धि"],["दर्सन","दर्शन","स/श अशुद्धि"],["वर्सा","वर्षा","स/ष अशुद्धि"],
+    ["शताब्दि","शताब्दी","दीर्घ ई अशुद्धि"],["छिद्रान्वेशी","छिद्रान्वेषी","श/ष अशुद्धि"],["द्वंद","द्वन्द्व","व-लोप अशुद्धि"],["द्वन्द","द्वन्द्व","व-लोप अशुद्धि"],
+    ["उदघाटन","उद्घाटन","हलन्त अशुद्धि"],["तत्वधान","तत्त्वावधान","अक्षर-लोप अशुद्धि"],["तत्वावधान","तत्त्वावधान","द्वित्व अशुद्धि"],["जगतगुरु","जगद्गुरु","सन्धि अशुद्धि"],["सदभाव","सद्भाव","हलन्त अशुद्धि"],
+    ["सदभावना","सद्भावना","हलन्त अशुद्धि"],["सदगुण","सद्गुण","हलन्त अशुद्धि"],["विद्वानता","विद्वत्ता","मानक प्रत्यय अशुद्धि"],["पुज्य","पूज्य","दीर्घ ऊ अशुद्धि"],["असोक","अशोक","स/श अशुद्धि"],
+    ["वसिष्ट","वसिष्ठ","ट/ठ अशुद्धि"],["दसहरा","दशहरा","स/श अशुद्धि"],["सरस्वति","सरस्वती","दीर्घ ई अशुद्धि"],["लक्ष्मि","लक्ष्मी","दीर्घ ई अशुद्धि"],
+    ["पार्वति","पार्वती","दीर्घ ई अशुद्धि"],["भारति","भारती","दीर्घ ई अशुद्धि"],["दुस्कर","दुष्कर","स/ष अशुद्धि"],["निस्कलंक","निष्कलङ्क","स/ष अशुद्धि"],["निस्पाप","निष्पाप","स/ष अशुद्धि"],
+    ["निस्फल","निष्फल","स/ष अशुद्धि"],["निस्काम","निष्काम","स/ष अशुद्धि"],["निस्कपट","निष्कपट","स/ष अशुद्धि"],["निस्प्राण","निष्प्राण","स/ष अशुद्धि"],["अविस्कार","आविष्कार","आ व ष अशुद्धि"],
+    ["आविस्कार","आविष्कार","स/ष अशुद्धि"],["बहिस्कार","बहिष्कार","स/ष अशुद्धि"],["सड्यंत्र","षड्यन्त्र","स/ष अशुद्धि"],["षडयंत्र","षड्यन्त्र","अर्ध-अक्षर अशुद्धि"],["सन्यास","संन्यास","अनुस्वार अशुद्धि"],
+    ["श्रृजन","सृजन","श्रृ/सृ अशुद्धि"],["अनायस","अनायास","दीर्घ आ अशुद्धि"],["अधिवेसन","अधिवेशन","स/श अशुद्धि"],["अनुशन्धान","अनुसन्धान","श/स अशुद्धि"],["रौसनी","रौशनी","स/श अशुद्धि"]
   ];
   var SPELL_CORPUS_MAP = {};
   for (var sci = 0; sci < SPELL_CORPUS.length; sci++) {
@@ -623,6 +650,8 @@
   for (var pki = 0; pki < PANCHA_PAIRS.length; pki++) { SPELL_CORE_SET[PANCHA_PAIRS[pki][0]] = 1; SPELL_CORE_SET[PANCHA_PAIRS[pki][1]] = 1; }
   for (var pmi = 0; pmi < POETRY_EXACT_PAIRS.length; pmi++) { SPELL_CORE_SET[POETRY_EXACT_PAIRS[pmi][1]] = 1; }
   for (var pri = 0; pri < POETRY_PROTECTED_LIST.length; pri++) { SPELL_CORE_SET[POETRY_PROTECTED_LIST[pri]] = 1; }
+  for (var sri = 0; sri < SPELL_CORPUS.length; sri++) { SPELL_CORE_SET[SPELL_CORPUS[sri][1]] = 1; }
+  ["श्रोता","श्वेत","शुचिता","हंसवाहिनी","सम्यक्","सरस्वती","लक्ष्मी","भारती","पार्वती","आशीष","ईर्ष्या","कौतूहल","विशिष्ट","प्रतिष्ठा","निष्ठा","समीप","विनीत","प्रतीक","शरीर","धीरज","नीरव","सुषमा","सुशोभित","सशक्त","संशोधन","प्रशस्त","आश्चर्य","निश्चय","निश्चल","पश्चिम","प्रशान्त","विशाल","विनम्र","आकर्षण","हर्ष","उत्कर्ष","आदर्श","स्पर्श","दर्शन","शताब्दी","दुष्कर","निष्कलङ्क","निष्पाप","निष्फल","निष्काम","निष्कपट","आविष्कार","बहिष्कार","षड्यन्त्र","अधिवेशन","सहर","शहर","सूर","शूर","साल","शाल","सकल","शकल","कोस","कोश","अंस","अंश","सीसा","शीशा"].forEach(function(cw158){ SPELL_CORE_SET[cw158] = 1; });
 
   function kcIsKnownValidDevaWord(w) {
     if (!w) return false;
@@ -657,6 +686,58 @@
       if (kcIsKnownValidDevaWord(cand) && hits.indexOf(cand) === -1) {
         hits.push(cand);
         if (hits.length > 1) return ""; // Ambiguous -> never guess!
+      }
+    }
+    return hits.length === 1 ? hits[0] : "";
+  }
+
+
+  // [v158 LAYER B2]: Productive Compound Prefix/Suffix Decomposition (सुचितामय, महासक्ति, प्रकासमय, विश्वासपूर्ण आदि)
+  var SPELL_SUFFIXES_V158 = ["विनाशिनी","दायिनी","शालिनी","धारिणी","वाहिनी","पूर्वक","शाली","वादी","प्रद","दायी","पूर्ण","युक्त","हीन","मयी","मय","शील","वाद","कर","ता","त्व"];
+  var SPELL_PREFIXES_V158 = ["महा","अति","परम","सर्व","प्रति","अनु","निर्","निः","दुर्","सु","कु","स्व","नव","अ"];
+  var SIBILANT_SAFE_BLOCK = {"श्रोता":1,"अस":1,"तस":1,"जस":1,"कस":1,"बिस":1,"निसि":1,"सिसु":1,"ससि":1,"संदेस":1,"सन्देस":1,"सुधि":1,"हंसा":1,"बंस":1,"कंस":1,"पास":1,"पाश":1,"आस":1,"रास":1,"बास":1,"मास":1,"दास":1,"दासा":1,"सास":1,"घास":1,"खास":1,"वास":1,"रस":1,"बस":1,"दस":1,"नस":1,"वस":1,"साल":1,"शाल":1,"सूर":1,"शूर":1,"सकल":1,"शकल":1,"कोस":1,"कोश":1,"अंस":1,"अंश":1,"सीसा":1,"शीशा":1,"शाम":1,"साम":1,"शोक":1,"सोक":1,"शोर":1,"सोर":1,"शिला":1,"सिला":1,"सहर":1,"शहर":1,"निशा":1,"निसा":1,"सर":1,"शर":1,"सुख":1,"दुख":1,"सदा":1,"सजल":1,"सपन":1,"सपना":1,"सपने":1,"सजन":1,"सजनी":1,"सखी":1,"सखा":1,"सफर":1,"सफ़र":1,"सरिता":1,"सागर":1,"सावन":1,"समीर":1,"संसार":1,"समाज":1,"समय":1,"समझ":1,"समान":1,"सरल":1,"सफल":1,"सबल":1,"सत्य":1,"सन्त":1,"संत":1,"साधना":1,"साहित्य":1,"सौन्दर्य":1,"सुगन्ध":1,"सुमन":1,"सूर्य":1,"सृष्टि":1,"सृजन":1,"स्पन्दन":1,"स्मृति":1,"स्वप्न":1,"स्वदेश":1,"स्वतन्त्र":1,"स्वाभिमान":1,"सद्भाव":1,"सम्मान":1,"सङ्गीत":1,"सङ्घर्ष":1,"सङ्कल्प":1,"सन्ध्या":1,"संस्कृति":1};
+  function kcFindCompoundSpellFix(w) {
+    if (!w || w.length < 5 || kcIsKnownValidDevaWord(w)) return null;
+    for (var si = 0; si < SPELL_SUFFIXES_V158.length; si++) {
+      var sf = SPELL_SUFFIXES_V158[si];
+      if (w.length > sf.length + 2 && w.slice(-sf.length) === sf) {
+        var stem = w.slice(0, -sf.length);
+        var hitS = SPELL_CORPUS_MAP[stem];
+        if (hitS && hitS.right && hitS.right !== stem) {
+          return { right: hitS.right + sf, reason: hitS.reason + " (यौगिक शब्द)" };
+        }
+      }
+    }
+    for (var pi = 0; pi < SPELL_PREFIXES_V158.length; pi++) {
+      var pf = SPELL_PREFIXES_V158[pi];
+      if (w.length > pf.length + 2 && w.indexOf(pf) === 0) {
+        var rest = w.slice(pf.length);
+        var hitP = SPELL_CORPUS_MAP[rest];
+        if (hitP && hitP.right && hitP.right !== rest) {
+          return { right: pf + hitP.right, reason: hitP.reason + " (उपसर्ग-युक्त शब्द)" };
+        }
+      }
+    }
+    return null;
+  }
+
+  // [v158 LAYER C2]: Unambiguous Single-Sibilant (स↔श↔ष) Correction against Full Maha-Shabdakosh + Core Roots (uses verified POETRY_PROTECTED_MAP!)
+  function kcFindUniqueSibilantCorrection(w) {
+    if (!w || w.length < 4 || w.length > 14) return "";
+    if (kcIsKnownValidDevaWord(w) || SIBILANT_SAFE_BLOCK[w] || POETRY_PROTECTED_MAP[w]) return "";
+    if (!/[सशष]/.test(w)) return "";
+    var sibAlts = { "स": ["श", "ष"], "श": ["स", "ष"], "ष": ["श", "स"] };
+    var hits = [];
+    for (var i = 0; i < w.length; i++) {
+      var ch = w.charAt(i);
+      var alts = sibAlts[ch];
+      if (!alts) continue;
+      for (var j = 0; j < alts.length; j++) {
+        var cand = w.slice(0, i) + alts[j] + w.slice(i + 1);
+        if (kcIsKnownValidDevaWord(cand) && hits.indexOf(cand) === -1) {
+          hits.push(cand);
+          if (hits.length > 1) return "";
+        }
       }
     }
     return hits.length === 1 ? hits[0] : "";
@@ -701,16 +782,28 @@
             continue;
           }
           if (isUrduOrEn) continue;
-          // Layer B: Curated High-Precision Classical Hindi Vartani Corpus
+          // Layer B1: Curated High-Precision Classical Hindi Vartani Corpus
           var hit = SPELL_CORPUS_MAP[w];
           if (hit) {
             addIssue(w, hit.right, hit.reason, isTitle ? 0 : (li + 1), ln, isTitle ? "title" : "content");
             continue;
           }
-          // Layer C: Unambiguous adjacent-character swap typo against Maha-Shabdakosh + core roots
+          // Layer B2: Productive Compound Prefix/Suffix Decomposition (सुचितामय -> शुचितामय, महासक्ति -> महाशक्ति)
+          var compHit = kcFindCompoundSpellFix(w);
+          if (compHit) {
+            addIssue(w, compHit.right, compHit.reason, isTitle ? 0 : (li + 1), ln, isTitle ? "title" : "content");
+            continue;
+          }
+          // Layer C1: Unambiguous adjacent-character swap typo against Maha-Shabdakosh + core roots
           var swapHit = kcFindAdjacentSwapCorrection(w);
           if (swapHit) {
             addIssue(w, swapHit, "अक्षर-क्रम टाइपिंग त्रुटि", isTitle ? 0 : (li + 1), ln, isTitle ? "title" : "content");
+            continue;
+          }
+          // Layer C2: Unambiguous single-sibilant (स↔श↔ष) correction against Maha-Shabdakosh + core roots
+          var sibHit = kcFindUniqueSibilantCorrection(w);
+          if (sibHit) {
+            addIssue(w, sibHit, "स/श/ष वर्तनी अशुद्धि", isTitle ? 0 : (li + 1), ln, isTitle ? "title" : "content");
           }
         }
       }
@@ -737,6 +830,43 @@
   }
   window.kcCanUserProofreadPoem = kcCanUserProofreadPoem;
 
+
+  // [v158 ON-DEMAND AI DEEP PROOFREAD]: Optional 1-tap scholarly Hindi proofread via Worker /ai/chat (0 automatic neuron burn!)
+  window.kcRunAiDeepSpellingCheck = function(mode, poemIdOrPrefix) {
+    var boxId = (mode === "reader") ? "kc-reader-ai-spell-out" : ("kc-form-ai-spell-out-" + poemIdOrPrefix);
+    var outEl = document.getElementById(boxId);
+    if (!outEl) return;
+    var titleTxt = "", bodyTxt = "";
+    if (mode === "reader") {
+      var p = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemIdOrPrefix; }) : null;
+      if (!p) return;
+      titleTxt = p.title || ""; bodyTxt = p.content || p.text || "";
+    } else {
+      var isAdmF = (poemIdOrPrefix === "adm");
+      var tEl = document.getElementById(isAdmF ? "f-poem-title" : "sub-poem-title");
+      var cEl = document.getElementById(isAdmF ? "f-poem-content" : "sub-poem-content");
+      titleTxt = tEl ? tEl.value : ""; bodyTxt = cEl ? cEl.value : "";
+    }
+    if (!String(bodyTxt || "").trim()) { outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;\">जाँच के लिए रचना उपलब्ध नहीं है।</div>"; return; }
+    outEl.innerHTML = "<div style=\"font-size:12px;color:var(--primary);font-weight:700;padding:6px 0;\">✨ गहन AI साहित्यिक वर्तनी जाँच हो रही है…</div>";
+    var base = (typeof window.kcGetEdgeBaseUrl === "function") ? window.kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    var promptQ = "नीचे दी गई हिन्दी कविता में केवल वास्तविक वर्तनी अशुद्धियाँ (जैसे स/श/ष, मात्रा, हलन्त, संयुक्ताक्षर त्रुटि) पहचानकर संक्षिप्त बिन्दुओं में 'अशुद्ध → शुद्ध (कारण)' लिखो। सही शब्दों या काव्य-शैली को मत छेड़ो। यदि कोई अशुद्धि न हो तो 'कोई अशुद्धि नहीं मिली' लिखो।\n\nशीर्षक: " + String(titleTxt).slice(0, 100) + "\n\n" + String(bodyTxt).slice(0, 1400);
+    fetch(base + "/ai/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q: promptQ, mode: "proofread" })
+    }).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+      var escL = (typeof window.esc === "function") ? window.esc : function(s){ return String(s || ""); };
+      if (d && d.ok && d.answer) {
+        outEl.innerHTML = "<div style=\"margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(139,26,38,0.06);border:1px solid var(--border);font-size:12.5px;line-height:1.6;white-space:pre-wrap;\"><strong style=\"color:var(--primary);\">✨ गहन AI वर्तनी समीक्षा:</strong>\n" + escL(d.answer) + "</div>";
+      } else {
+        outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;padding:5px 0;\">⚠️ लाइव AI समीक्षा अभी व्यस्त है — कृपया कुछ क्षण बाद पुनः प्रयास करें।</div>";
+      }
+    }).catch(function() {
+      outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;padding:5px 0;\">⚠️ नेटवर्क त्रुटि — लाइव AI समीक्षा उपलब्ध नहीं हो सकी।</div>";
+    });
+  };
+
   function kcBuildSpellingCardsHtml(issues, scopeId, mode, poemIdOrPrefix) {
     var escFn = (typeof window.esc === "function") ? window.esc : function(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function(c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); };
     var argFn = (typeof window.kcSafeArg === "function") ? window.kcSafeArg : encodeURIComponent;
@@ -744,8 +874,10 @@
     var resetHtml = ignCnt > 0
       ? ("<div style=\"margin-top:8px; text-align:right;\"><button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcResetIgnoredSpelling('" + escFn(mode) + "', decodeURIComponent('" + argFn(poemIdOrPrefix) + "'))\">↺ अनदेखे किए गए (" + ignCnt + ") पुनः दिखाएँ</button></div>")
       : "";
+    var aiOutId = (mode === "reader") ? "kc-reader-ai-spell-out" : ("kc-form-ai-spell-out-" + escFn(poemIdOrPrefix));
+    var aiDeepBtn = "<div style=\"margin-top:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); color:var(--primary); font-weight:800; font-size:11.5px;\" onclick=\"kcRunAiDeepSpellingCheck('" + escFn(mode) + "', decodeURIComponent('" + argFn(poemIdOrPrefix) + "'))\">✨ गहन AI वर्तनी समीक्षा करें</button></div><div id=\"" + aiOutId + "\"></div>";
     if (!issues.length) {
-      return "<div style=\"padding:8px 4px; font-size:12.5px; color:#15803D; font-weight:700;\">✅ बधाई! इस रचना में कोई वर्तनी अशुद्धि नहीं मिली। (पञ्चमाक्षर व चन्द्रबिन्दु नियम स्वतः सक्रिय है)</div>" + resetHtml;
+      return "<div style=\"padding:8px 4px; font-size:12.5px; color:#15803D; font-weight:700;\">✅ स्थानीय जाँच में कोई सामान्य वर्तनी अशुद्धि नहीं मिली। (पञ्चमाक्षर व चन्द्रबिन्दु नियम स्वतः सक्रिय है)</div>" + aiDeepBtn + resetHtml;
     }
     var fixAllBtn = (issues.length >= 2)
       ? ("<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:8px; padding-bottom:7px; border-bottom:1px dashed var(--border);\">" +
@@ -770,7 +902,7 @@
         "</div>" +
       "</div>";
     }).join("");
-    return fixAllBtn + rows + resetHtml;
+    return fixAllBtn + rows + aiDeepBtn + resetHtml;
   }
 
   window.kcRenderReaderSpellingDropdown = function(poemId, forceOpen) {

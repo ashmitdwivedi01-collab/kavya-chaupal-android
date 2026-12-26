@@ -816,6 +816,9 @@
     if (ssState.vadTimer) { clearInterval(ssState.vadTimer); ssState.vadTimer = null; }
     if (ssState.healthTimer) { clearInterval(ssState.healthTimer); ssState.healthTimer = null; }
     if (ssState.timerInterval) { clearInterval(ssState.timerInterval); ssState.timerInterval = null; }
+    if (ssState._lsSyncTimer) { clearTimeout(ssState._lsSyncTimer); ssState._lsSyncTimer = null; }
+    ssState._lastLsSyncSig = "";
+    ssState._pendingLsSyncPayload = null;
   }
 
   function ssSyncNativeSessionMeta() {
@@ -1146,10 +1149,14 @@
             return;
           }
           var _prevRmEdge = ssState.activeRoom;
+          // [v158 EXACT LISTENER SYNC]: Accept Host's fresher listenersSyncedAt count/list (goes UP or DOWN cleanly — never frozen at stale max!)
           if (_prevRmEdge && _prevRmEdge.id === rd.id) {
-            rd.listenerCount = Math.max(Number(rd.listenerCount || 0), Number(_prevRmEdge.listenerCount || 0));
-            if ((!Array.isArray(rd.listenersPreview) || !rd.listenersPreview.length) && Array.isArray(_prevRmEdge.listenersPreview) && _prevRmEdge.listenersPreview.length) {
+            var _newLsTs = Number(rd.listenersSyncedAt || 0);
+            var _oldLsTs = Number(_prevRmEdge.listenersSyncedAt || 0);
+            if (!_newLsTs && _oldLsTs && Array.isArray(_prevRmEdge.listenersPreview)) {
+              rd.listenerCount = Number(_prevRmEdge.listenerCount || 0);
               rd.listenersPreview = _prevRmEdge.listenersPreview;
+              rd.listenersSyncedAt = _oldLsTs;
             }
           }
           ssState.activeRoom = rd;
@@ -1511,16 +1518,42 @@
             }
           });
           ssState.participants = map;
-          // Host mirrors compact listenerCount + top 24 listener names onto room doc (debounced 18s) for Edge Broadcast!
-          if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId]) {
-            var lsListH = Object.keys(map).map(function(k) { return map[k]; }).filter(function(p) { return p && p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; });
+          // [v158 UNIFIED LISTENER BROADCAST]: Host (or Co-Host if Host silent >25s) mirrors exact listenerCount + top 30 listeners (with avatar & handRaised)
+          // to BOTH shared Cloudflare KV (/sfu/room/meta) AND Firestore room doc (1.5s first-change / 10s burst trailing debounce -> quota-safe!)
+          var _canMirrorLs = (ssState.myRole === "host") || (ssState.myRole === "cohost" && (!ssState.activeRoom || !ssState.activeRoom.listenersSyncedAt || (ssServerNow() - Number(ssState.activeRoom.listenersSyncedAt)) > 25000));
+          if (_canMirrorLs && !ssState.endedRoomIds[roomId]) {
+            var lsListH = Object.keys(map).map(function(k) { return map[k]; })
+              .filter(function(p) { return p && p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; })
+              .sort(function(a, b) { return String(a.peerId || "").localeCompare(String(b.peerId || "")); });
             var lsCntH = lsListH.length;
-            var nowLsM = Date.now();
-            if (lsCntH !== Number((ssState.activeRoom && ssState.activeRoom.listenerCount) || -1) && (!ssState._lastLsSyncAt || (nowLsM - ssState._lastLsSyncAt) > 18000)) {
-              ssState._lastLsSyncAt = nowLsM;
-              var lsPrev = lsListH.slice(0, 24).map(function(x) { return { peerId: x.peerId, name: x.name || "श्रोता" }; });
-              // [v127 ZERO-FANOUT]: Broadcast listenerCount/preview via FREE Cloudflare Edge RAM ONLY (0 Firestore writes & 0 speaker fan-out reads!)
-              ssSyncRoomMetaToEdge({ listenerCount: lsCntH, listenersPreview: lsPrev });
+            var lsPrev = lsListH.slice(0, 30).map(function(x) {
+              var lpObj = { peerId: x.peerId, name: x.name || "श्रोता", handRaised: !!x.handRaised };
+              if (x.photo && /^https?:\/\//i.test(String(x.photo))) lpObj.photo = String(x.photo).slice(0, 260);
+              return lpObj;
+            });
+            var lsSigNow = lsCntH + "|" + lsPrev.map(function(x) { return x.peerId + ":" + x.name + ":" + (x.handRaised ? 1 : 0); }).join(",");
+            if (lsSigNow !== ssState._lastLsSyncSig) {
+              ssState._pendingLsSyncPayload = { listenerCount: lsCntH, listenersPreview: lsPrev, sig: lsSigNow };
+              if (!ssState._lsSyncTimer) {
+                var waitLsMs = (!ssState._lastLsSyncAt || (Date.now() - ssState._lastLsSyncAt) > 10000) ? 1500 : 10000;
+                ssState._lsSyncTimer = setTimeout(function() {
+                  ssState._lsSyncTimer = null;
+                  var payL = ssState._pendingLsSyncPayload;
+                  if (!payL || ssState.activeRoomId !== roomId || ssState.endedRoomIds[roomId]) return;
+                  var syncTsL = ssServerNow();
+                  ssState._lastLsSyncAt = Date.now();
+                  ssState._lastLsSyncSig = payL.sig;
+                  if (ssState.activeRoom) {
+                    ssState.activeRoom.listenerCount = payL.listenerCount;
+                    ssState.activeRoom.listenersPreview = payL.listenersPreview;
+                    ssState.activeRoom.listenersSyncedAt = syncTsL;
+                  }
+                  ssSyncRoomMetaToEdge({ listenerCount: payL.listenerCount, listenersPreview: payL.listenersPreview, listenersSyncedAt: syncTsL });
+                  if (roomRef) {
+                    roomRef.set({ listenerCount: payL.listenerCount, listenersPreview: payL.listenersPreview, listenersSyncedAt: syncTsL }, { merge: true }).catch(function() {});
+                  }
+                }, waitLsMs);
+              }
             }
           }
           syncWebRTCPeers();

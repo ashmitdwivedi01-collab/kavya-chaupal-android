@@ -1102,22 +1102,39 @@
             uiDirtySrv = true;
           }
           if (Array.isArray(jS.listenersPreview)) {
-            var prevLpSig = JSON.stringify((ssState.activeRoom.listenersPreview || []).map(function(x){ return x && x.peerId; }));
-            var nextLpSig = JSON.stringify(jS.listenersPreview.map(function(x){ return x && x.peerId; }));
+            var prevLpSig = JSON.stringify((ssState.activeRoom.listenersPreview || []).map(function(x){ return x && (x.peerId + ":" + (x.name || "") + ":" + (x.handRaised ? 1 : 0)); }));
+            var nextLpSig = JSON.stringify(jS.listenersPreview.map(function(x){ return x && (x.peerId + ":" + (x.name || "") + ":" + (x.handRaised ? 1 : 0)); }));
             ssState.activeRoom.listenersPreview = jS.listenersPreview;
+            if (jS.listenersSyncedAt) ssState.activeRoom.listenersSyncedAt = Number(jS.listenersSyncedAt);
             if (prevLpSig !== nextLpSig) uiDirtySrv = true;
+            // [v158 SYNCED LISTENER PRUNE]: Keep non-moderator ssState.participants strictly aligned with authoritative listenersPreview!
+            var liveLsMap = {};
+            var stgMapS = (jS.stageSpeakers && typeof jS.stageSpeakers === "object") ? jS.stageSpeakers : {};
             jS.listenersPreview.forEach(function(lpE) {
-              if (!lpE || !lpE.peerId || lpE.peerId === ssState.myPeerId) return;
+              if (!lpE || !lpE.peerId || stgMapS[lpE.peerId]) return;
+              liveLsMap[lpE.peerId] = true;
+              if (lpE.peerId === ssState.myPeerId) return;
               if (ssState._explicitLeftIds && ssState._explicitLeftIds[lpE.peerId]) return;
               var exL = ssState.participants[lpE.peerId];
               if (!exL) {
-                ssState.participants[lpE.peerId] = { peerId: lpE.peerId, name: lpE.name || "श्रोता", role: "listener", handRaised: !!lpE.handRaised, present: true, lastSeen: Number(lpE.lastSeen || ssServerNow()) };
+                ssState.participants[lpE.peerId] = { peerId: lpE.peerId, name: lpE.name || "श्रोता", photo: lpE.photo || "", role: "listener", handRaised: !!lpE.handRaised, present: true, lastSeen: Number(lpE.lastSeen || ssServerNow()) };
                 uiDirtySrv = true;
-              } else if (exL.role === "listener" && typeof lpE.handRaised === "boolean" && !!exL.handRaised !== !!lpE.handRaised) {
-                exL.handRaised = !!lpE.handRaised;
-                uiDirtySrv = true;
+              } else if (exL.role === "listener") {
+                if (lpE.name && lpE.name !== "श्रोता" && exL.name !== lpE.name) { exL.name = lpE.name; uiDirtySrv = true; }
+                if (lpE.photo && !exL.photo) { exL.photo = lpE.photo; uiDirtySrv = true; }
+                if (typeof lpE.handRaised === "boolean" && !!exL.handRaised !== !!lpE.handRaised) { exL.handRaised = !!lpE.handRaised; uiDirtySrv = true; }
               }
             });
+            if (!ssState.unsubParts) {
+              Object.keys(ssState.participants || {}).forEach(function(pKeyL) {
+                if (pKeyL === ssState.myPeerId) return;
+                var pObjL = ssState.participants[pKeyL];
+                if (pObjL && pObjL.role === "listener" && !liveLsMap[pKeyL]) {
+                  delete ssState.participants[pKeyL];
+                  uiDirtySrv = true;
+                }
+              });
+            }
           }
           if (_isListenerEng) {
             if (jS.pinnedText !== undefined && jS.pinnedText !== ssState.activeRoom.pinnedText) {

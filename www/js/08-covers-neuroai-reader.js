@@ -1815,16 +1815,21 @@
         var hits = (d && d.query && Array.isArray(d.query.search)) ? d.query.search : [];
         if (!hits.length) return "";
         var qWords = cleanQ.split(/\s+/).filter(function(w) { return w.length >= 2; });
+        // [v158 ANTI-MISMATCH & ANTI-VANDALISM WIKIPEDIA GUARD]: Reject unrelated trains/films/stations & partial-word misses on factual QA!
+        var isFactQa = /राजधानी|प्रधानमंत्री|राष्ट्रपति|मुख्यमंत्री|कब|कितने|कौन|क्या है|कहाँ है/.test(rawQ);
         var scored = hits.map(function(h) {
           var t = String((h && h.title) || "");
           var sc = 0;
           if (isWhyHowQ && /सरकार|संविधान|चुनाव|मंत्रालय|बजट|यातायात|रेलवे|वायुसेना/.test(t)) sc -= 100;
-          if (t === cleanQ) sc += 50;
-          qWords.forEach(function(w) { if (t.indexOf(w) !== -1) sc += 10; });
+          if (/एक्सप्रेस|ट्रेन|रेल|स्टेशन|फ़िल्म|फिल्म|मूवी|धारावाहिक|सीरियल|एल्बम/.test(t) && !/एक्सप्रेस|ट्रेन|रेल|स्टेशन|फ़िल्म|फिल्म|मूवी/.test(rawQ)) sc -= 120;
+          if (t === cleanQ) sc += 60;
+          var matchedWords = 0;
+          qWords.forEach(function(w) { if (t.indexOf(w) !== -1) { sc += 12; matchedWords++; } });
+          if (isFactQa && qWords.length >= 2 && matchedWords < qWords.length) sc -= 80;
           sc -= Math.min(20, Math.floor(t.length / 4));
           return { hit: h, score: sc };
         }).sort(function(a, b) { return b.score - a.score; });
-        var best = (scored[0] && (!isWhyHowQ || scored[0].score > 0)) ? scored[0].hit : null;
+        var best = (scored[0] && scored[0].score > 0) ? scored[0].hit : null;
         if (!best || !best.title) return "";
         var title = best.title;
         if (wantNameSec || wantHistSec) {
@@ -1858,6 +1863,7 @@
           .then(function(r2) { return r2.ok ? r2.json() : null; })
           .then(function(sum) {
             if (!sum || !sum.extract) return "";
+            if (/मै\s+.*चुका|मैं\s+.*सफर|मेरा नाम|अछि\s+रेल|बहुत आरामदायक/.test(sum.extract)) return "";
             return "📚 **" + sum.title + "** (हिन्दी विश्वकोश सन्दर्भ):\n\n" + sum.extract;
           });
       })
@@ -1995,22 +2001,22 @@
       }
     }
 
-    // 5. [v149 ZERO-QUOTA PRIORITY CHAIN]: On-Device Nano AI (₹0) -> Smart Section-Targeted Wikipedia (₹0, unlimited!) -> Workers AI (last resort, cached 30d!) -> Gemini link!
+    // 5. [v158 ACCURATE AI-FIRST CHAIN]: On-Device Nano AI -> Real Scholarly LLM (/ai/chat: CF Llama-3.1-8B + 3.2-3B + R2/Edge cache + Groq) -> Anti-Vandalism Wikipedia Fallback -> Gemini!
     kcTryBrowserNanoAI(q).then(function(nanoAns) {
       if (nanoAns) {
         finish("⚡ **ऑन-डिवाइस न्यूरो-AI उत्तर:**\n\n" + nanoAns);
         return;
       }
-      kcFetchHindiWikipedia(q).then(function(wikiAns) {
-        if (wikiAns) {
-          finish(wikiAns);
+      kcAskWorkerNeuroAi(q).then(function(llmAns) {
+        if (llmAns) {
+          finish("✨ **काव्य चौपाल न्यूरो-AI उत्तर:**\n\n" + llmAns);
           return;
         }
-        kcAskWorkerNeuroAi(q).then(function(llmAns) {
-          if (llmAns) {
-            finish("✨ **काव्य चौपाल न्यूरो-AI उत्तर:**\n\n" + llmAns);
+        kcFetchHindiWikipedia(q).then(function(wikiAns) {
+          if (wikiAns) {
+            finish(wikiAns);
           } else {
-            finish("✨ **काव्य चौपाल न्यूरो-AI:**\nइस विषय पर सटीक विश्वकोश सन्दर्भ अभी उपलब्ध नहीं मिला। साहित्यिक शब्दार्थ हेतु **📖 महा-शब्दकोश**, तुकान्त हेतु **🔤 तुकान्त लैब**, अथवा गहन विमर्श हेतु नीचे **Google Gemini में खोलें** बटन उपयोग करें।");
+            finish("✨ **काव्य चौपाल न्यूरो-AI:**\nइस प्रश्न का सटीक उत्तर अभी सर्वर से प्राप्त नहीं हो सका। कृपया कुछ क्षण बाद पुनः पूछें या नीचे **Google Gemini में खोलें** बटन का उपयोग करें।");
           }
         });
       });

@@ -1753,7 +1753,8 @@ function initFirebaseSync() {
       kcOneShotCollection("social_users", "socialUsers", "updatedAt", 100);
       kcOneShotCollection("messages", "messages", "createdAt", 60);
       if (forceNow && typeof window.kcRefreshCloudCatalogNow === "function") {
-        window.kcRefreshCloudCatalogNow(true).catch(function() {});
+        // [v160 ZERO-REBUILD-STORM]: Use ETag/KV revalidation (false -> 0 Firestore reads; every save/delete already upserts KV in place!)
+        window.kcRefreshCloudCatalogNow(false).catch(function() {});
       }
       if (typeof window.kcLoadAdminTelemetryLogsNow === "function") {
         try { window.kcLoadAdminTelemetryLogsNow(forceNow); } catch (e) {}

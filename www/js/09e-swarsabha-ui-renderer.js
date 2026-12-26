@@ -53,12 +53,40 @@
     var roleRank = { host: 1, cohost: 2, speaker: 3, listener: 4 };
     var speakers = allParts.filter(function(p) { return p.role === "host" || p.role === "cohost" || p.role === "speaker"; })
       .sort(function(a, b) { return ((roleRank[a.role] || 9) - (roleRank[b.role] || 9)) || String(a.peerId || "").localeCompare(String(b.peerId || "")); });
-    var listeners = allParts.filter(function(p) { return p.role !== "host" && p.role !== "cohost" && p.role !== "speaker"; });
-    if (room && Array.isArray(room.listenersPreview) && room.listenersPreview.length) {
-      var seenLs = {}; speakers.forEach(function(sX) { if (sX && sX.peerId) seenLs[sX.peerId] = true; }); listeners.forEach(function(x) { if (x && x.peerId) seenLs[x.peerId] = true; });
-      room.listenersPreview.forEach(function(lp) { if (lp && lp.peerId && !seenLs[lp.peerId]) { seenLs[lp.peerId] = true; listeners.push({ peerId: lp.peerId, name: lp.name || "श्रोता", role: "listener", handRaised: !!lp.handRaised }); } });
+    // [v158 EXACT LISTENER RENDER]: Non-moderators render Host's authoritative synced listenersPreview directly (with avatar/handRaised & zero stage duplicates)!
+    var spIdSet = {};
+    speakers.forEach(function(sX) { if (sX && sX.peerId) spIdSet[sX.peerId] = true; });
+    var listeners = [];
+    var seenLs = {};
+    if (!ssState.unsubParts && room && Array.isArray(room.listenersPreview) && room.listenersSyncedAt) {
+      room.listenersPreview.forEach(function(lp) {
+        if (!lp || !lp.peerId || spIdSet[lp.peerId] || seenLs[lp.peerId]) return;
+        seenLs[lp.peerId] = true;
+        var locL = ssState.participants[lp.peerId];
+        listeners.push({ peerId: lp.peerId, name: lp.name || (locL && locL.name) || "श्रोता", photo: lp.photo || (locL && locL.photo) || "", role: "listener", handRaised: !!lp.handRaised });
+      });
+      if (!amSpeaker && ssState.myPeerId && !spIdSet[ssState.myPeerId] && !seenLs[ssState.myPeerId] && ssState.participants[ssState.myPeerId]) {
+        seenLs[ssState.myPeerId] = true;
+        listeners.push(ssState.participants[ssState.myPeerId]);
+      }
+    } else {
+      allParts.forEach(function(p) {
+        if (!p || !p.peerId || spIdSet[p.peerId] || seenLs[p.peerId]) return;
+        if (p.role === "host" || p.role === "cohost" || p.role === "speaker") return;
+        seenLs[p.peerId] = true;
+        listeners.push(p);
+      });
+      if (room && Array.isArray(room.listenersPreview) && room.listenersPreview.length) {
+        room.listenersPreview.forEach(function(lp) {
+          if (!lp || !lp.peerId || spIdSet[lp.peerId] || seenLs[lp.peerId]) return;
+          seenLs[lp.peerId] = true;
+          listeners.push({ peerId: lp.peerId, name: lp.name || "श्रोता", photo: lp.photo || "", role: "listener", handRaised: !!lp.handRaised });
+        });
+      }
     }
-    var displayListenerCount = Math.max(listeners.length, Number((room && room.listenerCount) || 0));
+    var displayListenerCount = (room && room.listenersSyncedAt && !ssState.unsubParts)
+      ? Math.max(listeners.length, Number(room.listenerCount || 0))
+      : listeners.length;
     var raisedHands = allParts.filter(function(p) { return p && p.handRaised; });
 
     if (sub) sub.textContent = room.title + " • " + speakers.length + " मंच पर • " + displayListenerCount + " श्रोता";

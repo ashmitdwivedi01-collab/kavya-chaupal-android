@@ -901,7 +901,8 @@
     var me = getActiveEmail();
     if (me) fetchProfileDirectlyFromFirestore(me);
     try {
-      if (typeof window.kcRefreshCloudCatalogNow === "function") window.kcRefreshCloudCatalogNow(true);
+      // [v160 ZERO-REBUILD-STORM]: Pull-to-refresh revalidates against Worker Edge/KV (0 Firestore reads instead of 800-read ?fresh=1 storm!)
+      if (typeof window.kcRefreshCloudCatalogNow === "function") window.kcRefreshCloudCatalogNow(false);
       else if (typeof loadFromFirebase === "function") loadFromFirebase(true);
       else if (typeof syncAllData === "function") syncAllData();
     } catch (e) {}

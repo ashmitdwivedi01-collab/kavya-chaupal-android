@@ -2125,8 +2125,11 @@ function saveSettingsForm() {
 
     syncConferenceConfigFromSettings();
 
-    // Strip any undefined values so Firestore .set() never rejects the document
+    // [v160 SECRET-PRESERVE]: Strip undefined & blank server-side secret keys so Admin saving title/logo NEVER wipes hidden API keys!
     var cleanSettings = state.settings; try { cleanSettings = JSON.parse(JSON.stringify(state.settings)); } catch (e) {}
+    ["geminiApiKey", "groqApiKey", "hfApiTokens", "hordeApiKey", "sfuApiKey"].forEach(function(sk) {
+      if (cleanSettings && Object.prototype.hasOwnProperty.call(cleanSettings, sk) && String(cleanSettings[sk] || "").trim() === "") delete cleanSettings[sk];
+    });
     if (typeof saveLocalCache === "function") saveLocalCache();
 
     cloudSaveDoc("settings", "settings", cleanSettings).then(function(ok) {
