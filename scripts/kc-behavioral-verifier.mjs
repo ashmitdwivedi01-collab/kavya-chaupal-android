@@ -107,6 +107,16 @@ function runSuite1_I18nDatesPanchamakshar() {
   assertOk(foundMap["प्रसंसा"] === "प्रशंसा", "SpellProof FAIL: anusvara correction प्रसंसा -> प्रशंसा (infinite-loop guard!)");
   assertOk(foundMap["क्योकि"] === "क्योंकि", "SpellProof FAIL: anusvara correction क्योकि -> क्योंकि");
   assertOk(foundMap["संबध"] === "सम्बन्ध", "SpellProof FAIL: संबध -> सम्बन्ध");
+  // [v158] Real-poem spelling errors reported in screenshots (सुचितामय, स्वेत, सम्यक, हंसावाहिनि, महासक्ति, प्रकासमय) + ZERO false positive on श्रोता!
+  const realPoemIssues = ctx.kcAnalyzePoemSpelling("वर दो माता", "सुचितामय सद्भाव अमर दे\nसम्यक सम्भावना मुखर दे\nस्वेत वर्ण हे! हंसावाहिनि\nमहासक्ति और प्रकासमय पथ पर श्रोता बैठे हैं", "हिन्दी");
+  const realMap = Object.fromEntries(realPoemIssues.map(x => [x.wrong, x.right]));
+  assertOk(realMap["सुचितामय"] === "शुचितामय", "SpellProof [v158] FAIL: सुचितामय -> शुचितामय");
+  assertOk(realMap["स्वेत"] === "श्वेत", "SpellProof [v158] FAIL: स्वेत -> श्वेत");
+  assertOk(realMap["सम्यक"] === "सम्यक्", "SpellProof [v158] FAIL: सम्यक -> सम्यक्");
+  assertOk(realMap["हंसावाहिनि"] === "हंसवाहिनी", "SpellProof [v158] FAIL: हंसावाहिनि -> हंसवाहिनी");
+  assertOk(realMap["महासक्ति"] === "महाशक्ति", "SpellProof [v158] FAIL: compound महासक्ति -> महाशक्ति");
+  assertOk(realMap["प्रकासमय"] === "प्रकाशमय", "SpellProof [v158] FAIL: compound प्रकासमय -> प्रकाशमय");
+  assertOk(!realMap["श्रोता"], "SpellProof [v158] FALSE POSITIVE on valid word श्रोता!");
   // Zero false positives on valid Avadhi/Braj/Classical Hindi poetry!
   const spClean = ctx.kcAnalyzePoemSpelling(
     "सनेह और परदेस",
@@ -154,6 +164,8 @@ function runSuite1_I18nDatesPanchamakshar() {
   }
   const vUtt = dCtx.KC_MAHA_DICT_API.lookupLocal("उत्तिष्ठ");
   assertOk(vUtt && Array.isArray(vUtt.s) && vUtt.s.length >= 2, "Dict [v149] FAIL: HIGH_PRECISION उत्तिष्ठ missing Sanskrit array!");
+  const vAkh = dCtx.KC_MAHA_DICT_API.lookupLocal("अखबार");
+  assertOk(vAkh && vAkh.m.includes("समाचार") && !vAkh.m.includes("अल्जीरिया") && Array.isArray(vAkh.s) && vAkh.s.length >= 2, "Dict [v158] FAIL: अखबार must show समाचार-पत्र meaning (NOT Algeria!) + Sanskrit!");
 
 
   // 1B. Zero half-word Devanagari+Latin corruption across ALL index.html visible strings + tricky sentences
