@@ -1252,3 +1252,5 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   background: rgba(91, 17, 24, 0.55);
   border: 1px solid rgba(247, 220, 139, 0.4);
 }
+/* [v158 ZERO-ACCIDENTAL-COPY-POPUP]: Prevent Android WebView text-selection bar when tapping Swar-Sabha tiles/controls */
+.ss-avatar-tile, .ss-listener-chip, .ss-hdr-pill, .ss-react-chip, .ss-dock-btn, .ss-stage-grid, .ss-listeners-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
