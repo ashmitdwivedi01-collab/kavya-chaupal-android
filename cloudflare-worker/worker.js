@@ -94,8 +94,18 @@ async function handleCatalog(part,req,env,ctx){
     return new Response(b,{status:200,headers:Object.assign({},CORS,{"Cache-Control":cc,"ETag":et,"X-KC-Cache":x})});
   };
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
-  // [v131 FRESH-REFRESH SHIELD]: Coalesce/rate-limit manual ?fresh=1 bursts to max 1 rebuild per 30s (Admin saves/deletes still zero _mc[part].t immediately!)
+  // [v160 GLOBAL FRESH-REFRESH SHIELD]: Coalesce manual ?fresh=1 bursts across ALL Cloudflare POPs (30s RAM + 5-min KV cooldown so anonymous ?fresh=1 can NEVER drain Firestore quota!)
   if(fresh&&_mc[part].b&&(now-_mc[part].t)<30000)return mk(_mc[part].b,"HIT-FRESH-COOLDOWN");
+  if(fresh&&env&&env.KC_BHAV_KV){
+    try{
+      const mFreshRaw=await env.KC_BHAV_KV.get(`catalog_meta_${part}`);
+      const mFreshTs=mFreshRaw?Number(mFreshRaw):0;
+      if(mFreshTs>0&&(now-mFreshTs)<300000){
+        const kvFr=await env.KC_BHAV_KV.get(`catalog_backup_${part}`);
+        if(kvFr&&kvFr.length>40){_mc[part]={b:kvFr,t:now};return mk(kvFr,"HIT-FRESH-COOLDOWN");}
+      }
+    }catch(eFrKv){}
+  }
   let ec=null;try{ec=caches.default;}catch(e){}
   if(!fresh&&ec){const h=await ec.match(ck);if(h){const txt=await h.text();_mc[part]={b:txt,t:now};return mk(txt,"HIT-EDGE");}}
   // GLOBAL KV-FIRST SHIELD (4-hour TTL across ALL Cloudflare PoPs -> cuts 90%+ daily Firestore reads!)
@@ -179,7 +189,10 @@ async function handleCatalog(part,req,env,ctx){
           if(typeof pm.customCover==="string"&&pm.customCover.indexOf("data:image/")===0&&pm.bhavImage===pm.customCover)pm.bhavImage="";
         }
       }
-      pay={ok:true,part:"core",cachedAt:now,poemsCount:poems.length,poetsCount:poets.length,poemsComplete:!poemsMeta.truncated,poetsComplete:!poetsMeta.truncated,settings:settings||null,poems,poets,admins,analyticsStats:analyticsStats||null,analyticsDaily,customRiddles,customSahityakars};
+      // [v160/v161 ZERO-SECRET-LEAK]: Strip server-side API keys from public /catalog/core settings (keep client WebRTC customTurnCredential intact so custom TURN never breaks calls!)
+      let safeSettings=settings?Object.assign({},settings):null;
+      if(safeSettings){for(const sk of ["geminiApiKey","groqApiKey","hfApiTokens","hordeApiKey","sfuApiKey"])delete safeSettings[sk];}
+      pay={ok:true,part:"core",cachedAt:now,poemsCount:poems.length,poetsCount:poets.length,poemsComplete:!poemsMeta.truncated,poetsComplete:!poetsMeta.truncated,settings:safeSettings,poems,poets,admins,analyticsStats:analyticsStats||null,analyticsDaily,customRiddles,customSahityakars};
     }else{
       const[events,videos,ebooks,competition,comments,follows,socialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh]=await Promise.all([
         listPlain(p,tk,"kavya_chaupal_data/events/items",2,120,fe).catch(()=>[]),
@@ -195,7 +208,9 @@ async function handleCatalog(part,req,env,ctx){
         listPlain(p,tk,"kavya_chaupal_data/shabdakosh/items",4,300,fe).catch(()=>[])
       ]);
       if(fe.length>=3&&!events.length&&!videos.length&&!socialUsers.length)return await serveStaleOn429(fe);
-      pay={ok:true,part:"extra",cachedAt:now,events,videos,ebooks,competition:competition||null,comments,follows,socialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh};
+      // [v160 ZERO-FCM-TOKEN-LEAK]: Strip private device fcmToken from public /catalog/extra socialUsers!
+      const safeSocialUsers=Array.isArray(socialUsers)?socialUsers.map(u=>{if(!u||typeof u!=="object")return u;if(!u.fcmToken)return u;const c=Object.assign({},u);delete c.fcmToken;return c;}):[];
+      pay={ok:true,part:"extra",cachedAt:now,events,videos,ebooks,competition:competition||null,comments,follows,socialUsers:safeSocialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh};
     }
     const bs=JSON.stringify(pay);
     const resp=mk(bs,isTruncated?"MISS-PARTIAL":"MISS-REFRESHED");
@@ -291,9 +306,11 @@ async function handleAdminSaveDoc(req,env,ctx){
   }
 
   const sa=getSA(env),tk=await getTok(sa);
+  const _secSetKeys={geminiApiKey:1,groqApiKey:1,hfApiTokens:1,hordeApiKey:1,sfuApiKey:1};
   const fields={};
   for(const [k,v] of Object.entries(data)){
     if(v===undefined)continue;
+    if(section==="settings"&&_secSetKeys[k]&&String(v||"").trim()==="")continue;
     fields[k]=kcJsToFsValue(v);
   }
   const docPath=(section==="settings"||section==="competition")
@@ -485,6 +502,7 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   const arrK = secKeyMap[section];
   if (!arrK) return false;
   const cleanDoc = Object.assign({}, docObj);
+  if (section === "social_users") delete cleanDoc.fcmToken;
   // [v153 COVER-SAFE UPSERT]: Omit stripped oversized data: URIs and never overwrite an existing HTTPS cover URL with empty ""!
   const covKeys = ["bhavImage", "customCover", "aiBhavImage"];
   for (const ck of covKeys) {
@@ -851,7 +869,25 @@ async function resolveFb(req){
   try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));await caches.default.put(ck,resp.clone());}catch(e){}
   return resp;
 }
+// [v160 UNIFIED PER-IP RATE LIMITER]: Stops anonymous quota/neuron/spam drain without breaking any client or old APK!
+const _kcGenericRateMaps = new Map();
+function kcCheckRateLimit(bucket, req, maxHits, windowMs) {
+  let mp = _kcGenericRateMaps.get(bucket);
+  if (!mp) { mp = new Map(); _kcGenericRateMaps.set(bucket, mp); }
+  const ip = String((req && (req.headers.get("CF-Connecting-IP") || req.headers.get("x-forwarded-for"))) || "anon").split(",")[0].trim().slice(0, 64);
+  const now = Date.now();
+  if (mp.size > 400) {
+    for (const [k, v] of mp.entries()) { if (!v || (now - v.s) > windowMs) mp.delete(k); }
+  }
+  let ent = mp.get(ip);
+  if (!ent || (now - ent.s) > windowMs) ent = { s: now, c: 0 };
+  if (ent.c >= maxHits) return false;
+  ent.c++;
+  mp.set(ip, ent);
+  return true;
+}
 async function uploadR2(req,env){
+  if(!kcCheckRateLimit("r2_up",req,25,600000))return jr({ok:false,error:"rate_limited"},429);
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"r2_not_bound"},501);if(!req.body)return jr({ok:false,error:"empty_body"},400);
   const u=new URL(req.url),fl=(u.searchParams.get("folder")||"media").replace(/[^a-zA-Z0-9_/-]/g,"").replace(/^\/+|\/+$/g,"")||"media",nm=(u.searchParams.get("name")||("file_"+Date.now())).replace(/[^a-zA-Z0-9._-]/g,"_"),ct=req.headers.get("Content-Type")||"application/octet-stream";
   if(Number(req.headers.get("Content-Length")||0)>99614720)return jr({ok:false,error:"file_too_large_max_95mb"},413);
@@ -923,8 +959,13 @@ async function getWt(host,t,allowSearch=false){
   };
   let wt=await grab(t);
   if(!wt&&allowSearch){
-    const sr=await fTo(`https://${host}/w/api.php?action=query&list=search&srlimit=2&format=json&srsearch=${encodeURIComponent(t)}`,{headers:hdr},3500);
-    if(sr.ok){const sd=await sr.json().catch(()=>null),hits=(sd&&sd.query&&sd.query.search)||[];if(hits[0]&&hits[0].title)wt=await grab(hits[0].title);}
+    const sr=await fTo(`https://${host}/w/api.php?action=query&list=search&srlimit=5&format=json&srsearch=${encodeURIComponent(t)}`,{headers:hdr},3500);
+    if(sr.ok){
+      const sd=await sr.json().catch(()=>null),hits=(sd&&sd.query&&sd.query.search)||[];
+      const tFlat=normNuq(t).replace(/\u093C/g,"").trim().toLowerCase();
+      const exactHit=hits.find(h=>h&&h.title&&normNuq(h.title).replace(/\u093C/g,"").trim().toLowerCase()===tFlat);
+      if(exactHit&&exactHit.title)wt=await grab(exactHit.title);
+    }
   }
   return wt;
 }
@@ -1035,7 +1076,7 @@ async function getWikidataTrilingual(q){
 const kcDictR2Key=k=>{
   let h=2166136261;const s=String(k||"").toLowerCase();
   for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
-  return `dict/v3/${(h>>>0).toString(36)}_${s.length}.json`;
+  return `dict/v4/${(h>>>0).toString(36)}_${s.length}.json`;
 };
 async function handleDictShard(req,env,ctx,rawKey){
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"shards_not_hosted"},404);
@@ -1059,9 +1100,9 @@ async function lookupDict(req,env,ctx){
   const q=normNuq(new URL(req.url).searchParams.get("q")||"").replace(/[।॥,|!?;:"“”‘’()—–\[\]\/\\.]+/g,"").trim().slice(0,60);
   if(!q)return jr({ok:false,error:"empty_query"},400);
   const qNorm=q.replace(/श्रृ/g,"शृ").replace(/ङ्(?=[कखगघ])/g,"ं").replace(/ञ्(?=[चछजझ])/g,"ं").replace(/ण्(?=[टठडढ])/g,"ं").replace(/न्(?=[तथदध])/g,"ं").replace(/म्(?=[पफबभ])/g,"ं");
-  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=14&q="+encodeURIComponent(qNorm.toLowerCase());
+  const cu=new URL(req.url);cu.pathname="/dict/lookup";cu.search="?v=15&q="+encodeURIComponent(qNorm.toLowerCase());
   const r2DictKey=kcDictR2Key(qNorm);
-  const kvDictKey="dict_v2_"+qNorm.toLowerCase().slice(0,48);
+  const kvDictKey="dict_v3_"+qNorm.toLowerCase().slice(0,48);
   const kvDictKeyV1="dict_v1_"+qNorm.toLowerCase().slice(0,48);
   const ck=new Request(cu.toString(),{method:"GET"});let ec=null;try{ec=caches.default;}catch(e){}
   if(ec){const h=await ec.match(ck);if(h)return new Response(await h.text(),{status:200,headers:Object.assign({},CORS,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Dict-Cache":"HIT-EDGE"})});}
@@ -1085,7 +1126,7 @@ async function lookupDict(req,env,ctx){
       const kvHit=(await env.KC_BHAV_KV.get(kvDictKey))||(await env.KC_BHAV_KV.get(kvDictKeyV1));
       if(kvHit){
         const parsedKv=JSON.parse(kvHit);
-        if(parsedKv&&parsedKv.meaning){
+        if(parsedKv&&parsedKv.meaning&&!String(parsedKv.source||"").includes("विकीडेटा")){
           const rpKv=jr(Object.assign({ok:true,found:true,word:q,sanskritSyns:Array.isArray(parsedKv.sanskritSyns)?parsedKv.sanskritSyns:[]},parsedKv),200,{"Cache-Control":"public, max-age=604800, s-maxage=2592000","X-KC-Dict-Cache":"HIT-KV"});
           if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rpKv.clone()).catch(()=>{}));
           return rpKv;
@@ -1101,30 +1142,30 @@ async function lookupDict(req,env,ctx){
       return rp;
     }
   }catch(e){}
-  // [v149 ZERO-KEY OPEN WIKIMEDIA LAYER]: Wiktionary (hi/sa/ur/en) + Wikidata (hi/sa/ur) + Wikipedia + FreeDictAPI — UNLIMITED & ₹0!
-  const[w1,w2,urW,saW,ew,wk,fda,wd]=await Promise.all([
+  // [v159 ZERO-WASTE DICTIONARY LAYER]: Removed unused Wikidata double-fetch (saves 2 external subrequests & up to 6s per miss!)
+  const[w1,w2,urW,saW,ew,wk,fda]=await Promise.all([
     !isAr?getWt("hi.wiktionary.org",qNorm,true).catch(()=>""):Promise.resolve(""),
     (!isAr&&nn!==qNorm)?getWt("hi.wiktionary.org",nn).catch(()=>""):Promise.resolve(""),
     isAr?getWt("ur.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     (!isLat&&!isAr)?getWt("sa.wiktionary.org",q,true).catch(()=>""):Promise.resolve(""),
     getWt("en.wiktionary.org",q).catch(()=>""),
     (!isLat&&!isAr)?getHiWiki(q).catch(()=>""):Promise.resolve(""),
-    getFreeDictApi(isLat?"en":(isAr?"ur":"hi"),q).catch(()=>null),
-    (!isLat)?getWikidataTrilingual(qNorm).catch(()=>null):Promise.resolve(null)
+    getFreeDictApi(isLat?"en":(isAr?"ur":"hi"),q).catch(()=>null)
   ]);
+  // [v158 ZERO-WIKIDATA-POLLUTION DICTIONARY PRIORITY]: NEVER use Wikidata entity descriptions as word meanings!
+  // True Dictionaries FIRST: hi.wiktionary (nuqta-aware) -> sa.wiktionary -> en.wiktionary -> FreeDictAPI -> ur.wiktionary -> stem -> R2-Permanent AI Lexicographer -> Wikipedia LAST!
   const ph=parseHiWt(w1||w2,false),psa=parseHiWt(saW,true),pe=parseEnWt(ew);
-  let meaning=(ph&&ph.meaning)||(psa&&psa.meaning)||(wd&&wd.desc)||"",origin=(ph&&ph.origin)||(psa?"सं":"")||(pe&&pe.origin)||(isAr||isUrduW(q)?"उ":"हिं"),source=(ph&&ph.source)||(psa?"संस्कृत विक्शनरी (CC BY-SA)":(wd&&wd.desc?"विकीडेटा त्रिभाषी कोश (CC0)":"")),antonym=(ph&&ph.antonym)||(psa&&psa.antonym)||"";
-  const syns=[...new Set([...((ph&&ph.syns)||[]),...((psa&&psa.syns)||[]),...((pe&&pe.syns)||[]),...((fda&&fda.syns)||[]),...((wd&&wd.hi)||[])].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,12);
-  let wdUr=[...((wd&&wd.ur)||[])].filter(w=>w&&w!==q&&(/[ऀ-ॿ]/.test(w)||/[\u0600-\u06FF]/.test(w)));
-  if(!meaning&&urW){
-    const urTr=await trGTX(cleanWM(urW.slice(0,400)),"ur","hi").catch(()=>"");
-    if(urTr&&/[ऀ-ॿ]/.test(urTr)){meaning=urTr.slice(0,220);origin="उ";source="उर्दू विक्शनरी (CC BY-SA)";}
-  }
-  if(!meaning&&wk){meaning=wk;source="हिंदी विकिपीडिया साहित्य कोश (CC BY-SA)";}
+  let meaning=(ph&&ph.meaning)||(psa&&psa.meaning)||"",origin=(ph&&ph.origin)||(psa?"सं":"")||(pe&&pe.origin)||(isAr||isUrduW(q)?"उ":"हिं"),source=(ph&&ph.source)||(psa?"संस्कृत विक्शनरी (CC BY-SA)":""),antonym=(ph&&ph.antonym)||(psa&&psa.antonym)||"";
+  const syns=[...new Set([...((ph&&ph.syns)||[]),...((psa&&psa.syns)||[]),...((pe&&pe.syns)||[]),...((fda&&fda.syns)||[])].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,12);
+  let wdUr=[];
   const enDef=(pe&&pe.enMeaning)||(fda&&fda.enMeaning)||"";
   if(!meaning&&enDef){
     const ht=await trGTX(enDef,"en","hi").catch(()=>"");
     if(ht&&/[ऀ-ॿ]/.test(ht)){meaning=ht;source=pe?"अंग्रेज़ी विक्शनरी (CC BY-SA)":"FreeDictionaryAPI / Wiktionary (CC BY-SA)";}
+  }
+  if(!meaning&&urW){
+    const urTr=await trGTX(cleanWM(urW.slice(0,400)),"ur","hi").catch(()=>"");
+    if(urTr&&/[ऀ-ॿ]/.test(urTr)){meaning=urTr.slice(0,220);origin="उ";source="उर्दू विक्शनरी (CC BY-SA)";}
   }
   if(!meaning&&stem&&!isLat&&!isAr){
     const stW=await getWt("hi.wiktionary.org",stem,false).catch(()=>"");
@@ -1132,8 +1173,7 @@ async function lookupDict(req,env,ctx){
     if(pst&&pst.meaning){meaning=`(मूल रूप ‘${stem}’): ${pst.meaning}`;source="हिंदी विक्शनरी रूप-मूल (CC BY-SA)";}
   }
   if(!meaning&&(isLat||isAr)){const hd=await trGTX(q,isAr?"ur":"en","hi").catch(()=>"");if(hd&&/[ऀ-ॿ]/.test(hd)){meaning=hd;origin=isAr?"उ":"अं→हिं";source="विश्व द्विभाषी शब्दकोश";}}
-  // [v149 NEURON-SAFE LAST-RESORT AI]: Invoke Workers AI ONLY when ALL open sources (Wiktionary + Wikidata + Wikipedia + FreeDict) found NO meaning!
-  // Protects daily CF AI neurons for AI Bhav-Chitra poem covers; once found, cached permanently in R2 (or KV fallback)!
+  // [v158 R2-PERMANENT AI LEXICOGRAPHER]: Runs when real dictionaries lacked meaning (cached permanently in R2 dict/v4/ -> 0 repeat burn!)
   let aiSynsSa=[], aiSynsHi=[], aiSynsUr=[];
   if(!meaning&&env&&env.AI&&!kcCfExhausted()){
     try{
@@ -1159,7 +1199,8 @@ async function lookupDict(req,env,ctx){
       }
     }catch(eAiLex){kcCheckCfQuota(eAiLex&&eAiLex.message);}
   }
-  const sanskritSyns=[...new Set([...((psa&&psa.syns)||[]),...((wd&&wd.sa)||[]),...aiSynsSa].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,8);
+  if(!meaning&&wk){meaning=wk;source="हिन्दी विकिपीडिया साहित्य कोश (CC BY-SA)";}
+  const sanskritSyns=[...new Set([...((psa&&psa.syns)||[]),...aiSynsSa].filter(w=>w&&w!==q&&/[ऀ-ॿ]/.test(w)))].slice(0,8);
   const preUr=syns.filter(w=>isUrduW(w)), preHi=syns.filter(w=>!isUrduW(w));
   const urduSyns=[...new Set([...preUr,...wdUr.filter(w=>/[ऀ-ॿ]/.test(w)),...aiSynsUr])].slice(0,8);
   const hindiSyns=[...new Set([...preHi,...aiSynsHi])].slice(0,8);
@@ -1182,18 +1223,46 @@ async function lookupDict(req,env,ctx){
 
 // [v148 SCHOLARLY NEURO-AI CHAT ENDPOINT]: Direct accurate Hindi answers via Cloudflare Workers AI (+ Groq fallback) with 6-hr Edge cache!
 const _aiChatRateMap = new Map();
+// [v159 FULL-TEXT DUAL-FNV CACHE KEY]: Prevents Edge/R2 cache collisions on long prompts (e.g. AI Deep Spelling Review of different poems!)
+function kcAiFullHash(str) {
+  const s = String(str || "");
+  let h1 = 2166136261, h2 = 33554467;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    h1 ^= c; h1 = Math.imul(h1, 16777619);
+    h2 ^= (c + (i & 255)); h2 = Math.imul(h2, 2654435761);
+  }
+  return `${(h1 >>> 0).toString(36)}_${(h2 >>> 0).toString(36)}_${s.length}`;
+}
 async function handleAiChat(req, env, ctx) {
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
-  const q = String(b.q || b.question || "").trim().slice(0, 600);
+  const mode = String((b && b.mode) || "chat").trim().toLowerCase();
+  const q = String(b.q || b.question || "").trim().slice(0, 2400);
   if (!q || q.length < 2) return jr({ ok: false, error: "empty_query" }, 400);
   const normQ = q.toLowerCase().replace(/\s+/g, " ").trim();
+  const fullHash = kcAiFullHash(mode + "|" + normQ);
   const base = new URL(req.url).origin;
-  const ck = new Request(`${base}/ai/chat?v=1&q=${encodeURIComponent(normQ.slice(0, 220))}`, { method: "GET" });
+  const ck = new Request(`${base}/ai/chat?v=2&h=${encodeURIComponent(fullHash)}`, { method: "GET" });
   let ec = null; try { ec = caches.default; } catch (e) {}
   if (ec) {
     const hit = await ec.match(ck);
     if (hit) return new Response(await hit.text(), { status: 200, headers: Object.assign({}, CORS, { "Cache-Control": "public, max-age=2592000", "X-KC-AI-Cache": "HIT-EDGE" }) });
+  }
+  const r2AiKey = `ai_chat/v2/${fullHash}.json`;
+  const allowR2Persist = (mode !== "proofread" && normQ.length <= 180);
+  if (allowR2Persist && env && env.KC_MEDIA_BUCKET) {
+    try {
+      const r2Ai = await env.KC_MEDIA_BUCKET.get(r2AiKey);
+      if (r2Ai) {
+        const txtR2Ai = await r2Ai.text();
+        if (txtR2Ai && txtR2Ai.length > 20) {
+          const rpAiR2 = new Response(txtR2Ai, { status: 200, headers: Object.assign({}, CORS, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "public, max-age=2592000", "X-KC-AI-Cache": "HIT-R2" }) });
+          if (ec && ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(ec.put(ck, rpAiR2.clone()).catch(() => {}));
+          return rpAiR2;
+        }
+      }
+    } catch (eR2Ai) {}
   }
   // [v153 NEURON-ABUSE RATE LIMIT]: Max 15 uncached AI questions per 10 min per IP (cached hits stay unlimited!)
   const ipKey = String(req.headers.get("CF-Connecting-IP") || req.headers.get("x-forwarded-for") || "anon").split(",")[0].trim().slice(0, 64);
@@ -1206,19 +1275,25 @@ async function handleAiChat(req, env, ctx) {
   if (rEnt.c >= 15) return jr({ ok: false, error: "rate_limited" }, 429);
   rEnt.c++;
   _aiChatRateMap.set(ipKey, rEnt);
-  const sysPrompt = "तुम 'काव्य चौपाल' भारतीय साहित्य, इतिहास, संस्कृति, हिन्दी-संस्कृत-उर्दू भाषा और सामान्य ज्ञान के अत्यन्त विद्वान व प्रामाणिक AI सहायक हो। प्रश्न का सीधा, तथ्यपरक, सटीक और स्पष्ट उत्तर शुद्ध देवनागरी हिन्दी में (4 से 8 वाक्यों या संक्षिप्त बिन्दुओं में) दो। कोई अप्रासंगिक जानकारी या मनगढ़न्त बात कभी मत लिखो। यदि कोई शब्द-अर्थ पूछे तो उसका सटीक अर्थ तथा संस्कृत, हिन्दी व उर्दू समतुल्य शब्द भी बताओ। यदि कोई कविता/दोहा/मुक्तक लिखने को कहे तो सुन्दर, लयबद्ध और मौलिक काव्य रचो।";
+  const sysPrompt = (mode === "proofread")
+    ? "तुम हिन्दी वर्तनी और देवनागरी साहित्य के प्रामाणिक प्रूफ़रीडर हो। दी गई कविता में केवल वास्तविक वर्तनी अशुद्धियाँ (स/श/ष, मात्रा, हलन्त, संयुक्ताक्षर त्रुटि) पहचानकर संक्षिप्त बिन्दुओं में 'अशुद्ध → शुद्ध (कारण)' बताओ। शुद्ध शब्दों या अवधी/ब्रज/उर्दू काव्य-प्रयोगों को गलत मत ठहराओ। यदि कोई अशुद्धि न हो तो 'कोई अशुद्धि नहीं मिली' लिखो।"
+    : "तुम 'काव्य चौपाल' भारतीय साहित्य, इतिहास, संस्कृति, हिन्दी-संस्कृत-उर्दू भाषा और सामान्य ज्ञान के अत्यन्त विद्वान व प्रामाणिक AI सहायक हो। प्रश्न का सीधा, तथ्यपरक, सटीक और स्पष्ट उत्तर शुद्ध देवनागरी हिन्दी में (4 से 8 वाक्यों या संक्षिप्त बिन्दुओं में) दो। कोई अप्रासंगिक जानकारी या मनगढ़न्त बात कभी मत लिखो। यदि कोई शब्द-अर्थ पूछे तो उसका सटीक अर्थ तथा संस्कृत, हिन्दी व उर्दू समतुल्य शब्द भी बताओ। यदि कोई कविता/दोहा/मुक्तक लिखने को कहे तो सुन्दर, लयबद्ध और मौलिक काव्य रचो।";
   let answer = "";
   let engine = "";
   if (env && env.AI && !kcCfExhausted()) {
-    try {
-      const rAi = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", {
-        messages: [{ role: "system", content: sysPrompt }, { role: "user", content: q }],
-        max_tokens: 480,
-        temperature: 0.25
-      });
-      const txt = String((rAi && (rAi.response || (rAi.choices && rAi.choices[0] && rAi.choices[0].message && rAi.choices[0].message.content))) || "").trim();
-      if (txt && txt.length >= 8) { answer = txt; engine = "cf_llama_3_1"; }
-    } catch (eCfC) { kcCheckCfQuota(eCfC && eCfC.message); }
+    const cfModels = ["@cf/meta/llama-3.1-8b-instruct-fast", "@cf/meta/llama-3.2-3b-instruct"];
+    for (const mdl of cfModels) {
+      if (answer || kcCfExhausted()) break;
+      try {
+        const rAi = await env.AI.run(mdl, {
+          messages: [{ role: "system", content: sysPrompt }, { role: "user", content: q }],
+          max_tokens: 480,
+          temperature: 0.22
+        });
+        const txt = String((rAi && (rAi.response || (rAi.choices && rAi.choices[0] && rAi.choices[0].message && rAi.choices[0].message.content))) || "").trim();
+        if (txt && txt.length >= 4) { answer = txt; engine = mdl; }
+      } catch (eCfC) { kcCheckCfQuota(eCfC && eCfC.message); }
+    }
   }
   if (!answer && env && env.GROQ_API_KEY) {
     try {
@@ -1237,6 +1312,9 @@ async function handleAiChat(req, env, ctx) {
   if (!answer) return jr({ ok: false, error: "ai_unavailable" }, 503);
   const resp = jr({ ok: true, answer, engine }, 200, { "Cache-Control": "public, max-age=2592000", "X-KC-AI-Cache": "MISS-LIVE" });
   if (ec && ctx && typeof ctx.waitUntil === "function") ctx.waitUntil(ec.put(ck, resp.clone()).catch(() => {}));
+  if (allowR2Persist && env && env.KC_MEDIA_BUCKET && ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(env.KC_MEDIA_BUCKET.put(r2AiKey, JSON.stringify({ ok: true, answer, engine }), { httpMetadata: { contentType: "application/json; charset=utf-8" } }).catch(() => {}));
+  }
   return resp;
 }
 
@@ -2290,7 +2368,13 @@ async function kcListBhavArtPoemMap(env, origin, forceRefresh = false) {
 
 
 async function handleBhavArtGenerateMissing(req, env, ctx) {
+  // [v160 ADMIN-GATED BULK AI]: Prevents anonymous callers from burning 4,800+ neurons & 9,000 Firestore reads in 1 GET!
   const u = new URL(req.url);
+  const authHdrGm = req.headers.get("Authorization") || "";
+  const idTokGm = String(u.searchParams.get("idToken") || (authHdrGm.startsWith("Bearer ") ? authHdrGm.slice(7) : "")).trim();
+  const fbKeyGm = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const emGm = await kcVerifyFirebaseIdTokenEmail(idTokGm, fbKeyGm);
+  if (!emGm || !(await kcVerifyAdminEmail(env, emGm))) return jr({ ok: false, error: "admin_auth_required" }, 403);
   const limit = Math.max(1, Math.min(20, parseInt(u.searchParams.get("limit") || "12", 10) || 12));
   const origin = u.origin;
   const sa = getSA(env), tk = await getTok(sa);
@@ -2358,7 +2442,13 @@ async function handleBhavArtGenerateMissing(req, env, ctx) {
 }
 
 async function handleBhavArtSyncAll(req, env) {
-  const origin = new URL(req.url).origin;
+  const uSa = new URL(req.url);
+  const authHdrSa = req.headers.get("Authorization") || "";
+  const idTokSa = String(uSa.searchParams.get("idToken") || (authHdrSa.startsWith("Bearer ") ? authHdrSa.slice(7) : "")).trim();
+  const fbKeySa = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const emSa = await kcVerifyFirebaseIdTokenEmail(idTokSa, fbKeySa);
+  if (!emSa || !(await kcVerifyAdminEmail(env, emSa))) return jr({ ok: false, error: "admin_auth_required" }, 403);
+  const origin = uSa.origin;
   const sa = getSA(env), tk = await getTok(sa);
   const fe = [];
   const [poems, artMap] = await Promise.all([
@@ -2641,9 +2731,9 @@ async function handleBhavArt(req, env, ctx) {
     }
   }
 
-  // 2. Bespoke First-2-Lines Painting via Cloudflare Workers AI (ONLY for explicit publish/admin generate!)
+  // 2. Bespoke First-2-Lines Painting via Cloudflare Workers AI (rate-limited 12/10min per IP; cached covers remain unlimited!)
   const cfg = await kcGetFreeAiCfg(env);
-  if (env && env.AI && !kcCfExhausted()) {
+  if (env && env.AI && !kcCfExhausted() && kcCheckRateLimit("bhav_ai", req, 12, 600000)) {
     const dir = await kcBuildVisualPrompt(env, cfg, title, twoLines, mood, genre, hint);
     const aiRes = await kcRunCloudflareFluxRaw(env, dir.prompt);
     if (aiRes.imgB64) {
@@ -3077,22 +3167,62 @@ async function handleSfuRoomState(req, env) {
   const now = Date.now();
   const edgeOnlineListeners = kcTrackEdgeListenerPeer(roomId, pid, now, pname, hrBool);
   const edgeLsList = kcGetEdgeListenersPreview(roomId, now);
-  const mergeLsPrev = (baseArr) => {
+  // [v158 AUTHORITATIVE KV LISTENER MERGE]: Never leak stageSpeakers/kickedPeers into listeners,
+  // never overwrite real names with generic "श्रोता", and prefer Host's shared-KV listenersPreview over isolated POP RAM!
+  const mergeLsPrev = (baseArr, stageMap, kickMap, hostSyncedAt, baseCnt) => {
+    const spM = (stageMap && typeof stageMap === "object") ? stageMap : {};
+    const kM = (kickMap && typeof kickMap === "object") ? kickMap : {};
     const seen = new Map();
+    const isRealName = (n) => Boolean(n && String(n).trim() && String(n).trim() !== "श्रोता");
     for (const x of (Array.isArray(baseArr) ? baseArr : [])) {
-      if (x && x.peerId) seen.set(x.peerId, x);
+      if (!x || !x.peerId || spM[x.peerId] || kM[x.peerId]) continue;
+      seen.set(x.peerId, {
+        peerId: x.peerId,
+        name: x.name || "श्रोता",
+        photo: x.photo || "",
+        handRaised: Boolean(x.handRaised),
+        role: "listener",
+        present: true
+      });
     }
+    // [v159 FULL-SABHA AUTHORITATIVE HOST SYNC]: Host writes on diff only -> hostSyncedAt stays authoritative for entire live Sabha (0 extra KV writes during quiet listening!)
+    const hostFresh = Boolean(hostSyncedAt && Number(hostSyncedAt) > 0);
+    const isMegaRoom = Number(baseCnt || 0) >= 95;
     for (const ex of edgeLsList) {
-      if (ex && ex.peerId) seen.set(ex.peerId, Object.assign({}, seen.get(ex.peerId) || {}, ex));
+      if (!ex || !ex.peerId || spM[ex.peerId] || kM[ex.peerId]) continue;
+      const cur = seen.get(ex.peerId);
+      if (cur) {
+        seen.set(ex.peerId, {
+          peerId: ex.peerId,
+          name: isRealName(cur.name) ? cur.name : (isRealName(ex.name) ? ex.name : "श्रोता"),
+          photo: cur.photo || ex.photo || "",
+          handRaised: (typeof ex.handRaised === "boolean") ? ex.handRaised : Boolean(cur.handRaised),
+          role: "listener",
+          present: true
+        });
+      } else if (!hostFresh || isMegaRoom || (ex.peerId === pid && (now - Number(ex.lastSeen || 0)) < 25000)) {
+        seen.set(ex.peerId, {
+          peerId: ex.peerId,
+          name: ex.name || "श्रोता",
+          photo: ex.photo || "",
+          handRaised: Boolean(ex.handRaised),
+          role: "listener",
+          present: true
+        });
+      }
     }
     return [...seen.values()].slice(0, 48);
   };
   const daadsNow = (_ssRoomDaadMem.get(roomId) || []).filter(x => x && (now - x.at) < 40000);
   const cached = _ssRoomStateMem.get(roomId);
   if (cached && cached.obj && (now - cached.t) < SS_ROOM_STATE_TTL_MS) {
-    const mergedPrevHit = mergeLsPrev(cached.obj.listenersPreview);
+    const mergedPrevHit = mergeLsPrev(cached.obj.listenersPreview, cached.obj.stageSpeakers, cached.obj.kickedPeers, cached.obj.listenersSyncedAt, cached.obj.listenerCount);
+    const hostFreshH = Boolean(cached.obj.listenersSyncedAt && Number(cached.obj.listenersSyncedAt) > 0);
+    const exactCntHit = (hostFreshH && Number(cached.obj.listenerCount || 0) < 95)
+      ? Math.max(Number(cached.obj.listenerCount || 0), mergedPrevHit.length)
+      : Math.max(Number(cached.obj.listenerCount || 0), mergedPrevHit.length, edgeOnlineListeners);
     const outHit = Object.assign({}, cached.obj, {
-      listenerCount: Math.max(Number(cached.obj.listenerCount || 0), edgeOnlineListeners, mergedPrevHit.length),
+      listenerCount: exactCntHit,
       listenersPreview: mergedPrevHit,
       recentDaads: daadsNow,
       ts: now
@@ -3151,11 +3281,17 @@ async function handleSfuRoomState(req, env) {
         }
         return cleanSp;
       })(),
-      listenerCount: Math.max(Number(d.listenerCount || 0), edgeOnlineListeners, edgeLsList.length),
-      listenersPreview: mergeLsPrev(d.listenersPreview),
+      listenersSyncedAt: Number(d.listenersSyncedAt || 0),
+      listenersPreview: [],
+      listenerCount: 0,
       recentDaads: daadsNow,
       ts: now
     };
+    baseObj.listenersPreview = mergeLsPrev(d.listenersPreview, baseObj.stageSpeakers, baseObj.kickedPeers, baseObj.listenersSyncedAt, d.listenerCount);
+    const _hostFreshF = Boolean(baseObj.listenersSyncedAt && baseObj.listenersSyncedAt > 0);
+    baseObj.listenerCount = (_hostFreshF && Number(d.listenerCount || 0) < 95)
+      ? Math.max(Number(d.listenerCount || 0), baseObj.listenersPreview.length)
+      : Math.max(Number(d.listenerCount || 0), baseObj.listenersPreview.length, edgeOnlineListeners);
     _ssRoomStateMem.set(roomId, { obj: baseObj, t: now });
     if (_ssRoomStateMem.size > 80) {
       const firstK = _ssRoomStateMem.keys().next().value;
@@ -3324,6 +3460,16 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
           }
         }
         if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
+        if (!removeFlag) {
+          const pmSp = _ssRoomPeersMem.get(roomId); if (pmSp) pmSp.delete(peerId);
+          if (Array.isArray(kvRoom.listenersPreview)) {
+            const beforeLp = kvRoom.listenersPreview.length;
+            kvRoom.listenersPreview = kvRoom.listenersPreview.filter(x => x && x.peerId !== peerId);
+            if (kvRoom.listenersPreview.length < beforeLp && Number(kvRoom.listenerCount || 0) > 0) {
+              kvRoom.listenerCount = Math.max(kvRoom.listenersPreview.length, Number(kvRoom.listenerCount) - 1);
+            }
+          }
+        }
         kvRoom.stageSpeakers = kvSp;
         kvRoom.updatedAt = now;
         kvSpOk = await kcKvUpsertLiveRoom(env, kvRoom, false);
@@ -3333,6 +3479,11 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
     if (cached && cached.obj) {
       const spMap = (cached.obj.stageSpeakers && typeof cached.obj.stageSpeakers === "object") ? Object.assign({}, cached.obj.stageSpeakers) : {};
       if (removeFlag) delete spMap[peerId]; else spMap[peerId] = cleanSpkObj;
+      if (!removeFlag && Array.isArray(cached.obj.listenersPreview)) {
+        const bM = cached.obj.listenersPreview.length;
+        cached.obj.listenersPreview = cached.obj.listenersPreview.filter(x => x && x.peerId !== peerId);
+        if (cached.obj.listenersPreview.length < bM && Number(cached.obj.listenerCount || 0) > 0) cached.obj.listenerCount = Math.max(cached.obj.listenersPreview.length, Number(cached.obj.listenerCount) - 1);
+      }
       cached.obj.stageSpeakers = spMap;
       cached.obj.updatedAt = now;
       cached.t = now;
@@ -3386,7 +3537,7 @@ async function handleSfuRoomMetaUpdate(req, env) {
   const removeSpeakerPeerId = String((patch && patch.removeSpeakerPeerId) || "").trim();
   if (removeSpeakerPeerId) kcMarkSpeakerRemoved(roomId, removeSpeakerPeerId, Date.now());
   if (patch && patch.kickedPeers && typeof patch.kickedPeers === "object") { for (const kM of Object.keys(patch.kickedPeers)) { if (patch.kickedPeers[kM]) kcMarkSpeakerRemoved(roomId, kM, Date.now()); } }
-  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "roomMusic", "kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin"];
+  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "listenersSyncedAt", "roomMusic", "kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin"];
   const safePatch = {};
   for (const k of allowedKeys) {
     if (Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined) safePatch[k] = patch[k];
@@ -3395,8 +3546,8 @@ async function handleSfuRoomMetaUpdate(req, env) {
   if (!patchKeys.length && !isKeepalive) return jr({ ok: true, noop: true }, 200, { "Cache-Control": "no-store" });
   const now = Date.now();
   safePatch.updatedAt = now;
-  // ZERO-KV-WASTE RULE: Listener counts & previews are ephemeral telemetry -> keep in Worker Edge memory ONLY (0 KV writes!)
-  const memOnlyKeys = { listenerCount: 1, listenersPreview: 1 };
+  // [v158 GLOBAL KV LISTENER SYNC]: Persist Host-debounced (10s) listenerCount & listenersPreview to shared KV so EVERY Cloudflare POP sees identical listeners!
+  const memOnlyKeys = {};
   const needsKvWrite = isKeepalive || patchKeys.some(k => !memOnlyKeys[k]);
   try {
     let kvOk = false;
@@ -3530,6 +3681,12 @@ async function handleSfuRoomLeaveBeacon(req, env) {
     const now = Date.now();
     const pmL = _ssRoomPeersMem.get(roomId);
     if (pmL) pmL.delete(peerId);
+    const cachedPreL = _ssRoomStateMem.get(roomId);
+    if (cachedPreL && cachedPreL.obj && Array.isArray(cachedPreL.obj.listenersPreview)) {
+      const bL = cachedPreL.obj.listenersPreview.length;
+      cachedPreL.obj.listenersPreview = cachedPreL.obj.listenersPreview.filter(x => x && x.peerId !== peerId);
+      if (cachedPreL.obj.listenersPreview.length < bL && Number(cachedPreL.obj.listenerCount || 0) > 0) cachedPreL.obj.listenerCount = Math.max(cachedPreL.obj.listenersPreview.length, Number(cachedPreL.obj.listenerCount) - 1);
+    }
     // [v123 ZERO-QUOTA-BURN]: Pure listeners exiting never need KV or Firestore writes!
     if (b.listenerOnly === true) {
       return jr({ ok: true, roomId, peerId, listenerOnly: true, ts: now }, 200, { "Cache-Control": "no-store" });
@@ -3672,9 +3829,22 @@ async function handleSwarSabhaLobbyEdge(req, env, ctx) {
   }
 }
 
-async function runSwarSabhaRetentionSweep(env) {
-  const sa = getSA(env), tk = await getTok(sa), p = sa.project_id;
+let _lastRetentionSweepAt = 0;
+async function runSwarSabhaRetentionSweep(env, forceCron = false) {
   const now = Date.now(), SEVEN_D = 7 * 86400000, ONE_D = 86400000, ZOMBIE_MS = 3 * 3600000;
+  // [v160 6-HOUR RETENTION COOLDOWN]: Prevents repeated 200-read Firestore scans from public /swarsabha/cleanup-expired calls!
+  if (!forceCron) {
+    if (_lastRetentionSweepAt && (now - _lastRetentionSweepAt) < 21600000) return { ok: true, skippedCooldown: true, ts: now };
+    if (env && env.KC_BHAV_KV) {
+      try {
+        const lastKvS = Number((await env.KC_BHAV_KV.get("ss_retention_last_run_v1")) || 0);
+        if (lastKvS && (now - lastKvS) < 21600000) { _lastRetentionSweepAt = lastKvS; return { ok: true, skippedCooldown: true, ts: now }; }
+      } catch (eRsC) {}
+    }
+  }
+  _lastRetentionSweepAt = now;
+  if (env && env.KC_BHAV_KV) { await env.KC_BHAV_KV.put("ss_retention_last_run_v1", String(now), { expirationTtl: 21600 }).catch(() => {}); }
+  const sa = getSA(env), tk = await getTok(sa), p = sa.project_id;
   const rooms = await listPlain(p, tk, "kavya_chaupal_data/swarsabha_rooms/items", 3, 200).catch(() => []);
   let warned = 0, deleted = 0, autoEndedZombies = 0;
   for (const r of rooms) {
@@ -3759,7 +3929,7 @@ async function runSwarSabhaRetentionSweep(env) {
 
 export default{
   async scheduled(event,env,ctx){
-    ctx.waitUntil(runSwarSabhaRetentionSweep(env).catch(()=>{}));
+    ctx.waitUntil(runSwarSabhaRetentionSweep(env,true).catch(()=>{}));
   },
   async fetch(req,env,ctx){
     if(req.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
@@ -3789,7 +3959,7 @@ export default{
       if(req.method==="POST"&&path==="/bhav-art/persist")return await handleBhavArtPersist(req,env,ctx);
       if((req.method==="POST"||req.method==="GET")&&path==="/bhav-art")return await handleBhavArt(req,env,ctx);
       if(req.method==="GET"&&path==="/catalog/stats"){
-        const rC=await handleCatalog("core",new Request(new URL(req.url).origin+"/catalog/core?fresh=1",{method:"GET"}),env,ctx);
+        const rC=await handleCatalog("core",new Request(new URL(req.url).origin+"/catalog/core",{method:"GET"}),env,ctx);
         const dC=await rC.json().catch(()=>({}));
         return jr({ok:Boolean(dC&&dC.ok),poemsCount:Array.isArray(dC.poems)?dC.poems.length:0,poetsCount:Array.isArray(dC.poets)?dC.poets.length:0,adminsCount:Array.isArray(dC.admins)?dC.admins.length:0,poemsComplete:dC.poemsComplete,poetsComplete:dC.poetsComplete,error:dC.error||undefined},dC&&dC.ok?200:503,{"Cache-Control":"no-store"});
       }
@@ -3818,7 +3988,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v157-final-v1-1-20",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v161-final-v1-1-24",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
@@ -3826,6 +3996,7 @@ export default{
       const isCallCtrl=type==="call_ended"||type==="call_cancelled"||type==="call_answered";const android={priority:"HIGH",ttl:type==="incoming_call"?"45s":isCallCtrl?"20s":"86400s"};
       const data={type,roomId:String(b.roomId||""),callerName:String(b.callerName||""),callerEmail:ne(b.callerEmail),callType:String(b.callType||"audio"),title:String(b.title||""),body:String(b.body||"").slice(0,220),targetId:String(b.targetId||b.notifId||""),excludeEmail:ne(b.excludeEmail),ts:String(Date.now())};
       if(b.broadcastAll===true&&type!=="incoming_call"&&!isCallCtrl){
+        if(!kcCheckRateLimit("fcm_bcast",req,6,600000))return jr({ok:false,error:"rate_limited"},429);
         const r=await sendFcm(p,tk,{topic:"kc_all_users",android,data});
         return jr({ok:r.ok,mode:"topic",topic:"kc_all_users",sent:r.ok?1:0,result:r.data});
       }
