@@ -509,8 +509,9 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   const cleanDoc = Object.assign({}, docObj);
   if (section === "social_users") delete cleanDoc.fcmToken;
   if (section === "poets" || section === "admins") delete cleanDoc.mobile;
-  // [v153 COVER-SAFE UPSERT]: Omit stripped oversized data: URIs and never overwrite an existing HTTPS cover URL with empty ""!
+  // [v153 COVER-SAFE UPSERT] + [v177 STALE-THUMB GUARD]: Preserve existing HD covers, and preserve thumbCover ONLY when HD cover did NOT change!
   const covKeys = ["bhavImage", "customCover", "aiBhavImage", "thumbCover"];
+  const hdCovKeys = ["bhavImage", "customCover", "aiBhavImage"];
   for (const ck of covKeys) {
     if (typeof cleanDoc[ck] === "string" && cleanDoc[ck].startsWith("data:") && cleanDoc[ck].length > 4096) delete cleanDoc[ck];
   }
@@ -520,11 +521,17 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
     if (idx >= 0) {
       const prevDoc = list[idx] || {};
       const patched = Object.assign({}, cleanDoc);
+      const prevHd = String(prevDoc.customCover || prevDoc.aiBhavImage || "").trim();
+      const nextHd = String(patched.customCover || patched.aiBhavImage || "").trim();
+      const hdChanged = Boolean(nextHd && prevHd && nextHd !== prevHd);
       if (!patched._coverExplicitlyCleared) {
-        for (const ck of covKeys) {
+        for (const ck of hdCovKeys) {
           if ((patched[ck] === "" || patched[ck] === undefined) && typeof prevDoc[ck] === "string" && /^https?:\/\//i.test(prevDoc[ck])) {
             patched[ck] = prevDoc[ck];
           }
+        }
+        if (!hdChanged && (patched.thumbCover === "" || patched.thumbCover === undefined) && typeof prevDoc.thumbCover === "string" && /^https?:\/\//i.test(prevDoc.thumbCover)) {
+          patched.thumbCover = prevDoc.thumbCover;
         }
       }
       list[idx] = Object.assign({}, prevDoc, patched);
@@ -2249,23 +2256,43 @@ function kcFallbackPrompt(title, firstTwoLines, mood) {
   return `Masterpiece cinematic photorealistic Indian literary book-cover art vividly depicting: ${scene}. Rich dramatic golden-hour lighting, shallow depth of field, clean upper and lower atmospheric space for poetry overlay, 3:4 portrait framing, strictly no text, no letters, no words, no watermark.`;
 }
 
-async function kcPatchPoemAiBhavUrl(env, pid, url) {
+async function kcPatchPoemAiBhavUrl(env, pid, url, thumbOnly = false) {
   if (!url || !pid || /^(?:art_|studio_|test|draft_)/i.test(pid)) return;
   try {
     const sa = getSA(env), tk = await getTok(sa);
-    await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/poems/items/${encodeURIComponent(pid)}?updateMask.fieldPaths=aiBhavImage&updateMask.fieldPaths=bhavImage&updateMask.fieldPaths=coverLocked&updateMask.fieldPaths=coverUpdatedAt`, {
+    // [v177 TRUE SERVER DUAL-TIER PATCH]: thumbOnly patches ONLY thumbCover (NEVER overwrites original HD cover!); HD patch clears stale thumbCover!
+    const maskQ = thumbOnly
+      ? "updateMask.fieldPaths=thumbCover&updateMask.fieldPaths=coverUpdatedAt"
+      : "updateMask.fieldPaths=aiBhavImage&updateMask.fieldPaths=bhavImage&updateMask.fieldPaths=thumbCover&updateMask.fieldPaths=coverLocked&updateMask.fieldPaths=coverUpdatedAt";
+    const fsFields = thumbOnly
+      ? { thumbCover: { stringValue: url }, coverUpdatedAt: { integerValue: String(Date.now()) } }
+      : { aiBhavImage: { stringValue: url }, bhavImage: { stringValue: url }, thumbCover: { stringValue: "" }, coverLocked: { booleanValue: true }, coverUpdatedAt: { integerValue: String(Date.now()) } };
+    await fTo(`${fsBase(sa.project_id)}kavya_chaupal_data/poems/items/${encodeURIComponent(pid)}?${maskQ}`, {
       method: "PATCH",
       headers: { Authorization: `Bearer ${tk}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ fields: { aiBhavImage: { stringValue: url }, bhavImage: { stringValue: url }, coverLocked: { booleanValue: true }, coverUpdatedAt: { integerValue: String(Date.now()) } } })
+      body: JSON.stringify({ fields: fsFields })
     }, 6500);
     _mc.core.t = 0;
-    _artPoemMapMem.map[pid] = url;
-    if (_mc.core && _mc.core.b) {
-      const parsed = JSON.parse(_mc.core.b);
-      if (parsed && Array.isArray(parsed.poems)) {
-        const it = parsed.poems.find(x => x && x.id === pid);
-        if (it) { it.aiBhavImage = url; if (!it.customCover || String(it.customCover).indexOf("data:image/") === 0) { it.customCover = url; it.bhavImage = url; } it.coverLocked = true; _mc.core.b = JSON.stringify(parsed); }
+    if (!thumbOnly) _artPoemMapMem.map[pid] = url;
+    const applyPatchObj = (it) => {
+      if (!it) return;
+      if (thumbOnly) {
+        it.thumbCover = url;
+      } else {
+        it.aiBhavImage = url;
+        if (!it.customCover || String(it.customCover).indexOf("data:image/") === 0) { it.customCover = url; it.bhavImage = url; }
+        it.thumbCover = "";
+        it.coverLocked = true;
       }
+    };
+    if (_mc.core && _mc.core.b) {
+      try {
+        const parsed = JSON.parse(_mc.core.b);
+        if (parsed && Array.isArray(parsed.poems)) {
+          const it = parsed.poems.find(x => x && x.id === pid);
+          if (it) { applyPatchObj(it); _mc.core.b = JSON.stringify(parsed); }
+        }
+      } catch (eMemP) {}
     }
     // [v137 ZERO-REBUILD COVER SYNC]: Patch catalog_backup_core in place FIRST; delete catalog_meta_core ONLY if poem wasn't in backup yet!
     if (env && env.KC_BHAV_KV) {
@@ -2277,9 +2304,7 @@ async function kcPatchPoemAiBhavUrl(env, pid, url) {
           if (bkObj && Array.isArray(bkObj.poems)) {
             const bkIt = bkObj.poems.find(x => x && x.id === pid);
             if (bkIt) {
-              bkIt.aiBhavImage = url;
-              if (!bkIt.customCover || String(bkIt.customCover).indexOf("data:image/") === 0) { bkIt.customCover = url; bkIt.bhavImage = url; }
-              bkIt.coverLocked = true;
+              applyPatchObj(bkIt);
               await env.KC_BHAV_KV.put("catalog_backup_core", JSON.stringify(bkObj));
               patchedBk = true;
             }
@@ -2568,7 +2593,7 @@ async function kcWriteFsVault(env, artKey, imgB64, imgMime, poemId) {
   } catch (e) { return false; }
 }
 
-async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64, imgMime, ctx, cfg) {
+async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64, imgMime, ctx, cfg, thumbOnly = false) {
   const selfUrl = `${origin}/bhav-art/img/${artKey}`;
   let savedUrl = "", storageUsed = "", isPermanent = false, bytes = null;
   const getBytes = () => {
@@ -2606,8 +2631,8 @@ async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64,
     savedUrl = selfUrl; storageUsed = "firestore_permanent"; isPermanent = true;
   }
   if (isPermanent && savedUrl && origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
-    // Await Firestore lock synchronously so the poem ALWAYS has its permanent cover URL before returning!
-    await kcPatchPoemAiBhavUrl(env, origPid, savedUrl);
+    // Await Firestore lock synchronously so the poem ALWAYS has its permanent cover/thumb URL before returning!
+    await kcPatchPoemAiBhavUrl(env, origPid, savedUrl, !!thumbOnly);
     try { await caches.default.delete(new Request(`${origin}/catalog/core`, { method: "GET" })); } catch (e) {}
   }
   return { savedUrl, storageUsed, isPermanent, getBytes };
@@ -2689,7 +2714,7 @@ async function handleBhavArtPersist(req, env, ctx) {
   const cfg = await kcGetFreeAiCfg(env);
   const tagP = (b && b.tag === "opt360") ? "opt360" : "perm";
   const artKey = `${rawPid}_${tagP}_${kcHash32(rawPid + "|" + m[2].slice(0, 120)).toString(36)}`;
-  const saved = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, origPid, rawPid, m[2], m[1], ctx, cfg);
+  const saved = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, origPid, rawPid, m[2], m[1], ctx, cfg, tagP === "opt360");
   if (!saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "persist_failed" }, 500);
   try { await caches.default.delete(new Request(`${u.origin}/catalog/core`, { method: "GET" })); } catch (e) {}
   return jr({ ok: true, permanent: true, storage: saved.storageUsed, url: saved.savedUrl });
@@ -2827,9 +2852,12 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
   const edgeCk = new Request(`${u.origin}/bhav-art/img/${artKey}`, { method: "GET" });
   let ec = null;
   try { ec = caches.default; } catch (e) {}
-  if (ec && req.method === "GET") {
+  if (ec && (req.method === "GET" || req.method === "HEAD")) {
     const hit = await ec.match(edgeCk);
-    if (hit) return hit;
+    if (hit) {
+      if (req.method === "HEAD") return new Response(null, { status: hit.status, headers: hit.headers });
+      return hit;
+    }
   }
 
   let bytes = null, mime = "image/jpeg", srcTag = "";
@@ -2872,11 +2900,12 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
     }
   }
   if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
-  const imgResp = new Response(bytes, { status: 200, headers: { "Content-Type": mime, "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag } });
-  if (ec && req.method === "GET" && ctx && typeof ctx.waitUntil === "function") {
+  const imgHdrs = { "Content-Type": mime, "Content-Length": String(bytes.byteLength), "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag };
+  const imgResp = new Response(bytes, { status: 200, headers: imgHdrs });
+  if (ec && ctx && typeof ctx.waitUntil === "function") {
     ctx.waitUntil(ec.put(edgeCk, imgResp.clone()).catch(() => {}));
   }
-  return imgResp;
+  return req.method === "HEAD" ? new Response(null, { status: 200, headers: imgHdrs }) : imgResp;
 }
 
 
@@ -4051,7 +4080,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v175-playstore-v1-1-38",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v180-playstore-v1-1-43",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
