@@ -98,8 +98,11 @@ async function handleCatalog(part,req,env,ctx){
   if(fresh&&_mc[part].b&&(now-_mc[part].t)<30000)return mk(_mc[part].b,"HIT-FRESH-COOLDOWN");
   if(fresh&&env&&env.KC_BHAV_KV){
     try{
+      // [v181 AUTO-THUMB-RECOVER]: Schema-tagged catalog_meta triggers 1 clean Firestore rebuild after v181 deploy so ALL 195 saved thumbCovers appear immediately!
+      const KC_CAT_META_VER="v181:";
+      const parseMetaTs=(raw)=>(typeof raw==="string"&&raw.startsWith(KC_CAT_META_VER))?Number(raw.slice(KC_CAT_META_VER.length)):0;
       const mFreshRaw=await env.KC_BHAV_KV.get(`catalog_meta_${part}`);
-      const mFreshTs=mFreshRaw?Number(mFreshRaw):0;
+      const mFreshTs=parseMetaTs(mFreshRaw);
       if(mFreshTs>0&&(now-mFreshTs)<300000){
         const kvFr=await env.KC_BHAV_KV.get(`catalog_backup_${part}`);
         if(kvFr&&kvFr.length>40){_mc[part]={b:kvFr,t:now};return mk(kvFr,"HIT-FRESH-COOLDOWN");}
@@ -112,7 +115,7 @@ async function handleCatalog(part,req,env,ctx){
   if(!fresh&&env&&env.KC_BHAV_KV){
     try{
       const metaRaw=await env.KC_BHAV_KV.get(`catalog_meta_${part}`);
-      const metaTs=metaRaw?Number(metaRaw):0;
+      const metaTs=(typeof metaRaw==="string"&&metaRaw.startsWith("v181:"))?Number(metaRaw.slice(5)):0;
       if(metaTs>0&&(now-metaTs)<14400000){
         const kvFull=await env.KC_BHAV_KV.get(`catalog_backup_${part}`);
         if(kvFull&&kvFull.length>40){
@@ -237,7 +240,7 @@ async function handleCatalog(part,req,env,ctx){
               }
             }
             await env.KC_BHAV_KV.put(`catalog_backup_${part}`,bs);
-            await env.KC_BHAV_KV.put(`catalog_meta_${part}`,String(Date.now()),{expirationTtl:14400});
+            await env.KC_BHAV_KV.put(`catalog_meta_${part}`,"v181:"+String(Date.now()),{expirationTtl:14400});
           }catch(e){}
         })());
       }
@@ -939,7 +942,7 @@ async function uploadR2(req,env){
 async function serveR2(req,env,kp){
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"r2_not_bound"},404);
   let ck="";try{ck=decodeURIComponent(String(kp||"").replace(/^\/+/,""));}catch(e){return jr({ok:false,error:"invalid_key"},400);}if(!ck||ck.includes(".."))return jr({ok:false,error:"invalid_key"},400);
-  const bH={"Access-Control-Allow-Origin":"*","Accept-Ranges":"bytes","Cache-Control":"public, max-age=31536000, immutable"};
+  const bH={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length","Accept-Ranges":"bytes","Cache-Control":"public, max-age=31536000, immutable"};
   if(req.method==="HEAD"){
     const ho=await env.KC_MEDIA_BUCKET.head(ck);if(!ho)return new Response(null,{status:404,headers:{"Access-Control-Allow-Origin":"*"}});
     return new Response(null,{status:200,headers:Object.assign({},bH,{"Content-Type":(ho.httpMetadata&&ho.httpMetadata.contentType)||"application/octet-stream","Content-Length":String(ho.size)})});
@@ -2256,7 +2259,7 @@ function kcFallbackPrompt(title, firstTwoLines, mood) {
   return `Masterpiece cinematic photorealistic Indian literary book-cover art vividly depicting: ${scene}. Rich dramatic golden-hour lighting, shallow depth of field, clean upper and lower atmospheric space for poetry overlay, 3:4 portrait framing, strictly no text, no letters, no words, no watermark.`;
 }
 
-async function kcPatchPoemAiBhavUrl(env, pid, url, thumbOnly = false) {
+async function kcPatchPoemAiBhavUrl(env, pid, url, thumbOnly = false, skipKvBackup = false) {
   if (!url || !pid || /^(?:art_|studio_|test|draft_)/i.test(pid)) return;
   try {
     const sa = getSA(env), tk = await getTok(sa);
@@ -2294,8 +2297,8 @@ async function kcPatchPoemAiBhavUrl(env, pid, url, thumbOnly = false) {
         }
       } catch (eMemP) {}
     }
-    // [v137 ZERO-REBUILD COVER SYNC]: Patch catalog_backup_core in place FIRST; delete catalog_meta_core ONLY if poem wasn't in backup yet!
-    if (env && env.KC_BHAV_KV) {
+    // [v137 ZERO-REBUILD COVER SYNC] + [v181 ZERO-KV-CLOBBER]: Skip per-item KV read-modify-write during parallel batchMode (1 atomic purge runs at batch end!)
+    if (!skipKvBackup && env && env.KC_BHAV_KV) {
       let patchedBk = false;
       try {
         const prevBk = await env.KC_BHAV_KV.get("catalog_backup_core");
@@ -2593,7 +2596,7 @@ async function kcWriteFsVault(env, artKey, imgB64, imgMime, poemId) {
   } catch (e) { return false; }
 }
 
-async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64, imgMime, ctx, cfg, thumbOnly = false) {
+async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64, imgMime, ctx, cfg, thumbOnly = false, skipKvBackup = false) {
   const selfUrl = `${origin}/bhav-art/img/${artKey}`;
   let savedUrl = "", storageUsed = "", isPermanent = false, bytes = null;
   const getBytes = () => {
@@ -2632,7 +2635,7 @@ async function kcPersistArt(env, origin, artKey, r2Key, origPid, rawPid, imgB64,
   }
   if (isPermanent && savedUrl && origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid)) {
     // Await Firestore lock synchronously so the poem ALWAYS has its permanent cover/thumb URL before returning!
-    await kcPatchPoemAiBhavUrl(env, origPid, savedUrl, !!thumbOnly);
+    await kcPatchPoemAiBhavUrl(env, origPid, savedUrl, !!thumbOnly, !!skipKvBackup);
     try { await caches.default.delete(new Request(`${origin}/catalog/core`, { method: "GET" })); } catch (e) {}
   }
   return { savedUrl, storageUsed, isPermanent, getBytes };
@@ -2714,7 +2717,7 @@ async function handleBhavArtPersist(req, env, ctx) {
   const cfg = await kcGetFreeAiCfg(env);
   const tagP = (b && b.tag === "opt360") ? "opt360" : "perm";
   const artKey = `${rawPid}_${tagP}_${kcHash32(rawPid + "|" + m[2].slice(0, 120)).toString(36)}`;
-  const saved = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, origPid, rawPid, m[2], m[1], ctx, cfg, tagP === "opt360");
+  const saved = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, origPid, rawPid, m[2], m[1], ctx, cfg, tagP === "opt360", Boolean(b && b.batchMode));
   if (!saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "persist_failed" }, 500);
   try { await caches.default.delete(new Request(`${u.origin}/catalog/core`, { method: "GET" })); } catch (e) {}
   return jr({ ok: true, permanent: true, storage: saved.storageUsed, url: saved.savedUrl });
@@ -2900,7 +2903,7 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
     }
   }
   if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
-  const imgHdrs = { "Content-Type": mime, "Content-Length": String(bytes.byteLength), "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag };
+  const imgHdrs = { "Content-Type": mime, "Content-Length": String(bytes.byteLength), "Access-Control-Expose-Headers": "Content-Length", "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag };
   const imgResp = new Response(bytes, { status: 200, headers: imgHdrs });
   if (ec && ctx && typeof ctx.waitUntil === "function") {
     ctx.waitUntil(ec.put(edgeCk, imgResp.clone()).catch(() => {}));
@@ -4080,7 +4083,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v180-playstore-v1-1-43",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v182-playstore-v1-1-45",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
