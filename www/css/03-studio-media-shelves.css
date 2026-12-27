@@ -632,6 +632,11 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   color: var(--primary);
   border: 1px solid var(--gold);
 }
+.profile-hero .kc-badge-kalam {
+  background: rgba(254, 240, 138, 0.22);
+  color: #FEF08A;
+  border: 1px solid #F7DC8B;
+}
 .kc-poem-rank-tag {
   position: absolute;
   left: 8px;
