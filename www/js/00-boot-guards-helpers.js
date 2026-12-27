@@ -214,7 +214,8 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     }
     if (!photoUrl) {
       var domPhoto = document.querySelector("#reader-body .kc-reader-real-cover-box img.reader-bhav-img");
-      if (domPhoto && domPhoto.src && domPhoto.src.indexOf("data:image/svg+xml") !== 0) photoUrl = domPhoto.src;
+      var domCandidate = domPhoto ? (domPhoto.getAttribute("data-kc-hd-src") || domPhoto.src || "") : "";
+      if (domCandidate && domCandidate.indexOf("data:image/svg+xml") !== 0 && domCandidate.indexOf("data:image/gif") !== 0) photoUrl = domCandidate;
     }
     if (!photoUrl) return Promise.resolve("");
 
@@ -224,8 +225,8 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     var poetPhotoUrl = (poetObj && poetObj.photo && poetObj.photo.indexOf("data:image/svg+xml") !== 0) ? poetObj.photo : "";
 
     return Promise.all([
-      kcLoadCorsImageForCover(photoUrl, 6000),
-      poetPhotoUrl ? kcLoadCorsImageForCover(poetPhotoUrl, 3000) : Promise.resolve(null)
+      kcLoadCorsImageForCover(photoUrl, 15000),
+      poetPhotoUrl ? kcLoadCorsImageForCover(poetPhotoUrl, 5000) : Promise.resolve(null)
     ]).then(function(res) {
       var bgImg = res[0];
       var ptImg = res[1];
@@ -420,9 +421,11 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
           window.kcDownloadImageDataUrl(dUrl, fname, ttl, sub);
         } else if (coverUrl.indexOf("http") === 0) {
           window.open(coverUrl, "_blank", "noopener");
+        } else if (typeof showToast === "function") {
+          showToast("⚠️ कवर डाउनलोड नहीं हो सका — कृपया पुनः प्रयास करें");
         }
-      });
-    });
+      }).catch(function() { if (typeof showToast === "function") showToast("⚠️ कवर डाउनलोड में नेटवर्क त्रुटि"); });
+    }).catch(function() { if (typeof showToast === "function") showToast("⚠️ HD कवर तैयार करने में त्रुटि"); });
   };
 
   window.kcSharePoemCoverById = function(poemId) {
@@ -446,9 +449,11 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       window.kcResolveImageToDataUrl(coverUrl).then(function(dUrl) {
         if (dUrl && typeof window.kcShareImageCardWithText === "function") {
           window.kcShareImageCardWithText(dUrl, fname, p.title || "काव्य चौपाल", shareTxt);
+        } else if (typeof showToast === "function") {
+          showToast("⚠️ शेयर कार्ड तैयार नहीं हो सका — कृपया पुनः प्रयास करें");
         }
-      });
-    });
+      }).catch(function() { if (typeof showToast === "function") showToast("⚠️ शेयर करने में नेटवर्क त्रुटि"); });
+    }).catch(function() { if (typeof showToast === "function") showToast("⚠️ HD शेयर कार्ड तैयार करने में त्रुटि"); });
   };
   window.kcCopyTextUniversal = function(text, okMsg) {
     var txt = String(text || "");
@@ -956,7 +961,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       var x = list[i];
       if (!x) continue;
       var phLen = typeof x.photo === "string" ? x.photo.length : 0;
-      var covSig = String(x.customCover || x.aiBhavImage || (typeof x.bhavImage === "string" && x.bhavImage.indexOf("http") === 0 ? x.bhavImage : "") || "").slice(-28);
+      var covSig = String(x.customCover || x.aiBhavImage || (typeof x.bhavImage === "string" && x.bhavImage.indexOf("http") === 0 ? x.bhavImage : "") || "").slice(-28) + ":" + String(x.thumbCover || "").slice(-18);
       // [v25.13] Exclude `views` from structural fingerprint so live view increments NEVER rebuild DOM or reset horizontal rails!
       // [v1.0.2] Include cover URL suffix so server-saved permanent covers ALWAYS hydrate immediately!
       parts.push(

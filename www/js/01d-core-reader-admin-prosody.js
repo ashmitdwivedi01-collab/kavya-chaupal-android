@@ -490,11 +490,12 @@ function unlockAdmin() {
   };
   // [v165 SERVER-SIDE PIN VERIFY]: Never exposes adminPin in public /catalog/core; 5 attempts / 15 min per IP!
   var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
-  fetch(base + "/admin/verify-pin", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pin: val })
-  }).then(function(r) {
+  var acPin = (typeof AbortController !== "undefined") ? new AbortController() : null;
+  var tmPin = acPin ? setTimeout(function() { try { acPin.abort(); } catch (eAp) {} }, 10000) : null;
+  var pinOpts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: val }) };
+  if (acPin) pinOpts.signal = acPin.signal;
+  fetch(base + "/admin/verify-pin", pinOpts).then(function(r) {
+    if (tmPin) clearTimeout(tmPin);
     return r.json().catch(function() { return null; }).then(function(d) { return { status: r.status, d: d }; });
   }).then(function(res) {
     if (res && res.d && res.d.ok && res.d.valid) {
@@ -505,6 +506,7 @@ function unlockAdmin() {
       showToast("ग़लत पिन!");
     }
   }).catch(function() {
+    if (tmPin) clearTimeout(tmPin);
     if (state.settings && state.settings.adminPin && val === String(state.settings.adminPin)) doGrantPin();
     else showToast("⚠️ पिन सत्यापन के लिए इंटरनेट आवश्यक है");
   });
@@ -1175,8 +1177,12 @@ function kcPersistUploadedCoverToWorkerKv(poemId, dataUrl, poemObj) {
           poemObj.customCover = j.url;
           poemObj.aiBhavImage = j.url;
           poemObj.bhavImage = j.url;
+          poemObj.thumbCover = "";
           poemObj.coverLocked = true;
           cloudSaveDoc("poems", poemId, poemObj).then(function() { try { renderAll(); } catch (eRa) {} }).catch(function() {});
+          if (typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") {
+            setTimeout(function() { window.kcAutoGenerateAndSaveThumbForPoem(poemObj, j.url); }, 300);
+          }
         }
         return j.url;
       }
@@ -1227,6 +1233,8 @@ function savePoemForm() {
     var item = Object.assign({}, ex || {}, {
       customCover: clearedAdmCov ? "" : (_finalAdmUrl || ""),
       aiBhavImage: clearedAdmCov ? "" : ((_finalAdmUrl && _finalAdmUrl.indexOf("data:image/") !== 0) ? _finalAdmUrl : ((ex && ex.aiBhavImage && String(ex.aiBhavImage).indexOf("blob:") !== 0) ? ex.aiBhavImage : "")),
+      thumbCover: (clearedAdmCov || (pickedAdmCov && pickedAdmCov !== _exPermCov)) ? "" : ((ex && ex.thumbCover) || ""),
+      _coverExplicitlyCleared: clearedAdmCov,
       isCustomUploadedCover: clearedAdmCov ? false : !!(pickedAdmCov || (ex && ex.isCustomUploadedCover) || _exPermCov),
       coverLocked: clearedAdmCov ? false : !!_finalAdmUrl,
       id: id,
@@ -1273,9 +1281,11 @@ function savePoemForm() {
           ? window.kcUploadToFreeMediaVault(_ab, "kavya_chaupal/covers", id + ".jpg").catch(function() { return null; })
           : Promise.resolve(null);
         _upP.then(function(r) {
-          if (r && r.url) { item.customCover = r.url; item.bhavImage = r.url; item.aiBhavImage = r.url; cloudSaveDoc("poems", id, item).catch(function() {}); }
+          if (r && r.url) { item.customCover = r.url; item.bhavImage = r.url; item.aiBhavImage = r.url; item.thumbCover = ""; cloudSaveDoc("poems", id, item).catch(function() {}); if (typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") setTimeout(function() { window.kcAutoGenerateAndSaveThumbForPoem(item, r.url); }, 300); }
           else { kcPersistUploadedCoverToWorkerKv(id, pickedAdmCov, item); }
         });
+      } else if (pickedAdmCov && pickedAdmCov.indexOf("https://") === 0 && typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") {
+        setTimeout(function() { window.kcAutoGenerateAndSaveThumbForPoem(item, pickedAdmCov); }, 350);
       } else if (!keepCustomCover) {
         if (typeof window.kcQueueAutoBhavCoverForNewPoem === "function") window.kcQueueAutoBhavCoverForNewPoem(id);
         else if (typeof window.kcGenerateTrueAiBhavCover === "function") setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);
@@ -2553,7 +2563,7 @@ function renderSubmitModal() {
         "<div style=\"font-size:44px;\">🙏✨</div>" +
         "<h3 class=\"font-royal\" style=\"color:var(--primary);\">प्रविष्टि सहेजी गई!</h3>" +
         "<p class=\"font-literary\">" + esc(state.submitSuccessMsg) + "</p>" +
-        (function(){ if (!lastPoem) return ""; var _lpc = lastPoem.customCover || lastPoem.aiBhavImage || lastPoem.bhavImage || ""; if ((!_lpc || String(_lpc).indexOf("data:image/svg+xml") === 0) && typeof kcGetOrCreatePoemCover === "function") { _lpc = kcGetOrCreatePoemCover(lastPoem, false, true); } if (!_lpc) return ""; var _lLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(lastPoem) : String(lastPoem.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2); var _lPt = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === lastPoem.poet;}) : null; var _lPtImg = (_lPt && _lPt.photo) ? _lPt.photo : ""; var _lAvHtml = _lPtImg ? ("<img src=\"" + esc(_lPtImg) + "\" alt=\"\" style=\"width:22px;height:22px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;\" />") : ("<span style=\"width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:10px;font-weight:800;border:1.5px solid #FDE047;\">" + esc(String(lastPoem.poet || "क").charAt(0)) + "</span>"); var _lQHtml = _lLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:11px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 5px #000;margin:4px auto 6px;padding:4px 8px;border-radius:9px;background:rgba(16,5,9,0.62);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" + _lLines.map(function(ln, idx){return "<div>" + (idx===0?"“":"") + esc(ln) + (idx===_lLines.length-1?"”":"") + "</div>";}).join("") + "</div>") : ""; return "<div style=\"margin:12px auto;\"><div style=\"font-size:12px; color:var(--primary); font-weight:700; margin-bottom:6px;\">🎨 आपकी रचना का फ़ाइनल भाव-चित्र:</div>" + "<div class=\"kc-reader-real-cover-box\" style=\"max-width:225px; margin:0 auto;\">" + "<img class=\"reader-bhav-img\" src=\"" + esc(_lpc) + "\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(lastPoem.id) + "')\" />" + "<div class=\"kc-reader-real-cover-scrim\"></div>" + "<div class=\"kc-reader-real-cover-caption\">" + "<div class=\"kc-reader-real-cover-title\" style=\"font-size:15px;\">" + esc(lastPoem.title || "") + "</div>" + _lQHtml + "<div style=\"display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px 2.5px 3.5px;border-radius:999px;background:rgba(16,5,9,0.86);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:10.5px;font-weight:800;\">" + _lAvHtml + "<span>" + esc(lastPoem.poet || "काव्य चौपाल") + "</span></div>" + "</div>" + "</div></div>"; })() +
+        (function(){ if (!lastPoem) return ""; var _lpc = lastPoem.customCover || lastPoem.aiBhavImage || lastPoem.bhavImage || ""; if ((!_lpc || String(_lpc).indexOf("data:image/svg+xml") === 0) && typeof kcGetOrCreatePoemCover === "function") { _lpc = kcGetOrCreatePoemCover(lastPoem, false, true); } if (!_lpc) return ""; var _lLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(lastPoem) : String(lastPoem.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2); var _lPt = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === lastPoem.poet;}) : null; var _lPtImg = (_lPt && _lPt.photo) ? _lPt.photo : ""; var _lAvHtml = _lPtImg ? ("<img src=\"" + esc(_lPtImg) + "\" alt=\"\" style=\"width:22px;height:22px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;\" />") : ("<span style=\"width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FFE8A3;font-size:10px;font-weight:800;border:1.5px solid #FDE047;\">" + esc(String(lastPoem.poet || "क").charAt(0)) + "</span>"); var _lQHtml = _lLines.length ? ("<div style=\"font-family:'Tiro Devanagari Hindi',serif;font-size:11px;line-height:1.45;color:#FFF8E7;text-shadow:0 1px 5px #000;margin:4px auto 6px;padding:4px 8px;border-radius:9px;background:rgba(16,5,9,0.62);border:1px solid rgba(247,220,139,0.34);max-width:94%;\">" + _lLines.map(function(ln, idx){return "<div>" + (idx===0?"“":"") + esc(ln) + (idx===_lLines.length-1?"”":"") + "</div>";}).join("") + "</div>") : ""; return "<div style=\"margin:12px auto;\"><div style=\"font-size:12px; color:var(--primary); font-weight:700; margin-bottom:6px;\">🎨 आपकी रचना का फ़ाइनल भाव-चित्र:</div>" + "<div class=\"kc-reader-real-cover-box\" style=\"max-width:225px; margin:0 auto;\">" + "<img class=\"reader-bhav-img\" data-kc-poem-id=\"" + esc(lastPoem.id) + "\" src=\"" + esc(_lpc) + "\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(lastPoem.id) + "')\" />" + "<div class=\"kc-reader-real-cover-scrim\"></div>" + "<div class=\"kc-reader-real-cover-caption\">" + "<div class=\"kc-reader-real-cover-title\" style=\"font-size:15px;\">" + esc(lastPoem.title || "") + "</div>" + _lQHtml + "<div style=\"display:inline-flex;align-items:center;gap:5px;padding:2.5px 9px 2.5px 3.5px;border-radius:999px;background:rgba(16,5,9,0.86);border:1px solid rgba(247,220,139,0.75);color:#FEF08A;font-size:10.5px;font-weight:800;\">" + _lAvHtml + "<span>" + esc(lastPoem.poet || "काव्य चौपाल") + "</span></div>" + "</div>" + "</div></div>"; })() +
         "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\">" +
           (lastPoem ? ("<button class=\"action-btn gold\" onclick=\"closeModal(\'submit-modal\'); openReader(dec(\'" + arg(lastPoem.id) + "\'))\">📜 रचना व भाव-चित्र देखें</button>") : "") +
           "<button class=\"action-btn primary\" onclick=\"closeModal(\'submit-modal\'); openMyCorner()\">🏛️ मेरा कॉर्नर खोलें</button>" +
@@ -3073,6 +3083,7 @@ function approvePendingPoem(id) {
     fontStyle: p.fontStyle || (exPub && exPub.fontStyle) || "yatra",
     customCover: _lockedCov,
     aiBhavImage: (_lockedCov && !_lockedIsData) ? _lockedCov : ((exPub && exPub.aiBhavImage) || ""),
+    thumbCover: (_lockedCov && _exCov && _lockedCov !== _exCov) ? "" : ((exPub && exPub.thumbCover) || ""),
     isCustomUploadedCover: !!(_lockedCov || p.isCustomUploadedCover || (exPub && exPub.isCustomUploadedCover)),
     coverLocked: !!_lockedCov,
     coverQuote: _normAp(p.coverQuote || (exPub && exPub.coverQuote) || ""),
@@ -3098,6 +3109,7 @@ function approvePendingPoem(id) {
       pushNotification("📜 नई रचना प्रकाशित: “" + pub.title + "”", pub.poet + " (" + (pub.genre || "काव्य") + ")", "poem", newId, "");
     }
     if (_lockedCov && _lockedIsData) { setTimeout(function() { kcPersistUploadedCoverToWorkerKv(newId, _lockedCov, pub); }, 250); }
+    else if (_lockedCov && _lockedCov.indexOf("https://") === 0 && typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") { setTimeout(function() { window.kcAutoGenerateAndSaveThumbForPoem(pub, _lockedCov); }, 350); }
     else if (!_lockedCov && typeof window.kcGenerateTrueAiBhavCover === "function") { setTimeout(function() { window.kcGenerateTrueAiBhavCover(newId, { silent: true }); }, 400); }
     renderAll(); renderAdminStudio(); showToast("रचना प्रकाशित हुई ✅");
   });

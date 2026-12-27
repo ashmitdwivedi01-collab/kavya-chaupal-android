@@ -4039,11 +4039,13 @@
     }
     if (!vis.url) return;
 
-    // 1. Update mini thumbnail in the collapsible cover accordion
+    // 1. [v179 ZERO-WASTE MINI-THUMB]: Keep mini-thumb on instant 0ms blob or ~30KB thumbCover (never pull 1.5MB HD for a 44px thumb!)
+    var fastMiniU = (typeof window.kcGetCardCoverUrlForPoem === "function") ? window.kcGetCardCoverUrlForPoem(p) : vis.url;
+    var fastMiniFinal = (typeof window.kcGetInstantBlobCoverIfReady === "function" && window.kcGetInstantBlobCoverIfReady(fastMiniU)) || fastMiniU || vis.url;
     rb.querySelectorAll("img.kc-reader-cover-mini-thumb").forEach(function(th) {
-      if (th.getAttribute("src") !== vis.url) {
+      if (th.getAttribute("src") !== fastMiniFinal) {
         th.referrerPolicy = "no-referrer";
-        th.src = vis.url;
+        th.src = fastMiniFinal;
         th.onerror = function() { if (vis.fallback && this.src !== vis.fallback) this.src = vis.fallback; };
       }
     });
@@ -4084,7 +4086,12 @@
         }
       }
       fullImg.referrerPolicy = "no-referrer";
-      if (fullImg.getAttribute("src") !== vis.url) {
+      var accDetails = fullImg.closest ? fullImg.closest("details.kc-reader-cover-accordion") : null;
+      if (accDetails && !accDetails.open && String(vis.url || "").indexOf("http") === 0) {
+        // [v179 ZERO-WASTE READER]: Accordion is collapsed — keep full HD in data-kc-hd-src until user expands!
+        fullImg.setAttribute("data-kc-hd-src", vis.url);
+      } else if (fullImg.getAttribute("src") !== vis.url) {
+        fullImg.removeAttribute("data-kc-hd-src");
         fullImg.src = vis.url;
       }
       fullImg.onerror = function() {

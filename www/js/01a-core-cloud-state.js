@@ -1389,8 +1389,12 @@ function initFirebaseSync() {
               ex.aiBhavImage = nu.aiBhavImage || nuCov;
               if (nu.customCover) ex.customCover = nu.customCover;
               if (!ex.customCover) ex.bhavImage = nuCov;
+              ex.thumbCover = nu.thumbCover || "";
               ex.coverLocked = true;
-              if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(ex.id, nuCov);
+              if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(ex.id, nu.thumbCover || nuCov);
+            } else if (nu.thumbCover && nu.thumbCover !== ex.thumbCover && String(nu.thumbCover).indexOf("http") === 0) {
+              ex.thumbCover = nu.thumbCover;
+              if (typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(ex.id, nu.thumbCover);
             }
           }
         }
@@ -1408,6 +1412,7 @@ function initFirebaseSync() {
             aiBhavImage: _op.aiBhavImage || "",
             customCover: _op.customCover || "",
             bhavImage: _op.bhavImage || "",
+            thumbCover: _op.thumbCover || "",
             isCustomUploadedCover: !!_op.isCustomUploadedCover,
             coverLocked: !!_op.coverLocked,
             recitationUrl: _op.recitationUrl || "",
@@ -1420,8 +1425,10 @@ function initFirebaseSync() {
         if (!_np || !_np.id) continue;
         var _pm = _prevMetaMap[_np.id];
         if (_pm) {
+          var _hdChgM = !!((_np.customCover && _pm.customCover && _np.customCover !== _pm.customCover) || (_np.aiBhavImage && _pm.aiBhavImage && _np.aiBhavImage !== _pm.aiBhavImage));
           if (!_np.customCover && _pm.customCover) _np.customCover = _pm.customCover;
           if (!_np.aiBhavImage && _pm.aiBhavImage) _np.aiBhavImage = _pm.aiBhavImage;
+          if (!_hdChgM && !_np.thumbCover && _pm.thumbCover) _np.thumbCover = _pm.thumbCover;
           if ((!_np.bhavImage || String(_np.bhavImage).indexOf("data:image/svg+xml") === 0) && _pm.bhavImage && String(_pm.bhavImage).indexOf("data:image/svg+xml") !== 0) {
             _np.bhavImage = _pm.bhavImage;
           }

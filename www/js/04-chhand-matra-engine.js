@@ -4567,6 +4567,8 @@
       fontStyle: ((document.getElementById("sub-poem-font") || { value: "" }).value || (existingPubPoem && existingPubPoem.fontStyle) || "yatra"),
       customCover: clearedPubCov ? "" : (pickedPubCov ? pickedPubCov : (existingPubPoem && existingPubPoem.customCover) || ""),
       aiBhavImage: clearedPubCov ? "" : (pickedPubCov ? (pickedPubIsData ? "" : pickedPubCov) : (existingPubPoem && existingPubPoem.aiBhavImage) || ""),
+      thumbCover: (clearedPubCov || (pickedPubCov && pickedPubCov !== _exPermPub)) ? "" : ((existingPubPoem && existingPubPoem.thumbCover) || ""),
+      _coverExplicitlyCleared: clearedPubCov,
       isCustomUploadedCover: clearedPubCov ? false : (pickedPubCov ? true : !!(existingPubPoem && existingPubPoem.isCustomUploadedCover)),
       id: id,
       title: title,
@@ -4608,7 +4610,9 @@
       if (cloudOk) {
         if (pickedPubCov && pickedPubCov.indexOf("data:image/") === 0 && typeof window.kcUploadToFreeMediaVault === "function" && typeof window.kcDataUrlToBlob === "function") {
           var _pb = window.kcDataUrlToBlob(pickedPubCov);
-          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; item.coverLocked=true; cloudSaveDoc("poems", id, item).catch(function(){}); } else if (typeof kcPersistUploadedCoverToWorkerKv === "function") { kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); } }).catch(function(){ if (typeof kcPersistUploadedCoverToWorkerKv === "function") kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); });
+          if (_pb) window.kcUploadToFreeMediaVault(_pb, "kavya_chaupal/covers", id + ".jpg").then(function(r){ if(r&&r.url){ item.customCover=r.url; item.bhavImage=r.url; item.aiBhavImage=r.url; item.thumbCover=""; item.coverLocked=true; cloudSaveDoc("poems", id, item).catch(function(){}); if (typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") setTimeout(function(){ window.kcAutoGenerateAndSaveThumbForPoem(item, r.url); }, 300); } else if (typeof kcPersistUploadedCoverToWorkerKv === "function") { kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); } }).catch(function(){ if (typeof kcPersistUploadedCoverToWorkerKv === "function") kcPersistUploadedCoverToWorkerKv(id, pickedPubCov, item); });
+        } else if (pickedPubCov && pickedPubCov.indexOf("https://") === 0 && typeof window.kcAutoGenerateAndSaveThumbForPoem === "function") {
+          setTimeout(function() { window.kcAutoGenerateAndSaveThumbForPoem(item, pickedPubCov); }, 350);
         } else if (!keepCustomCover) {
           if (typeof window.kcQueueAutoBhavCoverForNewPoem === "function") window.kcQueueAutoBhavCoverForNewPoem(id);
           else if (typeof window.kcGenerateTrueAiBhavCover === "function") setTimeout(function() { window.kcGenerateTrueAiBhavCover(id, { silent: true }); }, 350);

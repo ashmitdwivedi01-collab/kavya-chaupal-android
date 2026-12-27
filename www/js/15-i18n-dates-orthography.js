@@ -851,11 +851,11 @@
     outEl.innerHTML = "<div style=\"font-size:12px;color:var(--primary);font-weight:700;padding:6px 0;\">✨ गहन AI साहित्यिक वर्तनी जाँच हो रही है…</div>";
     var base = (typeof window.kcGetEdgeBaseUrl === "function") ? window.kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
     var promptQ = "नीचे दी गई हिन्दी कविता में केवल वास्तविक वर्तनी अशुद्धियाँ (जैसे स/श/ष, मात्रा, हलन्त, संयुक्ताक्षर त्रुटि) पहचानकर संक्षिप्त बिन्दुओं में 'अशुद्ध → शुद्ध (कारण)' लिखो। सही शब्दों या काव्य-शैली को मत छेड़ो। यदि कोई अशुद्धि न हो तो 'कोई अशुद्धि नहीं मिली' लिखो।\n\nशीर्षक: " + String(titleTxt).slice(0, 100) + "\n\n" + String(bodyTxt).slice(0, 1400);
-    fetch(base + "/ai/chat", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ q: promptQ, mode: "proofread" })
-    }).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+    var acSp = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var tmSp = acSp ? setTimeout(function() { try { acSp.abort(); } catch (eAs) {} }, 22000) : null;
+    var spOpts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: promptQ, mode: "proofread" }) };
+    if (acSp) spOpts.signal = acSp.signal;
+    fetch(base + "/ai/chat", spOpts).then(function(r) { if (tmSp) clearTimeout(tmSp); return r.ok ? r.json() : null; }).then(function(d) {
       var escL = (typeof window.esc === "function") ? window.esc : function(s){ return String(s || ""); };
       if (d && d.ok && d.answer) {
         outEl.innerHTML = "<div style=\"margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(139,26,38,0.06);border:1px solid var(--border);font-size:12.5px;line-height:1.6;white-space:pre-wrap;\"><strong style=\"color:var(--primary);\">✨ गहन AI वर्तनी समीक्षा:</strong>\n" + escL(d.answer) + "</div>";
@@ -863,7 +863,8 @@
         outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;padding:5px 0;\">⚠️ लाइव AI समीक्षा अभी व्यस्त है — कृपया कुछ क्षण बाद पुनः प्रयास करें।</div>";
       }
     }).catch(function() {
-      outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;padding:5px 0;\">⚠️ नेटवर्क त्रुटि — लाइव AI समीक्षा उपलब्ध नहीं हो सकी।</div>";
+      if (tmSp) clearTimeout(tmSp);
+      outEl.innerHTML = "<div style=\"font-size:12px;color:#B91C1C;padding:5px 0;\">⚠️ नेटवर्क त्रुटि या समय-सीमा — कृपया कुछ क्षण बाद पुनः प्रयास करें।</div>";
     });
   };
 

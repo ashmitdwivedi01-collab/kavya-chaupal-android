@@ -636,13 +636,7 @@
   };
 
   /* Quick edit/delete action buttons rendered on every poem & poet card for Master/Admin */
-  window.buildPoemMasterActionsHTML = function(poemId) {
-    if (!isMainOrMasterAdmin()) return "";
-    return "<span class=\"kc-master-quick-bar\" onclick=\"event.stopPropagation()\">" +
-      "<button type=\"button\" class=\"kc-master-chip\" title=\"रचना संपादित करें\" onclick=\"event.stopPropagation(); openAdminStudio(); state.adminUnlocked=true; editPoem(dec('" + arg(poemId) + "'))\">✏️ संपादित</button>" +
-      "<button type=\"button\" class=\"kc-master-chip del\" title=\"रचना हटाएँ\" onclick=\"event.stopPropagation(); deletePoem(dec('" + arg(poemId) + "'))\">🗑️ हटाएँ</button>" +
-    "</span>";
-  };
+  /* [v179 SINGLE-OWNER]: Canonical window.buildPoemMasterActionsHTML lives in 08-covers-neuroai-reader.js */
 
   window.buildPoetMasterActionsHTML = function(pt) {
     if (!isMainOrMasterAdmin() || !pt) return "";
