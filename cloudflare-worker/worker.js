@@ -189,10 +189,12 @@ async function handleCatalog(part,req,env,ctx){
           if(typeof pm.customCover==="string"&&pm.customCover.indexOf("data:image/")===0&&pm.bhavImage===pm.customCover)pm.bhavImage="";
         }
       }
-      // [v160/v161 ZERO-SECRET-LEAK]: Strip server-side API keys from public /catalog/core settings (keep client WebRTC customTurnCredential intact so custom TURN never breaks calls!)
+      // [v160/v161 ZERO-SECRET-LEAK] + [v165 ZERO-PII-PIN-LEAK]: Strip server API keys + adminPin from settings AND private mobile numbers from public poets/admins!
       let safeSettings=settings?Object.assign({},settings):null;
-      if(safeSettings){for(const sk of ["geminiApiKey","groqApiKey","hfApiTokens","hordeApiKey","sfuApiKey"])delete safeSettings[sk];}
-      pay={ok:true,part:"core",cachedAt:now,poemsCount:poems.length,poetsCount:poets.length,poemsComplete:!poemsMeta.truncated,poetsComplete:!poetsMeta.truncated,settings:safeSettings,poems,poets,admins,analyticsStats:analyticsStats||null,analyticsDaily,customRiddles,customSahityakars};
+      if(safeSettings){for(const sk of ["geminiApiKey","groqApiKey","hfApiTokens","hordeApiKey","sfuApiKey","adminPin"])delete safeSettings[sk];}
+      const stripPrivMob=(arr)=>Array.isArray(arr)?arr.map(x=>{if(!x||typeof x!=="object"||!x.mobile)return x;const c=Object.assign({},x);delete c.mobile;return c;}):[];
+      const safePoets=stripPrivMob(poets),safeAdmins=stripPrivMob(admins);
+      pay={ok:true,part:"core",cachedAt:now,poemsCount:poems.length,poetsCount:safePoets.length,poemsComplete:!poemsMeta.truncated,poetsComplete:!poetsMeta.truncated,settings:safeSettings,poems,poets:safePoets,admins:safeAdmins,analyticsStats:analyticsStats||null,analyticsDaily,customRiddles,customSahityakars};
     }else{
       const[events,videos,ebooks,competition,comments,follows,socialUsers,customChhands,studioMusic,aroozLexicon,shabdakosh]=await Promise.all([
         listPlain(p,tk,"kavya_chaupal_data/events/items",2,120,fe).catch(()=>[]),
@@ -306,13 +308,15 @@ async function handleAdminSaveDoc(req,env,ctx){
   }
 
   const sa=getSA(env),tk=await getTok(sa);
-  const _secSetKeys={geminiApiKey:1,groqApiKey:1,hfApiTokens:1,hordeApiKey:1,sfuApiKey:1};
+  const _secSetKeys={geminiApiKey:1,groqApiKey:1,hfApiTokens:1,hordeApiKey:1,sfuApiKey:1,adminPin:1};
   const fields={};
   for(const [k,v] of Object.entries(data)){
     if(v===undefined)continue;
     if(section==="settings"&&_secSetKeys[k]&&String(v||"").trim()==="")continue;
+    if((section==="poets"||section==="admins")&&k==="mobile"&&String(v||"").trim()===""&&!data._mobileExplicitlyCleared)continue;
     fields[k]=kcJsToFsValue(v);
   }
+  if(section==="settings"&&fields.adminPin)_adminPinCache={pin:"",t:0};
   const docPath=(section==="settings"||section==="competition")
     ?`kavya_chaupal_data/${section}`
     :`kavya_chaupal_data/${section}/items/${encodeURIComponent(id)}`;
@@ -436,6 +440,7 @@ async function handleMemberSaveDoc(req,env,ctx){
   const fields={};
   for(const [k,v] of Object.entries(safeCopy)){
     if(v===undefined)continue;
+    if(section==="poets"&&k==="mobile"&&String(v||"").trim()===""&&!safeCopy._mobileExplicitlyCleared)continue;
     fields[k]=kcJsToFsValue(v);
   }
   const maskQMem=kcBuildMergeMaskQ(section,fields);
@@ -503,6 +508,7 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   if (!arrK) return false;
   const cleanDoc = Object.assign({}, docObj);
   if (section === "social_users") delete cleanDoc.fcmToken;
+  if (section === "poets" || section === "admins") delete cleanDoc.mobile;
   // [v153 COVER-SAFE UPSERT]: Omit stripped oversized data: URIs and never overwrite an existing HTTPS cover URL with empty ""!
   const covKeys = ["bhavImage", "customCover", "aiBhavImage"];
   for (const ck of covKeys) {
@@ -732,6 +738,33 @@ async function handlePurge(req,env,ctx){
   }
   return jr({ok:true,purged:ps,prunedId:delId||undefined,upsertedId:(upDoc&&upDoc.id)||undefined,ts:nowP});
 }
+
+// [v165 SERVER-SIDE ADMIN PIN VERIFICATION]: Never leaks adminPin in /catalog/core; 5 attempts / 15 min per IP!
+let _adminPinCache = { pin: "", t: 0 };
+async function handleAdminVerifyPin(req, env) {
+  if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("adm_pin", req, 5, 900000)) {
+    return jr({ ok: false, valid: false, error: "too_many_attempts" }, 429, { "Cache-Control": "no-store" });
+  }
+  let b = {};
+  try { b = await req.json(); } catch (e) { return jr({ ok: false, valid: false, error: "invalid_json" }, 400); }
+  const entered = String((b && b.pin) || "").trim();
+  if (!entered || entered.length > 32) return jr({ ok: false, valid: false, error: "invalid_pin" }, 403, { "Cache-Control": "no-store" });
+  const now = Date.now();
+  let storedPin = (_adminPinCache.pin && (now - _adminPinCache.t) < 300000) ? _adminPinCache.pin : "";
+  if (!storedPin) {
+    try {
+      const sa = getSA(env), tk = await getTok(sa);
+      const doc = await getDoc(sa.project_id, tk, "kavya_chaupal_data/settings").catch(() => null);
+      storedPin = String((doc && doc.adminPin) || "1234").trim();
+      _adminPinCache = { pin: storedPin, t: now };
+    } catch (ePin) {
+      return jr({ ok: false, valid: false, error: "verify_unavailable" }, 503, { "Cache-Control": "no-store" });
+    }
+  }
+  const ok = (entered === storedPin);
+  return jr({ ok, valid: ok }, ok ? 200 : 403, { "Cache-Control": "no-store" });
+}
 async function cleanupGuests(req,env){
   // [v153 AUTH-HARDENED /admin/cleanup-guests]: Admin Firebase ID token required!
   let b={};try{b=await req.json();}catch(e){}
@@ -782,6 +815,7 @@ async function kcSaveFcmTokenKv(env, email, token, name) {
 
 async function handleFcmRegisterKv(req, env) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("fcm_reg", req, 12, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
   const ok = await kcSaveFcmTokenKv(env, b && b.email, b && b.token, b && b.name);
@@ -846,6 +880,7 @@ async function sendFcm(p,tk,msg){
   return{ok:r.ok,status:r.status,data:await r.json().catch(()=>({}))};
 }
 async function resolveFb(req){
+  if(!kcCheckRateLimit("res_fb",req,25,600000))return jr({ok:false,error:"rate_limited"},429);
   const raw=(new URL(req.url).searchParams.get("url")||"").trim();
   if(!raw||!/^https?:\/\/(?:[a-z0-9-]+\.)?(?:facebook\.com|fb\.watch|fb\.com)\//i.test(raw))return jr({ok:false,error:"invalid_facebook_url"},400);
   try{const ck=new Request("https://kc-fb-cache.internal/"+encodeURIComponent(raw));const hit=await caches.default.match(ck);if(hit)return hit;}catch(e){}
@@ -2007,8 +2042,13 @@ async function handleBhavVault(req, env, ctx) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
-  const adminEmail = String(b.adminEmail || "").trim();
-  if (!(await kcVerifyAdminEmail(env, adminEmail))) return jr({ ok: false, error: "केवल एडमिन ही स्थायी सारस्वत चित्र-कोष संपादित कर सकते हैं" }, 403);
+  // [v165 AUTH-HARDENED VAULT]: Require cryptographically verified Firebase Admin ID token (blocks adminEmail spoofing!)
+  const authHdrV = req.headers.get("Authorization") || "";
+  const idTokV = String((b && b.idToken) || (authHdrV.startsWith("Bearer ") ? authHdrV.slice(7) : "")).trim();
+  const fbKeyV = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedAdmEm = await kcVerifyFirebaseIdTokenEmail(idTokV, fbKeyV);
+  if (!verifiedAdmEm || !(await kcVerifyAdminEmail(env, verifiedAdmEm))) return jr({ ok: false, error: "केवल सत्यापित एडमिन ही स्थायी सारस्वत चित्र-कोष संपादित कर सकते हैं" }, 403);
+  const adminEmail = verifiedAdmEm;
 
   const action = String(b.action || "save").trim().toLowerCase();
   const sa = getSA(env), tk = await getTok(sa);
@@ -2619,14 +2659,30 @@ async function kcPickFromSelfVault(env, title, twoLines, mood, genre, seedStr) {
 
 async function handleBhavArtPersist(req, env, ctx) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("bhav_persist", req, 15, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  // [v165 AUTH-HARDENED COVER PERSIST]: Require verified Firebase ID token + poem ownership/admin check + 2.6MB payload cap!
+  const authHdrP = req.headers.get("Authorization") || "";
+  const idTokP = String((b && b.idToken) || (authHdrP.startsWith("Bearer ") ? authHdrP.slice(7) : "")).trim();
+  const fbKeyP = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  const verifiedEmP = await kcVerifyFirebaseIdTokenEmail(idTokP, fbKeyP);
+  if (!verifiedEmP) return jr({ ok: false, error: "auth_required" }, 403);
   const origPid = String(b.poemId || "").trim();
   const rawPid = origPid.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
   const dataUrl = String(b.dataUrl || "").trim();
   if (!origPid || /^(?:art_|studio_|test|draft_)/i.test(origPid)) return jr({ ok: false, error: "invalid_poemId" }, 400);
+  if (dataUrl.length > 2750000) return jr({ ok: false, error: "image_too_large" }, 413);
   const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
   if (!m) return jr({ ok: false, error: "invalid_dataUrl" }, 400);
+  const isAdmP = await kcVerifyAdminEmail(env, verifiedEmP);
+  if (!isAdmP) {
+    try {
+      const saP = getSA(env), tkP = await getTok(saP);
+      const exPoemP = await getDoc(saP.project_id, tkP, `kavya_chaupal_data/poems/items/${encodeURIComponent(origPid)}`).catch(() => null);
+      if (exPoemP && !(await kcVerifyPoetDocOwnership(saP, tkP, verifiedEmP, exPoemP))) return jr({ ok: false, error: "ownership_mismatch" }, 403);
+    } catch (eOwnP) { return jr({ ok: false, error: "verify_failed" }, 403); }
+  }
   const u = new URL(req.url);
   const cfg = await kcGetFreeAiCfg(env);
   const artKey = `${rawPid}_perm_${kcHash32(rawPid + "|" + m[2].slice(0, 120)).toString(36)}`;
@@ -3110,6 +3166,7 @@ function kcGetEdgeListenersPreview(roomId, now) {
 
 async function handleSfuRoomListenerPing(req, env) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("sfu_lping", req, 40, 60000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
   const roomId = String((b && b.roomId) || "").trim();
@@ -3128,6 +3185,7 @@ async function handleSfuRoomListenerPing(req, env) {
 
 async function handleSfuRoomDaad(req, env) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("sfu_daad", req, 45, 60000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
   const roomId = String((b && b.roomId) || "").trim();
@@ -3305,6 +3363,7 @@ async function handleSfuRoomState(req, env) {
 
 async function handleSfuRoomCreate(req, env) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
+  if (!kcCheckRateLimit("sfu_create", req, 10, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
   const roomDoc = (b && b.roomDoc && typeof b.roomDoc === "object") ? b.roomDoc : null;
@@ -3965,6 +4024,7 @@ export default{
       }
       if(req.method==="GET"&&(path==="/catalog/core"||path==="/catalog/extra"))return await handleCatalog(path==="/catalog/core"?"core":"extra",req,env,ctx);
       if(req.method==="POST"&&path==="/catalog/purge")return await handlePurge(req,env,ctx);
+      if(req.method==="POST"&&path==="/admin/verify-pin")return await handleAdminVerifyPin(req,env);
       if(req.method==="POST"&&path==="/admin/cleanup-guests")return await cleanupGuests(req,env);
       if(req.method==="POST"&&path==="/admin/save-doc")return await handleAdminSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/admin/delete-doc")return await handleAdminDeleteDoc(req,env,ctx);
@@ -3988,7 +4048,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v163-final-v1-1-26",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v165-final-v1-1-28",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
