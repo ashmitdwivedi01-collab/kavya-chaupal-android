@@ -1,5 +1,5 @@
 ================================================================================
-काव्य चौपाल (v1.0.2 / Final Verified Live-State Avatar Sync & Zero-Leak Production Master v169) — 24 स्वतंत्र मॉड्यूल मानचित्र
+काव्य चौपाल (v1.0.2 / Final Zero-Wrapper Core Architecture (0 openReader/switchTab Wrappers) Master v173) — 24 स्वतंत्र मॉड्यूल मानचित्र
 ================================================================================
 अब विशाल फ़ाइलों (01-core-app.js और 09-swarsabha-and-engagement.js) को पूरी तरह
 अलग-अलग स्वतंत्र, छोटे, एकल-उत्तरदायित्व (Single-Responsibility) मॉड्यूलों में बाँट
