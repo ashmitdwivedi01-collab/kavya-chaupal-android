@@ -2851,7 +2851,8 @@ function renderSpotlight(shouldFlash) {
     : ("<span style=\"width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-size:12px;font-weight:800;border:1.5px solid #FDE047;flex-shrink:0;\">" + esc(String(feat.poet || "क").charAt(0)) + "</span>");
   var spotHidden = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(feat.poet) : false;
 
-  var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(imgUrl) : imgUrl;
+  var spotRaw = (feat && feat.thumbCover && /^https?:\/\//i.test(String(feat.thumbCover).trim())) ? String(feat.thumbCover).trim() : imgUrl;
+  var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(spotRaw) : spotRaw;
   var spotReadyBlob = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(spotOptUrl) : "";
   var spotFinalSrc = spotReadyBlob || spotOptUrl;
   var posterOverlayHtml =

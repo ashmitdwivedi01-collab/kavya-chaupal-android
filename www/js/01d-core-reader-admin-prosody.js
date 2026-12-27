@@ -1070,6 +1070,7 @@ function renderAdminStudio() {
           "</div>" +
           "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:4px;\">" +
             "<button type=\"button\" class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcAdminBatchGenerateBhavArt(15)\">✨ 15 पुरानी कविताओं के स्थायी AI चित्र बनाएँ</button>" +
+            "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 12px; font-size:12px; border-color:var(--gold); font-weight:800;\" onclick=\"kcAdminOptimizeHeavyCovers(250)\">⚡ पुराने भारी कवर हल्के करें (~35 KB)</button>" +
             "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"kcStopAdminBatchBhavArt()\">⏹️ रोकें</button>" +
           "</div>" +
           "<div id=\"kc-ai-batch-status\" style=\"display:none; margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--bg); border:1px solid var(--gold); font-size:12px; line-height:1.5;\"></div>" +
