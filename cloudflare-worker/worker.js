@@ -510,7 +510,7 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   if (section === "social_users") delete cleanDoc.fcmToken;
   if (section === "poets" || section === "admins") delete cleanDoc.mobile;
   // [v153 COVER-SAFE UPSERT]: Omit stripped oversized data: URIs and never overwrite an existing HTTPS cover URL with empty ""!
-  const covKeys = ["bhavImage", "customCover", "aiBhavImage"];
+  const covKeys = ["bhavImage", "customCover", "aiBhavImage", "thumbCover"];
   for (const ck of covKeys) {
     if (typeof cleanDoc[ck] === "string" && cleanDoc[ck].startsWith("data:") && cleanDoc[ck].length > 4096) delete cleanDoc[ck];
   }
@@ -2659,15 +2659,18 @@ async function kcPickFromSelfVault(env, title, twoLines, mood, genre, seedStr) {
 
 async function handleBhavArtPersist(req, env, ctx) {
   if (req.method !== "POST") return jr({ ok: false, error: "POST required" }, 405);
-  if (!kcCheckRateLimit("bhav_persist", req, 15, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
-  // [v165 AUTH-HARDENED COVER PERSIST]: Require verified Firebase ID token + poem ownership/admin check + 2.6MB payload cap!
+  // [v165 AUTH-HARDENED COVER PERSIST] + [v174 ADMIN OPTIMIZER TIER]: Verified Admin gets 250/10m for 1-click compression; members stay 15/10m!
   const authHdrP = req.headers.get("Authorization") || "";
   const idTokP = String((b && b.idToken) || (authHdrP.startsWith("Bearer ") ? authHdrP.slice(7) : "")).trim();
   const fbKeyP = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
   const verifiedEmP = await kcVerifyFirebaseIdTokenEmail(idTokP, fbKeyP);
   if (!verifiedEmP) return jr({ ok: false, error: "auth_required" }, 403);
+  const isAdmP = await kcVerifyAdminEmail(env, verifiedEmP);
+  if (!kcCheckRateLimit(isAdmP ? "bhav_persist_adm" : "bhav_persist", req, isAdmP ? 250 : 15, 600000)) {
+    return jr({ ok: false, error: "rate_limited" }, 429);
+  }
   const origPid = String(b.poemId || "").trim();
   const rawPid = origPid.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
   const dataUrl = String(b.dataUrl || "").trim();
@@ -2675,7 +2678,6 @@ async function handleBhavArtPersist(req, env, ctx) {
   if (dataUrl.length > 2750000) return jr({ ok: false, error: "image_too_large" }, 413);
   const m = dataUrl.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
   if (!m) return jr({ ok: false, error: "invalid_dataUrl" }, 400);
-  const isAdmP = await kcVerifyAdminEmail(env, verifiedEmP);
   if (!isAdmP) {
     try {
       const saP = getSA(env), tkP = await getTok(saP);
@@ -2685,7 +2687,8 @@ async function handleBhavArtPersist(req, env, ctx) {
   }
   const u = new URL(req.url);
   const cfg = await kcGetFreeAiCfg(env);
-  const artKey = `${rawPid}_perm_${kcHash32(rawPid + "|" + m[2].slice(0, 120)).toString(36)}`;
+  const tagP = (b && b.tag === "opt360") ? "opt360" : "perm";
+  const artKey = `${rawPid}_${tagP}_${kcHash32(rawPid + "|" + m[2].slice(0, 120)).toString(36)}`;
   const saved = await kcPersistArt(env, u.origin, artKey, `bhav-art/${artKey}.jpg`, origPid, rawPid, m[2], m[1], ctx, cfg);
   if (!saved.isPermanent || !saved.savedUrl) return jr({ ok: false, error: "persist_failed" }, 500);
   try { await caches.default.delete(new Request(`${u.origin}/catalog/core`, { method: "GET" })); } catch (e) {}
@@ -4048,7 +4051,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v173-playstore-v1-1-36",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v175-playstore-v1-1-38",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
