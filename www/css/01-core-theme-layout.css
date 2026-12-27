@@ -2784,7 +2784,7 @@
   border-radius: 16px;
   overflow: hidden;
   border: 1.5px solid rgba(204, 132, 12, 0.65);
-  background: #1B0910;
+  background: linear-gradient(155deg, #43121E 0%, #260812 58%, #18050B 100%);
   box-shadow: 0 10px 24px rgba(34, 8, 12, 0.28);
 }
 .kc-poster-frame img {
