@@ -9,6 +9,7 @@ on:
       - 'firebase-cloud-function/**'
       - 'scripts/deploy-cloudflare-worker.py'
       - '.github/workflows/deploy-worker.yml'
+      - '.github/workflows/deploy-web-preview.yml'
       - 'README_HINDI.txt'
       - 'ARCHITECTURE_HINDI.txt'
       - 'GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt'

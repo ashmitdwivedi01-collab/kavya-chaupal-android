@@ -1,0 +1,66 @@
+# Kavya Chaupal — Instant Mobile Browser Preview (GitHub Pages — ~35s, ZERO APK Build Needed!)
+name: Deploy Instant Web Preview
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'www/**'
+      - '.github/workflows/deploy-web-preview.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: kc-web-preview-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: 2. Setup Node.js 22 (Mandatory Pre-Deploy Verification Gate)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: 3. Bundle Offline Firebase, PDF.js & MP3 Vendor SDK into www/vendor/
+        run: |
+          mkdir -p www/vendor
+          for f in firebase-app-compat.js firebase-firestore-compat.js firebase-auth-compat.js firebase-storage-compat.js firebase-messaging-compat.js; do
+            curl -fsSL --retry 3 "https://www.gstatic.com/firebasejs/10.12.5/$f" -o "www/vendor/$f"
+          done
+          curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o "www/vendor/pdf.min.js"
+          curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o "www/vendor/pdf.worker.min.js"
+          curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" -o "www/vendor/lame.min.js" || curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js" -o "www/vendor/lame.min.js"
+          touch www/.nojekyll
+
+      - name: 4. Run Strict Syntax, 733-Check Shield, Behavioral Verifier & Simulator
+        run: |
+          for f in www/js/*.js cloudflare-worker/worker.js; do
+            node --check "$f"
+          done
+          python3 scripts/kc-regression-shield.py
+          node scripts/kc-behavioral-verifier.mjs
+          node scripts/kc-runtime-simulator.mjs
+
+      - name: 5. Configure & Upload www/ to GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: 6. Package www/ Preview Artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: 'www'
+
+      - name: 7. Publish Instant Mobile Browser Preview
+        id: deployment
+        uses: actions/deploy-pages@v4
