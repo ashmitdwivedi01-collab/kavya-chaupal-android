@@ -3518,11 +3518,27 @@
   flex-wrap: wrap;
   margin-top: 4px;
 }
+.kc-cine-card .kc-master-quick-bar {
+  flex-wrap: nowrap !important;
+  gap: 3px !important;
+  width: 100%;
+}
 .kc-master-chip {
   padding: 4px 7px !important;
   border-radius: 8px !important;
   font-size: 10.5px !important;
   line-height: 1.25;
+  flex-shrink: 0;
+}
+.kc-cine-card .kc-master-chip.sahitya-on,
+.kc-cine-card .kc-master-chip.sahitya-add {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 4px 6px !important;
+  font-size: 10px !important;
 }
 .kc-master-chip.sahitya-add {
   background: linear-gradient(135deg, rgba(21, 128, 61, 0.14), rgba(204, 132, 12, 0.18));
