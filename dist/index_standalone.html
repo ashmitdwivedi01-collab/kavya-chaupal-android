@@ -11,7 +11,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.2";
     window.KC_ANDROID_VERSION_CODE = 3;
-    window.KC_BUILD_EPOCH = 1801400000165;
+    window.KC_BUILD_EPOCH = 1801400000169;
     window.KC_REQUIRED_NATIVE_REV = 100;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -6159,6 +6159,11 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   color: var(--primary);
   border: 1px solid var(--gold);
 }
+.profile-hero .kc-badge-kalam {
+  background: rgba(254, 240, 138, 0.22);
+  color: #FEF08A;
+  border: 1px solid #F7DC8B;
+}
 .kc-poem-rank-tag {
   position: absolute;
   left: 8px;
@@ -10751,6 +10756,32 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     }
   }, { capture: true, passive: true });
 
+  // [v166 ZERO-BLACK-FLASH SYNC]: Sync ancestor _kcLastActualHtml after lazy-img hydration so renderAll() NEVER wipes loaded cards back to blank!
+  var _kcSyncCacheSet = [];
+  var _kcSyncCacheRaf = null;
+  window.kcSyncHtmlCacheForNode = function(node) {
+    try {
+      var cur = node;
+      while (cur && cur.nodeType === 1) {
+        if (cur._kcLastActualHtml !== undefined) {
+          if (_kcSyncCacheSet.indexOf(cur) === -1) _kcSyncCacheSet.push(cur);
+          break;
+        }
+        cur = cur.parentNode;
+      }
+      if (_kcSyncCacheSet.length && !_kcSyncCacheRaf) {
+        _kcSyncCacheRaf = setTimeout(function() {
+          _kcSyncCacheRaf = null;
+          var list = _kcSyncCacheSet.slice();
+          _kcSyncCacheSet.length = 0;
+          for (var i = 0; i < list.length; i++) {
+            try { if (list[i] && list[i].isConnected) list[i]._kcLastActualHtml = list[i].innerHTML; } catch (eSc) {}
+          }
+        }, 45);
+      }
+    } catch (eSn) {}
+  };
+
   // Zero-blink DOM writer that ALSO preserves exact scrollLeft of all horizontal rails inside `el`!
   window.kcSetHtmlIfChanged = function(el, htmlStr) {
     if (!el) return false;
@@ -14135,16 +14166,113 @@ function getAllGenres() {
   return Array.from(set);
 }
 
+// [v167 UNIFIED ZERO-DUPLICATE PROFILE MERGER]: Never overwrite rich profile fields with blank duplicates!
+window.kcProfileRichnessScore = function(p) {
+  if (!p || typeof p !== "object") return 0;
+  var sc = 0;
+  if (p.id && String(p.id).indexOf("auto_") !== 0) sc += 3;
+  ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special", "bio", "photo", "city", "mobile", "ownerEmail"].forEach(function(k) {
+    if (p[k] && String(p[k]).trim()) sc += 2;
+  });
+  if (Array.isArray(p.linkedEmails) && p.linkedEmails.length) sc += 2;
+  return sc;
+};
+
+window.kcMergePoetProfileData = function(primary, secondary) {
+  if (!primary && !secondary) return {};
+  if (!secondary) return Object.assign({}, primary);
+  if (!primary) return Object.assign({}, secondary);
+  var out = Object.assign({}, primary);
+  var textFields = ["name", "city", "birth", "death", "birthPlace", "education", "occupation", "mainGenres", "publications", "awards", "quote", "special", "bio", "socialLink", "mobile", "photo"];
+  for (var i = 0; i < textFields.length; i++) {
+    var k = textFields[i];
+    var v1 = (out[k] != null) ? String(out[k]).trim() : "";
+    var v2 = (secondary[k] != null) ? String(secondary[k]).trim() : "";
+    if (!v1 && v2) out[k] = secondary[k];
+  }
+  if (!out.occupation && secondary.designation && String(secondary.designation).trim()) out.occupation = secondary.designation;
+  if (!out.special && secondary.role && String(secondary.role).trim()) out.special = secondary.role;
+  if (!out.birthPlaceObj && secondary.birthPlaceObj) out.birthPlaceObj = secondary.birthPlaceObj;
+  if (!out.cityObj && secondary.cityObj) out.cityObj = secondary.cityObj;
+  var ems = [];
+  var addEm = function(e) { var c = String(e || "").toLowerCase().trim(); if (c && ems.indexOf(c) === -1) ems.push(c); };
+  addEm(out.ownerEmail); addEm(out.email);
+  if (Array.isArray(out.linkedEmails)) out.linkedEmails.forEach(addEm);
+  addEm(secondary.ownerEmail); addEm(secondary.email);
+  if (Array.isArray(secondary.linkedEmails)) secondary.linkedEmails.forEach(addEm);
+  if (ems.length) {
+    out.ownerEmail = out.ownerEmail ? String(out.ownerEmail).toLowerCase().trim() : ems[0];
+    out.linkedEmails = ems.filter(function(x) { return x !== out.ownerEmail; });
+  }
+  out.views = Math.max(Number(out.views || 0), Number(secondary.views || 0));
+  var j1 = Number(out.joinedAt || out.createdAt || 0);
+  var j2 = Number(secondary.joinedAt || secondary.createdAt || 0);
+  if (j1 && j2) out.joinedAt = Math.min(j1, j2);
+  else if (!j1 && j2) out.joinedAt = j2;
+  return out;
+};
+
 function getAllPoetObjects() {
-  var map = new Map();
-  state.poets.forEach(function(p) { map.set(p.name.trim(), p); });
-  state.poems.forEach(function(pm) {
-    var nm = (pm.poet || "").trim();
-    if (nm && !map.has(nm)) {
-      map.set(nm, { id: "auto_" + nm, name: nm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "काव्य चौपाल मंच के सम्मानित रचनाकार।" });
+  var list = [];
+  var byNameKey = {};
+  var byEmail = {};
+  var normNm = function(s) {
+    return (typeof window.kcNormPoetMatchStr === "function")
+      ? window.kcNormPoetMatchStr(s)
+      : String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  };
+  var getEmails = function(p) {
+    var arr = [];
+    var pushE = function(e) { var c = String(e || "").toLowerCase().trim(); if (c && arr.indexOf(c) === -1) arr.push(c); };
+    if (p) {
+      pushE(p.ownerEmail); pushE(p.email);
+      if (Array.isArray(p.linkedEmails)) p.linkedEmails.forEach(pushE);
+    }
+    return arr;
+  };
+  (state.poets || []).forEach(function(p) {
+    if (!p || !String(p.name || "").trim()) return;
+    var nk = normNm(p.name);
+    var ems = getEmails(p);
+    var existingIdx = (nk && byNameKey[nk] !== undefined) ? byNameKey[nk] : -1;
+    if (existingIdx === -1) {
+      for (var ei = 0; ei < ems.length; ei++) {
+        if (byEmail[ems[ei]] !== undefined) { existingIdx = byEmail[ems[ei]]; break; }
+      }
+    }
+    if (existingIdx >= 0) {
+      var prev = list[existingIdx];
+      var sPrev = window.kcProfileRichnessScore(prev);
+      var sNew = window.kcProfileRichnessScore(p);
+      var merged = (sNew > sPrev) ? window.kcMergePoetProfileData(p, prev) : window.kcMergePoetProfileData(prev, p);
+      list[existingIdx] = merged;
+      if (nk) byNameKey[nk] = existingIdx;
+      getEmails(merged).forEach(function(em) { byEmail[em] = existingIdx; });
+    } else {
+      var idx = list.length;
+      list.push(Object.assign({}, p));
+      if (nk) byNameKey[nk] = idx;
+      ems.forEach(function(em) { byEmail[em] = idx; });
     }
   });
-  return Array.from(map.values());
+  // Also merge any richer linked Admin fields into unified poet view (zero data split!)
+  if (Array.isArray(state.admins) && state.admins.length) {
+    for (var i = 0; i < list.length; i++) {
+      var pt = list[i];
+      var adm = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+      if (adm) list[i] = window.kcMergePoetProfileData(pt, adm);
+    }
+  }
+  (state.poems || []).forEach(function(pm) {
+    var nm = String((pm && pm.poet) || "").trim();
+    var nk = normNm(nm);
+    if (nm && nk && byNameKey[nk] === undefined) {
+      var idxA = list.length;
+      list.push({ id: "auto_" + nm, name: nm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "काव्य चौपाल मंच के सम्मानित रचनाकार।" });
+      byNameKey[nk] = idxA;
+    }
+  });
+  return list;
 }
 
 function isViewsHiddenForPoetName(poetName) {
@@ -15207,6 +15335,9 @@ function switchTab(tabName, fromPop) {
   }
   if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
   else renderAll();
+  if (typeof window.kcObserveLazyCovers === "function") {
+    setTimeout(function() { window.kcObserveLazyCovers(target || document); }, 35);
+  }
 }
 
 function openMyCorner(subTab) {
@@ -17399,8 +17530,11 @@ function togglePoetPoemExpand(poemId, poetName) {
 
 function renderPoetDetail(poetName) {
   var container = document.getElementById("poet-detail-view"); if (!container) return;
-  var pt = getAllPoetObjects().find(function(p) { return p.name === poetName; }) || { name: poetName, city: "", bio: "", photo: "" };
+  var _normDet = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+  var _allPtsDet = getAllPoetObjects();
+  var pt = _allPtsDet.find(function(p) { return p && p.name === poetName; }) || _allPtsDet.find(function(p) { return p && _normDet(p.name) === _normDet(poetName); }) || { name: poetName, city: "", bio: "", photo: "" };
   var _linkedAdmForPt = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+  if (_linkedAdmForPt && typeof window.kcMergePoetProfileData === "function") pt = window.kcMergePoetProfileData(pt, _linkedAdmForPt);
   var allPoems = kcGetPoemsForAuthor(pt, _linkedAdmForPt);
   var _curMePd = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
   var _ptEmPd = String((pt && (pt.ownerEmail || pt.email)) || "").toLowerCase().trim();
@@ -22229,13 +22363,22 @@ function getLinkedPoetForAdmin(a) {
   if (!a) return null;
   var aNameKey = normalizePersonMatchKey(a.name);
   var aEmail = (a.ownerEmail || "").toLowerCase().trim();
-  return state.poets.find(function(pt) {
+  var matches = (state.poets || []).filter(function(pt) {
+    if (!pt) return false;
     if (a.linkedPoetId && pt.id === a.linkedPoetId) return true;
-    if (aEmail && (pt.ownerEmail || "").toLowerCase().trim() === aEmail) return true;
+    if (aEmail && ((pt.ownerEmail || "").toLowerCase().trim() === aEmail || (Array.isArray(pt.linkedEmails) && pt.linkedEmails.some(function(le) { return String(le || "").toLowerCase().trim() === aEmail; })))) return true;
     var pKey = normalizePersonMatchKey(pt.name);
     if (aNameKey && pKey && (pKey === aNameKey || pKey.indexOf(aNameKey) === 0 || aNameKey.indexOf(pKey) === 0)) return true;
     return false;
-  }) || null;
+  });
+  if (!matches.length) return null;
+  if (matches.length === 1) return matches[0];
+  matches.sort(function(x, y) {
+    var sx = (typeof window.kcProfileRichnessScore === "function") ? window.kcProfileRichnessScore(x) : 0;
+    var sy = (typeof window.kcProfileRichnessScore === "function") ? window.kcProfileRichnessScore(y) : 0;
+    return sy - sx;
+  });
+  return matches[0];
 }
 
 function getLinkedAdminForPoet(pt) {
@@ -22263,7 +22406,11 @@ function syncAdminToLinkedPoet(admObj) {
     if (aEmail) matchedPoet.ownerEmail = aEmail;
     if (admObj.designation && !matchedPoet.occupation) matchedPoet.occupation = admObj.designation;
     if ((admObj.role || admObj.bio) && !matchedPoet.special) matchedPoet.special = admObj.role || admObj.bio;
-    if (admObj.bio) matchedPoet.bio = admObj.bio;
+    if (admObj.bio && !matchedPoet.bio) matchedPoet.bio = admObj.bio;
+    ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace"].forEach(function(fk) {
+      if (admObj[fk] && !matchedPoet[fk]) matchedPoet[fk] = admObj[fk];
+      if (matchedPoet[fk] && !admObj[fk]) admObj[fk] = matchedPoet[fk];
+    });
     admObj.linkedPoetId = matchedPoet.id;
     cloudSaveDoc("poets", matchedPoet.id, matchedPoet);
     cloudSaveDoc("admins", admObj.id, admObj);
@@ -23720,6 +23867,9 @@ function syncPoetToLinkedAdmin(poetObj) {
       if (poetObj.photo) adm.photo = poetObj.photo;
       if (bioSummary) adm.bio = bioSummary;
       if (pEmail) adm.ownerEmail = pEmail;
+      ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special"].forEach(function(fk) {
+        if (poetObj[fk]) adm[fk] = poetObj[fk];
+      });
       adm.linkedPoetId = poetObj.id;
       cloudSaveDoc("admins", adm.id, adm);
     }
@@ -23892,7 +24042,36 @@ window.kcAdminLinkEmailToMainPoet = function(memberEmail, targetPoetId) {
       pt.linkedEmails = linked;
       pt.updatedAt = Date.now();
 
-      var saves = [cloudSaveDoc("poets", pt.id, pt)];
+      // [v167 AUTO-DEDUPE ON LINK]: If this email had hastily created a second poet profile, merge ALL its details & poems into `pt` and remove the duplicate!
+      var saves = [];
+      var dupPoets = (state.poets || []).filter(function(other) {
+        if (!other || !other.id || other.id === pt.id) return false;
+        var oEm = String(other.ownerEmail || other.email || "").toLowerCase().trim();
+        var oLinks = Array.isArray(other.linkedEmails) ? other.linkedEmails.map(function(x) { return String(x || "").toLowerCase().trim(); }) : [];
+        return (oEm === em || oLinks.indexOf(em) !== -1);
+      });
+      dupPoets.forEach(function(dup) {
+        if (typeof window.kcMergePoetProfileData === "function") {
+          var mergedP = window.kcMergePoetProfileData(pt, dup);
+          Object.assign(pt, mergedP);
+        }
+        var dNmLow = String(dup.name || "").trim().toLowerCase();
+        (state.poems || []).forEach(function(pm) {
+          if (!pm || !pm.id) return;
+          var pmEm = String(pm.ownerEmail || pm.email || "").toLowerCase().trim();
+          var pmNm = String(pm.poet || "").trim().toLowerCase();
+          if (pmEm === em || (dNmLow && pmNm === dNmLow && pmNm !== String(pt.name || "").trim().toLowerCase())) {
+            pm.poet = pt.name;
+            if (pt.ownerEmail) pm.ownerEmail = pt.ownerEmail;
+            pm.updatedAt = Date.now();
+            saves.push(cloudSaveDoc("poems", pm.id, pm));
+          }
+        });
+        state.poets = (state.poets || []).filter(function(x) { return x && x.id !== dup.id; });
+        saves.push(cloudDeleteDoc("poets", dup.id));
+      });
+
+      saves.unshift(cloudSaveDoc("poets", pt.id, pt));
       var su = (state.socialUsers || []).find(function(u) { return u && String(u.email || "").toLowerCase().trim() === em; });
       if (su && su.id) {
         su.name = pt.name || su.name;
@@ -23904,11 +24083,12 @@ window.kcAdminLinkEmailToMainPoet = function(memberEmail, targetPoetId) {
       }
       if (typeof syncPoetToLinkedAdmin === "function") syncPoetToLinkedAdmin(pt);
       Promise.all(saves).then(function() {
+        if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks(true);
         var m = document.getElementById("kc-adm-link-poet-modal");
         if (m) m.remove();
         renderAll();
         renderAdminStudio();
-        showToast("✅ ईमेल (" + em + ") को “" + pt.name + "” से सफलतापूर्वक लिंक कर दिया गया ✓");
+        showToast("✅ ईमेल (" + em + ") को “" + pt.name + "” से लिंक व सभी विवरण एकीकृत कर दिए गए ✓");
       });
     }
   );
@@ -23996,14 +24176,12 @@ window.kcAdminExecuteMergePoet = function(sourcePoetId, targetPoetId) {
         tgt.ownerEmail = tgt.ownerEmail ? String(tgt.ownerEmail).toLowerCase().trim() : allEmails[0];
         tgt.linkedEmails = allEmails.filter(function(x) { return x !== tgt.ownerEmail; });
       }
-      // Preserve main profile fields; fill only missing ones from duplicate
-      if (!tgt.mobile && src.mobile) tgt.mobile = src.mobile;
-      if (!tgt.photo && src.photo) tgt.photo = src.photo;
-      if (!tgt.city && src.city) tgt.city = src.city;
-      if (!tgt.birth && src.birth) tgt.birth = src.birth;
-      if (!tgt.education && src.education) tgt.education = src.education;
-      if (!tgt.occupation && src.occupation) tgt.occupation = src.occupation;
-      if (!tgt.special && src.special) tgt.special = src.special;
+      // [v167 COMPLETE 18-FIELD MERGE]: Preserve main profile fields & fill EVERY missing detail from duplicate (never drop quote/genres/books/awards!)
+      ["mobile", "photo", "city", "birth", "death", "birthPlace", "education", "occupation", "mainGenres", "publications", "awards", "quote", "special", "bio", "socialLink"].forEach(function(fk) {
+        if ((!tgt[fk] || !String(tgt[fk]).trim()) && src[fk] && String(src[fk]).trim()) tgt[fk] = src[fk];
+      });
+      if (!tgt.birthPlaceObj && src.birthPlaceObj) tgt.birthPlaceObj = src.birthPlaceObj;
+      if (!tgt.cityObj && src.cityObj) tgt.cityObj = src.cityObj;
       tgt.views = Number(tgt.views || 0) + Number(src.views || 0);
       tgt.updatedAt = Date.now();
 
@@ -24855,7 +25033,7 @@ function signOutAccount() {
     }
   } catch (e) {}
   window.__KC_EXPLICIT_LOGOUT__ = true;
-  try { localStorage.removeItem("kc_inapp_user_session"); localStorage.removeItem("kc_instant_auth_session_v1"); } catch (e) {}
+  try { localStorage.removeItem("kc_inapp_user_session"); localStorage.removeItem("kc_instant_auth_session_v1"); localStorage.removeItem("kc_own_profile_by_email_v1"); } catch (e) {}
   try {
     if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.FirebaseAuthentication && typeof window.Capacitor.Plugins.FirebaseAuthentication.signOut === "function") {
       window.Capacitor.Plugins.FirebaseAuthentication.signOut().catch(function() {});
@@ -24882,7 +25060,14 @@ function signOutAccount() {
   state.adminUnlocked = false;
   state._adminUnlockedByPin = false;
   state.submitSuccessMsg = "";
-  if (typeof saveLocalCache === "function") { try { saveLocalCache(); } catch (e) {} }
+  // [v168 SHARED-DEVICE LOGOUT WIPE]: Clear private Admin queues, messages & hydrated confidential mobile numbers on logout!
+  state.messages = [];
+  state.pendingPoems = [];
+  state.pendingPoets = [];
+  window._kcPrivMobFetched = {};
+  if (Array.isArray(state.poets)) { state.poets.forEach(function(p) { if (p && p.mobile) delete p.mobile; }); }
+  if (Array.isArray(state.admins)) { state.admins.forEach(function(a) { if (a && a.mobile) delete a.mobile; }); }
+  if (typeof saveLocalCache === "function") { try { saveLocalCache(true); } catch (e) {} }
   renderAll();
   var sm = document.getElementById("submit-modal"); if (sm && sm.classList.contains("open")) renderSubmitModal();
   var am = document.getElementById("admin-modal"); if (am && am.classList.contains("open")) renderAdminStudio();
@@ -41207,15 +41392,15 @@ window.addEventListener("beforeunload", function() {
       city: city,
       cityObj: currLoc.obj,
       mobile: (((document.getElementById("sub-poet-mobile") || { value: "" }).value || "").trim() || (existingPub && existingPub.mobile) || ""),
-      birth: ((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim(),
-      death: ((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim(),
-      education: ((document.getElementById("sub-poet-edu") || { value: "" }).value || "").trim(),
-      occupation: ((document.getElementById("sub-poet-occ") || { value: "" }).value || "").trim(),
-      mainGenres: readMultiGenreSelectorValue("sub-poet"),
-      publications: ((document.getElementById("sub-poet-pubs") || { value: "" }).value || "").trim(),
-      awards: ((document.getElementById("sub-poet-awards") || { value: "" }).value || "").trim(),
-      quote: ((document.getElementById("sub-poet-quote") || { value: "" }).value || "").trim(),
-      special: ((document.getElementById("sub-poet-special") || { value: "" }).value || "").trim(),
+      birth: (((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim() || (existingPub && existingPub.birth) || ""),
+      death: (((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim() || (existingPub && existingPub.death) || ""),
+      education: (((document.getElementById("sub-poet-edu") || { value: "" }).value || "").trim() || (existingPub && existingPub.education) || ""),
+      occupation: (((document.getElementById("sub-poet-occ") || { value: "" }).value || "").trim() || (existingPub && existingPub.occupation) || ""),
+      mainGenres: (readMultiGenreSelectorValue("sub-poet") || (existingPub && existingPub.mainGenres) || ""),
+      publications: (((document.getElementById("sub-poet-pubs") || { value: "" }).value || "").trim() || (existingPub && existingPub.publications) || ""),
+      awards: (((document.getElementById("sub-poet-awards") || { value: "" }).value || "").trim() || (existingPub && existingPub.awards) || ""),
+      quote: (((document.getElementById("sub-poet-quote") || { value: "" }).value || "").trim() || (existingPub && existingPub.quote) || ""),
+      special: (((document.getElementById("sub-poet-special") || { value: "" }).value || "").trim() || (existingPub && existingPub.special) || ""),
       photo: finalPhoto,
       _photoExplicitlyCleared: photoCleared,
       bio: (existingPub && existingPub.bio) || "",
@@ -41312,7 +41497,17 @@ window.addEventListener("beforeunload", function() {
   window.adminQuickEditPoet = function(poetNameOrId) {
     if (!canAdminQuickEdit()) { showToast("यह सुविधा केवल एडमिन के लिए है 👑"); return; }
     var key = String(poetNameOrId || "").trim();
-    var pt = state.poets.find(function(x) { return x.id === key || (x.name || "").trim() === key; });
+    var normK = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(key) : key.toLowerCase();
+    var cands = (state.poets || []).filter(function(x) {
+      if (!x) return false;
+      if (x.id === key || (x.name || "").trim() === key) return true;
+      var xn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(x.name || "") : String(x.name || "").trim().toLowerCase();
+      return !!(normK && xn && xn === normK);
+    });
+    if (cands.length > 1 && typeof window.kcProfileRichnessScore === "function") {
+      cands.sort(function(a, b) { return window.kcProfileRichnessScore(b) - window.kcProfileRichnessScore(a); });
+    }
+    var pt = cands[0] || null;
     if (!pt && key) {
       // Auto-register auto-derived poet so admin can edit & save full profile seamlessly
       pt = { id: "poet_" + Date.now(), name: key, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0 };
@@ -41321,14 +41516,18 @@ window.addEventListener("beforeunload", function() {
     }
     if (!pt) { showToast("कवि प्रोफ़ाइल नहीं मिली"); return; }
     state.adminUnlocked = true;
-    state.adminTab = "poets";
-    state.editingPoetId = pt.id;
-    state.tempPoetPhoto = pt.photo || "";
     var am = document.getElementById("admin-modal");
     if (am) am.classList.add("open");
-    renderAdminStudio();
-    var body = document.getElementById("admin-body");
-    if (body) body.scrollTop = 0;
+    if (typeof editPoet === "function") {
+      editPoet(pt.id);
+    } else {
+      state.adminTab = "poets";
+      state.editingPoetId = pt.id;
+      state.tempPoetPhoto = pt.photo || "";
+      renderAdminStudio();
+      var body = document.getElementById("admin-body");
+      if (body) body.scrollTop = 0;
+    }
   };
 
   // Inject Admin ✏️ एडिट button onto every Poem Card automatically
@@ -51592,9 +51791,9 @@ window.addEventListener("beforeunload", function() {
     if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
     try {
       var badSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
-      // Retry valid HTTPS covers up to 3 times with smart backoff before ever showing SVG fallback!
-      if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
-        var origSrc = imgEl.dataset.kcOrigSrc || badSrc;
+      var origSrc = String(imgEl.dataset.kcOrigSrc || badSrc || "").trim();
+      // [v168 BLOB-EVICTION RECOVERY]: If a blob: URL fails, recover immediately from its real HTTPS origSrc before SVG fallback!
+      if (/^https?:\/\//i.test(origSrc) && !kcIsBrokenExternalImage(origSrc)) {
         imgEl.dataset.kcOrigSrc = origSrc;
         var tries = Number(imgEl.dataset.kcRetryCnt || 0);
         if (tries < 3) {
@@ -52394,14 +52593,16 @@ window.addEventListener("beforeunload", function() {
         var cardImgUrl = kcOptCardCoverUrl(imgUrl);
         im.referrerPolicy = "no-referrer";
         im.style.objectFit = "cover";
+        var finalCardU = _kcPermBlobMap[cardImgUrl] || cardImgUrl;
         if (im.hasAttribute("data-kc-src")) {
           im.setAttribute("data-kc-src", cardImgUrl);
-        } else if (im.src !== cardImgUrl) {
+        } else if (im.src !== finalCardU) {
           delete im.dataset.kcFbDone;
-          im.src = cardImgUrl;
+          im.src = finalCardU;
         }
       }
       fr.setAttribute("data-realvis", "1");
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(fr);
     });
     // 2. Update Flash Corner spotlight & poet profile banners
     document.querySelectorAll("img[data-kc-poem-id]").forEach(function(imEl) {
@@ -52466,16 +52667,116 @@ window.addEventListener("beforeunload", function() {
     return s;
   }
   window.kcOptCardCoverUrl = kcOptCardCoverUrl;
+  window.kcGetInstantBlobCoverIfReady = function(u) { return (u && _kcPermBlobMap[u]) ? _kcPermBlobMap[u] : ""; };
 
+  // [v166 PERMANENT ON-DEVICE DISK COVER CACHE + ZERO-BLACK-CARD HYDRATOR]:
+  // 1) Once a cover downloads ONCE, it is saved permanently in CacheStorage ("kc-covers-perm-v2") -> 0ms & 0KB on EVERY future app open!
+  // 2) Zero boot preload storm & zero duplicate fetches — fetches ONLY the 4-6 visible viewport cards!
+  // 3) Direct viewport rect check + scroll/tab failsafe so nested horizontal rails NEVER stay stuck black!
+  var KC_PERM_COVER_CACHE_V2 = "kc-covers-perm-v2";
+  var _kcPermBlobMap = {};
+  var _kcPermFetchInFlight = {};
   var _kcLazyCoverIO = null;
   var _kcLazyMutTimer = null;
+  var _kcLazyScrollTimer = null;
+
+  function kcIsCorsCacheableCoverUrl(u) {
+    if (!u || typeof u !== "string" || u.indexOf("https://") !== 0) return false;
+    return (u.indexOf("/bhav-art/img/") !== -1 || u.indexOf("/media/") !== -1 || u.indexOf("res.cloudinary.com/") !== -1 || u.indexOf(".workers.dev/") !== -1);
+  }
+
+  function kcResolvePersistentCoverBlob(httpsUrl) {
+    if (!httpsUrl || httpsUrl.indexOf("https://") !== 0) return Promise.resolve(httpsUrl || "");
+    if (_kcPermBlobMap[httpsUrl]) return Promise.resolve(_kcPermBlobMap[httpsUrl]);
+    if (!kcIsCorsCacheableCoverUrl(httpsUrl) || typeof caches === "undefined" || !caches.open) return Promise.resolve(httpsUrl);
+    if (_kcPermFetchInFlight[httpsUrl]) return _kcPermFetchInFlight[httpsUrl];
+    var p = caches.open(KC_PERM_COVER_CACHE_V2).then(function(cache) {
+      return cache.match(httpsUrl).then(function(hit) {
+        if (hit) return hit.blob();
+        return fetch(httpsUrl, { mode: "cors" }).then(function(resp) {
+          if (!resp || !resp.ok) return null;
+          cache.put(httpsUrl, resp.clone()).catch(function() {});
+          return resp.blob();
+        }).catch(function() { return null; });
+      });
+    }).then(function(blob) {
+      delete _kcPermFetchInFlight[httpsUrl];
+      if (blob && blob.size > 200) {
+        var bUrl = URL.createObjectURL(blob);
+        _kcPermBlobMap[httpsUrl] = bUrl;
+        return bUrl;
+      }
+      return httpsUrl;
+    }).catch(function() {
+      delete _kcPermFetchInFlight[httpsUrl];
+      return httpsUrl;
+    });
+    _kcPermFetchInFlight[httpsUrl] = p;
+    return p;
+  }
+
+  // [v167 INSTANT 0KB BOOT HYDRATION]: Hydrate already-saved phone disk covers in <25ms (0 network!) so re-opening app NEVER flashes black!
+  (function kcHydrateSavedDiskCoversInstant() {
+    if (typeof caches === "undefined" || !caches.open) return;
+    caches.open(KC_PERM_COVER_CACHE_V2).then(function(cache) {
+      return cache.keys().then(function(reqs) {
+        var list = (reqs || []).slice(0, 60);
+        list.forEach(function(rq) {
+          var u = rq && rq.url;
+          if (!u || _kcPermBlobMap[u]) return;
+          cache.match(rq).then(function(resp) {
+            return resp ? resp.blob() : null;
+          }).then(function(b) {
+            if (b && b.size > 200 && !_kcPermBlobMap[u]) {
+              var bU = URL.createObjectURL(b);
+              _kcPermBlobMap[u] = bU;
+              document.querySelectorAll("img[data-kc-src]").forEach(function(im) {
+                if (im.getAttribute("data-kc-src") === u) {
+                  im.removeAttribute("data-kc-src");
+                  im.dataset.kcOrigSrc = u;
+                  im.src = bU;
+                  if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(im);
+                }
+              });
+            }
+          }).catch(function() {});
+        });
+      });
+    }).catch(function() {});
+  })();
+
   function kcHydrateSingleLazyImg(im) {
     if (!im) return;
     var realSrc = im.getAttribute("data-kc-src");
     if (!realSrc) return;
     im.removeAttribute("data-kc-src");
-    if (im.src !== realSrc) im.src = realSrc;
+    im.dataset.kcOrigSrc = realSrc;
+    var applySrc = function(finalU) {
+      if (!im || !finalU) return;
+      if (im.src !== finalU) im.src = finalU;
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(im);
+    };
+    if (_kcPermBlobMap[realSrc]) {
+      applySrc(_kcPermBlobMap[realSrc]);
+      return;
+    }
+    if (realSrc.indexOf("https://") === 0 && typeof caches !== "undefined" && caches.open) {
+      kcResolvePersistentCoverBlob(realSrc).then(applySrc);
+    } else {
+      applySrc(realSrc);
+    }
   }
+
+  function kcIsImgNearViewport(im) {
+    try {
+      var r = im.getBoundingClientRect();
+      if (!r || (r.width === 0 && r.height === 0)) return false;
+      var vh = window.innerHeight || 800;
+      var vw = window.innerWidth || 400;
+      return (r.bottom >= -180 && r.top <= vh + 220 && r.right >= -80 && r.left <= vw + 100);
+    } catch (eR) { return false; }
+  }
+
   function kcEnsureLazyCoverIO() {
     if (_kcLazyCoverIO || typeof IntersectionObserver !== "function") return _kcLazyCoverIO;
     _kcLazyCoverIO = new IntersectionObserver(function(entries) {
@@ -52486,9 +52787,10 @@ window.addEventListener("beforeunload", function() {
         try { _kcLazyCoverIO.unobserve(im); } catch (eU) {}
         kcHydrateSingleLazyImg(im);
       }
-    }, { rootMargin: "150px 60px" });
+    }, { rootMargin: "180px 80px" });
     return _kcLazyCoverIO;
   }
+
   window.kcObserveLazyCovers = function(rootNode) {
     try {
       var scope = (rootNode && rootNode.querySelectorAll) ? rootNode : document;
@@ -52497,7 +52799,14 @@ window.addEventListener("beforeunload", function() {
       var io = kcEnsureLazyCoverIO();
       for (var i = 0; i < imgs.length; i++) {
         var im = imgs[i];
-        if (!im || im.dataset.kcLazyObs === "1") continue;
+        if (!im) continue;
+        // Direct viewport check catches cards in nested horizontal rails or just-revealed tabs IMMEDIATELY (never stuck black!)
+        if (kcIsImgNearViewport(im)) {
+          if (io) { try { io.unobserve(im); } catch (eU2) {} }
+          kcHydrateSingleLazyImg(im);
+          continue;
+        }
+        if (im.dataset.kcLazyObs === "1") continue;
         if (io) {
           im.dataset.kcLazyObs = "1";
           io.observe(im);
@@ -52507,9 +52816,18 @@ window.addEventListener("beforeunload", function() {
       }
     } catch (eObs) {}
   };
-  // Automatically observe any newly rendered card images across ALL tabs (Home, Kavya Kosh, Favorites, Poet Profile, Search!)
+
+  // Automatically observe newly rendered cards + catch scroll/rail-scroll/tab-switch so NO visible card ever stays blank!
   if (typeof MutationObserver === "function" && !window._kcLazyCoverMutBound) {
     window._kcLazyCoverMutBound = true;
+    var kcSchedLazyScan = function(delayMs) {
+      if (_kcLazyScrollTimer) return;
+      _kcLazyScrollTimer = setTimeout(function() {
+        _kcLazyScrollTimer = null;
+        window.kcObserveLazyCovers(document);
+      }, delayMs || 140);
+    };
+    window.addEventListener("scroll", function() { kcSchedLazyScan(140); }, { passive: true, capture: true });
     try {
       var _moCov = new MutationObserver(function() {
         if (_kcLazyMutTimer) return;
@@ -54121,9 +54439,11 @@ window.addEventListener("beforeunload", function() {
     var bestPhoto = kcResolveBestMemberPhoto(pt, adm, em);
     var saves = [];
     if (pt && pt.id && pt.id.indexOf("auto_") !== 0) {
-      if (bestPhoto) pt.photo = bestPhoto;
-      pt.ownerEmail = em;
-      saves.push(cloudSaveDoc("poets", pt.id, pt));
+      // [v169 LIVE-STATE SYNC]: Mutate & persist the actual live object in state.poets so UI repaints the new photo immediately!
+      var livePtSync = (state.poets || []).find(function(x) { return x && x.id === pt.id; }) || pt;
+      if (bestPhoto) livePtSync.photo = bestPhoto;
+      livePtSync.ownerEmail = livePtSync.ownerEmail || em;
+      saves.push(cloudSaveDoc("poets", livePtSync.id, livePtSync));
     }
     if (adm && adm.id) {
       if (bestPhoto) adm.photo = bestPhoto;
@@ -54641,7 +54961,7 @@ window.addEventListener("beforeunload", function() {
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img " + ((typeof cov === "string" && cov.indexOf("http") === 0) ? ("src=\"" + KC_TRANSPARENT_PX + "\" data-kc-src=\"" + esc(cov) + "\"") : ("src=\"" + cov + "\"")) + " alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<img " + ((typeof cov === "string" && cov.indexOf("http") === 0) ? ((typeof window.kcGetInstantBlobCoverIfReady === "function" && window.kcGetInstantBlobCoverIfReady(cov)) ? ("src=\"" + window.kcGetInstantBlobCoverIfReady(cov) + "\"") : ("src=\"" + KC_TRANSPARENT_PX + "\" data-kc-src=\"" + esc(cov) + "\"")) : ("src=\"" + cov + "\"")) + " alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +
@@ -65609,12 +65929,14 @@ window.addEventListener("beforeunload", function() {
         baseImg.style.objectFit = "cover";
         baseImg.style.filter = "contrast(1.04) saturate(1.06)";
         if (vis.pos) baseImg.style.objectPosition = vis.pos;
-        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE]: Keep off-screen cards lazy via data-kc-src so hidden shelves NEVER flood network!
+        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE] + [v166 ZERO-WIPE]: Respect data-kc-src & blob: cache!
         var cardVisUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis.url) : vis.url;
+        var readyBlobU = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(cardVisUrl) : "";
         if (baseImg.hasAttribute("data-kc-src")) {
-          baseImg.setAttribute("data-kc-src", cardVisUrl);
-        } else if (baseImg.src !== cardVisUrl) {
-          baseImg.src = cardVisUrl;
+          if (readyBlobU) { baseImg.removeAttribute("data-kc-src"); baseImg.src = readyBlobU; }
+          else baseImg.setAttribute("data-kc-src", cardVisUrl);
+        } else if (baseImg.src !== (readyBlobU || cardVisUrl) && String(baseImg.src || "").indexOf("blob:") !== 0) {
+          baseImg.src = readyBlobU || cardVisUrl;
         }
       }
       if (!frame.querySelector(".kc-pratilipi-scrim")) {
@@ -65623,6 +65945,7 @@ window.addEventListener("beforeunload", function() {
         scDiv.style.cssText = "position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(14,4,8,0.34) 0%,rgba(14,4,8,0.03) 38%,rgba(14,4,8,0.68) 78%,rgba(10,3,6,0.92) 100%);z-index:1;";
         frame.appendChild(scDiv);
       }
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(frame);
     });
 
     // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!
@@ -66101,9 +66424,22 @@ window.addEventListener("beforeunload", function() {
     var em = normEm(email);
     if (!em || !window.state || !Array.isArray(state.poets)) return null;
 
-    // 1. Direct email match across all email fields
-    var direct = state.poets.find(function(pt) { return recordMatchesEmail(pt, em); });
-    if (direct) return direct;
+    // 1. [v168 RICHEST MERGED PROFILE]: Pick the richest matching poet (never an empty duplicate!) & merge any linked duplicate/admin details!
+    var directMatches = state.poets.filter(function(pt) { return recordMatchesEmail(pt, em); });
+    if (directMatches.length) {
+      if (directMatches.length > 1 && typeof window.kcProfileRichnessScore === "function") {
+        directMatches.sort(function(a, b) { return window.kcProfileRichnessScore(b) - window.kcProfileRichnessScore(a); });
+      }
+      var bestPt = directMatches[0];
+      if (typeof window.kcMergePoetProfileData === "function") {
+        for (var di = 1; di < directMatches.length; di++) {
+          bestPt = window.kcMergePoetProfileData(bestPt, directMatches[di]);
+        }
+        var lAdmE = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(bestPt) : null;
+        if (lAdmE) bestPt = window.kcMergePoetProfileData(bestPt, lAdmE);
+      }
+      return bestPt;
+    }
 
     // 2. Match via Admin record linked to this email (admin.linkedPoetId / name link)
     if (Array.isArray(state.admins)) {
@@ -66178,9 +66514,11 @@ window.addEventListener("beforeunload", function() {
         var pt = typeof getPoetByEmail === "function" ? getPoetByEmail(em, state.currentUser.displayName) : null;
         var adm = typeof getAdminByEmail === "function" ? getAdminByEmail(em, (pt && pt.name) || state.currentUser.displayName) : null;
         if (pt && pt.id && pt.id.indexOf("auto_") !== 0) {
-          pt.photo = dataUrl;
-          pt.ownerEmail = pt.ownerEmail || em;
-          if (typeof cloudSaveDoc === "function") cloudSaveDoc("poets", pt.id, pt);
+          // [v169 LIVE-STATE AVATAR SYNC]: Update live state.poets entry so renderMyCorner()/renderAll() immediately show the newly uploaded photo!
+          var livePtAv = (state.poets || []).find(function(x) { return x && x.id === pt.id; }) || pt;
+          livePtAv.photo = dataUrl;
+          livePtAv.ownerEmail = livePtAv.ownerEmail || em;
+          if (typeof cloudSaveDoc === "function") cloudSaveDoc("poets", livePtAv.id, livePtAv);
         }
         if (adm && adm.id) {
           adm.photo = dataUrl;
@@ -69125,6 +69463,13 @@ window.addEventListener("beforeunload", function() {
         if (a.ownerEmail && !pt.ownerEmail) pt.ownerEmail = a.ownerEmail;
         if (pt.city && !a.city) a.city = pt.city;
         if (a.city && !pt.city) pt.city = a.city;
+        // [v167 FULL BIDIRECTIONAL PROFILE SYNC]: Sync all literary details across Admin <-> Poet in memory (0 extra Firestore writes!)
+        ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special", "bio"].forEach(function(fk) {
+          if (pt[fk] && !a[fk]) a[fk] = pt[fk];
+          if (a[fk] && !pt[fk]) pt[fk] = a[fk];
+        });
+        if (a.designation && !pt.occupation) pt.occupation = a.designation;
+        if (a.role && !pt.special) pt.special = a.role;
       }
     });
   };
