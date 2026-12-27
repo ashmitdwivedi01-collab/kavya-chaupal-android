@@ -3031,16 +3031,113 @@ function getAllGenres() {
   return Array.from(set);
 }
 
+// [v167 UNIFIED ZERO-DUPLICATE PROFILE MERGER]: Never overwrite rich profile fields with blank duplicates!
+window.kcProfileRichnessScore = function(p) {
+  if (!p || typeof p !== "object") return 0;
+  var sc = 0;
+  if (p.id && String(p.id).indexOf("auto_") !== 0) sc += 3;
+  ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special", "bio", "photo", "city", "mobile", "ownerEmail"].forEach(function(k) {
+    if (p[k] && String(p[k]).trim()) sc += 2;
+  });
+  if (Array.isArray(p.linkedEmails) && p.linkedEmails.length) sc += 2;
+  return sc;
+};
+
+window.kcMergePoetProfileData = function(primary, secondary) {
+  if (!primary && !secondary) return {};
+  if (!secondary) return Object.assign({}, primary);
+  if (!primary) return Object.assign({}, secondary);
+  var out = Object.assign({}, primary);
+  var textFields = ["name", "city", "birth", "death", "birthPlace", "education", "occupation", "mainGenres", "publications", "awards", "quote", "special", "bio", "socialLink", "mobile", "photo"];
+  for (var i = 0; i < textFields.length; i++) {
+    var k = textFields[i];
+    var v1 = (out[k] != null) ? String(out[k]).trim() : "";
+    var v2 = (secondary[k] != null) ? String(secondary[k]).trim() : "";
+    if (!v1 && v2) out[k] = secondary[k];
+  }
+  if (!out.occupation && secondary.designation && String(secondary.designation).trim()) out.occupation = secondary.designation;
+  if (!out.special && secondary.role && String(secondary.role).trim()) out.special = secondary.role;
+  if (!out.birthPlaceObj && secondary.birthPlaceObj) out.birthPlaceObj = secondary.birthPlaceObj;
+  if (!out.cityObj && secondary.cityObj) out.cityObj = secondary.cityObj;
+  var ems = [];
+  var addEm = function(e) { var c = String(e || "").toLowerCase().trim(); if (c && ems.indexOf(c) === -1) ems.push(c); };
+  addEm(out.ownerEmail); addEm(out.email);
+  if (Array.isArray(out.linkedEmails)) out.linkedEmails.forEach(addEm);
+  addEm(secondary.ownerEmail); addEm(secondary.email);
+  if (Array.isArray(secondary.linkedEmails)) secondary.linkedEmails.forEach(addEm);
+  if (ems.length) {
+    out.ownerEmail = out.ownerEmail ? String(out.ownerEmail).toLowerCase().trim() : ems[0];
+    out.linkedEmails = ems.filter(function(x) { return x !== out.ownerEmail; });
+  }
+  out.views = Math.max(Number(out.views || 0), Number(secondary.views || 0));
+  var j1 = Number(out.joinedAt || out.createdAt || 0);
+  var j2 = Number(secondary.joinedAt || secondary.createdAt || 0);
+  if (j1 && j2) out.joinedAt = Math.min(j1, j2);
+  else if (!j1 && j2) out.joinedAt = j2;
+  return out;
+};
+
 function getAllPoetObjects() {
-  var map = new Map();
-  state.poets.forEach(function(p) { map.set(p.name.trim(), p); });
-  state.poems.forEach(function(pm) {
-    var nm = (pm.poet || "").trim();
-    if (nm && !map.has(nm)) {
-      map.set(nm, { id: "auto_" + nm, name: nm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "काव्य चौपाल मंच के सम्मानित रचनाकार।" });
+  var list = [];
+  var byNameKey = {};
+  var byEmail = {};
+  var normNm = function(s) {
+    return (typeof window.kcNormPoetMatchStr === "function")
+      ? window.kcNormPoetMatchStr(s)
+      : String(s || "").replace(/\s+/g, " ").trim().toLowerCase();
+  };
+  var getEmails = function(p) {
+    var arr = [];
+    var pushE = function(e) { var c = String(e || "").toLowerCase().trim(); if (c && arr.indexOf(c) === -1) arr.push(c); };
+    if (p) {
+      pushE(p.ownerEmail); pushE(p.email);
+      if (Array.isArray(p.linkedEmails)) p.linkedEmails.forEach(pushE);
+    }
+    return arr;
+  };
+  (state.poets || []).forEach(function(p) {
+    if (!p || !String(p.name || "").trim()) return;
+    var nk = normNm(p.name);
+    var ems = getEmails(p);
+    var existingIdx = (nk && byNameKey[nk] !== undefined) ? byNameKey[nk] : -1;
+    if (existingIdx === -1) {
+      for (var ei = 0; ei < ems.length; ei++) {
+        if (byEmail[ems[ei]] !== undefined) { existingIdx = byEmail[ems[ei]]; break; }
+      }
+    }
+    if (existingIdx >= 0) {
+      var prev = list[existingIdx];
+      var sPrev = window.kcProfileRichnessScore(prev);
+      var sNew = window.kcProfileRichnessScore(p);
+      var merged = (sNew > sPrev) ? window.kcMergePoetProfileData(p, prev) : window.kcMergePoetProfileData(prev, p);
+      list[existingIdx] = merged;
+      if (nk) byNameKey[nk] = existingIdx;
+      getEmails(merged).forEach(function(em) { byEmail[em] = existingIdx; });
+    } else {
+      var idx = list.length;
+      list.push(Object.assign({}, p));
+      if (nk) byNameKey[nk] = idx;
+      ems.forEach(function(em) { byEmail[em] = idx; });
     }
   });
-  return Array.from(map.values());
+  // Also merge any richer linked Admin fields into unified poet view (zero data split!)
+  if (Array.isArray(state.admins) && state.admins.length) {
+    for (var i = 0; i < list.length; i++) {
+      var pt = list[i];
+      var adm = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+      if (adm) list[i] = window.kcMergePoetProfileData(pt, adm);
+    }
+  }
+  (state.poems || []).forEach(function(pm) {
+    var nm = String((pm && pm.poet) || "").trim();
+    var nk = normNm(nm);
+    if (nm && nk && byNameKey[nk] === undefined) {
+      var idxA = list.length;
+      list.push({ id: "auto_" + nm, name: nm, city: "काव्य चौपाल रचनाकार", photo: "", bio: "काव्य चौपाल मंच के सम्मानित रचनाकार।" });
+      byNameKey[nk] = idxA;
+    }
+  });
+  return list;
 }
 
 function isViewsHiddenForPoetName(poetName) {

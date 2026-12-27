@@ -188,9 +188,22 @@
     var em = normEm(email);
     if (!em || !window.state || !Array.isArray(state.poets)) return null;
 
-    // 1. Direct email match across all email fields
-    var direct = state.poets.find(function(pt) { return recordMatchesEmail(pt, em); });
-    if (direct) return direct;
+    // 1. [v168 RICHEST MERGED PROFILE]: Pick the richest matching poet (never an empty duplicate!) & merge any linked duplicate/admin details!
+    var directMatches = state.poets.filter(function(pt) { return recordMatchesEmail(pt, em); });
+    if (directMatches.length) {
+      if (directMatches.length > 1 && typeof window.kcProfileRichnessScore === "function") {
+        directMatches.sort(function(a, b) { return window.kcProfileRichnessScore(b) - window.kcProfileRichnessScore(a); });
+      }
+      var bestPt = directMatches[0];
+      if (typeof window.kcMergePoetProfileData === "function") {
+        for (var di = 1; di < directMatches.length; di++) {
+          bestPt = window.kcMergePoetProfileData(bestPt, directMatches[di]);
+        }
+        var lAdmE = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(bestPt) : null;
+        if (lAdmE) bestPt = window.kcMergePoetProfileData(bestPt, lAdmE);
+      }
+      return bestPt;
+    }
 
     // 2. Match via Admin record linked to this email (admin.linkedPoetId / name link)
     if (Array.isArray(state.admins)) {
@@ -265,9 +278,11 @@
         var pt = typeof getPoetByEmail === "function" ? getPoetByEmail(em, state.currentUser.displayName) : null;
         var adm = typeof getAdminByEmail === "function" ? getAdminByEmail(em, (pt && pt.name) || state.currentUser.displayName) : null;
         if (pt && pt.id && pt.id.indexOf("auto_") !== 0) {
-          pt.photo = dataUrl;
-          pt.ownerEmail = pt.ownerEmail || em;
-          if (typeof cloudSaveDoc === "function") cloudSaveDoc("poets", pt.id, pt);
+          // [v169 LIVE-STATE AVATAR SYNC]: Update live state.poets entry so renderMyCorner()/renderAll() immediately show the newly uploaded photo!
+          var livePtAv = (state.poets || []).find(function(x) { return x && x.id === pt.id; }) || pt;
+          livePtAv.photo = dataUrl;
+          livePtAv.ownerEmail = livePtAv.ownerEmail || em;
+          if (typeof cloudSaveDoc === "function") cloudSaveDoc("poets", livePtAv.id, livePtAv);
         }
         if (adm && adm.id) {
           adm.photo = dataUrl;
@@ -3212,6 +3227,13 @@
         if (a.ownerEmail && !pt.ownerEmail) pt.ownerEmail = a.ownerEmail;
         if (pt.city && !a.city) a.city = pt.city;
         if (a.city && !pt.city) pt.city = a.city;
+        // [v167 FULL BIDIRECTIONAL PROFILE SYNC]: Sync all literary details across Admin <-> Poet in memory (0 extra Firestore writes!)
+        ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special", "bio"].forEach(function(fk) {
+          if (pt[fk] && !a[fk]) a[fk] = pt[fk];
+          if (a[fk] && !pt[fk]) pt[fk] = a[fk];
+        });
+        if (a.designation && !pt.occupation) pt.occupation = a.designation;
+        if (a.role && !pt.special) pt.special = a.role;
       }
     });
   };

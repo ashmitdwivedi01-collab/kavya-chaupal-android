@@ -4706,15 +4706,15 @@
       city: city,
       cityObj: currLoc.obj,
       mobile: (((document.getElementById("sub-poet-mobile") || { value: "" }).value || "").trim() || (existingPub && existingPub.mobile) || ""),
-      birth: ((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim(),
-      death: ((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim(),
-      education: ((document.getElementById("sub-poet-edu") || { value: "" }).value || "").trim(),
-      occupation: ((document.getElementById("sub-poet-occ") || { value: "" }).value || "").trim(),
-      mainGenres: readMultiGenreSelectorValue("sub-poet"),
-      publications: ((document.getElementById("sub-poet-pubs") || { value: "" }).value || "").trim(),
-      awards: ((document.getElementById("sub-poet-awards") || { value: "" }).value || "").trim(),
-      quote: ((document.getElementById("sub-poet-quote") || { value: "" }).value || "").trim(),
-      special: ((document.getElementById("sub-poet-special") || { value: "" }).value || "").trim(),
+      birth: (((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim() || (existingPub && existingPub.birth) || ""),
+      death: (((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim() || (existingPub && existingPub.death) || ""),
+      education: (((document.getElementById("sub-poet-edu") || { value: "" }).value || "").trim() || (existingPub && existingPub.education) || ""),
+      occupation: (((document.getElementById("sub-poet-occ") || { value: "" }).value || "").trim() || (existingPub && existingPub.occupation) || ""),
+      mainGenres: (readMultiGenreSelectorValue("sub-poet") || (existingPub && existingPub.mainGenres) || ""),
+      publications: (((document.getElementById("sub-poet-pubs") || { value: "" }).value || "").trim() || (existingPub && existingPub.publications) || ""),
+      awards: (((document.getElementById("sub-poet-awards") || { value: "" }).value || "").trim() || (existingPub && existingPub.awards) || ""),
+      quote: (((document.getElementById("sub-poet-quote") || { value: "" }).value || "").trim() || (existingPub && existingPub.quote) || ""),
+      special: (((document.getElementById("sub-poet-special") || { value: "" }).value || "").trim() || (existingPub && existingPub.special) || ""),
       photo: finalPhoto,
       _photoExplicitlyCleared: photoCleared,
       bio: (existingPub && existingPub.bio) || "",
@@ -4811,7 +4811,17 @@
   window.adminQuickEditPoet = function(poetNameOrId) {
     if (!canAdminQuickEdit()) { showToast("यह सुविधा केवल एडमिन के लिए है 👑"); return; }
     var key = String(poetNameOrId || "").trim();
-    var pt = state.poets.find(function(x) { return x.id === key || (x.name || "").trim() === key; });
+    var normK = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(key) : key.toLowerCase();
+    var cands = (state.poets || []).filter(function(x) {
+      if (!x) return false;
+      if (x.id === key || (x.name || "").trim() === key) return true;
+      var xn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(x.name || "") : String(x.name || "").trim().toLowerCase();
+      return !!(normK && xn && xn === normK);
+    });
+    if (cands.length > 1 && typeof window.kcProfileRichnessScore === "function") {
+      cands.sort(function(a, b) { return window.kcProfileRichnessScore(b) - window.kcProfileRichnessScore(a); });
+    }
+    var pt = cands[0] || null;
     if (!pt && key) {
       // Auto-register auto-derived poet so admin can edit & save full profile seamlessly
       pt = { id: "poet_" + Date.now(), name: key, city: "काव्य चौपाल रचनाकार", photo: "", bio: "", views: 0 };
@@ -4820,14 +4830,18 @@
     }
     if (!pt) { showToast("कवि प्रोफ़ाइल नहीं मिली"); return; }
     state.adminUnlocked = true;
-    state.adminTab = "poets";
-    state.editingPoetId = pt.id;
-    state.tempPoetPhoto = pt.photo || "";
     var am = document.getElementById("admin-modal");
     if (am) am.classList.add("open");
-    renderAdminStudio();
-    var body = document.getElementById("admin-body");
-    if (body) body.scrollTop = 0;
+    if (typeof editPoet === "function") {
+      editPoet(pt.id);
+    } else {
+      state.adminTab = "poets";
+      state.editingPoetId = pt.id;
+      state.tempPoetPhoto = pt.photo || "";
+      renderAdminStudio();
+      var body = document.getElementById("admin-body");
+      if (body) body.scrollTop = 0;
+    }
   };
 
   // Inject Admin ✏️ एडिट button onto every Poem Card automatically

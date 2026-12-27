@@ -687,6 +687,32 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     }
   }, { capture: true, passive: true });
 
+  // [v166 ZERO-BLACK-FLASH SYNC]: Sync ancestor _kcLastActualHtml after lazy-img hydration so renderAll() NEVER wipes loaded cards back to blank!
+  var _kcSyncCacheSet = [];
+  var _kcSyncCacheRaf = null;
+  window.kcSyncHtmlCacheForNode = function(node) {
+    try {
+      var cur = node;
+      while (cur && cur.nodeType === 1) {
+        if (cur._kcLastActualHtml !== undefined) {
+          if (_kcSyncCacheSet.indexOf(cur) === -1) _kcSyncCacheSet.push(cur);
+          break;
+        }
+        cur = cur.parentNode;
+      }
+      if (_kcSyncCacheSet.length && !_kcSyncCacheRaf) {
+        _kcSyncCacheRaf = setTimeout(function() {
+          _kcSyncCacheRaf = null;
+          var list = _kcSyncCacheSet.slice();
+          _kcSyncCacheSet.length = 0;
+          for (var i = 0; i < list.length; i++) {
+            try { if (list[i] && list[i].isConnected) list[i]._kcLastActualHtml = list[i].innerHTML; } catch (eSc) {}
+          }
+        }, 45);
+      }
+    } catch (eSn) {}
+  };
+
   // Zero-blink DOM writer that ALSO preserves exact scrollLeft of all horizontal rails inside `el`!
   window.kcSetHtmlIfChanged = function(el, htmlStr) {
     if (!el) return false;

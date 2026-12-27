@@ -3920,13 +3920,22 @@ function getLinkedPoetForAdmin(a) {
   if (!a) return null;
   var aNameKey = normalizePersonMatchKey(a.name);
   var aEmail = (a.ownerEmail || "").toLowerCase().trim();
-  return state.poets.find(function(pt) {
+  var matches = (state.poets || []).filter(function(pt) {
+    if (!pt) return false;
     if (a.linkedPoetId && pt.id === a.linkedPoetId) return true;
-    if (aEmail && (pt.ownerEmail || "").toLowerCase().trim() === aEmail) return true;
+    if (aEmail && ((pt.ownerEmail || "").toLowerCase().trim() === aEmail || (Array.isArray(pt.linkedEmails) && pt.linkedEmails.some(function(le) { return String(le || "").toLowerCase().trim() === aEmail; })))) return true;
     var pKey = normalizePersonMatchKey(pt.name);
     if (aNameKey && pKey && (pKey === aNameKey || pKey.indexOf(aNameKey) === 0 || aNameKey.indexOf(pKey) === 0)) return true;
     return false;
-  }) || null;
+  });
+  if (!matches.length) return null;
+  if (matches.length === 1) return matches[0];
+  matches.sort(function(x, y) {
+    var sx = (typeof window.kcProfileRichnessScore === "function") ? window.kcProfileRichnessScore(x) : 0;
+    var sy = (typeof window.kcProfileRichnessScore === "function") ? window.kcProfileRichnessScore(y) : 0;
+    return sy - sx;
+  });
+  return matches[0];
 }
 
 function getLinkedAdminForPoet(pt) {
@@ -3954,7 +3963,11 @@ function syncAdminToLinkedPoet(admObj) {
     if (aEmail) matchedPoet.ownerEmail = aEmail;
     if (admObj.designation && !matchedPoet.occupation) matchedPoet.occupation = admObj.designation;
     if ((admObj.role || admObj.bio) && !matchedPoet.special) matchedPoet.special = admObj.role || admObj.bio;
-    if (admObj.bio) matchedPoet.bio = admObj.bio;
+    if (admObj.bio && !matchedPoet.bio) matchedPoet.bio = admObj.bio;
+    ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace"].forEach(function(fk) {
+      if (admObj[fk] && !matchedPoet[fk]) matchedPoet[fk] = admObj[fk];
+      if (matchedPoet[fk] && !admObj[fk]) admObj[fk] = matchedPoet[fk];
+    });
     admObj.linkedPoetId = matchedPoet.id;
     cloudSaveDoc("poets", matchedPoet.id, matchedPoet);
     cloudSaveDoc("admins", admObj.id, admObj);

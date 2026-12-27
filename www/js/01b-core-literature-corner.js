@@ -1048,6 +1048,9 @@ function switchTab(tabName, fromPop) {
   }
   if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
   else renderAll();
+  if (typeof window.kcObserveLazyCovers === "function") {
+    setTimeout(function() { window.kcObserveLazyCovers(target || document); }, 35);
+  }
 }
 
 function openMyCorner(subTab) {
@@ -3240,8 +3243,11 @@ function togglePoetPoemExpand(poemId, poetName) {
 
 function renderPoetDetail(poetName) {
   var container = document.getElementById("poet-detail-view"); if (!container) return;
-  var pt = getAllPoetObjects().find(function(p) { return p.name === poetName; }) || { name: poetName, city: "", bio: "", photo: "" };
+  var _normDet = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").replace(/\s+/g, " ").trim().toLowerCase(); };
+  var _allPtsDet = getAllPoetObjects();
+  var pt = _allPtsDet.find(function(p) { return p && p.name === poetName; }) || _allPtsDet.find(function(p) { return p && _normDet(p.name) === _normDet(poetName); }) || { name: poetName, city: "", bio: "", photo: "" };
   var _linkedAdmForPt = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
+  if (_linkedAdmForPt && typeof window.kcMergePoetProfileData === "function") pt = window.kcMergePoetProfileData(pt, _linkedAdmForPt);
   var allPoems = kcGetPoemsForAuthor(pt, _linkedAdmForPt);
   var _curMePd = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
   var _ptEmPd = String((pt && (pt.ownerEmail || pt.email)) || "").toLowerCase().trim();

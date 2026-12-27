@@ -1307,9 +1307,9 @@
     if (!imgEl || imgEl.dataset.kcFbDone === "1") return;
     try {
       var badSrc = String(imgEl.getAttribute("src") || imgEl.src || "");
-      // Retry valid HTTPS covers up to 3 times with smart backoff before ever showing SVG fallback!
-      if (/^https?:\/\//i.test(badSrc) && !kcIsBrokenExternalImage(badSrc)) {
-        var origSrc = imgEl.dataset.kcOrigSrc || badSrc;
+      var origSrc = String(imgEl.dataset.kcOrigSrc || badSrc || "").trim();
+      // [v168 BLOB-EVICTION RECOVERY]: If a blob: URL fails, recover immediately from its real HTTPS origSrc before SVG fallback!
+      if (/^https?:\/\//i.test(origSrc) && !kcIsBrokenExternalImage(origSrc)) {
         imgEl.dataset.kcOrigSrc = origSrc;
         var tries = Number(imgEl.dataset.kcRetryCnt || 0);
         if (tries < 3) {
@@ -2109,14 +2109,16 @@
         var cardImgUrl = kcOptCardCoverUrl(imgUrl);
         im.referrerPolicy = "no-referrer";
         im.style.objectFit = "cover";
+        var finalCardU = _kcPermBlobMap[cardImgUrl] || cardImgUrl;
         if (im.hasAttribute("data-kc-src")) {
           im.setAttribute("data-kc-src", cardImgUrl);
-        } else if (im.src !== cardImgUrl) {
+        } else if (im.src !== finalCardU) {
           delete im.dataset.kcFbDone;
-          im.src = cardImgUrl;
+          im.src = finalCardU;
         }
       }
       fr.setAttribute("data-realvis", "1");
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(fr);
     });
     // 2. Update Flash Corner spotlight & poet profile banners
     document.querySelectorAll("img[data-kc-poem-id]").forEach(function(imEl) {
@@ -2181,16 +2183,116 @@
     return s;
   }
   window.kcOptCardCoverUrl = kcOptCardCoverUrl;
+  window.kcGetInstantBlobCoverIfReady = function(u) { return (u && _kcPermBlobMap[u]) ? _kcPermBlobMap[u] : ""; };
 
+  // [v166 PERMANENT ON-DEVICE DISK COVER CACHE + ZERO-BLACK-CARD HYDRATOR]:
+  // 1) Once a cover downloads ONCE, it is saved permanently in CacheStorage ("kc-covers-perm-v2") -> 0ms & 0KB on EVERY future app open!
+  // 2) Zero boot preload storm & zero duplicate fetches — fetches ONLY the 4-6 visible viewport cards!
+  // 3) Direct viewport rect check + scroll/tab failsafe so nested horizontal rails NEVER stay stuck black!
+  var KC_PERM_COVER_CACHE_V2 = "kc-covers-perm-v2";
+  var _kcPermBlobMap = {};
+  var _kcPermFetchInFlight = {};
   var _kcLazyCoverIO = null;
   var _kcLazyMutTimer = null;
+  var _kcLazyScrollTimer = null;
+
+  function kcIsCorsCacheableCoverUrl(u) {
+    if (!u || typeof u !== "string" || u.indexOf("https://") !== 0) return false;
+    return (u.indexOf("/bhav-art/img/") !== -1 || u.indexOf("/media/") !== -1 || u.indexOf("res.cloudinary.com/") !== -1 || u.indexOf(".workers.dev/") !== -1);
+  }
+
+  function kcResolvePersistentCoverBlob(httpsUrl) {
+    if (!httpsUrl || httpsUrl.indexOf("https://") !== 0) return Promise.resolve(httpsUrl || "");
+    if (_kcPermBlobMap[httpsUrl]) return Promise.resolve(_kcPermBlobMap[httpsUrl]);
+    if (!kcIsCorsCacheableCoverUrl(httpsUrl) || typeof caches === "undefined" || !caches.open) return Promise.resolve(httpsUrl);
+    if (_kcPermFetchInFlight[httpsUrl]) return _kcPermFetchInFlight[httpsUrl];
+    var p = caches.open(KC_PERM_COVER_CACHE_V2).then(function(cache) {
+      return cache.match(httpsUrl).then(function(hit) {
+        if (hit) return hit.blob();
+        return fetch(httpsUrl, { mode: "cors" }).then(function(resp) {
+          if (!resp || !resp.ok) return null;
+          cache.put(httpsUrl, resp.clone()).catch(function() {});
+          return resp.blob();
+        }).catch(function() { return null; });
+      });
+    }).then(function(blob) {
+      delete _kcPermFetchInFlight[httpsUrl];
+      if (blob && blob.size > 200) {
+        var bUrl = URL.createObjectURL(blob);
+        _kcPermBlobMap[httpsUrl] = bUrl;
+        return bUrl;
+      }
+      return httpsUrl;
+    }).catch(function() {
+      delete _kcPermFetchInFlight[httpsUrl];
+      return httpsUrl;
+    });
+    _kcPermFetchInFlight[httpsUrl] = p;
+    return p;
+  }
+
+  // [v167 INSTANT 0KB BOOT HYDRATION]: Hydrate already-saved phone disk covers in <25ms (0 network!) so re-opening app NEVER flashes black!
+  (function kcHydrateSavedDiskCoversInstant() {
+    if (typeof caches === "undefined" || !caches.open) return;
+    caches.open(KC_PERM_COVER_CACHE_V2).then(function(cache) {
+      return cache.keys().then(function(reqs) {
+        var list = (reqs || []).slice(0, 60);
+        list.forEach(function(rq) {
+          var u = rq && rq.url;
+          if (!u || _kcPermBlobMap[u]) return;
+          cache.match(rq).then(function(resp) {
+            return resp ? resp.blob() : null;
+          }).then(function(b) {
+            if (b && b.size > 200 && !_kcPermBlobMap[u]) {
+              var bU = URL.createObjectURL(b);
+              _kcPermBlobMap[u] = bU;
+              document.querySelectorAll("img[data-kc-src]").forEach(function(im) {
+                if (im.getAttribute("data-kc-src") === u) {
+                  im.removeAttribute("data-kc-src");
+                  im.dataset.kcOrigSrc = u;
+                  im.src = bU;
+                  if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(im);
+                }
+              });
+            }
+          }).catch(function() {});
+        });
+      });
+    }).catch(function() {});
+  })();
+
   function kcHydrateSingleLazyImg(im) {
     if (!im) return;
     var realSrc = im.getAttribute("data-kc-src");
     if (!realSrc) return;
     im.removeAttribute("data-kc-src");
-    if (im.src !== realSrc) im.src = realSrc;
+    im.dataset.kcOrigSrc = realSrc;
+    var applySrc = function(finalU) {
+      if (!im || !finalU) return;
+      if (im.src !== finalU) im.src = finalU;
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(im);
+    };
+    if (_kcPermBlobMap[realSrc]) {
+      applySrc(_kcPermBlobMap[realSrc]);
+      return;
+    }
+    if (realSrc.indexOf("https://") === 0 && typeof caches !== "undefined" && caches.open) {
+      kcResolvePersistentCoverBlob(realSrc).then(applySrc);
+    } else {
+      applySrc(realSrc);
+    }
   }
+
+  function kcIsImgNearViewport(im) {
+    try {
+      var r = im.getBoundingClientRect();
+      if (!r || (r.width === 0 && r.height === 0)) return false;
+      var vh = window.innerHeight || 800;
+      var vw = window.innerWidth || 400;
+      return (r.bottom >= -180 && r.top <= vh + 220 && r.right >= -80 && r.left <= vw + 100);
+    } catch (eR) { return false; }
+  }
+
   function kcEnsureLazyCoverIO() {
     if (_kcLazyCoverIO || typeof IntersectionObserver !== "function") return _kcLazyCoverIO;
     _kcLazyCoverIO = new IntersectionObserver(function(entries) {
@@ -2201,9 +2303,10 @@
         try { _kcLazyCoverIO.unobserve(im); } catch (eU) {}
         kcHydrateSingleLazyImg(im);
       }
-    }, { rootMargin: "150px 60px" });
+    }, { rootMargin: "180px 80px" });
     return _kcLazyCoverIO;
   }
+
   window.kcObserveLazyCovers = function(rootNode) {
     try {
       var scope = (rootNode && rootNode.querySelectorAll) ? rootNode : document;
@@ -2212,7 +2315,14 @@
       var io = kcEnsureLazyCoverIO();
       for (var i = 0; i < imgs.length; i++) {
         var im = imgs[i];
-        if (!im || im.dataset.kcLazyObs === "1") continue;
+        if (!im) continue;
+        // Direct viewport check catches cards in nested horizontal rails or just-revealed tabs IMMEDIATELY (never stuck black!)
+        if (kcIsImgNearViewport(im)) {
+          if (io) { try { io.unobserve(im); } catch (eU2) {} }
+          kcHydrateSingleLazyImg(im);
+          continue;
+        }
+        if (im.dataset.kcLazyObs === "1") continue;
         if (io) {
           im.dataset.kcLazyObs = "1";
           io.observe(im);
@@ -2222,9 +2332,18 @@
       }
     } catch (eObs) {}
   };
-  // Automatically observe any newly rendered card images across ALL tabs (Home, Kavya Kosh, Favorites, Poet Profile, Search!)
+
+  // Automatically observe newly rendered cards + catch scroll/rail-scroll/tab-switch so NO visible card ever stays blank!
   if (typeof MutationObserver === "function" && !window._kcLazyCoverMutBound) {
     window._kcLazyCoverMutBound = true;
+    var kcSchedLazyScan = function(delayMs) {
+      if (_kcLazyScrollTimer) return;
+      _kcLazyScrollTimer = setTimeout(function() {
+        _kcLazyScrollTimer = null;
+        window.kcObserveLazyCovers(document);
+      }, delayMs || 140);
+    };
+    window.addEventListener("scroll", function() { kcSchedLazyScan(140); }, { passive: true, capture: true });
     try {
       var _moCov = new MutationObserver(function() {
         if (_kcLazyMutTimer) return;
@@ -3836,9 +3955,11 @@
     var bestPhoto = kcResolveBestMemberPhoto(pt, adm, em);
     var saves = [];
     if (pt && pt.id && pt.id.indexOf("auto_") !== 0) {
-      if (bestPhoto) pt.photo = bestPhoto;
-      pt.ownerEmail = em;
-      saves.push(cloudSaveDoc("poets", pt.id, pt));
+      // [v169 LIVE-STATE SYNC]: Mutate & persist the actual live object in state.poets so UI repaints the new photo immediately!
+      var livePtSync = (state.poets || []).find(function(x) { return x && x.id === pt.id; }) || pt;
+      if (bestPhoto) livePtSync.photo = bestPhoto;
+      livePtSync.ownerEmail = livePtSync.ownerEmail || em;
+      saves.push(cloudSaveDoc("poets", livePtSync.id, livePtSync));
     }
     if (adm && adm.id) {
       if (bestPhoto) adm.photo = bestPhoto;
@@ -4356,7 +4477,7 @@
             "<button type=\"button\" class=\"kc-poster-fav-btn " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec('" + arg(p.id) + "'))\">" + (liked ? "♥" : "♡") + "</button>" +
           "</div>" +
         "</div>" +
-        "<img " + ((typeof cov === "string" && cov.indexOf("http") === 0) ? ("src=\"" + KC_TRANSPARENT_PX + "\" data-kc-src=\"" + esc(cov) + "\"") : ("src=\"" + cov + "\"")) + " alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
+        "<img " + ((typeof cov === "string" && cov.indexOf("http") === 0) ? ((typeof window.kcGetInstantBlobCoverIfReady === "function" && window.kcGetInstantBlobCoverIfReady(cov)) ? ("src=\"" + window.kcGetInstantBlobCoverIfReady(cov) + "\"") : ("src=\"" + KC_TRANSPARENT_PX + "\" data-kc-src=\"" + esc(cov) + "\"")) : ("src=\"" + cov + "\"")) + " alt=\"" + esc(p.title) + "\" decoding=\"async\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,'" + esc(p.id) + "')\" style=\"width:100%;height:100%;object-fit:cover;display:block;\" />" +
         "<div style=\"position:absolute;inset:0;background:linear-gradient(180deg,rgba(14,4,8,0.22) 0%,rgba(14,4,8,0.04) 45%,rgba(14,4,8,0.82) 100%);pointer-events:none;\"></div>" +
         "<div style=\"position:absolute;left:8px;right:8px;bottom:34px;text-align:center;pointer-events:none;z-index:2;\">" +
           "<div style=\"font-family:'Yatra One',serif;font-size:15px;line-height:1.25;color:#FFFDF7;text-shadow:0 2px 8px rgba(0,0,0,0.92);\">" + esc(p.title) + "</div>" +

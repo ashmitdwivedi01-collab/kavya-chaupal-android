@@ -1613,12 +1613,14 @@
         baseImg.style.objectFit = "cover";
         baseImg.style.filter = "contrast(1.04) saturate(1.06)";
         if (vis.pos) baseImg.style.objectPosition = vis.pos;
-        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE]: Keep off-screen cards lazy via data-kc-src so hidden shelves NEVER flood network!
+        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE] + [v166 ZERO-WIPE]: Respect data-kc-src & blob: cache!
         var cardVisUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis.url) : vis.url;
+        var readyBlobU = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(cardVisUrl) : "";
         if (baseImg.hasAttribute("data-kc-src")) {
-          baseImg.setAttribute("data-kc-src", cardVisUrl);
-        } else if (baseImg.src !== cardVisUrl) {
-          baseImg.src = cardVisUrl;
+          if (readyBlobU) { baseImg.removeAttribute("data-kc-src"); baseImg.src = readyBlobU; }
+          else baseImg.setAttribute("data-kc-src", cardVisUrl);
+        } else if (baseImg.src !== (readyBlobU || cardVisUrl) && String(baseImg.src || "").indexOf("blob:") !== 0) {
+          baseImg.src = readyBlobU || cardVisUrl;
         }
       }
       if (!frame.querySelector(".kc-pratilipi-scrim")) {
@@ -1627,6 +1629,7 @@
         scDiv.style.cssText = "position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(14,4,8,0.34) 0%,rgba(14,4,8,0.03) 38%,rgba(14,4,8,0.68) 78%,rgba(10,3,6,0.92) 100%);z-index:1;";
         frame.appendChild(scDiv);
       }
+      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(frame);
     });
 
     // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!
