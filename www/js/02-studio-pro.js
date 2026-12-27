@@ -138,14 +138,10 @@
   setNativeAppOrientationMode("portrait");
   setTimeout(syncOrientationPolicyForCurrentScreen, 600);
 
-  if (typeof window.switchTab === "function" && !window.__kcOriWrappedSwitchTab) {
-    window.__kcOriWrappedSwitchTab = true;
-    var _origSwitchTab18 = window.switchTab;
-    window.switchTab = function() {
-      var res = _origSwitchTab18.apply(this, arguments);
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("switchTab:after", "studio_orientation_sync", function() {
       setTimeout(syncOrientationPolicyForCurrentScreen, 50);
-      return res;
-    };
+    }, 20);
   }
   if (typeof window.setManchSub === "function" && !window.__kcOriWrappedManchSub) {
     window.__kcOriWrappedManchSub = true;

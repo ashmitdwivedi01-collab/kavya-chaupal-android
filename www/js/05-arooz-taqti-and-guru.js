@@ -2799,12 +2799,10 @@
   }
   window.kcRefreshLiveRuknBar2542 = updateLiveTypingRuknBar;
 
-  // Stop beat if user navigates away from matra pane
-  var _prevSwitchTab2542 = window.switchTab;
-  if (typeof _prevSwitchTab2542 === "function") {
-    window.switchTab = function() {
+  // [v173 KC_LIFECYCLE] Stop beat cleanly when user navigates tabs (zero switchTab monkey-patching!)
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("switchTab:after", "arooz_stop_beat", function() {
       if (beatState.playing) window.kcStopAroozBeat();
-      return _prevSwitchTab2542.apply(this, arguments);
-    };
+    }, 10);
   }
 })();

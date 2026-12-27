@@ -522,16 +522,7 @@ function buildFollowActionBtnHTML(poetName, poetId, extraStyle) {
   return "<button type=\"button\" class=\"" + cls + "\" style=\"" + st + "\" onclick=\"event.stopPropagation(); toggleFollowPoet(dec(\'" + arg(poetName) + "\'), dec(\'" + arg(poetId || "") + "\'))\">" + esc(rel.label) + "</button>";
 }
 
-function getPoetByEmail(email, fallbackName) {
-  var em = (email || "").toLowerCase().trim();
-  if (!em) return null;
-  return (state.poets || []).find(function(pt) {
-    if (!pt) return false;
-    if ((pt.ownerEmail || "").toLowerCase().trim() === em) return true;
-    if (Array.isArray(pt.linkedEmails) && pt.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === em; })) return true;
-    return false;
-  }) || null;
-}
+/* [v171 SINGLE-OWNER PROFILE]: Canonical richest-merged window.getPoetByEmail lives in 11-auth-ota-admin-back.js */
 window.kcSaveOwnLocalProfileByEmail = kcSaveOwnLocalProfileByEmail;
 function kcSaveOwnLocalProfileByEmail(email, profileObj) {
   try {
@@ -1051,6 +1042,7 @@ function switchTab(tabName, fromPop) {
   if (typeof window.kcObserveLazyCovers === "function") {
     setTimeout(function() { window.kcObserveLazyCovers(target || document); }, 35);
   }
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("switchTab:after", { tab: tabName });
 }
 
 function openMyCorner(subTab) {
@@ -2584,7 +2576,7 @@ function renderActiveLiveBroadcastBanner() {
 function renderAll() {
   if (typeof window.kcSyncAdminVisibility === "function") window.kcSyncAdminVisibility();
   if (isUserTypingInForm()) return;
-  reconcileAllPoetAdminLinks();
+  if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
   var hdrTitle = document.getElementById("hdr-title");
   if (hdrTitle) hdrTitle.textContent = state.settings.appName || "काव्य चौपाल";
   var spName = document.getElementById("splash-app-name");
@@ -2665,6 +2657,7 @@ function renderAll() {
     renderSocialLinks();
     if (typeof renderAdminsInAboutTab === "function") renderAdminsInAboutTab();
   }
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderAll:after", { tab: curTab });
 }
 
 /* ================= GRAND ROYAL SPOTLIGHT (आज का विशेष भाव कॉर्नर) ================= */
@@ -2859,9 +2852,11 @@ function renderSpotlight(shouldFlash) {
   var spotHidden = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(feat.poet) : false;
 
   var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(imgUrl) : imgUrl;
+  var spotReadyBlob = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(spotOptUrl) : "";
+  var spotFinalSrc = spotReadyBlob || spotOptUrl;
   var posterOverlayHtml =
     "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:320px; aspect-ratio:3/4; margin:0 auto; border-radius:20px; overflow:hidden; border:2.5px solid #F7DC8B; box-shadow:0 16px 36px rgba(0,0,0,0.48); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
-      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
+      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotFinalSrc) + "\" data-kc-orig-src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
       "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.52) 0%, rgba(16,5,9,0.06) 34%, rgba(16,5,9,0.72) 68%, rgba(12,4,8,0.95) 100%); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
@@ -2922,6 +2917,7 @@ function renderSpotlight(shouldFlash) {
         "</div>" +
       "</div>" +
     "</div>";
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderSpotlight:after", { poem: feat });
 }
 
 function renderHomeDropdowns() {
@@ -3000,30 +2996,7 @@ function onPoemSearch() {
 }
 function clearPoemSearch() { var inp = document.getElementById("poem-search"); if (inp) inp.value = ""; onPoemSearch(); }
 
-function poemCardHTML(p) {
-  var liked = state.favorites.indexOf(p.id) !== -1;
-  var dCnt = getTotalDaad(p);
-  var cCnt = state.comments.filter(function(c) { return c.poemId === p.id; }).length;
-      var vHiddenP = isViewsHiddenForPoetName(p.poet);
-      var vCntP = (typeof kcGetEffectivePoemViews === "function") ? kcGetEffectivePoemViews(p) : Number(p.views || 0);
-      return "<article class=\"poem-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(p.id) + "\" onclick=\"openReader(dec(\'" + arg(p.id) + "\'))\">" +
-    "<div class=\"poem-card-top\">" +
-      "<div style=\"display:flex; gap:5px; flex-wrap:wrap;\">" +
-        "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
-        (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
-        (!isViewsHiddenForPoetName(p.poet) ? ("<span class=\"mood-tag\">👁️ " + Number(p.views || 0) + " बार देखा गया</span>") : "") +
-      "</div>" +
-      "<button type=\"button\" class=\"fav-mini " + (liked ? "liked" : "") + "\" onclick=\"event.stopPropagation(); toggleFavorite(dec(\'" + arg(p.id) + "\'))\">" + (liked ? "♥" : "♡") + "</button>" +
-    "</div>" +
-    (p.bhavImage ? ("<img class=\"poem-bhav-banner\" src=\"" + p.bhavImage + "\" alt=\"भाव चित्र\" />") : "") +
-    "<h3 class=\"poem-card-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h3>" +
-    "<p class=\"poem-card-excerpt\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</p>" +
-    "<div class=\"poem-card-foot\">" +
-      "<span class=\"poem-author-link\" onclick=\"event.stopPropagation(); openPoetProfile(dec(\'" + arg(p.poet) + "\'))\">✒️ " + esc(p.poet) + "</span>" +
-      "<span class=\"read-more-link\">" + (!vHiddenP ? ("👁️ " + vCntP + " • ") : "") + (dCnt > 0 ? ("👏 " + dCnt + " • ") : "") + (cCnt > 0 ? ("💬 " + cCnt + " • ") : "") + "पढ़ें →</span>" +
-    "</div>" +
-  "</article>";
-}
+/* [v171 SINGLE-OWNER CARD]: Canonical window.poemCardHTML lives exclusively in 08-covers-neuroai-reader.js */
 
 function renderPoemsGrid() {
   var grid = document.getElementById("poems-grid"); if (!grid) return;
@@ -3059,6 +3032,7 @@ window.kcSetPoetsDirMode = function(mode) {
 };
 
 function renderPoetsDirectory() {
+  if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
   var qEl = document.getElementById("poet-search");
   var q = (qEl ? qEl.value : "").trim().toLowerCase();
   var _blkPd = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
@@ -3125,6 +3099,7 @@ function renderPoetsDirectory() {
     return "<div class=\"person-card\" data-kc-imp-type=\"poet\" data-kc-imp-id=\"" + esc(pt.id || pt.name) + "\" data-kc-imp-name=\"" + esc(pt.name) + "\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\" style=\"position:relative;\">" + av + (isActDirPt ? "<span title=\"सक्रिय\" style=\"position:absolute; right:-3px; bottom:-3px; width:13px; height:13px; border-radius:50%; background:#2563EB; border:2px solid #fff; box-shadow:0 0 8px #2563EB;\"></span>" : "") + "</div><div class=\"person-info\"><div style=\"display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;\"><div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\"><h3 class=\"person-name\" style=\"margin:0;\">" + esc(pt.name) + "</h3>" + roleTag + activeBlueDotHTML(isActDirPt, "सक्रिय") + "</div>" + flwBtnHtml + "</div>" + (pt.occupation ? ("<div class=\"person-role\">" + esc(pt.occupation) + "</div>") : "") + "<div class=\"person-meta\"><span>📍 " + esc(pt.city || "भारत") + "</span></div><div class=\"person-meta\" style=\"margin-top:6px;\">" + (poems.length > 0 ? ("<span class=\"mini-badge\">📜 " + poems.length + " रचनाएँ</span>") : "") + "<span class=\"mini-badge\">👥 " + flwrsCnt + " फ़ॉलोअर्स</span>" + vBadgePt + "</div></div></div>";
   }).join("") || "<div class=\"empty-box\" style=\"grid-column:1/-1;\">" + (mode === "readers" ? "कोई पाठक सदस्य नहीं मिला।" : "कोई प्रकाशित कवि नहीं मिला।") + "</div>";
   window.kcSetHtmlIfChanged(grid, _pdHtml);
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderPoetsDirectory:after", { mode: mode });
 }
 
 function openPoetProfile(poetName) {
@@ -3149,6 +3124,7 @@ function openPoetProfile(poetName) {
   if (detV) detV.style.display = "block";
   try { renderPoetDetail(nm); } catch (e) {}
   try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("openPoetProfile:after", { poetName: nm });
 }
 function closePoetDetail(fromPop) { state.activePoetName = null; document.getElementById("poet-detail-view").style.display = "none"; document.getElementById("poets-list-view").style.display = "block"; if (!fromPop) syncBackAfterUiClose(); }
 
@@ -3370,6 +3346,8 @@ function renderPoetDetail(poetName) {
     "</div>" +
     renderStructuredBioCard(pt, esc(pt.name) + " — साहित्यिक परिचय", canSeePrivate) +
     bottomContentHtml;
+  if (typeof window.kcObserveLazyCovers === "function") window.kcObserveLazyCovers(container);
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderPoetDetail:after", { poetName: poetName, poet: pt });
 }
 
 /* ================= MEMBER PERSONAL CORNER (हर सदस्य का निजी कॉर्नर + एडमिन संदेश) ================= */
@@ -3384,6 +3362,7 @@ window.openCornerFollowList = function(mode) {
 };
 
 function renderMyCorner() {
+  if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
   var box = document.getElementById("my-corner-body");
   if (!box) return;
   if (!state.currentUser || !state.currentUser.email) {
@@ -3579,6 +3558,8 @@ function renderMyCorner() {
       '</div>';
     box.appendChild(sf);
   } catch (e) {}
+  if (typeof window.kcObserveLazyCovers === "function") window.kcObserveLazyCovers(box);
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderMyCorner:after", { box: box });
 }
 
 function sendMemberMessageToAdmin() {
@@ -4102,6 +4083,7 @@ function renderFavorites() {
   var favPoems = state.poems.filter(function(p) { return state.favorites.indexOf(p.id) !== -1 && (!_blkFav.length || _blkFav.indexOf(String(p.poet || "").trim()) === -1); });
   var grid = document.getElementById("favorites-grid"); if (!grid) return;
   grid.innerHTML = favPoems.length ? favPoems.map(poemCardHTML).join("") : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई पसंदीदा रचना नहीं है।</div>";
+  if (typeof window.kcObserveLazyCovers === "function") window.kcObserveLazyCovers(grid);
 }
 
 /* ================= कॉलिंग स्टेट एवं वेबआरटीसी वेरिएबल्स (KC-RTC ULTRA ENGINE v15.30) ================= */

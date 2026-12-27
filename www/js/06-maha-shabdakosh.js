@@ -1374,16 +1374,12 @@
     }
   }
 
-  var _prevOpenReader2543 = window.openReader;
-  if (typeof _prevOpenReader2543 === "function") {
-    window.openReader = function(poemId) {
-      var res = _prevOpenReader2543.apply(this, arguments);
-      var pid = poemId;
-      try { if (typeof pid === "string" && pid.indexOf("%") !== -1) pid = decodeURIComponent(pid); } catch (e) {}
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_auto_glossary", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (!pid) return;
       setTimeout(function() { injectAutoGlossaryIntoReader(pid); }, 15);
-      return res;
-    };
-    window.openPoemReader = window.openReader;
+    }, 50);
   }
 
   var _prevRenderMatra2543 = window.renderMatraPane;

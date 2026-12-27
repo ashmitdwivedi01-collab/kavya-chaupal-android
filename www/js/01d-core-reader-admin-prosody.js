@@ -280,6 +280,7 @@ function toggleMehfilMusic() {
 }
 
 function openReader(poemId) {
+  try { if (typeof poemId === "string" && poemId.indexOf("%") !== -1) poemId = decodeURIComponent(poemId); } catch (eDecR) {}
   var p = state.poems.find(function(x) { return x.id === poemId; });
   if (!p) return;
   var rModal = document.getElementById("reader-modal");
@@ -345,7 +346,9 @@ function openReader(poemId) {
       }).join("") : "<div style=\"font-size:13px; color:var(--text-muted); text-align:center; padding:10px;\">पहली टिप्पणी लिखकर रचनाकार का उत्साहवर्धन करें।</div>") +
     "</div>";
   if (rModal) rModal.classList.add("open");
+  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("openReader:after", { poemId: p.id, poem: p });
 }
+window.openPoemReader = openReader;
 
 function postPoemComment(poemId) {
   if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();

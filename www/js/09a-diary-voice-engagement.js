@@ -560,23 +560,15 @@
       "</div>";
   }
 
-  // Wrap openPoemReader & renderAll safely without touching core v15.30 or KC-RTC Nexus functions
-  var origOpenReader = window.openReader;
-  if (typeof origOpenReader === "function") {
-    window.openReader = function(poemId) {
-      origOpenReader.apply(this, arguments);
-      setTimeout(function() { kcRefreshReaderEngagementBox(poemId); }, 40);
-    };
-  }
-
-  var origRenderAll = window.renderAll;
-  if (typeof origRenderAll === "function") {
-    window.renderAll = function() {
-      origRenderAll.apply(this, arguments);
-      if (!window.kcIsMediaBusy() && window.state && state.activeTab === "poems") {
-        try { kcRenderNextGenClubPanel(); } catch (e) {}
-      }
-    };
+  // [v171 KC_LIFECYCLE] Register reader engagement & club panel cleanly without monkey-patching!
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_engagement_box", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (pid) setTimeout(function() { kcRefreshReaderEngagementBox(pid); }, 40);
+    }, 60);
+    window.KC_LIFECYCLE.register("renderAll:after", "nextgen_club_panel", function(ctx) {
+      if (!window.kcIsMediaBusy() && ctx && ctx.tab === "poems") kcRenderNextGenClubPanel();
+    }, 40);
   }
 
   setTimeout(function() {

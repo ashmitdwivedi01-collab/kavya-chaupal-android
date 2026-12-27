@@ -419,13 +419,11 @@
   /* =========================================================================
      SAFE WRAPPERS (NO CORE FUNCTIONS BROKEN)
      ========================================================================= */
-  var _origOpenReader1640 = window.openReader;
-  if (typeof _origOpenReader1640 === "function") {
-    window.openReader = function(poemId) {
-      _origOpenReader1640.apply(this, arguments);
-      setTimeout(function() { kcEnhancePoemCommentsInReader(poemId); }, 70);
-    };
-    window.openPoemReader = window.openReader;
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_comments_enhance", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (pid) setTimeout(function() { kcEnhancePoemCommentsInReader(pid); }, 70);
+    }, 70);
   }
 
   var _origOpenVideoPlayer = window.openVideoPlayer;

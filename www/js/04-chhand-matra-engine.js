@@ -22,6 +22,7 @@
   };
 
   window.renderKavyaKoshTab = function() {
+    if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
     var poemsPane = document.getElementById("kosh-poems-pane");
     var poetsPane = document.getElementById("kosh-poets-pane");
     var btnPoems = document.getElementById("kosh-mode-poems-btn");
@@ -200,6 +201,7 @@
         : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई रचनाकार नहीं मिला।</div>";
       window.kcSetHtmlIfChanged(ptGrid, _kkPoetsHtml);
     }
+    if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderKavyaKoshTab:after", { mode: kavyaKoshSubMode });
   };
 
   window.kcLoadMoreKoshPoems = function() {
@@ -269,50 +271,7 @@
       "</div>";
   };
 
-  window.renderPoemsGrid = function() {
-    var grid = document.getElementById("poems-grid");
-    if (!grid) return;
-    var bar = document.getElementById("active-filter-bar");
-    var barText = document.getElementById("active-filter-text");
-    var selPoets = Array.isArray(state.chaupalSahityaPoets) ? state.chaupalSahityaPoets : [];
-    var ids = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
-    var sahityaPoems = (selPoets.length || ids.length)
-      ? (typeof getChaupalSahityaPoems === "function" ? getChaupalSahityaPoems() : [])
-      : [];
-
-    var filtered = sahityaPoems.filter(function(p) {
-      if (state.selectedGenre !== "सभी" && p.genre !== state.selectedGenre) return false;
-      if (state.selectedMoodFilter !== "सभी" && (p.mood || detectPoemMood(p.content)) !== state.selectedMoodFilter) return false;
-      if (state.selectedPoetFilter !== "सभी" && p.poet !== state.selectedPoetFilter) return false;
-      if (state.poemSearch && (p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(state.poemSearch) === -1) return false;
-      return true;
-    });
-
-    var hasFilter = state.selectedGenre !== "सभी" || state.selectedMoodFilter !== "सभी" || state.selectedPoetFilter !== "सभी" || !!state.poemSearch;
-    if (bar) bar.classList.toggle("show", hasFilter);
-    if (hasFilter && barText) {
-      var parts = [];
-      if (state.selectedGenre !== "सभी") parts.push("विधा: <strong>" + esc(state.selectedGenre) + "</strong>");
-      if (state.selectedMoodFilter !== "सभी") parts.push("भाव: <strong>" + esc(state.selectedMoodFilter) + "</strong>");
-      if (state.selectedPoetFilter !== "सभी") parts.push("कवि: <strong>" + esc(state.selectedPoetFilter) + "</strong>");
-      if (state.poemSearch) parts.push("खोज: <strong>“" + esc(state.poemSearch) + "”</strong>");
-      barText.innerHTML = parts.join(" • ");
-    }
-
-    var lbl = document.getElementById("poems-count-label");
-    if (lbl) {
-      lbl.innerHTML = "चयनित: " + filtered.length + " • <a href=\"javascript:void(0)\" style=\"color:var(--primary); font-weight:700; text-decoration:underline;\" onclick=\"openKavyaKoshTab('poems')\">अन्य सभी रचनाएँ देखें →</a>";
-    }
-    if (!sahityaPoems.length) {
-      grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">होम पृष्ठ पर केवल <strong>‘चौपाल साहित्य’</strong> की चयनित रचनाएँ प्रदर्शित होती हैं।<div style=\"margin-top:10px; display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\"><button class=\"action-btn gold\" onclick=\"openKavyaKoshTab('poems')\">📚 काव्य कोष (सभी रचनाएँ) देखें</button><button class=\"action-btn primary\" onclick=\"openChaupalSahityaCorner()\">📖 चौपाल साहित्य प्रबंध</button></div></div>";
-      return;
-    }
-    if (!filtered.length) {
-      grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">चौपाल साहित्य की चयनित सूची में इस फ़िल्टर से कोई रचना नहीं मिली।<div style=\"margin-top:10px;\"><button class=\"action-btn gold\" onclick=\"openKavyaKoshTab('poems')\">📚 काव्य कोष में सभी रचनाएँ खोजें</button></div></div>";
-      return;
-    }
-    grid.innerHTML = filtered.map(poemCardHTML).join("");
-  };
+  /* [v171 SINGLE-OWNER SHELVES]: Canonical window.renderPoemsGrid (buildGenreWiseHorizontalShelves using getChaupalSahityaPoems) lives in 10-telemetry-ranking-shelves.js */
 
   /* ---------------- B. ZERO-ERROR PROSODY ENGINE v12.44 ---------------- */
   var GURU_SWAR_SET = new Set(["आ", "ई", "ऊ", "ए", "ऐ", "ओ", "औ", "अं", "अः"]);
@@ -2387,26 +2346,22 @@
     resBox.innerHTML = buildPoemAnalysisHTML(inputTxt, "", state.matraTargetChhand || "auto");
   };
 
-  // Poem Reader Inspector toggle
-  var _prevOpenReaderV44 = window.openReader;
-  if (typeof _prevOpenReaderV44 === "function") {
-    window.openReader = function(poemId) {
-      _prevOpenReaderV44(poemId);
-      var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+  // [v171 KC_LIFECYCLE] Poem Reader Chhand Craft Inspector toggle
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_chhand_panel", function(ctx) {
+      var p = (ctx && ctx.poem) || (state.poems || []).find(function(x) { return x.id === (ctx && ctx.poemId); });
       var body = document.getElementById("reader-body");
-      if (!p || !body) return;
-      if (!body.querySelector("#kc-reader-chhand-panel")) {
-        var panel = document.createElement("div");
-        panel.id = "kc-reader-chhand-panel";
-        panel.style.marginTop = "14px";
-        panel.innerHTML =
-          "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center;\" onclick=\"window.kcToggleLazyReaderChhand(dec('" + arg(p.id) + "'))\">📐 शिल्प-समीक्षा (विशेषताएँ, छंद, तुकांत व सुधार) देखें / छिपाएँ</button>" +
-          "<div id=\"kc-reader-chhand-content\" data-loaded=\"0\" style=\"display:none;\"></div>";
-        var paper = body.querySelector(".reader-paper");
-        if (paper) paper.insertAdjacentElement("afterend", panel);
-        else body.appendChild(panel);
-      }
-    };
+      if (!p || !body || body.querySelector("#kc-reader-chhand-panel")) return;
+      var panel = document.createElement("div");
+      panel.id = "kc-reader-chhand-panel";
+      panel.style.marginTop = "14px";
+      panel.innerHTML =
+        "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center;\" onclick=\"window.kcToggleLazyReaderChhand(dec('" + arg(p.id) + "'))\">📐 शिल्प-समीक्षा (विशेषताएँ, छंद, तुकांत व सुधार) देखें / छिपाएँ</button>" +
+        "<div id=\"kc-reader-chhand-content\" data-loaded=\"0\" style=\"display:none;\"></div>";
+      var paper = body.querySelector(".reader-paper") || body.querySelector("#kc-royal-reader-paper");
+      if (paper) paper.insertAdjacentElement("afterend", panel);
+      else body.appendChild(panel);
+    }, 20);
   }
 
   // Also inject Deep Craft Evaluation inside Admin Preview Modal for incoming submitted poems!
@@ -2426,13 +2381,11 @@
     };
   }
 
-  var _prevRenderAllV44 = window.renderAll;
-  if (typeof _prevRenderAllV44 === "function") {
-    window.renderAll = function() {
-      _prevRenderAllV44();
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAll:after", "darbar_metrics_strip", function(ctx) {
       if (window.kcIsMediaBusy()) return;
-      if (state.activeTab === "poems") renderDarbarMetricsStrip();
-    };
+      if (ctx && ctx.tab === "poems") renderDarbarMetricsStrip();
+    }, 20);
   }
 
   /* [v26.05] Eliminated duplicate mid-parse renderPoemsGrid/renderKavyaKoshTab (single unified boot pass runs after s36!) */
@@ -4881,48 +4834,29 @@
     });
   }
 
-  var _prevRenderPoetsDirV49 = window.renderPoetsDirectory;
-  if (typeof _prevRenderPoetsDirV49 === "function") {
-    window.renderPoetsDirectory = function() {
-      _prevRenderPoetsDirV49();
+  // [v171 KC_LIFECYCLE] Admin Quick-Edit & Author Glossary hooks (zero monkey-patching!)
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderPoetsDirectory:after", "poets_dir_admin_edit", function() {
       injectAdminEditButtonsOnPoetCards("poets-dir-grid");
-    };
-  }
-  var _prevRenderKoshV49 = window.renderKavyaKoshTab;
-  if (typeof _prevRenderKoshV49 === "function") {
-    window.renderKavyaKoshTab = function() {
-      _prevRenderKoshV49();
+    }, 20);
+    window.KC_LIFECYCLE.register("renderKavyaKoshTab:after", "kosh_poets_admin_edit", function() {
       injectAdminEditButtonsOnPoetCards("kosh-poets-grid");
-    };
-  }
-
-  // Inject Admin ✏️ एडिट button inside Poet Detail view
-  var _prevRenderPoetDetailV49 = window.renderPoetDetail;
-  if (typeof _prevRenderPoetDetailV49 === "function") {
-    window.renderPoetDetail = function(poetName) {
-      _prevRenderPoetDetailV49(poetName);
-      if (!canAdminQuickEdit()) return;
+    }, 10);
+    window.KC_LIFECYCLE.register("renderPoetDetail:after", "poet_detail_admin_edit", function(ctx) {
+      if (!canAdminQuickEdit() || !ctx || !ctx.poetName) return;
       var det = document.getElementById("poet-detail-view");
       if (!det || det.querySelector(".kc-admin-profile-edit-btn")) return;
       var hero = det.querySelector(".profile-hero");
       if (!hero) return;
       var row = document.createElement("div");
       row.style.cssText = "margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;";
-      row.innerHTML = "<button type=\"button\" class=\"action-btn gold kc-admin-profile-edit-btn\" style=\"padding:7px 14px; font-size:12.5px;\" onclick=\"adminQuickEditPoet(dec('" + arg(poetName) + "'))\">👑 एडमिन: यह प्रोफ़ाइल एडिट करें</button>";
+      row.innerHTML = "<button type=\"button\" class=\"action-btn gold kc-admin-profile-edit-btn\" style=\"padding:7px 14px; font-size:12.5px;\" onclick=\"adminQuickEditPoet(dec('" + arg(ctx.poetName) + "'))\">👑 एडमिन: यह प्रोफ़ाइल एडिट करें</button>";
       hero.appendChild(row);
-    };
-  }
-
-  // Inject Glossary Card + Admin ✏️ एडिट Button inside Reader Modal
-  var _prevOpenReaderV49 = window.openReader;
-  if (typeof _prevOpenReaderV49 === "function") {
-    window.openReader = function(poemId) {
-      _prevOpenReaderV49(poemId);
-      var p = (state.poems || []).find(function(x) { return x.id === poemId; });
+    }, 10);
+    window.KC_LIFECYCLE.register("openReader:after", "reader_admin_edit_and_glossary", function(ctx) {
+      var p = (ctx && ctx.poem) || (state.poems || []).find(function(x) { return x.id === (ctx && ctx.poemId); });
       var body = document.getElementById("reader-body");
       if (!p || !body) return;
-
-      // 1. Add Admin quick-edit button inside mehfil-strip
       if (canAdminQuickEdit()) {
         var strip = body.querySelector(".mehfil-strip");
         if (strip && !strip.querySelector(".kc-reader-admin-edit")) {
@@ -4935,8 +4869,6 @@
           strip.appendChild(ab);
         }
       }
-
-      // 2. Render dedicated Glossary Box (कठिन शब्दों के अर्थ) completely separate from poem content!
       if (p.glossary && p.glossary.trim() && !body.querySelector("#kc-reader-glossary-card")) {
         var paper = body.querySelector(".reader-paper");
         var textEl = paper ? paper.querySelector(".reader-text") : null;
@@ -4953,7 +4885,7 @@
         if (textEl) textEl.insertAdjacentElement("afterend", gBox);
         else if (paper) paper.appendChild(gBox);
       }
-    };
+    }, 30);
   }
 
   /* ---------------- 3. UNLIMITED काव्य-पहेली (50+ BUILT-IN + ADMIN ADD + PREV/NEXT) ---------------- */

@@ -1686,28 +1686,20 @@
     obs.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
-  // [v143 READER SPELLING DROPDOWN HOOK]: Safely injects Author/Admin-only Spelling Proofreader right below शिल्प-समीक्षा!
-  function bindReaderSpellingHook() {
-    if (typeof window.openReader !== "function" || window.openReader.__kcV143SpellHooked) return;
-    var _origOR143 = window.openReader;
-    var _wrappedOR143 = function(poemId) {
-      var r = _origOR143.apply(this, arguments);
-      var pid = poemId;
-      try { if (typeof pid === "string" && pid.indexOf("%") !== -1) pid = decodeURIComponent(pid); } catch (e) {}
+  // [v143/v173 KC_LIFECYCLE READER SPELLING HOOK]: Zero monkey-patching & zero 80ms boot race!
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_spelling_dropdown", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (!pid) return;
       setTimeout(function() {
         if (typeof window.kcRenderReaderSpellingDropdown === "function") window.kcRenderReaderSpellingDropdown(pid, false);
       }, 35);
-      return r;
-    };
-    _wrappedOR143.__kcV143SpellHooked = true;
-    window.openReader = _wrappedOR143;
-    window.openPoemReader = _wrappedOR143;
+    }, 35);
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", function() { setTimeout(startObserver, 60); setTimeout(bindReaderSpellingHook, 80); });
+    document.addEventListener("DOMContentLoaded", function() { setTimeout(startObserver, 60); });
   } else {
     setTimeout(startObserver, 60);
-    setTimeout(bindReaderSpellingHook, 80);
   }
 })();

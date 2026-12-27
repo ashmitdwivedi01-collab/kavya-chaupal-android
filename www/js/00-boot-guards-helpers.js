@@ -14,21 +14,54 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       }
     });
   } catch (e) {}
-  // ==================== CENTRALIZED CRASH-ISOLATED LIFECYCLE BUS (v1.0.1 Mature Core) ====================
-  window.KC_LIFECYCLE = window.KC_LIFECYCLE || (function() {
+  // ==================== [v171 ARCHITECTURAL CORE] PRIORITY-ORDERED CRASH-ISOLATED LIFECYCLE BUS ====================
+  // Eliminates stacked window.* monkey-patch chains (renderAll, openReader, renderPoetsDirectory, renderPoetDetail, switchTab, etc.)
+  window.KC_LIFECYCLE = (function() {
     var listeners = {};
+    var seq = 0;
+    function sortEntries(arr) {
+      arr.sort(function(a, b) { return (a.priority - b.priority) || (a.seq - b.seq); });
+    }
     return {
-      on: function(evt, fn) {
+      register: function(evt, id, fn, priority) {
         if (!evt || typeof fn !== "function") return;
         if (!listeners[evt]) listeners[evt] = [];
-        if (listeners[evt].indexOf(fn) === -1) listeners[evt].push(fn);
+        var key = String(id || ("hook_" + (++seq)));
+        var pr = (typeof priority === "number") ? priority : 50;
+        var arr = listeners[evt];
+        for (var i = 0; i < arr.length; i++) {
+          if (arr[i].id === key) {
+            arr[i].fn = fn;
+            arr[i].priority = pr;
+            sortEntries(arr);
+            return;
+          }
+        }
+        arr.push({ id: key, fn: fn, priority: pr, seq: ++seq });
+        sortEntries(arr);
+      },
+      off: function(evt, id) {
+        if (!evt || !listeners[evt]) return;
+        listeners[evt] = listeners[evt].filter(function(x) { return x.id !== id; });
+      },
+      on: function(evt, fn, priority) {
+        if (!evt || typeof fn !== "function") return;
+        if (!listeners[evt]) listeners[evt] = [];
+        var arr = listeners[evt];
+        for (var i = 0; i < arr.length; i++) { if (arr[i].fn === fn) return; }
+        arr.push({ id: "anon_" + (++seq), fn: fn, priority: (typeof priority === "number") ? priority : 50, seq: seq });
+        sortEntries(arr);
       },
       emit: function(evt, payload) {
         var arr = listeners[evt];
         if (!arr || !arr.length) return;
-        for (var i = 0; i < arr.length; i++) {
-          try { arr[i](payload); } catch (e) { try { console.warn("KC_LIFECYCLE[" + evt + "] isolated error:", e); } catch (e2) {} }
+        var snap = arr.slice();
+        for (var i = 0; i < snap.length; i++) {
+          try { snap[i].fn(payload); } catch (e) { try { console.warn("KC_LIFECYCLE[" + evt + ":" + snap[i].id + "] isolated error:", e); } catch (e2) {} }
         }
+      },
+      list: function(evt) {
+        return (listeners[evt] || []).map(function(x) { return x.id + "@" + x.priority; });
       },
       safeRun: function(fn, fallbackVal) {
         try { return typeof fn === "function" ? fn() : fallbackVal; }

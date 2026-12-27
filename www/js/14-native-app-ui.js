@@ -443,40 +443,21 @@
       window.closeModal = wrappedCM;
     }
 
-    if (typeof window.switchTab === "function" && !window.switchTab.__kcV2605Hooked) {
-      var origSw = window.switchTab;
-      var wrappedSw = function(tabName) {
+    // [v173 KC_LIFECYCLE]: Native UI tab/reader/profile hooks registered cleanly (ZERO switchTab/openReader/openPoetProfile monkey-patching!)
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+      window.KC_LIFECYCLE.register("switchTab:after", "native_ui_tab_sync", function(ctx) {
         autoCloseDailySheetIfOpen();
-        var r = origSw.apply(this, arguments);
         syncActiveTabAttr();
-        if (tabName === "about") {
+        if (ctx && ctx.tab === "about") {
           try { window.kcRenderAboutFollowPanel(); } catch (e) {}
         }
-        return r;
-      };
-      wrappedSw.__kcV2605Hooked = true;
-      window.switchTab = wrappedSw;
-    }
-
-    if (typeof window.openReader === "function" && !window.openReader.__kcV2605Hooked) {
-      var origOR = window.openReader;
-      var wrappedOR = function() {
+      }, 5);
+      window.KC_LIFECYCLE.register("openReader:after", "native_ui_close_daily_sheet", function() {
         autoCloseDailySheetIfOpen();
-        return origOR.apply(this, arguments);
-      };
-      wrappedOR.__kcV2605Hooked = true;
-      window.openReader = wrappedOR;
-      window.openPoemReader = wrappedOR;
-    }
-
-    if (typeof window.openPoetProfile === "function" && !window.openPoetProfile.__kcV2605Hooked) {
-      var origOPP = window.openPoetProfile;
-      var wrappedOPP = function() {
+      }, 5);
+      window.KC_LIFECYCLE.register("openPoetProfile:after", "native_ui_profile_close_daily", function() {
         autoCloseDailySheetIfOpen();
-        return origOPP.apply(this, arguments);
-      };
-      wrappedOPP.__kcV2605Hooked = true;
-      window.openPoetProfile = wrappedOPP;
+      }, 5);
     }
 
     if (typeof window.openAdminDetail === "function" && !window.openAdminDetail.__kcV2605Hooked) {

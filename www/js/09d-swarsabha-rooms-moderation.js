@@ -1304,8 +1304,11 @@
           }
 
           if (prevRole === "listener" && (nextRole === "speaker" || nextRole === "cohost")) {
-            // SEAMLESS ENGINE ESCALATION: Listener Broadcast Engine -> Speaker Full-Duplex AEC Engine!
+            // [v172 RACE-SAFE PROMOTE]: Guard async mic acquisition against mid-flight demote or room leave!
             ssState.engineMode = "speaker";
+            ssState._stagePromotedAtMs = Date.now();
+            var _promEpoch0 = ssState.joinEpoch;
+            var _promRoom0 = ssState.activeRoomId;
             if (typeof attachSpeakerRoomListener === "function") attachSpeakerRoomListener();
             if (typeof attachSpeakerChatAndReactListeners === "function") attachSpeakerChatAndReactListeners();
             if (nextRole === "cohost" && typeof attachModeratorParticipantListeners === "function") attachModeratorParticipantListeners();
@@ -1316,6 +1319,10 @@
               return acquireRawMicStream();
             }).then(function() {
               ssState.acquiringMic = false;
+              if (_promEpoch0 !== ssState.joinEpoch || ssState.activeRoomId !== _promRoom0 || ssState.engineMode !== "speaker" || ssState.myRole === "listener") {
+                releaseMicStream();
+                return;
+              }
               ssState.myMediaSessionId = "ms_" + Date.now();
               roomRef.collection("participants").doc(ssState.myPeerId).set({ mediaSessionId: ssState.myMediaSessionId, muted: true, forceMuted: false, stageInviteRole: "", present: true, leftAt: 0, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
               setLocalMicMute(true);
@@ -1325,6 +1332,7 @@
               if (ssState.sfuActive) ssSyncSfuTracks();
             }).catch(function() {
               ssState.acquiringMic = false;
+              if (_promEpoch0 !== ssState.joinEpoch || ssState.activeRoomId !== _promRoom0) return;
               ssState.engineMode = "listener";
               ssState.muted = true;
               ssPrepareAndroidAudioForListener();
@@ -1333,8 +1341,9 @@
               renderSwarSabhaRoom();
             });
           } else if ((prevRole === "speaker" || prevRole === "cohost") && nextRole === "listener") {
-            // SEAMLESS ENGINE DE-ESCALATION: Speaker Engine -> Listener Broadcast Engine (crisp Media Audio)!
+            // [v172 ZERO-SILENCE DEMOTE]: Cleanly release mic, unpublish SFU, AND reconnect P2P listener audio!
             ssState.engineMode = "listener";
+            ssState.acquiringMic = false;
             ssPublishSelfToStageSpeakersMap(true);
             releaseMicStream();
             ssPrepareAndroidAudioForListener();
@@ -1342,6 +1351,7 @@
             ssState.myMediaSessionId = "ms_" + Date.now();
             roomRef.collection("participants").doc(ssState.myPeerId).set({ mediaSessionId: ssState.myMediaSessionId, muted: true, sfuTrackName: "", present: true, leftAt: 0, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
             Object.keys(ssState.peers).forEach(closePeerConnection);
+            syncWebRTCPeers();
             if (ssState.sfuActive) ssSyncSfuTracks();
             if (ssState.unsubRoom) { try { ssState.unsubRoom(); } catch (e) {} ssState.unsubRoom = null; }
             if (ssState.unsubParts) { try { ssState.unsubParts(); } catch (e) {} ssState.unsubParts = null; }
@@ -1939,11 +1949,17 @@
     var targetRole = (ssState.stageInvite.role === "cohost") ? "cohost" : "speaker";
     ssState.stageInvite = null;
     var roomRef = db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId);
+    var _accEpoch = ssState.joinEpoch;
+    var _accRoom = ssState.activeRoomId;
     ssState.engineMode = "speaker";
     ssState.acquiringMic = true;
     ssState.muted = true; // ALWAYS start mic OFF when joining stage!
     ssPrepareAndroidAudioForSpeaker().then(function() { return acquireRawMicStream(); }).then(function() {
       ssState.acquiringMic = false;
+      if (_accEpoch !== ssState.joinEpoch || ssState.activeRoomId !== _accRoom || ssState.engineMode !== "speaker") {
+        releaseMicStream();
+        return "__STAGE_ABORTED__";
+      }
       ssState.myRole = targetRole;
       ssState._stagePromotedAtMs = Date.now();
       if (targetRole === "cohost") {
@@ -1969,7 +1985,8 @@
         leftAt: 0,
         lastSeen: ssServerNow()
       }, { merge: true });
-    }).then(function() {
+    }).then(function(stepRes) {
+      if (stepRes === "__STAGE_ABORTED__" || _accEpoch !== ssState.joinEpoch || ssState.activeRoomId !== _accRoom || ssState.engineMode !== "speaker") return;
       if (typeof ssState._escalateToSpeakerListeners === "function") ssState._escalateToSpeakerListeners(targetRole === "cohost");
       setLocalMicMute(true);
       ssPublishSelfToStageSpeakersMap(false);
@@ -1979,6 +1996,7 @@
       renderSwarSabhaRoom();
       ssToast("🎙️ आप मंच पर जुड़ गए हैं — माइक अभी बंद है, बोलने के लिए खोलें ✓");
     }).catch(function() {
+      if (_accEpoch !== ssState.joinEpoch || ssState.activeRoomId !== _accRoom) { ssState.acquiringMic = false; return; }
       ssState.acquiringMic = false;
       ssState.engineMode = "listener";
       ssState._lastRoomPollAt = 0;

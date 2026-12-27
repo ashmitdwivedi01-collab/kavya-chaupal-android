@@ -847,11 +847,9 @@
     };
   }
 
-  // Wrap renderAll, renderPoetsDirectory, renderKavyaKoshTab, openPoetProfile
-  var _origRenderAll = window.renderAll;
-  if (typeof _origRenderAll === "function") {
-    window.renderAll = function() {
-      _origRenderAll.apply(this, arguments);
+  // [v171 KC_LIFECYCLE] Visitor ticker & last-seen badges (zero monkey-patching!)
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAll:after", "telemetry_ticker_lastseen", function() {
       if (window.kcIsMediaBusy()) return;
       requestAnimationFrame(function() {
         if (window.kcIsMediaBusy()) return;
@@ -859,23 +857,13 @@
         if (t === "poems") { renderLiveVisitorTicker(false); ensureMotionVisuals(); }
         if (t === "poets" || t === "kosh") injectLastSeenIntoPoetCards();
       });
-    };
-  }
-
-  var _origRenderPoetsDir = window.renderPoetsDirectory;
-  if (typeof _origRenderPoetsDir === "function") {
-    window.renderPoetsDirectory = function() {
-      _origRenderPoetsDir.apply(this, arguments);
+    }, 50);
+    window.KC_LIFECYCLE.register("renderPoetsDirectory:after", "telemetry_poets_lastseen", function() {
       setTimeout(injectLastSeenIntoPoetCards, 50);
-    };
-  }
-
-  var _origOpenPoetProf = window.openPoetProfile;
-  if (typeof _origOpenPoetProf === "function") {
-    window.openPoetProfile = function() {
-      _origOpenPoetProf.apply(this, arguments);
+    }, 30);
+    window.KC_LIFECYCLE.register("openPoetProfile:after", "telemetry_profile_lastseen", function() {
       setTimeout(injectLastSeenIntoPoetCards, 60);
-    };
+    }, 10);
   }
 
   // Boot sequence
@@ -1368,11 +1356,9 @@
     }
   }
 
-  // Safely wrap renderAll, openReader, openPoetProfile, renderPoetsDirectory
-  var _origRenderAll1660 = window.renderAll;
-  if (typeof _origRenderAll1660 === "function") {
-    window.renderAll = function() {
-      _origRenderAll1660.apply(this, arguments);
+  // [v171 KC_LIFECYCLE] Rankings & Honor Badges (zero monkey-patching!)
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAll:after", "rankings_and_badges", function() {
       if (window.kcIsMediaBusy()) return;
       requestAnimationFrame(function() {
         if (window.kcIsMediaBusy()) return;
@@ -1383,32 +1369,17 @@
           injectHonorBadgesEverywhere();
         }
       });
-    };
-  }
-
-  var _origOpenReader1660 = window.openReader;
-  if (typeof _origOpenReader1660 === "function") {
-    window.openReader = function(poemId) {
-      _origOpenReader1660.apply(this, arguments);
-      setTimeout(function() { injectHonorBadgeInReader(poemId); }, 90);
-    };
-    window.openPoemReader = window.openReader;
-  }
-
-  var _origOpenPoet1660 = window.openPoetProfile;
-  if (typeof _origOpenPoet1660 === "function") {
-    window.openPoetProfile = function() {
-      _origOpenPoet1660.apply(this, arguments);
+    }, 60);
+    window.KC_LIFECYCLE.register("openReader:after", "reader_honor_badge", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (pid) setTimeout(function() { injectHonorBadgeInReader(pid); }, 90);
+    }, 80);
+    window.KC_LIFECYCLE.register("openPoetProfile:after", "profile_honor_badges", function() {
       setTimeout(injectHonorBadgesEverywhere, 80);
-    };
-  }
-
-  var _origRenderPoets1660 = window.renderPoetsDirectory;
-  if (typeof _origRenderPoets1660 === "function") {
-    window.renderPoetsDirectory = function() {
-      _origRenderPoets1660.apply(this, arguments);
+    }, 20);
+    window.KC_LIFECYCLE.register("renderPoetsDirectory:after", "poets_dir_honor_badges", function() {
       setTimeout(injectHonorBadgesEverywhere, 70);
-    };
+    }, 40);
   }
 
   window.kcRefreshHallOfFameNow = function() { computeRankings(true); renderHallOfFameCard(); injectHonorBadgesEverywhere(); };
@@ -1606,58 +1577,26 @@
         }
         return;
       }
+      // [v171 SINGLE-OWNER COVER RULE]: 08-covers-neuroai-reader.js owns ALL card/spotlight <img> rendering & caching!
+      // Never mutate img.src or inject competing scrims here -> structurally IMPOSSIBLE to trigger double-downloads or black-card wipes!
       frame.setAttribute("data-realvis", "1");
-      var baseImg = frame.querySelector("img:not(.kc-real-photo-layer)");
-      if (baseImg) {
-        baseImg.referrerPolicy = "no-referrer";
-        baseImg.style.objectFit = "cover";
-        baseImg.style.filter = "contrast(1.04) saturate(1.06)";
-        if (vis.pos) baseImg.style.objectPosition = vis.pos;
-        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE] + [v166 ZERO-WIPE]: Respect data-kc-src & blob: cache!
-        var cardVisUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis.url) : vis.url;
-        var readyBlobU = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(cardVisUrl) : "";
-        if (baseImg.hasAttribute("data-kc-src")) {
-          if (readyBlobU) { baseImg.removeAttribute("data-kc-src"); baseImg.src = readyBlobU; }
-          else baseImg.setAttribute("data-kc-src", cardVisUrl);
-        } else if (baseImg.src !== (readyBlobU || cardVisUrl) && String(baseImg.src || "").indexOf("blob:") !== 0) {
-          baseImg.src = readyBlobU || cardVisUrl;
-        }
-      }
-      if (!frame.querySelector(".kc-pratilipi-scrim")) {
-        var scDiv = document.createElement("div");
-        scDiv.className = "kc-pratilipi-scrim";
-        scDiv.style.cssText = "position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,rgba(14,4,8,0.34) 0%,rgba(14,4,8,0.03) 38%,rgba(14,4,8,0.68) 78%,rgba(10,3,6,0.92) 100%);z-index:1;";
-        frame.appendChild(scDiv);
-      }
-      if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(frame);
     });
 
-    // Upgrade Poet Profile poem banners & Home Spotlight thumbs so ZERO cartoon SVG ever shows!
-    document.querySelectorAll("img.poem-bhav-banner[data-kc-poem-id], .kc-flash-poster-box img.spotlight-bhav-thumb[data-kc-poem-id], img.spotlight-bhav-thumb[data-kc-poem-id]").forEach(function(imEl) {
+    // Missing-cover cacheOnly lookup for Home Spotlight ONLY (08-covers/01b already render existing covers cleanly!)
+    document.querySelectorAll(".kc-flash-poster-box img.spotlight-bhav-thumb[data-kc-poem-id], img.spotlight-bhav-thumb[data-kc-poem-id]").forEach(function(imEl) {
       if (imEl.getAttribute("data-realvis") === "1") return;
       var pid = imEl.getAttribute("data-kc-poem-id") || "";
       var pm = byId[pid];
-      if (!pm || (pm.customCover && /^https?:\/\//i.test(String(pm.customCover).trim()))) return;
+      if (!pm || (pm.customCover && /^https?:\/\//i.test(String(pm.customCover).trim()))) { imEl.setAttribute("data-realvis", "1"); return; }
       var vis2 = matchRealVisualForPoem(pm);
-      if (!vis2 || !vis2.url) {
-        var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
-        if (cloudReadySp && window.__kcWorkerAiBhavEnabled && !pm.coverLocked && imEl.classList.contains("spotlight-bhav-thumb") && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
-          imEl.dataset.aiQueued = "1";
-          window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
-            if (u) { imEl.src = u; imEl.setAttribute("data-realvis", "1"); }
-          });
-        }
-        return;
+      if (vis2 && vis2.url) { imEl.setAttribute("data-realvis", "1"); return; }
+      var cloudReadySp = !!(window.__kcCloudCollectionsLoaded && window.__kcCloudCollectionsLoaded.poems);
+      if (cloudReadySp && window.__kcWorkerAiBhavEnabled && !pm.coverLocked && typeof window.kcGenerateTrueAiBhavCover === "function" && !imEl.dataset.aiQueued) {
+        imEl.dataset.aiQueued = "1";
+        window.kcGenerateTrueAiBhavCover(pm.id, { silent: true, skipSpotlight: true, cacheOnly: true }).then(function(u) {
+          if (u && typeof window.kcApplyCoverUrlToAllDomNodes === "function") window.kcApplyCoverUrlToAllDomNodes(pm.id, u);
+        });
       }
-      imEl.setAttribute("data-realvis", "1");
-      imEl.referrerPolicy = "no-referrer";
-      imEl.style.objectFit = "cover";
-      if (vis2.pos) imEl.style.objectPosition = vis2.pos;
-      if (vis2.filter) imEl.style.filter = vis2.filter;
-      var origFallback = imEl.getAttribute("src") || "";
-      imEl.onerror = function() { if (origFallback && this.src !== origFallback) this.src = origFallback; };
-      var spotVis2 = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis2.url) : vis2.url;
-      if (imEl.src !== spotVis2) imEl.src = spotVis2;
     });
   }
 
@@ -1760,15 +1699,11 @@
           localStorage.setItem(KC_INT_KEY, JSON.stringify(raw));
         } catch (e) {}
       };
-      var _origOpenRInt = window.openReader;
-      if (typeof _origOpenRInt === "function") {
-        window.openReader = function(pid) {
-          try {
-            var pm = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === pid; }) : null;
-            if (pm) window.kcRecordUserInterest(pm, 2);
-          } catch (e) {}
-          return _origOpenRInt.apply(this, arguments);
-        };
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+        window.KC_LIFECYCLE.register("openReader:after", "record_reader_interest", function(ctx) {
+          var pm = (ctx && ctx.poem) || ((window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === (ctx && ctx.poemId); }) : null);
+          if (pm) window.kcRecordUserInterest(pm, 2);
+        }, 10);
       }
       var _origDaadInt = window.givePoemDaad;
       if (typeof _origDaadInt === "function") {
@@ -1882,11 +1817,10 @@
   // Override renderPoemsGrid cleanly
   window.renderPoemsGrid = buildGenreWiseHorizontalShelves;
 
-  // Tab-scoped, zero-churn real-visual enhancement
-  var _origRenderAll1670 = window.renderAll;
-  if (typeof _origRenderAll1670 === "function") {
-    window.renderAll = function() {
-      _origRenderAll1670.apply(this, arguments);
+  // [v171 KC_LIFECYCLE] Shelves guarantee & missing-cover lookup (zero 7-function monkey-patch loop!)
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    var kcSchedMissingCoverCheck = function() { setTimeout(enhancePosterFramesWithRealVisuals, 55); };
+    window.KC_LIFECYCLE.register("renderAll:after", "shelves_and_missing_covers", function() {
       var gEmpty = document.getElementById("poems-grid");
       if (gEmpty && !gEmpty.querySelector(".kc-vidha-shelf") && window.state && Array.isArray(state.poems) && state.poems.length) {
         try { buildGenreWiseHorizontalShelves(); } catch (eG) {}
@@ -1899,19 +1833,12 @@
           enhancePosterFramesWithRealVisuals();
         });
       }
-    };
+    }, 70);
+    window.KC_LIFECYCLE.register("renderSpotlight:after", "spotlight_missing_cover", kcSchedMissingCoverCheck, 20);
+    window.KC_LIFECYCLE.register("renderKavyaKoshTab:after", "kosh_missing_covers", kcSchedMissingCoverCheck, 20);
+    window.KC_LIFECYCLE.register("renderPoetDetail:after", "poet_detail_missing_covers", kcSchedMissingCoverCheck, 20);
+    window.KC_LIFECYCLE.register("renderMyCorner:after", "my_corner_missing_covers", kcSchedMissingCoverCheck, 20);
   }
-
-  ["renderSpotlight", "renderKavyaKoshTab", "renderAntakshariPane", "renderManchHub", "renderMyCorner", "openPoetProfile", "renderPoetDetail"].forEach(function(fnNm) {
-    var orig = window[fnNm];
-    if (typeof orig === "function") {
-      window[fnNm] = function() {
-        var r = orig.apply(this, arguments);
-        setTimeout(enhancePosterFramesWithRealVisuals, 55);
-        return r;
-      };
-    }
-  });
 
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
 })();

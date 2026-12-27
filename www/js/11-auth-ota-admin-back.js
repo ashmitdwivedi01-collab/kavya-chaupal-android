@@ -3193,8 +3193,7 @@
     });
   };
 
-  // Strengthen reconciliation: sync photos, emails, linkedPoetId & always enforce Founder-first order!
-  var _prevReconcile83 = window.reconcileAllPoetAdminLinks;
+  // [v171 SINGLE-OWNER PROFILE]: Canonical Founder-first bidirectional Admin <-> Poet reconciler!
   var _kcLastReconcileSig = "";
   window.reconcileAllPoetAdminLinks = function(forceRun) {
     if (!forceRun && window.state) {
@@ -3208,9 +3207,6 @@
     }
     if (window.state && Array.isArray(state.admins) && state.admins.length) {
       state.admins = window.kcSortAdminsHierarchically(state.admins);
-    }
-    if (typeof _prevReconcile83 === "function") {
-      try { _prevReconcile83(); } catch (e) {}
     }
     if (!window.state || !Array.isArray(state.admins)) return;
     state.admins.forEach(function(a) {
@@ -4099,17 +4095,13 @@
     }
   }
 
-  var _origOpenReader19 = window.openReader;
-  if (typeof _origOpenReader19 === "function") {
-    window.openReader = function(poemId) {
-      var pid = poemId;
-      try { if (typeof pid === "string" && pid.indexOf("%") !== -1) pid = decodeURIComponent(pid); } catch (e) {}
-      var res = _origOpenReader19.call(this, pid);
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openReader:after", "reader_exact_cover_sync", function(ctx) {
+      var pid = ctx && ctx.poemId;
+      if (!pid) return;
       syncExactCoverInReader(pid);
       requestAnimationFrame(function() { syncExactCoverInReader(pid); });
-      return res;
-    };
-    window.openPoemReader = window.openReader;
+    }, 90);
   }
 
   // ==================== UNIFIED rAF-COALESCED SMOOTH RENDER COORDINATOR ====================

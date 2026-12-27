@@ -574,15 +574,11 @@
     } catch (e) {}
   }
 
-  /* 14. Hook into renderAll safely so Home Push Banner stays synced */
-  var _origRenderAllForPush = window.renderAll;
-  if (typeof _origRenderAllForPush === "function") {
-    window.renderAll = function() {
-      _origRenderAllForPush();
-      if (!window.kcIsMediaBusy() && window.state && state.activeTab === "poems") {
-        renderHomePushSetupBanner();
-      }
-    };
+  /* 14. [v171 KC_LIFECYCLE] Keep Home Push Banner synced cleanly */
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAll:after", "push_home_banner", function(ctx) {
+      if (!window.kcIsMediaBusy() && ctx && ctx.tab === "poems") renderHomePushSetupBanner();
+    }, 10);
   }
 
   /* 15. Re-acquire WakeLock on visibility return if Keep-Alive is enabled */
@@ -1132,29 +1128,9 @@
     renderFromSource();
   };
 
-  /* ---------------- 5. UPGRADE RENDERERS (POEMS, POETS, ADMIN STUDIO, ABOUT) ---------------- */
-  var _origPoemCardHTML = window.poemCardHTML;
-  if (typeof _origPoemCardHTML === "function") {
-    window.poemCardHTML = function(p) {
-      var base = _origPoemCardHTML(p);
-      var masterBar = buildPoemMasterActionsHTML(p.id);
-      if (!masterBar) return base;
-      var marker = "<div class=\"poem-card-top\">";
-      var idx = base.indexOf(marker);
-      if (idx !== -1) {
-        var endTop = base.indexOf("</div>", idx + marker.length);
-        if (endTop !== -1) {
-          return base.slice(0, endTop) + masterBar + base.slice(endTop);
-        }
-      }
-      return base + masterBar;
-    };
-  }
-
-  var _origRenderPoetsDir = window.renderPoetsDirectory;
-  if (typeof _origRenderPoetsDir === "function") {
-    window.renderPoetsDirectory = function() {
-      _origRenderPoetsDir();
+  /* ---------------- 5. [v171 KC_LIFECYCLE] MASTER ACTIONS FOR POETS DIRECTORY (poemCardHTML builds masterBar natively in 08-covers) ---------------- */
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderPoetsDirectory:after", "master_poet_actions", function() {
       if (!isMainOrMasterAdmin()) return;
       var qEl = document.getElementById("poet-search");
       var q = (qEl ? qEl.value : "").trim().toLowerCase();
@@ -1172,7 +1148,7 @@
           infoBox.insertAdjacentHTML("beforeend", buildPoetMasterActionsHTML(pt));
         }
       });
-    };
+    }, 10);
   }
 
   var _origRenderAdminStudio = window.renderAdminStudio;

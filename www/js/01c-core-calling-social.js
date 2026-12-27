@@ -4000,20 +4000,7 @@ function syncAdminToLinkedPoet(admObj) {
 
 /* [v25.29] Removed shadowed duplicate syncPoetToLinkedAdmin (active definition below) */
 
-function reconcileAllPoetAdminLinks() {
-  (state.admins || []).forEach(function(a) {
-    var pt = getLinkedPoetForAdmin(a);
-    if (pt) {
-      if (!a.linkedPoetId && pt.id && pt.id.indexOf("auto_") !== 0) a.linkedPoetId = pt.id;
-      if (pt.photo && !a.photo) a.photo = pt.photo;
-      if (a.photo && !pt.photo) pt.photo = a.photo;
-      if (pt.ownerEmail && !a.ownerEmail) a.ownerEmail = pt.ownerEmail;
-      if (a.ownerEmail && !pt.ownerEmail) pt.ownerEmail = a.ownerEmail;
-      if (pt.city && !a.city) a.city = pt.city;
-      if (a.city && !pt.city) pt.city = a.city;
-    }
-  });
-}
+/* [v171 SINGLE-OWNER PROFILE]: Canonical window.reconcileAllPoetAdminLinks lives in 11-auth-ota-admin-back.js */
 
 function renderAdminsDirectory() {
   var qEl = document.getElementById("admin-search");
