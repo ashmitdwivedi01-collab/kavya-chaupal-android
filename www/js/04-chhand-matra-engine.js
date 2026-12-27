@@ -100,7 +100,8 @@
             : "<div class=\"empty-box\" style=\"grid-column:1/-1;\">इस खोज से कोई रचना नहीं मिली।</div>");
         } else {
           // ULTRA-FAST PAGINATED KAVYA KOSH: Render first 20 poems in <15ms (ZERO 189-card freeze!), auto-append 24 on scroll!
-          var kSig = allPoems.length + "|" + selG + "|" + selP + "|" + selL + "|" + qPoem + "|" + (allPoems[0] ? allPoems[0].id : "") + "|" + (allPoems[allPoems.length - 1] ? allPoems[allPoems.length - 1].id : "");
+          var _kThumbCnt = 0; for (var _ti = 0; _ti < allPoems.length; _ti++) { if (allPoems[_ti] && allPoems[_ti].thumbCover) _kThumbCnt++; }
+          var kSig = allPoems.length + "|" + _kThumbCnt + "|" + selG + "|" + selP + "|" + selL + "|" + qPoem + "|" + (allPoems[0] ? allPoems[0].id : "") + "|" + (allPoems[allPoems.length - 1] ? allPoems[allPoems.length - 1].id : "");
           window._kcKoshList = allPoems;
           if (window._kcKoshSig !== kSig || !pGrid.children.length || pGrid.querySelector(".empty-box")) {
             window._kcKoshSig = kSig;

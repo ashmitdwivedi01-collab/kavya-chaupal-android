@@ -2234,6 +2234,7 @@
   // so visible cards get 100% bandwidth (never 10 images fighting over 50KB/s!).
   var _kcNetCovQueue = [];
   var _kcNetCovInFlight = 0;
+  var _kcNetCovActiveSlots = [];
 
   function kcCoverViewportScore(im) {
     try {
@@ -2250,7 +2251,33 @@
     } catch (eSc) { return 50000; }
   }
 
+  // [v181 CANCEL-OFFSCREEN-CLOG] + [v182 LISTENER-SAFE CANCEL]: Detach load/error listeners BEFORE cancelling stream so 1x1 GIF NEVER falsely sets kcLoaded="1"!
+  function kcCancelOffscreenInFlightCovers() {
+    if (!_kcNetCovActiveSlots.length) return;
+    for (var ai = _kcNetCovActiveSlots.length - 1; ai >= 0; ai--) {
+      var sl = _kcNetCovActiveSlots[ai];
+      if (!sl || !sl.im) continue;
+      if (!sl.im.isConnected || sl.im.dataset.kcLoaded === "1") {
+        sl.finishSlot();
+        continue;
+      }
+      if (kcCoverViewportScore(sl.im) > 10700) {
+        sl.finishSlot();
+        try {
+          sl.im.dataset.kcLoaded = "0";
+          sl.im.dataset.kcHydrating = "0";
+          sl.im.dataset.kcLazyObs = "0";
+          sl.im.setAttribute("data-kc-src", sl.url);
+          sl.im.src = KC_TRANSPARENT_PX;
+          var ioC = kcEnsureLazyCoverIO();
+          if (ioC) { sl.im.dataset.kcLazyObs = "1"; ioC.observe(sl.im); }
+        } catch (eCanc) {}
+      }
+    }
+  }
+
   function kcPumpNativeCoverQueue() {
+    kcCancelOffscreenInFlightCovers();
     while (_kcNetCovInFlight < 2 && _kcNetCovQueue.length > 0) {
       // Pick the job closest to the live viewport!
       var bestIdx = 0, bestSc = kcCoverViewportScore(_kcNetCovQueue[0].im);
@@ -2262,6 +2289,7 @@
       if (!job || !job.im || !job.im.isConnected) continue;
       // If user already scrolled far past this card before its turn started, pause it back to data-kc-src!
       if (bestSc > 10600) {
+        job.im.dataset.kcLoaded = "0";
         job.im.dataset.kcHydrating = "0";
         job.im.dataset.kcLazyObs = "0";
         job.im.setAttribute("data-kc-src", job.url);
@@ -2279,28 +2307,39 @@
       _kcNetCovInFlight++;
       (function(imEl, realSrc) {
         var settled = false;
-        var slotTimer = setTimeout(function() { finishSlot(); }, 14000);
-        var finishSlot = function() {
-          if (settled) return;
-          settled = true;
-          clearTimeout(slotTimer);
-          _kcNetCovInFlight = Math.max(0, _kcNetCovInFlight - 1);
-          if (_kcNetCovQueue.length > 0) setTimeout(kcPumpNativeCoverQueue, 15);
-        };
-        imEl.dataset.kcHydrating = "0";
-        if (kcIsCorsCacheableCoverUrl(realSrc) && !imEl.dataset.kcCorsStripped) {
-          imEl.crossOrigin = "anonymous";
-        }
-        imEl.addEventListener("load", function onKcCovLoad() {
+        var slotObj = { im: imEl, url: realSrc, finishSlot: null };
+        var onKcCovLoad = function() {
+          if (settled || imEl.hasAttribute("data-kc-src") || String(imEl.getAttribute("src") || "").indexOf("data:image/gif") === 0) return;
           imEl.dataset.kcLoaded = "1";
           if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(imEl);
           if (imEl.getAttribute("crossorigin") === "anonymous") {
             setTimeout(function() { kcSaveDecodedImgAsCompactThumb(imEl, realSrc); }, 40);
           }
           finishSlot();
-        }, { once: true });
-        imEl.addEventListener("error", function() { finishSlot(); }, { once: true });
+        };
+        var onKcCovErr = function() { finishSlot(); };
+        var finishSlot = function() {
+          if (settled) return;
+          settled = true;
+          clearTimeout(slotTimer);
+          try { imEl.removeEventListener("load", onKcCovLoad); imEl.removeEventListener("error", onKcCovErr); } catch (eRm) {}
+          var sIdx = _kcNetCovActiveSlots.indexOf(slotObj);
+          if (sIdx !== -1) _kcNetCovActiveSlots.splice(sIdx, 1);
+          _kcNetCovInFlight = Math.max(0, _kcNetCovInFlight - 1);
+          if (_kcNetCovQueue.length > 0) setTimeout(kcPumpNativeCoverQueue, 15);
+        };
+        slotObj.finishSlot = finishSlot;
+        _kcNetCovActiveSlots.push(slotObj);
+        var slotTimer = setTimeout(function() { finishSlot(); }, 12000);
+        imEl.dataset.kcHydrating = "0";
+        imEl.dataset.kcLoaded = "0";
+        if (kcIsCorsCacheableCoverUrl(realSrc) && !imEl.dataset.kcCorsStripped) {
+          imEl.crossOrigin = "anonymous";
+        }
+        imEl.addEventListener("load", onKcCovLoad, { once: true });
+        imEl.addEventListener("error", onKcCovErr, { once: true });
         if (imEl.src !== realSrc) imEl.src = realSrc;
+        else if (imEl.complete && imEl.naturalWidth > 1) onKcCovLoad();
         else finishSlot();
         if (typeof window.kcSyncHtmlCacheForNode === "function") window.kcSyncHtmlCacheForNode(imEl);
       })(job.im, job.url);
@@ -2317,6 +2356,13 @@
 
     var enqueueNet = function() {
       if (!im || !im.isConnected) return;
+      for (var qi = 0; qi < _kcNetCovQueue.length; qi++) {
+        if (_kcNetCovQueue[qi] && _kcNetCovQueue[qi].im === im) {
+          _kcNetCovQueue[qi].url = realSrc;
+          kcPumpNativeCoverQueue();
+          return;
+        }
+      }
       _kcNetCovQueue.push({ im: im, url: realSrc });
       kcPumpNativeCoverQueue();
     };
@@ -2380,6 +2426,7 @@
 
   window.kcObserveLazyCovers = function(rootNode) {
     try {
+      kcCancelOffscreenInFlightCovers();
       var scope = (rootNode && rootNode.querySelectorAll) ? rootNode : document;
       var imgs = scope.querySelectorAll("img[data-kc-src]");
       if (!imgs || !imgs.length) return;
@@ -2791,7 +2838,7 @@
               var jpgUrl = cv.toDataURL("image/jpeg", 0.78);
               var newKb = Math.round((jpgUrl.length * 0.75) / 1024);
               var oldKb = cl > 0 ? Math.round(cl / 1024) : 900;
-              kcPostAuthedWorkerJson("/bhav-art/persist", { poemId: pm.id, dataUrl: jpgUrl, tag: "opt360" }).then(function(res) {
+              kcPostAuthedWorkerJson("/bhav-art/persist", { poemId: pm.id, dataUrl: jpgUrl, tag: "opt360", batchMode: true }).then(function(res) {
                 if (res && res.ok && res.url && res.url.indexOf("https://") === 0) {
                   // [v175 ZERO-HD-LOSS] + [v177 ZERO-REDUNDANT-WRITE]: Worker atomically locked ONLY thumbCover in Firestore + KV backup (50% fewer KV/FS writes & 100% untouched HD!)
                   pm.thumbCover = res.url;
@@ -2816,8 +2863,15 @@
         if (activeWorkers === 0) {
           _kcBatchRunning = false;
           var savedMb = (savedKbTotal / 1024).toFixed(1);
-          setSt("✅ कवर ऑप्टिमाइज़र पूर्ण: <b>" + optCnt + "</b> भारी चित्र हल्के (~30 KB) हुए • <b>" + savedMb + " MB</b> डेटा बचाया गया" + (skipCnt ? (" • " + skipCnt + " पहले से हल्के") : "") + (errCnt ? (" • " + errCnt + " असफल") : ""));
+          setSt("✅ कवर ऑप्टिमाइज़र पूर्ण: <b>" + optCnt + "</b> भारी चित्र हल्के (~30 KB) हुए • <b>" + savedMb + " MB</b> डेटा बचाया गया" + (skipCnt ? (" • " + skipCnt + " पहले से हल्के") : "") + (errCnt ? (" • " + errCnt + " असफल") : "") + (optCnt ? " • 🌐 ग्लोबल कैटलॉग सिंक हो रहा है…" : ""));
           if (typeof saveLocalCache === "function") saveLocalCache(true);
+          window._kcKoshSig = "";
+          if (optCnt > 0) {
+            kcPostAuthedWorkerJson("/catalog/purge", { part: "core" }).then(function() {
+              setSt("✅ कवर ऑप्टिमाइज़र पूर्ण व ग्लोबल कैटलॉग सिंक हो गया: <b>" + optCnt + "</b> चित्र (~30 KB) • <b>" + savedMb + " MB</b> डेटा बचा!");
+              if (typeof window.renderAll === "function") window.renderAll();
+            }).catch(function() {});
+          }
         }
         return;
       }

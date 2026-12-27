@@ -841,8 +841,10 @@ function kcDedupeListById(list) {
       var curTs = Number(it.updatedAt || it.coverUpdatedAt || it.createdAt || 0);
       var base = (curTs >= prevTs) ? Object.assign({}, prev, it) : Object.assign({}, it, prev);
       base.views = Math.max(Number(prev.views || 0), Number(it.views || 0));
+      var _hdChgDd = !!((prev.customCover && it.customCover && prev.customCover !== it.customCover) || (prev.aiBhavImage && it.aiBhavImage && prev.aiBhavImage !== it.aiBhavImage));
       if (!base.customCover) base.customCover = prev.customCover || it.customCover || "";
       if (!base.aiBhavImage) base.aiBhavImage = prev.aiBhavImage || it.aiBhavImage || "";
+      if (!_hdChgDd && !base.thumbCover) base.thumbCover = prev.thumbCover || it.thumbCover || "";
       if (!base.bhavImage || String(base.bhavImage).indexOf("data:image/svg") === 0) {
         var goodBh = (prev.bhavImage && String(prev.bhavImage).indexOf("http") === 0) ? prev.bhavImage : ((it.bhavImage && String(it.bhavImage).indexOf("http") === 0) ? it.bhavImage : base.bhavImage);
         if (goodBh) base.bhavImage = goodBh;
