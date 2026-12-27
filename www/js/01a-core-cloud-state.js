@@ -620,7 +620,7 @@ var DEFAULT_SETTINGS = {
   logo: "./icon-512.png",
   aboutText: "काव्य चौपाल हिंदी साहित्य, छंद, गीत, ग़ज़ल और संवेदनशील अभिव्यक्ति को समर्पित एक सशक्त डिजिटल साहित्यिक मंच है।\n\nहमारा उद्देश्य नवांकुर एवं वरिष्ठ रचनाकारों को एक गरिमामय मंच प्रदान करना, साप्ताहिक काव्य कार्यशालाओं, मासिक काव्य गोष्ठियों, स्वरचित काव्यपाठ प्रतियोगिताओं और सजीव कवि सम्मेलनों के माध्यम से हिंदी कविता की परंपरा को जन-जन तक पहुँचाना है।",
   appShareUrl: "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open",
-  adminPin: "1234",
+  adminPin: "",
   adminEmail: "",
   sfuEnabled: false,
   sfuProvider: "auto-sfu-mesh",

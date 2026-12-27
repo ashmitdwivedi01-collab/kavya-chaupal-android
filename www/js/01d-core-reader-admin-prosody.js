@@ -477,13 +477,34 @@ function closeModalOnBg(e, id) { if (e.target.id === id) { if (id === "video-mod
 function unlockAdmin() {
   var pinEl = document.getElementById("admin-pin-input");
   var val = (pinEl ? pinEl.value : "").trim();
-  if (val === String(state.settings.adminPin || "1234")) {
+  if (!val) { showToast("कृपया एडमिन पिन लिखें"); return; }
+  var doGrantPin = function() {
     state.adminUnlocked = true;
     state._adminUnlockedByPin = true;
     var pendTotal = state.pendingPoems.length + state.pendingPoets.length;
     if (pendTotal > 0) state.adminTab = "approvals";
     renderAdminStudio(); showToast("एडमिन स्टूडियो खुल गया 👑");
-  } else { showToast("ग़लत पिन!"); }
+  };
+  // [v165 SERVER-SIDE PIN VERIFY]: Never exposes adminPin in public /catalog/core; 5 attempts / 15 min per IP!
+  var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+  fetch(base + "/admin/verify-pin", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pin: val })
+  }).then(function(r) {
+    return r.json().catch(function() { return null; }).then(function(d) { return { status: r.status, d: d }; });
+  }).then(function(res) {
+    if (res && res.d && res.d.ok && res.d.valid) {
+      doGrantPin();
+    } else if (res && res.status === 429) {
+      showToast("⏳ बहुत अधिक ग़लत प्रयास — कृपया 15 मिनट बाद पुनः प्रयास करें");
+    } else {
+      showToast("ग़लत पिन!");
+    }
+  }).catch(function() {
+    if (state.settings && state.settings.adminPin && val === String(state.settings.adminPin)) doGrantPin();
+    else showToast("⚠️ पिन सत्यापन के लिए इंटरनेट आवश्यक है");
+  });
 }
 
 function setAdminTab(t) {
@@ -1006,7 +1027,7 @@ function renderAdminStudio() {
         "<div class=\"field\"><label>ऐप / Play Store / वेबसाइट लिंक (WhatsApp व कार्ड शेयर में स्वतः जुड़ेगा)</label><input id=\"f-set-app-url\" type=\"url\" value=\"" + esc(s.appShareUrl || "https://kavya-chaupal.web.app") + "\" placeholder=\"https://play.google.com/store/apps/details?id=com.kavyachaupal.app\" /></div>" +
         "<div class=\"two-fields\">" +
           "<div class=\"field\"><label>मुख्य एडमिन ईमेल</label><input id=\"f-set-adm-email\" type=\"email\" value=\"" + esc(s.adminEmail || "") + "\" /></div>" +
-          "<div class=\"field\"><label>एडमिन पिन" + ((String(s.adminPin || "1234") === "1234") ? " <span style=\"color:#DC2626;font-size:11px;font-weight:800;\">(⚠️ सुरक्षा हेतु डिफ़ॉल्ट 1234 बदलें)</span>" : "") + "</label><input id=\"f-set-pin\" value=\"" + esc(s.adminPin || "1234") + "\" /></div>" +
+          "<div class=\"field\"><label>एडमिन पिन 🔒 <span style=\"color:var(--text-muted);font-size:11px;\">(गोपनीय — बदलने हेतु नया पिन लिखें)</span></label><input id=\"f-set-pin\" type=\"password\" inputmode=\"numeric\" value=\"\" placeholder=\"वर्तमान पिन सुरक्षित है (नया पिन लिखें)\" /></div>" +
         "</div>" +
         "<div class=\"field\" style=\"padding:10px 12px; border-radius:12px; background:var(--gold-soft); border:1.5px solid var(--gold);\"><label style=\"margin:0 0 3px;\">✨ काव्य चौपाल न्यूरो-AI v14.0 एवं काव्य-दृष्टि कवर इंजन</label><div style=\"font-size:12px; color:var(--text);\">100% मुफ़्त • असीमित • बिना किसी API Key सीमा के स्वतः सक्रिय ✓</div></div>" +
         "<div class=\"field\"><label>Firebase Web Push VAPID Key (बंद ऐप पर भी कॉल व नोटिफिकेशन हेतु)</label><input id=\"f-set-fcm-vapid\" value=\"" + esc(s.fcmVapidKey || "") + "\" placeholder=\"Firebase Console > Project Settings > Cloud Messaging > Web Push Key\" /></div>" +
@@ -1126,11 +1147,24 @@ function kcPersistUploadedCoverToWorkerKv(poemId, dataUrl, poemObj) {
   var wBase = (typeof window.kcGetWorkerBaseForBhavArt === "function")
     ? window.kcGetWorkerBaseForBhavArt()
     : ((typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev");
-  return fetch(wBase + "/bhav-art/persist", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ poemId: poemId, dataUrl: dataUrl })
-  }).then(function(r) { return r.ok ? r.json().catch(function() { return null; }) : null; })
+  // [v165 AUTHED COVER PERSIST]: Attach verified Firebase ID token (with auto-refresh retry on 401/403!)
+  var postPersist = function(forceRef) {
+    if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve({ status: 401, json: null });
+    return auth.currentUser.getIdToken(!!forceRef).then(function(tok) {
+      if (!tok) return { status: 401, json: null };
+      return fetch(wBase + "/bhav-art/persist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tok },
+        body: JSON.stringify({ poemId: poemId, dataUrl: dataUrl, idToken: tok })
+      }).then(function(r) {
+        return r.json().catch(function() { return null; }).then(function(j) { return { status: r.status, ok: r.ok, json: j }; });
+      }).catch(function() { return { status: 0, ok: false, json: null }; });
+    }).catch(function() { return { status: 0, ok: false, json: null }; });
+  };
+  return postPersist(false).then(function(res1) {
+    if (res1 && (res1.status === 401 || res1.status === 403)) return postPersist(true).then(function(r2) { return r2 && r2.ok ? r2.json : null; });
+    return res1 && res1.ok ? res1.json : null;
+  })
     .then(function(j) {
       if (j && j.ok && j.url && j.url.indexOf("http") === 0) {
         if (poemObj) {
@@ -1318,7 +1352,7 @@ function savePoetForm() {
   var finalPhoto = photoCleared ? "" : (state.tempPoetPhoto || ex.photo || "");
   var item = Object.assign({}, ex, {
     id: id, name: name, ownerEmail: (document.getElementById("f-poet-email") ? document.getElementById("f-poet-email").value.trim().toLowerCase() : (ex.ownerEmail || "")),
-    mobile: (document.getElementById("f-poet-mobile") ? document.getElementById("f-poet-mobile").value.trim() : (ex.mobile || "")),
+    mobile: (document.getElementById("f-poet-mobile") ? (document.getElementById("f-poet-mobile").value.trim() || ex.mobile || "") : (ex.mobile || "")),
     birth: (document.getElementById("f-poet-birth") || { value: "" }).value.trim(),
     death: (document.getElementById("f-poet-death") || { value: "" }).value.trim(),
     birthPlace: birthLoc.formatted,
@@ -1341,6 +1375,7 @@ function savePoetForm() {
     hideViews: !!((document.getElementById("f-poet-hide-views") || { checked: false }).checked),
     updatedAt: Date.now()
   });
+  if (!item.mobile) delete item.mobile;
   var existed = state.poets.some(function(x) { return x.id === id; });
   if (existed) {
     state.poets = state.poets.map(function(x) { return x.id === id ? item : x; });
@@ -1379,6 +1414,18 @@ function editPoet(id) {
   state.tempPoetPhotoCleared = false;
   renderAdminStudio();
   var ab = document.getElementById("admin-body"); if (ab) ab.scrollTop = 0;
+  // [v165 ADMIN 1-READ MOBILE HYDRATE]: Public catalog strips mobile; load this poet's confidential mobile for Admin Edit (1 read)!
+  var exEditP = (state.poets || []).find(function(x) { return x && x.id === id; });
+  if (exEditP && !exEditP.mobile && window.kcIsUserVerifiedAdmin && window.kcIsUserVerifiedAdmin() && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+    db.collection(ROOT_COL).doc("poets").collection("items").doc(id).get().then(function(snE) {
+      var dE = snE && snE.exists ? snE.data() : null;
+      if (dE && dE.mobile) {
+        exEditP.mobile = dE.mobile;
+        var mInp = document.getElementById("f-poet-mobile");
+        if (mInp && state.editingPoetId === id && !mInp.value.trim()) mInp.value = dE.mobile;
+      }
+    }).catch(function() {});
+  }
 }
 
 // ==================== v77 ADMIN PROFILE LINK & DUPLICATE MERGE ENGINE (ADMIN-ONLY) ====================
@@ -2096,7 +2143,8 @@ function saveSettingsForm() {
     state.settings.appName = readVal("f-set-name", state.settings.appName || "काव्य चौपाल") || "काव्य चौपाल";
     state.settings.appShareUrl = readVal("f-set-app-url", state.settings.appShareUrl || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open") || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";
     state.settings.adminEmail = readVal("f-set-adm-email", state.settings.adminEmail || "").toLowerCase();
-    state.settings.adminPin = readVal("f-set-pin", state.settings.adminPin || "1234") || "1234";
+    var _newPinInput = (document.getElementById("f-set-pin") ? document.getElementById("f-set-pin").value.trim() : "");
+    if (_newPinInput) state.settings.adminPin = _newPinInput;
     state.settings.geminiApiKey = readVal("f-set-gemini-key", state.settings.geminiApiKey || "");
     state.settings.hfApiTokens = readVal("f-set-hf-tokens", state.settings.hfApiTokens || "");
     state.settings.groqApiKey = readVal("f-set-groq-key", state.settings.groqApiKey || "");
@@ -2127,7 +2175,7 @@ function saveSettingsForm() {
 
     // [v160 SECRET-PRESERVE]: Strip undefined & blank server-side secret keys so Admin saving title/logo NEVER wipes hidden API keys!
     var cleanSettings = state.settings; try { cleanSettings = JSON.parse(JSON.stringify(state.settings)); } catch (e) {}
-    ["geminiApiKey", "groqApiKey", "hfApiTokens", "hordeApiKey", "sfuApiKey"].forEach(function(sk) {
+    ["geminiApiKey", "groqApiKey", "hfApiTokens", "hordeApiKey", "sfuApiKey", "adminPin"].forEach(function(sk) {
       if (cleanSettings && Object.prototype.hasOwnProperty.call(cleanSettings, sk) && String(cleanSettings[sk] || "").trim() === "") delete cleanSettings[sk];
     });
     if (typeof saveLocalCache === "function") saveLocalCache();

@@ -1613,9 +1613,13 @@
         baseImg.style.objectFit = "cover";
         baseImg.style.filter = "contrast(1.04) saturate(1.06)";
         if (vis.pos) baseImg.style.objectPosition = vis.pos;
-        // [v163 ZERO-DOUBLE-DOWNLOAD]: Match poemCardHTML w_400 card URL so enhancePosterFrames NEVER re-downloads w_720!
+        // [v163 ZERO-DOUBLE-DOWNLOAD] + [v164 VIEWPORT-SAFE]: Keep off-screen cards lazy via data-kc-src so hidden shelves NEVER flood network!
         var cardVisUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis.url) : vis.url;
-        if (baseImg.src !== cardVisUrl) baseImg.src = cardVisUrl;
+        if (baseImg.hasAttribute("data-kc-src")) {
+          baseImg.setAttribute("data-kc-src", cardVisUrl);
+        } else if (baseImg.src !== cardVisUrl) {
+          baseImg.src = cardVisUrl;
+        }
       }
       if (!frame.querySelector(".kc-pratilipi-scrim")) {
         var scDiv = document.createElement("div");
@@ -1649,7 +1653,8 @@
       if (vis2.filter) imEl.style.filter = vis2.filter;
       var origFallback = imEl.getAttribute("src") || "";
       imEl.onerror = function() { if (origFallback && this.src !== origFallback) this.src = origFallback; };
-      if (imEl.src !== vis2.url) imEl.src = vis2.url;
+      var spotVis2 = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(vis2.url) : vis2.url;
+      if (imEl.src !== spotVis2) imEl.src = spotVis2;
     });
   }
 
@@ -1830,8 +1835,8 @@
       if (!list || !list.length) return;
       var ic = GENRE_ICONS[g] || "📜";
       var railId = "kc-vidha-rail-" + idx;
-      // [Phase-1 Anti-Freeze] Cap initial shelf cards to 20 to keep Android WebView butter-smooth!
-      var maxPerShelf = 20;
+      // [v164 INSTANT-HOME]: Cap initial shelf cards to 10 (full list always 1 tap away in "सभी देखें →" / Kavya Kosh!)
+      var maxPerShelf = 10;
       var shownList = list.length > maxPerShelf ? list.slice(0, maxPerShelf) : list;
       var cardsHtml = shownList.map(function(p) {
         return typeof poemCardHTML === "function" ? poemCardHTML(p) : "";
@@ -1862,6 +1867,7 @@
     });
 
     if (window.kcSetHtmlIfChanged(grid, shelvesHtml)) {
+      if (typeof window.kcObserveLazyCovers === "function") window.kcObserveLazyCovers(grid);
       requestAnimationFrame(enhancePosterFramesWithRealVisuals);
     }
   }

@@ -2855,9 +2855,10 @@ function renderSpotlight(shouldFlash) {
     : ("<span style=\"width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-size:12px;font-weight:800;border:1.5px solid #FDE047;flex-shrink:0;\">" + esc(String(feat.poet || "क").charAt(0)) + "</span>");
   var spotHidden = (typeof isViewsHiddenForPoetName === "function") ? isViewsHiddenForPoetName(feat.poet) : false;
 
+  var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(imgUrl) : imgUrl;
   var posterOverlayHtml =
     "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:320px; aspect-ratio:3/4; margin:0 auto; border-radius:20px; overflow:hidden; border:2.5px solid #F7DC8B; box-shadow:0 16px 36px rgba(0,0,0,0.48); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
-      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(imgUrl) + "\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
+      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
       "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.52) 0%, rgba(16,5,9,0.06) 34%, rgba(16,5,9,0.72) 68%, rgba(12,4,8,0.95) 100%); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
       "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
@@ -3245,6 +3246,23 @@ function renderPoetDetail(poetName) {
   var _curMePd = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
   var _ptEmPd = String((pt && (pt.ownerEmail || pt.email)) || "").toLowerCase().trim();
   var _isOwnProfPd = !!(_curMePd && _ptEmPd && _curMePd === _ptEmPd);
+  // [v165 PRIVATE-MOBILE LAZY HYDRATE]: Public /catalog/core strips mobile; fetch 1 doc ONLY for Admin or own profile!
+  var _canSeePrivMob = _isOwnProfPd || (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
+  if (_canSeePrivMob && pt && pt.id && !pt.mobile && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
+    window._kcPrivMobFetched = window._kcPrivMobFetched || {};
+    if (!window._kcPrivMobFetched[pt.id]) {
+      window._kcPrivMobFetched[pt.id] = true;
+      db.collection(ROOT_COL).doc("poets").collection("items").doc(pt.id).get().then(function(snM) {
+        var dM = snM && snM.exists ? snM.data() : null;
+        if (dM && dM.mobile) {
+          pt.mobile = dM.mobile;
+          var spM = (state.poets || []).find(function(x) { return x && x.id === pt.id; });
+          if (spM) spM.mobile = dM.mobile;
+          if (state.activePoetName === poetName) renderPoetDetail(poetName);
+        }
+      }).catch(function() {});
+    }
+  }
   // [v136 OWN-PROFILE COMPLETENESS]: Probe Firestore once (2-min cooldown) if 0 poems OR opening own profile so ALL newly posted poems show!
   if ((!allPoems.length || _isOwnProfPd) && pt && pt.name && typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
     window._kcPoetDetailProbed = window._kcPoetDetailProbed || {};

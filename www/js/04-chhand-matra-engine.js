@@ -4705,7 +4705,7 @@
       birthPlaceObj: birthLoc.obj,
       city: city,
       cityObj: currLoc.obj,
-      mobile: ((document.getElementById("sub-poet-mobile") || { value: "" }).value || "").trim(),
+      mobile: (((document.getElementById("sub-poet-mobile") || { value: "" }).value || "").trim() || (existingPub && existingPub.mobile) || ""),
       birth: ((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim(),
       death: ((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim(),
       education: ((document.getElementById("sub-poet-edu") || { value: "" }).value || "").trim(),
@@ -4725,6 +4725,7 @@
       updatedAt: Date.now()
     });
 
+    if (!item.mobile) delete item.mobile;
     if (existingPub) {
       var oldName = existingPub.name;
       state.poets = state.poets.map(function(x) { return x.id === id ? item : x; });
