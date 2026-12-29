@@ -28,6 +28,7 @@
   border-left-color: #DC2626;
   background: rgba(220, 38, 38, 0.04);
 }
+[data-theme="night"] .kc-arooz-line-card.is-broken { background: rgba(220, 38, 38, 0.14); }
 .kc-arooz-line-top {
   display: flex;
   align-items: center;
@@ -241,10 +242,11 @@
   border-color: #DC2626;
   color: #DC2626;
 }
+[data-theme="night"] .kc-lrb-pill.over { color: #FCA5A5; }
 .kc-lrb-pill.beat-lit {
-  background: linear-gradient(135deg, #F6DA86, #C6922C) !important;
+  background: linear-gradient(135deg, #F6DA86, #C6922C);
   color: #26070B !important;
-  border-color: #FFFBEB !important;
+  border-color: #FFFBEB;
   transform: scale(1.06);
 }
 .kc-beat-bar {

@@ -6,37 +6,9 @@
    ========================================================================== */
 
 /* 1. Sleek Native App Bar */
-header.app-header.kc-native-appbar {
-  height: 58px !important;
-  box-shadow: 0 3px 16px rgba(45, 10, 14, 0.22) !important;
-  border-bottom: 1.5px solid rgba(247, 220, 139, 0.55) !important;
-}
-header.kc-native-appbar .header-inner {
-  padding: 0 10px !important;
-  height: 100% !important;
-  gap: 6px !important;
-}
-header.kc-native-appbar .brand-group {
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-  position: relative;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-header.kc-native-appbar .brand-seal {
-  width: 39px !important;
-  height: 39px !important;
-  border-width: 2px !important;
-  flex-shrink: 0;
-}
-header.kc-native-appbar .brand-sync-pip {
-  left: 29px;
-  right: auto;
-  bottom: 0;
-  width: 10px;
-  height: 10px;
-}
+/* [v204 DEDUPE]: Consolidated header.app-header.kc-native-appbar height/chrome into single authoritative block below */
+
+
 .kc-appbar-brand-txt {
   display: flex;
   flex-direction: column;
@@ -137,15 +109,30 @@ body.kc-user-logged-in .kc-hdr-online-dot { display: block; }
 
 /* 2. Razor-Thin Live Telemetry Ribbon + Smart Top Account Strip */
 .top-account-strip {
-  margin: 7px auto 2px !important;
-  padding: 0 12px !important;
+  max-width: 860px;
+  position: relative;
+  z-index: 2;
+  margin: 7px auto 2px;
+  padding: 0 12px;
 }
 #kc-live-visitor-ticker {
-  padding: 5px 10px !important;
-  margin-bottom: 6px !important;
-  border-radius: 999px !important;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: radial-gradient(circle at 12% 50%, rgba(252, 226, 154, 0.25), transparent 52%),
+    linear-gradient(135deg, #5A0E17 0%, #87430A 52%, #3D0810 100%);
+  border: 1.5px solid #F7DC8B;
+  color: #FFF9EC;
+  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.28), inset 0 0 18px rgba(247, 220, 139, 0.14);
+  overflow: hidden;
+  padding: 5px 10px;
+  margin-bottom: 6px;
+  border-radius: 999px;
   border-width: 1px !important;
-  font-size: 11px !important;
+  font-size: 11px;
 }
 body:not([data-active-tab="poems"]) #kc-live-visitor-ticker {
   display: none !important;
@@ -175,33 +162,9 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   -webkit-overflow-scrolling: touch;
 }
 .kc-native-story-bar::-webkit-scrollbar { display: none; }
-.kc-story-item {
-  flex: 0 0 auto;
-  width: 64px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 5px;
-  background: transparent;
-  border: none;
-  padding: 0;
-  cursor: pointer;
-  color: var(--text);
-  transition: transform 0.15s ease;
-}
+
 .kc-story-item:active { transform: scale(0.92); }
-.kc-story-ring {
-  position: relative;
-  width: 54px;
-  height: 54px;
-  border-radius: 50%;
-  padding: 2.5px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(135deg, #CC840C, #7B1620);
-  box-shadow: 0 3px 10px rgba(90, 17, 24, 0.16);
-}
+
 .kc-story-item.is-live .kc-story-ring { background: linear-gradient(135deg, #EF4444, #D97706, #991B1B); }
 .kc-story-item.is-rose .kc-story-ring { background: linear-gradient(135deg, #E11D48, #F59E0B); }
 .kc-story-item.is-amber .kc-story-ring { background: linear-gradient(135deg, #D97706, #FBBF24); }
@@ -250,64 +213,80 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
 #tab-poems .kc-royal-darbar-hero {
   padding: 12px 14px !important;
   border-radius: 18px !important;
-  margin-bottom: 11px !important;
+  margin-bottom: 11px;
   border: 1.5px solid var(--gold) !important;
 }
-#tab-poems .kc-darbar-ornament-top { display: none !important; }
-#tab-poems .kc-darbar-head-row { gap: 8px !important; align-items: center !important; }
+#tab-poems .kc-darbar-ornament-top { display: none; }
+#tab-poems .kc-darbar-head-row { gap: 8px; align-items: center; }
 #tab-poems .kc-home-kicker { font-size: 10.5px !important; margin-bottom: 2px !important; }
-#tab-poems .kc-darbar-title { font-size: 22px !important; line-height: 1.15 !important; margin: 0 !important; }
-#tab-poems .kc-darbar-sub { font-size: 11.8px !important; margin-top: 2px !important; opacity: 0.9; }
-#tab-poems .kc-home-mode-pills { gap: 5px !important; margin-top: 4px !important; }
-#tab-poems .kc-mode-pill { padding: 5px 10px !important; font-size: 11.5px !important; border-radius: 999px !important; }
-#tab-poems #kc-darbar-metrics-strip { margin-top: 9px !important; padding-top: 9px !important; gap: 6px !important; }
+#tab-poems .kc-darbar-title {
+  font-size: 22px !important;
+  line-height: 1.15;
+  margin: 0;
+}
+#tab-poems .kc-darbar-sub {
+  font-size: 11.8px;
+  margin-top: 2px;
+  opacity: 0.9;
+}
+#tab-poems .kc-home-mode-pills { gap: 5px; margin-top: 4px; }
+#tab-poems .kc-mode-pill {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  border-radius: 999px;
+}
+#tab-poems #kc-darbar-metrics-strip {
+  margin-top: 9px;
+  padding-top: 9px;
+  gap: 6px;
+}
 
 /* 5. Clean Compact Gateway & Decluttered Home */
-#tab-poems .kc-gateway-card {
-  padding: 10px 11px !important;
-  border-radius: 17px !important;
-  border: 1.5px solid var(--border) !important;
-  margin-bottom: 11px !important;
-}
-#tab-poems .kc-gateway-hdr { margin-bottom: 8px !important; padding-bottom: 7px !important; }
+
+#tab-poems .kc-gateway-hdr { margin-bottom: 8px; padding-bottom: 7px; }
 #tab-poems .kc-gateway-card .quick-grid { gap: 7px !important; margin-bottom: 8px !important; }
 #tab-poems .kc-gateway-card .quick-tile { padding: 8px 5px !important; border-radius: 14px !important; border-width: 1px !important; }
-#tab-poems .kc-gateway-card .quick-ic { width: 34px !important; height: 34px !important; font-size: 16px !important; margin-bottom: 4px !important; }
-#tab-poems .kc-gateway-card .quick-lbl { font-size: 10.8px !important; line-height: 1.2 !important; }
-#tab-poems #kc-home-daily-folder { display: none !important; }
-#tab-poems .submit-cta-bar { display: none !important; }
+#tab-poems .kc-gateway-card .quick-ic {
+  width: 34px;
+  height: 34px;
+  font-size: 16px;
+  margin-bottom: 4px;
+}
+#tab-poems .kc-gateway-card .quick-lbl { font-size: 10.8px; line-height: 1.2; }
+#tab-poems #kc-home-daily-folder { display: none; }
+#tab-poems .submit-cta-bar { display: none; }
 
 /* 6. Unified Native Pill Search Bar + Inline Filter Button */
 .search-box.kc-native-search-bar {
-  border-radius: 999px !important;
-  padding: 4px 6px 4px 12px !important;
-  border: 1.5px solid var(--border) !important;
-  background: var(--bg-elevated) !important;
-  box-shadow: var(--shadow) !important;
+  border-radius: 999px;
+  padding: 4px 6px 4px 12px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow);
   margin-bottom: 10px !important;
   display: flex !important;
   align-items: center !important;
   gap: 5px !important;
 }
 .search-box.kc-native-search-bar .search-icon {
-  position: static !important;
-  transform: none !important;
+  position: static;
+  transform: none;
   flex-shrink: 0;
-  font-size: 16px !important;
+  font-size: 16px;
 }
 .search-box.kc-native-search-bar input {
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
+  flex: 1 1 auto;
+  min-width: 0;
   width: auto !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  font-size: 13.5px !important;
-  padding: 7px 4px !important;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  font-size: 13.5px;
+  padding: 7px 4px;
 }
 .search-box.kc-native-search-bar .search-clear {
-  position: static !important;
-  transform: none !important;
+  position: static;
+  transform: none;
   flex-shrink: 0;
 }
 .kc-inline-filter-chip {
@@ -329,13 +308,13 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   border-color: var(--gold);
 }
 #home-filter-drawer {
-  border-radius: 16px !important;
-  margin-bottom: 10px !important;
-  border: 1.5px solid var(--border) !important;
+  border-radius: 16px;
+  margin-bottom: 10px;
+  border: 1.5px solid var(--border);
 }
 #home-filter-drawer:not([open]) { display: none !important; }
-#home-filter-drawer > summary.kc-filter-drawer-sum { display: none !important; }
-#home-filter-drawer .kc-filter-drawer-inner { padding: 10px 12px !important; }
+#home-filter-drawer > summary.kc-filter-drawer-sum { display: none; }
+#home-filter-drawer .kc-filter-drawer-inner { padding: 10px 12px; }
 
 /* 7. Native Visual App-Icon Grid inside Manch Tab */
 .kc-manch-app-grid {
@@ -541,14 +520,12 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 .kc-story-item.has-today-bday .kc-story-ring {
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.42), 0 4px 14px rgba(225, 29, 72, 0.34);
 }
-#tab-poems .kc-royal-darbar-hero .kc-darbar-title {
-  display: none !important;
-}
+#tab-poems .kc-royal-darbar-hero .kc-darbar-title { display: none; }
 #tab-poems .kc-royal-darbar-hero .kc-home-kicker {
   font-size: 13px !important;
   font-family: 'Yatra One', serif;
   letter-spacing: 0.3px;
-  color: #FFE7A3 !important;
+  color: #FFE7A3;
   margin-bottom: 2px !important;
 }
 .kc-cine-card, .poem-card, .person-card, .kcs16-vid-card, .ebook-card {
@@ -556,41 +533,26 @@ nav.bottom-nav .nav-btn.active .nav-ic {
 }
 
 
-#hdr-logo-wrap, #kc-hdr-logo-img {
-  display: grid !important;
-  visibility: visible !important;
-  opacity: 1 !important;
-  min-width: 42px;
-  min-height: 42px;
-}
-#kc-hdr-logo-img {
-  width: 100% !important;
-  height: 100% !important;
-  object-fit: cover !important;
-  border-radius: 50% !important;
-}
 .kc-native-hdr-actions .icon-btn,
 .kc-native-hdr-actions .kc-hdr-avatar-btn {
-  opacity: 1 !important;
-  visibility: visible !important;
+  opacity: 1;
+  visibility: visible;
   pointer-events: auto !important;
 }
 
-header.app-header, header.app-header.kc-native-appbar {
-  height: 62px !important;
-  overflow: visible !important;
-}
 #hdr-logo-wrap {
+  visibility: visible;
+  opacity: 1;
   width: 44px !important;
   height: 44px !important;
   min-width: 44px !important;
   min-height: 44px !important;
-  border-radius: 50% !important;
-  border: 2px solid #FFE599 !important;
-  background: linear-gradient(135deg, #F6DA86 0%, #B88022 100%) !important;
-  display: grid !important;
-  place-items: center !important;
-  overflow: hidden !important;
+  border-radius: 50%;
+  border: 2px solid #FFE599;
+  background: linear-gradient(135deg, #F6DA86 0%, #B88022 100%);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
 }
 #kc-hdr-logo-img {
   width: 100% !important;
@@ -602,10 +564,10 @@ header.app-header, header.app-header.kc-native-appbar {
 .kc-native-hdr-actions button,
 .kc-native-hdr-actions .icon-btn,
 .kc-native-hdr-actions .kc-hdr-avatar-btn {
-  position: relative !important;
-  z-index: 5 !important;
+  position: relative;
+  z-index: 5;
   pointer-events: auto !important;
-  cursor: pointer !important;
+  cursor: pointer;
 }
 
 
@@ -615,9 +577,22 @@ header.app-header, header.app-header.kc-native-appbar {
   box-shadow: 0 12px 28px rgba(74, 11, 18, 0.09);
 }
 .section-title {
+  font-family: 'Yatra One', serif;
+  font-size: 18px;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
   letter-spacing: 0.2px;
 }
 .kc-royal-paper {
+  position: relative;
+  border-radius: 22px;
+  padding: 26px 20px 24px;
+  border: 2px solid var(--gold);
+  overflow: hidden;
+  transition: background 0.25s ease, color 0.25s ease, border-color 0.25s ease;
   box-shadow: 0 18px 42px rgba(58, 12, 16, 0.16), inset 0 0 46px rgba(204, 132, 12, 0.11);
 }
 
@@ -630,20 +605,67 @@ body {
   text-rendering: optimizeLegibility;
 }
 .app-header {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  color: #FFF7E6;
+  background: linear-gradient(135deg, #5C1218 0%, #8E4B0A 52%, #C97E0B 100%) !important;
+  border-bottom: 2px solid #F7DC8B !important;
+  padding-top: env(safe-area-inset-top, 0px);
+  height: calc(var(--header-height, 64px) + env(safe-area-inset-top, 0px)) !important;
   box-shadow: 0 6px 24px rgba(58, 8, 14, 0.28) !important;
 }
 .kc-story-item {
-  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1) !important;
+  flex: 0 0 auto;
+  width: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: var(--text);
+  transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .kc-story-ring {
+  position: relative;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  padding: 2.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #CC840C, #7B1620);
   box-shadow: 0 4px 14px rgba(142, 75, 10, 0.18);
 }
 .kc-royal-darbar-hero {
+  position: relative;
+  padding: 18px 18px 16px;
+  margin-bottom: 16px;
+  color: #FFF9EC;
+  background: radial-gradient(circle at 88% 12%, rgba(252, 226, 154, 0.32), transparent 46%),
+    radial-gradient(circle at 12% 90%, rgba(228, 132, 12, 0.28), transparent 48%),
+    linear-gradient(148deg, #68101A 0%, #8E490A 54%, #3B080F 100%);
+  border: 2px solid #F3D47E;
+  overflow: hidden;
+  animation: none;
   border-radius: 26px !important;
   box-shadow: 0 18px 42px rgba(66, 10, 18, 0.28), inset 0 1px 0 rgba(255, 240, 190, 0.42) !important;
 }
 .spotlight-card {
-  border-radius: 26px !important;
+  position: relative;
+  padding: 22px 18px 18px;
+  color: #FFF9EC;
+  overflow: hidden;
+  background: radial-gradient(circle at 82% 18%, rgba(252, 226, 154, 0.28), transparent 50%),
+        radial-gradient(circle at 15% 88%, rgba(228, 132, 12, 0.28), transparent 48%),
+        linear-gradient(150deg, #69121B 0%, #8F4A0B 56%, #4B0D14 100%) !important;
+  border: 2px solid #F3D47E !important;
+  margin-bottom: 18px;
+  border-radius: 26px;
   box-shadow: 0 18px 44px rgba(66, 10, 18, 0.30), inset 0 1px 0 rgba(255, 240, 190, 0.38) !important;
 }
 .poem-card, .kc-cine-card, .person-card, .ebook-card, .event-card, .video-card, .about-card, .kc-folder-card {
@@ -651,57 +673,19 @@ body {
   border-color: rgba(204, 132, 12, 0.34) !important;
   box-shadow: 0 10px 26px rgba(74, 11, 18, 0.08) !important;
 }
-.bottom-nav {
-  box-shadow: 0 -6px 24px rgba(46, 8, 14, 0.10) !important;
-}
+
 .nav-btn.active {
+  color: var(--primary);
   background: linear-gradient(135deg, rgba(204, 132, 12, 0.22), rgba(123, 22, 32, 0.10)) !important;
   box-shadow: inset 0 0 0 1px rgba(204, 132, 12, 0.36);
 }
-/* Real Full-Screen Ring Light Visual Boost */
-#kcs18-stage.ring-light-on {
-  box-shadow: inset 0 0 0 18px rgba(255, 255, 255, 0.96), inset 0 0 58px 18px rgba(255, 246, 220, 0.85), 0 0 36px rgba(255, 248, 225, 0.72) !important;
-  border-color: #FFFFFF !important;
-}
+/* [v196 SAFE RING-LIGHT]: Removed legacy #kcs18-stage.ring-light-on override so 03 #kc-stage-ring-glow governs cleanly */
 
 
 /* ==================== v1.0.0 MASTER UI POLISH: HEADER, GRAND MANCH HUB, IN-APP POLICIES ==================== */
-header.kc-native-appbar {
-  height: 60px !important;
-}
-header.kc-native-appbar .brand-group {
-  display: flex !important;
-  align-items: center !important;
-  gap: 9px !important;
-  flex: 1 1 auto !important;
-  min-width: 0 !important;
-}
-header.kc-native-appbar .brand-seal {
-  width: 41px !important;
-  height: 41px !important;
-  flex-shrink: 0 !important;
-}
-header.kc-native-appbar .kc-appbar-brand-txt {
-  display: flex !important;
-  align-items: center !important;
-  flex-direction: row !important;
-  overflow: visible !important;
-  min-width: 0 !important;
-}
-header.kc-native-appbar .kc-appbar-title {
-  font-size: 20px !important;
-  line-height: 1.15 !important;
-  color: #FFF6D6 !important;
-  font-weight: 700 !important;
-  letter-spacing: 0.35px !important;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42) !important;
-}
-header.kc-native-appbar #sync-label {
-  display: none !important;
-}
+
+
+header.kc-native-appbar #sync-label { display: none; }
 @media (max-width: 420px) {
   header.kc-native-appbar .brand-seal { width: 37px !important; height: 37px !important; }
   header.kc-native-appbar .brand-sync-pip { left: 27px !important; width: 10px !important; height: 10px !important; }
@@ -762,8 +746,8 @@ header.kc-native-appbar #sync-label {
 @media (min-width: 640px) {
   .kc-manch-grand-card.is-featured { grid-column: span 2; }
 }
-.kc-manch-grand-card.is-featured .kc-mgc-title { color: #FFE8A3 !important; font-size: 20px; }
-.kc-manch-grand-card.is-featured .kc-mgc-desc { color: rgba(255, 248, 234, 0.9) !important; }
+.kc-manch-grand-card.is-featured .kc-mgc-title { color: #FFE8A3; font-size: 20px; }
+.kc-manch-grand-card.is-featured .kc-mgc-desc { color: rgba(255, 248, 234, 0.9); }
 .kc-manch-grand-card:active { transform: scale(0.96); }
 .kc-manch-grand-card:hover { border-color: var(--gold); box-shadow: var(--shadow-strong); }
 .kc-mgc-ic {
@@ -829,39 +813,56 @@ header.kc-native-appbar #sync-label {
 
 /* Safe Toast Placement (NEVER blocks bottom Studio buttons!) */
 #toast {
-  top: 66px !important;
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%) translateY(-16px);
+  background: rgba(35, 17, 14, 0.94);
+  color: #F7DC8B;
+  border: 1.5px solid var(--gold);
+  padding: 8px 16px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 700;
+  z-index: 99999999 !important;
+  opacity: 0;
+  transition: all 0.25s ease;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  max-width: 92vw;
+  text-align: center;
+  top: calc(66px + env(safe-area-inset-top, 0px)) !important;
   bottom: auto !important;
   pointer-events: none !important;
 }
 body.kc-studio-fs-active #toast {
-  top: 56px !important;
+  top: calc(56px + env(safe-area-inset-top, 0px)) !important;
   font-size: 12px !important;
   padding: 6px 13px !important;
 }
 
 
 /* ==================== v1.0.0 GRAND NON-OVERLAPPING ROYAL APP HEADER (ALL SCREEN WIDTHS) ==================== */
-header.app-header.kc-native-appbar {
-  height: 60px !important;
-  overflow: hidden !important;
-}
+/* [v196 NOTCH-SAFE APPBAR]: Account for env(safe-area-inset-top) so header never clips in notched PWAs/browsers */
+/* [v204 ZERO-BADGE-CLIP APPBAR]: overflow-x: clip + overflow-y: visible so 🔔/👑 badges never clip! */
+
 header.kc-native-appbar .header-inner {
-  display: flex !important;
-  align-items: center !important;
+  height: 100%;
+  display: flex;
+  align-items: center;
   justify-content: space-between !important;
   padding: 0 8px !important;
   gap: 6px !important;
-  flex-wrap: nowrap !important;
-  max-width: 100% !important;
+  flex-wrap: nowrap;
+  max-width: 100%;
 }
 header.kc-native-appbar .brand-group {
-  display: flex !important;
-  align-items: center !important;
+  position: relative;
+  display: flex;
+  align-items: center;
   gap: 7px !important;
   flex: 1 1 0 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
-  padding-right: 4px !important;
+  min-width: 0;
+  overflow: hidden;
+  padding-right: 4px;
 }
 header.kc-native-appbar #hdr-logo-wrap,
 header.kc-native-appbar .brand-seal {
@@ -879,27 +880,14 @@ header.kc-native-appbar .brand-sync-pip {
   height: 10px !important;
 }
 header.kc-native-appbar .kc-appbar-brand-txt {
-  display: flex !important;
-  align-items: center !important;
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
+  flex-direction: row;
+  display: flex;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
 }
-header.kc-native-appbar .kc-appbar-title {
-  display: block !important;
-  font-family: 'Yatra One', 'Rozha One', serif !important;
-  font-size: clamp(14.5px, 4.15vw, 20px) !important;
-  line-height: 1.18 !important;
-  letter-spacing: 0.25px !important;
-  background: linear-gradient(180deg, #FFFDF5 0%, #FFE69C 65%, #E8B94A 100%) !important;
-  -webkit-background-clip: text !important;
-  -webkit-text-fill-color: transparent !important;
-  filter: drop-shadow(0 1.5px 4px rgba(34, 4, 8, 0.58)) !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
-  max-width: 100% !important;
-}
+
 header.kc-native-appbar .kc-native-hdr-actions {
   display: flex !important;
   align-items: center !important;
@@ -914,20 +902,20 @@ header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-pill-btn {
   min-width: 32px !important;
   border-radius: 10px !important;
   font-size: 14.5px !important;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
 }
 header.kc-native-appbar .kc-native-hdr-actions #kc-hdr-lang-btn {
-  font-size: 11px !important;
-  font-weight: 800 !important;
-  letter-spacing: 0 !important;
-  padding: 0 !important;
-  line-height: 1 !important;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  padding: 0;
+  line-height: 1;
 }
 header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
   width: 33px !important;
   height: 33px !important;
   min-width: 33px !important;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
 }
 @media (max-width: 385px) {
   header.kc-native-appbar .header-inner { padding: 0 7px !important; gap: 4px !important; }
@@ -950,38 +938,23 @@ header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
 
 /* ==================== IDEAL FLAGSHIP POLISH: 4-ICON HEADER, DECLUTTERED HOME & CHAUPAL SAHITYA CORNER ==================== */
 /* 1. Move Theme Toggle to Profile Menu Sheet -> Clean Spacious 4-Icon Header (Search, Notif, Admin, Profile) */
-header.kc-native-appbar #theme-toggle-btn {
-  display: none !important;
-}
+header.kc-native-appbar #theme-toggle-btn { display: none; }
 
 /* 2. Remove redundant duplicate 4-tile Gateway grid on Home (Story Rings already provide 1-tap access!) -> Poems appear higher above the fold! */
 #tab-poems .kc-gateway-card .kc-gateway-hdr,
-#tab-poems .kc-gateway-card .quick-grid {
-  display: none !important;
-}
+#tab-poems .kc-gateway-card .quick-grid { display: none; }
 #tab-poems .kc-gateway-card {
-  padding: 0 !important;
-  border: none !important;
-  background: transparent !important;
-  box-shadow: none !important;
-  margin-bottom: 10px !important;
+  border-radius: 17px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  margin-bottom: 10px;
 }
 
 /* 3. Ideal Chaupal Sahitya Editorial Corner (Content Above the Fold!) */
-#tab-sahitya > .back-bar {
-  display: none !important;
-}
-.kc-sahitya-topbar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 11px 13px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #631119 0%, #3E0910 62%, #240509 100%);
-  border: 1.5px solid #F3D47E;
-  box-shadow: 0 8px 22px rgba(74, 11, 18, 0.22);
-  margin-bottom: 10px;
-}
+#tab-sahitya > .back-bar { display: none; }
+
 .kc-sahitya-back-btn {
   width: 36px;
   height: 36px;
@@ -1130,6 +1103,20 @@ body:not(.kc-is-admin) .kc-admin-only {
   display: none !important;
 }
 #splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 28px;
+  background: radial-gradient(circle at 50% 38%, rgba(168, 32, 46, 0.42), transparent 58%),
+        radial-gradient(circle at 50% 80%, rgba(212, 160, 56, 0.18), transparent 55%),
+        linear-gradient(160deg, #1E070D 0%, #3E0B14 48%, #14081A 100%);
+  color: #FDF5E6;
+  overflow: hidden;
+  transition: opacity 0.26s ease-out, transform 0.26s ease-out, visibility 0.26s;
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
@@ -1138,20 +1125,40 @@ body:not(.kc-is-admin) .kc-admin-only {
 /* ==================== ENHANCED ROYAL MAROON & ANTIQUE GOLD LUXURY CHARM ==================== */
 /* 1. Rich Velvet Crimson Header with Champagne Gold Rim & Shimmer Brand Title */
 header.app-header.kc-native-appbar {
+  height: calc(60px + env(safe-area-inset-top, 0px)) !important;
+  padding-top: env(safe-area-inset-top, 0px);
+  overflow-x: clip !important;
+  overflow-y: visible !important;
   background: linear-gradient(112deg, #560E17 0%, #7B1620 48%, #9A3B12 100%) !important;
   border-bottom: 1.5px solid rgba(247, 220, 139, 0.72) !important;
   box-shadow: 0 6px 24px rgba(74, 11, 18, 0.28) !important;
 }
 header.kc-native-appbar .brand-seal {
-  background: #FFFFFF !important;
+  border-width: 2px !important;
+  width: 41px !important;
+  height: 41px !important;
+  flex-shrink: 0 !important;
+  background: #FFFFFF;
   border: 2px solid #F7DC8B !important;
   box-shadow: 0 0 0 2px rgba(198, 146, 44, 0.35), 0 4px 12px rgba(0, 0, 0, 0.32) !important;
 }
 header.kc-native-appbar .kc-appbar-title {
-  background: linear-gradient(180deg, #FFFDF5 0%, #FCE6A2 62%, #E5B24C 100%);
+  color: #FFF6D6;
+  font-weight: 700 !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
+  display: block;
+  font-family: 'Yatra One', 'Rozha One', serif !important;
+  font-size: clamp(14.5px, 4.15vw, 20px) !important;
+  line-height: 1.18;
+  letter-spacing: 0.25px;
+  background: linear-gradient(180deg, #FFFDF5 0%, #FFE69C 65%, #E8B94A 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1px 4px rgba(42, 4, 8, 0.50));
+  filter: drop-shadow(0 1.5px 4px rgba(34, 4, 8, 0.58));
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 /* 2. Luminous Royal Darbar Hero, Spotlight, Profile & Editorial Bars with Inner Gold Highlight */
@@ -1159,7 +1166,7 @@ header.kc-native-appbar .kc-appbar-title {
 .kc-royal-darbar-hero {
   background: radial-gradient(circle at 86% 14%, rgba(247, 220, 139, 0.24), transparent 46%),
               radial-gradient(circle at 12% 90%, rgba(198, 146, 44, 0.18), transparent 50%),
-              linear-gradient(138deg, #4E0C14 0%, #7B1620 56%, #943414 100%) !important;
+              linear-gradient(138deg, #4E0C14 0%, #7B1620 56%, #943414 100%);
   border: 1.5px solid rgba(243, 212, 126, 0.72) !important;
   box-shadow: 0 12px 30px rgba(74, 11, 18, 0.24), inset 0 1px 0 rgba(255, 246, 214, 0.34) !important;
 }
@@ -1171,49 +1178,67 @@ header.kc-native-appbar .kc-appbar-title {
   border-color: rgba(243, 212, 126, 0.72) !important;
 }
 .kc-sahitya-topbar {
-  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.26), inset 0 1px 0 rgba(255, 244, 204, 0.28) !important;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 13px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #631119 0%, #3E0910 62%, #240509 100%);
+  border: 1.5px solid #F3D47E;
+  margin-bottom: 10px;
+  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.26), inset 0 1px 0 rgba(255, 244, 204, 0.28);
 }
 
 /* 3. Refined Elevated Poem Cards with Crisp Gold Rim & Tactile Feedback */
 .kc-cine-card {
+  position: relative;
+  background: var(--bg-elevated);
+  border-radius: 18px;
+  padding: 8px 8px 10px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
   border: 1px solid rgba(198, 146, 44, 0.34) !important;
   box-shadow: 0 8px 22px rgba(74, 11, 18, 0.09) !important;
-  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease !important;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
-.kc-cine-card:active {
-  transform: scale(0.982) !important;
-}
+.kc-cine-card:active { transform: scale(0.982); }
 .kc-poster-genre-pill {
-  background: rgba(74, 11, 18, 0.86) !important;
-  border: 1px solid rgba(247, 220, 139, 0.68) !important;
-  color: #FEF08A !important;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 700;
+  max-width: 62%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: rgba(74, 11, 18, 0.86);
+  border: 1px solid rgba(247, 220, 139, 0.68);
+  color: #FEF08A;
 }
 
 /* 4. Glassmorphic Bottom Navigation with Royal Maroon & Golden Active Indicator */
 .bottom-nav {
-  border-top: 1.5px solid rgba(198, 146, 44, 0.34) !important;
-  box-shadow: 0 -6px 24px rgba(74, 11, 18, 0.10) !important;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 65;
+  background: var(--bg-elevated);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  height: calc(var(--nav-height, 70px) + env(safe-area-inset-bottom, 0px));
+  border-top: 1.5px solid rgba(198, 146, 44, 0.34);
+  box-shadow: 0 -6px 24px rgba(74, 11, 18, 0.10);
 }
-.bottom-nav .nav-item.active::after {
-  content: "";
-  display: block;
-  width: 22px;
-  height: 3px;
-  margin: 2px auto 0;
-  border-radius: 99px;
-  background: linear-gradient(90deg, #7B1620, #D99B26);
-}
-[data-theme="night"] .bottom-nav .nav-item.active::after {
-  background: linear-gradient(90deg, #D9A74A, #FCE29A);
-}
+/* [v196 CLEANUP]: Removed dead nav-item active::after selector (.nav-btn.active::before is active) */
 
 /* 5. Jewel-Like Royal Maroon & Gold Floating Compose Button */
 #kc-native-fab,
 .kc-native-fab {
-  background: linear-gradient(135deg, #631119 0%, #8C1D28 54%, #C68B22 100%) !important;
-  color: #FFFDF7 !important;
-  border: 2px solid #F7DC8B !important;
-  box-shadow: 0 10px 26px rgba(91, 17, 24, 0.38) !important;
+  background: linear-gradient(135deg, #631119 0%, #8C1D28 54%, #C68B22 100%);
+  color: #FFFDF7;
+  border: 2px solid #F7DC8B;
+  box-shadow: 0 10px 26px rgba(91, 17, 24, 0.38);
 }
 
 /* 6. Jayanti / Tribute Artistic Emblem Avatar (Zero Ugly 2-Letter Circles!) */
@@ -1249,3 +1274,27 @@ header.kc-native-appbar .kc-appbar-title {
   justify-content: center;
   flex-shrink: 0;
 }
+
+/* [v227 PLAY-SAFE LIVE REMOTE CONFIG BANNER & SECTION TOGGLES] */
+#kc-remote-notice-banner:empty { display: none; }
+.kc-rc-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 14px;
+  border: 1.5px solid var(--gold);
+  background: linear-gradient(135deg, rgba(123,22,32,0.12), rgba(198,146,44,0.16));
+  box-shadow: var(--shadow);
+}
+.kc-rc-banner.tone-info { border-color: #38BDF8; background: linear-gradient(135deg, rgba(14,116,144,0.12), rgba(56,189,248,0.14)); }
+.kc-rc-banner.tone-warn { border-color: #EF4444; background: linear-gradient(135deg, rgba(185,28,28,0.14), rgba(245,158,11,0.14)); }
+.kc-rc-banner-main { flex: 1; min-width: 0; }
+.kc-rc-banner-title { font-size: 13px; font-weight: 800; color: var(--primary); margin-bottom: 2px; }
+.kc-rc-banner-text { font-size: 12px; color: var(--text); line-height: 1.45; }
+.kc-rc-banner-acts { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+body.kc-rc-hide-story-bar #kc-native-story-bar { display: none; }
+body.kc-rc-hide-spotlight #spotlight-wrap { display: none; }
+body.kc-rc-hide-cine-carousel #kc-cine-carousel-wrap { display: none; }

@@ -81,24 +81,7 @@
 
 /* ---------------- SECTION 04: LIVE TELEMETRY, VISITOR TICKER & MOTION ---------------- */
 /* ================= v16.50 — LIVE VISITOR TICKER, MEMBER LAST-SEEN, ADMIN SURVEILLANCE & ROYAL MOTION ================= */
-#kc-live-visitor-ticker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 9px 13px;
-  margin-bottom: 9px;
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at 12% 50%, rgba(252, 226, 154, 0.25), transparent 52%),
-    linear-gradient(135deg, #5A0E17 0%, #87430A 52%, #3D0810 100%);
-  border: 1.5px solid #F7DC8B;
-  color: #FFF9EC;
-  box-shadow: 0 10px 26px rgba(74, 11, 18, 0.28), inset 0 0 18px rgba(247, 220, 139, 0.14);
-  overflow: hidden;
-}
+
 [data-theme="night"] #kc-live-visitor-ticker {
   background:
     radial-gradient(circle at 12% 50%, rgba(232, 192, 104, 0.22), transparent 52%),
@@ -247,14 +230,16 @@
   75% { opacity: 0.45; }
   100% { transform: translateY(-240px) translateX(var(--drift, 18px)) scale(1.15); opacity: 0; }
 }
-.kc-royal-darbar-hero {
-  animation: none;
-}
+
 @keyframes kcRoyalGlowPulse {
   0%, 100% { box-shadow: 0 20px 46px rgba(58, 7, 14, 0.30), inset 0 0 26px rgba(247, 220, 139, 0.14); }
   50% { box-shadow: 0 22px 52px rgba(142, 73, 10, 0.38), 0 0 24px rgba(247, 220, 139, 0.22), inset 0 0 36px rgba(247, 220, 139, 0.22); }
 }
 .app-header .brand-seal {
+  width: 48px !important;
+  height: 48px !important;
+  border: 2.5px solid #FFE599 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.36), 0 0 12px rgba(255, 229, 153, 0.28) !important;
   animation: none;
 }
 @keyframes kcEmblemBreath {
@@ -271,12 +256,8 @@ body.kc-motion-off #kc-live-visitor-ticker::after,
 body.kc-motion-off .kc-ember-spark,
 body.kc-motion-off .kc-royal-darbar-hero,
 body.kc-motion-off .app-header .brand-seal,
-body.kc-motion-off .kc-vt-dot {
-  animation: none !important;
-}
-body.kc-motion-off .kc-motion-layer {
-  display: none !important;
-}
+body.kc-motion-off .kc-vt-dot { animation: none; }
+body.kc-motion-off .kc-motion-layer { display: none; }
 
 /* ================= ADMIN LIVE SURVEILLANCE & ANALYTICS DASHBOARD ================= */
 .kc-mon-kpi-grid {
@@ -391,10 +372,11 @@ body.kc-motion-off .kc-motion-layer {
 #kc-hall-of-fame-section {
   position: relative;
   border-radius: 24px;
-  padding: 16px 14px 15px;
+  padding: 14px 11px 14px;
+  box-sizing: border-box;
+  max-width: 100%;
   margin-bottom: 18px;
-  background:
-    radial-gradient(circle at 88% 12%, rgba(252, 226, 154, 0.22), transparent 48%),
+  background: radial-gradient(circle at 88% 12%, rgba(252, 226, 154, 0.22), transparent 48%),
     linear-gradient(155deg, var(--bg-elevated) 0%, var(--bg-soft) 100%);
   border: 2px solid var(--gold);
   box-shadow: var(--shadow-strong);
@@ -427,28 +409,9 @@ body.kc-motion-off .kc-motion-layer {
   color: var(--text-muted);
   margin-top: 2px;
 }
-.kc-hof-tabs {
-  display: flex;
-  gap: 6px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin-bottom: 10px;
-  scrollbar-width: none;
-}
+
 .kc-hof-tabs::-webkit-scrollbar { display: none; }
-.kc-hof-tab {
-  flex-shrink: 0;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1.5px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
+
 .kc-hof-tab.active {
   background: linear-gradient(135deg, #7B1620 0%, #9E530B 100%);
   color: #FFE7A3;
@@ -459,26 +422,8 @@ body.kc-motion-off .kc-motion-layer {
   background: linear-gradient(135deg, #E8C068 0%, #B88424 100%);
   color: #1A0B05;
 }
-.kc-hof-list {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 8px;
-}
-@media (min-width: 600px) {
-  .kc-hof-list { grid-template-columns: repeat(2, 1fr); }
-}
-.kc-hof-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 11px;
-  border-radius: 16px;
-  background: var(--bg-elevated);
-  border: 1.5px solid var(--border);
-  cursor: pointer;
-  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
-}
+
+
 .kc-hof-row:hover {
   transform: translateY(-2px);
   border-color: var(--gold);
@@ -493,74 +438,13 @@ body.kc-motion-off .kc-motion-layer {
   border: 2px solid #F7DC8B;
   box-shadow: 0 12px 28px rgba(74, 11, 18, 0.26);
 }
-.kc-hof-row.rank-1 .kc-hof-name { color: #FFE8A3; font-size: 17px; }
+
 .kc-hof-row.rank-1 .kc-hof-meta { color: rgba(255, 249, 236, 0.88); }
 .kc-hof-row.rank-1 .kc-hof-score { background: rgba(0, 0, 0, 0.34); color: #FFE8A3; border-color: #F7DC8B; }
 
-.kc-hof-medal {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 18px;
-  font-weight: 800;
-  flex-shrink: 0;
-  background: var(--gold-soft);
-  border: 1.5px solid var(--gold);
-}
-.kc-hof-row.rank-1 .kc-hof-medal {
-  width: 40px;
-  height: 40px;
-  font-size: 22px;
-  background: linear-gradient(135deg, #FFF3B0, #D99B26);
-  color: #3A0A10;
-  box-shadow: 0 0 16px rgba(252, 226, 154, 0.55);
-}
-.kc-hof-av {
-  width: 42px;
-  height: 42px;
-  border-radius: 13px;
-  background: linear-gradient(135deg, #7B1620, #CC840C);
-  color: #FFF9EC;
-  display: grid;
-  place-items: center;
-  font-family: 'Yatra One', serif;
-  font-size: 16px;
-  border: 1.5px solid var(--gold);
-  overflow: hidden;
-  flex-shrink: 0;
-}
+
 .kc-hof-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.kc-hof-info { flex: 1; min-width: 0; }
-.kc-hof-name {
-  font-family: 'Yatra One', serif;
-  font-size: 15.5px;
-  color: var(--text);
-  line-height: 1.25;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.kc-hof-meta {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  margin-top: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.kc-hof-score {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: var(--gold-soft);
-  border: 1px solid var(--gold);
-  color: var(--primary);
-  font-size: 11.5px;
-  font-weight: 800;
-  text-align: center;
-}
+
 
 /* ================= ROYAL HONOR BADGES (SHIMMERING LITERARY MEDALS) ================= */
 .kc-honor-strip {
@@ -600,7 +484,7 @@ body.kc-motion-off .kc-motion-layer {
   45% { left: 140%; }
   100% { left: 140%; }
 }
-body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
+body.kc-motion-off .kc-honor-badge::after { animation: none; }
 
 .kc-badge-samrat {
   background: linear-gradient(135deg, #7B1620 0%, #B8740A 55%, #5B1118 100%);
@@ -637,21 +521,16 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   color: #FEF08A;
   border: 1px solid #F7DC8B;
 }
-.kc-poem-rank-tag {
-  position: absolute;
-  left: 8px;
-  top: 38px;
-  z-index: 3;
-  pointer-events: none;
-}
+
 
 /* ---------------- SECTION 06: GENRE-WISE HORIZONTAL SHELVES & PHOTOREALISTIC COVERS ---------------- */
 /* ================= v16.70 — GRAND GENRE-WISE HORIZONTAL SHELVES & PHOTOREALISTIC POEM COVERS ================= */
-#poems-grid {
-  display: block !important;
-}
+/* [v196 SMART POEMS-GRID]: Full-width block ONLY when vidha shelves are present; 2-col grid stays intact for filtered/cold-boot cards! */
+#poems-grid:has(.kc-vidha-shelf) { display: block; }
 
 .kc-vidha-shelf {
+  grid-column: 1 / -1;
+  min-width: 0;
   position: relative;
   margin-bottom: 18px;
   padding: 14px 12px 13px;
@@ -782,8 +661,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kc-vidha-rail > .poem-card {
   flex: 0 0 182px;
   width: 182px;
-  /* snap disabled for strict user-controlled scroll */
-  margin: 0 !important;
+  margin: 0;
 }
 @media (min-width: 560px) {
   .kc-vidha-rail > .kc-cine-card,
@@ -850,9 +728,43 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
   font-weight: 700;
   
 }
-.kc-poster-top-row { z-index: 4 !important; }
-.kc-poster-bottom-pill { z-index: 4 !important; }
-.kc-poem-rank-tag { z-index: 5 !important; }
+.kc-poster-top-row {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  pointer-events: none;
+  z-index: 4;
+}
+.kc-poster-bottom-pill {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 8px;
+  border-radius: 9px;
+  background: rgba(12, 6, 10, 0.78);
+  border: 1px solid rgba(247, 220, 139, 0.35);
+  color: #F9EBC8;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 4;
+}
+.kc-poem-rank-tag {
+  position: absolute;
+  left: 8px;
+  top: 38px;
+  pointer-events: none;
+  z-index: 5;
+}
 
 /* ---------------- SECTION 10: CHAUPAL STUDIO PRO (10 GPU FRAMES, 5 GUEST LAYOUTS, FULLSCREEN) ---------------- */
 /* ============================================================================
@@ -882,7 +794,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 /* Authoritative Normal-Mode sticky compact stage & slim live drawer are unified in the bottom block below */
 #kcs18-stage.ori-horizontal { width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 16px; }
 #kcs18-stage.stage-fullscreen, #kcs18-stage:fullscreen, #kcs18-stage:-webkit-full-screen { position: fixed !important; inset: 0 !important; z-index: 10065 !important; width: 100vw !important; height: 100vh !important; height: 100dvh !important; max-width: none !important; max-height: none !important; aspect-ratio: auto !important; border-radius: 0 !important; border: none !important; margin: 0 !important; }
-#kcs18-stage.ring-light-on { box-shadow: inset 0 0 0 9px rgba(255, 244, 214, 0.94), inset 0 0 46px rgba(255, 236, 179, 0.7), 0 14px 36px rgba(28, 4, 8, 0.42) !important; }
+
 
 #kcs18-speakers-grid { position: absolute; inset: 0; z-index: 1; display: grid; gap: 2px; background: radial-gradient(circle at 50% 25%, #3D0B13 0%, #150407 70%, #090204 100%); }
 #kcs18-speakers-grid.layout-solo { grid-template-columns: 1fr; grid-template-rows: 1fr; }
@@ -941,7 +853,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 .kcs18-vu-pill.vu-err { background: rgba(185, 28, 28, 0.95); border-color: #FDE047; }
 .kcs18-vu-bar { width: 42px; height: 7px; border-radius: 99px; background: rgba(255, 255, 255, 0.22); overflow: hidden; display: inline-block; vertical-align: middle; }
 #kcs18-vu-fill { display: block; width: 100%; height: 100%; background: linear-gradient(90deg, #4ADE80 0%, #FACC15 72%, #EF4444 100%); transform-origin: left center; transform: scaleX(0.08); transition: transform 0.08s linear; }
-#kcs18-mic-check-ov { position: fixed; inset: 0; z-index: 9998; background: rgba(12, 3, 6, 0.78); display: flex; align-items: center; justify-content: center; padding: 18px; backdrop-filter: blur(4px); }
+#kcs18-mic-check-ov { position: fixed; inset: 0; z-index: 100010; background: rgba(16, 4, 8, 0.90); display: flex; align-items: center; justify-content: center; padding: 18px; }
 .kcs18-mic-chk-card { width: 100%; max-width: 360px; background: linear-gradient(160deg, #4A0B12, #23060A); border: 2px solid #F7DC8B; border-radius: 20px; padding: 18px 16px; box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65); }
 
 .kcs18-rail { position: absolute; right: 9px; top: 50px; z-index: 9; display: flex; flex-direction: column; gap: 7px; }
@@ -958,12 +870,24 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 #kcs18-stage.ori-horizontal #kcs18-tp-box.editor-open { max-height: 82% !important; }
 .kcs18-tp-btn { border: 1px solid rgba(247, 220, 139, 0.55); background: rgba(0, 0, 0, 0.4); color: #FFF8EA; border-radius: 7px; padding: 2px 7px; font-size: 10.5px; font-weight: 700; cursor: pointer; }
 .kcs18-tp-btn.on { background: #15803D; border-color: #86EFAC; }
-#kcs18-tp-scroll { padding: 18px 12px 96px; overflow-y: auto; scroll-behavior: auto !important; will-change: scroll-position; -webkit-overflow-scrolling: touch; color: #FFFDF7; font-family: 'Noto Serif Devanagari', serif; line-height: 1.82; white-space: pre-line; text-align: center; background-image: linear-gradient(180deg, rgba(247,220,139,0.08) 0px, rgba(247,220,139,0.08) 46px, transparent 47px); }
+#kcs18-tp-scroll {
+  padding: 18px 12px 96px;
+  overflow-y: auto;
+  scroll-behavior: auto;
+  will-change: scroll-position;
+  -webkit-overflow-scrolling: touch;
+  color: #FFFDF7;
+  font-family: 'Noto Serif Devanagari', serif;
+  line-height: 1.82;
+  white-space: pre-line;
+  text-align: center;
+  background-image: linear-gradient(180deg, rgba(247,220,139,0.08) 0px, rgba(247,220,139,0.08) 46px, transparent 47px);
+}
 
 .kcs18-lower-third { position: absolute; left: 12px; right: 54px; bottom: 66px; z-index: 7; padding: 7px 11px; border-radius: 12px; background: linear-gradient(90deg, rgba(64, 10, 18, 0.90), rgba(20, 5, 9, 0.80)); border-left: 3.5px solid #F7DC8B; color: #FFF9EC; pointer-events: none; display: none; }
 .kcs18-lower-third.show { display: block; }
 .kcs18-lower-third.lt-tv { background: linear-gradient(90deg, #991B1B, #1E1B4B); border-left: 4px solid #FDE047; border-radius: 6px; }
-#kcs18-stage.ori-horizontal .kcs18-lower-third { bottom: 54px; right: 80px; padding: 5px 10px; }
+
 
 #kcs18-countdown { position: absolute; inset: 0; z-index: 20; background: rgba(12, 3, 6, 0.74); display: none; flex-direction: column; align-items: center; justify-content: center; color: #FFF8EA; }
 #kcs18-countdown.show { display: flex; }
@@ -988,7 +912,7 @@ body.kc-motion-off .kc-honor-badge::after { animation: none !important; }
 
 .kcs16-review-card { background: var(--bg-elevated); border: 2px solid var(--gold); border-radius: 18px; padding: 13px; box-shadow: var(--shadow-strong); }
 .kcs16-review-video { width: 100%; max-height: 46vh; border-radius: 13px; background: #000; display: block; margin-bottom: 10px; object-fit: contain; }
-#kcs18-review-overlay { position: fixed; inset: 0; z-index: 100020; background: rgba(12, 3, 6, 0.88); backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+#kcs18-review-overlay { position: fixed; inset: 0; z-index: 100020; background: rgba(16, 4, 8, 0.90); display: flex; align-items: center; justify-content: center; padding: max(14px, env(safe-area-inset-top)) 12px max(16px, env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; }
 #kcs18-review-overlay .kcs16-review-card { width: 100%; max-width: 460px; max-height: 92dvh; overflow-y: auto; margin: auto; }
 .kcs16-viewer-wrap { position: relative; width: 100%; margin: 0 auto 10px; border-radius: 16px; overflow: hidden; background: #050203; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; }
 .kcs16-viewer-wrap.ori-vertical { max-width: 360px; aspect-ratio: 9 / 16; }
@@ -1097,7 +1021,8 @@ body.kc-studio-fs-active .hub-tabs,
 body.kc-studio-fs-active .kcs18-topbar,
 body.kc-studio-fs-active .kcs18-dock-tabs,
 body.kc-studio-fs-active #kcs18-dock-body,
-body.kc-studio-fs-active #kcs16-upload-banner {
+body.kc-studio-fs-active #kcs16-upload-banner,
+body.kc-studio-fs-active #kc-manch-detail-bar {
   display: none !important;
 }
 body.kc-studio-fs-active .app-main,
@@ -1156,8 +1081,8 @@ body.kc-studio-fs-active .kcs18-shell {
 /* Clean Focus Mode in Fullscreen: removes visual clutter so 100% focus stays on camera lens & recitation! */
 #kcs18-stage.focus-clean .kcs18-rail,
 #kcs18-stage.focus-clean .kcs18-frame-badge {
-  opacity: 0 !important;
-  pointer-events: none !important;
+  opacity: 0;
+  pointer-events: none;
   transition: opacity 0.2s ease;
 }
 #kcs18-stage.focus-clean #kcs18-tp-box {
@@ -1291,19 +1216,17 @@ body.kc-studio-fs-active .kcs18-shell {
 /* In-Stage Live Quick Drawer (Change Frames, Music, Nameplate live EVEN WHILE RECORDING in Fullscreen!) */
 #kcs18-live-drawer {
   position: absolute;
-  left: 8px;
-  right: 52px;
-  bottom: 68px;
-  z-index: 16;
+  left: 8px !important;
+  right: 50px !important;
+  bottom: 62px !important;
+  z-index: 18;
   display: none;
   padding: 7px 9px 8px;
   border-radius: 15px;
-  background: rgba(16, 4, 8, 0.74);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(16, 4, 8, 0.90);
   border: 1px solid rgba(247, 220, 139, 0.65);
   color: #FFF9EC;
-  max-height: 152px;
+  max-height: 152px !important;
   overflow: hidden;
   box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
 }
@@ -1406,19 +1329,14 @@ body.kc-studio-fs-active .kcs18-shell {
 }
 
 /* [v25.11] Zero-Overflow Responsive Hall of Fame (चौपाल गौरव-स्तंभ) + Unique Cinematic Covers */
-#kc-hall-of-fame-section {
-  padding: 14px 11px 14px !important;
-  box-sizing: border-box !important;
-  max-width: 100% !important;
-  overflow: hidden !important;
-}
 .kc-hof-tabs {
+  scrollbar-width: none;
   display: grid !important;
   grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  gap: 6px !important;
-  overflow-x: visible !important;
-  padding-bottom: 2px !important;
-  margin-bottom: 10px !important;
+  gap: 6px;
+  overflow-x: visible;
+  padding-bottom: 2px;
+  margin-bottom: 10px;
 }
 @media (min-width: 640px) {
   .kc-hof-tabs {
@@ -1426,87 +1344,126 @@ body.kc-studio-fs-active .kcs18-shell {
   }
 }
 .kc-hof-tab {
-  width: 100% !important;
-  min-width: 0 !important;
-  padding: 7px 6px !important;
-  font-size: 11.5px !important;
-  text-align: center !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1.5px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  width: 100%;
+  min-width: 0;
+  padding: 7px 6px;
+  font-size: 11.5px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kc-hof-list {
-  display: grid !important;
+  display: grid;
   grid-template-columns: minmax(0, 1fr) !important;
-  gap: 8px !important;
-  width: 100% !important;
+  gap: 8px;
+  width: 100%;
 }
 @media (min-width: 600px) {
-  .kc-hof-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
+  .kc-hof-list { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
 }
 .kc-hof-row {
-  min-width: 0 !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-  overflow: hidden !important;
-  gap: 8px !important;
-  padding: 9px 10px !important;
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 16px;
+  background: var(--bg-elevated);
+  border: 1.5px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  gap: 8px;
+  padding: 9px 10px;
 }
 .kc-hof-medal {
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  background: var(--gold-soft);
+  border: 1.5px solid var(--gold);
   width: 30px !important;
   height: 30px !important;
   font-size: 14px !important;
-  flex-shrink: 0 !important;
+  flex-shrink: 0;
 }
 .kc-hof-row.rank-1 .kc-hof-medal {
+  background: linear-gradient(135deg, #FFF3B0, #D99B26);
+  color: #3A0A10;
+  box-shadow: 0 0 16px rgba(252, 226, 154, 0.55);
   width: 34px !important;
   height: 34px !important;
   font-size: 18px !important;
 }
 .kc-hof-av {
-  width: 38px !important;
-  height: 38px !important;
-  font-size: 14px !important;
-  flex-shrink: 0 !important;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #7B1620, #CC840C);
+  color: #FFF9EC;
+  display: grid;
+  place-items: center;
+  font-family: 'Yatra One', serif;
+  border: 1.5px solid var(--gold);
+  overflow: hidden;
+  width: 38px;
+  height: 38px;
+  font-size: 14px;
+  flex-shrink: 0;
 }
 .kc-hof-info {
-  flex: 1 1 0 !important;
-  min-width: 0 !important;
-  overflow: hidden !important;
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
 }
 .kc-hof-name {
+  font-family: 'Yatra One', serif;
+  color: var(--text);
+  line-height: 1.25;
   font-size: 14.5px !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.kc-hof-row.rank-1 .kc-hof-name {
-  font-size: 15.5px !important;
-}
+.kc-hof-row.rank-1 .kc-hof-name { color: #FFE8A3; font-size: 15.5px !important; }
 .kc-hof-meta {
-  font-size: 11px !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  color: var(--text-muted);
+  margin-top: 2px;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .kc-hof-score {
-  flex-shrink: 0 !important;
-  padding: 4px 8px !important;
-  font-size: 11px !important;
-  white-space: nowrap !important;
-  max-width: 82px !important;
-  overflow: hidden !important;
-  text-overflow: ellipsis !important;
+  border-radius: 999px;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold);
+  color: var(--primary);
+  font-weight: 800;
+  text-align: center;
+  flex-shrink: 0;
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 
 /* ==================== v1.0.0 SAFE IN-STAGE RING LIGHT & IN-FULLSCREEN TP EDITOR ==================== */
-#kcs18-stage.ring-light-on {
-  box-shadow: 0 14px 36px rgba(28, 4, 8, 0.42) !important;
-}
+#kcs18-stage.ring-light-on { box-shadow: 0 14px 36px rgba(28, 4, 8, 0.42) !important; }
 #kc-stage-ring-glow {
   position: absolute;
   inset: 0;
@@ -1515,12 +1472,10 @@ body.kc-studio-fs-active .kcs18-shell {
   border-radius: inherit;
   transition: box-shadow 0.18s ease, background 0.18s ease;
 }
-#kcs18-stage .kcs18-frame-layer { z-index: 5 !important; }
-#kcs18-stage .kcs18-hud-top { z-index: 12 !important; }
-#kcs18-stage .kcs18-rail { z-index: 13 !important; }
-#kcs18-stage .kcs18-hud-bottom { z-index: 13 !important; }
-#kcs18-stage #kcs18-tp-box { z-index: 14 !important; }
-#kcs18-stage #kcs18-live-drawer { z-index: 16 !important; }
+#kcs18-stage .kcs18-frame-layer { z-index: 5; }
+
+
+#kcs18-stage #kcs18-tp-box { z-index: 14; }
 #kcs18-tp-editor-wrap {
   padding: 8px 9px 10px;
   background: rgba(16, 4, 8, 0.96);
@@ -1699,7 +1654,7 @@ body.kc-vid-fs-open {
   min-height: 270px !important;
   aspect-ratio: auto !important;
   position: sticky !important;
-  top: 58px !important;
+  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
   z-index: 24 !important;
   margin: 0 auto !important;
   border-radius: 18px !important;
@@ -1708,55 +1663,57 @@ body.kc-vid-fs-open {
   width: 100% !important;
   max-height: 36dvh !important;
   position: sticky !important;
-  top: 58px !important;
+  top: calc(60px + env(safe-area-inset-top, 0px)) !important;
   z-index: 24 !important;
   margin: 0 auto !important;
   border-radius: 16px !important;
 }
 #kcs18-stage .kcs18-hud-top {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 5px !important;
-  flex-wrap: nowrap !important;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: nowrap;
   top: 8px !important;
   left: 8px !important;
   right: 8px !important;
 }
 #kcs18-stage .kcs18-hud-top .kcs18-pill {
-  font-size: 10.5px !important;
-  padding: 4px 8px !important;
-  white-space: nowrap !important;
-  flex-shrink: 0 !important;
+  font-size: 10.5px;
+  padding: 4px 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 #kcs18-stage #kcs18-status-pill {
   max-width: none !important;
   width: auto !important;
-  overflow: visible !important;
+  overflow: visible;
 }
 #kcs18-stage .kcs18-hud-bottom {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 7px !important;
-  flex-wrap: nowrap !important;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: nowrap;
   left: 8px !important;
   right: 8px !important;
   bottom: 9px !important;
 }
 #kcs18-stage .kcs18-hud-bottom .kcs18-shutter-btn {
-  flex: 1 1 auto !important;
-  max-width: 190px !important;
-  min-width: 120px !important;
-  padding: 9px 12px !important;
-  font-size: 13px !important;
-  white-space: nowrap !important;
+  flex: 1 1 auto;
+  max-width: 190px;
+  min-width: 120px;
+  padding: 9px 12px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 #kcs18-stage .kcs18-hud-bottom .kcs18-ctrl-btn {
-  padding: 8px 10px !important;
-  font-size: 11.5px !important;
-  white-space: nowrap !important;
-  flex-shrink: 0 !important;
+  padding: 8px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 #kcs18-stage .kcs18-lower-third {
   bottom: 58px !important;
@@ -1767,6 +1724,7 @@ body.kc-vid-fs-open {
   padding: 5px 11px !important;
 }
 #kcs18-stage.ori-horizontal .kcs18-lower-third {
+  right: 80px;
   bottom: 48px !important;
   left: 12px !important;
   max-width: 44% !important;
@@ -1782,6 +1740,7 @@ body.kc-vid-fs-open {
   display: none !important;
 }
 #kcs18-stage .kcs18-rail {
+  z-index: 13;
   top: 46px !important;
   right: 8px !important;
   gap: 6px !important;
@@ -1803,22 +1762,22 @@ body.kc-vid-fs-open {
   height: 30px !important;
   font-size: 13px !important;
 }
-#kcs18-stage #kcs18-live-drawer {
-  position: absolute !important;
-  left: 8px !important;
-  right: 50px !important;
-  bottom: 62px !important;
-  max-height: 152px !important;
-  overflow: hidden !important;
-  background: rgba(16, 4, 8, 0.74) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(247, 220, 139, 0.65) !important;
-  border-radius: 15px !important;
-  padding: 7px 9px 8px !important;
-  z-index: 18 !important;
-}
-#kcs18-stage.stage-fullscreen #kcs18-live-drawer {
-  bottom: max(76px, calc(env(safe-area-inset-bottom) + 64px)) !important;
-  max-height: 156px !important;
+/* [v204 DEDUPE]: #kcs18-live-drawer styles unified above */
+
+/* [v222 OPTIONAL KAVYA CHAUPAL VIDEO LOGO PILL] */
+.kcs18-brand-logo-pill {
+  position: absolute;
+  top: 46px;
+  right: 12px;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(43, 7, 13, 0.84);
+  border: 1.5px solid #F7DC8B;
+  color: #FEF08A;
+  font-size: 11px;
+  font-weight: 800;
+  pointer-events: none;
+  z-index: 6;
 }

@@ -1,9 +1,6 @@
 /* KAVYA CHAUPAL v1.0.0 — MODULE CSS 02: SOCIAL HUB, KC-RTC CALLING, SCREEN SHARE & SWAR-SABHA */
 /* ================= USER PROVIDED CALLING & VIDEO STAGE CSS ================= */
-@keyframes livePulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(1.25); }
-}
+/* [v219 ZERO-DUPLICATE]: livePulse animation defined once canonically in 01-core-theme-layout.css */
 
 @keyframes ringShake {
   0%, 100% { transform: rotate(0deg); }
@@ -35,6 +32,7 @@
 }
 
 .call-stage-card {
+  transition: all 0.25s ease;
   background: linear-gradient(155deg, #4B0D14 0%, #1F0D09 100%);
   color: #FFF8EA;
   border: 2px solid var(--gold, #C88A14);
@@ -133,17 +131,6 @@
   margin-top: 12px;
 }
 
-.call-ctrl-btn {
-  padding: 9px 14px;
-  border-radius: 999px;
-  border: 1.5px solid #F7DC8B;
-  background: rgba(255, 255, 255, 0.14);
-  color: #FFF9EC;
-  font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
 
 .call-ctrl-btn.muted {
   background: #B91C1C;
@@ -181,46 +168,18 @@
 }
 
 /* ================= NEW ZERO-BLINK PERSISTENT CALL STAGE (KAVYA CHAUPAL CALL STAGE) ================= */
-#kc-persistent-call-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 10045;
-  display: none;
-  flex-direction: column;
-  background: radial-gradient(circle at 50% 0%, #4E0D16 0%, #1B070B 60%, #0C0406 100%);
-  color: #FFF9EC;
-  font-family: 'Noto Sans Devanagari', sans-serif;
-  overflow: hidden;
-}
+
 #kc-persistent-call-overlay.open {
   display: flex;
 }
-#kc-persistent-call-overlay.minimized {
-  inset: auto 12px 82px 12px;
-  height: auto;
-  max-width: 440px;
-  margin: 0 auto;
-  border-radius: 18px;
-  border: 2px solid #F7DC8B;
-  box-shadow: 0 14px 36px rgba(0,0,0,0.65);
-  background: linear-gradient(135deg, #5B1118 0%, #24080D 100%);
-}
+
 #kc-persistent-call-overlay.minimized .kc-call-body,
 #kc-persistent-call-overlay.minimized .kc-call-ringing-bar,
 #kc-persistent-call-overlay.minimized .kc-call-invite-drawer,
 #kc-persistent-call-overlay.minimized .kc-call-controls {
   display: none !important;
 }
-.kc-call-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 10px 14px;
-  background: rgba(0,0,0,0.38);
-  border-bottom: 1px solid rgba(247,220,139,0.28);
-  flex-shrink: 0;
-}
+
 .kc-call-body {
   flex: 1;
   min-height: 0;
@@ -236,20 +195,9 @@
   flex: 1;
   align-content: stretch;
 }
-.kc-video-tile {
-  position: relative;
-  background: #0D0608;
-  border: 1.5px solid rgba(247,220,139,0.65);
-  border-radius: 16px;
-  overflow: hidden;
-  min-height: 180px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-}
+
 .kc-video-tile.spotlight-peer {
-  grid-column: 1 / -1 !important;
+  grid-column: 1 / -1;
   min-height: 300px;
   border-color: #FDE047;
   box-shadow: 0 0 24px rgba(253,224,71,0.25);
@@ -264,40 +212,8 @@
 .kc-video-tile.is-local video.mirror-cam {
   transform: scaleX(-1);
 }
-.kc-tile-label {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 4px 10px;
-  border-radius: 999px;
-  background: rgba(0,0,0,0.72);
-  color: #F7DC8B;
-  font-size: 11.5px;
-  font-weight: 700;
-  border: 1px solid rgba(247,220,139,0.38);
-  max-width: 72%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.kc-tile-actions {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  display: flex;
-  gap: 5px;
-}
-.kc-tile-btn {
-  padding: 4px 9px;
-  border-radius: 999px;
-  border: 1px solid rgba(247,220,139,0.55);
-  background: rgba(0,0,0,0.65);
-  color: #FFF9EC;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-}
+
+
 .kc-tile-btn.danger {
   background: rgba(185,28,28,0.88);
   border-color: #FCA5A5;
@@ -326,23 +242,26 @@
 .kc-call-invite-drawer.open {
   display: block;
 }
-.kc-call-controls {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  padding: 11px 12px 16px;
-  background: rgba(0,0,0,0.52);
-  border-top: 1px solid rgba(247,220,139,0.28);
-  flex-shrink: 0;
-}
+
 
 /* ================= v15.30 — KC-RTC PERFECT MULTI-PARTY AUDIO + VIDEO + SCREEN SHARE UI ================= */
 #kc-persistent-call-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10045;
+  display: none;
+  flex-direction: column;
+  color: #FFF9EC;
+  font-family: 'Noto Sans Devanagari', sans-serif;
+  overflow: hidden;
   background: radial-gradient(circle at 50% 0%, #58101A 0%, #1B060A 58%, #090305 100%) !important;
 }
 #kc-persistent-call-overlay.minimized {
+  height: auto;
+  max-width: 440px;
+  margin: 0 auto;
+  border: 2px solid #F7DC8B;
+  background: linear-gradient(135deg, #5B1118 0%, #24080D 100%);
   inset: auto 10px 78px 10px !important;
   padding: 0 !important;
   border-radius: 18px !important;
@@ -357,9 +276,17 @@
   display: none !important;
 }
 .kc-call-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(247,220,139,0.28);
+  flex-shrink: 0;
   padding: 8px 11px !important;
   background: rgba(12, 4, 7, 0.82) !important;
-  
+}
+#kc-persistent-call-overlay:not(.minimized) .kc-call-header {
+  padding-top: max(8px, env(safe-area-inset-top, 0px)) !important;
 }
 .kc-call-mini-quick {
   display: none;
@@ -370,12 +297,21 @@
   display: inline-flex;
 }
 .kc-video-tile {
+  position: relative;
+  background: #0D0608;
+  border: 1.5px solid rgba(247,220,139,0.65);
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45);
   min-height: 158px;
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .kc-video-tile.speaking-now {
   border: 2.5px solid #4ADE80 !important;
-  box-shadow: 0 0 26px rgba(74, 222, 128, 0.5), inset 0 0 16px rgba(74, 222, 128, 0.18) !important;
+  box-shadow: 0 0 26px rgba(74, 222, 128, 0.5), inset 0 0 16px rgba(74, 222, 128, 0.18);
 }
 .kc-video-tile.audio-avatar-mode video {
   opacity: 0;
@@ -450,17 +386,40 @@
   z-index: 4;
 }
 .kc-tile-actions {
-  top: 7px !important;
-  right: 6px !important;
-  gap: 3px !important;
-  z-index: 6 !important;
+  position: absolute;
+  display: flex;
+  top: 7px;
+  right: 6px;
+  gap: 3px;
+  z-index: 6;
 }
 .kc-tile-btn {
-  padding: 2px 5px !important;
-  font-size: 10px !important;
+  border-radius: 999px;
+  border: 1px solid rgba(247,220,139,0.55);
+  background: rgba(0,0,0,0.65);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 2px 5px;
+  font-size: 10px;
 }
 .kc-tile-label {
-  z-index: 4 !important;
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.72);
+  color: #F7DC8B;
+  font-size: 11.5px;
+  font-weight: 700;
+  border: 1px solid rgba(247,220,139,0.38);
+  max-width: 72%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  z-index: 4;
 }
 .kc-tile-hand-badge {
   position: absolute;
@@ -587,12 +546,29 @@
 }
 .kc-call-react-btn:active { transform: scale(0.92); }
 .kc-call-controls {
-  gap: 5px !important;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  background: rgba(0,0,0,0.52);
+  border-top: 1px solid rgba(247,220,139,0.28);
+  flex-shrink: 0;
+  gap: 5px;
   padding: 7px 7px 12px !important;
 }
+#kc-persistent-call-overlay .kc-call-controls {
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important;
+}
 .call-ctrl-btn {
+  border-radius: 999px;
+  border: 1.5px solid #F7DC8B;
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFF9EC;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
   padding: 7px 9px !important;
-  font-size: 11.5px !important;
+  font-size: 11.5px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -634,22 +610,7 @@
 }
 .ss-live-dot { width: 7px; height: 7px; border-radius: 50%; background: #fff; animation: livePulse 1.2s infinite; }
 
-#kc-swarsabha-overlay {
-  position: fixed; inset: 0; z-index: 10060; display: none; flex-direction: column;
-  background: radial-gradient(circle at 50% 0%, rgba(204, 132, 12, 0.25), transparent 46%),
-              radial-gradient(circle at 15% 88%, rgba(168, 32, 46, 0.32), transparent 52%),
-              linear-gradient(165deg, #3D0810 0%, #1C060B 52%, #0D0407 100%);
-  color: #FFF9EC; font-family: 'Noto Sans Devanagari', sans-serif; overflow: hidden;
-}
-#kc-swarsabha-overlay.open { display: flex; }
-#kc-swarsabha-overlay.minimized {
-  top: auto; bottom: 72px; left: 10px; right: 10px; height: auto; border-radius: 18px;
-  border: 2px solid #F7DC8B; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
-}
-#kc-swarsabha-overlay.minimized .ss-body,
-#kc-swarsabha-overlay.minimized .ss-drawer,
-#kc-swarsabha-overlay.minimized .ss-footer-dock,
-#kc-swarsabha-overlay.minimized .ss-autoplay-bar { display: none !important; }
+/* [v204 CLEANUP]: Removed retired v22 overlay block (isolated #kc-ss24-overlay governs below) */
 
 .ss-header {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -781,14 +742,12 @@
 .ss-sheet-btn.danger { background: rgba(185, 28, 28, 0.42); border-color: #FCA5A5; color: #FEE2E2; }
 .ss-sheet-btn.gold { background: linear-gradient(135deg, #F6DA86, #C6922C); color: #26070B; border-color: #FFFBEB; }
 
-.ss-archive-card {
-  padding: 11px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(247, 220, 139, 0.34); margin-bottom: 9px;
-}
+
 .ss-replay-audio { width: 100%; height: 40px; margin-top: 8px; border-radius: 10px; }
 
 /* ---------------- SECTION 09: KC-RTC HYPERNOVA CALLING & HD SCREEN SHARE HUB ---------------- */
-#global-incoming-call-overlay { z-index: 999995 !important; }
+#global-incoming-call-overlay { z-index: 100010 !important; }
+
   video[id^="remote-rtc-video-"], #local-rtc-video {
     transform: translateZ(0);
     backface-visibility: hidden;
@@ -818,6 +777,17 @@
     cursor: pointer; transition: transform 0.12s ease;
   }
   .kc-ss-opt-btn:active { transform: scale(0.98); }
+  /* [v196 NIGHT-MODE SCREENSHARE HUB]: Eliminate glaring white popup in dark theme */
+  [data-theme="night"] .kc-ss-hub-card {
+    background: var(--bg-elevated, #201511);
+    color: var(--text, #FBF3E4);
+    border-color: rgba(240, 180, 58, 0.55);
+  }
+  [data-theme="night"] .kc-ss-opt-btn {
+    background: var(--bg-soft, #2C1C16);
+    color: var(--text, #FBF3E4);
+    border-color: rgba(240, 180, 58, 0.38);
+  }
   .kc-ss-opt-ico {
     width: 38px; height: 38px; border-radius: 11px;
     background: linear-gradient(135deg, #7B1620, #C6922C);
@@ -844,7 +814,7 @@
 #kc-ss24-overlay.open { display: flex; }
 #kc-ss24-overlay.minimized {
   top: auto !important;
-  bottom: calc(var(--nav-height, 64px) + 10px) !important;
+  bottom: calc(var(--nav-height, 70px) + env(safe-area-inset-bottom, 0px) + 10px) !important;
   left: 10px !important;
   right: 10px !important;
   height: auto !important;
@@ -868,7 +838,11 @@
 
 /* [v24.21] Ensure floating Daad bursts ALWAYS appear ABOVE Swar-Sabha (10060) & Call Stage (10045)! */
 #dad-burst-layer {
-  z-index: 10160 !important;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 10160;
 }
 #ss24-daad-stage {
   position: absolute;
@@ -907,18 +881,8 @@
   78% { transform: translateY(-195px) scale(1.0); opacity: 0.95; }
   100% { transform: translateY(-265px) scale(0.92); opacity: 0; }
 }
-#ss24-drawer.ss-drawer {
-  position: relative;
-  z-index: 25;
-  max-height: 48vh;
-  overflow-y: auto;
-  border-top: 2px solid #F7DC8B;
-  box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.55);
-}
-#ss24-footer-dock.ss-footer-dock {
-  position: relative;
-  z-index: 30;
-}
+
+
 .ss-react-btn:active, .ss-ctrl-btn:active {
   transform: scale(0.93);
 }
@@ -1027,7 +991,7 @@ body.kc-native-pip-mode .kc-tile-label {
 }
 
 /* Instant Viewport Fallback for Tiny PiP Windows (even before JS fires!) */
-@media (max-width: 290px), (max-height: 360px) {
+@media (max-width: 300px) and (max-height: 400px) {
   #kc-persistent-call-overlay.open {
     position: fixed !important;
     inset: 0 !important;
@@ -1103,7 +1067,7 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   height: 48px !important;
   font-size: 19px !important;
 }
-@media (max-width: 290px), (max-height: 360px) {
+@media (max-width: 300px) and (max-height: 400px) {
   #kc-persistent-call-overlay.open .kc-audio-avatar-stage {
     padding: 22px 6px 8px !important;
     gap: 3px !important;
@@ -1134,30 +1098,31 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
 }
 
 /* ==================== SWAR-SABHA COMFORTABLE REDESIGN ==================== */
-#kc-ss24-overlay .ss-header {
-  padding: max(8px, env(safe-area-inset-top)) 12px 8px !important;
-  gap: 8px !important;
-}
+
 #kc-ss24-overlay .ss-body {
-  flex: 1 1 auto !important;
-  min-height: 0 !important;
-  overflow-y: auto !important;
-  padding: 10px 12px 14px !important;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px 14px;
 }
 #ss24-drawer.ss-drawer {
+  overflow-y: auto;
   position: relative;
   z-index: 25;
   display: none;
   flex-direction: column;
   max-height: 58dvh !important;
-  overflow: hidden !important;
-  padding: 0 !important;
-  background: linear-gradient(180deg, #2C070E 0%, #170408 100%) !important;
+  overflow: hidden;
+  padding: 0;
+  background: linear-gradient(180deg, #2C070E 0%, #170408 100%);
   border-top: 2px solid #F7DC8B;
   box-shadow: 0 -10px 28px rgba(0, 0, 0, 0.65);
 }
 #ss24-drawer.ss-drawer.open {
   display: flex !important;
+}
+#ss24-drawer.ss-drawer.read-expanded {
+  max-height: 86dvh !important;
 }
 .ss-drawer-head {
   flex: 0 0 auto;
@@ -1178,22 +1143,24 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   padding: 10px 12px 12px;
 }
 #ss24-footer-dock.ss-footer-dock {
+  position: relative;
+  z-index: 30;
   flex: 0 0 auto;
-  padding: 7px 10px max(9px, env(safe-area-inset-bottom)) !important;
-  background: rgba(18, 4, 8, 0.96) !important;
-  border-top: 1px solid rgba(247, 220, 139, 0.35) !important;
+  padding: 7px 10px max(9px, env(safe-area-inset-bottom));
+  background: rgba(18, 4, 8, 0.96);
+  border-top: 1px solid rgba(247, 220, 139, 0.35);
 }
 #ss24-footer-dock .ss-react-row {
   display: flex;
   justify-content: space-between;
   gap: 5px;
-  margin-bottom: 7px !important;
+  margin-bottom: 7px;
   overflow-x: auto;
   scrollbar-width: none;
 }
 #ss24-footer-dock .ss-react-btn {
-  padding: 4px 9px !important;
-  font-size: 11.5px !important;
+  padding: 4px 9px;
+  font-size: 11.5px;
   flex: 1 0 auto;
   justify-content: center;
 }
@@ -1210,15 +1177,15 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   display: flex !important;
   flex-direction: column !important;
   align-items: center !important;
-  justify-content: center !important;
-  gap: 2px !important;
+  justify-content: center;
+  gap: 2px;
   padding: 6px 2px !important;
-  min-height: 46px !important;
+  min-height: 46px;
   font-size: 10px !important;
-  line-height: 1.15 !important;
-  border-radius: 12px !important;
-  white-space: nowrap !important;
-  overflow: hidden !important;
+  line-height: 1.15;
+  border-radius: 12px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 #ss24-footer-dock .ss-ctrl-row-clean .ss-ctrl-btn .ss-cb-ic {
   font-size: 15px;
@@ -1230,13 +1197,12 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   letter-spacing: -0.1px;
 }
 #kc-ss24-overlay .ss-header {
-  flex-wrap: wrap !important;
-  row-gap: 6px !important;
+  padding: max(8px, env(safe-area-inset-top)) 12px 8px !important;
+  gap: 8px;
+  flex-wrap: wrap;
+  row-gap: 6px;
 }
-#kc-ss24-overlay .ss-hdr-btns {
-  gap: 5px !important;
-  flex-wrap: nowrap !important;
-}
+#kc-ss24-overlay .ss-hdr-btns { gap: 5px; flex-wrap: nowrap; }
 #kc-ss24-overlay .ss-hdr-btns .ss-hdr-pill {
   padding: 5px 8px !important;
   font-size: 11px !important;
@@ -1253,4 +1219,4 @@ body.kc-native-pip-mode .kc-audio-avatar-circle {
   border: 1px solid rgba(247, 220, 139, 0.4);
 }
 /* [v158 ZERO-ACCIDENTAL-COPY-POPUP]: Prevent Android WebView text-selection bar when tapping Swar-Sabha tiles/controls */
-.ss-avatar-tile, .ss-listener-chip, .ss-hdr-pill, .ss-react-chip, .ss-dock-btn, .ss-stage-grid, .ss-listeners-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ss-avatar-tile, .ss-listener-chip, .ss-hdr-pill, .ss-react-chip, .ss-dock-btn, .ss-ctrl-btn, .ss-react-btn, .ss-stage-grid, .ss-listeners-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
