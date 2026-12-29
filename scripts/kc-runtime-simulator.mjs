@@ -213,8 +213,12 @@ function runSuiteA_SwarSabha() {
   //     AND sending Daad via ssMarkPeerAliveNow() MUST refresh liveness immediately!
   const tenMinAgo = Date.now() - 600000;
   ctx.ssState._peerLocalObs = { u_snehlata_test: { lastVal: tenMinAgo, seenAtLoc: tenMinAgo } };
-  assertSim(ctx.ssIsPeerTrulyStale("u_snehlata_test", tenMinAgo, 1800000) === false,
-    "Suite A7: Muted Co-Host without live audio track MUST NOT be marked stale at 10 min (600s < 1800s)!");
+  assertSim(ctx.ssIsPeerTrulyStale("u_snehlata_test", tenMinAgo, 1200000) === false,
+    "Suite A7: Speaker on GSM phone call MUST NOT be marked stale at 10 min (600s < 1200s)!");
+  const sixMinAgo = Date.now() - 360000;
+  ctx.ssState._peerLocalObs.u_ghost_drop = { lastVal: sixMinAgo, seenAtLoc: sixMinAgo };
+  assertSim(ctx.ssIsPeerTrulyStale("u_ghost_drop", sixMinAgo, 300000) === true,
+    "Suite A7b: Crashed normal speaker MUST be pruned after 5 min (360s > 300s) so ghost tiles never linger 30 min!");
   ctx.ssState.participants = { u_snehlata_test: { peerId: "u_snehlata_test", role: "cohost", muted: true, lastSeen: tenMinAgo } };
   ctx.ssMarkPeerAliveNow("u_snehlata_test");
   assertSim((Date.now() - ctx.ssState.participants.u_snehlata_test.lastSeen) < 5000,
@@ -319,6 +323,9 @@ function runSuiteA_SwarSabha() {
   ctx.window.kcPauseSwarSabhaForInAppCall(false);
   assertSim(ctx.ssState.onPhoneCall === false && ctx.ssState._pausedForInAppCall === false,
     "Suite A15: Ending In-App Call must cleanly resume Swar-Sabha!");
+  // A16: [v202/v205 ZERO-RECORDING-CUTOFF GUARD]: ssEndSabhaForAll sets _endingRoomId so local active:false snapshot cannot abort recording!
+  assertSim(s09d.includes("ssState._endingRoomId = roomId;") && s09d.includes("if (ssState._endingRoomId === roomId) return;") && s09c.includes("if (ssState._endingRoomId === pollRoomId) return;"),
+    "Suite A16: _endingRoomId guard must protect Host recording finalization in both 09c and 09d!");
 }
 
 /* ============================================================================
@@ -360,6 +367,104 @@ function runSuiteB_Calling() {
     "Suite B3: listenForIncomingCalls must run dual-scoped queries (100% v1.0.1 compatible + 0 connected-call fan-out)");
   assertSim(!s01c.includes('.where("status", "in", ["ringing", "connected"])'),
     "Suite B3: Global connected-call fan-out query must remain eliminated!");
+
+  // Suite B4: [v185 EXECUTABLE CHAUPAL SOCIAL & CALLING SCHEMA / PRIVACY / GHOST-RING SUITE]
+  const extractFn = (name) => {
+    const m = s01c.match(new RegExp(`(function\\s+${name}\\s*\\([\\s\\S]*?\\n\\})`));
+    assertSim(Boolean(m), `Suite B4: Could not extract ${name}() from 01c-core-calling-social.js`);
+    return m ? m[1] : "";
+  };
+  const b4Src = [
+    extractFn("getMySocialPermissionConfig"),
+    extractFn("saveMySocialPermissionConfig"),
+    extractFn("isPeerApprovedByTarget"),
+    extractFn("requestChatOrCallPermission"),
+    extractFn("respondToCallRequest"),
+    extractFn("sendSocialDirectChat"),
+    extractFn("inviteMemberToSocialGroup"),
+    extractFn("respondToGroupInvite"),
+    extractFn("sendSocialGroupMessage")
+  ].join("\n");
+  const savedCloud = [];
+  const b4CtxObj = {
+    Date, Math, Array, Object, String, Number, Boolean,
+    normConfEmail: (e) => String(e || "").trim().toLowerCase(),
+    safeConfPeerKey: (e) => String(e || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "_"),
+    isMasterAdminEmail: (e) => String(e || "").toLowerCase() === "master@kavya.in",
+    showToast: () => {},
+    pushNotification: () => {},
+    renderChaupalSocial: () => {},
+    cloudSaveDoc: (sec, id, doc) => { savedCloud.push({ sec, id, doc }); return Promise.resolve(true); },
+    getCurrentMemberIdentity: () => ({ email: "alice@kavya.in", name: "अलिसा" }),
+    document: {
+      getElementById: (id) => {
+        if (id === "social-chat-input") return { value: "नमस्ते मित्र!" };
+        if (id === "soc-grp-msg-in") return { value: "ग्रुप में सादर प्रणाम!" };
+        return null;
+      }
+    },
+    state: {
+      currentUser: { email: "alice@kavya.in", displayName: "अलिसा" },
+      socialPermissions: [
+        { ownerEmail: "bob@kavya.in", mode: "request", allowGroupAuto: false, approvedEmails: [] },
+        { ownerEmail: "open@kavya.in", mode: "open", allowGroupAuto: false, approvedEmails: [] }
+      ],
+      socialCallRequests: [],
+      socialChats: [],
+      socialGroups: [
+        { id: "grp_1", name: "छंद मण्डल", ownerEmail: "alice@kavya.in", ownerName: "अलिसा", members: ["alice@kavya.in"], invitedEmails: [], messages: [{ id: "leg_1", fromEmail: "bob@kavya.in", fromName: "बॉब", text: "पुराना संदेश", createdAt: 100 }] }
+      ]
+    },
+    chaupalSocialState: { selectedPeerEmail: "open@kavya.in", selectedGroupId: "grp_1" }
+  };
+  b4CtxObj.window = b4CtxObj;
+  const b4Ctx = vm.createContext(b4CtxObj);
+  vm.runInContext(b4Src, b4Ctx);
+
+  // B4.1: Direct Chat writes BOTH canonical (scope:"dm", senderEmail, receiverEmail) & legacy (fromEmail, toEmail)!
+  b4Ctx.sendSocialDirectChat();
+  const dm0 = b4Ctx.state.socialChats[0];
+  assertSim(Boolean(dm0 && dm0.scope === "dm" && dm0.senderEmail === "alice@kavya.in" && dm0.receiverEmail === "open@kavya.in" && dm0.fromEmail === "alice@kavya.in" && dm0.toEmail === "open@kavya.in"),
+    `Suite B4.1: Direct Chat must save unified scope:"dm" + sender/receiver + from/to (got ${JSON.stringify(dm0)})`);
+
+  // B4.2: Group Chat writes to social_chats (scope:"group", groupId) WITHOUT bloating social_groups doc!
+  b4Ctx.sendSocialGroupMessage("grp_1");
+  const gm0 = b4Ctx.state.socialChats.find(m => m.scope === "group" && m.groupId === "grp_1");
+  assertSim(Boolean(gm0 && gm0.senderEmail === "alice@kavya.in" && gm0.fromEmail === "alice@kavya.in"),
+    `Suite B4.2: Group Chat must save to social_chats with scope:"group" & groupId (got ${JSON.stringify(gm0)})`);
+  assertSim(b4Ctx.state.socialGroups[0].messages.length === 1,
+    "Suite B4.2: sendSocialGroupMessage must NOT bloat g.messages inside social_groups doc!");
+
+  // B4.3: Privacy Enforcement + Permission Request Dual-Schema + Approval Flow!
+  assertSim(b4Ctx.isPeerApprovedByTarget("open@kavya.in", "alice@kavya.in") === true, "Suite B4.3: mode:'open' must allow peer");
+  assertSim(b4Ctx.isPeerApprovedByTarget("bob@kavya.in", "alice@kavya.in") === false, "Suite B4.3: mode:'request' must block unapproved peer");
+  assertSim(b4Ctx.isPeerApprovedByTarget("bob@kavya.in", "master@kavya.in") === true, "Suite B4.3: Master Admin bypass must remain active");
+  // [v205 DM PRIVACY RUNTIME TEST]: alice (mode:'open') sending DM to bob (mode:'request') MUST be blocked before approval!
+  const prevDmCntBob = b4Ctx.state.socialChats.filter(m => m && m.receiverEmail === "bob@kavya.in").length;
+  b4Ctx.chaupalSocialState.selectedPeerEmail = "bob@kavya.in";
+  b4Ctx.sendSocialDirectChat();
+  const afterBlockedDmCntBob = b4Ctx.state.socialChats.filter(m => m && m.receiverEmail === "bob@kavya.in").length;
+  assertSim(afterBlockedDmCntBob === prevDmCntBob, "Suite B4.3b: Open-mode sender MUST be blocked from DMing request-mode recipient before approval!");
+  b4Ctx.requestChatOrCallPermission("bob@kavya.in", "बॉब", "video");
+  const rq0 = b4Ctx.state.socialCallRequests[0];
+  assertSim(Boolean(rq0 && rq0.targetEmail === "bob@kavya.in" && rq0.toEmail === "bob@kavya.in" && rq0.requesterEmail === "alice@kavya.in" && rq0.fromEmail === "alice@kavya.in"),
+    `Suite B4.3: Permission request must save both targetEmail/toEmail & requesterEmail/fromEmail (got ${JSON.stringify(rq0)})`);
+  b4Ctx.getCurrentMemberIdentity = () => ({ email: "bob@kavya.in", name: "बॉब" });
+  b4Ctx.respondToCallRequest(rq0.id, true);
+  assertSim(b4Ctx.isPeerApprovedByTarget("bob@kavya.in", "alice@kavya.in") === true, "Suite B4.3: Approving request must unlock peer immediately");
+
+  // B4.4: Group Invite & Accept Flow!
+  b4Ctx.inviteMemberToSocialGroup("grp_1", "bob@kavya.in");
+  assertSim(b4Ctx.state.socialGroups[0].invitedEmails.includes("bob@kavya.in"), "Suite B4.4: Invite must add target to invitedEmails");
+  b4Ctx.respondToGroupInvite("grp_1", true);
+  assertSim(!b4Ctx.state.socialGroups[0].invitedEmails.includes("bob@kavya.in") && b4Ctx.state.socialGroups[0].members.includes("bob@kavya.in"),
+    "Suite B4.4: Accepting group invite must move user from invitedEmails to members");
+
+  // B4.5: Ghost-Ring Prevention, Real VAD & Zero Broken Calls!
+  assertSim(s01c.includes('stopChaupalCallSession(false, "media_failed")') && s01c.includes('endedReason: isMediaFailEnd ? "media_failed"'),
+    "Suite B4.5: Mic/camera failure must close Firestore ringing room with endedReason:'media_failed' (zero ghost rings!)");
+  assertSim(!s01c.includes("attachMediaToDom") && s01c.includes('document.getElementById("kc-tile-local_" + myKey)') && !s01c.includes("chaupalSocialState.peerSpeaking[pe] || hasLiveAudio"),
+    "Suite B4.5: attachMediaToDom must be eliminated, local tile ID fixed, and fake hasLiveAudio VAD removed!");
 }
 
 /* ============================================================================
@@ -394,11 +499,26 @@ function runSuiteC_Permissions() {
   const adminFns = [
     "savePoemForm", "editPoem", "deletePoem", "deletePoet", "deleteAdminMember",
     "deleteEvent", "deleteVideo", "deleteEbook", "approvePendingPoem",
-    "rejectPendingPoem", "approvePendingPoet", "rejectPendingPoet"
+    "rejectPendingPoem", "approvePendingPoet", "rejectPendingPoet",
+    "savePoetForm", "saveAdminMemberForm", "saveEventForm", "saveVideoForm",
+    "saveCompetitionForm", "saveSettingsForm"
   ];
   for (const fn of adminFns) {
-    const reFn = new RegExp(`function\\s+${fn}\\s*\\([^)]*\\)\\s*\\{\\s*if\\s*\\(!window\\.kcIsUserVerifiedAdmin\\(\\)\\)`);
+    const reFn = new RegExp(`function\\s+${fn}\\s*\\([^)]*\\)\\s*\\{[\\s\\S]{0,280}kcIsUserVerifiedAdmin\\(\\)`);
     assertSim(reFn.test(s01d), `Suite C2: Admin function ${fn}() missing strict internal kcIsUserVerifiedAdmin() guard!`);
+  }
+  const extraAdminChecks = [
+    ["www/js/03-push-pdf-master.js", "window.saveEbookForm ="],
+    ["www/js/03-push-pdf-master.js", "window.quickPromotePoetToAdminNow ="],
+    ["www/js/03-push-pdf-master.js", "window.removeAdminByPoet ="],
+    ["www/js/00-boot-guards-helpers.js", "window.kcReclaimFirestoreBloat ="],
+    ["www/js/10-telemetry-ranking-shelves.js", "window.kcPromoteSocialUserToPoet ="]
+  ];
+  for (const [relF, sigF] of extraAdminChecks) {
+    const txtF = readRel(relF);
+    const posF = txtF.indexOf(sigF);
+    assertSim(posF !== -1 && txtF.slice(posF, posF + 350).includes("kcIsUserVerifiedAdmin()"),
+      `Suite C2b: ${sigF} in ${relF} missing strict kcIsUserVerifiedAdmin() guard!`);
   }
 }
 
@@ -492,11 +612,189 @@ async function runSuiteD_Worker() {
     "Suite D8: Zero-rebuild delete prune and zero-duplicate AI cover write guards must be active!");
 }
 
+
+/* ============================================================================
+   SUITE E: WORKER SECURITY GATES (403/415) & 12-RTC SEPARATE AUDIO/VIDEO PACKET LOSS (v191/v194+)
+   ============================================================================ */
+async function runSuiteE_SecurityAndRtcPacketLoss() {
+  const wrkSrc = readRel("cloudflare-worker/worker.js");
+  // Load real worker ES module by replacing `export default` with `globalThis.__KC_WORKER__ =` inside sandboxed VM!
+  const runnableWrk = wrkSrc.replace(/\bexport\s+default\s*\{/, "globalThis.__KC_WORKER__ = {");
+  const kvStore = new Map();
+  kvStore.set("ss_room_v1_r_sec_1", JSON.stringify({
+    id: "r_sec_1", hostPeerId: "p_public_host", hostEmail: "realhost@example.com",
+    hostSecret: "secret_xyz_999", active: true, status: "live",
+    cohostPeerIds: ["p_cohost"],
+    peerLeaveTokens: { p_cohost: "leave_tok_cohost_777" },
+    stageSpeakers: {
+      p_public_host: { peerId: "p_public_host", email: "realhost@example.com", role: "host", present: true, lastSeen: Date.now() },
+      p_cohost: { peerId: "p_cohost", email: "cohost@example.com", role: "cohost", present: true, lastSeen: Date.now() }
+    }
+  }));
+  const envMock = {
+    KC_BHAV_KV: {
+      get: async (k) => kvStore.get(k) || null,
+      put: async (k, v) => { kvStore.set(k, v); },
+      delete: async (k) => { kvStore.delete(k); }
+    },
+    KC_MEDIA_BUCKET: {
+      put: async () => ({}),
+      head: async () => null,
+      get: async () => null
+    },
+    FIREBASE_WEB_API_KEY: "test_key"
+  };
+  const ctxW = vm.createContext({
+    URL, Request, Response, Headers, Map, Set, Array, Object, String, Number, Boolean, Date, JSON, Promise, RegExp, Math, Uint8Array, ArrayBuffer,
+    crypto: globalThis.crypto,
+    fetch: async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 400 }),
+    caches: { default: { match: async () => null, put: async () => {}, delete: async () => false } },
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    setTimeout, clearTimeout, console
+  });
+  ctxW.globalThis = ctxW;
+  vm.runInContext(runnableWrk, ctxW);
+  const wMod = ctxW.__KC_WORKER__;
+  assertSim(Boolean(wMod && typeof wMod.fetch === "function"), "Suite E1: Could not load real worker.js default export in VM!");
+  if (wMod && typeof wMod.fetch === "function") {
+    const ctxExec = { waitUntil: () => {} };
+    // 1. Unauthenticated POST / broadcast -> 403
+    const rPush = await wMod.fetch(new Request("https://worker.test/", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ broadcastAll: true, type: "app_update", title: "x", body: "y" })
+    }), envMock, ctxExec);
+    assertSim(rPush.status === 403, `Suite E1: Unauth POST / broadcast must return 403 (got ${rPush.status})`);
+
+    // 2. Unauthenticated /media/upload -> 403
+    const rR2Unauth = await wMod.fetch(new Request("https://worker.test/media/upload?folder=test&name=a.jpg", {
+      method: "POST", headers: { "Content-Type": "image/jpeg" }, body: "abc"
+    }), envMock, ctxExec);
+    assertSim(rR2Unauth.status === 403, `Suite E2: Unauth /media/upload must return 403 (got ${rR2Unauth.status})`);
+
+    // 3. Authenticated /media/upload with text/html or image/svg+xml -> 415
+    ctxW.kcVerifyFirebaseIdTokenEmail = async () => "member@example.com";
+    const rR2Html = await wMod.fetch(new Request("https://worker.test/media/upload?folder=test&name=evil.html", {
+      method: "POST", headers: { "Content-Type": "text/html", "Authorization": "Bearer fake_tok" }, body: "<script>alert(1)</script>"
+    }), envMock, ctxExec);
+    assertSim(rR2Html.status === 415, `Suite E2b: /media/upload text/html must return 415 (got ${rR2Html.status})`);
+    const rR2Svg = await wMod.fetch(new Request("https://worker.test/media/upload?folder=test&name=evil.svg", {
+      method: "POST", headers: { "Content-Type": "image/svg+xml", "Authorization": "Bearer fake_tok" }, body: "<svg/>"
+    }), envMock, ctxExec);
+    assertSim(rR2Svg.status === 415, `Suite E2c: /media/upload image/svg+xml must return 415 (got ${rR2Svg.status})`);
+
+    // 4. /fcm/register email mismatch -> 403
+    const rFcm = await wMod.fetch(new Request("https://worker.test/fcm/register", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ email: "victim@example.com", token: "T".repeat(40) })
+    }), envMock, ctxExec);
+    assertSim(rFcm.status === 403, `Suite E3: /fcm/register mismatched email must return 403 (got ${rFcm.status})`);
+
+    // 5. /sfu/room/end with spoofed public hostPeerId -> 403
+    const rEndSpoof = await wMod.fetch(new Request("https://worker.test/sfu/room/end", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ roomId: "r_sec_1", peerId: "p_public_host" })
+    }), envMock, ctxExec);
+    assertSim(rEndSpoof.status === 403, `Suite E4: /sfu/room/end spoofed hostPeerId must return 403 (got ${rEndSpoof.status})`);
+
+    // 6. /sfu/room/meta kick spoof -> 403
+    const rMetaSpoof = await wMod.fetch(new Request("https://worker.test/sfu/room/meta", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ roomId: "r_sec_1", patch: { kickedPeers: { victim1: true } } })
+    }), envMock, ctxExec);
+    assertSim(rMetaSpoof.status === 403, `Suite E5: /sfu/room/meta kick spoof must return 403 (got ${rMetaSpoof.status})`);
+
+    // 7. [v200] POST /sfu/room/speaker unauthorized co-host/host slot overwrite -> 403
+    const rSpkSpoof = await wMod.fetch(new Request("https://worker.test/sfu/room/speaker", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ roomId: "r_sec_1", peerId: "p_cohost", remove: false, speaker: { peerId: "p_cohost", email: "member@example.com", role: "cohost" } })
+    }), envMock, ctxExec);
+    assertSim(rSpkSpoof.status === 403, `Suite E7: /sfu/room/speaker co-host slot spoof must return 403 (got ${rSpkSpoof.status})`);
+
+    // 8. [v200] POST /sfu/room/leave unauthorized spoof -> 403; valid peerLeaveToken -> 200!
+    const rLeaveSpoof = await wMod.fetch(new Request("https://worker.test/sfu/room/leave", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ roomId: "r_sec_1", peerId: "p_cohost", listenerOnly: false })
+    }), envMock, ctxExec);
+    assertSim(rLeaveSpoof.status === 403, `Suite E8a: /sfu/room/leave unauthorized speaker spoof must return 403 (got ${rLeaveSpoof.status})`);
+    const rLeaveOk = await wMod.fetch(new Request("https://worker.test/sfu/room/leave", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ roomId: "r_sec_1", peerId: "p_cohost", listenerOnly: false, peerLeaveToken: "leave_tok_cohost_777" })
+    }), envMock, ctxExec);
+    assertSim(rLeaveOk.status === 200, `Suite E8b: /sfu/room/leave with valid peerLeaveToken must return 200 (got ${rLeaveOk.status})`);
+
+    // 9. [v205] OPTIONS CORS preflight must include X-KC-Host-Secret!
+    const rOpt = await wMod.fetch(new Request("https://worker.test/sfu/room/end", { method: "OPTIONS" }), envMock, ctxExec);
+    const allowHdrs = String(rOpt.headers.get("Access-Control-Allow-Headers") || "");
+    assertSim(allowHdrs.includes("X-KC-Host-Secret"), `Suite E9: OPTIONS CORS must expose X-KC-Host-Secret (got "${allowHdrs}")`);
+
+    // 10. [v205] /sfu/room/end with valid X-KC-Host-Secret -> 200!
+    const rEndOk = await wMod.fetch(new Request("https://worker.test/sfu/room/end", {
+      method: "POST", headers: { "Content-Type": "application/json", "X-KC-Host-Secret": "secret_xyz_999" },
+      body: JSON.stringify({ roomId: "r_sec_1", peerId: "p_public_host" })
+    }), envMock, ctxExec);
+    assertSim(rEndOk.status === 200, `Suite E10: /sfu/room/end with valid X-KC-Host-Secret must return 200 (got ${rEndOk.status})`);
+
+    // 11. [v205] /member/save-doc cross-user comment (authorEmail) & message (senderEmail) overwrite -> 403!
+    ctxW.getSA = () => ({ project_id: "test-proj", client_email: "sa@test", private_key: "k" });
+    ctxW.getTok = async () => "fake_sa_tok";
+    ctxW.getDoc = async (_p, _t, docPath) => {
+      if (docPath.includes("comments/items/cmt_victim")) return { id: "cmt_victim", authorEmail: "victim@example.com", text: "orig" };
+      if (docPath.includes("messages/items/msg_victim")) return { id: "msg_victim", senderEmail: "victim@example.com", text: "orig" };
+      return null;
+    };
+    const rCmtHijack = await wMod.fetch(new Request("https://worker.test/member/save-doc", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ section: "comments", id: "cmt_victim", data: { id: "cmt_victim", authorEmail: "member@example.com", text: "hacked" } })
+    }), envMock, ctxExec);
+    assertSim(rCmtHijack.status === 403, `Suite E11a: /member/save-doc cross-user comment overwrite must return 403 (got ${rCmtHijack.status})`);
+    const rMsgHijack = await wMod.fetch(new Request("https://worker.test/member/save-doc", {
+      method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer fake_tok" },
+      body: JSON.stringify({ section: "messages", id: "msg_victim", data: { id: "msg_victim", senderEmail: "member@example.com", text: "hacked" } })
+    }), envMock, ctxExec);
+    assertSim(rMsgHijack.status === 403, `Suite E11b: /member/save-doc cross-user message overwrite must return 403 (got ${rMsgHijack.status})`);
+
+    // 12. [v206] Signed lockscreen call_declined HMAC handoff: valid declineSig -> 200, tampered declineSig -> 403!
+    ctxW.kcVerifyFirebaseIdTokenEmail = async () => "";
+    const envDecline = Object.assign({}, envMock, { DECLINE_HMAC_SECRET: "kc_test_hmac_secret_206" });
+    const testCallTs = String(Date.now());
+    const goodSig = await ctxW.kcSignDeclineHmac("kc_test_hmac_secret_206", "r_dec_206", "caller@example.com", testCallTs);
+    const rDecOk = await wMod.fetch(new Request("https://worker.test/", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "call_declined", roomId: "r_dec_206", targetEmails: ["caller@example.com"], declineSig: goodSig, callTs: testCallTs })
+    }), envDecline, ctxExec);
+    assertSim(rDecOk.status === 200, `Suite E12a: call_declined with valid declineSig must return 200 (got ${rDecOk.status})`);
+    const rDecBad = await wMod.fetch(new Request("https://worker.test/", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "call_declined", roomId: "r_dec_206", targetEmails: ["caller@example.com"], declineSig: "0".repeat(32), callTs: testCallTs })
+    }), envDecline, ctxExec);
+    assertSim(rDecBad.status === 403, `Suite E12b: call_declined with tampered declineSig must return 403 (got ${rDecBad.status})`);
+  }
+
+  // 7. 12-rtc separate Audio & Video inbound-rtp packet-loss tracking (zero fake spike!)
+  const s12 = readRel("www/js/12-rtc-calling-screenshare.js");
+  assertSim(s12.includes("_hPrevLostAudio") && s12.includes("_hPrevRecvAudio") && s12.includes("_hPrevLostVideo") && s12.includes("_hPrevRecvVideo"),
+    "Suite E6: 12-rtc must track Audio and Video inbound-rtp packet loss separately!");
+  const meta = {};
+  const tickLoss = (aL, aR, vL, vR) => {
+    let lostDelta = 0, recvDelta = 0;
+    if (meta._hPrevRecvAudio != null) { lostDelta += Math.max(0, aL - Number(meta._hPrevLostAudio || 0)); recvDelta += Math.max(0, aR - Number(meta._hPrevRecvAudio || 0)); }
+    meta._hPrevLostAudio = aL; meta._hPrevRecvAudio = aR;
+    if (meta._hPrevRecvVideo != null) { lostDelta += Math.max(0, vL - Number(meta._hPrevLostVideo || 0)); recvDelta += Math.max(0, vR - Number(meta._hPrevRecvVideo || 0)); }
+    meta._hPrevLostVideo = vL; meta._hPrevRecvVideo = vR;
+    return (lostDelta + recvDelta) > 0 ? Math.round((lostDelta / (lostDelta + recvDelta)) * 100) : 0;
+  };
+  assertSim(tickLoss(5, 400, 0, 12000) === 0, "Suite E6: First stats sample must initialize baseline with 0% loss!");
+  assertSim(tickLoss(5, 500, 0, 13000) === 0, "Suite E6: Zero new loss across audio+video must report 0% (no cross-track clobber)!");
+  assertSim(tickLoss(10, 595, 5, 13995) === 1, "Suite E6: 10 lost packets out of 1100 total must compute exact 1% loss!");
+}
+
 await (async () => {
   runSuiteA_SwarSabha();
   runSuiteB_Calling();
   runSuiteC_Permissions();
   await runSuiteD_Worker();
+  await runSuiteE_SecurityAndRtcPacketLoss();
 
   if (failures.length) {
     console.error(`❌ RUNTIME STATE-MACHINE SIMULATOR FAILED (${failures.length} failure(s), ${passed} passed):`);

@@ -1,0 +1,12 @@
+# Kavya Chaupal — Pinned SHA-256 checksums for offline vendor SDK files (www/vendor/)
+# Populate real SHA-256 values after the first clean online fetch by running:
+#   bash scripts/fetch-vendor-sdk.sh --print-hashes
+# Format: <64-hex-sha256-or-PENDING_FIRST_FETCH>  <filename>
+PENDING_FIRST_FETCH  firebase-app-compat.js
+PENDING_FIRST_FETCH  firebase-firestore-compat.js
+PENDING_FIRST_FETCH  firebase-auth-compat.js
+PENDING_FIRST_FETCH  firebase-storage-compat.js
+PENDING_FIRST_FETCH  firebase-messaging-compat.js
+PENDING_FIRST_FETCH  pdf.min.js
+PENDING_FIRST_FETCH  pdf.worker.min.js
+PENDING_FIRST_FETCH  lame.min.js

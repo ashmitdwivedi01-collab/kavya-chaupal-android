@@ -1,0 +1,924 @@
+{
+  "schemaVersion": 2,
+  "appVersion": "1.0.2",
+  "architecturePhase": "Phase 6 Final Seal — 100% Zero-Overwrite (sync/async/arrow/alias/dynamic/object-method)",
+  "css": [
+    {
+      "path": "css/01-core-theme-layout.css",
+      "description": "Core design tokens (:root & night), layout, reader papers, modals & canonical z-index"
+    },
+    {
+      "path": "css/02-social-rtc-swarsabha.css",
+      "description": "Chaupal Social, RTC conference stage, Swar-Sabha overlay & incoming call overlay"
+    },
+    {
+      "path": "css/03-studio-media-shelves.css",
+      "description": "Chaupal Studio Pro stage/HUD, Hall of Fame & horizontal Vidha/Cinematic shelves"
+    },
+    {
+      "path": "css/04-prosody-shabdakosh.css",
+      "description": "Chhand Ganaka, Arooz taqti pills, live rukn bar & Maha-Shabdakosh cards"
+    },
+    {
+      "path": "css/05-native-app-ui.css",
+      "description": "Native appbar, bottom nav, sheets, toasts & responsive mobile polish"
+    }
+  ],
+  "js": [
+    {
+      "path": "js/00-boot-guards-helpers.js",
+      "layer": "boot",
+      "description": "Global guards, KC_LIFECYCLE bus, HTML diff cache, safe encoders & R2 upload",
+      "playSanitized": false,
+      "exportCount": 42
+    },
+    {
+      "path": "js/01a-core-cloud-state.js",
+      "layer": "core",
+      "description": "App state, Edge-KV catalog loader, IDB persistence & Firestore cloudSaveDoc",
+      "playSanitized": false,
+      "exportCount": 32
+    },
+    {
+      "path": "js/01b-core-literature-corner.js",
+      "layer": "core",
+      "description": "Poems feed, Poet directory, My Corner, PDF reader & Manch sub-tabs",
+      "playSanitized": true,
+      "exportCount": 32
+    },
+    {
+      "path": "js/01c-core-calling-social.js",
+      "layer": "core",
+      "description": "Chaupal Social DM/Group chat, permissions & P2P/multi-party calling core",
+      "playSanitized": false,
+      "exportCount": 11
+    },
+    {
+      "path": "js/01d-core-reader-admin-prosody.js",
+      "layer": "core",
+      "description": "Poem Reader modal, Admin Studio CRUD, Approvals & Notifications modal",
+      "playSanitized": false,
+      "exportCount": 20
+    },
+    {
+      "path": "js/02-studio-pro.js",
+      "layer": "studio",
+      "description": "Chaupal Studio Pro camera/canvas/WebAudio DSP mixer, RTMP launcher & Video gallery",
+      "playSanitized": false,
+      "exportCount": 84
+    },
+    {
+      "path": "js/03-push-pdf-master.js",
+      "layer": "push-pdf",
+      "description": "Web push setup banner, offline PDF.js worker loader & poet-to-admin promotion",
+      "playSanitized": true,
+      "exportCount": 19
+    },
+    {
+      "path": "js/04a-chhand-core-catalog.js",
+      "layer": "prosody",
+      "description": "Matrik/Varnik core rules, Ganaka UI & v12.46 pronunciation engine",
+      "playSanitized": false,
+      "exportCount": 21
+    },
+    {
+      "path": "js/04b-chhand-mukt-riddles-jayanti.js",
+      "layer": "prosody",
+      "description": "24 Maapni-Mukt chhands, Admin chhand editor, Riddles, Daily Jayanti & 12 Ghanakshari",
+      "playSanitized": false,
+      "exportCount": 24
+    },
+    {
+      "path": "js/04c-chhand-scientific-engine.js",
+      "layer": "prosody",
+      "description": "v13.60 Unified Scientific Chhand/Prosody Orchestrator & HTML report builder",
+      "playSanitized": false,
+      "exportCount": 2
+    },
+    {
+      "path": "js/05-arooz-taqti-and-guru.js",
+      "layer": "prosody",
+      "description": "Urdu Arooz 185-Bahar taqti engine, live rukn typing bar & Kavya Guru autofix",
+      "playSanitized": false,
+      "exportCount": 21
+    },
+    {
+      "path": "js/06-maha-shabdakosh.js",
+      "layer": "dictionary",
+      "description": "Offline + R2 shard + cloud trilingual Hindi/Sanskrit/Urdu Maha-Shabdakosh",
+      "playSanitized": false,
+      "exportCount": 11
+    },
+    {
+      "path": "js/07-sahitya-vidha-guide.js",
+      "layer": "prosody",
+      "description": "Geet/Navgeet/Vidha evaluator, Awadhi glossary strip & literary guides",
+      "playSanitized": false,
+      "exportCount": 3
+    },
+    {
+      "path": "js/08-covers-neuroai-reader.js",
+      "layer": "covers-ai",
+      "description": "Dual-Tier AI Bhav-Chitra covers, Vault, Neuro-AI chat & Royal Reader typesetting",
+      "playSanitized": false,
+      "exportCount": 81
+    },
+    {
+      "path": "js/09a-diary-voice-engagement.js",
+      "layer": "swarsabha",
+      "description": "Personal Kavya Diary sync, Voice Recitation recorder & poem engagement",
+      "playSanitized": false,
+      "exportCount": 11
+    },
+    {
+      "path": "js/09b-swarsabha-state-recorder.js",
+      "layer": "swarsabha",
+      "description": "Swar-Sabha shared state, WebM/M4A/async-MP3 recorder & studio voice EQ",
+      "playSanitized": false,
+      "exportCount": 10
+    },
+    {
+      "path": "js/09c-swarsabha-sfu-webrtc.js",
+      "layer": "swarsabha",
+      "description": "Cloudflare Realtime SFU & P2P WebRTC audio engine for Swar-Sabha",
+      "playSanitized": false,
+      "exportCount": 5
+    },
+    {
+      "path": "js/09d-swarsabha-rooms-moderation.js",
+      "layer": "swarsabha",
+      "description": "Swar-Sabha room lifecycle, moderation, listener sync & Recents leave token",
+      "playSanitized": false,
+      "exportCount": 79
+    },
+    {
+      "path": "js/09e-swarsabha-ui-renderer.js",
+      "layer": "swarsabha",
+      "description": "Swar-Sabha stage, listener drawer & mobile UI renderer",
+      "playSanitized": false,
+      "exportCount": 5
+    },
+    {
+      "path": "js/09f-video-comments-engagement.js",
+      "layer": "engagement",
+      "description": "Atomic video likes, comment likes, replies & view counter badges",
+      "playSanitized": false,
+      "exportCount": 9
+    },
+    {
+      "path": "js/10-telemetry-ranking-shelves.js",
+      "layer": "telemetry",
+      "description": "Visitor ticker, Hall of Fame rankings, Vidha shelves & Admin live monitor",
+      "playSanitized": false,
+      "exportCount": 22
+    },
+    {
+      "path": "js/11-auth-ota-admin-back.js",
+      "layer": "auth-ota",
+      "description": "Google Auth, Unified Hardware Back, Video player, Admin directory & Hybrid OTA",
+      "playSanitized": true,
+      "exportCount": 52
+    },
+    {
+      "path": "js/12-rtc-calling-screenshare.js",
+      "layer": "rtc",
+      "description": "Conference health tick, HD Stage Canvas screen-share & call recorder",
+      "playSanitized": false,
+      "exportCount": 5
+    },
+    {
+      "path": "js/13-impressions-wizard-prosody-plus.js",
+      "layer": "ux-plus",
+      "description": "IntersectionObserver impressions, Notification Wizard & classical Varnik catalog",
+      "playSanitized": false,
+      "exportCount": 7
+    },
+    {
+      "path": "js/14-native-app-ui.js",
+      "layer": "native-ui",
+      "description": "Native appbar, Global search, Daily sheets, UGC moderation & Account deletion",
+      "playSanitized": false,
+      "exportCount": 18
+    },
+    {
+      "path": "js/15-i18n-dates-orthography.js",
+      "layer": "i18n",
+      "description": "Hindi/English DOM localizer, Panchamakshar orthography & scholarly spell-checker",
+      "playSanitized": false,
+      "exportCount": 28
+    }
+  ],
+  "lifecycleChannels": {
+    "analyzeFullPoemOrText:pipe": {
+      "mode": "pipe",
+      "emitters": [
+        "04c-chhand-scientific-engine.js"
+      ],
+      "listeners": [
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_arooz_taqti_pipe"
+        },
+        {
+          "module": "07-sahitya-vidha-guide.js",
+          "hookId": "07_vidha_geet_pipe"
+        }
+      ]
+    },
+    "buildPoemAnalysisHTML:pipe": {
+      "mode": "pipe",
+      "emitters": [
+        "04c-chhand-scientific-engine.js"
+      ],
+      "listeners": [
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_arooz_taqti_html"
+        },
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_guru_suite_html"
+        },
+        {
+          "module": "07-sahitya-vidha-guide.js",
+          "hookId": "07_vidha_geet_html"
+        }
+      ]
+    },
+    "callSession:ending": {
+      "mode": "emit",
+      "emitters": [
+        "01c-core-calling-social.js"
+      ],
+      "listeners": [
+        {
+          "module": "12-rtc-calling-screenshare.js",
+          "hookId": "12_cleanup_rec_and_screenshare"
+        }
+      ]
+    },
+    "callStage:mediaAttached": {
+      "mode": "emit",
+      "emitters": [
+        "01c-core-calling-social.js"
+      ],
+      "listeners": [
+        {
+          "module": "12-rtc-calling-screenshare.js",
+          "hookId": "12_ensure_media_playing_attach"
+        }
+      ]
+    },
+    "callStage:synced": {
+      "mode": "emit",
+      "emitters": [
+        "01c-core-calling-social.js"
+      ],
+      "listeners": [
+        {
+          "module": "12-rtc-calling-screenshare.js",
+          "hookId": "12_ensure_media_playing_sync"
+        }
+      ]
+    },
+    "closeModal:after": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_sync_modal_open_class"
+        }
+      ]
+    },
+    "closeModal:before": {
+      "mode": "pipe",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_native_sheets_close"
+        }
+      ]
+    },
+    "cloudSaveDoc:before": {
+      "mode": "emit",
+      "emitters": [
+        "01a-core-cloud-state.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "10_telemetry_createdat_log"
+        },
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "11_photo_protection_shield"
+        }
+      ]
+    },
+    "dictSearch:after": {
+      "mode": "emit",
+      "emitters": [
+        "06-maha-shabdakosh.js"
+      ],
+      "listeners": [
+        {
+          "module": "07-sahitya-vidha-guide.js",
+          "hookId": "07_awadhi_badge_relabel"
+        }
+      ]
+    },
+    "formatTimeHi:pipe": {
+      "mode": "pipe",
+      "emitters": [
+        "01a-core-cloud-state.js"
+      ],
+      "listeners": [
+        {
+          "module": "15-i18n-dates-orthography.js",
+          "hookId": "15_i18n_datetime"
+        }
+      ]
+    },
+    "givePoemDaad:before": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "10_interest_daad"
+        }
+      ]
+    },
+    "hideIncomingCallOverlay:after": {
+      "mode": "emit",
+      "emitters": [
+        "01c-core-calling-social.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "03_clear_sys_call_notif"
+        }
+      ]
+    },
+    "kcs16Action:after": {
+      "mode": "emit",
+      "emitters": [
+        "02-studio-pro.js"
+      ],
+      "listeners": [
+        {
+          "module": "02-studio-pro.js",
+          "hookId": "02_ring_overlay_sync"
+        }
+      ]
+    },
+    "kcs16Action:before": {
+      "mode": "pipe",
+      "emitters": [
+        "02-studio-pro.js"
+      ],
+      "listeners": [
+        {
+          "module": "02-studio-pro.js",
+          "hookId": "02_ring_and_cam_debounce"
+        }
+      ]
+    },
+    "openAdminDetail:before": {
+      "mode": "emit",
+      "emitters": [
+        "11-auth-ota-admin-back.js"
+      ],
+      "listeners": [
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_close_daily_sheet"
+        }
+      ]
+    },
+    "openAdminSubmissionPreview:after": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "04a-chhand-core-catalog.js",
+          "hookId": "04_admin_craft_diag"
+        }
+      ]
+    },
+    "openMahaShabdakoshModal:after": {
+      "mode": "emit",
+      "emitters": [
+        "06-maha-shabdakosh.js"
+      ],
+      "listeners": [
+        {
+          "module": "07-sahitya-vidha-guide.js",
+          "hookId": "07_awadhi_strip"
+        }
+      ]
+    },
+    "openPoetProfile:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "telemetry_profile_lastseen"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "profile_honor_badges"
+        },
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "native_ui_profile_close_daily"
+        }
+      ]
+    },
+    "openReader:after": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "04a-chhand-core-catalog.js",
+          "hookId": "reader_chhand_panel"
+        },
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "reader_admin_edit_and_glossary"
+        },
+        {
+          "module": "06-maha-shabdakosh.js",
+          "hookId": "reader_auto_glossary"
+        },
+        {
+          "module": "08-covers-neuroai-reader.js",
+          "hookId": "royal_reader_typesetting"
+        },
+        {
+          "module": "09a-diary-voice-engagement.js",
+          "hookId": "reader_engagement_box"
+        },
+        {
+          "module": "09f-video-comments-engagement.js",
+          "hookId": "reader_comments_enhance"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "reader_honor_badge"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "record_reader_interest"
+        },
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "reader_exact_cover_sync"
+        },
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "native_ui_close_daily_sheet"
+        },
+        {
+          "module": "15-i18n-dates-orthography.js",
+          "hookId": "reader_spelling_dropdown"
+        }
+      ]
+    },
+    "openVideoPlayer:after": {
+      "mode": "emit",
+      "emitters": [
+        "11-auth-ota-admin-back.js"
+      ],
+      "listeners": [
+        {
+          "module": "09f-video-comments-engagement.js",
+          "hookId": "09f_video_engagement_box"
+        }
+      ]
+    },
+    "renderAdminStudio:after": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "10_admin_live_monitor"
+        },
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_ugc_reports_loader"
+        }
+      ]
+    },
+    "renderAll:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "push_home_banner"
+        },
+        {
+          "module": "04a-chhand-core-catalog.js",
+          "hookId": "darbar_metrics_strip"
+        },
+        {
+          "module": "08-covers-neuroai-reader.js",
+          "hookId": "cinematic_showcase"
+        },
+        {
+          "module": "08-covers-neuroai-reader.js",
+          "hookId": "universal_cover_wakeup"
+        },
+        {
+          "module": "09a-diary-voice-engagement.js",
+          "hookId": "nextgen_club_panel"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "telemetry_ticker_lastseen"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "rankings_and_badges"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "shelves_and_missing_covers"
+        }
+      ]
+    },
+    "renderAll:schedule": {
+      "mode": "pipe",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "11_raf_coalesced_render"
+        }
+      ]
+    },
+    "renderDailyJayantiCorner:after": {
+      "mode": "emit",
+      "emitters": [
+        "04b-chhand-mukt-riddles-jayanti.js"
+      ],
+      "listeners": [
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_bday_story_badge"
+        }
+      ]
+    },
+    "renderHomePushSetupBanner:shouldHide": {
+      "mode": "pipe",
+      "emitters": [
+        "03-push-pdf-master.js"
+      ],
+      "listeners": [
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "11_native_or_granted_hide"
+        }
+      ]
+    },
+    "renderKavyaKoshTab:after": {
+      "mode": "emit",
+      "emitters": [
+        "04a-chhand-core-catalog.js"
+      ],
+      "listeners": [
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "kosh_poets_admin_edit"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "kosh_missing_covers"
+        }
+      ]
+    },
+    "renderMatraPane:after": {
+      "mode": "emit",
+      "emitters": [
+        "04a-chhand-core-catalog.js"
+      ],
+      "listeners": [
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "04_v48_mukt_and_admin_btns"
+        },
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "04_v51_ghanakshari_select"
+        },
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_arooz_bahar_select"
+        },
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_live_rukn_bar"
+        },
+        {
+          "module": "06-maha-shabdakosh.js",
+          "hookId": "06_ganak_dict_btn"
+        },
+        {
+          "module": "07-sahitya-vidha-guide.js",
+          "hookId": "07_vidha_and_navgeet"
+        },
+        {
+          "module": "13-impressions-wizard-prosody-plus.js",
+          "hookId": "13_prosody_pillar_bar"
+        },
+        {
+          "module": "13-impressions-wizard-prosody-plus.js",
+          "hookId": "13_extra_varnik_vachik"
+        }
+      ]
+    },
+    "renderMyCorner:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "08-covers-neuroai-reader.js",
+          "hookId": "my_corner_portrait_upgrade"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "my_corner_missing_covers"
+        }
+      ]
+    },
+    "renderNotificationsModal:after": {
+      "mode": "emit",
+      "emitters": [
+        "01d-core-reader-admin-prosody.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "03_web_push_control_panel"
+        },
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "11_native_call_setup_card"
+        }
+      ]
+    },
+    "renderPoetDetail:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "poet_detail_admin_edit"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "poet_detail_missing_covers"
+        }
+      ]
+    },
+    "renderPoetsDirectory:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "master_poet_actions"
+        },
+        {
+          "module": "04b-chhand-mukt-riddles-jayanti.js",
+          "hookId": "poets_dir_admin_edit"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "telemetry_poets_lastseen"
+        },
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "poets_dir_honor_badges"
+        }
+      ]
+    },
+    "renderSpotlight:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "spotlight_missing_cover"
+        }
+      ]
+    },
+    "renderTopAccountBar:after": {
+      "mode": "emit",
+      "emitters": [
+        "08-covers-neuroai-reader.js"
+      ],
+      "listeners": [
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_header_avatar_and_follow"
+        }
+      ]
+    },
+    "renderTopAccountBar:before": {
+      "mode": "emit",
+      "emitters": [
+        "08-covers-neuroai-reader.js"
+      ],
+      "listeners": [
+        {
+          "module": "11-auth-ota-admin-back.js",
+          "hookId": "11_resolve_profile_session"
+        }
+      ]
+    },
+    "renderVideosPane:after": {
+      "mode": "emit",
+      "emitters": [
+        "02-studio-pro.js"
+      ],
+      "listeners": [
+        {
+          "module": "02-studio-pro.js",
+          "hookId": "02_video_card_engagement"
+        },
+        {
+          "module": "09f-video-comments-engagement.js",
+          "hookId": "09f_video_views_pills"
+        }
+      ]
+    },
+    "setManchSub:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "02-studio-pro.js",
+          "hookId": "02_studio_orientation_sync"
+        },
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "14_manch_tile_active"
+        }
+      ]
+    },
+    "showIncomingCallOverlay:after": {
+      "mode": "emit",
+      "emitters": [
+        "01c-core-calling-social.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "03_sys_call_notif"
+        }
+      ]
+    },
+    "showToast:text": {
+      "mode": "pipe",
+      "emitters": [
+        "01a-core-cloud-state.js"
+      ],
+      "listeners": [
+        {
+          "module": "15-i18n-dates-orthography.js",
+          "hookId": "15_i18n_toast_localize"
+        }
+      ]
+    },
+    "switchTab:after": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "02-studio-pro.js",
+          "hookId": "studio_orientation_sync"
+        },
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "arooz_stop_beat"
+        },
+        {
+          "module": "14-native-app-ui.js",
+          "hookId": "native_ui_tab_sync"
+        }
+      ]
+    },
+    "toggleFavorite:before": {
+      "mode": "emit",
+      "emitters": [
+        "01b-core-literature-corner.js"
+      ],
+      "listeners": [
+        {
+          "module": "10-telemetry-ranking-shelves.js",
+          "hookId": "10_interest_fav"
+        }
+      ]
+    },
+    "triggerDeviceSystemNotification:before": {
+      "mode": "emit",
+      "emitters": [
+        "01a-core-cloud-state.js"
+      ],
+      "listeners": [
+        {
+          "module": "03-push-pdf-master.js",
+          "hookId": "03_notif_chime"
+        }
+      ]
+    },
+    "updateMatraResultsOnly:before": {
+      "mode": "emit",
+      "emitters": [
+        "04a-chhand-core-catalog.js"
+      ],
+      "listeners": [
+        {
+          "module": "05-arooz-taqti-and-guru.js",
+          "hookId": "05_live_rukn_bar_sync"
+        }
+      ]
+    }
+  },
+  "nativeBridges": {
+    "baseActivity": "native-src/android/java/BaseMainActivity.java",
+    "directOnlyBridges": [
+      "KCAppUpdater"
+    ],
+    "directOnlyMethods": {
+      "KCNativeNotify": [
+        "requestBatteryUnrestricted"
+      ]
+    },
+    "playBridgeMethodCounts": {
+      "KCAndroidAudio": 15,
+      "KCAndroidMedia": 8,
+      "KCAndroidOrientation": 1,
+      "KCAndroidRtmpLive": 6,
+      "KCNativeNotify": 13,
+      "KCPlayUpdate": 4
+    },
+    "directBridgeMethodCounts": {
+      "KCAndroidAudio": 15,
+      "KCAndroidMedia": 8,
+      "KCAndroidOrientation": 1,
+      "KCAndroidRtmpLive": 6,
+      "KCAppUpdater": 6,
+      "KCNativeNotify": 14
+    },
+    "playOnlyBridges": [
+      "KCPlayUpdate"
+    ]
+  },
+  "budgets": {
+    "maxGlobalWindowOverwrites": 0,
+    "maxDuplicateTopCssSelectors": 0,
+    "maxCssImportantCount": 630,
+    "maxCssTotalBytes": 275000,
+    "maxPlayMainActivityLines": 30,
+    "maxDirectMainActivityLines": 600,
+    "maxSingleJsModuleLines": 7500
+  }
+}

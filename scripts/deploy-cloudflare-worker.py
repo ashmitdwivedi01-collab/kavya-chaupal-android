@@ -11,6 +11,8 @@ Kavya Chaupal — Zero-Wipe Automatic Cloudflare Worker Deployer
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import time
 import urllib.error
@@ -25,9 +27,9 @@ API_TOKEN = (os.environ.get("CLOUDFLARE_API_TOKEN") or "").strip()
 REQUIRED_CRON = "0 */6 * * *"
 
 
-def cf_request(method, url, headers=None, data=None, timeout=30):
+def cf_request(method, url, headers=None, data=None, timeout=30, send_auth=True):
     hdrs = {"User-Agent": "KavyaChaupal-WorkerDeployer/1.0.1"}
-    if API_TOKEN:
+    if send_auth and API_TOKEN:
         hdrs["Authorization"] = f"Bearer {API_TOKEN}"
     if headers:
         hdrs.update(headers)
@@ -77,7 +79,13 @@ def validate_worker_file(path):
         raise SystemExit(f"ERROR: Worker file suspiciously small ({len(raw)} bytes) — aborting to protect live Worker!")
     if "export default" not in txt or "async fetch" not in txt:
         raise SystemExit("ERROR: Worker file missing ES module 'export default' or 'async fetch'!")
-    m_svc = re.search(r'service:"([^"]+)"', txt)
+    # [v197 PRE-DEPLOY NODE SYNTAX CHECK]: Verify worker.js compiles cleanly before uploading!
+    # [v205 ES-MODULE NODE --CHECK]: Use --input-type=module so Node 18/20/22/24 all validate ES module export default!
+    if shutil.which("node"):
+        chk = subprocess.run(["node", "--input-type=module", "--check"], input=txt, capture_output=True, text=True)
+        if chk.returncode != 0:
+            raise SystemExit(f"ERROR: node --input-type=module --check failed on {path}:\n{chk.stderr or chk.stdout}")
+    m_svc = re.search(r'service\s*:\s*"([^"]+)"', txt)
     svc_tag = m_svc.group(1) if m_svc else "unknown"
     print(f"Worker file verified: {path} ({len(raw):,} bytes, {len(txt.splitlines())} lines, service={svc_tag})")
     return raw, svc_tag
@@ -98,7 +106,7 @@ def main():
 
     # 1. Pre-deploy snapshot of live Worker health (for post-deploy regression check)
     print(f"\n[1/4] Checking live Worker health before deploy ({WORKER_URL})...")
-    pre_st, pre_health = cf_request("GET", WORKER_URL + "/", headers={"Authorization": ""}, timeout=12)
+    pre_st, pre_health = cf_request("GET", WORKER_URL + "/", timeout=12, send_auth=False)
     if pre_st == 200 and isinstance(pre_health, dict) and pre_health.get("ok"):
         print(f"  Pre-deploy live: service={pre_health.get('service')}, configured={pre_health.get('configured')}, "
               f"AI={pre_health.get('cfAiBound')}, KV={pre_health.get('cfKvBound')}, R2={pre_health.get('cfR2Bound')}")
@@ -180,16 +188,20 @@ def main():
 
     # 4. Live Post-Deploy Health & Zero-Binding-Loss Verification!
     print(f"\n[4/4] Verifying live deployment at {WORKER_URL}/ ...")
-    time.sleep(2)
-    post_st, post_health = cf_request("GET", WORKER_URL + "/", headers={"Authorization": ""}, timeout=15)
+    post_st, post_health = 0, {}
+    for _try in range(3):
+        time.sleep(2)
+        post_st, post_health = cf_request("GET", f"{WORKER_URL}/?t={int(time.time())}", timeout=15, send_auth=False)
+        if post_st == 200 and isinstance(post_health, dict) and post_health.get("ok"):
+            break
     if post_st != 200 or not isinstance(post_health, dict) or not post_health.get("ok"):
-        raise SystemExit(f"ERROR: Post-deploy health check failed (HTTP {post_st}): {str(post_health)[:300]}")
+        raise SystemExit(f"ERROR: Post-deploy health check failed after 3 attempts (HTTP {post_st}): {str(post_health)[:300]}")
 
     print(f"  Live Worker OK! service={post_health.get('service')}, configured={post_health.get('configured')}, "
-          f"AI={post_health.get('cfAiBound')}, KV={post_health.get('cfKvBound')}, R2={post_health.get('cfR2Bound')}")
+          f"AI={post_health.get('cfAiBound')}, KV={post_health.get('cfKvBound')}, R2={post_health.get('cfR2Bound')}, SFU={post_health.get('cfRealtimeSfuBound')}")
 
     # Strict regression check against pre-deploy live bindings
-    for key in ("configured", "cfAiBound", "cfKvBound", "cfR2Bound"):
+    for key in ("configured", "cfAiBound", "cfKvBound", "cfR2Bound", "cfRealtimeSfuBound"):
         if pre_health.get(key) is True and post_health.get(key) is not True:
             raise SystemExit(f"CRITICAL REGRESSION: Binding/Secret '{key}' was TRUE before deploy but is now FALSE!")
 

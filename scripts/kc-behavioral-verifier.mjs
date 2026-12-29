@@ -54,7 +54,7 @@ function runSuite1_I18nDatesPanchamakshar() {
   const pCases = [
     ["हिंदी काव्य मंच पर संगीत और छंद का संदेश", "हिन्दी काव्य मञ्च पर सङ्गीत और छन्द का सन्देश"],
     ["कुंडलिया की पंक्तियाँ और तुकांत संपन्न हुए", "कुण्डलिया की पङ्क्तियाँ और तुकान्त सम्पन्न हुए"],
-    ["बंद करें • तुरंत निमंत्रण भेजें • अंताक्षरी व श्रृंगार", "बन्द करें • तुरन्त निमन्त्रण भेजें • अन्ताक्षरी व शृङ्गार"],
+    ["बंद करें • तुरंत निमंत्रण भेजें • अंताक्षरी व श्रृंगार", "बन्द करें • तुरन्त निमन्त्रण भेजें • अन्त्याक्षरी व शृङ्गार"],
     ["श्रद्धांजलि • जयंती • लंबित संख्या • पसंद • केंद्र", "श्रद्धाञ्जलि • जयन्ती • लम्बित सङ्ख्या • पसन्द • केन्द्र"],
     ["संवाद संस्था संस्कृति संस्करण संसार संशोधन संवेदना अंश वंश सिंह", "संवाद संस्था संस्कृति संस्करण संसार संशोधन संवेदना अंश वंश सिंह"],
     ["रिकॉर्डिंग लिंक सिंक इंजन सेटिंग्स बैकग्राउंड कमेंट", "रिकॉर्डिंग लिंक सिंक इंजन सेटिंग्स बैकग्राउंड कमेंट"]
@@ -73,6 +73,8 @@ function runSuite1_I18nDatesPanchamakshar() {
     ["बांधव ने बांध बांधकर सांपों और सांप्रदायिक विष से बचाया", "बान्धव ने बाँध बाँधकर साँपों और साम्प्रदायिक विष से बचाया", "हिन्दी"],
     ["मांगलिक कार्य में मांग, आंचलिक साहित्य में आंचल, कांचन महल में कांच", "माङ्गलिक कार्य में माँग, आञ्चलिक साहित्य में आँचल, काञ्चन महल में काँच", "हिन्दी"],
     ["पांचाली ने पांच दीप जलाए, सांसारिक मोह छोड़ गहरी सांस ली", "पाञ्चाली ने पाँच दीप जलाए, सांसारिक मोह छोड़ गहरी साँस ली", "हिन्दी"],
+    ["मैं करूंगा, जाऊंगा, कहूंगा, दूंगा, लूंगा और लिखूंगा", "मैं करूँगा, जाऊँगा, कहूँगा, दूँगा, लूँगा और लिखूँगा", "हिन्दी"],
+    ["गूंगा बालक और मेरे बांधवों का बांधव्य", "गूँगा बालक और मेरे बान्धवों का बान्धव्य", "हिन्दी"],
     ["प्रचंड ब्रह्मांड में अखंड आनंद, वसंत, सौंदर्य, श्रृंगार और रवींद्र", "प्रचण्ड ब्रह्माण्ड में अखण्ड आनन्द, वसन्त, सौन्दर्य, शृङ्गार और रवीन्द्र", "हिन्दी"],
     ["कविताएं लिखूं, नदियां गाएं, वहां जाऊं और कहूं", "कविताएँ लिखूँ, नदियाँ गाएँ, वहाँ जाऊँ और कहूँ", "हिन्दी"],
     ["नींद में गेंद खींच, सींच, ईंट, होंठ, सोंधी गोंद, भैंस और कैंची", "नींद में गेंद खींच, सींच, ईंट, होंठ, सोंधी गोंद, भैंस और कैंची", "हिन्दी"],
@@ -326,6 +328,26 @@ function runSuite2_TukantQafiya() {
     "मिट जाएँ सब मन के गिले"
   ], "मुक्तक");
   assertOk(muktakGood.issues.length === 0, `Valid Muktak मिले/खिले/गिले should have 0 issues, got ${JSON.stringify(muktakGood.issues)}`);
+
+  // [v184 AROOZ & CHHAND UNIT TESTS]:
+  const L = ctx.KC_AROOZ_API.LEX;
+  for (const kw of ["आकर", "जाकर", "पाकर", "खोकर", "रोकर"]) {
+    assertOk(JSON.stringify(L[kw]) === '["22"]', `AROOZ_LEX[${kw}] must be ["22"], got ${JSON.stringify(L[kw])}`);
+  }
+  assertOk(JSON.stringify(L["हँसना"]) === '["2d"]' && JSON.stringify(L["फँसना"]) === '["2d"]', "हँसना/फँसना must be ['2d']");
+  assertOk(JSON.stringify(L["समझिए"]) === '["21d"]', "समझिए must be ['21d']");
+  const maj = ctx.KC_AROOZ_API.BAHAR_BY_ID["rb_hazaj_musaddas_majboob"];
+  assertOk(maj && maj.example.includes("बुलाती है मगर जाने का नईं"), "rb_hazaj_musaddas_majboob must have exact Rahat Indori sher");
+  for (const lnM of maj.example.split("\n")) {
+    const rM = ctx.KC_AROOZ_API.matchLine(ctx.KC_AROOZ_API.tokenizeLine(lnM), maj);
+    assertOk(rM && rM.ok === true, `rb_hazaj_musaddas_majboob scansion failed for: ${lnM}`);
+  }
+  const missing90 = ctx.KC_AROOZ_API.BAHARS.filter(b => b.prio >= 90 && (!b.example || !b.example.includes("\n")));
+  assertOk(missing90.length === 0, `prio>=90 Bahars missing 2-line examples: ${missing90.map(x => x.id).join(",")}`);
+  const izFix = ctx.kcReplaceWordByExactSpan("दिल-ए-नादाँ तुझे हुआ क्या है", 0, "दिल", "मन");
+  assertOk(izFix === "मन-ए-नादाँ तुझे हुआ क्या है", `Hyphenated izafat fix failed: ${izFix}`);
+  const subSafe = ctx.kcReplaceWordByExactSpan("आसमान पर मान है मान का", 4, "मान", "शान");
+  assertOk(subSafe === "आसमान पर मान है शान का", `Substring-safe span replace failed: ${subSafe}`);
 }
 
 /* ============================================================================
@@ -451,11 +473,129 @@ function runSuite4_PermanentCoverLaw() {
   }
 }
 
+
+/* ============================================================================
+   SUITE 5: PRECISION SHABDAKOSH (06-maha-shabdakosh.js v190+)
+   ============================================================================ */
+function runSuite5_PrecisionShabdakosh() {
+  const s06 = readRel("www/js/06-maha-shabdakosh.js");
+  let lastHtml = "";
+  const outBox = { get innerHTML() { return lastHtml; }, set innerHTML(v) { lastHtml = String(v || ""); } };
+  const ctxObj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    document: {
+      readyState: "complete",
+      getElementById: (id) => (id === "kc-dict-results-box" ? outBox : null),
+      querySelector: () => null,
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      createElement: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, appendChild: () => {} })
+    },
+    state: { poems: [], poets: [], currentUser: null },
+    setTimeout: () => 0,
+    clearTimeout: () => {},
+    fetch: () => Promise.resolve({ ok: false, json: () => Promise.resolve(null) }),
+    console
+  };
+  ctxObj.window = ctxObj;
+  const ctx = vm.createContext(ctxObj);
+  vm.runInContext(s06, ctx);
+  assertOk(typeof ctx.runDictSearchNow === "function", "Suite 5: window.runDictSearchNow must be exported!");
+  assertOk(Boolean(ctx.KC_MAHA_DICT_API && typeof ctx.KC_MAHA_DICT_API.lookupLocal === "function"), "Suite 5: KC_MAHA_DICT_API.lookupLocal missing!");
+  if (ctx.KC_MAHA_DICT_API && typeof ctx.runDictSearchNow === "function") {
+    const cases = [["उतिष्ठ", "उत्तिष्ठ"], ["कवित्री", "कवयित्री"], ["श्रृंगार", "शृङ्गार"]];
+    for (const [q, expWord] of cases) {
+      const hit = ctx.KC_MAHA_DICT_API.lookupLocal(q);
+      assertOk(Boolean(hit && hit.word === expWord), `Suite 5 lookupLocal("${q}") expected "${expWord}", got "${hit && hit.word}"`);
+      lastHtml = "";
+      ctx.runDictSearchNow(q, false);
+      assertOk(lastHtml.includes(expWord), `Suite 5 runDictSearchNow("${q}") must render "${expWord}" card!`);
+    }
+  }
+}
+
+
+/* ============================================================================
+   SUITE 6: v205 HARDENING SUITE (i18n SKIP_SELECTOR + ZERO-FP SPELL + DICT OVERRIDE + AROOZ ORIG-LINE AUTOFIX)
+   ============================================================================ */
+function runSuite6_HardeningInvariants() {
+  // 6A. Module 15 SKIP_SELECTOR & Zero-FP classical words (संकर, कैलास, कोसल, सन्मुख)
+  const s15 = readRel("www/js/15-i18n-dates-orthography.js");
+  for (const sel of [".kc-dict-meaning", ".kc-dict-syn-chip", ".kc-hof-name", ".kc-card-excerpt-teaser"]) {
+    assertOk(s15.includes(sel), `Suite 6A: SKIP_SELECTOR in 15 must protect ${sel}!`);
+  }
+  const ctx15Obj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    document: { readyState: "complete", hidden: false, addEventListener: () => {}, documentElement: { setAttribute: () => {} }, getElementById: () => null, body: null },
+    setTimeout: () => 0, clearTimeout: () => {}, console
+  };
+  ctx15Obj.window = ctx15Obj;
+  const ctx15 = vm.createContext(ctx15Obj);
+  vm.runInContext(s15, ctx15);
+  const classicSample = "संकर बीज, कैलास शिखर, कोसल राज्य और प्रभु के सन्मुख खड़ा हूँ।";
+  const fpIssues = ctx15.kcAnalyzePoemSpelling("", classicSample, "हिन्दी", "suite6_fp_test") || [];
+  assertOk(fpIssues.length === 0, `Suite 6B: Classical words (संकर, कैलास, कोसल, सन्मुख) must yield 0 spelling FPs (got ${JSON.stringify(fpIssues)})`);
+
+  // 6C. Module 06 adminVerified override on verified DICT entry + forceOnline on HIGH_PRECISION_ENTRIES
+  const s06 = readRel("www/js/06-maha-shabdakosh.js");
+  let boxHtml6 = "";
+  let fetchCalled6 = false;
+  const outBox6 = { dataset: {}, get innerHTML() { return boxHtml6; }, set innerHTML(v) { boxHtml6 = String(v || ""); } };
+  const ctx06Obj = {
+    localStorage: { getItem: () => null, setItem: () => {} },
+    addEventListener: () => {},
+    document: {
+      readyState: "complete",
+      getElementById: (id) => (id === "kc-dict-results-box" ? outBox6 : null),
+      querySelector: () => null, querySelectorAll: () => [], addEventListener: () => {},
+      createElement: () => ({ style: {}, classList: { add: () => {}, remove: () => {} }, setAttribute: () => {}, appendChild: () => {} })
+    },
+    state: { poems: [], poets: [], currentUser: null },
+    setTimeout: () => 0, clearTimeout: () => {},
+    fetch: () => { fetchCalled6 = true; return Promise.resolve({ ok: false, json: () => Promise.resolve(null) }); },
+    console
+  };
+  ctx06Obj.window = ctx06Obj;
+  const ctx06 = vm.createContext(ctx06Obj);
+  vm.runInContext(s06, ctx06);
+  ctx06.kcApplyCloudShabdakosh([{ word: "कवि", meaning: "एडमिन संशोधित अर्थ", origin: "सं", adminVerified: true }], true);
+  const editedKavi = ctx06.KC_MAHA_DICT_API.lookupLocal("कवि");
+  assertOk(Boolean(editedKavi && editedKavi.m === "एडमिन संशोधित अर्थ"), `Suite 6C1: adminVerified:true must override verified DICT entry (got "${editedKavi && editedKavi.m}")`);
+  ctx06.runDictSearchNow("उत्तिष्ठ", true);
+  assertOk(boxHtml6.includes("kc-dict-live-slot") || fetchCalled6, "Suite 6C2: runDictSearchNow(q, true) must allow forceOnline on HIGH_PRECISION_ENTRIES!");
+
+  // 6D. Module 05 kcApplyAutoFixToLine exact origLineIndex (no shift when title + poet header present!)
+  const s05 = readRel("www/js/05-arooz-taqti-and-guru.js");
+  const mRep = s05.match(/(function kcReplaceWordByExactSpan\([\s\S]*?\n  \})/);
+  const mFix = s05.match(/(window\.kcApplyAutoFixToLine = function\([\s\S]*?\n  \};)/);
+  assertOk(Boolean(mRep && mFix), "Suite 6D: Could not extract kcApplyAutoFixToLine from 05-arooz-taqti-and-guru.js");
+  if (mRep && mFix) {
+    const mockTa = { value: "शीर्षक: चाँदनी रात\n— राहुल द्विवेदी 'स्मित'\n\nदिल में बहुत दर्द है यारो\nशाम सवेरे याद आती है" };
+    const ctx05Obj = {
+      document: { getElementById: (id) => (id === "matra-textarea-input" ? mockTa : null) },
+      state: { matraInput: mockTa.value },
+      updateMatraResultsOnly: () => {},
+      showToast: () => {}
+    };
+    ctx05Obj.window = ctx05Obj;
+    const ctx05 = vm.createContext(ctx05Obj);
+    vm.runInContext(mRep[1] + "\n" + mFix[1], ctx05);
+    ctx05.kcApplyAutoFixToLine(0, 2, encodeURIComponent("बहुत"), encodeURIComponent("बड़ा"), 3);
+    const outLines = mockTa.value.split("\n");
+    assertOk(outLines[0] === "शीर्षक: चाँदनी रात" && outLines[3] === "दिल में बड़ा दर्द है यारो",
+      `Suite 6D: kcApplyAutoFixToLine must patch exact origLineIndex=3 without touching title header (got line0="${outLines[0]}", line3="${outLines[3]}")`);
+  }
+}
+
 await (async () => {
   runSuite1_I18nDatesPanchamakshar();
   runSuite2_TukantQafiya();
   await runSuite3_WebmFinalizer();
   runSuite4_PermanentCoverLaw();
+  runSuite5_PrecisionShabdakosh();
+  runSuite6_HardeningInvariants();
   if (failures.length) {
     console.error(`❌ KAVYA CHAUPAL BEHAVIORAL VERIFIER FAILED (${failures.length} failure(s), ${passed} passed):`);
     for (const f of failures) console.error("  - " + f);

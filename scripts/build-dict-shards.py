@@ -19,10 +19,26 @@ ZERO API keys, ZERO LLM neuron burn, and ZERO daily quota limits!
 import argparse, json, os, re
 
 DEVA_RE = re.compile(r"[\u0900-\u097F]")
+SHARD_LETTER_RE = re.compile(r"^[\u0904-\u0939]$")
 URDU_NUQTA_RE = re.compile(r"(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])")
+JUNK_GLOSS_RE = re.compile(r"(?:\balternative\s+spelling\s+of\b|\binflection\s+of\b|\bform\s+of\b|https?://)", re.I)
+NUQTA_DECOMP_MAP = {
+    "\u0958": "क\u093C", "\u0959": "ख\u093C", "\u095A": "ग\u093C", "\u095B": "ज\u093C",
+    "\u095C": "ड\u093C", "\u095D": "ढ\u093C", "\u095E": "फ\u093C", "\u095F": "य\u093C",
+}
+
+def norm_nuq(s):
+    out = str(s or "")
+    for k, v in NUQTA_DECOMP_MAP.items():
+        if k in out:
+            out = out.replace(k, v)
+    return out
+
+def strip_nuqta(s):
+    return norm_nuq(s).replace("\u093C", "").strip()
 
 def clean_str(s):
-    return re.sub(r"\s+", " ", str(s or "")).strip()
+    return re.sub(r"\s+", " ", norm_nuq(s)).strip()
 
 def add_word(shards, word, meaning, origin, s_list, h_list, u_list, antonym=""):
     w = clean_str(word)
@@ -30,6 +46,8 @@ def add_word(shards, word, meaning, origin, s_list, h_list, u_list, antonym=""):
     if not w or not m or len(w) > 40 or not DEVA_RE.search(w):
         return
     ch = w[0]
+    if not SHARD_LETTER_RE.match(ch):
+        return
     bucket = shards.setdefault(ch, {})
     cur = bucket.get(w)
     if not cur:
@@ -51,8 +69,12 @@ def add_word(shards, word, meaning, origin, s_list, h_list, u_list, antonym=""):
                     arr.append(v)
         if not cur.get("a") and antonym:
             cur["a"] = clean_str(antonym)[:60]
+    # [v205 NUQTA-STRIPPED SHARD ALIAS]: Index under stripped key (without clobbering distinct base word) for 0ms lookup!
+    stripped = strip_nuqta(w)
+    if stripped and stripped != w and stripped not in bucket:
+        bucket[stripped] = bucket[w]
 
-def parse_kaikki_jsonl(path, default_origin, shards):
+def parse_kaikki_jsonl(path, default_origin, shards, allow_english_gloss=False):
     if not path or not os.path.exists(path):
         return 0
     count = 0
@@ -74,7 +96,7 @@ def parse_kaikki_jsonl(path, default_origin, shards):
             for sn in senses:
                 for g in (sn.get("glosses") or []):
                     gc = clean_str(g)
-                    if gc and len(gc) >= 2 and gc not in glosses and len(glosses) < 3:
+                    if gc and len(gc) >= 2 and (allow_english_gloss or DEVA_RE.search(gc)) and not JUNK_GLOSS_RE.search(gc) and gc not in glosses and len(glosses) < 3:
                         glosses.append(gc)
                 for sy in (sn.get("synonyms") or []):
                     sw = clean_str(sy.get("word") if isinstance(sy, dict) else sy)
@@ -87,8 +109,8 @@ def parse_kaikki_jsonl(path, default_origin, shards):
             if not glosses:
                 continue
             u_syns = [x for x in syns if URDU_NUQTA_RE.search(x)]
-            h_syns = [x for x in syns if x not in u_syns]
-            s_syns = syns[:6] if default_origin == "सं" else []
+            s_syns = [x for x in syns if x not in u_syns][:6] if default_origin == "सं" else []
+            h_syns = [] if default_origin == "सं" else [x for x in syns if x not in u_syns]
             add_word(shards, word, "; ".join(glosses), default_origin, s_syns, h_syns, u_syns, " / ".join(ants[:2]))
             count += 1
     return count
@@ -99,12 +121,13 @@ def main():
     ap.add_argument("--sa", default="", help="Sanskrit Wiktionary / Kaikki JSONL path")
     ap.add_argument("--ur", default="", help="Urdu Wiktionary / Kaikki JSONL path")
     ap.add_argument("--out", default="dict_shards", help="Output shard directory")
+    ap.add_argument("--allow-english-gloss", action="store_true", default=False, help="Allow non-Devanagari/English glosses")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     shards = {}
-    c_hi = parse_kaikki_jsonl(args.hi, "हिं", shards)
-    c_sa = parse_kaikki_jsonl(args.sa, "सं", shards)
-    c_ur = parse_kaikki_jsonl(args.ur, "उ", shards)
+    c_hi = parse_kaikki_jsonl(args.hi, "हिं", shards, args.allow_english_gloss)
+    c_sa = parse_kaikki_jsonl(args.sa, "सं", shards, args.allow_english_gloss)
+    c_ur = parse_kaikki_jsonl(args.ur, "उ", shards, args.allow_english_gloss)
     total = 0
     for ch, bucket in sorted(shards.items()):
         out_p = os.path.join(args.out, f"{ch}.json")
