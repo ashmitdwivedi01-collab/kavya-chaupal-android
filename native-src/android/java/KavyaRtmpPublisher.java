@@ -14,13 +14,18 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
+import android.os.Build;
+import java.util.concurrent.locks.ReentrantLock;
+import javax.net.ssl.HttpsURLConnection;
 import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLPeerUnverifiedException;
 import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 
@@ -93,11 +98,15 @@ public class KavyaRtmpPublisher {
     private final AtomicBoolean running = new AtomicBoolean(false);
     private final AtomicBoolean isLiveNow = new AtomicBoolean(false);
     private final AtomicBoolean fatalAuthError = new AtomicBoolean(false);
+    private final AtomicBoolean stoppedEmitted = new AtomicBoolean(false);
     private final AtomicLong totalBytesSent = new AtomicLong(0L);
     private final AtomicLong windowBytesSent = new AtomicLong(0L);
     private final AtomicLong droppedVideoFrames = new AtomicLong(0L);
     private final LinkedBlockingQueue<FlvPacket> queue = new LinkedBlockingQueue<>(MAX_QUEUE_SIZE);
-    private final Object writeLock = new Object();
+    // [v193 DEADLOCK-FREE WRITELOCK & STALLED-WRITE WATCHDOG]: ReentrantLock allows bounded 400ms tryLock in stop()!
+    private final ReentrantLock writeLock = new ReentrantLock();
+    private volatile long writeStartedAtMs = 0L;
+    private volatile Thread writeWatchdogThread = null;
 
     private volatile byte[] cachedAvcSeqHeader = null;
     private volatile byte[] cachedAacSeqHeader = null;
@@ -162,30 +171,61 @@ public class KavyaRtmpPublisher {
         if (seqHeader != null && seqHeader.length > 2) this.cachedAacSeqHeader = seqHeader;
     }
 
+    // [v193 SMART LATEST-GOP CONGESTION DROP]: Keeps audio + ONLY latest keyframe GOP; if none exists, drops old video & requests clean keyframe!
     public void enqueueMedia(FlvPacket pkt) {
         if (!running.get() || !isLiveNow.get() || pkt == null || pkt.data == null) return;
         if (queue.size() >= MAX_QUEUE_SIZE - 4) {
-            if (pkt.type == 9 && !pkt.isKeyOrSeq) {
-                droppedVideoFrames.incrementAndGet();
-                return;
-            }
             List<FlvPacket> drain = new ArrayList<>();
             queue.drainTo(drain);
-            boolean keepRest = false;
-            for (FlvPacket p : drain) {
-                if (p.type == 8) {
-                    queue.offer(p);
-                } else if (p.isKeyOrSeq) {
-                    keepRest = true;
-                    queue.offer(p);
-                } else if (keepRest) {
-                    queue.offer(p);
-                } else {
-                    droppedVideoFrames.incrementAndGet();
+            int lastKeyIdx = -1;
+            for (int i = drain.size() - 1; i >= 0; i--) {
+                FlvPacket p = drain.get(i);
+                if (p != null && p.type == 9 && p.isKeyOrSeq) {
+                    lastKeyIdx = i;
+                    break;
+                }
+            }
+            if (lastKeyIdx > 0) {
+                for (int i = 0; i < drain.size(); i++) {
+                    FlvPacket p = drain.get(i);
+                    if (p == null) continue;
+                    if (p.type == 8 || i >= lastKeyIdx) {
+                        queue.offer(p);
+                    } else {
+                        droppedVideoFrames.incrementAndGet();
+                    }
+                }
+            } else {
+                long newestAudioTs = -1L;
+                for (int i = drain.size() - 1; i >= 0; i--) {
+                    FlvPacket p = drain.get(i);
+                    if (p != null && p.type == 8) { newestAudioTs = p.timestampMs; break; }
+                }
+                for (int i = 0; i < drain.size(); i++) {
+                    FlvPacket p = drain.get(i);
+                    if (p == null) continue;
+                    if (p.type == 8) {
+                        if (newestAudioTs < 0L || (newestAudioTs - p.timestampMs) <= 1500L) queue.offer(p);
+                    } else {
+                        droppedVideoFrames.incrementAndGet();
+                    }
+                }
+                waitingForKeyAfterConnect = true;
+                if (listener != null) {
+                    try { listener.onNeedKeyframe(id); } catch (Throwable ignored) {}
                 }
             }
         }
-        if (!queue.offer(pkt) && pkt.type == 9) {
+        if (pkt.type == 9 && !pkt.isKeyOrSeq && waitingForKeyAfterConnect) {
+            droppedVideoFrames.incrementAndGet();
+            return;
+        }
+        // [v207 INSTANT KEYFRAME UNBLOCK]: Clear waitingForKeyAfterConnect immediately once keyframe enters queue!
+        if (queue.offer(pkt)) {
+            if (pkt.type == 9 && pkt.isKeyOrSeq && waitingForKeyAfterConnect) {
+                waitingForKeyAfterConnect = false;
+            }
+        } else if (pkt.type == 9) {
             droppedVideoFrames.incrementAndGet();
         }
     }
@@ -193,6 +233,7 @@ public class KavyaRtmpPublisher {
     public void start() {
         if (running.getAndSet(true)) return;
         fatalAuthError.set(false);
+        stoppedEmitted.set(false);
         workerThread = new Thread(this::runLifecycleLoop, "KavyaRtmp-" + id);
         workerThread.setDaemon(true);
         workerThread.start();
@@ -205,7 +246,7 @@ public class KavyaRtmpPublisher {
             return;
         }
         isLiveNow.set(false);
-        emitStatus("stopped", "बंद");
+        if (stoppedEmitted.compareAndSet(false, true)) emitStatus("stopped", "बंद");
         final Thread wt = workerThread;
         final Socket sRef = socket;
         final OutputStream outRef = outStream;
@@ -216,23 +257,34 @@ public class KavyaRtmpPublisher {
         outStream = null;
         queue.clear();
         if (wt != null) wt.interrupt();
-        // Perform graceful FCUnpublish/deleteStream + socket close off the UI thread (zero NetworkOnMainThreadException!)
+        stopWriteWatchdog();
+        // [v193 ZERO-DEADLOCK STOP]: Bound writeLock wait to 400ms & ALWAYS close socket even if worker write is stalled!
         Thread closer = new Thread(() -> {
+            if (sRef != null) {
+                try { sRef.setSoTimeout(1500); } catch (Throwable ignored) {}
+            }
             if (outRef != null && keyRef != null && !keyRef.isEmpty()) {
+                boolean gotLock = false;
                 try {
-                    ByteArrayOutputStream amf = new ByteArrayOutputStream();
-                    amfWriteString(amf, "FCUnpublish");
-                    amfWriteNumber(amf, 0.0);
-                    amfWriteNull(amf);
-                    amfWriteString(amf, keyRef);
-                    sendChunkedOn(outRef, 3, 0L, 20, 0, amf.toByteArray());
-                    amf.reset();
-                    amfWriteString(amf, "deleteStream");
-                    amfWriteNumber(amf, 0.0);
-                    amfWriteNull(amf);
-                    amfWriteNumber(amf, (double) sidRef);
-                    sendChunkedOn(outRef, 3, 0L, 20, 0, amf.toByteArray());
-                } catch (Throwable ignored) {}
+                    gotLock = writeLock.tryLock(400L, TimeUnit.MILLISECONDS);
+                    if (gotLock) {
+                        ByteArrayOutputStream amf = new ByteArrayOutputStream();
+                        amfWriteString(amf, "FCUnpublish");
+                        amfWriteNumber(amf, 0.0);
+                        amfWriteNull(amf);
+                        amfWriteString(amf, keyRef);
+                        sendChunkedOn(outRef, 3, 0L, 20, 0, amf.toByteArray());
+                        amf.reset();
+                        amfWriteString(amf, "deleteStream");
+                        amfWriteNumber(amf, 0.0);
+                        amfWriteNull(amf);
+                        amfWriteNumber(amf, (double) sidRef);
+                        sendChunkedOn(outRef, 3, 0L, 20, 0, amf.toByteArray());
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (gotLock) { try { writeLock.unlock(); } catch (Throwable ignored) {} }
+                }
             }
             if (sRef != null) {
                 try { sRef.close(); } catch (Throwable ignored) {}
@@ -255,7 +307,8 @@ public class KavyaRtmpPublisher {
     private ParsedUrl parseRtmpUrl(String server, String key) throws IOException {
         if (server == null || server.isEmpty()) throw new IOException("RTMP सर्वर पता रिक्त है।");
         String s = server.trim();
-        if (!s.startsWith("rtmp://") && !s.startsWith("rtmps://")) {
+        String sLow = s.toLowerCase(Locale.ROOT);
+        if (!sLow.startsWith("rtmp://") && !sLow.startsWith("rtmps://")) {
             throw new IOException("पता rtmp:// या rtmps:// से शुरू होना चाहिए।");
         }
         URI uri;
@@ -277,9 +330,14 @@ public class KavyaRtmpPublisher {
         String rawQuery = uri.getRawQuery();
         boolean hasQuery = rawQuery != null && !rawQuery.isEmpty();
 
-        if (key != null && !key.isEmpty()) {
-            p.app = rawPath;
-            p.streamKey = key.trim();
+        // [v193 QUERY-SAFE & DEDUPED RTMP URL PARSER]: Preserve ?query in app/tcUrl & never duplicate streamKey if already in server path!
+        String kTrim = (key != null) ? key.trim() : "";
+        if (!kTrim.isEmpty()) {
+            if (rawPath.endsWith("/" + kTrim)) {
+                rawPath = rawPath.substring(0, rawPath.length() - (kTrim.length() + 1));
+            }
+            p.app = rawPath + (hasQuery ? ("?" + rawQuery) : "");
+            p.streamKey = kTrim;
         } else {
             int slash = rawPath.indexOf('/');
             if (slash < 0) throw new IOException("स्ट्रीम की (Stream Key) दर्ज करें।");
@@ -309,8 +367,9 @@ public class KavyaRtmpPublisher {
                 emitStatus(attempt == 0 ? "connecting" : "reconnecting", attempt == 0 ? "जुड़ रहा है…" : ("पुनः जुड़ रहा है (" + attempt + ")…"));
                 connectAndPublish(parsed);
                 attempt = 0;
-                isLiveNow.set(true);
+                queue.clear();
                 waitingForKeyAfterConnect = true;
+                isLiveNow.set(true);
                 lastMediaTsMs = 0L;
                 lastKbpsCalcMs = System.currentTimeMillis();
                 windowBytesSent.set(0L);
@@ -320,9 +379,12 @@ public class KavyaRtmpPublisher {
                 }
 
                 startReaderThread();
+                startWriteWatchdog();
 
                 boolean sentAvcSeq = false;
                 boolean sentAacSeq = false;
+                // [v193 PER-CONNECTION TIMESTAMP REBASE]: First packet after every reconnect starts cleanly at 0ms!
+                long connBaseTsMs = -1L;
                 while (running.get() && isLiveNow.get()) {
                     if (!sentAvcSeq && cachedAvcSeqHeader != null) {
                         sendChunked(6, 0L, 9, publishStreamId, cachedAvcSeqHeader);
@@ -363,16 +425,22 @@ public class KavyaRtmpPublisher {
                         }
                     }
 
-                    long ts = pkt.tsMs;
+                    if (connBaseTsMs < 0L) connBaseTsMs = Math.max(0L, pkt.tsMs);
+                    long ts = Math.max(0L, pkt.tsMs - connBaseTsMs);
                     if (ts < lastMediaTsMs) ts = lastMediaTsMs;
                     lastMediaTsMs = ts;
                     int csid = (pkt.type == 8) ? 5 : 6;
                     sendChunked(csid, ts, pkt.type, publishStreamId, pkt.data);
                 }
+                // [v193 ZERO-0MS-RECONNECT-LOOP GUARD]: Force catch/backoff/cleanup whenever server drops connection while running!
+                if (running.get() && !isLiveNow.get()) {
+                    throw new IOException("सर्वर ने कनेक्शन बंद किया");
+                }
             } catch (InterruptedException ie) {
                 break;
             } catch (Exception ex) {
                 isLiveNow.set(false);
+                stopWriteWatchdog();
                 stopReaderThread();
                 closeSocketLocalOnly();
                 if (!running.get()) break;
@@ -386,15 +454,17 @@ public class KavyaRtmpPublisher {
                     break;
                 }
                 long backoffMs = Math.min(10000L, 1500L * (1L << Math.min(attempt - 1, 3)));
+                queue.clear();
                 emitStatus("reconnecting", "कनेक्शन टूटा, " + (backoffMs / 1000L) + "s में पुनः प्रयास…");
                 try { Thread.sleep(backoffMs); } catch (InterruptedException ie2) { break; }
             }
         }
         isLiveNow.set(false);
+        stopWriteWatchdog();
         stopReaderThread();
         closeSocketLocalOnly();
         lastKbps = 0;
-        if (!fatalAuthError.get()) emitStatus("stopped", "समाप्त");
+        if (!fatalAuthError.get() && stoppedEmitted.compareAndSet(false, true)) emitStatus("stopped", "समाप्त");
     }
 
     private String safeMsg(Throwable t) {
@@ -409,26 +479,41 @@ public class KavyaRtmpPublisher {
         bytesReceivedTotal = 0L;
         bytesReceivedLastAck = 0L;
 
+        // [v193 RTMPS TLS HOSTNAME VERIFICATION & ZERO-LEAK HANDSHAKE]: Verify HTTPS identity & close raw socket on any failure!
         Socket raw = new Socket();
-        raw.setTcpNoDelay(true);
-        raw.setSendBufferSize(256 * 1024);
-        raw.connect(new InetSocketAddress(p.host, p.port), 10000);
-        raw.setSoTimeout(12000);
-
         Socket activeSock = raw;
-        if (p.tls) {
-            SSLSocketFactory sf = (SSLSocketFactory) SSLSocketFactory.getDefault();
-            SSLSocket ssl = (SSLSocket) sf.createSocket(raw, p.host, p.port, true);
-            try {
-                SSLParameters params = ssl.getSSLParameters();
-                params.setServerNames(Collections.singletonList(new SNIHostName(p.host)));
-                ssl.setSSLParameters(params);
-            } catch (Throwable ignored) {}
-            ssl.setSoTimeout(12000);
-            ssl.startHandshake();
-            activeSock = ssl;
+        try {
+            raw.setTcpNoDelay(true);
+            raw.setKeepAlive(true);
+            raw.setSendBufferSize(256 * 1024);
+            raw.connect(new InetSocketAddress(p.host, p.port), 10000);
+            raw.setSoTimeout(12000);
+
+            if (p.tls) {
+                SSLSocketFactory sf = (SSLSocketFactory) SSLSocketFactory.getDefault();
+                SSLSocket ssl = (SSLSocket) sf.createSocket(raw, p.host, p.port, true);
+                activeSock = ssl;
+                try {
+                    SSLParameters params = ssl.getSSLParameters();
+                    params.setServerNames(Collections.singletonList(new SNIHostName(p.host)));
+                    if (Build.VERSION.SDK_INT >= 24) {
+                        params.setEndpointIdentificationAlgorithm("HTTPS");
+                    }
+                    ssl.setSSLParameters(params);
+                } catch (Throwable ignored) {}
+                ssl.setSoTimeout(12000);
+                ssl.startHandshake();
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(p.host, ssl.getSession())) {
+                    throw new SSLPeerUnverifiedException("RTMPS TLS होस्टनाम सत्यापन विफल: " + p.host);
+                }
+            }
+        } catch (IOException | RuntimeException exConn) {
+            try { if (activeSock != null) activeSock.close(); } catch (Throwable ignoredA) {}
+            try { raw.close(); } catch (Throwable ignoredR) {}
+            throw exConn;
         }
         this.socket = activeSock;
+        if (!running.get()) { closeSocketLocalOnly(); throw new IOException("stopped"); }
         this.inStream = activeSock.getInputStream();
         this.outStream = activeSock.getOutputStream();
 
@@ -473,6 +558,7 @@ public class KavyaRtmpPublisher {
         sendChunked(3, 0L, 20, 0, amf.toByteArray());
         publishStreamId = waitForCreateStreamResult(4.0);
 
+        if (!running.get()) { closeSocketLocalOnly(); throw new IOException("stopped"); }
         amf.reset();
         amfWriteString(amf, "publish");
         amfWriteNumber(amf, 5.0);
@@ -510,9 +596,14 @@ public class KavyaRtmpPublisher {
         c0c1[0] = 0x03;
         c0c1[1] = 0; c0c1[2] = 0; c0c1[3] = 0; c0c1[4] = 0;
         c0c1[5] = 0; c0c1[6] = 0; c0c1[7] = 0; c0c1[8] = 0;
-        synchronized (writeLock) {
+        writeLock.lock();
+        try {
+            writeStartedAtMs = System.currentTimeMillis();
             outStream.write(c0c1);
             outStream.flush();
+        } finally {
+            writeStartedAtMs = 0L;
+            writeLock.unlock();
         }
         int s0 = inStream.read();
         if (s0 != 3) throw new IOException("RTMP हैंडशेक अस्वीकृत (S0=" + s0 + ")");
@@ -524,9 +615,14 @@ public class KavyaRtmpPublisher {
         System.arraycopy(s1, 0, c2, 0, 4);
         c2[4] = 0; c2[5] = 0; c2[6] = 0; c2[7] = 0;
         System.arraycopy(s1, 8, c2, 8, 1528);
-        synchronized (writeLock) {
+        writeLock.lock();
+        try {
+            writeStartedAtMs = System.currentTimeMillis();
             outStream.write(c2);
             outStream.flush();
+        } finally {
+            writeStartedAtMs = 0L;
+            writeLock.unlock();
         }
     }
 
@@ -542,8 +638,16 @@ public class KavyaRtmpPublisher {
                 String cmd = String.valueOf(vals.get(0));
                 double tx = (vals.size() > 1 && vals.get(1) instanceof Number) ? ((Number) vals.get(1)).doubleValue() : -1.0;
                 if ("_error".equals(cmd)) {
-                    fatalAuthError.set(true);
-                    lastDetail = "सर्वर ने कनेक्शन अस्वीकार किया (URL/की जाँचें)";
+                    // [v207 AUTH VS TRANSIENT RTMP ERROR]: Only halt reconnect on explicit auth/key/app rejections!
+                    String errTxt = String.valueOf(vals);
+                    String errLow = errTxt.toLowerCase(Locale.ROOT);
+                    boolean isAuthRej = errLow.contains("rejected") || errLow.contains("badname") || errLow.contains("unauthorized") || errLow.contains("invalid") || errLow.contains("auth") || errLow.contains("forbidden");
+                    if (isAuthRej) {
+                        fatalAuthError.set(true);
+                        lastDetail = "सर्वर ने कनेक्शन अस्वीकार किया (URL/की जाँचें)";
+                    } else {
+                        lastDetail = "अस्थायी सर्वर त्रुटि — पुनः प्रयास जारी";
+                    }
                     throw new IOException(lastDetail);
                 }
                 if ("_result".equals(cmd) && Math.abs(tx - expectedTx) < 0.01) return;
@@ -586,12 +690,12 @@ public class KavyaRtmpPublisher {
                 List<Object> vals = decodeAmfCommand(msg);
                 if (vals.isEmpty()) continue;
                 String cmd = String.valueOf(vals.get(0));
-                if ("onStatus".equals(cmd) && vals.size() >= 4 && vals.get(3) instanceof Map) {
+                if (("onStatus".equals(cmd) || "onFCPublish".equals(cmd)) && vals.size() >= 4 && vals.get(3) instanceof Map) {
                     @SuppressWarnings("unchecked")
                     Map<String, Object> info = (Map<String, Object>) vals.get(3);
                     String code = String.valueOf(info.get("code"));
-                    if ("NetStream.Publish.Start".equals(code)) return;
-                    if (code.contains("BadName") || code.contains("Failed") || code.contains("Rejected") || code.contains("Unauthorized")) {
+                    if ("onStatus".equals(cmd) && "NetStream.Publish.Start".equals(code)) return;
+                    if (code.contains("BadName") || code.contains("Failed") || code.contains("Rejected") || code.contains("Unauthorized") || code.contains("Denied")) {
                         fatalAuthError.set(true);
                         lastDetail = "अमान्य स्ट्रीम की (YouTube/FB की जाँचें)";
                         throw new IOException(lastDetail);
@@ -645,7 +749,13 @@ public class KavyaRtmpPublisher {
                             @SuppressWarnings("unchecked")
                             Map<String, Object> info = (Map<String, Object>) vals.get(3);
                             String code = String.valueOf(info.get("code"));
-                            if (code.contains("Unpublish") || code.contains("Failed") || code.contains("Rejected")) {
+                            if (code.contains("BadName") || code.contains("Rejected") || code.contains("Unauthorized")) {
+                                fatalAuthError.set(true);
+                                lastDetail = "स्ट्रीम की अस्वीकृत (" + code + ")";
+                                isLiveNow.set(false);
+                                break;
+                            }
+                            if (code.contains("Unpublish") || code.contains("Failed")) {
                                 isLiveNow.set(false);
                                 break;
                             }
@@ -666,6 +776,30 @@ public class KavyaRtmpPublisher {
         if (rt != null) rt.interrupt();
     }
 
+    // [v193 12s STALLED-WRITE WATCHDOG]: Unblocks stalled TCP socket write after >12s so worker reconnects cleanly!
+    private void startWriteWatchdog() {
+        stopWriteWatchdog();
+        writeWatchdogThread = new Thread(() -> {
+            while (running.get() && isLiveNow.get()) {
+                try { Thread.sleep(2000L); } catch (InterruptedException ie) { return; }
+                long wStart = writeStartedAtMs;
+                if (wStart > 0L && (System.currentTimeMillis() - wStart) > 12000L) {
+                    isLiveNow.set(false);
+                    closeSocketLocalOnly();
+                    return;
+                }
+            }
+        }, "KavyaRtmpWatch-" + id);
+        writeWatchdogThread.setDaemon(true);
+        writeWatchdogThread.start();
+    }
+
+    private void stopWriteWatchdog() {
+        Thread wd = writeWatchdogThread;
+        writeWatchdogThread = null;
+        if (wd != null) wd.interrupt();
+    }
+
     private void sendControlSetChunkSize(int size) throws IOException {
         byte[] p = new byte[4];
         writeInt32BE(p, 0, size);
@@ -684,7 +818,9 @@ public class KavyaRtmpPublisher {
         int hdrTs = extTs ? 0x00FFFFFF : (int) clampedTs;
         int totalLen = payload.length;
 
-        synchronized (writeLock) {
+        writeLock.lock();
+        try {
+            writeStartedAtMs = System.currentTimeMillis();
             ByteArrayOutputStream hdr = new ByteArrayOutputStream(16);
             hdr.write(csid & 0x3F);
             hdr.write((hdrTs >>> 16) & 0xFF);
@@ -723,6 +859,9 @@ public class KavyaRtmpPublisher {
             out.flush();
             totalBytesSent.addAndGet(totalLen);
             windowBytesSent.addAndGet(totalLen);
+        } finally {
+            writeStartedAtMs = 0L;
+            writeLock.unlock();
         }
     }
 
@@ -771,6 +910,9 @@ public class KavyaRtmpPublisher {
                 cs.delta = rawTs;
                 cs.timestamp += cs.delta;
                 cs.lastWasExt = (rawTs == 0x00FFFFFFL);
+            } else if (fmt == 3 && cs.offset == 0) {
+                // [v193 RTMP TYPE-3 NEW MESSAGE DELTA]: Advance timestamp by cs.delta on new message start!
+                cs.timestamp += cs.delta;
             }
             if ((fmt < 3 && rawTs == 0x00FFFFFFL) || (fmt == 3 && cs.lastWasExt)) {
                 byte[] ex = new byte[4];
@@ -778,6 +920,10 @@ public class KavyaRtmpPublisher {
                 long ext = readUInt32BE(ex, 0);
                 if (fmt == 0) cs.timestamp = ext;
                 else if (fmt < 3) { cs.delta = ext; cs.timestamp = (cs.timestamp - 0x00FFFFFFL) + ext; }
+                else if (fmt == 3 && cs.offset == 0) {
+                    if (cs.delta == 0L) cs.timestamp = ext;
+                    else { cs.timestamp = (cs.timestamp - cs.delta) + ext; cs.delta = ext; }
+                }
             }
             if (cs.buf == null || cs.offset == 0) {
                 if (cs.length < 0 || cs.length > 4 * 1024 * 1024) {

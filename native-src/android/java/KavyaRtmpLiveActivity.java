@@ -181,10 +181,23 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private Button stageDockBtn;
     private Button tpDockBtn;
     private Button moreDockBtn;
+    private Button mainActionBtn;
+    private TextView countdownChipTv;
+    private FrameLayout countdownOverlay;
+    private TextView countdownNumTv;
+    private TextView countdownSubTv;
+    private int countdownSec = 3;
+    private volatile boolean countdownRunning = false;
+    private int countdownLeft = 0;
+    private boolean userTouchedMusicInPreview = false;
     private float tpScrollFrac = 0f;
 
     private LinearLayout activeDrawerContainer;
     private String openDrawer = ""; // "" | "music" | "stage" | "tp" | "more"
+    private final java.util.HashMap<String, Integer> drawerScrollXMap = new java.util.HashMap<>();
+    private Uri directGalleryUri = null;
+    private android.os.ParcelFileDescriptor directGalleryPfd = null;
+    private String directGalleryDisplayName = "";
     private ScrollView tpOverlay;
     private Button tpPlayBtn;
     private boolean tpAutoScroll = false;
@@ -226,8 +239,12 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
     private volatile long streamStartNs = 0L;
     private volatile long streamStartMs = 0L;
+    private volatile boolean camDisconnectedByOs = false;
+    private final Object codecReleaseLock = new Object();
     private volatile byte[] spsBytes = null;
     private volatile byte[] ppsBytes = null;
+    private volatile byte[] lastSeqSps = null;
+    private volatile byte[] lastSeqPps = null;
     private volatile byte[] cachedAvcSeq = null;
     private volatile byte[] cachedAacSeq = null;
 
@@ -250,8 +267,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             int maxKbps = localRecordOnly ? videoBitrateKbps : 0;
             for (KavyaRtmpPublisher p : publishers) maxKbps = Math.max(maxKbps, p.getKbps());
             if (bitrateTv != null) {
-                String shortQ = activeQualityBadge.contains("8K") ? "8K" : (activeQualityBadge.contains("4K") ? "4K" : (activeQualityBadge.contains("1080") ? "1080p" : (activeQualityBadge.contains("720") ? "720p" : "HD")));
-                bitrateTv.setText(String.format("%s • %.0fM", shortQ, maxKbps / 1000.0));
+                int dispW = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
+                int dispH = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
+                String shortQ = activeQualityBadge.contains("8K") ? "8K" : (activeQualityBadge.contains("4K") ? "4K" : (activeQualityBadge.contains("1080") ? "1080p" : (activeQualityBadge.contains("720") ? "720p" : (activeQualityBadge.contains("480") ? "480p" : "HD"))));
+                bitrateTv.setText(String.format("%s (%d×%d)", shortQ, dispW, dispH));
             }
             if (vuPillTv != null) {
                 if (micMuted.get()) vuPillTv.setText("🔇 म्यूट");
@@ -291,7 +310,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         parseConfig();
         applyOutputResolution(isHorizontal, qualityPreset);
-        setRequestedOrientation(isHorizontal ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(isHorizontal ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+        }
 
         overlayRenderer = new KavyaBroadcastOverlayRenderer(this);
         audioMixer = new KavyaBroadcastAudioMixer(this, (tid, tname, playing, msgHi) -> uiHandler.post(() -> {
@@ -355,6 +376,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 ovlState.showLiveBug = !localRecordOnly;
                 isHorizontal = "horizontal".equalsIgnoreCase(o.optString("orientation", "vertical"));
                 qualityPreset = o.optString("quality", "auto_max");
+                countdownSec = Math.max(0, Math.min(10, o.optInt("countdownSec", 3)));
                 teleprompterText = o.optString("teleprompterText", "");
                 isFrontCamera = !"back".equalsIgnoreCase(o.optString("camera", "front"));
                 initialFilterMode = Math.max(0, Math.min(3, o.optInt("filterMode", 3)));
@@ -364,7 +386,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
                 // Studio Visual Branding Passed Directly from Web Studio Pro!
                 ovlState.frameId = o.optString("frameTheme", "royal_gold");
-                ovlState.showLogo = o.optBoolean("showLogo", !"clean".equals(ovlState.frameId));
+                ovlState.showLogo = o.optBoolean("showLogo", false);
                 ovlState.showLowerThird = o.optBoolean("showLowerThird", true);
                 ovlState.lowerThirdStyle = o.optString("lowerThirdStyle", "royal");
                 ovlState.poetName = o.optString("lowerThirdPoet", "काव्य चौपाल");
@@ -422,7 +444,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
     private void applyOutputResolution(boolean horiz, String q) {
         int shortSide, longSide;
-        if ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q)) { shortSide = 2160; longSide = 3840; videoBitrateKbps = localRecordOnly ? 32000 : 4800; }
+        if (localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q))) { shortSide = 2160; longSide = 3840; videoBitrateKbps = 32000; }
+        else if (!localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q))) { shortSide = 1080; longSide = 1920; videoBitrateKbps = 4800; }
         else if ("1080p".equalsIgnoreCase(q)) { shortSide = 1080; longSide = 1920; videoBitrateKbps = localRecordOnly ? 18000 : 4800; }
         else if ("480p".equalsIgnoreCase(q)) { shortSide = 480; longSide = 864; videoBitrateKbps = localRecordOnly ? 5000 : 1800; }
         else { shortSide = 720; longSide = 1280; videoBitrateKbps = localRecordOnly ? 9000 : 3400; }
@@ -525,14 +548,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout row1 = new LinearLayout(this);
         row1.setOrientation(LinearLayout.HORIZONTAL);
         row1.setGravity(Gravity.CENTER_VERTICAL);
-        statusPillTv = makePill("⏳ जुड़ रहा है…", "#B91C1C", "#FFFFFF", "#FCA5A5");
+        statusPillTv = makePill(localRecordOnly ? "🎥 तैयार • प्रीव्यू" : "📡 लाइव तैयार", "#CC2B070D", "#FEF08A", "#F7DC8B");
         row1.addView(statusPillTv);
         vuPillTv = makePill("🎙️ ▮", "#CC2B070D", "#86EFAC", "#C6922C");
         LinearLayout.LayoutParams vuLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         vuLp.leftMargin = dp(6);
         row1.addView(vuPillTv, vuLp);
+        countdownChipTv = makePill("⏱️ " + countdownSec + "s", "#CC4A0B12", "#FEF08A", "#F7DC8B");
+        LinearLayout.LayoutParams cdLp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        cdLp.leftMargin = dp(6);
+        countdownChipTv.setOnClickListener(v -> {
+            if (streaming.get() || countdownRunning) return;
+            countdownSec = (countdownSec == 3) ? 5 : ((countdownSec == 5) ? 10 : ((countdownSec == 10) ? 0 : 3));
+            countdownChipTv.setText("⏱️ " + countdownSec + "s");
+            Toast.makeText(this, countdownSec > 0 ? ("⏱️ टाइमर: " + countdownSec + " सेकंड") : "⏱️ तुरंत शुरू (0s)", Toast.LENGTH_SHORT).show();
+        });
+        row1.addView(countdownChipTv, cdLp);
         row1.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-        bitrateTv = makePill("TV HD", "#CC2B070D", "#F7DC8B", "#C6922C");
+        bitrateTv = makePill(outW + "×" + outH, "#CC2B070D", "#F7DC8B", "#C6922C");
         row1.addView(bitrateTv);
         topWrap.addView(row1);
 
@@ -584,11 +617,40 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         moreDockBtn.setOnClickListener(v -> toggleStudioDrawer("more"));
         dock.addView(moreDockBtn);
 
-        Button stopBtn = makeDockBtn("⏹️ रोकें", "#DC2626", "#FCA5A5", 1.25f);
-        stopBtn.setOnClickListener(v -> confirmExitLive());
-        dock.addView(stopBtn);
+        mainActionBtn = makeDockBtn(localRecordOnly ? "⏺️ शुरू" : "🔴 लाइव", localRecordOnly ? "#15803D" : "#B91C1C", localRecordOnly ? "#86EFAC" : "#FCA5A5", 1.3f);
+        mainActionBtn.setOnClickListener(v -> onMainRecordOrLiveBtnTapped());
+        dock.addView(mainActionBtn);
 
         root.addView(dock, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+
+        // [v223 NATIVE 3-2-1 COUNTDOWN OVERLAY]: Lets user prepare posture/framing before recording or RTMP Live begins!
+        countdownOverlay = new FrameLayout(this);
+        countdownOverlay.setBackgroundColor(Color.parseColor("#99140407"));
+        countdownOverlay.setVisibility(View.GONE);
+        countdownOverlay.setClickable(true);
+        LinearLayout cdCol = new LinearLayout(this);
+        cdCol.setOrientation(LinearLayout.VERTICAL);
+        cdCol.setGravity(Gravity.CENTER);
+        countdownNumTv = new TextView(this);
+        countdownNumTv.setText("3");
+        countdownNumTv.setTextColor(Color.parseColor("#FEF08A"));
+        countdownNumTv.setTextSize(84f);
+        countdownNumTv.setTypeface(null, Typeface.BOLD);
+        countdownNumTv.setGravity(Gravity.CENTER);
+        cdCol.addView(countdownNumTv);
+        countdownSubTv = new TextView(this);
+        countdownSubTv.setText(localRecordOnly ? "तैयार हो जाइए… रिकॉर्डिंग शुरू हो रही है" : "तैयार हो जाइए… लाइव शुरू हो रहा है");
+        countdownSubTv.setTextColor(Color.WHITE);
+        countdownSubTv.setTextSize(15f);
+        countdownSubTv.setTypeface(null, Typeface.BOLD);
+        countdownSubTv.setGravity(Gravity.CENTER);
+        countdownSubTv.setPadding(dp(16), dp(6), dp(16), dp(16));
+        cdCol.addView(countdownSubTv);
+        Button cancelCdBtn = makeChipBtn("✕ रद्द करें", "#991B1B", "#FCA5A5");
+        cancelCdBtn.setOnClickListener(v -> cancelPreStartCountdown());
+        cdCol.addView(cancelCdBtn);
+        countdownOverlay.addView(cdCol, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        root.addView(countdownOverlay, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         root.setOnApplyWindowInsetsListener((v, insets) -> {
             try {
@@ -653,6 +715,20 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         styleBtnBg(muteBtn, micMuted.get() ? "#DC2626" : "#4A0B12", micMuted.get() ? "#FCA5A5" : "#F7DC8B", 14, micMuted.get() ? 2 : 1);
     }
 
+    private void attachDrawerScrollMemory(final HorizontalScrollView hsv, final String key) {
+        if (hsv == null || key == null) return;
+        Integer saved = drawerScrollXMap.get(key);
+        if (saved != null && saved > 0) {
+            final int sx = saved;
+            hsv.post(() -> { try { hsv.scrollTo(sx, 0); } catch (Throwable ignored) {} });
+        }
+        try {
+            hsv.getViewTreeObserver().addOnScrollChangedListener(() -> {
+                try { drawerScrollXMap.put(key, hsv.getScrollX()); } catch (Throwable ignored) {}
+            });
+        } catch (Throwable ignored) {}
+    }
+
     private void buildMusicDrawer() {
         LinearLayout hdr = makeDrawerHeader("🎵 मंच बैकग्राउंड संगीत (लाइव ऑडियो में मिक्स)");
         activeDrawerContainer.addView(hdr);
@@ -673,6 +749,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
         Button stopMus = makeChipBtn("⏹️ बन्द करें", "#991B1B", "#FCA5A5");
         stopMus.setOnClickListener(v -> {
+            userTouchedMusicInPreview = true;
             if (audioMixer != null) audioMixer.stopMusic();
             Toast.makeText(this, "⏹️ बैकग्राउण्ड संगीत बन्द", Toast.LENGTH_SHORT).show();
             toggleStudioDrawer(""); toggleStudioDrawer("music");
@@ -685,6 +762,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             boolean isOn = tid.equals(activeId);
             Button tb = makeChipBtn((isOn ? "🔊 " : "▶ ") + tnm, isOn ? "#15803D" : "#5B1118", isOn ? "#86EFAC" : "#F3D47E");
             tb.setOnClickListener(v -> {
+                userTouchedMusicInPreview = true;
                 if (audioMixer != null) {
                     if (tid.equals(audioMixer.getActiveTrackId())) audioMixer.stopMusic();
                     else audioMixer.startTrack(tid, tnm, turl);
@@ -694,6 +772,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             row.addView(tb);
         }
         hsv.addView(row);
+        attachDrawerScrollMemory(hsv, "music");
         activeDrawerContainer.addView(hsv);
 
         // Volume slider + Auto-Ducking toggle
@@ -783,6 +862,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 frow.addView(fb);
             }
             fhsv.addView(frow);
+            attachDrawerScrollMemory(fhsv, "stage_frames");
             activeDrawerContainer.addView(fhsv);
             return;
         }
@@ -820,6 +900,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 orow.addView(db);
             }
             ohsv.addView(orow);
+            attachDrawerScrollMemory(ohsv, "stage_overlays");
             activeDrawerContainer.addView(ohsv);
             return;
         }
@@ -841,6 +922,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             clrow.addView(cb);
         }
         clhsv.addView(clrow);
+        attachDrawerScrollMemory(clhsv, "stage_filters");
         activeDrawerContainer.addView(clhsv);
 
         HorizontalScrollView bthsv = new HorizontalScrollView(this);
@@ -877,6 +959,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         });
         btrow.addView(shBtn);
         bthsv.addView(btrow);
+        attachDrawerScrollMemory(bthsv, "stage_beauty");
         activeDrawerContainer.addView(bthsv);
     }
 
@@ -1098,6 +1181,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         activeDrawerContainer.addView(makeDrawerHeader("⚙️ कैमरा व नाम-पट्टी उपकरण"));
         HorizontalScrollView hsv = new HorizontalScrollView(this);
         hsv.setHorizontalScrollBarEnabled(false);
+        attachDrawerScrollMemory(hsv, "more_tools");
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setPadding(0, dp(4), 0, 0);
@@ -1321,7 +1405,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 uiHandler.post(() -> {
                     refreshBroadcastOverlay();
                     openCamera();
-                    startEncodersAndPublishers();
+                    // [v223 READY-PREVIEW-FIRST]: Let user check framing, posture, lighting, logo & music, then tap Start for 3-2-1 countdown!
+                    if (statusPillTv != null) statusPillTv.setText(localRecordOnly ? "🎥 तैयार — शुरू दबाएँ" : "📡 तैयार — लाइव दबाएँ");
+                    Toast.makeText(KavyaRtmpLiveActivity.this, localRecordOnly ? "🎥 कैमरा तैयार है — तैयार होकर ‘⏺️ शुरू’ दबाएँ (" + countdownSec + "s टाइमर)" : "📡 कैमरा तैयार है — तैयार होकर ‘🔴 लाइव’ दबाएँ (" + countdownSec + "s टाइमर)", Toast.LENGTH_SHORT).show();
                 });
             }
             @Override
@@ -1369,6 +1455,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     int wantLong = maxLong;
                     int wantShort = maxShort;
                     if ("480p".equalsIgnoreCase(qualityPreset)) { maxLong = 1280; maxShort = 720; wantLong = 1280; wantShort = 720; }
+                    else if ("720p".equalsIgnoreCase(qualityPreset)) { maxLong = 1920; maxShort = 1080; wantLong = 1280; wantShort = 720; }
+                    else if ("1080p".equalsIgnoreCase(qualityPreset)) { maxLong = 1920; maxShort = 1080; wantLong = 1920; wantShort = 1080; }
                     Size best = sizes.get(0); int bestDiff = Integer.MAX_VALUE;
                     for (Size s : sizes) {
                         int sw = Math.max(s.getWidth(), s.getHeight()), sh = Math.min(s.getWidth(), s.getHeight());
@@ -1419,16 +1507,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void openCamera() {
-        if (activityClosing.get() || glCameraInputSurface == null) return;
+        if (activityClosing.get() || glCameraInputSurface == null) { flipBusy = false; return; }
         try {
             CameraManager cm = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
-            if (cm == null) return;
+            if (cm == null) { flipBusy = false; return; }
             final String cid = pickCameraId(cm, isFrontCamera);
-            if (cid == null) return;
+            if (cid == null) { flipBusy = false; return; }
             Size chosen = pickOptimalCameraSize(cm, cid);
             camW = chosen.getWidth(); camH = chosen.getHeight();
             if (glBridge != null) glBridge.setCameraParams(camW, camH, isFrontCamera, getDisplayRotationDegrees());
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return;
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { flipBusy = false; return; }
             final Range<Integer> fpsRange = pickBest30FpsRange(cm, cid);
             camHasOis = false;
             activeEvSteps = 0;
@@ -1445,8 +1533,12 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 if (isFrontCamera) camTorchOn = false;
             } catch (Throwable ignoredMeta) {}
             cm.openCamera(cid, new CameraDevice.StateCallback() {
-                @Override public void onOpened(CameraDevice device) { cameraDevice = device; createCameraSession(device, fpsRange); flipBusy = false; }
-                @Override public void onDisconnected(CameraDevice device) { device.close(); cameraDevice = null; flipBusy = false; }
+                @Override public void onOpened(CameraDevice device) {
+                    if (activityClosing.get()) { try { device.close(); } catch (Throwable ignoredC) {} flipBusy = false; return; }
+                    camDisconnectedByOs = false;
+                    cameraDevice = device; createCameraSession(device, fpsRange); flipBusy = false;
+                }
+                @Override public void onDisconnected(CameraDevice device) { camDisconnectedByOs = true; device.close(); cameraDevice = null; flipBusy = false; }
                 @Override public void onError(CameraDevice device, int error) { device.close(); cameraDevice = null; flipBusy = false; }
             }, camHandler);
         } catch (Throwable ex) { flipBusy = false; }
@@ -1497,6 +1589,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             device.createCaptureSession(Collections.singletonList(glCameraInputSurface), new CameraCaptureSession.StateCallback() {
                 @Override
                 public void onConfigured(CameraCaptureSession session) {
+                    if (activityClosing.get() || cameraDevice == null) { try { session.close(); } catch (Throwable ignoredCl) {} return; }
                     captureSession = session;
                     try {
                         if (!isFrontCamera && camTorchOn) req.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_TORCH);
@@ -1593,12 +1686,52 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         Toast.makeText(this, m ? "🔇 माइक म्यूट (संगीत व स्ट्रीम चालू)" : "🎙️ माइक चालू", Toast.LENGTH_SHORT).show();
     }
 
+    private final Runnable countdownTickRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!countdownRunning || activityClosing.get()) return;
+            countdownLeft -= 1;
+            if (countdownLeft <= 0) {
+                countdownRunning = false;
+                if (countdownOverlay != null) countdownOverlay.setVisibility(View.GONE);
+                startEncodersAndPublishers();
+            } else {
+                if (countdownNumTv != null) countdownNumTv.setText(String.valueOf(countdownLeft));
+                try { if (countdownNumTv != null) countdownNumTv.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignoredH) {}
+                uiHandler.postDelayed(this, 1000L);
+            }
+        }
+    };
+
+    private void cancelPreStartCountdown() {
+        countdownRunning = false;
+        uiHandler.removeCallbacks(countdownTickRunnable);
+        if (countdownOverlay != null) countdownOverlay.setVisibility(View.GONE);
+        if (statusPillTv != null) statusPillTv.setText(localRecordOnly ? "🎥 तैयार — शुरू दबाएँ" : "📡 तैयार — लाइव दबाएँ");
+    }
+
+    private void onMainRecordOrLiveBtnTapped() {
+        if (streaming.get()) { confirmExitLive(); return; }
+        if (countdownRunning) { cancelPreStartCountdown(); return; }
+        if (openDrawer != null && !openDrawer.isEmpty()) toggleStudioDrawer("");
+        if (countdownSec <= 0) {
+            startEncodersAndPublishers();
+            return;
+        }
+        countdownRunning = true;
+        countdownLeft = countdownSec;
+        if (countdownNumTv != null) countdownNumTv.setText(String.valueOf(countdownLeft));
+        if (countdownSubTv != null) countdownSubTv.setText(localRecordOnly ? "तैयार हो जाइए… रिकॉर्डिंग शुरू हो रही है" : "तैयार हो जाइए… लाइव शुरू हो रहा है");
+        if (countdownOverlay != null) countdownOverlay.setVisibility(View.VISIBLE);
+        if (statusPillTv != null) statusPillTv.setText("⏱️ " + countdownLeft + "…");
+        uiHandler.removeCallbacks(countdownTickRunnable);
+        uiHandler.postDelayed(countdownTickRunnable, 1000L);
+    }
+
     private void startEncodersAndPublishers() {
         if (streaming.getAndSet(true)) return;
-        isBroadcastingNow = true;
         streamStartNs = System.nanoTime();
         streamStartMs = System.currentTimeMillis();
-        KavyaRtmpLiveService.startLive(this, localRecordOnly ? ("🎬 1080p रिकॉर्डिंग • " + liveTitle) : liveTitle);
 
         Surface encSurface = setupVideoEncoderWithFallback();
         if (encSurface == null) {
@@ -1606,6 +1739,21 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             stopAndFinish(false);
             return;
         }
+        // [v207 POST-ENCODER FGS START]: Start Live Foreground Service ONLY after hardware encoder succeeds!
+        isBroadcastingNow = true;
+        KavyaRtmpLiveService.startLive(this, liveTitle, localRecordOnly);
+        uiHandler.post(() -> {
+            if (countdownChipTv != null) countdownChipTv.setVisibility(View.GONE);
+            if (mainActionBtn != null) {
+                mainActionBtn.setText("⏹️ रोकें");
+                styleBtnBg(mainActionBtn, "#DC2626", "#FCA5A5", 14, 1);
+            }
+            if (bitrateTv != null) {
+                int dW0 = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
+                int dH0 = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
+                bitrateTv.setText(dW0 + "×" + dH0);
+            }
+        });
         if (glBridge != null) {
             glBridge.setEncoderPortraitRotate90(localRecordOnly && muxRotate90Portrait);
             glBridge.attachEncoderSurface(encSurface, outW, outH, streamStartNs);
@@ -1613,20 +1761,54 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         refreshBroadcastOverlay();
         setupAudioEncoderAndRecord();
 
-        // Auto-start active studio music track if user had one selected!
-        if (audioMixer != null && initialMusicUrl != null && initialMusicUrl.startsWith("http")) {
+        // [v224 PREVIEW-MUSIC-HONOR]: Auto-start initial studio music ONLY if user did not change/stop music during Ready Preview!
+        String curActiveMus = (audioMixer != null) ? audioMixer.getActiveTrackId() : "";
+        if (!userTouchedMusicInPreview && audioMixer != null && (curActiveMus == null || curActiveMus.isEmpty()) && initialMusicUrl != null && initialMusicUrl.startsWith("http")) {
             audioMixer.startTrack(initialMusicId, initialMusicName, initialMusicUrl);
         }
 
         if (localRecordOnly) {
-            try {
-                File recDir = new File(getCacheDir(), "kc_native_rec");
-                if (!recDir.exists()) recDir.mkdirs();
-                localMp4File = new File(recDir, "KC_Studio_" + System.currentTimeMillis() + ".mp4");
-                mediaMuxer = new MediaMuxer(localMp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+            // [v192 ZERO-COPY DIRECT MEDIASTORE MUXER]: On API 29+, mux directly into MediaStore PFD (0 copy, 0 ANR, 0 double storage)!
+            directGalleryUri = null; directGalleryPfd = null; directGalleryDisplayName = ""; localMp4File = null;
+            if (Build.VERSION.SDK_INT >= 29) {
+                try {
+                    String fnameDirect = "KavyaChaupal_HD_" + System.currentTimeMillis() + ".mp4";
+                    ContentValues cvD = new ContentValues();
+                    cvD.put(MediaStore.MediaColumns.DISPLAY_NAME, fnameDirect);
+                    cvD.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
+                    cvD.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/KavyaChaupal");
+                    cvD.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                    Uri uriD = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cvD);
+                    if (uriD != null) {
+                        android.os.ParcelFileDescriptor pfdD = getContentResolver().openFileDescriptor(uriD, "rw");
+                        if (pfdD != null) {
+                            mediaMuxer = new MediaMuxer(pfdD.getFileDescriptor(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                            directGalleryUri = uriD;
+                            directGalleryPfd = pfdD;
+                            directGalleryDisplayName = "Movies/KavyaChaupal/" + fnameDirect;
+                        } else {
+                            try { getContentResolver().delete(uriD, null, null); } catch (Throwable ignoredDelD) {}
+                        }
+                    }
+                } catch (Throwable exDirect) {
+                    mediaMuxer = null;
+                    try { if (directGalleryPfd != null) directGalleryPfd.close(); } catch (Throwable ignoredCp) {}
+                    try { if (directGalleryUri != null) getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredCu) {}
+                    directGalleryPfd = null; directGalleryUri = null; directGalleryDisplayName = "";
+                }
+            }
+            if (mediaMuxer == null) {
+                try {
+                    File recDir = new File(getCacheDir(), "kc_native_rec");
+                    if (!recDir.exists()) recDir.mkdirs();
+                    localMp4File = new File(recDir, "KC_Studio_" + System.currentTimeMillis() + ".mp4");
+                    mediaMuxer = new MediaMuxer(localMp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                } catch (Throwable exM) { mediaMuxer = null; }
+            }
+            if (mediaMuxer != null) {
                 if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
                 muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
-            } catch (Throwable exM) { mediaMuxer = null; }
+            }
         }
         publishers.clear();
         targetsChipRow.removeAllViews();
@@ -1791,6 +1973,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 attempts.add(new Object[]{w10, h10, 18000, MediaFormat.MIMETYPE_VIDEO_AVC, 2, "1080p TV-Master"});
                 attempts.add(new Object[]{w10, h10, 14000, MediaFormat.MIMETYPE_VIDEO_AVC, 1, "1080p Main"});
                 attempts.add(new Object[]{w10, h10, 12000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "1080p HD"});
+                // [v223 TRUE-1080P PORTRAIT FALLBACK]: If chipset AVC encoder rejects 1080x1920 portrait directly, encode 1920x1080 + 90deg rotation hint BEFORE ever dropping to 720p!
+                if (!isHorizontal) {
+                    attempts.add(new Object[]{1920, 1080, 14000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "1080p HD", true});
+                }
                 attempts.add(new Object[]{w7, h7, 9000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "720p TV-HD"});
             }
             attempts.add(new Object[]{w48, h48, 5000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "480p Safe"});
@@ -1868,17 +2054,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (minBuf <= 0) minBuf = 4096;
             int recBuf = Math.max(minBuf * 4, 16384);
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                int[] sources = localRecordOnly
-                    ? new int[]{MediaRecorder.AudioSource.CAMCORDER, MediaRecorder.AudioSource.MIC, MediaRecorder.AudioSource.VOICE_COMMUNICATION}
-                    : new int[]{MediaRecorder.AudioSource.VOICE_COMMUNICATION, MediaRecorder.AudioSource.CAMCORDER, MediaRecorder.AudioSource.MIC};
+                // [v210 STUDIO BROADCAST CLEAN-VOICE CAPTURE]:
+                // NEVER use VOICE_COMMUNICATION, hardware AGC, or hardware AEC in solo Recording/RTMP Live!
+                // Hardware AGC pumps ceiling-fan/room noise +20dB in pauses; hardware AEC garbles vocals whenever music plays.
+                // Use clean full-bandwidth vocal sources + NoiseSuppressor ONLY; KavyaBroadcastAudioMixer runs deterministic 44.1kHz Studio DSP!
+                int[] sources = new int[]{
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                    MediaRecorder.AudioSource.CAMCORDER,
+                    MediaRecorder.AudioSource.MIC
+                };
                 for (int src : sources) {
                     try {
                         AudioRecord ar = new AudioRecord(src, AUDIO_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, recBuf);
                         if (ar.getState() == AudioRecord.STATE_INITIALIZED) {
                             audioRecord = ar;
                             try { if (NoiseSuppressor.isAvailable()) { noiseSuppressor = NoiseSuppressor.create(ar.getAudioSessionId()); if (noiseSuppressor != null) noiseSuppressor.setEnabled(true); } } catch (Throwable ignored) {}
-                            try { if (AcousticEchoCanceler.isAvailable()) { echoCanceler = AcousticEchoCanceler.create(ar.getAudioSessionId()); if (echoCanceler != null) echoCanceler.setEnabled(true); } } catch (Throwable ignored) {}
-                            try { if (AutomaticGainControl.isAvailable()) { agcEffect = AutomaticGainControl.create(ar.getAudioSessionId()); if (agcEffect != null) agcEffect.setEnabled(true); } } catch (Throwable ignored) {}
+                            // Explicitly keep hardware AEC & AGC disabled so solo vocal + music stays 100% pure & non-pumping!
+                            echoCanceler = null;
+                            agcEffect = null;
                             ar.startRecording();
                             break;
                         } else ar.release();
@@ -1939,6 +2132,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                                     }
                                 }
                             }
+                            if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) { videoEncoder.releaseOutputBuffer(idx, false); break; }
                             if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }
                             byte[] raw = new byte[bi.size];
                             outBuf.position(bi.offset); outBuf.limit(bi.offset + bi.size); outBuf.get(raw);
@@ -1987,7 +2181,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     AudioRecord ar = audioRecord;
                     if (ar != null) n = ar.read(pcm, 0, pcm.length);
                     else { Thread.sleep(23L); n = pcm.length; Arrays.fill(pcm, (byte) 0); }
-                    if (n <= 0) continue;
+                    if (n < 0) { try { Thread.sleep(10L); } catch (InterruptedException ie) { break; } continue; }
+                    if (n == 0) continue;
                     long readDoneNs = System.nanoTime();
                     long bufDurUs = ((long) n * 1000000L) / (2L * AUDIO_SAMPLE_RATE);
                     long wallPtsUs = Math.max(0L, ((readDoneNs - streamStartNs) / 1000L) - bufDurUs);
@@ -2111,9 +2306,13 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void emitAvcSeqIfReady() {
-        if (spsBytes != null && ppsBytes != null && cachedAvcSeq == null) {
-            byte[] seq = KavyaRtmpPublisher.buildAvcSequenceHeader(spsBytes, ppsBytes);
+        byte[] curSps = spsBytes;
+        byte[] curPps = ppsBytes;
+        if (curSps != null && curPps != null && (cachedAvcSeq == null || !Arrays.equals(curSps, lastSeqSps) || !Arrays.equals(curPps, lastSeqPps))) {
+            byte[] seq = KavyaRtmpPublisher.buildAvcSequenceHeader(curSps, curPps);
             if (seq != null) {
+                lastSeqSps = curSps;
+                lastSeqPps = curPps;
                 cachedAvcSeq = seq;
                 for (KavyaRtmpPublisher p : publishers) p.setAvcSequenceHeader(seq);
             }
@@ -2124,6 +2323,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     public void onStatus(String targetId, String state, String detailHi, long bytesSent, int kbps, long dropped) {
         targetLastDetailMap.put(targetId, detailHi != null ? detailHi : "");
         uiHandler.post(() -> {
+            if (activityClosing.get()) return;
             TextView chip = targetChipMap.get(targetId);
             if (chip == null) return;
             String icon = "live".equals(state) ? "🟢" : ("reconnecting".equals(state) ? "🔄" : ("error".equals(state) ? "⚠️" : "⏳"));
@@ -2151,6 +2351,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void confirmExitLive() {
+        if (countdownRunning) { cancelPreStartCountdown(); return; }
         if (!streaming.get()) { stopAndFinish(false); return; }
         new AlertDialog.Builder(this)
             .setTitle(localRecordOnly ? "1080p रिकॉर्डिंग समाप्त कर सेव करें?" : "सजीव प्रसारण समाप्त करें?")
@@ -2166,7 +2367,6 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
     private void stopAndFinish(boolean userEnded) {
         if (activityClosing.getAndSet(true)) return;
-        streaming.set(false);
         tpAutoScroll = false;
         isBroadcastingNow = false;
         uiHandler.removeCallbacksAndMessages(null);
@@ -2195,47 +2395,120 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         } catch (Throwable ignored) {}
 
         KavyaRtmpLiveService.stopLive(this);
-        if (glBridge != null) glBridge.detachEncoderSurface();
-        if (localRecordOnly && videoEncoder != null) { try { videoEncoder.signalEndOfInputStream(); } catch (Throwable ignoredEos) {} }
-        if (audioMixer != null) { audioMixer.release(); audioMixer = null; }
+        // [v192 CLEAN EOS DRAIN] + [v192 + v207 SAFE GL/EOS/CODEC/OVERLAY SHUTDOWN ORDER]: Sync-detach GL -> signal EOS -> join drains -> release codecs -> quit+join overlayThread -> release overlayRenderer!
+        if (glBridge != null) glBridge.detachEncoderSurfaceSync(500L);
+        if (localRecordOnly && videoEncoder != null) {
+            try { videoEncoder.signalEndOfInputStream(); } catch (Throwable ignoredEos) {}
+            try { if (videoDrainThread != null) videoDrainThread.join(800L); } catch (Throwable ignoredJoin) {}
+        }
+        streaming.set(false);
         AudioRecord arClose = audioRecord;
         audioRecord = null;
         if (arClose != null) { try { arClose.stop(); } catch (Throwable ignored) {} }
-        safeJoin(videoDrainThread);
-        safeJoin(audioRecThread);
-        safeJoin(audioDrainThread);
+        if (audioMixer != null) { audioMixer.release(); audioMixer = null; }
+        if (videoDrainThread != null) { try { videoDrainThread.join(500L); } catch (Throwable ignored) {} }
+        if (audioRecThread != null) { try { audioRecThread.join(500L); } catch (Throwable ignored) {} }
+        if (audioDrainThread != null) { try { audioDrainThread.join(500L); } catch (Throwable ignored) {} }
         try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
         try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
         try { if (noiseSuppressor != null) { noiseSuppressor.release(); noiseSuppressor = null; } } catch (Throwable ignored) {}
         try { if (echoCanceler != null) { echoCanceler.release(); echoCanceler = null; } } catch (Throwable ignored) {}
         try { if (agcEffect != null) { agcEffect.release(); agcEffect = null; } } catch (Throwable ignored) {}
-        if (arClose != null) { try { arClose.release(); } catch (Throwable ignored) {} }
-        try { if (videoEncoder != null) { videoEncoder.stop(); videoEncoder.release(); videoEncoder = null; } } catch (Throwable ignored) {}
-        try { if (audioEncoder != null) { audioEncoder.stop(); audioEncoder.release(); audioEncoder = null; } } catch (Throwable ignored) {}
+        synchronized (codecReleaseLock) {
+            if (arClose != null) { try { arClose.release(); } catch (Throwable ignored) {} }
+            try { if (videoEncoder != null) { videoEncoder.stop(); videoEncoder.release(); videoEncoder = null; } } catch (Throwable ignored) {}
+            try { if (audioEncoder != null) { audioEncoder.stop(); audioEncoder.release(); audioEncoder = null; } } catch (Throwable ignored) {}
+        }
+        boolean wasMuxStarted = false;
+        boolean muxStopOk = false;
         if (localRecordOnly && mediaMuxer != null) {
             synchronized (muxerLock) {
-                try { if (muxerStarted) mediaMuxer.stop(); } catch (Throwable ignoredMs) {}
+                wasMuxStarted = muxerStarted;
+                try { if (muxerStarted) { mediaMuxer.stop(); muxStopOk = true; } } catch (Throwable ignoredMs) { muxStopOk = false; }
                 try { mediaMuxer.release(); } catch (Throwable ignoredMr) {}
                 mediaMuxer = null; muxerStarted = false;
-            }
-            if (localMp4File != null && localMp4File.exists() && localMp4File.length() > 4096L) {
-                savedGalleryDisplayName = saveMp4ToPhoneGallery(localMp4File);
-                long fBytes = localMp4File.length();
-                try {
-                    JSONObject sumM = new JSONObject(lastResultJson);
-                    sumM.put("mode", "local_record");
-                    sumM.put("bytesSent", fBytes);
-                    sumM.put("galleryName", savedGalleryDisplayName);
-                    sumM.put("qualityBadge", activeQualityBadge);
-                    lastResultJson = sumM.toString();
-                } catch (Throwable ignoredJ) {}
-                try { localMp4File.delete(); } catch (Throwable ignoredD) {}
             }
         }
         if (glBridge != null) { glBridge.release(); glBridge = null; }
         if (overlayHandler != null) { overlayHandler.removeCallbacksAndMessages(null); overlayHandler = null; }
-        if (overlayThread != null) { try { overlayThread.quitSafely(); } catch (Throwable ignored) {} overlayThread = null; }
+        if (overlayThread != null) { try { overlayThread.quitSafely(); overlayThread.join(400L); } catch (Throwable ignored) {} overlayThread = null; }
+        if (overlayRenderer != null) { overlayRenderer.release(); overlayRenderer = null; }
         if (camThread != null) { try { camThread.quitSafely(); } catch (Throwable ignored) {} camThread = null; }
+
+        if (localRecordOnly && directGalleryUri != null) {
+            long directBytes = 0L;
+            try { if (directGalleryPfd != null) directBytes = directGalleryPfd.getStatSize(); } catch (Throwable ignoredSz) {}
+            try { if (directGalleryPfd != null) directGalleryPfd.close(); } catch (Throwable ignoredPfd) {}
+            directGalleryPfd = null;
+            if (wasMuxStarted && muxStopOk && muxGotFirstVideoKey && directBytes > 4096L) {
+                try {
+                    ContentValues cvDone = new ContentValues();
+                    cvDone.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    getContentResolver().update(directGalleryUri, cvDone, null, null);
+                } catch (Throwable ignoredUpDone) {}
+                savedGalleryDisplayName = directGalleryDisplayName;
+                try {
+                    JSONObject sumM = new JSONObject(lastResultJson);
+                    sumM.put("mode", "local_record");
+                    sumM.put("bytesSent", directBytes);
+                    sumM.put("galleryName", savedGalleryDisplayName);
+                    int effW = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
+                    int effH = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
+                    sumM.put("qualityBadge", activeQualityBadge);
+                    sumM.put("width", effW);
+                    sumM.put("height", effH);
+                    lastResultJson = sumM.toString();
+                } catch (Throwable ignoredJ) {}
+            } else {
+                try { getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredDelEmpty) {}
+            }
+            directGalleryUri = null;
+            pendingResultReady = true;
+            finish();
+            return;
+        }
+
+        // [v192 ANR-FREE BACKGROUND GALLERY COPY]: Never block Main UI Thread copying 500MB-2GB MP4; preserve localMp4File if copy fails!
+        if (localRecordOnly && localMp4File != null && localMp4File.exists() && localMp4File.length() > 4096L) {
+            final File srcCopy = localMp4File;
+            final long fBytes = srcCopy.length();
+            AlertDialog savingDlgTmp = null;
+            try {
+                savingDlgTmp = new AlertDialog.Builder(this)
+                    .setMessage("⏳ गैलरी में सेव हो रहा है…")
+                    .setCancelable(false)
+                    .create();
+                if (!isFinishing() && !isDestroyed()) savingDlgTmp.show();
+            } catch (Throwable ignoredDlg) { savingDlgTmp = null; }
+            final AlertDialog savingDlg = savingDlgTmp;
+            Thread saveThread = new Thread(() -> {
+                String savedPath = saveMp4ToPhoneGallery(srcCopy);
+                if (savedPath != null && !savedPath.isEmpty()) {
+                    savedGalleryDisplayName = savedPath;
+                    try {
+                        JSONObject sumM = new JSONObject(lastResultJson);
+                        sumM.put("mode", "local_record");
+                        sumM.put("bytesSent", fBytes);
+                        sumM.put("galleryName", savedGalleryDisplayName);
+                        int effW2 = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
+                        int effH2 = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
+                        sumM.put("qualityBadge", activeQualityBadge);
+                        sumM.put("width", effW2);
+                        sumM.put("height", effH2);
+                        lastResultJson = sumM.toString();
+                    } catch (Throwable ignoredJ) {}
+                    try { srcCopy.delete(); } catch (Throwable ignoredD) {}
+                }
+                pendingResultReady = true;
+                runOnUiThread(() -> {
+                    try { if (savingDlg != null && savingDlg.isShowing()) savingDlg.dismiss(); } catch (Throwable ignoredDs) {}
+                    finish();
+                });
+            }, "kc-gallery-save");
+            saveThread.setDaemon(false);
+            saveThread.start();
+            return;
+        }
         pendingResultReady = true;
         finish();
     }
@@ -2280,10 +2553,19 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     out.flush();
                 }
                 MediaScannerConnection.scanFile(this, new String[]{dst.getAbsolutePath()}, new String[]{"video/mp4"}, null);
-                return "Movies/KavyaChaupal/" + fname;
+                return dst.getName();
             }
         } catch (Throwable ignored) {}
-        return fname;
+        return null;
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (camDisconnectedByOs && !activityClosing.get() && glCameraInputSurface != null && hasPermissions()) {
+            camDisconnectedByOs = false;
+            openCamera();
+        }
     }
 
     @Override

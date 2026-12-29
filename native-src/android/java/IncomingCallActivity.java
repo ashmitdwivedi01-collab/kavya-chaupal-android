@@ -23,6 +23,9 @@ public class IncomingCallActivity extends Activity {
     private String roomId = "";
     private String callerName = "काव्य चौपाल सदस्य";
     private String callType = "audio";
+    private String callerEmail = "";
+    private String declineSig = "";
+    private String callTs = "";
     private boolean receiverBound = false;
     private TextView nameTv;
     private TextView kindLbl;
@@ -42,18 +45,14 @@ public class IncomingCallActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        // [v192 LOCKSCREEN ZERO-PIN-PROMPT]: Show call UI over lockscreen WITHOUT forcing PIN prompt until user taps Answer!
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
             setShowWhenLocked(true);
             setTurnScreenOn(true);
-            try {
-                KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
-                if (km != null) km.requestDismissKeyguard(this, null);
-            } catch (Throwable ignored) {}
         } else {
             getWindow().addFlags(
                 WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED |
-                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON |
-                WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
+                WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
             );
         }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -65,6 +64,9 @@ public class IncomingCallActivity extends Activity {
                 callerName = src.getStringExtra("callerName");
             }
             if (src.getStringExtra("callType") != null) callType = src.getStringExtra("callType");
+            if (src.getStringExtra("callerEmail") != null) callerEmail = src.getStringExtra("callerEmail");
+            if (src.getStringExtra("declineSig") != null) declineSig = src.getStringExtra("declineSig");
+            if (src.getStringExtra("callTs") != null) callTs = src.getStringExtra("callTs");
         }
 
         String kindTxt = "video".equalsIgnoreCase(callType) ? "📹 इनकमिंग वीडियो कॉल" : "📞 इनकमिंग ऑडियो कॉल";
@@ -168,6 +170,9 @@ public class IncomingCallActivity extends Activity {
             Intent dec = new Intent(IncomingCallActivity.this, KavyaCallActionReceiver.class);
             dec.setAction(KavyaCallActionReceiver.ACTION_DECLINE);
             dec.putExtra("roomId", roomId);
+            dec.putExtra("callerEmail", callerEmail);
+            dec.putExtra("declineSig", declineSig);
+            dec.putExtra("callTs", callTs);
             sendBroadcast(dec);
             finish();
         });
@@ -188,12 +193,25 @@ public class IncomingCallActivity extends Activity {
         ansLp.leftMargin = dp(14);
         answerBtn.setOnClickListener(v -> {
             KavyaIncomingCallService.stopRinging(IncomingCallActivity.this);
-            Intent mainInt = new Intent(IncomingCallActivity.this, MainActivity.class);
+            final Intent mainInt = new Intent(IncomingCallActivity.this, MainActivity.class);
             mainInt.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             mainInt.putExtra("kc_action", "answer_call");
             mainInt.putExtra("kc_room_id", roomId);
             mainInt.putExtra("kc_call_type", callType);
             mainInt.putExtra("kc_caller_name", callerName);
+            // [v206 LOCKSCREEN UNLOCK HANDOFF]: Wait for KeyguardDismissCallback before launching MainActivity + finish() when locked!
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                try {
+                    KeyguardManager kmAns = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+                    if (kmAns != null && kmAns.isKeyguardLocked()) {
+                        kmAns.requestDismissKeyguard(IncomingCallActivity.this, new KeyguardManager.KeyguardDismissCallback() {
+                            @Override public void onDismissSucceeded() { try { startActivity(mainInt); } catch (Throwable ignoredS) {} finish(); }
+                            @Override public void onDismissError() { try { startActivity(mainInt); } catch (Throwable ignoredE) {} finish(); }
+                        });
+                        return;
+                    }
+                } catch (Throwable ignoredKg) {}
+            }
             startActivity(mainInt);
             finish();
         });
@@ -225,6 +243,12 @@ public class IncomingCallActivity extends Activity {
             }
             receiverBound = true;
         } catch (Throwable ignored) {}
+        // [v192 STALE RING RACE GUARD]: If call already ended before IncomingCallActivity bound closeReceiver, finish immediately!
+        String curActRoom = KavyaIncomingCallService.activeRingRoomId;
+        if (roomId != null && !roomId.isEmpty() && (!KavyaIncomingCallService.isRingingNow || (curActRoom != null && !curActRoom.isEmpty() && !roomId.equals(curActRoom)))) {
+            finish();
+            return;
+        }
         if (Build.VERSION.SDK_INT >= 33) {
             try {
                 getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -245,6 +269,9 @@ public class IncomingCallActivity extends Activity {
                 callerName = intent.getStringExtra("callerName");
             }
             if (intent.getStringExtra("callType") != null) callType = intent.getStringExtra("callType");
+            if (intent.getStringExtra("callerEmail") != null) callerEmail = intent.getStringExtra("callerEmail");
+            if (intent.getStringExtra("declineSig") != null) declineSig = intent.getStringExtra("declineSig");
+            if (intent.getStringExtra("callTs") != null) callTs = intent.getStringExtra("callTs");
             try {
                 if (nameTv != null) nameTv.setText(callerName);
                 if (kindLbl != null) kindLbl.setText("video".equalsIgnoreCase(callType) ? "📹 इनकमिंग वीडियो कॉल" : "📞 इनकमिंग ऑडियो कॉल");

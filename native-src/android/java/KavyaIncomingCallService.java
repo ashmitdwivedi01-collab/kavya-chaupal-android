@@ -1,5 +1,6 @@
 package com.kavyachaupal.app;
 
+import android.app.KeyguardManager;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.Service;
@@ -19,6 +20,7 @@ public class KavyaIncomingCallService extends Service {
     public static final String ACTION_STOP = "com.kavyachaupal.app.STOP_CALL_RING";
 
     public static volatile boolean isRingingNow = false;
+    public static volatile String activeRingRoomId = "";
     private Vibrator vibrator;
     private PowerManager.WakeLock wakeLock;
     private final Handler timeoutHandler = new Handler(Looper.getMainLooper());
@@ -32,6 +34,7 @@ public class KavyaIncomingCallService extends Service {
     public static void stopRinging(Context ctx) {
         if (ctx == null) return;
         isRingingNow = false;
+        activeRingRoomId = "";
         try {
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) nm.cancel(KavyaNotificationHelper.CALL_NOTIF_ID);
@@ -69,13 +72,19 @@ public class KavyaIncomingCallService extends Service {
         String roomId = intent.getStringExtra("roomId");
         String callerName = intent.getStringExtra("callerName");
         String callType = intent.getStringExtra("callType");
+        String callerEmail = intent.getStringExtra("callerEmail");
+        String declineSig = intent.getStringExtra("declineSig");
+        String callTs = intent.getStringExtra("callTs");
         boolean fromFcm = intent.getBooleanExtra("fromFcm", false);
         if (callerName == null || callerName.trim().length() == 0) callerName = "काव्य चौपाल सदस्य";
         if (callType == null || callType.trim().length() == 0) callType = "audio";
 
-        // NEVER overwrite with silent=true! Keep OS-managed FLAG_INSISTENT ringtone alive via onlyAlertOnce=fromFcm
+        // [v206 FULL-OVERLOAD CALLER+SIG]: Pass callerEmail, declineSig & callTs so FGS notification never drops decline auth!
         Notification notif = KavyaNotificationHelper.buildIncomingCallNotification(
-            this, roomId, callerName, callType, false, true, fromFcm
+            this, roomId, callerName, callType, false, true, fromFcm,
+            callerEmail != null ? callerEmail : "",
+            declineSig != null ? declineSig : "",
+            callTs != null ? callTs : ""
         );
 
         boolean fgStarted = false;
@@ -96,18 +105,33 @@ public class KavyaIncomingCallService extends Service {
             } catch (Throwable ignored) {}
         }
 
+        activeRingRoomId = (roomId != null ? roomId.trim() : "");
         isRingingNow = true;
         acquireWakeLockSafe();
-        startLoopingVibration();
+        // [v206 SINGLE VIBRATION OWNER]: On Android O+ with fromFcm=true, CH_CALLS + FLAG_INSISTENT already vibrates cleanly without stutter!
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !fromFcm) {
+            startLoopingVibration();
+        }
 
+        // KC_DIRECT_ONLY_START
+        // [v192 LOCKED-ONLY FULLSCREEN ACTIVITY]: Launch IncomingCallActivity directly ONLY when screen is locked or off (let unlocked screens show heads-up notification)!
         try {
-            Intent fsIntent = new Intent(this, IncomingCallActivity.class);
-            fsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-            fsIntent.putExtra("roomId", roomId != null ? roomId : "");
-            fsIntent.putExtra("callerName", callerName);
-            fsIntent.putExtra("callType", callType);
-            startActivity(fsIntent);
+            KeyguardManager km = (KeyguardManager) getSystemService(Context.KEYGUARD_SERVICE);
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            boolean isLockedOrOff = (km != null && km.isKeyguardLocked()) || (pm != null && !pm.isInteractive());
+            if (isLockedOrOff) {
+                Intent fsIntent = new Intent(this, IncomingCallActivity.class);
+                fsIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                fsIntent.putExtra("roomId", roomId != null ? roomId : "");
+                fsIntent.putExtra("callerName", callerName);
+                fsIntent.putExtra("callType", callType);
+                fsIntent.putExtra("callerEmail", callerEmail != null ? callerEmail : "");
+                fsIntent.putExtra("declineSig", declineSig != null ? declineSig : "");
+                fsIntent.putExtra("callTs", callTs != null ? callTs : "");
+                startActivity(fsIntent);
+            }
         } catch (Throwable ignored) {}
+        // KC_DIRECT_ONLY_END
 
         timeoutHandler.removeCallbacks(timeoutRunnable);
         timeoutHandler.postDelayed(timeoutRunnable, 45000L);
@@ -136,7 +160,13 @@ public class KavyaIncomingCallService extends Service {
             }
             if (vibrator != null && vibrator.hasVibrator()) {
                 long[] pattern = new long[]{0, 900, 700};
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                // [v192 API33+ RINGTONE VIBRATION ATTRIBUTES]: Prevents Android 13+ background vibration suppression!
+                if (Build.VERSION.SDK_INT >= 33) {
+                    android.os.VibrationAttributes vAttr = new android.os.VibrationAttributes.Builder()
+                        .setUsage(android.os.VibrationAttributes.USAGE_RINGTONE)
+                        .build();
+                    vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0), vAttr);
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0));
                 } else {
                     vibrator.vibrate(pattern, 0);
@@ -156,6 +186,7 @@ public class KavyaIncomingCallService extends Service {
 
     private void stopAllAndSelf() {
         isRingingNow = false;
+        activeRingRoomId = "";
         timeoutHandler.removeCallbacks(timeoutRunnable);
         stopVibrationOnly();
         try {
@@ -178,6 +209,7 @@ public class KavyaIncomingCallService extends Service {
     @Override
     public void onDestroy() {
         isRingingNow = false;
+        activeRingRoomId = "";
         timeoutHandler.removeCallbacks(timeoutRunnable);
         stopVibrationOnly();
         try {

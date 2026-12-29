@@ -56,6 +56,11 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
                 ? data.get("callerName").trim()
                 : "काव्य चौपाल सदस्य";
             String callType = (data != null && data.get("callType") != null) ? data.get("callType").trim() : "audio";
+            String callerEmail = (data != null && data.get("callerEmail") != null) ? data.get("callerEmail").trim().toLowerCase() : "";
+            String declineSig = (data != null && data.get("declineSig") != null) ? data.get("declineSig").trim() : "";
+            String callTs = (data != null && data.get("callTs") != null && !data.get("callTs").trim().isEmpty())
+                ? data.get("callTs").trim()
+                : ((data != null && data.get("ts") != null) ? data.get("ts").trim() : "");
 
             try {
                 SharedPreferences sp = getSharedPreferences("kc_push_prefs", MODE_PRIVATE);
@@ -67,6 +72,9 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
                 sp.edit()
                     .putString("last_ring_room_id", roomId)
                     .putString("last_ring_caller", callerName)
+                    .putString("last_ring_caller_email", callerEmail)
+                    .putString("last_ring_decline_sig", declineSig)
+                    .putString("last_ring_call_ts", callTs)
                     .putLong("last_ring_at", System.currentTimeMillis())
                     .apply();
             } catch (Throwable ignored) {}
@@ -82,8 +90,11 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
                 }
             } catch (Throwable ignored) {}
 
+            // [v192 ACTIVE RING ROOM ID]: Set activeRingRoomId BEFORE FullScreenIntent so IncomingCallActivity never hits stale-ring race!
+            KavyaIncomingCallService.activeRingRoomId = roomId;
+            KavyaIncomingCallService.isRingingNow = true;
             // STEP 1 (GUARANTEED 0ms — OS-looped ringtone on kc_incoming_calls_v4 + FullScreenIntent):
-            KavyaNotificationHelper.showIncomingCallNotificationNow(this, roomId, callerName, callType);
+            KavyaNotificationHelper.showIncomingCallNotificationNow(this, roomId, callerName, callType, callerEmail, declineSig, callTs);
 
             // STEP 2 (Foreground Service keeps notification alive WITHOUT silencing it, vibrates & opens Lockscreen UI):
             Intent svc = new Intent(this, KavyaIncomingCallService.class);
@@ -91,6 +102,9 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
             svc.putExtra("roomId", roomId);
             svc.putExtra("callerName", callerName);
             svc.putExtra("callType", callType);
+            svc.putExtra("callerEmail", callerEmail);
+            svc.putExtra("declineSig", declineSig);
+            svc.putExtra("callTs", callTs);
             svc.putExtra("fromFcm", true);
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -102,7 +116,14 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
             return;
         }
 
-        if ("call_ended".equals(type) || "call_cancelled".equals(type) || "call_answered".equals(type)) {
+        // [v206 CALL_DECLINED SILENT STOP]: Never fall through to showStandardNotification() on call_declined!
+        if ("call_ended".equals(type) || "call_cancelled".equals(type) || "call_answered".equals(type) || "call_declined".equals(type)) {
+            // [v192 ROOM-MATCHED CALL-END GUARD]: Do NOT silence a newer incoming call if push roomId belongs to a different room!
+            String endRoomId = (data != null && data.get("roomId") != null) ? data.get("roomId").trim() : "";
+            String curRingRoom = KavyaIncomingCallService.activeRingRoomId;
+            if (!endRoomId.isEmpty() && curRingRoom != null && !curRingRoom.isEmpty() && !endRoomId.equals(curRingRoom)) {
+                return;
+            }
             KavyaIncomingCallService.stopRinging(this);
             return;
         }

@@ -18,6 +18,8 @@ import android.view.Surface;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class KavyaGlEncoderBridge {
 
@@ -299,9 +301,32 @@ public class KavyaGlEncoderBridge {
         glHandler.post(this::detachEncoderSurfaceInternal);
     }
 
+    // [v206 SYNC ENCODER SURFACE DETACH]: Guarantees GL unbinds & destroys encoderEglSurface before MediaCodec.signalEndOfInputStream()!
+    public void detachEncoderSurfaceSync(long timeoutMs) {
+        encodingActive = false;
+        Handler h = glHandler;
+        if (h == null || released) return;
+        if (Thread.currentThread() == glThread) {
+            detachEncoderSurfaceInternal();
+            return;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        h.post(() -> {
+            try { detachEncoderSurfaceInternal(); } finally { latch.countDown(); }
+        });
+        try { latch.await(Math.max(50L, timeoutMs), TimeUnit.MILLISECONDS); } catch (InterruptedException ignored) {}
+    }
+
     private void detachEncoderSurfaceInternal() {
         encodingActive = false;
         if (encoderEglSurface != EGL14.EGL_NO_SURFACE && eglDisplay != EGL14.EGL_NO_DISPLAY) {
+            try {
+                if (previewEglSurface != EGL14.EGL_NO_SURFACE && eglContext != EGL14.EGL_NO_CONTEXT) {
+                    EGL14.eglMakeCurrent(eglDisplay, previewEglSurface, previewEglSurface, eglContext);
+                } else {
+                    EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
+                }
+            } catch (Throwable ignoredMc) {}
             try { EGL14.eglDestroySurface(eglDisplay, encoderEglSurface); } catch (Throwable ignored) {}
             encoderEglSurface = EGL14.EGL_NO_SURFACE;
         }
@@ -315,6 +340,7 @@ public class KavyaGlEncoderBridge {
             if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglConfig == null) return;
             try {
                 if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
+                    EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT);
                     EGL14.eglDestroySurface(eglDisplay, previewEglSurface);
                     previewEglSurface = EGL14.EGL_NO_SURFACE;
                 }
@@ -357,7 +383,11 @@ public class KavyaGlEncoderBridge {
         texBuf = ByteBuffer.allocateDirect(QUAD_TEX.length * 4).order(ByteOrder.nativeOrder()).asFloatBuffer();
         texBuf.put(QUAD_TEX).position(0);
 
+        // [v192 SHADER PASSTHROUGH FALLBACK]: Never leave a black screen if advanced fragment shader fails on budget/legacy GPUs!
         camProgram = linkProgram(CAM_VERT_SHADER, CAM_FRAG_SHADER);
+        if (camProgram == 0) {
+            camProgram = linkProgram(CAM_VERT_SHADER, CAM_FRAG_SHADER_PASSTHROUGH);
+        }
         aPosLoc = GLES20.glGetAttribLocation(camProgram, "aPosition");
         aTexLoc = GLES20.glGetAttribLocation(camProgram, "aTexCoord");
         uMvpLoc = GLES20.glGetUniformLocation(camProgram, "uMvpMatrix");
@@ -397,14 +427,46 @@ public class KavyaGlEncoderBridge {
         cameraInputSurface = new Surface(cameraSurfaceTexture);
     }
 
+    private static final String CAM_FRAG_SHADER_PASSTHROUGH =
+        "#extension GL_OES_EGL_image_external : require\n" +
+        "precision mediump float;\n" +
+        "varying vec2 vTexCoord;\n" +
+        "uniform samplerExternalOES sTexture;\n" +
+        "void main() {\n" +
+        "  gl_FragColor = texture2D(sTexture, vTexCoord);\n" +
+        "}\n";
+
+    // [v192 GL SHADER STATUS CHECK & CLEANUP]: Verify GL_COMPILE_STATUS & GL_LINK_STATUS and always glDeleteShader(vs/fs)!
     private int linkProgram(String vSrc, String fSrc) {
         int vs = GLES20.glCreateShader(GLES20.GL_VERTEX_SHADER);
-        GLES20.glShaderSource(vs, vSrc); GLES20.glCompileShader(vs);
+        GLES20.glShaderSource(vs, vSrc);
+        GLES20.glCompileShader(vs);
+        int[] status = new int[1];
+        GLES20.glGetShaderiv(vs, GLES20.GL_COMPILE_STATUS, status, 0);
+        if (status[0] == 0) {
+            GLES20.glDeleteShader(vs);
+            return 0;
+        }
         int fs = GLES20.glCreateShader(GLES20.GL_FRAGMENT_SHADER);
-        GLES20.glShaderSource(fs, fSrc); GLES20.glCompileShader(fs);
+        GLES20.glShaderSource(fs, fSrc);
+        GLES20.glCompileShader(fs);
+        GLES20.glGetShaderiv(fs, GLES20.GL_COMPILE_STATUS, status, 0);
+        if (status[0] == 0) {
+            GLES20.glDeleteShader(vs);
+            GLES20.glDeleteShader(fs);
+            return 0;
+        }
         int p = GLES20.glCreateProgram();
-        GLES20.glAttachShader(p, vs); GLES20.glAttachShader(p, fs);
+        GLES20.glAttachShader(p, vs);
+        GLES20.glAttachShader(p, fs);
         GLES20.glLinkProgram(p);
+        GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, status, 0);
+        GLES20.glDeleteShader(vs);
+        GLES20.glDeleteShader(fs);
+        if (status[0] == 0) {
+            GLES20.glDeleteProgram(p);
+            return 0;
+        }
         return p;
     }
 
@@ -463,6 +525,7 @@ public class KavyaGlEncoderBridge {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         GLES20.glDisable(GLES20.GL_BLEND);
 
+        if (camProgram == 0 || aPosLoc < 0 || aTexLoc < 0) return;
         // Pass 1: Camera with TV Studio Color Grading
         GLES20.glUseProgram(camProgram);
         int rotDeg = ((displayRotationDeg + extraRotationDeg) % 360 + 360) % 360;
@@ -511,7 +574,7 @@ public class KavyaGlEncoderBridge {
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
 
         // Pass 2: Alpha-Blended TV Broadcast Graphics Overlay (Frames, Logo, Lower-Third, Poem Card, Daad!)
-        if (hasOverlayTex) {
+        if (hasOverlayTex && ovlProgram != 0 && oPosLoc >= 0 && oTexLoc >= 0) {
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_SRC_ALPHA, GLES20.GL_ONE_MINUS_SRC_ALPHA);
             GLES20.glUseProgram(ovlProgram);
@@ -550,6 +613,9 @@ public class KavyaGlEncoderBridge {
                     if (cameraInputSurface != null) { cameraInputSurface.release(); cameraInputSurface = null; }
                     if (cameraSurfaceTexture != null) { cameraSurfaceTexture.release(); cameraSurfaceTexture = null; }
                     detachEncoderSurfaceInternal();
+                    if (eglDisplay != EGL14.EGL_NO_DISPLAY) {
+                        try { EGL14.eglMakeCurrent(eglDisplay, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT); } catch (Throwable ignoredMcRel) {}
+                    }
                     if (previewEglSurface != EGL14.EGL_NO_SURFACE && eglDisplay != EGL14.EGL_NO_DISPLAY) {
                         EGL14.eglDestroySurface(eglDisplay, previewEglSurface);
                         previewEglSurface = EGL14.EGL_NO_SURFACE;

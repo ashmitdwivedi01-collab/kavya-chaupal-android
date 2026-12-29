@@ -10,7 +10,11 @@ import android.media.AudioAttributes;
 import android.media.RingtoneManager;
 import android.net.Uri;
 import android.os.Build;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import androidx.core.app.NotificationCompat;
+import java.lang.ref.WeakReference;
+import java.util.concurrent.atomic.AtomicInteger;
 
 public class KavyaNotificationHelper {
     public static final String CH_CALLS = "kc_incoming_calls_v4";
@@ -19,6 +23,29 @@ public class KavyaNotificationHelper {
     public static final String CH_ONGOING_CALL = "kc_ongoing_call_v1";
     public static final int CALL_NOTIF_ID = 9901;
     public static final int ONGOING_CALL_NOTIF_ID = 9902;
+    // [v192 ATOMIC NOTIF SEQ & MONOCHROME ICON]: Unique notification IDs + crisp ic_stat_kavya status-bar icon + colored large logo!
+    private static final AtomicInteger STD_NOTIF_SEQ = new AtomicInteger(10000);
+
+    private static int resolveSmallIcon(Context ctx) {
+        try {
+            int statId = ctx.getResources().getIdentifier("ic_stat_kavya", "drawable", ctx.getPackageName());
+            if (statId != 0) return statId;
+        } catch (Throwable ignored) {}
+        return R.mipmap.ic_launcher;
+    }
+
+    // [v206 CACHED LARGE LOGO]: Avoid repeated ic_launcher PNG decoding on every notification!
+    private static volatile WeakReference<Bitmap> cachedLogoRef = null;
+    private static Bitmap resolveLargeLogo(Context ctx) {
+        try {
+            WeakReference<Bitmap> ref = cachedLogoRef;
+            Bitmap prev = (ref != null) ? ref.get() : null;
+            if (prev != null && !prev.isRecycled()) return prev;
+            Bitmap fresh = BitmapFactory.decodeResource(ctx.getResources(), R.mipmap.ic_launcher);
+            if (fresh != null) cachedLogoRef = new WeakReference<>(fresh);
+            return fresh;
+        } catch (Throwable ignored) { return null; }
+    }
 
     public static void ensureChannels(Context ctx) {
         if (ctx == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
@@ -92,6 +119,34 @@ public class KavyaNotificationHelper {
         boolean insistent,
         boolean onlyAlertOnce
     ) {
+        return buildIncomingCallNotification(ctx, roomId, callerName, callType, silent, insistent, onlyAlertOnce, "");
+    }
+
+    public static Notification buildIncomingCallNotification(
+        Context ctx,
+        String roomId,
+        String callerName,
+        String callType,
+        boolean silent,
+        boolean insistent,
+        boolean onlyAlertOnce,
+        String callerEmail
+    ) {
+        return buildIncomingCallNotification(ctx, roomId, callerName, callType, silent, insistent, onlyAlertOnce, callerEmail, "", "");
+    }
+
+    public static Notification buildIncomingCallNotification(
+        Context ctx,
+        String roomId,
+        String callerName,
+        String callType,
+        boolean silent,
+        boolean insistent,
+        boolean onlyAlertOnce,
+        String callerEmail,
+        String declineSig,
+        String callTs
+    ) {
         ensureChannels(ctx);
         String safeRoom = (roomId != null) ? roomId : "";
         String safeCaller = (callerName != null && callerName.trim().length() > 0) ? callerName : "काव्य चौपाल सदस्य";
@@ -106,10 +161,13 @@ public class KavyaNotificationHelper {
         fsIntent.putExtra("roomId", safeRoom);
         fsIntent.putExtra("callerName", safeCaller);
         fsIntent.putExtra("callType", safeType);
+        fsIntent.putExtra("callerEmail", callerEmail != null ? callerEmail : "");
+        fsIntent.putExtra("declineSig", declineSig != null ? declineSig : "");
+        fsIntent.putExtra("callTs", callTs != null ? callTs : "");
         PendingIntent fullScreenPI = PendingIntent.getActivity(ctx, 9910, fsIntent, piFlags);
 
         Intent answerIntent = new Intent(ctx, MainActivity.class);
-        answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        answerIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
         answerIntent.putExtra("kc_action", "answer_call");
         answerIntent.putExtra("kc_room_id", safeRoom);
         answerIntent.putExtra("kc_call_type", safeType);
@@ -119,10 +177,14 @@ public class KavyaNotificationHelper {
         Intent declineIntent = new Intent(ctx, KavyaCallActionReceiver.class);
         declineIntent.setAction(KavyaCallActionReceiver.ACTION_DECLINE);
         declineIntent.putExtra("roomId", safeRoom);
+        declineIntent.putExtra("callerEmail", callerEmail != null ? callerEmail : "");
+        declineIntent.putExtra("declineSig", declineSig != null ? declineSig : "");
+        declineIntent.putExtra("callTs", callTs != null ? callTs : "");
         PendingIntent declinePI = PendingIntent.getBroadcast(ctx, 9912, declineIntent, piFlags);
 
         NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CH_CALLS)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(resolveSmallIcon(ctx))
+            .setLargeIcon(resolveLargeLogo(ctx))
             .setContentTitle("📞 इनकमिंग " + kindLabel + " — काव्य चौपाल")
             .setContentText(safeCaller + " आपको कॉल कर रहे हैं")
             .setPriority(NotificationCompat.PRIORITY_MAX)
@@ -155,9 +217,17 @@ public class KavyaNotificationHelper {
     }
 
     public static void showIncomingCallNotificationNow(Context ctx, String roomId, String callerName, String callType) {
+        showIncomingCallNotificationNow(ctx, roomId, callerName, callType, "");
+    }
+
+    public static void showIncomingCallNotificationNow(Context ctx, String roomId, String callerName, String callType, String callerEmail) {
+        showIncomingCallNotificationNow(ctx, roomId, callerName, callType, callerEmail, "", "");
+    }
+
+    public static void showIncomingCallNotificationNow(Context ctx, String roomId, String callerName, String callType, String callerEmail, String declineSig, String callTs) {
         if (ctx == null) return;
         try {
-            Notification notif = buildIncomingCallNotification(ctx, roomId, callerName, callType, false, true, false);
+            Notification notif = buildIncomingCallNotification(ctx, roomId, callerName, callType, false, true, false, callerEmail, declineSig, callTs);
             NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
             if (nm != null) {
                 nm.notify(CALL_NOTIF_ID, notif);
@@ -173,19 +243,21 @@ public class KavyaNotificationHelper {
             if (nm == null) return;
 
             Intent openIntent = new Intent(ctx, MainActivity.class);
-            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            // [v206 ZERO-BROADCAST-KILL]: Use REORDER_TO_FRONT (never CLEAR_TOP) so tapping a notification never kills KavyaRtmpLiveActivity!
+            openIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
             openIntent.putExtra("kc_action", "open_notif");
             openIntent.putExtra("kc_notif_type", notifType != null ? notifType : "info");
             openIntent.putExtra("kc_target_id", targetId != null ? targetId : "");
 
             int flags = PendingIntent.FLAG_UPDATE_CURRENT;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-            int reqCode = (int) (System.currentTimeMillis() & 0x7FFFFFFF);
+            int reqCode = STD_NOTIF_SEQ.incrementAndGet();
             PendingIntent pi = PendingIntent.getActivity(ctx, reqCode, openIntent, flags);
 
             String ch = (channelId != null && channelId.length() > 0) ? channelId : CH_ALERTS;
             NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, ch)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(resolveSmallIcon(ctx))
+                .setLargeIcon(resolveLargeLogo(ctx))
                 .setContentTitle((title != null && title.length() > 0) ? title : "काव्य चौपाल")
                 .setContentText((body != null && body.length() > 0) ? body : "काव्य चौपाल पर नई सूचना आई है।")
                 .setStyle(new NotificationCompat.BigTextStyle().bigText((body != null && body.length() > 0) ? body : "काव्य चौपाल पर नई सूचना आई है।"))
@@ -209,7 +281,8 @@ public class KavyaNotificationHelper {
         String who = (peerName != null && peerName.trim().length() > 0) ? peerName.trim() : "काव्य चौपाल कॉल";
         String title = isVideo ? ("📹 वीडियो कॉल चालू है • " + who) : ("📞 ऑडियो कॉल चालू है • " + who);
         return new NotificationCompat.Builder(ctx, CH_ONGOING_CALL)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(resolveSmallIcon(ctx))
+            .setLargeIcon(resolveLargeLogo(ctx))
             .setContentTitle(title)
             .setContentText("कॉल पर वापस लौटने के लिए टैप करें")
             .setCategory(NotificationCompat.CATEGORY_CALL)

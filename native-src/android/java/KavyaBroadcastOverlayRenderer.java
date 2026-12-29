@@ -22,7 +22,7 @@ public class KavyaBroadcastOverlayRenderer {
 
     public static class OverlayState {
         public String frameId = "royal_gold";
-        public boolean showLogo = true;
+        public boolean showLogo = false; // [v222 OPTIONAL LOGO]: Clean video by default; user toggles Kavya Chaupal logo ON/OFF anytime!
         public boolean showLiveBug = true;
         public boolean showLowerThird = true;
         public String lowerThirdStyle = "royal"; // "royal" | "tv"
@@ -36,7 +36,8 @@ public class KavyaBroadcastOverlayRenderer {
         public long daadUntilMs = 0L;
     }
 
-    private final Bitmap logoBitmap;
+    private final Object logoLock = new Object();
+    private Bitmap logoBitmap;
 
     public KavyaBroadcastOverlayRenderer(Context ctx) {
         Bitmap bmp = null;
@@ -142,8 +143,7 @@ public class KavyaBroadcastOverlayRenderer {
             c.drawRect(pad, pad + th, w - pad, pad + th * 2f, tr);
             tr.setColor(Color.parseColor("#138808"));
             c.drawRect(pad, h - pad - th, w - pad, h - pad, tr);
-            badge = "🇮🇳 राष्ट्र वंदना मंच";
-            drawTopCenterBadge(c, w, u, badge, Color.parseColor("#CC1B3A1B"), Color.parseColor("#FF9933"));
+            // [v222 ZERO-THEME-TAG]: Never burn frame theme name into recorded video!
             return;
         }
 
@@ -183,9 +183,7 @@ public class KavyaBroadcastOverlayRenderer {
         c.drawLine(cp, h - cp - cl, cp, h - cp, corP); c.drawLine(cp, h - cp, cp + cl, h - cp, corP);
         c.drawLine(w - cp - cl, h - cp, w - cp, h - cp, corP); c.drawLine(w - cp, h - cp - cl, w - cp, h - cp, corP);
 
-        if (!badge.isEmpty()) {
-            drawTopCenterBadge(c, w, u, badge, Color.parseColor("#CC4A0B12"), c1);
-        }
+        // [v222 ZERO-THEME-TAG]: Frame theme name is shown only in selector UI/toast — NEVER permanently burned into recorded video!
     }
 
     private void drawTopCenterBadge(Canvas c, int w, float u, String text, int bgCol, int strokeCol) {
@@ -249,14 +247,16 @@ public class KavyaBroadcastOverlayRenderer {
         Paint wCircle = new Paint(Paint.ANTI_ALIAS_FLAG);
         wCircle.setColor(Color.WHITE);
         c.drawCircle(cx, cy, logoR, wCircle);
-        if (logoBitmap != null && !logoBitmap.isRecycled()) {
-            c.save();
-            Path clip = new Path();
-            clip.addCircle(cx, cy, logoR - 1.5f * u, Path.Direction.CW);
-            c.clipPath(clip);
-            RectF dst = new RectF(cx - logoR, cy - logoR, cx + logoR, cy + logoR);
-            c.drawBitmap(logoBitmap, null, dst, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
-            c.restore();
+        synchronized (logoLock) {
+            if (logoBitmap != null && !logoBitmap.isRecycled()) {
+                c.save();
+                Path clip = new Path();
+                clip.addCircle(cx, cy, logoR - 1.5f * u, Path.Direction.CW);
+                c.clipPath(clip);
+                RectF dst = new RectF(cx - logoR, cy - logoR, cx + logoR, cy + logoR);
+                c.drawBitmap(logoBitmap, null, dst, new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+                c.restore();
+            }
         }
         Paint ringP = new Paint(Paint.ANTI_ALIAS_FLAG);
         ringP.setStyle(Paint.Style.STROKE);
@@ -318,9 +318,12 @@ public class KavyaBroadcastOverlayRenderer {
         borderP.setColor(isTv ? Color.parseColor("#FCA5A5") : Color.parseColor("#F3D47E"));
         c.drawRoundRect(box, 16f * u, 16f * u, borderP);
 
-        String line1 = (st.poetName != null ? st.poetName.trim() : "");
-        if (st.city != null && !st.city.trim().isEmpty()) {
-            line1 = line1 + "  •  " + st.city.trim();
+        // [v192 CLEAN LOWER-THIRD SEPARATOR]: Never prepend orphan " • " when poetName is empty!
+        String poetClean = (st.poetName != null ? st.poetName.trim() : "");
+        String cityClean = (st.city != null ? st.city.trim() : "");
+        String line1 = poetClean;
+        if (!cityClean.isEmpty()) {
+            line1 = line1.isEmpty() ? cityClean : (line1 + "  •  " + cityClean);
         }
         String line2 = (st.poemTitle != null ? st.poemTitle.trim() : "");
 
@@ -401,10 +404,12 @@ public class KavyaBroadcastOverlayRenderer {
         tp.setColor(Color.parseColor("#FFFDF7"));
         tp.setTextSize(24f * u);
         tp.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
-        float tw = tp.measureText(daad);
+        // [v206 SAFE DAAD ELLIPSIZE & CLAMP]: Never clip long Daad badges off the left edge!
+        String safeDaad = ellipsize(daad, tp, Math.min(w * 0.65f, 460f * u));
+        float tw = tp.measureText(safeDaad);
         float px = 22f * u;
         float ph = 48f * u;
-        float rx = w - 34f * u - (tw + px * 2f);
+        float rx = Math.max(24f * u, w - 34f * u - (tw + px * 2f));
         // [v104] Upper-right clean broadcast slot (right below logo — 100% visible even while Studio Drawer is open!)
         float ry = (w > h) ? (122f * u) : (148f * u);
         RectF pill = new RectF(rx, ry, rx + tw + px * 2f, ry + ph);
@@ -422,16 +427,28 @@ public class KavyaBroadcastOverlayRenderer {
 
         tp.setTextAlign(Paint.Align.CENTER);
         Paint.FontMetrics fm = tp.getFontMetrics();
-        c.drawText(daad, pill.centerX(), pill.centerY() - (fm.ascent + fm.descent) / 2f, tp);
+        c.drawText(safeDaad, pill.centerX(), pill.centerY() - (fm.ascent + fm.descent) / 2f, tp);
     }
 
+    // [v192 GRAPHEME-SAFE ELLIPSIZE & BITMAP RELEASE]: Uses TextUtils.ellipsize so Devanagari conjuncts & emojis never split mid-glyph!
     private String ellipsize(String s, Paint p, float maxW) {
-        if (s == null) return "";
+        if (s == null || s.isEmpty()) return "";
         if (p.measureText(s) <= maxW) return s;
-        String t = s;
-        while (t.length() > 2 && p.measureText(t + "…") > maxW) {
-            t = t.substring(0, t.length() - 1);
+        try {
+            CharSequence res = android.text.TextUtils.ellipsize(s, new TextPaint(p), Math.max(1f, maxW), android.text.TextUtils.TruncateAt.END);
+            return res != null ? res.toString() : s;
+        } catch (Throwable ignored) {
+            return s;
         }
-        return t + "…";
+    }
+
+    public void release() {
+        synchronized (logoLock) {
+            Bitmap b = logoBitmap;
+            logoBitmap = null;
+            if (b != null && !b.isRecycled()) {
+                try { b.recycle(); } catch (Throwable ignored) {}
+            }
+        }
     }
 }
