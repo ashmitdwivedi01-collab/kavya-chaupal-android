@@ -593,16 +593,7 @@ function getPendingPoetByEmail(email) {
   if (inMem) return inMem;
   return kcReadOwnLocalProfileByEmail(em);
 }
-function getAdminByEmail(email, fallbackName) {
-  var em = (email || "").toLowerCase().trim();
-  if (!em) return null;
-  return (state.admins || []).find(function(a) {
-    if (!a) return false;
-    if ((a.ownerEmail || "").toLowerCase().trim() === em) return true;
-    if (Array.isArray(a.linkedEmails) && a.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === em; })) return true;
-    return false;
-  }) || null;
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy getAdminByEmail() — single canonical owner: 11-auth-ota-admin-back.js */
 function syncLinkedProfilesForCurrentUser(userObj) {
   if (!userObj || !userObj.email) return;
   var em = userObj.email.toLowerCase().trim();
@@ -951,103 +942,69 @@ function renderGlobalActiveCallBanner() {
   b.innerHTML = "";
 }
 
-function renderTopAccountBar() {
-  renderActivePresenceBar();
-  renderGlobalActiveCallBanner();
-  var bar = document.getElementById("top-account-bar");
-  if (!bar) return;
-  if (!state.currentUser || !state.currentUser.email) {
-    bar.innerHTML =
-      "<div class=\"top-account-left\">" +
-      "<div class=\"top-account-av\">🔐</div>" +
-      "<div style=\"min-width:0;\">" +
-      "<div class=\"top-account-title\">सदस्य एवं रचनाकार खाता</div>" +
-      "<div class=\"top-account-sub\">अपना कॉर्नर बनाने, कवि चित्र जोड़ने व रचना पोस्ट करने के लिए लॉगिन करें</div>" +
-      "</div></div>" +
-      "<div class=\"top-account-btns\">" +
-      "<button class=\"action-btn gold\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"signInWithGoogle(\'poet\')\">🔐 लॉगिन करें</button>" +
-      "<button class=\"action-btn primary\" style=\"padding:7px 12px; font-size:12px;\" onclick=\"openSubmitModal(\'poet\')\">प्रोफ़ाइल बनाएँ</button>" +
-      "</div>";
-    return;
-  }
-  var em = state.currentUser.email;
-  var prof = getPoetByEmail(em) || getPendingPoetByEmail(em);
-  var isPub = !!getPoetByEmail(em);
-  var _tbRealPh = (typeof kcResolveBestMemberPhoto === "function") ? kcResolveBestMemberPhoto(prof, null, em) : ((prof && prof.photo && !kcIsEmailAvatarUrl(prof.photo)) ? prof.photo : "");
-  var av = _tbRealPh ? ("<img src=\"" + _tbRealPh + "\">") : esc(initials(prof ? prof.name : em));
-  var titleTxt = prof ? (prof.name + (isPub ? " • मेरा कॉर्नर सक्रिय" : " • प्रोफ़ाइल समीक्षाधीन")) : ("लॉगिन: " + em);
-  var subTxt = em + (prof && prof.city ? (" • 📍 " + prof.city) : "");
-  bar.innerHTML =
-    "<div class=\"top-account-left\">" +
-    "<div class=\"top-account-av\">" + av + "</div>" +
-    "<div style=\"min-width:0;\">" +
-    "<div class=\"top-account-title\">" + esc(titleTxt) + "</div>" +
-    "<div class=\"top-account-sub\">" + esc(subTxt) + "</div>" +
-    "</div></div>" +
-    "<div class=\"top-account-btns\">" +
-    ("<button class=\"sm-btn\" style=\"border-color:var(--gold);\" onclick=\"enableDevicePushNotifications()\">🔔 फ़ोन व ईमेल अलर्ट</button>") +
-    "<button class=\"sm-btn\" onclick=\"openMyCorner()\">🏛️ मेरा कॉर्नर</button>" +
-    "<button class=\"sm-btn\" onclick=\"openSubmitModal(\'poem\')\">✍️ रचना लिखें</button>" +
-    "<button class=\"sm-btn del\" onclick=\"signOutAccount()\">लॉगआउट</button>" +
-    "</div>";
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy renderTopAccountBar() — single canonical owner: 08-covers-neuroai-reader.js */
 
 function switchTab(tabName, fromPop) {
-  if (tabName === "manch" && !window.__kcOpeningManchDirectSub) {
-    if (typeof window.kcCloseManchSection === "function") window.kcCloseManchSection();
-  }
-  if (tabName !== "manch" && typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
-    window.kcExitAllStudioOverlaysAndChrome(true);
-  }
-  if (tabName === "social") {
-    if (typeof window.kcEnsureSocialLiveSync === "function") window.kcEnsureSocialLiveSync();
-  } else {
-    if (typeof window.kcScheduleSocialLiveDetach === "function") window.kcScheduleSocialLiveDetach();
-  }
-  if (tabName === "corner" && typeof window.kcLoadAdminAndCornerData === "function") {
-    window.kcLoadAdminAndCornerData(false);
-  }
-  if (typeof window.kcEnsureLiveRelaySync === "function") {
-    window.kcEnsureLiveRelaySync(tabName === "manch" && (state.manchSub === "videos" || state.manchSub === "studio"));
-  }
-  var _prevTabName = state.activeTab;
-  if (!fromPop && _prevTabName !== tabName) pushAppView("tab-" + tabName);
-  state.activeTab = tabName;
-  persistCurrentViewState();
-  document.querySelectorAll(".tab-view").forEach(function(v) { v.classList.remove("active"); });
-  var target = document.getElementById("tab-" + tabName);
-  if (target) target.classList.add("active");
-  document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === tabName); });
-  /* [v1.0.0] Never force-open events when entering Manch tab */
-  if (tabName === "poets") {
-    state.activePoetName = null;
-    var plv = document.getElementById("poets-list-view");
-    var pdv = document.getElementById("poet-detail-view");
-    if (plv) plv.style.display = "block";
-    if (pdv) pdv.style.display = "none";
-  }
-  if (tabName === "admins") {
-    state.activeAdminId = null;
-    var alv = document.getElementById("admins-list-view");
-    var adv = document.getElementById("admin-detail-view");
-    if (alv) alv.style.display = "block";
-    if (adv) adv.style.display = "none";
-  }
-  if (_prevTabName !== tabName) {
-    window.__kcProgrammaticScrollAt = Date.now();
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }
-  if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
-  else renderAll();
-  if (typeof window.kcObserveLazyCovers === "function") {
-    setTimeout(function() { window.kcObserveLazyCovers(target || document); }, 35);
-  }
-  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("switchTab:after", { tab: tabName });
+  return window.kcNavTxn("switchTab", !!fromPop, function() {
+    if (tabName === "manch" && !window.__kcOpeningManchDirectSub) {
+      if (typeof window.kcCloseManchSection === "function") window.kcCloseManchSection();
+    }
+    if (tabName !== "manch" && typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
+      window.kcExitAllStudioOverlaysAndChrome(true);
+    }
+    if (tabName === "social") {
+      if (typeof window.kcEnsureSocialLiveSync === "function") window.kcEnsureSocialLiveSync();
+    } else {
+      if (typeof window.kcScheduleSocialLiveDetach === "function") window.kcScheduleSocialLiveDetach();
+    }
+    if (tabName === "corner" && typeof window.kcLoadAdminAndCornerData === "function") {
+      window.kcLoadAdminAndCornerData(false);
+    }
+    if (typeof window.kcEnsureLiveRelaySync === "function") {
+      window.kcEnsureLiveRelaySync(tabName === "manch" && (state.manchSub === "videos" || state.manchSub === "studio"));
+    }
+    var _prevTabName = state.activeTab;
+    var _isCapNativeTab = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
+    if (!fromPop && !_isCapNativeTab && _prevTabName !== tabName) pushAppView("tab-" + tabName);
+    state.activeTab = tabName;
+    persistCurrentViewState();
+    document.querySelectorAll(".tab-view").forEach(function(v) { v.classList.remove("active"); });
+    var target = document.getElementById("tab-" + tabName);
+    if (target) target.classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === tabName); });
+    /* [v1.0.0] Never force-open events when entering Manch tab */
+    if (tabName === "poets") {
+      state.activePoetName = null;
+      var plv = document.getElementById("poets-list-view");
+      var pdv = document.getElementById("poet-detail-view");
+      if (plv) plv.style.display = "block";
+      if (pdv) pdv.style.display = "none";
+    }
+    if (tabName === "admins") {
+      state.activeAdminId = null;
+      var alv = document.getElementById("admins-list-view");
+      var adv = document.getElementById("admin-detail-view");
+      if (alv) alv.style.display = "block";
+      if (adv) adv.style.display = "none";
+    }
+    if (_prevTabName !== tabName) {
+      window.__kcProgrammaticScrollAt = Date.now();
+      window.scrollTo({ top: 0, behavior: "auto" });
+    }
+    if (typeof window.kcRenderAllImmediate === "function") window.kcRenderAllImmediate();
+    else renderAll();
+    if (typeof window.kcObserveLazyCovers === "function") {
+      setTimeout(function() { window.kcObserveLazyCovers(target || document); }, 35);
+    }
+    if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("switchTab:after", { tab: tabName });
+  });
 }
 
 function openMyCorner(subTab) {
-  if (subTab) state.cornerSubTab = subTab;
-  switchTab("corner");
+  return window.kcNavTxn("openMyCorner", false, function() {
+    if (subTab) state.cornerSubTab = subTab;
+    switchTab("corner");
+  });
 }
 window.kcManualSyncMyCornerPoems = function() {
   var jobs = [];
@@ -1063,14 +1020,17 @@ window.kcManualSyncMyCornerPoems = function() {
 };
 
 function openManchSub(sub) {
-  state.manchSub = sub || "events";
-  window.__kcPreserveManchSub = state.manchSub;
-  window.__kcOpeningManchDirectSub = true;
-  persistCurrentViewState();
-  switchTab("manch");
-  window.__kcOpeningManchDirectSub = false;
-  window.__kcPreserveManchSub = "";
-  setManchSub(state.manchSub);
+  return window.kcNavTxn("openManchSub", false, function() {
+    if (sub === "studio" && typeof window.kcIsRemoteFeatureEnabled === "function" && !window.kcIsRemoteFeatureEnabled("enableStudio")) return;
+    state.manchSub = sub || "events";
+    window.__kcPreserveManchSub = state.manchSub;
+    window.__kcOpeningManchDirectSub = true;
+    persistCurrentViewState();
+    switchTab("manch");
+    window.__kcOpeningManchDirectSub = false;
+    window.__kcPreserveManchSub = "";
+    setManchSub(state.manchSub);
+  });
 }
 
 var KC_MANCH_TITLES = {
@@ -1084,75 +1044,89 @@ var KC_MANCH_TITLES = {
 };
 
 window.kcCloseManchSection = function() {
-  state.manchView = "hub";
-  if (typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
-    window.kcExitAllStudioOverlaysAndChrome(true);
-  }
-  if (typeof window.kcEnsureLiveRelaySync === "function") {
-    window.kcEnsureLiveRelaySync(false);
-  }
-  var hub = document.getElementById("kc-manch-hub-home");
-  var bar = document.getElementById("kc-manch-detail-bar");
-  if (hub) hub.style.display = "block";
-  if (bar) bar.style.display = "none";
-  document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  return window.kcNavTxn("kcCloseManchSection", false, function() {
+    state.manchView = "hub";
+    if (typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
+      window.kcExitAllStudioOverlaysAndChrome(true);
+    }
+    if (typeof window.kcEnsureLiveRelaySync === "function") {
+      window.kcEnsureLiveRelaySync(false);
+    }
+    var hub = document.getElementById("kc-manch-hub-home");
+    var bar = document.getElementById("kc-manch-detail-bar");
+    if (hub) hub.style.display = "block";
+    if (bar) bar.style.display = "none";
+    document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 };
 
 window.kcOpenManchSection = function(sub) {
-  setManchSub(sub || "studio");
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  return window.kcNavTxn("kcOpenManchSection", false, function() {
+    setManchSub(sub || "studio");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
 };
 
 function setManchSub(sub) {
-  state.manchSub = sub || "events";
-  state.manchView = "detail";
-  if (typeof window.kcEnsureLiveRelaySync === "function") {
-    window.kcEnsureLiveRelaySync(state.manchSub === "videos" || state.manchSub === "studio");
-  }
-  var hub = document.getElementById("kc-manch-hub-home");
-  var bar = document.getElementById("kc-manch-detail-bar");
-  var ttl = document.getElementById("kc-manch-detail-title");
-  if (hub) hub.style.display = "none";
-  if (bar) bar.style.display = "flex";
-  if (ttl) ttl.textContent = KC_MANCH_TITLES[state.manchSub] || "🎭 चौपाल मंच";
-
-  var tabManch = document.getElementById("tab-manch");
-  if (tabManch && state.manchSub === "studio" && !document.getElementById("manch-studio")) {
-    var studioDiv = document.createElement("div");
-    studioDiv.id = "manch-studio";
-    studioDiv.className = "manch-pane";
-    studioDiv.style.display = "none";
-    tabManch.appendChild(studioDiv);
-  }
-  if (state.manchSub !== "studio") {
-    if (typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
-      window.kcExitAllStudioOverlaysAndChrome(true);
-    } else {
-      document.body.classList.remove("kc-studio-fs-active");
-      var bnav = document.querySelector(".bottom-nav");
-      if (bnav) bnav.style.display = "";
-      if (window.chaupalStudioState) {
-        window.chaupalStudioState.liveFullscreen = false;
-        window.chaupalStudioState.guestFullscreen = false;
-        window.chaupalStudioState.cleanFocus = false;
+  return window.kcNavTxn("setManchSub", false, function() {
+    state.manchSub = sub || "events";
+    state.manchView = "detail";
+    if (typeof window.kcEnsureLiveRelaySync === "function") {
+      window.kcEnsureLiveRelaySync(state.manchSub === "videos" || state.manchSub === "studio");
+    }
+    var hub = document.getElementById("kc-manch-hub-home");
+    var bar = document.getElementById("kc-manch-detail-bar");
+    var ttl = document.getElementById("kc-manch-detail-title");
+    if (hub) hub.style.display = "none";
+    if (bar) bar.style.display = "flex";
+    if (ttl) ttl.textContent = KC_MANCH_TITLES[state.manchSub] || "🎭 चौपाल मंच";
+  
+    var tabManch = document.getElementById("tab-manch");
+    if (tabManch && state.manchSub === "studio" && !document.getElementById("manch-studio")) {
+      var studioDiv = document.createElement("div");
+      studioDiv.id = "manch-studio";
+      studioDiv.className = "manch-pane";
+      studioDiv.style.display = "none";
+      tabManch.appendChild(studioDiv);
+    }
+    if (state.manchSub !== "studio") {
+      if (typeof window.kcExitAllStudioOverlaysAndChrome === "function") {
+        window.kcExitAllStudioOverlaysAndChrome(true);
+      } else {
+        document.body.classList.remove("kc-studio-fs-active");
+        var bnav = document.querySelector(".bottom-nav");
+        if (bnav) bnav.style.display = "";
+        if (window.chaupalStudioState) {
+          window.chaupalStudioState.liveFullscreen = false;
+          window.chaupalStudioState.guestFullscreen = false;
+          window.chaupalStudioState.cleanFocus = false;
+        }
       }
     }
-  }
-  document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
-  var target = document.getElementById("manch-" + state.manchSub);
-  if (target) target.style.display = "block";
-  if (state.manchSub === "studio" && typeof window.openChaupalStudioNow === "function") {
-    window.openChaupalStudioNow();
-    return;
-  }
-  renderManchHub();
+    document.querySelectorAll(".manch-pane").forEach(function(p) { p.style.display = "none"; });
+    var target = document.getElementById("manch-" + state.manchSub);
+    if (target) target.style.display = "block";
+    if (state.manchSub === "studio" && typeof window.openChaupalStudioNow === "function") {
+      window.openChaupalStudioNow();
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("setManchSub:after", { sub: state.manchSub });
+      return;
+    }
+    renderManchHub();
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("setManchSub:after", { sub: state.manchSub });
+  });
 }
 
 function getUnreadNotificationsCount() {
-  var myEmail = (state.currentUser && state.currentUser.email) || "";
-  return state.notifications.filter(function(n) {
-    if (n.targetEmail && n.targetEmail !== myEmail) return false;
+  var myEmail = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+  return (state.notifications || []).filter(function(n) {
+    if (!n || !n.id) return false;
+    var excl = String(n.excludeEmail || "").toLowerCase().trim();
+    if (excl && myEmail && excl === myEmail) return false;
+    var te = String(n.targetEmail || "").toLowerCase().trim();
+    var tArr = Array.isArray(n.targetEmails) ? n.targetEmails.map(function(x) { return String(x || "").toLowerCase().trim(); }).filter(Boolean) : [];
+    if (te && tArr.indexOf(te) === -1) tArr.unshift(te);
+    if (tArr.length && (!myEmail || tArr.indexOf(myEmail) === -1)) return false;
     return state.readNotifIds.indexOf(n.id) === -1;
   }).length;
 }
@@ -1162,13 +1136,12 @@ var SAHITYAKAR_BIRTHDAYS = [
   { m: 1, d: 11, name: "राहुल द्विवेदी 'स्मित'", era: "जन्मतिथि विशेष", note: "संस्थापक — काव्य चौपाल", line: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।" },
   { m: 2, d: 17, name: "सूर्यकांत त्रिपाठी 'निराला'", era: "1899–1961", note: "छायावाद के शलाका पुरुष", line: "वर दे, वीणावादिनी वर दे!\nप्रिय स्वतंत्र रव अमृत मंत्र नव भारत में भर दे।" },
   { m: 3, d: 26, name: "महादेवी वर्मा", era: "1907–1987", note: "आधुनिक मीरा • छायावाद कवयित्री", line: "मैं नीर भरी दुख की बदली,\nस्पंदन में चिर निस्पंद बसा।" },
-  { m: 5, d: 15, name: "रसखान", era: "भक्ति व प्रेम कवि", line: "मानुष हौं तो वही रसखानि बसौं ब्रज गोकुल गाँव के ग्वारन।" },
+  { m: 5, d: 15, name: "रसखान", era: "1548–1628", note: "कृष्णभक्त महाकवि", line: "मानुष हौं तो वही रसखानि बसौं ब्रज गोकुल गाँव के ग्वारन।" },
   { m: 7, d: 31, name: "मुंशी प्रेमचंद", era: "1880–1936", note: "कथा सम्राट", line: "साहित्य समाज का दर्पण नहीं, बल्कि उसके आगे चलने वाली मशाल है।" },
   { m: 8, d: 5, name: "शिवमंगल सिंह 'सुमन'", era: "1915–2002", note: "ओज व प्रगतिशील कवि", line: "हम पंछी उन्मुक्त गगन के,\nपिंजरबद्ध न गा पाएँगे।" },
   { m: 8, d: 29, name: "भगवतीचरण वर्मा", era: "1903–1981", note: "कवि व उपन्यासकार", line: "हम दीवानों की क्या हस्ती, हैं आज यहाँ कल वहाँ चले।" },
   { m: 9, d: 23, name: "रामधारी सिंह 'दिनकर'", era: "1908–1974", note: "राष्ट्रकवि", line: "जब नाश मनुज पर छाता है,\nपहले विवेक मर जाता है।" },
-  { m: 10, d: 11, name: "अल्लामा इक़बाल", era: "1877–1938", note: "शायर", line: "सारे जहाँ से अच्छा, हिन्दोस्ताँ हमारा,\nहम बुलबुलें हैं इसकी, यह गुलिस्ताँ हमारा।" },
-  { m: 11, d: 9, name: "अल्लामा इक़बाल (स्मृति/जयंती)", era: "उर्दू-हिंदी शायर", line: "सितारों से आगे जहाँ और भी हैं,\nअभी इश्क़ के इम्तिहाँ और भी हैं।" },
+  { m: 11, d: 9, name: "अल्लामा इक़बाल", era: "1877–1938", note: "उर्दू-हिंदी शायर", line: "सितारों से आगे जहाँ और भी हैं,\nअभी इश्क़ के इम्तिहाँ और भी हैं।" },
   { m: 11, d: 27, name: "हरिवंशराय बच्चन", era: "1907–2003", note: "हालावाद के प्रवर्तक", line: "अग्निपथ! अग्निपथ! अग्निपथ!\nवृक्ष हों भले खड़े, हों घने, हों बड़े।" },
   { m: 12, d: 25, name: "अटल बिहारी वाजपेयी", era: "1924–2018", note: "कवि एवं राजनेता", line: "हार नहीं मानूँगा, रार नहीं ठानूँगा,\nकाल के कपाल पर लिखता मिटाता हूँ।" }
 ];
@@ -1177,73 +1150,7 @@ var jayantiIndex = 0;
 var jayantiCardDataUrl = "";
 var autoBirthdayNotifiedKey = "";
 
-function getTodaySahityakarBirthdays() {
-  var now = new Date();
-  var m = now.getMonth() + 1;
-  var d = now.getDate();
-  var matches = [];
-  var hiMonths = ["जनवरी","फ़रवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितंबर","अक्टूबर","नवंबर","दिसंबर"];
-  var mName = hiMonths[now.getMonth()];
-  var dayNum = String(d);
-  var matchesHindiDate = function(dateStr) {
-    var s = String(dateStr || "").trim();
-    if (!s || s.indexOf(mName) === -1) return false;
-    var re = new RegExp("(^|[^0-9०-९])0?" + dayNum + "([^0-9०-९]|$)");
-    return re.test(s);
-  };
-  (state.poets || []).forEach(function(pt) {
-    if (pt.death && matchesHindiDate(pt.death)) {
-      matches.push({
-        name: pt.name,
-        sub: "पुण्यतिथि पर सादर नमन एवं भावपूर्ण श्रद्धांजलि 🕯️" + ((pt.birth || pt.death) ? (" (" + (pt.birth || "") + " – " + pt.death + ")") : ""),
-        line: pt.quote || "आपकी कालजयी रचनाएँ और साहित्यिक साधना सदैव हमारा पथ आलोकित करती रहेंगी। विनम्र श्रद्धांजलि।",
-        isMember: true,
-        isTributeDeath: true
-      });
-    }
-  });
-  SAHITYAKAR_BIRTHDAYS.forEach(function(item) {
-    if (item.m === m && item.d === d) {
-      if (!matches.some(function(x) { return x.name === item.name; })) {
-        matches.push({
-          name: item.name,
-          sub: item.note + (item.era ? (" • " + item.era) : ""),
-          line: item.line,
-          isMember: false
-        });
-      }
-    }
-  });
-  (state.poets || []).forEach(function(pt) {
-    if (pt.birth && matchesHindiDate(pt.birth)) {
-      if (!matches.some(function(x) { return x.name === pt.name; })) {
-        var isLate = !!(pt.death && pt.death.trim());
-        matches.push({
-          name: pt.name,
-          sub: isLate
-            ? ("जन्म-जयंती पर सादर नमन एवं श्रद्धांजलि 🪔 (" + pt.birth + " – " + pt.death + ")")
-            : "काव्य चौपाल परिवार • जन्मदिन की हार्दिक शुभकामनाएँ 🎂",
-          line: pt.quote || (isLate
-            ? "आपकी अमर लेखनी और साहित्यिक योगदान को जन्म-जयंती पर शत-शत नमन।"
-            : "जन्मदिन के पावन अवसर पर आपकी लेखनी नित्य नए भावों व कीर्तिमानों से आलोकित रहे।"),
-          isMember: true,
-          isTributeDeath: isLate
-        });
-      }
-    }
-  });
-  if (!matches.length) {
-    var fallback = SAHITYAKAR_BIRTHDAYS[(m * 31 + d) % SAHITYAKAR_BIRTHDAYS.length];
-    matches.push({
-      name: fallback.name,
-      sub: "साहित्यकार स्मरण • " + fallback.note + (fallback.era ? (" (" + fallback.era + ")") : ""),
-      line: fallback.line,
-      isMember: false,
-      isFeaturedTribute: true
-    });
-  }
-  return matches;
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy getTodaySahityakarBirthdays() — single canonical owner: 04b-chhand-mukt-riddles-jayanti.js */
 
 window.kcGetAppShareUrl = function() {
   try {
@@ -2382,48 +2289,7 @@ function generateBirthdayTributeCard(person) {
   return kcPaintRoyalGreetingCanvas(person, window.kcBdayCardTheme, null, null);
 }
 
-function renderDailyJayantiCorner() {
-  var wrap = document.getElementById("daily-jayanti-wrap");
-  if (!wrap) return;
-  var list = getTodaySahityakarBirthdays();
-  if (!list.length) { wrap.innerHTML = ""; return; }
-  var cur = list[jayantiIndex % list.length] || list[0];
-  var todayKey = new Date().toISOString().slice(0, 10);
-  if (autoBirthdayNotifiedKey !== todayKey) {
-    autoBirthdayNotifiedKey = todayKey;
-    var hasTodayNotif = state.notifications.some(function(n) { return n.id === "bday_notif_" + todayKey; });
-    if (!hasTodayNotif) {
-      state.notifications.unshift({
-        id: "bday_notif_" + todayKey,
-        title: (cur.isTributeDeath ? "🕯️ श्रद्धांजलि स्मरण: " : (cur.isFeaturedTribute ? "आज का साहित्यकार विशेष: " : "🎂 जन्मदिन विशेष: ")) + cur.name,
-        body: cur.sub + " — स्वतः भाव-चित्र तैयार है।",
-        type: "info",
-        targetId: "",
-        createdAt: Date.now()
-      });
-      saveLocalCache();
-    }
-  }
-  var pillText = cur.isTributeDeath
-    ? "🕯️ पुण्यतिथि / श्रद्धांजलि स्मरण"
-    : (cur.isFeaturedTribute ? "🪔 साहित्यकार विशेष" : "🎂 आज का साहित्यकार जन्मदिन");
-  var btnLabel = cur.isTributeDeath ? "🕯️ श्रद्धांजलि चित्र देखें" : "🎨 शुभकामना भाव-चित्र देखें";
-  wrap.innerHTML =
-    "<div class=\"jayanti-card\">" +
-      "<div class=\"jayanti-top\">" +
-        "<span class=\"jayanti-pill\">" + pillText + "</span>" +
-        (list.length > 1 ? ("<button class=\"spot-mini-btn\" onclick=\"jayantiIndex=(jayantiIndex+1)%" + list.length + "; jayantiCardDataUrl=''; renderDailyJayantiCorner()\">अगला ▶</button>") : "") +
-      "</div>" +
-      "<h3 class=\"jayanti-name\">" + esc(cur.name) + "</h3>" +
-      "<div class=\"jayanti-sub\">" + esc(cur.sub) + "</div>" +
-      "<div class=\"jayanti-quote\">“" + esc(cur.line) + "”</div>" +
-      (jayantiCardDataUrl ? ("<img class=\"jayanti-preview-img\" src=\"" + jayantiCardDataUrl + "\" alt=\"भाव चित्र\" />") : "") +
-      "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
-        "<button class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"showBirthdayCardPreview()\">" + btnLabel + "</button>" +
-        (jayantiCardDataUrl ? ("<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"kcDownloadImageDataUrl(jayantiCardDataUrl, 'sahityakar-card-' + Date.now() + '.jpg', 'काव्य चौपाल जयंती कार्ड', '')\">⬇️ गैलरी में सेव</button>") : "") +
-      "</div>" +
-    "</div>";
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy renderDailyJayantiCorner() — single canonical owner: 04b-chhand-mukt-riddles-jayanti.js */
 
 function showBirthdayCardPreview(themeOverride) {
   var list = getTodaySahityakarBirthdays();
@@ -2521,14 +2387,17 @@ function getActiveLiveBroadcast() {
   if (stLive) return stLive;
   var vids = Array.isArray(state.videos) ? state.videos : [];
   var now = Date.now();
-  // [v156 GHOST-LIVE AUTO-EXPIRY]: Streams with heartbeat expire in 4 min if host vanishes; legacy streams expire in 2h instead of 6h!
+  // [v156 GHOST-LIVE AUTO-EXPIRY] + [v201 EXTERNAL/VMIX LIVE SURVIVAL]: 4-min heartbeat applies ONLY to in-app camera streams; external YouTube/FB/vMix stay live up to 6h until ended!
   return vids.find(function(v) {
     if (!v || v.isLive !== true) return false;
-    if (v.heartbeatAt) return (now - Number(v.heartbeatAt)) < 4 * 60 * 1000;
-    return (!v.createdAt || (now - Number(v.createdAt) < 2 * 3600 * 1000));
+    var isExtStream = (v.liveSourceMode === "external" || v.liveSourceMode === "vmix" || (!!v.url && v.liveSourceMode !== "app"));
+    if (!isExtStream && v.heartbeatAt) return (now - Number(v.heartbeatAt)) < 4 * 60 * 1000;
+    var ttlMs = isExtStream ? (6 * 3600 * 1000) : (2 * 3600 * 1000);
+    return (!v.createdAt || (now - Number(v.createdAt) < ttlMs));
   }) || null;
 }
 
+/* [v213 CLEAN ARCH]: Retired pre-init toggleFallbackLive stub (single canonical owner: 02-studio-pro.js) */
 function renderActiveLiveBroadcastBanner() {
   var liveObj = getActiveLiveBroadcast();
   // [v157 UNIFIED LIVE BANNER]: Single template for both Home & Manch banners with consistent owner/admin End Live button!
@@ -2573,7 +2442,7 @@ function renderActiveLiveBroadcastBanner() {
   });
 }
 
-function renderAll() {
+function _kcExecuteRenderAllNow() {
   if (typeof window.kcSyncAdminVisibility === "function") window.kcSyncAdminVisibility();
   if (isUserTypingInForm()) return;
   if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks();
@@ -2603,11 +2472,13 @@ function renderAll() {
     notifBadge.classList.toggle("show", unreadNotifs > 0);
   }
 
-  var unreadMsgs = state.messages.filter(function(m) { return !m.adminReply; }).length;
+  var isAdmHdr = !!(state.adminUnlocked || (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()));
+  var unreadMsgs = (state.messages || []).filter(function(m) { return m && !m.adminReply; }).length;
+  var totalAdmPending = isAdmHdr ? (unreadMsgs + (state.pendingPoems || []).length + (state.pendingPoets || []).length) : 0;
   var pendBadge = document.getElementById("hdr-pending-badge");
   if (pendBadge) {
-    pendBadge.textContent = unreadMsgs;
-    pendBadge.classList.toggle("show", unreadMsgs > 0);
+    pendBadge.textContent = totalAdmPending;
+    pendBadge.classList.toggle("show", totalAdmPending > 0);
   }
 
   // CRITICAL ZERO-FREEZE GUARD: only pause background DOM rebuild during active recording or fullscreen call/sabha (NEVER during minimized PiP!)
@@ -2618,12 +2489,19 @@ function renderAll() {
   var curTab = state.activeTab || "poems";
   renderTopAccountBar();
   renderBrandLogo();
+  if (typeof window.kcApplyRemoteConfigNow === "function") window.kcApplyRemoteConfigNow();
 
   if (curTab === "poems") {
     renderSpotlight();
     renderActiveLiveBroadcastBanner();
-    renderDailyRiddle();
-    renderDailyJayantiCorner();
+    // [v220 ZERO-WASTED-HOME-PAINT]: Only re-render folded Daily Riddle & Jayanti when their sheet is open (or on desktop where folder is visible)!
+    var _dsSheet = document.getElementById("kc-daily-special-sheet");
+    var _dsFolder = document.getElementById("kc-home-daily-folder");
+    var _dsVisible = !!((_dsSheet && _dsSheet.classList.contains("open")) || (_dsFolder && _dsFolder.offsetParent !== null));
+    if (_dsVisible) {
+      if (typeof window.renderDailyRiddle === "function") window.renderDailyRiddle();
+      if (typeof window.renderDailyJayantiCorner === "function") window.renderDailyJayantiCorner();
+    }
     renderHomeDropdowns();
     renderVidhaStrip();
     renderPoetFilterStrip();
@@ -2659,6 +2537,13 @@ function renderAll() {
   }
   if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderAll:after", { tab: curTab });
 }
+function renderAll(forceImmediate) {
+  if (!forceImmediate && window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.pipe === "function") {
+    if (window.KC_LIFECYCLE.pipe("renderAll:schedule", false, { runCore: _kcExecuteRenderAllNow }) === true) return;
+  }
+  _kcExecuteRenderAllNow();
+}
+window.kcRunRenderAllCore = _kcExecuteRenderAllNow;
 
 /* ================= GRAND ROYAL SPOTLIGHT (आज का विशेष भाव कॉर्नर) ================= */
 var spotlightFlashTimer = null;
@@ -2736,96 +2621,16 @@ function getChaupalSahityaPoems() {
   return picked.length ? picked : (state.poems || []);
 }
 
-function toggleChaupalSahityaPoem(poemId) {
-  if (!state.adminUnlocked) {
-    showToast("चौपाल साहित्य में रचना चुनने या हटाने का अधिकार केवल एडमिन को है 🔒");
-    return;
-  }
-  if (!Array.isArray(state.chaupalSahityaIds)) state.chaupalSahityaIds = [];
-  var idx = state.chaupalSahityaIds.indexOf(poemId);
-  if (idx !== -1) {
-    state.chaupalSahityaIds.splice(idx, 1);
-    showToast("रचना ‘चौपाल साहित्य’ सूची से हटाई गई");
-  } else {
-    state.chaupalSahityaIds.unshift(poemId);
-    showToast("✦ रचना ‘चौपाल साहित्य’ में शामिल की गई");
-  }
-  state.settings.chaupalSahityaIds = state.chaupalSahityaIds.slice();
-  saveLocalCache();
-  cloudSaveDoc("settings", "settings", { chaupalSahityaIds: state.chaupalSahityaIds });
-  renderSpotlight(true);
-  renderChaupalSahityaCorner();
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy toggleChaupalSahityaPoem() — single canonical owner: 08-covers-neuroai-reader.js */
 
 function openChaupalSahityaCorner() {
-  switchTab("sahitya");
-  renderChaupalSahityaCorner();
+  return window.kcNavTxn("openChaupalSahityaCorner", false, function() {
+    switchTab("sahitya");
+    renderChaupalSahityaCorner();
+  });
 }
 
-function renderChaupalSahityaCorner() {
-  var box = document.getElementById("chaupal-sahitya-body");
-  if (!box) return;
-  var ids = Array.isArray(state.chaupalSahityaIds) ? state.chaupalSahityaIds : [];
-  var _blkCsc = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
-  var curated = ids.map(function(id) {
-    return (state.poems || []).find(function(p) { return p.id === id; });
-  }).filter(function(p) { return !!p && (!_blkCsc.length || _blkCsc.indexOf(String(p.poet || "").trim()) === -1); });
-  var isAdm = !!state.adminUnlocked;
-
-  var headerHtml =
-    "<div class=\"corner-hero\">" +
-      "<div style=\"font-size:12px; letter-spacing:1.4px; color:#F7DC8B; margin-bottom:4px;\">✦ संपादकीय चयन एवं मुख्य पृष्ठ फ़्लैश कोष</div>" +
-      "<h2 class=\"font-royal\" style=\"font-size:26px; margin:0 0 6px; color:#F7DC8B;\">📖 चौपाल साहित्य कॉर्नर</h2>" +
-      "<div style=\"font-size:13px; color:rgba(255,248,234,0.88); line-height:1.55;\">" +
-        (isAdm
-          ? "एडमिन मोड सक्रिय: आप डाली गई सभी रचनाओं में से छाँटकर ‘चौपाल साहित्य’ में जोड़ सकते हैं। Home पृष्ठ पर इन्हीं रचनाओं में से फ्लैश होगा।"
-          : "यहाँ एडमिन मण्डल द्वारा चयनित चुनिंदा रचनाएँ संकलित हैं, जो मुख्य पृष्ठ (Home) पर विशेष भाव में फ्लैश होती हैं।") +
-      "</div>" +
-      "<div class=\"corner-stats-grid\">" +
-        "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + curated.length + "</div><div class=\"corner-stat-lbl\">चयनित रचनाएँ</div></div>" +
-        "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (state.poems ? state.poems.length : 0) + "</div><div class=\"corner-stat-lbl\">कुल उपलब्ध रचनाएँ</div></div>" +
-        "<div class=\"corner-stat-box\"><div class=\"corner-stat-num\">" + (isAdm ? "सक्रिय" : "पाठक") + "</div><div class=\"corner-stat-lbl\">चयन अधिकार</div></div>" +
-      "</div>" +
-      "" +
-    "</div>";
-
-  var curatedListHtml =
-    "<div class=\"section-head\"><h3 class=\"section-title\">✦ चौपाल साहित्य की चयनित रचनाएँ (" + curated.length + ")</h3><span class=\"section-hint\">Home पर फ्लैश</span></div>" +
-    (curated.length
-      ? ("<div class=\"cards-grid two-col\">" + curated.map(function(p) {
-          return "<div class=\"poem-card\" onclick=\"openReader(dec('" + arg(p.id) + "'))\">" +
-            "<div class=\"poem-card-top\"><span class=\"genre-tag\">✦ चौपाल साहित्य • " + esc(p.genre || "काव्य") + "</span>" +
-            (isAdm ? ("<button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); toggleChaupalSahityaPoem(dec('" + arg(p.id) + "'))\">✕ हटाएँ</button>") : "") +
-            "</div>" +
-            "<h3 class=\"poem-card-title\">" + esc(p.title) + "</h3>" +
-            "<p class=\"poem-card-excerpt\">" + esc(p.content) + "</p>" +
-            "<div class=\"poem-card-foot\"><span class=\"poem-author-link\">✒️ " + esc(p.poet) + "</span><span style=\"font-size:11px;color:var(--text-muted);\">" + (typeof window.kcResolvePoemPubTs === "function" && window.kcResolvePoemPubTs(p) ? ("📅 " + esc(window.kcFormatDateOnly(window.kcResolvePoemPubTs(p), true)) + " • ") : "") + "<span class=\"read-more-link\">पढ़ें →</span></span></div>" +
-          "</div>";
-        }).join("") + "</div>")
-      : "<div class=\"empty-box\">अभी ‘चौपाल साहित्य’ में कोई विशेष रचना नहीं छाँटी गई है।" + (isAdm ? " नीचे सभी रचनाओं में से अपनी पसंद की रचनाएँ चुनें।" : "") + "</div>");
-
-  var adminPickerHtml = "";
-  if (isAdm) {
-    adminPickerHtml =
-      "<div class=\"section-head\" style=\"margin-top:20px;\"><h3 class=\"section-title\">👑 एडमिन चयन — सभी रचनाओं में से छाँटें</h3><span class=\"section-hint\">केवल एडमिन</span></div>" +
-      "<div class=\"cards-grid\">" +
-      (state.poems || []).map(function(p) {
-        var isPicked = ids.indexOf(p.id) !== -1;
-        return "<div class=\"admin-list-item\">" +
-          "<div class=\"admin-item-info\">" +
-            "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
-            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 90)) + "</div>" +
-          "</div>" +
-          "<div class=\"admin-item-btns\">" +
-            "<button type=\"button\" class=\"" + (isPicked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "'))\">" + (isPicked ? "✓ चयनित (हटाएँ)" : "+ चौपाल साहित्य में डालें") + "</button>" +
-          "</div>" +
-        "</div>";
-      }).join("") +
-      "</div>";
-  }
-
-  box.innerHTML = headerHtml + curatedListHtml + adminPickerHtml;
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy renderChaupalSahityaCorner() — single canonical owner: 08-covers-neuroai-reader.js */
 
 function renderSpotlight(shouldFlash) {
   var wrap = document.getElementById("spotlight-wrap");
@@ -2999,32 +2804,7 @@ function clearPoemSearch() { var inp = document.getElementById("poem-search"); i
 
 /* [v171 SINGLE-OWNER CARD]: Canonical window.poemCardHTML lives exclusively in 08-covers-neuroai-reader.js */
 
-function renderPoemsGrid() {
-  var grid = document.getElementById("poems-grid"); if (!grid) return;
-  var bar = document.getElementById("active-filter-bar"); var barText = document.getElementById("active-filter-text");
-  var _blkList = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
-  var filtered = state.poems.filter(function(p) {
-    if (_blkList.length && p && p.poet && _blkList.indexOf(String(p.poet).trim()) !== -1) return false;
-    if (state.selectedGenre !== "सभी" && p.genre !== state.selectedGenre) return false;
-    if (state.selectedMoodFilter !== "सभी" && (p.mood || detectPoemMood(p.content)) !== state.selectedMoodFilter) return false;
-    if (state.selectedPoetFilter !== "सभी" && p.poet !== state.selectedPoetFilter) return false;
-    if (state.poemSearch && !(typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((p.title || "") + " " + (p.poet || "") + " " + (p.genre || "") + " " + (p.mood || "") + " " + (p.content || ""), state.poemSearch) : ((p.title + " " + p.poet + " " + p.genre + " " + (p.mood || "") + " " + p.content).toLowerCase().indexOf(state.poemSearch) !== -1))) return false;
-    return true;
-  });
-  var hasFilter = state.selectedGenre !== "सभी" || state.selectedMoodFilter !== "सभी" || state.selectedPoetFilter !== "सभी" || !!state.poemSearch;
-  if (bar) bar.classList.toggle("show", hasFilter);
-  if (hasFilter && barText) {
-    var parts = [];
-    if (state.selectedGenre !== "सभी") parts.push("विधा: <strong>" + esc(state.selectedGenre) + "</strong>");
-    if (state.selectedMoodFilter !== "सभी") parts.push("भाव: <strong>" + esc(state.selectedMoodFilter) + "</strong>");
-    if (state.selectedPoetFilter !== "सभी") parts.push("कवि: <strong>" + esc(state.selectedPoetFilter) + "</strong>");
-    if (state.poemSearch) parts.push("खोज: <strong>“" + esc(state.poemSearch) + "”</strong>");
-    barText.innerHTML = parts.join(" • ");
-  }
-  var lbl = document.getElementById("poems-count-label"); if (lbl) lbl.textContent = filtered.length + " रचनाएँ";
-  if (!filtered.length) { grid.innerHTML = "<div class=\"empty-box\" style=\"grid-column:1/-1;\">कोई रचना उपलब्ध नहीं है।</div>"; return; }
-  grid.innerHTML = filtered.map(poemCardHTML).join("");
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy renderPoemsGrid() — single canonical owner: 10-telemetry-ranking-shelves.js */
 
 window._kcPoetsDirMode = window._kcPoetsDirMode || "poets";
 window.kcSetPoetsDirMode = function(mode) {
@@ -3050,7 +2830,8 @@ function renderPoetsDirectory() {
     var linkedAdm = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
     var pList = kcGetPoemsForAuthor(pt, linkedAdm);
     poemsMap[pt.id || pt.name] = pList;
-    if (pList.length > 0) poetsOnly.push(pt);
+    var isRd = (typeof window.kcIsReaderProfile === "function") ? window.kcIsReaderProfile(pt, pList.length) : (pList.length === 0);
+    if (!isRd && (pList.length > 0 || pt.profileType === "poet")) poetsOnly.push(pt);
     else readersOnly.push(pt);
   });
 
@@ -3095,39 +2876,43 @@ function renderPoetsDirectory() {
     var vBadgePt = !pt.hideViews ? ("<span class=\"mini-badge\" data-kc-views-ptid=\"" + esc(pt.id) + "\">👁️ " + kcFormatViewsCompact(pt.views || 0) + "</span>") : "";
     var flwrsCnt = getFollowersForPoet(pt).length;
     var isActDirPt = isPersonCurrentlyActive(pt);
-    var roleTag = poems.length > 0 ? "<span class=\"mini-badge\" style=\"background:rgba(123,22,32,0.12); color:var(--primary); font-weight:800;\">✒️ कवि</span>" : "<span class=\"mini-badge\" style=\"background:rgba(204,132,12,0.14); color:#92400E;\">📖 पाठक</span>";
+    var isRdCard = (typeof window.kcIsReaderProfile === "function") ? window.kcIsReaderProfile(pt, poems.length) : (poems.length === 0);
+    var roleTag = !isRdCard ? "<span class=\"mini-badge\" style=\"background:rgba(123,22,32,0.12); color:var(--primary); font-weight:800;\">✒️ रचनाकार</span>" : "<span class=\"mini-badge\" style=\"background:rgba(204,132,12,0.14); color:#92400E; font-weight:800;\">📖 पाठक</span>";
     var flwBtnHtml = buildFollowActionBtnHTML(pt.name, pt.id, "padding:4px 10px; font-size:11.5px; border-radius:99px;");
-    return "<div class=\"person-card\" data-kc-imp-type=\"poet\" data-kc-imp-id=\"" + esc(pt.id || pt.name) + "\" data-kc-imp-name=\"" + esc(pt.name) + "\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\" style=\"position:relative;\">" + av + (isActDirPt ? "<span title=\"सक्रिय\" style=\"position:absolute; right:-3px; bottom:-3px; width:13px; height:13px; border-radius:50%; background:#2563EB; border:2px solid #fff; box-shadow:0 0 8px #2563EB;\"></span>" : "") + "</div><div class=\"person-info\"><div style=\"display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;\"><div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\"><h3 class=\"person-name\" style=\"margin:0;\">" + esc(pt.name) + "</h3>" + roleTag + activeBlueDotHTML(isActDirPt, "सक्रिय") + "</div>" + flwBtnHtml + "</div>" + (pt.occupation ? ("<div class=\"person-role\">" + esc(pt.occupation) + "</div>") : "") + "<div class=\"person-meta\"><span>📍 " + esc(pt.city || "भारत") + "</span></div><div class=\"person-meta\" style=\"margin-top:6px;\">" + (poems.length > 0 ? ("<span class=\"mini-badge\">📜 " + poems.length + " रचनाएँ</span>") : "") + "<span class=\"mini-badge\">👥 " + flwrsCnt + " फ़ॉलोअर्स</span>" + vBadgePt + "</div></div></div>";
+    var masterActHtml = (typeof window.buildPoetMasterActionsHTML === "function") ? window.buildPoetMasterActionsHTML(pt) : "";
+    return "<div class=\"person-card\" data-kc-poet-id=\"" + esc(pt.id || "") + "\" data-kc-poet-name=\"" + esc(pt.name || "") + "\" data-kc-imp-type=\"poet\" data-kc-imp-id=\"" + esc(pt.id || pt.name) + "\" data-kc-imp-name=\"" + esc(pt.name) + "\" onclick=\"openPoetProfile(dec(\'" + arg(pt.name) + "\'))\"><div class=\"avatar-md\" style=\"position:relative;\">" + av + (isActDirPt ? "<span title=\"सक्रिय\" style=\"position:absolute; right:-3px; bottom:-3px; width:13px; height:13px; border-radius:50%; background:#2563EB; border:2px solid #fff; box-shadow:0 0 8px #2563EB;\"></span>" : "") + "</div><div class=\"person-info\"><div style=\"display:flex; justify-content:space-between; align-items:flex-start; gap:6px; flex-wrap:wrap;\"><div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\"><h3 class=\"person-name\" style=\"margin:0;\">" + esc(pt.name) + "</h3>" + roleTag + activeBlueDotHTML(isActDirPt, "सक्रिय") + "</div>" + flwBtnHtml + "</div>" + (pt.occupation ? ("<div class=\"person-role\">" + esc(pt.occupation) + "</div>") : "") + "<div class=\"person-meta\"><span>📍 " + esc(pt.city || "भारत") + "</span></div><div class=\"person-meta\" style=\"margin-top:6px;\">" + (poems.length > 0 ? ("<span class=\"mini-badge\">📜 " + poems.length + " रचनाएँ</span>") : "") + "<span class=\"mini-badge\">👥 " + flwrsCnt + " फ़ॉलोअर्स</span>" + vBadgePt + "</div>" + masterActHtml + "</div></div>";
   }).join("") || "<div class=\"empty-box\" style=\"grid-column:1/-1;\">" + (mode === "readers" ? "कोई पाठक सदस्य नहीं मिला।" : "कोई प्रकाशित कवि नहीं मिला।") + "</div>";
   window.kcSetHtmlIfChanged(grid, _pdHtml);
   if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderPoetsDirectory:after", { mode: mode });
 }
 
 function openPoetProfile(poetName) {
-  var nm = (poetName || "").trim();
-  if (!nm) return;
-  try { recordPoetView(nm); } catch (e) {}
-  try { closeModal("reader-modal", true); } catch (e) {
-    var rm = document.getElementById("reader-modal");
-    if (rm) rm.classList.remove("open");
-  }
-  try { pushAppView("poet"); } catch (e) {}
-  state.activeTab = "poets";
-  state.activePoetName = nm;
-  persistCurrentViewState();
-  document.querySelectorAll(".tab-view").forEach(function(v) { v.classList.remove("active"); });
-  var tPoets = document.getElementById("tab-poets");
-  if (tPoets) tPoets.classList.add("active");
-  document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === "poets"); });
-  var listV = document.getElementById("poets-list-view");
-  var detV = document.getElementById("poet-detail-view");
-  if (listV) listV.style.display = "none";
-  if (detV) detV.style.display = "block";
-  try { renderPoetDetail(nm); } catch (e) {}
-  try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
-  if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("openPoetProfile:after", { poetName: nm });
+  return window.kcNavTxn("openPoetProfile", false, function() {
+    var nm = (poetName || "").trim();
+    if (!nm) return;
+    try { recordPoetView(nm); } catch (e) {}
+    try { closeModal("reader-modal", true); } catch (e) {
+      var rm = document.getElementById("reader-modal");
+      if (rm) rm.classList.remove("open");
+    }
+    try { pushAppView("poet"); } catch (e) {}
+    state.activeTab = "poets";
+    state.activePoetName = nm;
+    persistCurrentViewState();
+    document.querySelectorAll(".tab-view").forEach(function(v) { v.classList.remove("active"); });
+    var tPoets = document.getElementById("tab-poets");
+    if (tPoets) tPoets.classList.add("active");
+    document.querySelectorAll(".nav-btn").forEach(function(b) { b.classList.toggle("active", b.dataset.tab === "poets"); });
+    var listV = document.getElementById("poets-list-view");
+    var detV = document.getElementById("poet-detail-view");
+    if (listV) listV.style.display = "none";
+    if (detV) detV.style.display = "block";
+    try { renderPoetDetail(nm); } catch (e) {}
+    try { window.scrollTo({ top: 0, behavior: "smooth" }); } catch (e) {}
+    if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("openPoetProfile:after", { poetName: nm });
+  });
 }
-function closePoetDetail(fromPop) { state.activePoetName = null; document.getElementById("poet-detail-view").style.display = "none"; document.getElementById("poets-list-view").style.display = "block"; if (!fromPop) syncBackAfterUiClose(); }
+function closePoetDetail(fromPop) { return window.kcNavTxn("closePoetDetail", !!fromPop, function() { state.activePoetName = null; document.getElementById("poet-detail-view").style.display = "none"; document.getElementById("poets-list-view").style.display = "block"; if (!fromPop) syncBackAfterUiClose(); }); }
 
 function renderStructuredBioCard(person, titleText, allowPrivateMobile) {
   var items = [];
@@ -3147,7 +2932,8 @@ function renderStructuredBioCard(person, titleText, allowPrivateMobile) {
   }
   if (person.mainGenres && person.mainGenres.trim()) {
     var pills = person.mainGenres.split(/[,،、|]/).map(function(s) { return s.trim(); }).filter(Boolean);
-    items.push({ ic: "✒️", lbl: "मुख्य विधाएँ", val: "<div class=\"vidha-pills-row\">" + pills.map(function(g) { return "<span class=\"mini-badge\">❖ " + esc(g) + "</span>"; }).join("") + "</div>", full: true });
+    var _isRdBio = (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(person);
+    items.push({ ic: _isRdBio ? "❤️" : "✒️", lbl: _isRdBio ? "पसन्दीदा साहित्य विधाएँ" : "मुख्य विधाएँ", val: "<div class=\"vidha-pills-row\">" + pills.map(function(g) { return "<span class=\"mini-badge\">❖ " + esc(g) + "</span>"; }).join("") + "</div>", full: true });
   }
   if (person.publications && person.publications.trim()) items.push({ ic: "📚", lbl: "प्रकाशित कृतियाँ", val: esc(person.publications), full: true });
   if (person.awards && person.awards.trim()) items.push({ ic: "🏆", lbl: "प्रमुख सम्मान", val: esc(person.awards), full: true });
@@ -3204,6 +2990,14 @@ function startDirectCallWithPerson(callMode, peerEmail, peerName) {
   }
   var tEm = resolveTargetEmailForPerson(peerEmail, peerName);
   if (tEm) chaupalSocialState.selectedPeerEmail = tEm;
+  // [v201 CALL PRIVACY ENFORCEMENT]: Respect recipient "अनुमति अनुरोध अनिवार्य" before ringing!
+  if (tEm && typeof isPeerApprovedByTarget === "function" && !isPeerApprovedByTarget(tEm, me.email)) {
+    showToast("🔒 इस सदस्य को कॉल करने हेतु पहले अनुमति अनुरोध भेजें");
+    chaupalSocialState.subTab = "chat";
+    switchTab("social");
+    if (typeof renderChaupalSocial === "function") renderChaupalSocial();
+    return;
+  }
   switchTab("social");
   chaupalSocialState.subTab = "call";
   if (typeof startChaupalCallSession === "function") {
@@ -3280,10 +3074,12 @@ function renderPoetDetail(poetName) {
     var av = _pdPh ? ("<img src=\"" + _pdPh + "\" alt=\"" + esc(pt.name) + "\" loading=\"lazy\" decoding=\"async\">") : esc(initials(pt.name));
   var isOwner = !!(state.currentUser && state.currentUser.email && pt.ownerEmail && state.currentUser.email.toLowerCase().trim() === pt.ownerEmail.toLowerCase().trim());
   var canSeePrivate = isOwner || !!state.adminUnlocked;
+  var isReaderDetail = (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(pt, allPoems.length);
+  var effDetSubView = (isReaderDetail && poetDetailSubView === "poems") ? "following" : poetDetailSubView;
   var flwActionBtn = buildFollowActionBtnHTML(pt.name, pt.id, "padding:8px 15px; font-size:13px; border-radius:99px;");
 
   var bottomContentHtml = "";
-  if (poetDetailSubView === "followers") {
+  if (effDetSubView === "followers") {
     bottomContentHtml = "<h3 class=\"section-title\">👥 फ़ॉलोअर्स (" + followersList.length + ")</h3>" +
       (followersList.length ? ("<div class=\"cards-grid two-col\" style=\"margin-top:8px;\">" + followersList.map(function(f) {
         var fPt = resolvePoetObjByNameOrId(f.followerName, f.followerPoetId);
@@ -3292,7 +3088,7 @@ function renderPoetDetail(poetName) {
         var fAv = (fPt && fPt.photo) ? ("<img src=\"" + fPt.photo + "\">") : esc(initials(fName));
         return "<div class=\"person-card\" onclick=\"openPoetProfile(dec('" + arg(fName) + "'))\"><div class=\"avatar-md\">" + fAv + "</div><div class=\"person-info\"><div class=\"person-name\">" + esc(fName) + "</div><div class=\"person-meta\">" + esc((fPt && fPt.city) || "काव्य चौपाल सदस्य") + "</div><div style=\"margin-top:6px;\">" + buildFollowActionBtnHTML(fName, fId, "padding:4px 10px; font-size:11.5px; border-radius:99px;") + "</div></div></div>";
       }).join("") + "</div>") : "<div class=\"empty-box\">अभी कोई फ़ॉलोअर नहीं है।</div>");
-  } else if (poetDetailSubView === "following") {
+  } else if (effDetSubView === "following") {
     bottomContentHtml = "<h3 class=\"section-title\">✨ फ़ॉलोइंग (" + followingList.length + ")</h3>" +
       (followingList.length ? ("<div class=\"cards-grid two-col\" style=\"margin-top:8px;\">" + followingList.map(function(f) {
         var tPt = resolvePoetObjByNameOrId(f.targetPoetName, f.targetPoetId);
@@ -3312,11 +3108,12 @@ function renderPoetDetail(poetName) {
   }
 
   container.innerHTML =
-    "<button class=\"back-bar\" onclick=\"closePoetDetail()\">← सभी रचनाकार</button>" +
+    "<button class=\"back-bar\" onclick=\"closePoetDetail()\">" + (isReaderDetail ? "← सभी सदस्य व पाठक" : "← सभी रचनाकार") + "</button>" +
     "<div class=\"profile-hero\">" +
       "<div class=\"profile-top\">" +
         "<div class=\"avatar-lg\">" + av + "</div>" +
         "<div style=\"flex:1; min-width:0;\">" +
+          "<div style=\"display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:800; margin-bottom:4px; background:" + (isReaderDetail ? "rgba(247,220,139,0.22); color:#FEF08A; border:1px solid rgba(247,220,139,0.6);" : "rgba(255,255,255,0.14); color:#FCE49C; border:1px solid rgba(247,220,139,0.45);") + "\">" + (isReaderDetail ? "📖 साहित्य प्रेमी पाठक" : "✒️ रचनाकार / कवि") + "</div>" +
           "<h2 class=\"profile-name\">" + esc(pt.name) + "</h2>" +
           (pt.occupation ? ("<div class=\"profile-sub\" style=\"color:#FCE49C; font-weight:600; margin-bottom:3px;\">" + esc(pt.occupation) + "</div>") : "") +
           "<div class=\"profile-sub\">📍 " + esc(pt.city || "काव्य चौपाल परिवार") + "</div>" +
@@ -3336,16 +3133,21 @@ function renderPoetDetail(poetName) {
             })() +
             "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:rgba(255,255,255,0.14);color:#FFF9EC;border-color:rgba(247,220,139,0.55);\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲 प्रोफ़ाइल शेयर</button>" + (!isOwner ? ("<button type=\"button\" class=\"action-btn\" style=\"padding:7px 11px;font-size:12px;border-radius:99px;background:rgba(217,38,78,0.22);color:#FECDD3;border-color:rgba(254,205,211,0.5);\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal('poet', dec('" + arg(pt.id || pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'))\">🚩 रिपोर्ट / ब्लॉक</button>") : "") + "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 13px; font-size:12.5px; border-radius:99px;\" onclick=\"openSubmitModal('poet')\">✒️ प्रोफ़ाइल बनाएँ / बदलें</button>" +
           "</div>" +
+          (function() {
+            if (isOwner) return "";
+            var _ptSocEm = (typeof resolveTargetEmailForPerson === "function") ? resolveTargetEmailForPerson((pt && (pt.ownerEmail || pt.email)) || "", pt.name) : "";
+            return _ptSocEm ? buildProfileChatCallButtonsHTML(pt) : "";
+          })() +
         "</div>" +
       "</div>" +
       (pt.quote && pt.quote.trim() ? ("<div class=\"profile-quote\">“" + esc(pt.quote) + "”</div>") : "") +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;\">" +
-        "<button type=\"button\" class=\"pill-chip " + (poetDetailSubView === "poems" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('poems', dec('" + arg(pt.name) + "'))\">📜 रचनाएँ (" + allPoems.length + ")</button>" +
-        "<button type=\"button\" class=\"pill-chip " + (poetDetailSubView === "followers" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('followers', dec('" + arg(pt.name) + "'))\">👥 फ़ॉलोअर्स (" + followersList.length + ")</button>" +
-        "<button type=\"button\" class=\"pill-chip " + (poetDetailSubView === "following" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('following', dec('" + arg(pt.name) + "'))\">✨ फ़ॉलोइंग (" + followingList.length + ")</button>" +
+        (!isReaderDetail ? ("<button type=\"button\" class=\"pill-chip " + (effDetSubView === "poems" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('poems', dec('" + arg(pt.name) + "'))\">📜 रचनाएँ (" + allPoems.length + ")</button>") : "") +
+        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "followers" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('followers', dec('" + arg(pt.name) + "'))\">👥 फ़ॉलोअर्स (" + followersList.length + ")</button>" +
+        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "following" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('following', dec('" + arg(pt.name) + "'))\">✨ फ़ॉलोइंग (" + followingList.length + ")</button>" +
       "</div>" +
     "</div>" +
-    renderStructuredBioCard(pt, esc(pt.name) + " — साहित्यिक परिचय", canSeePrivate) +
+    renderStructuredBioCard(pt, esc(pt.name) + (isReaderDetail ? " — पाठक परिचय" : " — साहित्यिक परिचय"), canSeePrivate) +
     bottomContentHtml;
   if (typeof window.kcObserveLazyCovers === "function") window.kcObserveLazyCovers(container);
   if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("renderPoetDetail:after", { poetName: poetName, poet: pt });
@@ -3353,8 +3155,10 @@ function renderPoetDetail(poetName) {
 
 /* ================= MEMBER PERSONAL CORNER (हर सदस्य का निजी कॉर्नर + एडमिन संदेश) ================= */
 function setCornerSubTab(st) {
-  state.cornerSubTab = st;
-  renderMyCorner();
+  return window.kcNavTxn("setCornerSubTab", false, function() {
+    state.cornerSubTab = st;
+    renderMyCorner();
+  });
 }
 window.openCornerFollowList = function(mode) {
   state.cornerNetworkMode = (mode === "following") ? "following" : "followers";
@@ -3404,7 +3208,8 @@ function renderMyCorner() {
   };
   var myPublishedPoems = (state.poems || []).filter(kcPoemIsMine);
   var myPendingPoems = (state.pendingPoems || []).filter(kcPoemIsMine);
-  var myMessages = state.messages.filter(function(m) { return (m.senderEmail || "").toLowerCase() === em; });
+  var isReaderMe = !!(prof && typeof window.kcIsReaderProfile === "function" && window.kcIsReaderProfile(prof, myPublishedPoems.length));
+  var myMessages = (state.messages || []).filter(function(m) { return m && String(m.senderEmail || "").toLowerCase().trim() === emClean; });
   var myNetPt = { id: prof ? prof.id : "", name: memberName, ownerEmail: em };
   var myFollowersList = getFollowersForPoet(myNetPt);
   var myFollowingList = getFollowingForPoet(myNetPt);
@@ -3447,7 +3252,7 @@ function renderMyCorner() {
           "<button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyOwnPoem(dec(\'" + arg(pm.id) + "\'))\">✏️ संपादित करें</button>" +
           "<button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyOwnPoem(dec(\'" + arg(pm.id) + "\'))\">🗑️ हटाएँ</button>" +
         "</div></div>";
-    }).join("") + "</div>") : "<div class=\"empty-box\">आपकी कोई प्रकाशित रचना अभी नहीं दिखी। यदि आपने अभी-अभी डेटा क्लियर किया है, तो ऊपर ‘🔄 क्लाउड से रचनाएँ ताज़ा करें’ दबाएँ या ऊपर सूची से अपनी कवि प्रोफ़ाइल लिंक करें।</div>");
+    }).join("") + "</div>") : (isReaderMe ? "<div class=\"empty-box\">📖 आप अभी <strong>पाठक प्रोफ़ाइल</strong> के रूप में जुड़े हैं। यदि आप अपनी मौलिक रचना प्रकाशित करना चाहते हैं, तो ऊपर ‘✍️ रचनाकार बनें / रचना लिखें’ दबाएँ — आपकी प्रोफ़ाइल स्वतः रचनाकार में उन्नत हो जाएगी।</div>" : "<div class=\"empty-box\">आपकी कोई प्रकाशित रचना अभी नहीं दिखी। यदि आपने अभी-अभी डेटा क्लियर किया है, तो ऊपर ‘↻ ताज़ा करें’ दबाएँ या ‘✍️ नई रचना पोस्ट करें’ से शुरुआत करें।</div>"));
     var pendCards = myPendingPoems.length ? ("<h4 class=\"section-title\" style=\"margin-top:16px;\">⏳ समीक्षाधीन रचनाएँ (" + myPendingPoems.length + ")</h4>" + myPendingPoems.map(function(p) {
       return "<div class=\"pending-card\"><div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;\"><div><span class=\"genre-tag\">" + esc(p.genre) + "</span>" + (p.mood ? (" <span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") + "</div><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyPendingPoem(dec('" + arg(p.id) + "'))\">✏️ संपादित करें</button><button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyPendingPoem(dec('" + arg(p.id) + "'))\">🗑️ हटाएँ</button></div></div><div class=\"font-royal\" style=\"font-size:18px; color:var(--primary); margin-top:5px;\">" + esc(p.title) + "</div>" + (p.bhavImage ? ("<img src=\"" + p.bhavImage + "\" style=\"width:120px; border-radius:10px; border:1px solid var(--gold); margin-top:6px;\" />") : "") + "<div class=\"pending-poem-preview\">" + esc(p.content) + "</div></div>";
     }).join("")) : "";
@@ -3457,7 +3262,7 @@ function renderMyCorner() {
       ? renderStructuredBioCard(prof, "मेरा संपूर्ण साहित्यिक विवरण", true) + "<div style=\"text-align:center;\"><button class=\"action-btn primary\" onclick=\"openSubmitModal('poet')\">✏️ प्रोफ़ाइल व कवि चित्र संपादित करें</button></div>"
       : ("<div class=\"empty-box\"><p style=\"margin:0 0 8px;\">इस ईमेल से अभी कोई कवि प्रोफ़ाइल जुड़ी नहीं है। आप नीचे से अपना नया खाता बना सकते हैं।</p>" +
          "<div style=\"font-size:12px; color:var(--text-muted); max-width:420px; margin:0 auto 10px; line-height:1.6;\">🔒 यदि आपकी पुरानी प्रोफ़ाइल मंच पर पहले से मौजूद है, तो सुरक्षा हेतु उसे केवल <b>एडमिन मण्डल</b> द्वारा लिंक किया जाता है — कृपया ‘संदेश’ टैब से एडमिन को अपना नाम व ईमेल भेजें।</div>" +
-         "<button class=\"action-btn primary\" style=\"margin-top:4px;\" onclick=\"openSubmitModal('poet')\">✒️ नई प्रोफ़ाइल बनाएँ</button></div>");
+         "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:6px;\"><button class=\"action-btn primary\" onclick=\"openSubmitModal('poet', 'poet')\">✒️ रचनाकार प्रोफ़ाइल बनाएँ</button><button class=\"action-btn gold\" onclick=\"openSubmitModal('poet', 'reader')\">📖 पाठक प्रोफ़ाइल बनाएँ</button></div></div>");
   } else if (state.cornerSubTab === "network") {
     var followersCards = myFollowersList.length ? ("<div class=\"cards-grid two-col\" style=\"margin-bottom:14px;\">" + myFollowersList.map(function(f) {
       var fPt = resolvePoetObjByNameOrId(f.followerName, f.followerPoetId);
@@ -3476,6 +3281,7 @@ function renderMyCorner() {
     }).join("") + "</div>") : "<div class=\"empty-box\" style=\"margin-bottom:14px;\">आपने अभी किसी कवि को फ़ॉलो नहीं किया है।</div>";
 
     var discoverPoets = getAllPoetObjects().filter(function(pt) {
+      if (typeof window.kcIsReaderProfile === "function" && window.kcIsReaderProfile(pt)) return false;
       var r = getFollowRelationState(pt.name, pt.id);
       return !r.isSelf && !r.isFollowing;
     }).slice(0, 6);
@@ -3511,7 +3317,7 @@ function renderMyCorner() {
             "<span class=\"genre-tag\">" + esc(m.subject || "संदेश") + "</span>" +
             "<span style=\"font-size:11.5px; color:var(--text-muted);\">" + formatTimeHi(m.createdAt) + " • " + (m.adminReply ? "✅ उत्तर प्राप्त" : "⏳ एडमिन को भेजा गया") + "</span>" +
           "</div>" +
-          "<p class=\"font-literary\" style=\"margin:8px 0 0; font-size:14px; white-space:pre-line;\">" + esc(m.body) + "</p>" +
+          "<p class=\"font-literary\" style=\"margin:8px 0 0; font-size:14px; white-space:pre-line;\">" + esc(m.body || m.message || m.text || "") + "</p>" +
           (m.adminReply ? ("<div class=\"admin-reply-box\"><strong>👑 एडमिन टीम का उत्तर:</strong><br/>" + esc(m.adminReply) + "</div>") : "") +
         "</div>";
       }).join("") : "<div class=\"empty-box\">आपने अभी एडमिन टीम को कोई संदेश नहीं भेजा है।</div>");
@@ -3522,7 +3328,7 @@ function renderMyCorner() {
       "<div class=\"profile-top\">" +
         "<div class=\"avatar-lg\">" + av + "</div>" +
         "<div style=\"min-width:0;\">" +
-          "<div style=\"font-size:11.5px; color:#F3D47E; letter-spacing:1px;\">🏛️ मेरा निजी साहित्यिक कॉर्नर</div>" +
+          "<div style=\"font-size:11.5px; color:#F3D47E; letter-spacing:1px;\">🏛️ मेरा निजी कॉर्नर • " + (prof ? (isReaderMe ? "📖 पाठक प्रोफ़ाइल" : "✒️ रचनाकार प्रोफ़ाइल") : "नया सदस्य") + "</div>" +
           "<h2 class=\"profile-name\">" + esc(memberName) + "</h2>" +
           "<div class=\"profile-sub\">" + esc((prof && prof.occupation) || "काव्य चौपाल सदस्य") + (prof && prof.city ? (" • 📍 " + esc(prof.city)) : "") + "</div>" +
           "<div style=\"font-size:11.5px; color:rgba(255,248,234,0.78); margin-top:3px;\">✉️ " + esc(em) + "</div>" +
@@ -3535,8 +3341,11 @@ function renderMyCorner() {
         "<div class=\"corner-stat-box\" style=\"cursor:pointer;\" onclick=\"setCornerSubTab(\'messages\')\"><div class=\"corner-stat-num\">" + myMessages.length + "</div><div class=\"corner-stat-lbl\">संवाद</div></div>" +
       "</div>" +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap;\">" +
-        "<button class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"openSubmitModal(\'poem\')\">✍️ नई रचना पोस्ट करें</button>" +
-        "<button class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.14); color:#FFF8EA; border-color:rgba(243,212,126,0.5);\" onclick=\"openSubmitModal(\'poet\')\">🖼️ प्रोफ़ाइल व चित्र</button>" +
+        (prof
+          ? ("<button class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"openSubmitModal(\'poem\')\">" + (isReaderMe ? "✍️ रचनाकार बनें / लिखें" : "✍️ नई रचना पोस्ट करें") + "</button>" +
+             "<button class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.14); color:#FFF8EA; border-color:rgba(243,212,126,0.5);\" onclick=\"openSubmitModal(\'poet\')\">" + (isReaderMe ? "📖 पाठक प्रोफ़ाइल" : "🖼️ प्रोफ़ाइल व चित्र") + "</button>")
+          : ("<button class=\"action-btn gold\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"openSubmitModal(\'poet\', \'poet\')\">✒️ रचनाकार प्रोफ़ाइल</button>" +
+             "<button class=\"action-btn\" style=\"padding:8px 13px; font-size:12.5px; background:rgba(255,255,255,0.14); color:#FFF8EA; border-color:rgba(243,212,126,0.5);\" onclick=\"openSubmitModal(\'poet\', \'reader\')\">📖 पाठक प्रोफ़ाइल</button>")) +
       "</div>" +
     "</div>" +
     "<div class=\"admin-tabs\" style=\"justify-content:center;\">" +
@@ -3570,22 +3379,28 @@ function sendMemberMessageToAdmin() {
   var bodyEl = document.getElementById("msg-body-in");
   var bodyTxt = (bodyEl ? bodyEl.value : "").trim();
   if (!bodyTxt) { showToast("कृपया अपना संदेश लिखें"); return; }
-  var em = state.currentUser.email;
+  var em = String(state.currentUser.email || "").toLowerCase().trim();
   var prof = getPoetByEmail(em) || getPendingPoetByEmail(em);
   var senderName = prof ? prof.name : (state.currentUser.displayName || em);
   var id = "msg_" + Date.now();
+  // [v187 UNIFIED MEMBER-ADMIN MESSAGE]: Save BOTH body & message + notify Admin directly!
   var item = {
     id: id,
     senderName: senderName,
     senderEmail: em,
     subject: subj,
     body: bodyTxt,
+    message: bodyTxt,
     adminReply: "",
     createdAt: Date.now()
   };
   state.messages.unshift(item);
   if (bodyEl) bodyEl.value = "";
   cloudSaveDoc("messages", id, item).then(function() {
+    var admTargetEm = String((state.settings && state.settings.adminEmail) || (typeof MASTER_UNRESTRICTED_ADMIN_EMAIL !== "undefined" ? MASTER_UNRESTRICTED_ADMIN_EMAIL : "") || "").toLowerCase().trim();
+    if (admTargetEm && typeof pushNotification === "function") {
+      pushNotification("✉️ सदस्य संदेश (" + subj + ")", senderName + ": " + (bodyTxt.length > 85 ? (bodyTxt.slice(0, 82) + "…") : bodyTxt), "message", id, admTargetEm);
+    }
     if (typeof renderMyCorner === "function") try { renderMyCorner(); } catch (e) {}
     renderAll();
     showToast("आपका संदेश एडमिन टीम को भेज दिया गया ✉️");
@@ -3624,147 +3439,7 @@ window.kcFilterGridCardsInPlace = function(val, gridId, cardSel, countId, totalL
   var c = countId ? document.getElementById(countId) : null;
   if (c) c.textContent = q ? (vis + " / " + cards.length) : (cards.length + (totalLabel ? (" " + totalLabel) : ""));
 };
-function renderVideosPane() {
-  var box = document.getElementById("manch-videos"); if (!box) return;
-  box.innerHTML = "<div class=\"section-head\" style=\"margin-top:0;\"><h2 class=\"section-title\">🎬 वीडियो</h2><span id=\"manch-videos-cnt\" class=\"section-hint\">" + state.videos.length + "</span></div>" +
-    "<div class=\"search-box\" style=\"margin:0 0 10px;\"><span class=\"search-icon\">🔍</span><input type=\"search\" placeholder=\"वीडियो शीर्षक, कवि या श्रेणी खोजें…\" oninput=\"kcFilterGridCardsInPlace(this.value,'manch-videos-grid','.video-card','manch-videos-cnt','')\" /></div>" +
-    "<div id=\"manch-videos-grid\" class=\"cards-grid two-col\">" + state.videos.map(function(v) {
-    var vidId = extractYouTubeId(v.url);
-    var thumb = vidId ? ("https://img.youtube.com/vi/" + vidId + "/hqdefault.jpg") : "";
-    return "<article class=\"video-card\" data-kc-search=\"" + esc((v.title || "") + " " + (v.lowerThirdPoet || "") + " " + (v.category || "") + " " + (v.description || "")) + "\" onclick=\"openVideoPlayer(dec(\'" + arg(v.id) + "\'))\"><div class=\"video-thumb-wrap\">" + (thumb ? ("<img src=\"" + thumb + "\" alt=\"" + esc(v.title) + "\">") : "") + "<div class=\"play-overlay\"><div class=\"play-circle\">▶</div></div></div><div class=\"video-body\"><h3 class=\"poem-card-title\" style=\"font-size:17px;\">" + esc(v.title) + "</h3></div></article>";
-  }).join("") + "</div>";
-}
-function openVideoPlayer(id) {
-  var v = (typeof state !== "undefined" && Array.isArray(state.videos))
-    ? state.videos.find(function(x) { return x && x.id === id; })
-    : null;
-  var st = window.chaupalStudioState || {};
-  if (!v && (id === "live_broadcast_current" || st.isLiveOnApp)) {
-    v = {
-      id: "live_broadcast_current",
-      title: st.liveTitle || "काव्य चौपाल — सजीव काव्य प्रसारण",
-      url: st.liveStreamUrl || "",
-      category: "🔴 LIVE • " + (st.platform || "काव्य चौपाल ऐप लाइव"),
-      isLive: true,
-      description: "काव्य चौपाल सजीव प्रसारण मंच"
-    };
-  }
-  if (!v) return;
-
-  var modalEl = document.getElementById("video-modal");
-  var bodyEl = document.getElementById("video-modal-body");
-  var titleEl = document.getElementById("video-modal-title");
-  if (titleEl) titleEl.textContent = v.title || "🎬 काव्य चौपाल प्रसारण";
-  if (!bodyEl || !modalEl) return;
-
-  var rawUrl = String(v.url || "").trim();
-  var vidId = typeof extractYouTubeId === "function" ? extractYouTubeId(rawUrl) : "";
-  var lowerUrl = rawUrl.toLowerCase();
-  var isFb = lowerUrl.indexOf("facebook.com/") !== -1 || lowerUrl.indexOf("fb.watch/") !== -1;
-  var isDirectMedia = rawUrl.indexOf("blob:") === 0 || rawUrl.indexOf("data:video/") === 0 || rawUrl.indexOf("firebasestorage.googleapis.com") !== -1 || /\.(mp4|webm|ogg|m3u8)(\?|$)/i.test(rawUrl);
-
-  var ltPoet = v.lowerThirdPoet || st.lowerThirdPoet || "";
-  var ltCity = v.lowerThirdCity || st.lowerThirdCity || "";
-  var ltPoem = v.lowerThirdPoem || st.lowerThirdPoem || "";
-  var ltGuest = v.guestPoetName || st.guestPoetName || "";
-
-  var ltHtml = "";
-  if (ltPoet || ltPoem || ltGuest) {
-    ltHtml =
-      "<div style=\"padding:10px 14px; border-radius:14px; margin-bottom:12px; background:linear-gradient(90deg, rgba(91,17,24,0.95), rgba(142,75,10,0.92)); border:1.5px solid #F7DC8B; color:#FFF9EC;\">" +
-        "<div style=\"font-size:15px; font-weight:800; color:#F7DC8B;\">✒️ " + esc(ltPoet || "काव्य चौपाल") + (ltCity ? (" <span style='font-size:12px; color:#FFFDF7;'>(" + esc(ltCity) + ")</span>") : "") + "</div>" +
-        "<div style=\"font-size:12.5px; color:#FCE49C;\">📜 " + esc(ltPoem || "सजीव काव्य पाठ") + (ltGuest ? (" • 🤝 सह-कवि: " + esc(ltGuest)) : "") + "</div>" +
-      "</div>";
-  }
-
-  var playerHtml = "";
-  if (vidId) {
-    playerHtml = "<div class=\"yt-embed-box\"><iframe src=\"https://www.youtube.com/embed/" + vidId + "?autoplay=1&rel=0\" allow=\"autoplay; encrypted-media; picture-in-picture\" allowfullscreen></iframe></div>";
-  } else if (isFb) {
-    var fbSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(rawUrl) + "&show_text=false&autoplay=true";
-    playerHtml = "<div class=\"yt-embed-box\"><iframe src=\"" + fbSrc + "\" allow=\"autoplay; clipboard-write; encrypted-media; picture-in-picture; web-share\" allowfullscreen></iframe></div>";
-  } else if (isDirectMedia) {
-    playerHtml = "<div class=\"yt-embed-box\" style=\"background:#11090C; display:flex; align-items:center; justify-content:center;\"><video src=\"" + esc(rawUrl) + "\" controls autoplay playsinline style=\"width:100%; height:100%; object-fit:contain;\"></video></div>";
-  } else if (st.isLiveOnApp && st.cameraStream) {
-    playerHtml =
-      "<div class=\"yt-embed-box\" style=\"background:#11090C; display:flex; flex-direction:column; align-items:center; justify-content:center;\">" +
-        "<video id=\"viewer-local-stage-video\" autoplay playsinline controls style=\"width:100%; height:100%; object-fit:cover;\"></video>" +
-      "</div>";
-  } else if (v.isLive) {
-    playerHtml =
-      "<div style=\"padding:12px; border-radius:18px; background:linear-gradient(155deg, #2B070D 0%, #140B08 100%); border:2px solid #F7DC8B; color:#FFF9EC; margin-bottom:12px; text-align:center;\">" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;\">" +
-          "<span style=\"display:inline-flex; align-items:center; gap:7px; padding:4px 12px; border-radius:999px; background:rgba(239,68,68,0.24); border:1px solid #FCA5A5; color:#FCA5A5; font-size:12px; font-weight:800;\"><span style=\"width:9px; height:9px; border-radius:50%; background:#EF4444; animation:livePulse 1.2s infinite; display:inline-block;\"></span>LIVE • सजीव प्रसारण</span>" +
-          "<span id=\"viewer-live-stream-quality\" style=\"font-size:11.5px; padding:3px 10px; border-radius:999px; background:rgba(247,220,139,0.16); border:1px solid rgba(247,220,139,0.5); color:#FCE49C; font-weight:700;\">⚡ HD स्ट्रीम जुड़ रहा है…</span>" +
-        "</div>" +
-        "<div id=\"viewer-live-stage-container\" style=\"position:relative; width:100%; aspect-ratio:16/9; max-height:72vh; min-height:240px; border-radius:14px; overflow:hidden; background:#090607; border:1.5px solid #F7DC8B; margin:0 auto 12px; display:flex; align-items:center; justify-content:center;\">" +
-          "<video id=\"viewer-live-rtc-video\" autoplay playsinline controls style=\"position:absolute; inset:0; z-index:5; width:100%; height:100%; object-fit:contain; background:#090607; display:none;\"></video>" +
-          "<img id=\"viewer-live-relay-img\" alt=\"लाइव फ़ीड\" style=\"position:absolute; inset:0; z-index:2; width:100%; height:100%; object-fit:contain; background:#090607; display:none;\" />" +
-          "<button id=\"viewer-unmute-btn\" type=\"button\" onclick=\"unmuteViewerLiveVideo()\" style=\"display:none; position:absolute; top:12px; right:12px; z-index:20; padding:7px 13px; border-radius:999px; background:rgba(123,22,32,0.94); color:#F7DC8B; border:1.5px solid #F7DC8B; font-size:12px; font-weight:800; cursor:pointer; box-shadow:0 4px 14px rgba(0,0,0,0.45);\">🔊 आवाज़ चालू करें</button>" +
-          "<div id=\"viewer-live-rtc-placeholder\" style=\"padding:16px; font-size:13px; color:#FCE49C; line-height:1.55;\">📡 होस्ट के कैमरे व माइक से स्मूद HD स्ट्रीम जुड़ रहा है…<br/><span style=\"font-size:11.5px; color:rgba(255,249,236,0.75);\">(2–4 सेकंड में सीधा ऑडियो व वीडियो प्रारंभ होगा)</span></div>" +
-        "</div>" +
-        "<div class=\"font-royal\" style=\"font-size:19px; color:#F7DC8B; margin-bottom:5px;\">" + esc(v.title || "सजीव काव्य प्रसारण") + "</div>" +
-        "<div style=\"font-size:12.5px; color:rgba(255,249,236,0.88); margin-bottom:12px; line-height:1.5;\">" + esc(v.description || "काव्य चौपाल मंच पर सजीव सत्र जारी है।") + "</div>" +
-        "<div style=\"display:flex; gap:8px; justify-content:center; flex-wrap:wrap;\">" +
-          "<button type=\"button\" class=\"action-btn gold\" onclick=\"connectViewerToLiveStream()\">🔄 स्ट्रीम पुनः जोड़ें</button>" +
-          "<button type=\"button\" class=\"sm-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"toggleViewerLiveFullscreen()\">⛶ पूरी स्क्रीन</button>" +
-          "<button type=\"button\" class=\"action-btn primary\" onclick=\"closeVideoModal(); if(typeof chaupalSocialState!=='undefined'){chaupalSocialState.subTab='call';} if(typeof switchTab==='function')switchTab('social');\">🎙️ लाइव कॉन्फ्रेंस कक्ष</button>" +
-        "</div>" +
-      "</div>";
-    setTimeout(function() {
-      if (typeof connectViewerToLiveStream === "function") connectViewerToLiveStream();
-    }, 80);
-  } else {
-    playerHtml =
-      "<div style=\"padding:18px; border-radius:16px; background:var(--bg-elevated); border:1.5px solid var(--gold); margin-bottom:12px; text-align:center;\">" +
-        "<div style=\"font-size:15px; font-weight:700; color:var(--primary); margin-bottom:6px;\">🎬 प्रसारण विवरण</div>" +
-        "<div style=\"font-size:13px; color:var(--text-muted); margin-bottom:12px;\">" + (rawUrl ? ("लिंक: " + esc(rawUrl)) : "इस प्रसारण का लिंक उपलब्ध नहीं है।") + "</div>" +
-        (rawUrl ? ("<a class=\"action-btn gold\" href=\"" + esc(rawUrl) + "\" target=\"_blank\" rel=\"noopener noreferrer\">प्रसारण खोलें ↗</a>") : "") +
-      "</div>";
-  }
-
-  var daadBarHtml =
-    "<div class=\"daad-bar\" style=\"margin-top:10px;\">" +
-      "<button type=\"button\" class=\"daad-btn\" onclick=\"if(typeof sendStudioStageDaad==='function')sendStudioStageDaad('👏', 'वाह-वाह')\">👏 वाह-वाह</button>" +
-      "<button type=\"button\" class=\"daad-btn\" onclick=\"if(typeof sendStudioStageDaad==='function')sendStudioStageDaad('🌹', 'अद्भुत')\">🌹 अद्भुत</button>" +
-      "<button type=\"button\" class=\"daad-btn\" onclick=\"if(typeof sendStudioStageDaad==='function')sendStudioStageDaad('🪔', 'नमन')\">🪔 नमन</button>" +
-    "</div>";
-
-  bodyEl.innerHTML =
-    ltHtml +
-    playerHtml +
-    "<h3 class=\"font-royal\" style=\"margin:8px 0 6px; color:var(--primary);\">" + esc(v.title) + "</h3>" +
-    (v.description ? ("<p style=\"font-size:13.5px; color:var(--text-muted); margin:0 0 8px;\">" + esc(v.description) + "</p>") : "") +
-    daadBarHtml;
-
-  if (!vidId && !isFb && !isDirectMedia && st.isLiveOnApp && st.cameraStream) {
-    setTimeout(function() {
-      var vv = document.getElementById("viewer-local-stage-video");
-      if (vv && st.cameraStream) {
-        vv.srcObject = st.cameraStream;
-        vv.muted = true;
-        vv.defaultMuted = true;
-        vv.volume = 0;
-        vv.play().catch(function() {});
-      }
-    }, 50);
-  }
-
-  try {
-    if (!modalEl.classList.contains("open") && typeof pushAppView === "function") {
-      pushAppView("video");
-    }
-  } catch (e) {}
-  modalEl.classList.add("open");
-}
-
-function openVideoModal(id) {
-  if (typeof window.openVideoPlayer === "function") return window.openVideoPlayer(id);
-  openVideoPlayer(id);
-}
-window.openVideoModal = openVideoModal;
-window.openVideoPlayer = openVideoPlayer;
-function closeVideoModal(fromPop) { var b = document.getElementById("video-modal-body"); if (b) b.innerHTML = ""; closeModal("video-modal", fromPop); }
+/* [v186 SINGLE-OWNER VIDEO PLAYER & GALLERY]: Canonical renderVideosPane(), openVideoPlayer(), openVideoModal() & closeVideoModal() live exclusively in 02-studio-pro.js! */
 function renderCompetitionPane() {
   var box = document.getElementById("manch-competition"); if (!box) return;
   var c = state.competition || DEFAULT_COMPETITION;
@@ -3945,116 +3620,11 @@ function zoomPdfReader(delta) {
   showToast("ज़ूम: " + Math.round(currentPdfScale * 100) + "%");
 }
 
-function openPdfReader(id) {
-  var b = state.ebooks.find(function(x) { return x.id === id; });
-  if (!b) return;
-  currentPdfDoc = null;
-  currentPdfPage = 1;
-  currentPdfScale = 1.0;
-  document.getElementById("pdf-modal-title").textContent = "📖 " + b.title;
-  document.getElementById("pdf-modal-body").innerHTML =
-    "<div class=\"book-nav-bar\">" +
-      "<div style=\"display:flex; gap:6px; align-items:center;\">" +
-        "<button id=\"book-prev-btn\" class=\"sm-btn\" onclick=\"turnBookPage(-1)\" disabled>◀ पिछला पन्ना</button>" +
-        "<span id=\"book-page-ind\" class=\"book-page-indicator\">पृष्ठ 1 / …</span>" +
-        "<button id=\"book-next-btn\" class=\"sm-btn\" onclick=\"turnBookPage(1)\" disabled>अगला पन्ना ▶</button>" +
-      "</div>" +
-      "<div style=\"display:flex; gap:6px; align-items:center; flex-wrap:wrap;\">" +
-        "<button id=\"pdf-sharp-btn\" class=\"sm-btn\" onclick=\"togglePdfSharpMode()\">✨ HD स्पष्ट</button>" +
-        "<button class=\"sm-btn\" onclick=\"zoomPdfReader(-0.15)\">🔍-</button>" +
-        "<span id=\"pdf-zoom-lbl\" style=\"font-size:12px; font-weight:700; min-width:42px; text-align:center;\">100%</span>" +
-        "<button class=\"sm-btn\" onclick=\"zoomPdfReader(0.15)\">🔍+</button>" +
-        "<div id=\"pdf-dl-slot\"></div>" +
-      "</div>" +
-    "</div>" +
-    "<div id=\"pdf-pages-container\" class=\"book-stage-wrap\"><div class=\"empty-box\">📖 पुस्तक के पन्ने तैयार हो रहे हैं...</div></div>";
-
-  if (!document.getElementById("pdf-modal").classList.contains("open")) pushAppView("pdf");
-  document.getElementById("pdf-modal").classList.add("open");
-
-  loadPdfRecordFromIndexedDb(id).then(function(rawRecord) {
-    var dlSlot = document.getElementById("pdf-dl-slot");
-    var pagesWrap = document.getElementById("pdf-pages-container");
-    if (!pagesWrap) return;
-
-    var setupDownloadLink = function(urlStr) {
-      if (!dlSlot || !urlStr) return;
-      dlSlot.innerHTML = "<a class=\"action-btn gold\" style=\"padding:5px 10px; font-size:11.5px;\" href=\"" + esc(urlStr) + "\" target=\"_blank\" rel=\"noopener\">⬇️ PDF ↗</a>";
-    };
-
-    var loadWithPdfJs = function(sourceArg, attempt) {
-      var tries = attempt || 0;
-      if (!window.pdfjsLib) {
-        if (tries === 4 && !window.KC_PLAY_STORE_BUILD && !document.getElementById("kc-pdfjs-fallback-script")) {
-          try {
-            var scPdf = document.createElement("script");
-            scPdf.id = "kc-pdfjs-fallback-script";
-            scPdf.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
-            document.head.appendChild(scPdf);
-          } catch (e) {}
-        }
-        if (tries < 24) {
-          if (tries === 0) pagesWrap.innerHTML = "<div class=\"empty-box\">⏳ PDF रेंडरर तैयार हो रहा है, कृपया प्रतीक्षा करें…</div>";
-          setTimeout(function() {
-            var modalNow = document.getElementById("pdf-modal");
-            if (modalNow && modalNow.classList.contains("open")) loadWithPdfJs(sourceArg, tries + 1);
-          }, 260);
-          return;
-        }
-        pagesWrap.innerHTML = "<div class=\"empty-box\">PDF रेंडरर लोड नहीं हो सका। कृपया ऊपर से PDF डाउनलोड करके पढ़ें।</div>";
-        return;
-      }
-      if (window.pdfjsLib.GlobalWorkerOptions) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = (window.KC_PLAY_STORE_BUILD || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) ? "./vendor/pdf.worker.min.js" : "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-      }
-      var loadingTask = window.pdfjsLib.getDocument(sourceArg);
-      loadingTask.promise.then(function(pdfDoc) {
-        currentPdfDoc = pdfDoc;
-        renderSingleBookPage(1, null);
-      }).catch(function() {
-        pagesWrap.innerHTML = "<div class=\"empty-box\">यह PDF फ़ाइल पढ़ी नहीं जा सकी। कृपया दूसरी PDF फ़ाइल चुनें या डाउनलोड करें।</div>";
-      });
-    };
-
-    var remotePdfUrl = (b.pdfUrl || b.link || "").trim();
-    if (rawRecord instanceof Blob) {
-      try { if (window._kcActivePdfBlobUrl) URL.revokeObjectURL(window._kcActivePdfBlobUrl); } catch (e) {}
-      var bUrl = URL.createObjectURL(rawRecord);
-      window._kcActivePdfBlobUrl = bUrl;
-      setupDownloadLink(bUrl);
-      rawRecord.arrayBuffer().then(function(buf) {
-        loadWithPdfJs({ data: new Uint8Array(buf) });
-      });
-    } else if (typeof rawRecord === "string" && rawRecord.indexOf("data:application/pdf") === 0) {
-      setupDownloadLink(rawRecord);
-      try {
-        var _pB64Idx = rawRecord.indexOf(";base64,");
-        var base64 = (_pB64Idx !== -1 ? rawRecord.slice(_pB64Idx + 8) : (rawRecord.lastIndexOf(",") !== -1 ? rawRecord.slice(rawRecord.lastIndexOf(",") + 1) : rawRecord)).replace(/\s+/g, "");
-        var bin = atob(base64);
-        var bytes = new Uint8Array(bin.length);
-        for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        loadWithPdfJs({ data: bytes });
-      } catch (ePdfB64) {
-        pagesWrap.innerHTML = "<div class=\"empty-box\">यह PDF डेटा दूषित है। कृपया ऊपर से PDF डाउनलोड करके देखें।</div>";
-      }
-    } else if (b.pdfData) {
-      setupDownloadLink(b.pdfData);
-      loadWithPdfJs(b.pdfData);
-    } else if (remotePdfUrl) {
-      setupDownloadLink(remotePdfUrl);
-      loadWithPdfJs(remotePdfUrl);
-    } else {
-      pagesWrap.innerHTML =
-        "<div class=\"empty-box\">" +
-          "<div style=\"font-size:15px; font-weight:700; color:var(--primary); margin-bottom:6px;\">यह PDF फ़ाइल केवल उसी डिवाइस के लोकल स्टोरेज में सहेजी गई थी</div>" +
-          "<div style=\"font-size:13px; line-height:1.6;\">अन्य फ़ोन या डिवाइस पर हर पुस्तक खोलने के लिए एडमिन स्टूडियो में PDF अपलोड करते समय <strong>Firebase Storage</strong> सक्षम रखें या <strong>वेब / Google Drive PDF लिंक</strong> जोड़ें।</div>" +
-        "</div>";
-    }
-  });
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy openPdfReader() — single canonical owner: 03-push-pdf-master.js */
 
 var _kcNotifiedLikeMap = {};
 function toggleFavorite(id) {
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("toggleFavorite:before", { id: id });
   var idx = state.favorites.indexOf(id);
   var addedLike = false;
   if (idx >= 0) state.favorites.splice(idx, 1);
@@ -4077,7 +3647,13 @@ function toggleFavorite(id) {
       }
     } catch (eLk) {}
   }
-  renderAll(); var _rmFav = document.getElementById("reader-modal"); if (_rmFav && _rmFav.classList.contains("open") && state.currentReaderPoemId === id) openReader(id);
+  renderAll();
+  var _rmFav = document.getElementById("reader-modal");
+  if (_rmFav && _rmFav.classList.contains("open") && state.currentReaderPoemId === id) {
+    var _favBtnR = document.getElementById("reader-fav-btn");
+    if (_favBtnR) { _favBtnR.textContent = (state.favorites.indexOf(id) !== -1) ? "♥ सहेजा गया" : "♡ पसंदीदा"; }
+    else { openReader(id, { skipViewCount: true, preserveScroll: true }); }
+  }
 }
 function renderFavorites() {
   var _blkFav = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];

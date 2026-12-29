@@ -128,12 +128,13 @@
     return t ? (d + " • " + t) : d;
   };
 
-  var _prevFmtTimeHi = window.formatTimeHi;
-  window.formatTimeHi = function(ts) {
-    var n = Number(ts || 0);
-    if (!n || n < 1500000000000 || isNaN(n)) return typeof _prevFmtTimeHi === "function" ? _prevFmtTimeHi(ts) : "";
-    return window.kcFormatDateTime(n, true);
-  };
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("formatTimeHi:pipe", "15_i18n_datetime", function(fallback, ctx) {
+      var n = Number((ctx && ctx.ts) || 0);
+      if (!n || n < 1500000000000 || isNaN(n)) return fallback;
+      return window.kcFormatDateTime(n, true);
+    }, 10);
+  }
 
   /* ---------------- 3. CLASSICAL PANCHAMAKSHAR HINDI ORTHOGRAPHY ENGINE ----------------
      Strict Sanskritized Devanagari grammar (पारम्परिक मानक):
@@ -183,7 +184,7 @@
     ["उपेंद्रवज्रा", "उपेन्द्रवज्रा"], ["इंद्रवज्रा", "इन्द्रवज्रा"], ["इंद्र", "इन्द्र"], ["चंद्र", "चन्द्र"], ["चन्द्रबिंदु", "चन्द्रबिन्दु"], ["चंद्रबिंदु", "चन्द्रबिन्दु"],
     ["जयंती", "जयन्ती"], ["तुरंत", "तुरन्त"], ["भुजंगप्रयात", "भुजङ्गप्रयात"], ["लंबित", "लम्बित"], ["लंबा", "लम्बा"],
     ["पसंद", "पसन्द"], ["संख्या", "सङ्ख्या"], ["मत्तगयंद", "मत्तगयन्द"], ["निमंत्रण", "निमन्त्रण"], ["व्यंग्य", "व्यङ्ग्य"],
-    ["पंजीकृत", "पञ्जीकृत"], ["पंजीकरण", "पञ्जीकरण"], ["अंताक्षरी", "अन्ताक्षरी"], ["उल्लंघन", "उल्लङ्घन"],
+    ["पंजीकृत", "पञ्जीकृत"], ["पंजीकरण", "पञ्जीकरण"], ["अंताक्षरी", "अन्त्याक्षरी"], ["उल्लंघन", "उल्लङ्घन"],
     ["मंगलकामनाएँ", "मङ्गलकामनाएँ"], ["घंटी", "घण्टी"], ["चुनिंदा", "चुनिन्दा"], ["अत्यंत", "अत्यन्त"],
     ["वसंत", "वसन्त"], ["वसंततिलका", "वसन्ततिलका"], ["नवांकुर", "नवाङ्कुर"], ["सौंदर्य", "सौन्दर्य"],
     ["अनंत", "अनन्त"], ["शांति", "शान्ति"], ["केंद्र", "केन्द्र"], ["केंद्रित", "केन्द्रित"], ["केंद्रीय", "केन्द्रीय"], ["प्रतिबंध", "प्रतिबन्ध"],
@@ -261,7 +262,7 @@
 
   var POETRY_EXACT_PAIRS = [
     ["सांप्रदायिक","साम्प्रदायिक"],["सांप्रदायिकता","साम्प्रदायिकता"],["सांप्रत","साम्प्रत"],
-    ["बांधव","बान्धव"],["बांधवी","बान्धवी"],["बांधवगढ़","बान्धवगढ़"],
+    ["बांधव","बान्धव"],["बांधवों","बान्धवों"],["बांधव्य","बान्धव्य"],["बांधवी","बान्धवी"],["बांधवगढ़","बान्धवगढ़"],
     ["मांगलिक","माङ्गलिक"],["मांगल्य","माङ्गल्य"],
     ["पांचाल","पाञ्चाल"],["पांचाली","पाञ्चाली"],["पांचजन्य","पाञ्चजन्य"],
     ["आंचलिक","आञ्चलिक"],["आंचलिकता","आञ्चलिकता"],
@@ -356,6 +357,13 @@
       }
     }
     if (!isSanskrit) {
+      // [v190 FUTURE-TENSE & UU-CHANDRABINDU RULE]: Never corrupt करूंगा/जाऊंगी/कहूंगा/दूंगा/गूंगा/मूंग/ऊंघना into ङ्गा/ङ्ग!
+      if (/^(?:गूंग[ाीे]|मूंग[ाीे]?|ऊंघ)/.test(cur)) {
+        cur = cur.replace(/ऊं/g, "ऊँ").replace(/ूं/g, "ूँ");
+      }
+      if (/(?:ऊं|ूं)ग[ाीे]$/.test(cur)) {
+        cur = cur.replace(/(ऊ|ू)\u0902(ग[ाीे])$/, "$1\u0901$2");
+      }
       if (cur.length >= 3 && cur.slice(-3) === "यां") cur = cur.slice(0, -3) + "याँ";
       else if (cur.length >= 2 && cur.slice(-2) === "एं") cur = cur.slice(0, -2) + "एँ";
       else if (cur.length >= 2 && cur.slice(-2) === "ऊं") cur = cur.slice(0, -2) + "ऊँ";
@@ -512,7 +520,7 @@
     // 1. स / श / ष अशुद्धियाँ
     ["शरस","सरस","स/श अशुद्धि"],["सरश","सरस","स/श अशुद्धि"],["सशि","शशि","स/श अशुद्धि"],["सशी","शशि","स/श व मात्रा अशुद्धि"],
     ["प्रकास","प्रकाश","स/श अशुद्धि"],["आकास","आकाश","स/श अशुद्धि"],["सन्ति","शान्ति","स/श अशुद्धि"],["सान्ति","शान्ति","स/श अशुद्धि"],
-    ["संकर","शङ्कर","स/श अशुद्धि"],["सब्द","शब्द","स/श अशुद्धि"],["सास्त्र","शास्त्र","स/श अशुद्धि"],["सक्ति","शक्ति","स/श अशुद्धि"],
+    ["सब्द","शब्द","स/श अशुद्धि"],["सास्त्र","शास्त्र","स/श अशुद्धि"],["सक्ति","शक्ति","स/श अशुद्धि"],
     ["सक्ती","शक्ति","स/श व मात्रा अशुद्धि"],["सिखर","शिखर","स/श अशुद्धि"],["सिसिर","शिशिर","स/श अशुद्धि"],["सुभ","शुभ","स/श अशुद्धि"],
     ["सुद्ध","शुद्ध","स/श अशुद्धि"],["सुध्द","शुद्ध","स/श व द्वित्व अशुद्धि"],["सूरवीर","शूरवीर","स/श अशुद्धि"],
     ["प्रसासन","प्रशासन","स/श अशुद्धि"],["प्रसाशन","प्रशासन","स/श अशुद्धि"],["अनुसासन","अनुशासन","स/श अशुद्धि"],
@@ -527,7 +535,7 @@
     ["उदेश्य","उद्देश्य","द्वित्व अशुद्धि"],["आसिर्वाद","आशीर्वाद","स/श व रेफ़ अशुद्धि"],["आशिर्वाद","आशीर्वाद","मात्रा व रेफ़ अशुद्धि"],
     ["आर्शीवाद","आशीर्वाद","रेफ़ स्थान अशुद्धि"],["अशिर्वाद","आशीर्वाद","मात्रा अशुद्धि"],["आशीवार्द","आशीर्वाद","रेफ़ स्थान अशुद्धि"],
     ["अपेक्शा","अपेक्षा","क्ष अशुद्धि"],["उपेक्शा","उपेक्षा","क्ष अशुद्धि"],["समीक्शा","समीक्षा","क्ष अशुद्धि"],["प्रतीक्शा","प्रतीक्षा","क्ष अशुद्धि"],
-    ["कैलास","कैलाश","स/श अशुद्धि"],["कलस","कलश","स/श अशुद्धि"],["कौसल","कौशल","स/श अशुद्धि"],["कोसल","कोशल","स/श अशुद्धि"],
+    ["कलस","कलश","स/श अशुद्धि"],["कौसल","कौशल","स/श अशुद्धि"],
     ["सासन","शासन","स/श अशुद्धि"],["सासक","शासक","स/श अशुद्धि"],["सास्वत","शाश्वत","स/श अशुद्धि"],["सृस्टि","सृष्टि","स/ष अशुद्धि"],
     // 2. इ/ई, उ/ऊ एवं ऋ मात्रा अशुद्धियाँ
     ["कवित्री","कवयित्री","मानक वर्तनी अशुद्धि"],["कवियत्री","कवयित्री","मानक वर्तनी अशुद्धि"],["कवियित्री","कवयित्री","मानक वर्तनी अशुद्धि"],
@@ -605,7 +613,7 @@
     ["पृथक","पृथक्","हलन्त अशुद्धि"],["साक्षात","साक्षात्","हलन्त अशुद्धि"],["पश्चात","पश्चात्","हलन्त अशुद्धि"],["अकस्मात","अकस्मात्","हलन्त अशुद्धि"],["विद्वत","विद्वत्","हलन्त अशुद्धि"],
     ["स्वास","श्वास","स/श अशुद्धि"],["स्वांस","श्वास","स/श व अनुस्वार अशुद्धि"],["श्रृंगार","शृङ्गार","श्रृ/शृ अशुद्धि"],["श्रंगार","शृङ्गार","ऋ-मात्रा अशुद्धि"],["श्रृंखला","शृङ्खला","श्रृ/शृ अशुद्धि"],
     ["श्रंखला","शृङ्खला","ऋ-मात्रा अशुद्धि"],["आशिष","आशीष","दीर्घ ई अशुद्धि"],["आशीस","आशीष","स/ष अशुद्धि"],["आसिष","आशीष","स/श व दीर्घ ई अशुद्धि"],["अनिस्ट","अनिष्ट","स/ष अशुद्धि"],
-    ["इर्ष्या","ईर्ष्या","दीर्घ ई अशुद्धि"],["ईर्षा","ईर्ष्या","अर्ध-अक्षर अशुद्धि"],["प्रफुलित","प्रफुल्लित","द्वित्व ल अशुद्धि"],["सन्मुख","सम्मुख","सन्धि अशुद्धि"],["कुतुहल","कौतूहल","मात्रा अशुद्धि"],
+    ["इर्ष्या","ईर्ष्या","दीर्घ ई अशुद्धि"],["ईर्षा","ईर्ष्या","अर्ध-अक्षर अशुद्धि"],["प्रफुलित","प्रफुल्लित","द्वित्व ल अशुद्धि"],["कुतुहल","कौतूहल","मात्रा अशुद्धि"],
     ["कौतुहल","कौतूहल","दीर्घ ऊ अशुद्धि"],["तदोपरांत","तदुपरान्त","सन्धि अशुद्धि"],["तदोपरान्त","तदुपरान्त","सन्धि अशुद्धि"],["निरपराधी","निरपराध","अतिरिक्त प्रत्यय दोष"],["महात्म्य","माहात्म्य","मात्रा अशुद्धि"],
     ["अनुषंगिक","आनुषङ्गिक","इक-प्रत्यय अशुद्धि"],["अंताक्षरी","अन्त्याक्षरी","अर्ध-अक्षर अशुद्धि"],["अन्ताक्षरी","अन्त्याक्षरी","अर्ध-अक्षर अशुद्धि"],["कनिष्ट","कनिष्ठ","ट/ठ अशुद्धि"],["वरिष्ट","वरिष्ठ","ट/ठ अशुद्धि"],
     ["गरिष्ट","गरिष्ठ","ट/ठ अशुद्धि"],["घनिष्ट","घनिष्ठ","ट/ठ अशुद्धि"],["ज्येष्ट","ज्येष्ठ","ट/ठ अशुद्धि"],["विशिस्ट","विशिष्ट","स/ष अशुद्धि"],["स्वादिस्ट","स्वादिष्ट","स/ष अशुद्धि"],
@@ -624,7 +632,7 @@
     ["वसिष्ट","वसिष्ठ","ट/ठ अशुद्धि"],["दसहरा","दशहरा","स/श अशुद्धि"],["सरस्वति","सरस्वती","दीर्घ ई अशुद्धि"],["लक्ष्मि","लक्ष्मी","दीर्घ ई अशुद्धि"],
     ["पार्वति","पार्वती","दीर्घ ई अशुद्धि"],["भारति","भारती","दीर्घ ई अशुद्धि"],["दुस्कर","दुष्कर","स/ष अशुद्धि"],["निस्कलंक","निष्कलङ्क","स/ष अशुद्धि"],["निस्पाप","निष्पाप","स/ष अशुद्धि"],
     ["निस्फल","निष्फल","स/ष अशुद्धि"],["निस्काम","निष्काम","स/ष अशुद्धि"],["निस्कपट","निष्कपट","स/ष अशुद्धि"],["निस्प्राण","निष्प्राण","स/ष अशुद्धि"],["अविस्कार","आविष्कार","आ व ष अशुद्धि"],
-    ["आविस्कार","आविष्कार","स/ष अशुद्धि"],["बहिस्कार","बहिष्कार","स/ष अशुद्धि"],["सड्यंत्र","षड्यन्त्र","स/ष अशुद्धि"],["षडयंत्र","षड्यन्त्र","अर्ध-अक्षर अशुद्धि"],["सन्यास","संन्यास","अनुस्वार अशुद्धि"],
+    ["आविस्कार","आविष्कार","स/ष अशुद्धि"],["बहिस्कार","बहिष्कार","स/ष अशुद्धि"],["सड्यंत्र","षड्यन्त्र","स/ष अशुद्धि"],["षडयंत्र","षड्यन्त्र","अर्ध-अक्षर अशुद्धि"],["सन्यास","सन्न्यास","द्वित्व न अशुद्धि"],
     ["श्रृजन","सृजन","श्रृ/सृ अशुद्धि"],["अनायस","अनायास","दीर्घ आ अशुद्धि"],["अधिवेसन","अधिवेशन","स/श अशुद्धि"],["अनुशन्धान","अनुसन्धान","श/स अशुद्धि"],["रौसनी","रौशनी","स/श अशुद्धि"]
   ];
   var SPELL_CORPUS_MAP = {};
@@ -839,7 +847,10 @@
     var titleTxt = "", bodyTxt = "";
     if (mode === "reader") {
       var p = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === poemIdOrPrefix; }) : null;
-      if (!p) return;
+      if (!p || !kcCanUserProofreadPoem(p)) {
+        if (typeof window.showToast === "function") window.showToast("यह अधिकार केवल रचनाकार अथवा एडमिन मण्डल को है 🔒");
+        return;
+      }
       titleTxt = p.title || ""; bodyTxt = p.content || p.text || "";
     } else {
       var isAdmF = (poemIdOrPrefix === "adm");
@@ -853,10 +864,17 @@
     var promptQ = "नीचे दी गई हिन्दी कविता में केवल वास्तविक वर्तनी अशुद्धियाँ (जैसे स/श/ष, मात्रा, हलन्त, संयुक्ताक्षर त्रुटि) पहचानकर संक्षिप्त बिन्दुओं में 'अशुद्ध → शुद्ध (कारण)' लिखो। सही शब्दों या काव्य-शैली को मत छेड़ो। यदि कोई अशुद्धि न हो तो 'कोई अशुद्धि नहीं मिली' लिखो।\n\nशीर्षक: " + String(titleTxt).slice(0, 100) + "\n\n" + String(bodyTxt).slice(0, 1400);
     var acSp = (typeof AbortController !== "undefined") ? new AbortController() : null;
     var tmSp = acSp ? setTimeout(function() { try { acSp.abort(); } catch (eAs) {} }, 22000) : null;
-    var spOpts = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ q: promptQ, mode: "proofread" }) };
-    if (acSp) spOpts.signal = acSp.signal;
-    fetch(base + "/ai/chat", spOpts).then(function(r) { if (tmSp) clearTimeout(tmSp); return r.ok ? r.json() : null; }).then(function(d) {
-      var escL = (typeof window.esc === "function") ? window.esc : function(s){ return String(s || ""); };
+    var _spTokP = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
+      ? auth.currentUser.getIdToken(false).catch(function() { return ""; })
+      : Promise.resolve("");
+    _spTokP.then(function(idTokSp) {
+      var spHdrs = { "Content-Type": "application/json" };
+      if (idTokSp) spHdrs["Authorization"] = "Bearer " + idTokSp;
+      var spOpts = { method: "POST", headers: spHdrs, body: JSON.stringify({ q: promptQ, mode: "proofread" }) };
+      if (acSp) spOpts.signal = acSp.signal;
+      return fetch(base + "/ai/chat", spOpts);
+    }).then(function(r) { if (tmSp) clearTimeout(tmSp); return r.ok ? r.json() : null; }).then(function(d) {
+      var escL = window.kcEsc || function(s) { return String(s == null ? "" : s); };
       if (d && d.ok && d.answer) {
         outEl.innerHTML = "<div style=\"margin-top:8px;padding:9px 11px;border-radius:10px;background:rgba(139,26,38,0.06);border:1px solid var(--border);font-size:12.5px;line-height:1.6;white-space:pre-wrap;\"><strong style=\"color:var(--primary);\">✨ गहन AI वर्तनी समीक्षा:</strong>\n" + escL(d.answer) + "</div>";
       } else {
@@ -869,8 +887,8 @@
   };
 
   function kcBuildSpellingCardsHtml(issues, scopeId, mode, poemIdOrPrefix) {
-    var escFn = (typeof window.esc === "function") ? window.esc : function(x) { return String(x == null ? "" : x).replace(/[&<>"']/g, function(c) { return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]; }); };
-    var argFn = (typeof window.kcSafeArg === "function") ? window.kcSafeArg : encodeURIComponent;
+    var escFn = window.kcEsc || function(x) { return String(x == null ? "" : x); };
+    var argFn = function(s) { return (typeof window.kcSafeArg === "function") ? window.kcSafeArg(s) : encodeURIComponent(String(s || "")).replace(/'/g, "%27"); };
     var ignCnt = kcCountIgnoredForScope(scopeId);
     var resetHtml = ignCnt > 0
       ? ("<div style=\"margin-top:8px; text-align:right;\"><button type=\"button\" class=\"sm-btn\" style=\"font-size:11px;\" onclick=\"kcResetIgnoredSpelling('" + escFn(mode) + "', decodeURIComponent('" + argFn(poemIdOrPrefix) + "'))\">↺ अनदेखे किए गए (" + ignCnt + ") पुनः दिखाएँ</button></div>")
@@ -980,9 +998,10 @@
     p.title = window.kcNormalizePoetryOrthographyHi(kcReplaceExactDevaWord(p.title || "", wrongWord, rightWord), p.language || "हिन्दी", false);
     p.content = window.kcNormalizePoetryOrthographyHi(kcReplaceExactDevaWord(p.content || "", wrongWord, rightWord), p.language || "हिन्दी", false);
     p.updatedAt = Date.now();
-    if (typeof window.cloudSaveDoc === "function") window.cloudSaveDoc("poems", p.id, p);
+    // [v203 PARTIAL SPELLING PATCH]: Merge ONLY { title, content, updatedAt } so live views/daad counters are never touched!
+    if (typeof window.cloudSaveDoc === "function") window.cloudSaveDoc("poems", p.id, { id: p.id, title: p.title, content: p.content, updatedAt: p.updatedAt, createdAt: p.createdAt || 0, ownerEmail: p.ownerEmail || "" });
     if (typeof window.renderAll === "function") window.renderAll();
-    if (typeof window.openReader === "function") window.openReader(p.id);
+    if (typeof window.openReader === "function") window.openReader(p.id, { skipViewCount: true, preserveScroll: true });
     setTimeout(function() { window.kcRenderReaderSpellingDropdown(p.id, true); }, 60);
     if (typeof window.showToast === "function") window.showToast("✅ वर्तनी सुधार सहेजा गया: " + wrongWord + " → " + rightWord);
   };
@@ -1018,9 +1037,9 @@
     p.title = window.kcNormalizePoetryOrthographyHi(nextT, p.language || "हिन्दी", false);
     p.content = window.kcNormalizePoetryOrthographyHi(nextC, p.language || "हिन्दी", false);
     p.updatedAt = Date.now();
-    if (typeof window.cloudSaveDoc === "function") window.cloudSaveDoc("poems", p.id, p);
+    if (typeof window.cloudSaveDoc === "function") window.cloudSaveDoc("poems", p.id, { id: p.id, title: p.title, content: p.content, updatedAt: p.updatedAt, createdAt: p.createdAt || 0, ownerEmail: p.ownerEmail || "" });
     if (typeof window.renderAll === "function") window.renderAll();
-    if (typeof window.openReader === "function") window.openReader(p.id);
+    if (typeof window.openReader === "function") window.openReader(p.id, { skipViewCount: true, preserveScroll: true });
     setTimeout(function() { window.kcRenderReaderSpellingDropdown(p.id, true); }, 60);
     if (typeof window.showToast === "function") window.showToast("✨ सभी " + issuesR.length + " वर्तनी सुधार क्लाउड पर सहेजे गए ✓");
   };
@@ -1141,8 +1160,11 @@
     ["सन्देश भेजें →", "Send Message →"],
     ["👑 प्रबन्धकीय एवं संचालक मण्डल", "👑 Editorial & Organizing Board"],
     ["👑 प्रबन्धकीय एवं सञ्चालक मण्डल", "👑 Editorial & Organizing Board"],
-    ["साहित्यिक परिवार एवं मंच • संस्करण v1.0.1", "Literary Community & Stage • Version v1.0.1"],
-    ["साहित्यिक परिवार एवं मञ्च • संस्करण v1.0.1", "Literary Community & Stage • Version v1.0.1"],
+    // [v190 VERSION-AGNOSTIC EN_PAIRS]: Works seamlessly across v1.0.1, v1.0.2, v1.0.3+!
+    ["साहित्यिक परिवार एवं मंच • संस्करण", "Literary Community & Stage • Version"],
+    ["साहित्यिक परिवार एवं मञ्च • संस्करण", "Literary Community & Stage • Version"],
+    ["🔤 काव्य अन्त्याक्षरी", "🔤 Poetry Antakshari"],
+    ["काव्य अन्त्याक्षरी", "Poetry Antakshari"],
     ["📲 ऐप साझा करें", "📲 Share App"],
     ["✨ भव्य ओपनिंग देखें", "✨ Watch Welcome Intro"],
     ["📜 काव्य चौपाल का परिचय", "📜 About Kavya Chaupal"],
@@ -1488,6 +1510,9 @@
     "#kosh-poet-select", "#poet-datalist", "#ss-slot-top .font-royal", ".ss-archive-card .font-royal",
     ".kc-matra-line", ".kc-rukn-words", ".kc-word-tap", ".kc-arooz-line-txt", ".chhand-example-box", ".syllable-wrap",
     "#matra-textarea-input", "#ss-read-poem-pad", "#ss-read-view-box", "#reader-poem-text",
+    ".kc-dict-word-title", ".kc-dict-meaning", ".kc-dict-syn-chip", ".kc-wmp-word", ".kc-wmp-meaning", ".kc-gloss-w", ".kc-gloss-m",
+    ".kc-hof-name", ".kc-hof-meta", ".kc-admin-strip-name", ".kc-admin-strip-city", ".kc-card-excerpt-teaser",
+    "#kc-home-trending-flash", "#kc-art-poem-pick", "#ss-pin-poem-select", "#ss-read-poem-sel", "#kc-ss-poem-sel", "#kc-reader-spell-panel",
     ".kc-no-i18n", "[data-kc-no-i18n]"
   ].join(",");
 
@@ -1616,7 +1641,7 @@
     try {
       var rMod = document.getElementById("reader-modal");
       if (rMod && rMod.classList.contains("open") && window.state && state.currentReaderPoemId && typeof window.openReader === "function") {
-        window.openReader(state.currentReaderPoemId);
+        window.openReader(state.currentReaderPoemId, { skipViewCount: true, preserveScroll: true });
       }
       if (window.state && state.activePoetName && typeof window.renderPoetDetail === "function") {
         var pdv = document.getElementById("poet-detail-view");
@@ -1634,24 +1659,28 @@
   };
 
   function wrapToastOnce() {
-    if (typeof window.showToast === "function" && !window.showToast._kcI18nWrapped) {
-      var origToast = window.showToast;
-      var wrapped = function(msg) {
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+      window.KC_LIFECYCLE.register("showToast:text", "15_i18n_toast_localize", function(msg) {
         var m = String(msg || "");
-        m = (curLang === "en") ? window.kcTranslateUiToEn(m) : window.kcApplyPanchamaksharHi(m);
-        return origToast.call(this, m);
-      };
-      wrapped._kcI18nWrapped = true;
-      window.showToast = wrapped;
+        return (curLang === "en") ? window.kcTranslateUiToEn(m) : window.kcApplyPanchamaksharHi(m);
+      }, 10);
     }
   }
 
-  var pendingRoots = [];
+  // [v203 O(1) OBSERVER QUEUE]: Use Set (with ES5 array fallback) to eliminate O(N^2) indexOf scans on large DOM updates!
+  var _useSetQ = (typeof Set === "function");
+  var pendingRoots = _useSetQ ? new Set() : [];
   var rafScheduled = false;
+  function _addPendingRoot(nd) {
+    if (!nd) return;
+    if (_useSetQ) pendingRoots.add(nd);
+    else if (pendingRoots.indexOf(nd) === -1) pendingRoots.push(nd);
+  }
+  function _hasPendingRoots() { return _useSetQ ? (pendingRoots.size > 0) : (pendingRoots.length > 0); }
   function flushPendingLocalization() {
     rafScheduled = false;
-    var list = pendingRoots.slice();
-    pendingRoots = [];
+    var list = _useSetQ ? Array.from(pendingRoots) : pendingRoots.slice();
+    if (_useSetQ) pendingRoots.clear(); else pendingRoots = [];
     for (var i = 0; i < list.length; i++) {
       if (list[i] && document.contains(list[i])) localizeSubtree(list[i]);
     }
@@ -1670,15 +1699,16 @@
         if (m.type === "childList" && m.addedNodes && m.addedNodes.length) {
           for (var j = 0; j < m.addedNodes.length; j++) {
             var an = m.addedNodes[j];
-            if (an && (an.nodeType === 1 || an.nodeType === 3) && pendingRoots.indexOf(an) === -1) {
-              pendingRoots.push(an);
+            if (an && (an.nodeType === 1 || an.nodeType === 3)) {
+              _addPendingRoot(an);
             }
           }
-        } else if (m.type === "characterData" && m.target && pendingRoots.indexOf(m.target) === -1) {
-          pendingRoots.push(m.target);
+        } else if (m.type === "characterData" && m.target && /[\u0900-\u097F]/.test(m.target.nodeValue || "")) {
+          // [v190 ZERO-TIMER-MUTATION-STORM]: Skip numeric 1-second Call/Swar-Sabha/Studio timers cleanly!
+          _addPendingRoot(m.target);
         }
       }
-      if (pendingRoots.length && !rafScheduled) {
+      if (_hasPendingRoots() && !rafScheduled) {
         rafScheduled = true;
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(flushPendingLocalization);
         else setTimeout(flushPendingLocalization, 32);

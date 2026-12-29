@@ -140,18 +140,22 @@
           ssRebuildRemoteAudioPoolInCurrentMode();
           window.ssUnlockAllRemoteAudio();
         }, 950);
-        if (amSpkG && !ssState.acquiringMic) {
-          var micOkG = !!(ssState.localRawStream && ssState.localRawStream.getAudioTracks && ssState.localRawStream.getAudioTracks().some(function(t) { return t && t.readyState === "live" && !t.muted; }));
-          if (!micOkG) {
-            ssState.localRawStream = null;
-            ssState.acquiringMic = true;
-            acquireRawMicStream().then(function() {
-              ssState.acquiringMic = false;
-              setLocalMicMute(true);
-              if (ssState.sfuActive) ssSyncSfuTracks();
-              syncWebRTCPeers();
-            }).catch(function() { ssState.acquiringMic = false; });
-          }
+        // [v202 GSM MIC RECOVERY DELAY]: Wait 400ms so Android AudioManager finishes releasing MODE_IN_CALL before re-opening mic!
+        if (amSpkG) {
+          setTimeout(function() {
+            if (!ssState.activeRoomId || ssState.onPhoneCall || ssState.acquiringMic) return;
+            var micOkG = !!(ssState.localRawStream && ssState.localRawStream.getAudioTracks && ssState.localRawStream.getAudioTracks().some(function(t) { return t && t.readyState === "live" && !t.muted; }));
+            if (!micOkG) {
+              ssState.localRawStream = null;
+              ssState.acquiringMic = true;
+              acquireRawMicStream().then(function() {
+                ssState.acquiringMic = false;
+                setLocalMicMute(true);
+                if (ssState.sfuActive) ssSyncSfuTracks();
+                syncWebRTCPeers();
+              }).catch(function() { ssState.acquiringMic = false; });
+            }
+          }, 400);
         }
         ssToast("📞 फ़ोन कॉल समाप्त — सभा की आवाज़ पुनः चालू है (माइक सुरक्षित रूप से बन्द है, बोलने हेतु खोलें)");
         renderSwarSabhaRoom();
@@ -321,7 +325,9 @@
       ssState._unloadBeaconSentKey = _bkKey;
       try {
         var _isStgPh = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-        var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, listenerOnly: !_isStgPh });
+        var _hSecLv = (ssState.hostSecrets && ssState.hostSecrets[ssState.activeRoomId]) || ssState.hostSecret || "";
+        var _pTokLv = (ssState.peerLeaveTokens && ssState.peerLeaveTokens[ssState.activeRoomId]) || ssState.peerLeaveToken || "";
+        var payloadL = JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, listenerOnly: !_isStgPh, idToken: ssState._cachedIdToken || "", hostSecret: _hSecLv, peerLeaveToken: _pTokLv });
         if (navigator.sendBeacon) navigator.sendBeacon(ssGetWorkerBaseUrl() + "/sfu/room/leave", new Blob([payloadL], { type: "text/plain" }));
       } catch (eLv) {}
     };
@@ -427,7 +433,10 @@
     if (needsServerSweep && typeof fetch === "function") {
       try {
         var base = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
-        fetch(base + "/swarsabha/cleanup-expired", { method: "POST" }).catch(function() {});
+        var _clTokP = (typeof window.ssGetFreshIdTokenP === "function") ? window.ssGetFreshIdTokenP(false) : Promise.resolve("");
+        _clTokP.then(function(idTokCl) {
+          fetch(base + "/swarsabha/cleanup-expired", { method: "POST", headers: idTokCl ? { "Authorization": "Bearer " + idTokCl } : {} }).catch(function() {});
+        });
       } catch (eSw) {}
     }
   }
@@ -452,6 +461,7 @@
   }
 
   window.openSwarSabhaLobby = function(focusSection) {
+    if (typeof window.kcIsRemoteFeatureEnabled === "function" && !window.kcIsRemoteFeatureEnabled("enableSwarSabha")) return;
     try { if (typeof window.kcStopIdleStudioIfAway === "function") window.kcStopIdleStudioIfAway(); } catch (eStC) {}
     ensureSwarSabhaDOM();
     var ov = document.getElementById("kc-ss24-overlay");
@@ -505,10 +515,28 @@
     var me = ssGetMyIdentity();
     var canAdminEnd = ssIsAppAdmin();
 
-    var justEndedHtml = "";
+    var ckptRecHtml = "";
+    if (ssState.recRecoveryCkpt && ssState.recRecoveryCkpt.blob && ssState.recRecoveryCkpt.blob.size > 400) {
+      var ckR = ssState.recRecoveryCkpt;
+      if (!ckR._blobUrl) { try { ckR._blobUrl = URL.createObjectURL(ckR.blob); } catch (eCu) {} }
+      ckptRecHtml =
+        '<div class="ss-mandap-card" style="border:2px solid #86EFAC; background:rgba(21,128,61,0.28);">' +
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;">' +
+            '<strong style="font-size:14px; color:#BBF7D0;">🛡️ अधूरी रिकॉर्डिंग सुरक्षित मिली (' + ssFmtSec(ckR.durSec || 0) + ')</strong>' +
+            '<button type="button" class="ss-hdr-pill" onclick="ssClearRecordingCheckpointUI()">✕ हटाएँ</button>' +
+          '</div>' +
+          '<div style="font-size:12px; color:#ECFDF5; margin-bottom:6px;">🪔 ' + ssEsc(ckR.title || "काव्य चौपाल स्वर-सभा") + ' — पिछला सत्र अचानक बंद होने से पहले सेव की गई रिकॉर्डिंग।</div>' +
+          (ckR._blobUrl ? '<audio class="ss-replay-audio" controls onplay="kcPauseOtherReplayAudios(this)" src="' + ssEsc(ckR._blobUrl) + '"></audio>' : '') +
+          '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:8px;">' +
+            '<button type="button" class="ss-hdr-pill gold" onclick="ssDownloadRecordingCheckpoint()">⬇️ रिकवर व डाउनलोड करें</button>' +
+          '</div>' +
+        '</div>';
+    }
+    var justEndedHtml = ckptRecHtml;
     if (ssState.lastEndedReplay) {
       var lr = ssState.lastEndedReplay;
-      justEndedHtml =
+      // [v202 PRESERVE CHECKPOINT BANNER]: Append replay card so crash-recovery ckptRecHtml is NEVER overwritten!
+      justEndedHtml +=
         '<div class="ss-mandap-card" style="border:2px solid #FDE047; background:rgba(123,22,32,0.45);">' +
           '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">' +
             '<strong style="font-size:15px; color:#FEF08A;">🎉 स्वर-सभा रिकॉर्डिंग तैयार! (' + ssFmtSec(lr.durSec) + ')</strong>' +
@@ -526,6 +554,7 @@
     var roomsHTML = ssState.rooms.length
       ? ssState.rooms.map(function(r) {
           var isOwnerOrAdm = ssIsExactRoomCreator(r, me);
+          var isEmergencyAdmEnd = !isOwnerOrAdm && ssIsAppAdmin();
           return '<div class="ss-archive-card" style="border-color:#F7DC8B;">' +
             '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">' +
               '<div style="flex:1; min-width:170px; cursor:pointer;" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' +
@@ -543,7 +572,7 @@
                   return '<button type="button" class="action-btn gold" style="padding:7px 13px; font-size:12px;" onclick="joinSwarSabhaRoom(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">' + btnLbl + '</button>';
                 })() +
                 '<button type="button" class="ss-hdr-pill" style="background:rgba(21,128,61,0.5); border-color:#86EFAC;" onclick="ssShareSpaceLink(kcSafeDec(\'' + kcSafeArg(r.title || '') + '\'), kcSafeDec(\'' + kcSafeArg(r.hostName || '') + '\'), false, kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">📲 शेयर</button>' +
-                (isOwnerOrAdm ? '<button type="button" class="ss-hdr-pill danger" onclick="ssForceEndRoomFromLobby(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">⏹️ समाप्त</button>' : '') +
+                (isOwnerOrAdm ? '<button type="button" class="ss-hdr-pill danger" onclick="ssForceEndRoomFromLobby(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">⏹️ समाप्त</button>' : (isEmergencyAdmEnd ? '<button type="button" class="ss-hdr-pill danger" onclick="ssConfirmEndSabhaDialog(kcSafeDec(\'' + kcSafeArg(r.id) + '\'))">⏹️ समाप्त (एडमिन)</button>' : '')) +
               '</div>' +
             '</div>' +
           '</div>';
@@ -748,14 +777,32 @@
 
     // 2. Fast First-Success Create Race: resolves the EXACT millisecond EITHER Worker (/sfu/room/create) OR Firestore ({ merge: true }) succeeds!
     var _createErrNote = "";
-    var workerCreateP = fetch(ssGetWorkerBaseUrl() + "/sfu/room/create", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ roomId: roomId, roomDoc: roomDoc })
+    var _crTokP = (typeof window.ssGetFreshIdTokenP === "function") ? window.ssGetFreshIdTokenP(false) : Promise.resolve("");
+    var workerCreateP = _crTokP.then(function(idTokCr) {
+      var hdrCr = { "Content-Type": "application/json" };
+      if (idTokCr) hdrCr["Authorization"] = "Bearer " + idTokCr;
+      return fetch(ssGetWorkerBaseUrl() + "/sfu/room/create", {
+        method: "POST",
+        headers: hdrCr,
+        body: JSON.stringify({ roomId: roomId, roomDoc: roomDoc, idToken: idTokCr })
+      });
     }).then(function(r) {
       if (!r.ok) _createErrNote = "Worker HTTP " + r.status;
       return r.json().catch(function() { return null; });
     }).then(function(j) {
+      if (j && j.ok) {
+        if (j.hostSecret) {
+          ssState.hostSecret = String(j.hostSecret);
+          if (!ssState.hostSecrets) ssState.hostSecrets = {};
+          ssState.hostSecrets[roomId] = String(j.hostSecret);
+        }
+        if (j.peerLeaveToken) {
+          ssState.peerLeaveToken = String(j.peerLeaveToken);
+          if (!ssState.peerLeaveTokens) ssState.peerLeaveTokens = {};
+          ssState.peerLeaveTokens[roomId] = String(j.peerLeaveToken);
+        }
+        if (j.hostSecret || j.peerLeaveToken) ssSyncNativeSessionMeta();
+      }
       if (j && !j.ok && j.error) _createErrNote = String(j.error) + (j.fsStatus ? (" (" + j.fsStatus + ")") : "");
       return !!(j && j.ok);
     }).catch(function(eW) { _createErrNote = (eW && eW.message) || "worker_offline"; return false; });
@@ -823,16 +870,33 @@
 
   function ssSyncNativeSessionMeta() {
     try {
-      if (window.KCAndroidAudio && typeof window.KCAndroidAudio.setSwarSabhaSession === "function") {
+      if (window.KCAndroidAudio && (typeof window.KCAndroidAudio.setSwarSabhaSessionWithToken === "function" || typeof window.KCAndroidAudio.setSwarSabhaSession === "function")) {
         if (ssState.activeRoomId && ssState.myPeerId) {
           var _isStgNat = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
-          window.KCAndroidAudio.setSwarSabhaSession(ssState.activeRoomId, ssState.myPeerId, ssGetWorkerBaseUrl(), !_isStgNat);
+          var _tokNat = (ssState.peerLeaveTokens && ssState.peerLeaveTokens[ssState.activeRoomId]) || ssState.peerLeaveToken || (ssState.hostSecrets && ssState.hostSecrets[ssState.activeRoomId]) || ssState.hostSecret || "";
+          var _idTokNat = ssState._cachedIdToken || "";
+          if (typeof window.KCAndroidAudio.setSwarSabhaSessionAuthed === "function") {
+            window.KCAndroidAudio.setSwarSabhaSessionAuthed(ssState.activeRoomId, ssState.myPeerId, ssGetWorkerBaseUrl(), !_isStgNat, _idTokNat, _tokNat);
+            if (!_idTokNat && typeof window.ssGetFreshIdTokenP === "function") {
+              var _ridSyncN = ssState.activeRoomId, _pidSyncN = ssState.myPeerId, _isStgSyncN = _isStgNat, _tokSyncN = _tokNat;
+              window.ssGetFreshIdTokenP(false).then(function(freshTok) {
+                if (freshTok && ssState.activeRoomId === _ridSyncN && ssState.myPeerId === _pidSyncN && window.KCAndroidAudio && typeof window.KCAndroidAudio.setSwarSabhaSessionAuthed === "function") {
+                  window.KCAndroidAudio.setSwarSabhaSessionAuthed(_ridSyncN, _pidSyncN, ssGetWorkerBaseUrl(), !_isStgSyncN, freshTok, _tokSyncN);
+                }
+              }).catch(function() {});
+            }
+          } else if (typeof window.KCAndroidAudio.setSwarSabhaSessionWithToken === "function") {
+            window.KCAndroidAudio.setSwarSabhaSessionWithToken(ssState.activeRoomId, ssState.myPeerId, ssGetWorkerBaseUrl(), !_isStgNat, _tokNat);
+          } else {
+            window.KCAndroidAudio.setSwarSabhaSession(ssState.activeRoomId, ssState.myPeerId, ssGetWorkerBaseUrl(), !_isStgNat);
+          }
         } else if (typeof window.KCAndroidAudio.clearSwarSabhaSession === "function") {
           window.KCAndroidAudio.clearSwarSabhaSession();
         }
       }
     } catch (eNatM) {}
   }
+  window.ssSyncNativeSessionMeta = ssSyncNativeSessionMeta;
 
   window.joinSwarSabhaRoom = function(roomId, forcedRole, preloadedRoom) {
     if (!db || !roomId) return;
@@ -906,6 +970,8 @@
       ssState.participants = {};
       ssState.chatMsgs = [];
       ssState.seenReactIds = {};
+      ssState.edgeReactInitDone = false;
+      ssState._recentRemovedPeers = {};
       ssState.joinedAtMs = Date.now();
       ssState.joinedAtServerMs = ssServerNow();
       ssState._lastLocalUnmuteAt = 0;
@@ -1032,11 +1098,16 @@
             var spkCntM = Math.max(1, allP.filter(function(x) { return x.role === "host" || x.role === "cohost" || x.role === "speaker"; }).length);
             var audCntM = Math.max(1, Math.max(allP.length, Number((ssState.activeRoom && ssState.activeRoom.listenerCount) || 0) + spkCntM));
             var estRemoteTracks = Math.max(1, (audCntM - 1) * spkCntM);
-            fetch(ssGetWorkerBaseUrl() + "/sfu/meter", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ activeRemoteTracks: estRemoteTracks, minutes: 0.75 })
-            }).then(function(rM) { return rM.ok ? rM.json() : null; }).then(function(jM) {
+            var _mTokP = (typeof window.ssGetFreshIdTokenP === "function") ? window.ssGetFreshIdTokenP(false) : Promise.resolve("");
+            _mTokP.then(function(idTokM) {
+              var hdrM = { "Content-Type": "application/json" };
+              if (idTokM) hdrM["Authorization"] = "Bearer " + idTokM;
+              return fetch(ssGetWorkerBaseUrl() + "/sfu/meter", {
+                method: "POST",
+                headers: hdrM,
+                body: JSON.stringify({ sessionId: ssState.sfuSessionId || "", activeRemoteTracks: estRemoteTracks, minutes: 0.75 })
+              });
+            }).then(function(rM) { return rM && rM.ok ? rM.json() : null; }).then(function(jM) {
               if (jM && jM.sfuQuotaGuarded) {
                 ssState.sfuFailedUntilMs = Date.now() + 3600000;
                 ssCloseSfuSession(true);
@@ -1055,33 +1126,35 @@
               var pCurHb = (ssState.participants && ssState.participants[ssState.myPeerId]) || {};
               var meHb = ssGetMyIdentity();
               try {
-                fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    roomId: roomId,
+                var _hbSec = (ssState.hostSecrets && ssState.hostSecrets[roomId]) || ssState.hostSecret || "";
+                var _hbBody = {
+                  hostSecret: _hbSec,
+                  roomId: roomId,
+                  peerId: ssState.myPeerId,
+                  remove: false,
+                  heartbeatOnly: true,
+                  speaker: {
                     peerId: ssState.myPeerId,
-                    remove: false,
-                    heartbeatOnly: true,
-                    speaker: {
-                      peerId: ssState.myPeerId,
-                      name: pCurHb.name || meHb.name || "वाचक",
-                      email: pCurHb.email || meHb.email || "",
-                      photo: (pCurHb.photo && pCurHb.photo.length < 35000) ? pCurHb.photo : "",
-                      role: ssState.myRole,
-                      muted: !!ssState.muted,
-                      onPhoneCall: !!ssState.onPhoneCall,
-                      handRaised: !!ssState.handRaised,
-                      sfuCapable: true,
-                      sfuActive: !!ssState.sfuActive,
-                      sfuSessionId: ssState.sfuSessionId || "",
-                      sfuTrackName: ssState.sfuLocalPublished ? (ssState.sfuLocalTrackName || "") : "",
-                      present: true,
-                      leftAt: 0,
-                      lastSeen: hbNow
-                    }
-                  })
-                }).catch(function() {});
+                    name: pCurHb.name || meHb.name || "वाचक",
+                    email: pCurHb.email || meHb.email || "",
+                    photo: (pCurHb.photo && pCurHb.photo.length < 35000) ? pCurHb.photo : "",
+                    role: ssState.myRole,
+                    muted: !!ssState.muted,
+                    onPhoneCall: !!ssState.onPhoneCall,
+                    handRaised: !!ssState.handRaised,
+                    sfuCapable: true,
+                    sfuActive: !!ssState.sfuActive,
+                    sfuSessionId: ssState.sfuSessionId || "",
+                    sfuTrackName: ssState.sfuLocalPublished ? (ssState.sfuLocalTrackName || "") : "",
+                    present: true,
+                    leftAt: 0,
+                    lastSeen: hbNow
+                  }
+                };
+                /* 45-min token refresh hoisted below for ALL roles (Speakers + Listeners) */
+                if (typeof window.ssAuthedWorkerPost === "function") {
+                  window.ssAuthedWorkerPost("/sfu/room/speaker", _hbBody, _hbSec).catch(function() {});
+                }
               } catch (eHbE) {}
             }
             if (ssState.hbTickCount % 4 === 0) {
@@ -1104,11 +1177,16 @@
               }
             }
           }
-          // 4) Host-only ~20-minute Firestore room keepalive touch + 60-minute KV index keepalive (3 Firestore writes/hr + 1 KV write/hr!)
-          if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 26 === 0)) {
+          // [v221 PROACTIVE 45-MIN TOKEN REFRESH]: Keep Firebase ID token fresh across multi-hour Sabhas for BOTH Speakers & Listeners!
+          if (ssState.hbTickCount % 60 === 0 && typeof window.ssGetFreshIdTokenP === "function") {
+            window.ssGetFreshIdTokenP(true).catch(function() {});
+          }
+          // 4) [v224 MARATHON CO-HOST KEEPALIVE FAILOVER]: Host refreshes Firestore every ~20m & KV every ~60m; if Host drops >25m, Co-Host takes over keepalive so 3–6 hour Sabhas NEVER vanish from Lobby!
+          var _canMarathonKeepalive = (ssState.myRole === "host") || (ssState.myRole === "cohost" && (!ssState.activeRoom || !ssState.activeRoom.updatedAt || (ssServerNow() - Number(ssState.activeRoom.updatedAt)) > 1500000));
+          if (_canMarathonKeepalive && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 26 === 0)) {
             roomRef.set({ updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
           }
-          if (ssState.myRole === "host" && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 80 === 0)) {
+          if (_canMarathonKeepalive && !ssState.endedRoomIds[roomId] && (ssState.hbTickCount % 80 === 0)) {
             ssSyncRoomMetaToEdge({ keepalive: true });
           }
         }, 45000);
@@ -1136,6 +1214,8 @@
           }
           var rd = Object.assign({ id: doc.id }, doc.data() || {});
           if (rd.active === false || rd.status === "ended" || rd.endedAt) {
+            // [v202 ZERO-RECORDING-CUTOFF GUARD]: Ignore own active:false write while Host is finalizing audio recording!
+            if (ssState._endingRoomId === roomId) return;
             var wasMin = !!ssState.minimized;
             ssMarkRoomEndedPersistent(roomId, Date.now());
             ssState.rooms = (ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; });
@@ -1169,7 +1249,7 @@
               if ((ssState._explicitLeftIds && ssState._explicitLeftIds[spId]) || (ssState._explicitListenerIds && ssState._explicitListenerIds[spId]) || (rd.kickedPeers && rd.kickedPeers[spId])) return;
               var spObj = rd.stageSpeakers[spId];
               if (!spObj || !spObj.peerId) return;
-              var spMaxAgeR = (spObj.role === "host") ? 10800000 : (spObj.onPhoneCall ? 1800000 : 1800000);
+              var spMaxAgeR = (spObj.role === "host") ? 10800000 : (spObj.onPhoneCall ? 1200000 : 300000);
               var spHasLive = !!((ssState.remoteStreams && ssState.remoteStreams[spId]) || (ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[spId]));
               var spStale = !spHasLive && ssIsPeerTrulyStale(spId, spObj.lastSeen, spMaxAgeR);
               if (!spStale && spObj.present !== false) {
@@ -1214,6 +1294,11 @@
             return;
           }
 
+          if (rd.netMode && SS_NET_PROFILES[rd.netMode] && !ssState._localNetModeOverride && ssState.netMode !== rd.netMode) {
+            ssState.netMode = rd.netMode;
+            if (ssState.sfuActive && ssState.sfuPc) applySenderBitrate(ssState.sfuPc);
+            Object.keys(ssState.peers || {}).forEach(function(pRn) { if (ssState.peers[pRn] && ssState.peers[pRn].pc) applySenderBitrate(ssState.peers[pRn].pc); });
+          }
           if (rd.muteAllAt && Number(rd.muteAllAt) > (ssState.lastMuteAllAt || 0)) {
             var _rMaTs = Number(rd.muteAllAt);
             ssState.lastMuteAllAt = _rMaTs;
@@ -1333,6 +1418,8 @@
             }).catch(function() {
               ssState.acquiringMic = false;
               if (_promEpoch0 !== ssState.joinEpoch || ssState.activeRoomId !== _promRoom0) return;
+              // [v183 HYBRID-STATE GUARD]: Mark _needsSpeakerEscalation so tapping "खोलें" later completes full speaker escalation!
+              ssState._needsSpeakerEscalation = true;
               ssState.engineMode = "listener";
               ssState.muted = true;
               ssPrepareAndroidAudioForListener();
@@ -1422,13 +1509,27 @@
         }, function() {});
 
         // Participants Listener — ALWAYS keeps Host on Stage & heals stale Firestore roles!
-        ssState.unsubParts = roomRef.collection("participants").limit(150).onSnapshot(function(snap) {
+        // [v221 ZERO-1HR-PARTICIPANT-CUTOFF]: Filter `present == true` so departed listeners from Hour 1 NEVER fill the 150-doc window and hide newly joined Hour-2 speakers!
+        ssState.unsubParts = roomRef.collection("participants").where("present", "==", true).limit(150).onSnapshot(function(snap) {
           if (myEpoch !== ssState.joinEpoch || ssState.activeRoomId !== roomId) return;
           var map = {};
           var leftMap = {};
           var listenerMap = {};
           var kickedMap = (ssState.activeRoom && ssState.activeRoom.kickedPeers) || {};
           var now = ssServerNow();
+          if (!ssState._recentRemovedPeers) ssState._recentRemovedPeers = {};
+          if (typeof snap.docChanges === "function") {
+            snap.docChanges().forEach(function(chP) {
+              if (chP && chP.doc && chP.doc.id) {
+                if (chP.type === "removed") ssState._recentRemovedPeers[chP.doc.id] = now;
+                else if (chP.type === "added" || chP.type === "modified") delete ssState._recentRemovedPeers[chP.doc.id];
+              }
+            });
+          }
+          Object.keys(ssState._recentRemovedPeers).forEach(function(rpId) {
+            if ((now - Number(ssState._recentRemovedPeers[rpId] || 0)) < 12000) leftMap[rpId] = true;
+            else delete ssState._recentRemovedPeers[rpId];
+          });
           snap.forEach(function(d) {
             var pd = Object.assign({ peerId: d.id }, d.data() || {});
             var hasLeft = (pd.present === false) || (pd.present !== true && Number(pd.leftAt || 0) > 0 && Number(pd.leftAt || 0) >= Number(pd.joinedAt || 0));
@@ -1438,7 +1539,7 @@
             var hasLiveAud = !!(ssState.remoteStreams && ssState.remoteStreams[d.id]);
             var isNonHostSpk = (isSpkRow && pd.role !== "host" && d.id !== ssState.myPeerId);
             var hasSfuSubU = !!(ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[d.id]);
-            var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 1800000 : 1800000) : 10800000;
+            var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 1200000 : 300000) : 10800000;
             var notAncient = hasLiveAud || hasSfuSubU || !isNonHostSpk || !ssIsPeerTrulyStale(d.id, pd.lastSeen, maxAgeMs);
             if (notAncient) {
               var _authCoList = (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) ? ssState.activeRoom.cohostPeerIds : [];
@@ -1476,7 +1577,7 @@
               var sp = ssState.activeRoom.stageSpeakers[spId];
               if (!sp || !sp.peerId || sp.present === false) return;
               var hasLiveAud2 = !!(ssState.remoteStreams && ssState.remoteStreams[spId]);
-              var spMaxAge2 = (sp.role === "host" || spId === ssState.myPeerId) ? 10800000 : (sp.onPhoneCall ? 1800000 : 1800000);
+              var spMaxAge2 = (sp.role === "host" || spId === ssState.myPeerId) ? 10800000 : (sp.onPhoneCall ? 1200000 : 300000);
               if (!hasLiveAud2 && ssIsPeerTrulyStale(spId, sp.lastSeen, spMaxAge2)) return;
               var exP2 = map[spId];
               map[spId] = (exP2 && Number(exP2.lastSeen || 0) >= Number(sp.lastSeen || 0)) ? Object.assign({}, sp, exP2) : Object.assign({}, exP2 || {}, sp);
@@ -1573,6 +1674,7 @@
         };
 
         ssState.reactInitDone = false;
+        ssState.edgeReactInitDone = false;
         ssState.seenReactIds = {};
         ssState.unreadChatCount = 0;
         ssState.lastReadChatCount = 0;
@@ -1613,7 +1715,7 @@
                 ssState.seenReactIds[chg.doc.id] = true;
                 var rd = chg.doc.data() || {};
                 if (rd.peerId && typeof ssMarkPeerAliveNow === "function") ssMarkPeerAliveNow(rd.peerId);
-                if (rd.kind === "sfx" && rd.sfxId) ssPlayRealSfxFile(rd.sfxId, false);
+                if (rd.kind === "sfx" && rd.sfxId) ssPlayRealSfxFile(rd.sfxId, false, rd.sfxUrl || "");
                 spawnSwarSabhaDaad(rd.emoji || "👏", rd.label || "", rd.from || "");
               }
             });
@@ -1690,13 +1792,20 @@
   var _ssSfxAudioEl = null;
 
   var _ssLocalSfxUrls = {};
+  var _ssRemoteSfxUrls = {};
   function ssLoadLocalSfxFromLS() {
     try {
       var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
       Object.keys(saved).forEach(function(k) { if (typeof saved[k] === "string" && saved[k].length > 30) _ssLocalSfxUrls[k] = saved[k]; });
+      var savedR2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {};
+      Object.keys(savedR2).forEach(function(k) { if (typeof savedR2[k] === "string" && /^https:\/\//i.test(savedR2[k])) _ssRemoteSfxUrls[k] = savedR2[k]; });
     } catch (e) {}
   }
   ssLoadLocalSfxFromLS();
+
+  window.ssStopActiveSfxNow = function() {
+    try { if (_ssSfxAudioEl && !_ssSfxAudioEl.paused) { _ssSfxAudioEl.pause(); _ssSfxAudioEl.currentTime = 0; } } catch (eStS) {}
+  };
 
   window.ssUploadRealSfxClip = function(sfxId, input) {
     var f = input && input.files && input.files[0];
@@ -1713,16 +1822,36 @@
         localStorage.setItem("kc_ss_custom_sfx_v1", JSON.stringify(saved));
       } catch (e) {}
       try { input.value = ""; } catch (e) {}
-      ssToast("✅ असली साउंड क्लिप सहेजी गई — अब चलाकर जाँचें ✓");
       ssPlayRealSfxFile(sfxId, true);
       renderSwarSabhaDrawer(true);
+      // [v221 GLOBAL CUSTOM SFX CLOUD SHARE] + [v226 CANONICAL VAULT FIX]: Mirror custom clip via window.kcUploadToFreeMediaVault() so ALL speakers & listeners hear it!
+      if (typeof window.kcUploadToFreeMediaVault === "function") {
+        ssToast("☁️ असली साउंड क्लिप सभी श्रोताओं के लिए सिंक हो रही है…");
+        var extSfx = (f.name && /\.(mp3|m4a|ogg|wav|webm)$/i.test(f.name)) ? f.name.match(/\.(mp3|m4a|ogg|wav|webm)$/i)[1].toLowerCase() : "m4a";
+        window.kcUploadToFreeMediaVault(f, "kavya_chaupal/sfx", "sfx_" + sfxId + "_" + Date.now() + "." + extSfx).then(function(upRes) {
+          var r2Url = (upRes && typeof upRes === "object") ? String(upRes.url || "") : String(upRes || "");
+          if (r2Url && /^https:\/\//i.test(r2Url)) {
+            _ssRemoteSfxUrls[sfxId] = r2Url;
+            try {
+              var sr2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {};
+              sr2[sfxId] = r2Url;
+              localStorage.setItem("kc_ss_custom_sfx_r2_v1", JSON.stringify(sr2));
+            } catch (eR2s) {}
+            ssToast("✅ असली साउंड क्लिप क्लाउड से जुड़ गई — अब पूरी सभा में सबको सुनाई देगी ✓");
+          } else {
+            ssToast("✅ क्लिप लोकल में सहेजी गई (सभी के लिए लॉगिन करके अपलोड करें)");
+          }
+        }).catch(function() { ssToast("✅ क्लिप आपके फ़ोन पर सहेजी गई ✓"); });
+      } else {
+        ssToast("✅ असली साउंड क्लिप सहेजी गई — अब चलाकर जाँचें ✓");
+      }
     };
     rdr.readAsDataURL(f);
   };
 
-  function ssPlayRealSfxFile(sfxId, isLocalTrigger) {
+  function ssPlayRealSfxFile(sfxId, isLocalTrigger, remoteSfxUrl) {
     try {
-      if (!ssState.sfxEnabled || ssState.speakerAudioMuted) return;
+      if (!ssState.sfxEnabled || ssState.speakerAudioMuted || ssState.onPhoneCall) return;
       var nowMs = Date.now();
       if (!isLocalTrigger && (nowMs - (ssState.lastSfxAt || 0) < 1200)) return;
       ssState.lastSfxAt = nowMs;
@@ -1733,13 +1862,43 @@
         _ssSfxAudioEl.preload = "auto";
       }
       try { _ssSfxAudioEl.pause(); _ssSfxAudioEl.currentTime = 0; } catch (e) {}
+      ssState._liveMusicVoiceHoldUntil = Math.max(ssState._liveMusicVoiceHoldUntil || 0, nowMs + 2600);
+      ssApplyDynamicRoomMusicVolume();
+      var onPlayOk = function() {
+        if (ssState.isRecording && typeof window.kcTapSfxIntoSwarSabhaRec === "function") window.kcTapSfxIntoSwarSabhaRec(_ssSfxAudioEl);
+      };
+      var onPlayBlocked = function() {
+        if (!isLocalTrigger) {
+          ssState.audioUnlockNeeded = true;
+          var barS = document.getElementById("ss24-autoplay-bar");
+          if (barS) barS.classList.add("show");
+        }
+      };
+      var cleanRemoteUrl = (typeof remoteSfxUrl === "string" && /^https:\/\//i.test(remoteSfxUrl.trim())) ? remoteSfxUrl.trim() : "";
       var localData = _ssLocalSfxUrls[sfxId] || "";
+      var ownCloudUrl = _ssRemoteSfxUrls[sfxId] || "";
+      if (cleanRemoteUrl) {
+        _ssSfxAudioEl.crossOrigin = "anonymous";
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; ssPlayRealSfxFile(sfxId, isLocalTrigger, ""); };
+        _ssSfxAudioEl.volume = 0.85;
+        _ssSfxAudioEl.src = cleanRemoteUrl;
+        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+        return;
+      }
       if (localData) {
         _ssSfxAudioEl.removeAttribute("crossorigin");
         _ssSfxAudioEl.onerror = null;
         _ssSfxAudioEl.volume = 0.85;
         _ssSfxAudioEl.src = localData;
-        _ssSfxAudioEl.play().catch(function() {});
+        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+        return;
+      }
+      if (ownCloudUrl) {
+        _ssSfxAudioEl.crossOrigin = "anonymous";
+        _ssSfxAudioEl.onerror = null;
+        _ssSfxAudioEl.volume = 0.85;
+        _ssSfxAudioEl.src = ownCloudUrl;
+        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
         return;
       }
       _ssSfxAudioEl.crossOrigin = "anonymous";
@@ -1748,7 +1907,7 @@
         if (!triedMp3 && item.file.endsWith(".m4a")) {
           triedMp3 = true;
           _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file.replace(/\.m4a$/, ".mp3"));
-          _ssSfxAudioEl.play().catch(function() {});
+          _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
           return;
         }
         if (isLocalTrigger) {
@@ -1757,7 +1916,7 @@
       };
       _ssSfxAudioEl.volume = 0.85;
       _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file);
-      _ssSfxAudioEl.play().catch(function() {});
+      _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
     } catch (e) {}
   }
 
@@ -1765,22 +1924,25 @@
     var item = SS_REAL_SFX_LIST.find(function(x) { return x.id === sfxId; });
     if (!item) return;
     var me = ssGetMyIdentity();
-    ssPlayRealSfxFile(item.id, true);
+    var sharedSfxUrl = _ssRemoteSfxUrls[item.id] || "";
+    ssPlayRealSfxFile(item.id, true, sharedSfxUrl);
     spawnSwarSabhaDaad(item.emoji, item.label, me.name);
-    if (!db || !ssState.activeRoomId) return;
+    if (!ssState.activeRoomId) return;
     var docId = "sfx_" + Date.now() + "_" + Math.floor(Math.random() * 9999);
     ssState.seenReactIds[docId] = true;
     try {
       fetch(ssGetWorkerBaseUrl() + "/sfu/room/daad", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId: ssState.activeRoomId, id: docId, kind: "sfx", sfxId: item.id, emoji: item.emoji, label: item.label, from: me.name })
+        body: JSON.stringify({ roomId: ssState.activeRoomId, id: docId, kind: "sfx", sfxId: item.id, emoji: item.emoji, label: item.label, from: me.name, sfxUrl: sharedSfxUrl })
       }).catch(function() {});
     } catch (eSfxE) {}
-    db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
-      .collection("reactions").doc(docId)
-      .set({ kind: "sfx", sfxId: item.id, emoji: item.emoji, label: item.label, from: me.name, peerId: me.peerId, createdAt: ssServerNow() })
-      .catch(function() {});
+    if (db) {
+      db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+        .collection("reactions").doc(docId)
+        .set({ kind: "sfx", sfxId: item.id, emoji: item.emoji, label: item.label, from: me.name, peerId: me.peerId, sfxUrl: sharedSfxUrl, createdAt: ssServerNow() })
+        .catch(function() {});
+    }
   };
 
   window.ssToggleReactionSfx = function() {
@@ -1849,13 +2011,39 @@
       ? ssState.localRawStream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; })
       : null;
     if (!liveMicTr) {
+      var _micEpoch = ssState.joinEpoch;
+      var _micRoom = ssState.activeRoomId;
       ssState.acquiringMic = true;
       ssPrepareAndroidAudioForSpeaker().then(function() { return acquireRawMicStream(); }).then(function() {
         ssState.acquiringMic = false;
+        if (_micEpoch !== ssState.joinEpoch || ssState.activeRoomId !== _micRoom || ssState.myRole === "listener") {
+          releaseMicStream();
+          return;
+        }
+        // [v183 HYBRID-STATE RECOVERY]: Complete full Speaker Engine escalation if mic permission was previously denied on promotion!
+        var neededEsc = (ssState.engineMode !== "speaker" || !!ssState._needsSpeakerEscalation);
+        ssState.engineMode = "speaker";
+        ssState._needsSpeakerEscalation = false;
         ssState._lastLocalUnmuteAt = ssServerNow();
+        if (neededEsc) {
+          ssState._stagePromotedAtMs = Date.now();
+          ssState.myMediaSessionId = "ms_" + Date.now();
+          ssSyncNativeSessionMeta();
+          if (typeof ssState._escalateToSpeakerListeners === "function") {
+            ssState._escalateToSpeakerListeners(ssState.myRole === "cohost" || ssState.myRole === "host");
+          }
+          if (db && ssState.activeRoomId && ssState.myPeerId) {
+            db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+              .collection("participants").doc(ssState.myPeerId)
+              .set({ mediaSessionId: ssState.myMediaSessionId, muted: false, forceMuted: false, present: true, leftAt: 0, lastSeen: ssServerNow() }, { merge: true }).catch(function() {});
+          }
+          Object.keys(ssState.peers).forEach(closePeerConnection);
+        }
         setLocalMicMute(false);
+        ssPublishSelfToStageSpeakersMap(false);
         syncWebRTCPeers();
         if (ssState.sfuActive) ssSyncSfuTracks();
+        renderSwarSabhaRoom();
         ssToast("🎙️ आपका स्वर सजीव है");
       }).catch(function() {
         ssState.acquiringMic = false;
@@ -2152,11 +2340,18 @@
         roomRef.set(fbSp, { merge: true }).catch(function() {});
       });
       try {
-        fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: targetPeerId, remove: false, speaker: nextStgRec })
-        }).catch(function() {});
+        var _ridPr = ssState.activeRoomId, _hSecPr = (ssState.hostSecrets && ssState.hostSecrets[_ridPr]) || ssState.hostSecret || "";
+        var _tkPrP = (typeof window.ssGetFreshIdTokenP === "function") ? window.ssGetFreshIdTokenP(false) : Promise.resolve("");
+        _tkPrP.then(function(idTokPr) {
+          var hdrsPr = { "Content-Type": "application/json" };
+          if (idTokPr) hdrsPr["Authorization"] = "Bearer " + idTokPr;
+          if (_hSecPr) hdrsPr["X-KC-Host-Secret"] = _hSecPr;
+          fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
+            method: "POST",
+            headers: hdrsPr,
+            body: JSON.stringify({ roomId: _ridPr, peerId: targetPeerId, remove: false, speaker: nextStgRec, hostSecret: _hSecPr })
+          }).catch(function() {});
+        });
       } catch (ePrE) {}
     }
     renderSwarSabhaRoom();
@@ -2598,21 +2793,33 @@
     }
   };
 
-  window.ssConfirmEndSabhaDialog = function() {
+  window.ssConfirmEndSabhaDialog = function(lobbyRoomId) {
     var me = ssGetMyIdentity();
-    if (!ssState.activeRoomId || !ssIsExactRoomCreator(ssState.activeRoom, me)) {
-      ssToast("केवल इस सभा को आरम्भ करने वाले सूत्रधार ही सभा समाप्त कर सकते हैं");
+    var targetRoomId = lobbyRoomId || ssState.activeRoomId;
+    var targetRoom = lobbyRoomId
+      ? ((ssState.rooms || []).find(function(x) { return x && x.id === lobbyRoomId; }) || (ssState.activeRoom && ssState.activeRoom.id === lobbyRoomId ? ssState.activeRoom : null))
+      : ssState.activeRoom;
+    if (!targetRoomId || !targetRoom || !ssCanEndRoom(targetRoom, me)) {
+      ssToast("केवल इस सभा के सूत्रधार या सत्यापित एडमिन ही सभा समाप्त कर सकते हैं");
       return;
     }
+    var isCreatorNow = ssIsExactRoomCreator(targetRoom, me);
+    var endActionCall = (lobbyRoomId && lobbyRoomId !== ssState.activeRoomId)
+      ? ("ssForceEndRoomFromLobby(kcSafeDec('" + kcSafeArg(targetRoomId) + "'), true)")
+      : "ssEndSabhaForAll()";
     ssCloseActionSheet();
     var ov = document.createElement("div");
     ov.id = "ss-action-sheet-ov";
     ov.onclick = function(ev) { if (ev.target === ov) ssCloseActionSheet(); };
     ov.innerHTML =
       '<div class="ss-action-sheet-card">' +
-        '<div class="font-royal" style="font-size:20px; color:#FEF08A; margin-bottom:6px;">🪔 स्वर-सभा समाप्त करें?</div>' +
-        '<div style="font-size:12.5px; color:rgba(255,249,236,0.85); margin-bottom:13px;">यह सभा सभी प्रतिभागियों के लिए समाप्त हो जाएगी' + (ssState.isRecording ? ' और आपकी पूरी ऑडियो रिकॉर्डिंग रिप्ले व डाउनलोड के लिए सहेजी जाएगी।' : '।') + '</div>' +
-        '<button type="button" class="ss-sheet-btn danger" style="justify-content:center;" onclick="ssEndSabhaForAll()">⏹️ हाँ, सभा समाप्त करें व सहेजें</button>' +
+        '<div class="font-royal" style="font-size:20px; color:#FEF08A; margin-bottom:6px;">' + (isCreatorNow ? '🪔 स्वर-सभा समाप्त करें?' : '👑 आपातकालीन एडमिन समाप्ति?') + '</div>' +
+        '<div style="font-size:12.5px; color:rgba(255,249,236,0.85); margin-bottom:13px;">' +
+          (isCreatorNow
+            ? ('यह सभा सभी प्रतिभागियों के लिए समाप्त हो जाएगी' + (ssState.isRecording && !lobbyRoomId ? ' और आपकी पूरी ऑडियो रिकॉर्डिंग रिप्ले व डाउनलोड के लिए सहेजी जाएगी।' : '।'))
+            : ('आप एडमिन अधिकार से <strong>' + ssEsc(targetRoom.hostName || 'सूत्रधार') + '</strong> की सभा “' + ssEsc(targetRoom.title || 'स्वर-सभा') + '” को सभी प्रतिभागियों के लिए बंद करने जा रहे हैं। क्या आप सुनिश्चित हैं?')) +
+        '</div>' +
+        '<button type="button" class="ss-sheet-btn danger" style="justify-content:center;" onclick="' + endActionCall + '">' + (isCreatorNow ? '⏹️ हाँ, सभा समाप्त करें व सहेजें' : '⏹️ हाँ, सभा समाप्त करें (एडमिन)') + '</button>' +
         '<button type="button" class="ss-sheet-btn" style="justify-content:center;" onclick="ssCloseActionSheet()">रद्द करें (सभा जारी रखें)</button>' +
       '</div>';
     document.body.appendChild(ov);
@@ -2624,7 +2831,7 @@
     var roomObj = ssState.activeRoom;
     var me = ssGetMyIdentity();
     if (!db || !roomId) return;
-    if (!ssIsExactRoomCreator(roomObj, me)) return;
+    if (!ssCanEndRoom(roomObj, me)) return;
     if (ssState._endingRoomId === roomId) return;
     ssState._endingRoomId = roomId;
 
@@ -2713,14 +2920,19 @@
       roomDocRef.set({ active: false, status: "ended", endedAt: endNow, updatedAt: Date.now() }, { merge: true }).catch(function() {});
       leaveSwarSabhaRoom(true);
       renderSwarSabhaLobby();
+    }).finally(function() {
+      if (ssState._endingRoomId === roomId) ssState._endingRoomId = "";
     });
   };
 
-  window.ssForceEndRoomFromLobby = function(roomId) {
+  window.ssForceEndRoomFromLobby = function(roomId, confirmedByAdmin) {
+    ssCloseActionSheet();
     if (!db || !roomId) return;
     var r = ssState.rooms.find(function(x) { return x && x.id === roomId; });
     if (!r) return;
-    if (!ssIsExactRoomCreator(r, ssGetMyIdentity())) { ssToast("केवल सभा शुरू करने वाले सूत्रधार ही इसे समाप्त कर सकते हैं"); return; }
+    var meLb = ssGetMyIdentity();
+    if (!ssCanEndRoom(r, meLb)) { ssToast("केवल सभा के सूत्रधार या सत्यापित एडमिन ही इसे समाप्त कर सकते हैं"); return; }
+    if (!ssIsExactRoomCreator(r, meLb) && !confirmedByAdmin) { window.ssConfirmEndSabhaDialog(roomId); return; }
     if (ssState._justCreatedRoom && ssState._justCreatedRoom.doc && ssState._justCreatedRoom.doc.id === roomId) ssState._justCreatedRoom = null;
     ssMarkRoomEndedPersistent(roomId, Date.now());
     ssState.rooms = (ssState.rooms || []).filter(function(x) { return x && x.id !== roomId; });
@@ -2860,8 +3072,21 @@
   window.ssChangeNetMode = function(modeKey) {
     if (!SS_NET_PROFILES[modeKey]) return;
     ssState.netMode = modeKey;
-    Object.keys(ssState.peers).forEach(function(pid) { applySenderBitrate(ssState.peers[pid].pc); });
-    ssToast("📶 ध्वनि गति: " + SS_NET_PROFILES[modeKey].label);
+    ssState._localNetModeOverride = true;
+    // [v183 SFU BITRATE + ROOM SYNC]: Apply immediately to BOTH active SFU publisher & P2P peers!
+    if (ssState.sfuActive && ssState.sfuPc) applySenderBitrate(ssState.sfuPc);
+    Object.keys(ssState.peers || {}).forEach(function(pid) {
+      if (ssState.peers[pid] && ssState.peers[pid].pc) applySenderBitrate(ssState.peers[pid].pc);
+    });
+    if (ssState.activeRoomId && ssCanModerateRoom(ssState.activeRoom, ssGetMyIdentity())) {
+      if (ssState.activeRoom) ssState.activeRoom.netMode = modeKey;
+      ssSyncRoomMetaToEdge({ netMode: modeKey });
+      if (db) {
+        db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
+          .set({ netMode: modeKey, updatedAt: ssServerNow() }, { merge: true }).catch(function() {});
+      }
+    }
+    ssToast("📶 ध्वनि गुणवत्ता: " + SS_NET_PROFILES[modeKey].label);
     renderSwarSabhaRoom();
   };
 
@@ -2989,6 +3214,9 @@
     ssState.chatMsgs.push(msgObj);
     ssState.lastReadChatCount = ssState.chatMsgs.length;
     updateSwarSabhaChatListInPlace();
+    ssState._edgeChatCount = Math.max(Number(ssState._edgeChatCount || 0) + 1, ssState.chatMsgs.length);
+    ssState._edgeLastReadChatCount = ssState._edgeChatCount;
+    ssSyncRoomMetaToEdge({ incChat: true, lastChatAt: msgObj.createdAt });
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .collection("chat").doc(msgId)
       .set({ from: me.name, peerId: me.peerId, text: txt, createdAt: msgObj.createdAt }).catch(function() {});
@@ -3000,6 +3228,7 @@
 
   function ssStopReadAutoScroll() {
     _ssReadRunning = false;
+    ssState._readScrollHoldPaused = false;
     ssState.myReadScrollSpeed = 0;
     if (ssState.myReadScrollRaf) { try { cancelAnimationFrame(ssState.myReadScrollRaf); } catch (e) {} ssState.myReadScrollRaf = null; }
     ssState.myReadScrollLastTs = 0;
@@ -3007,6 +3236,42 @@
     if (sb) { sb.classList.remove("muted"); sb.classList.add("active-gold"); sb.textContent = "▶️ चलाएँ"; }
   }
   window.ssStopReadAutoScroll = ssStopReadAutoScroll;
+
+  // [v183 HOLD-TO-PAUSE + EXPANDABLE READ PAD]: Brief touch pauses scroll only while finger is down (never breaks recitation!)
+  window.ssPauseReadScrollHold = function(holding) {
+    ssState._readScrollHoldPaused = !!holding;
+    if (!holding) {
+      var elH = document.getElementById("ss-read-view-box");
+      if (elH) ssState.myReadScrollY = elH.scrollTop;
+      ssState.myReadScrollLastTs = 0;
+    }
+  };
+  window.ssToggleReadExpand = function() {
+    ssState.readPadExpanded = !ssState.readPadExpanded;
+    renderSwarSabhaDrawer(true);
+  };
+  window.ssDownloadRecordingCheckpoint = function() {
+    var ck = ssState.recRecoveryCkpt;
+    if (!ck || !ck.blob) { ssToast("कोई रिकवरी रिकॉर्डिंग उपलब्ध नहीं है"); return; }
+    ssToast("🔄 अधूरी रिकॉर्डिंग MP3 में तैयार की जा रही है…");
+    ssMergeAudioBlobsToMp3([ck.blob], Number(ck.durSec || 10)).then(function(res) {
+      var bOut = (res && res.blob) || ck.blob;
+      var ext = (res && res.mime === "audio/mpeg") ? ".mp3" : ".webm";
+      var fn = "kavya-chaupal-recovered-" + Date.now() + ext;
+      var url = URL.createObjectURL(bOut);
+      var a = document.createElement("a");
+      a.href = url; a.download = fn; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function() { try { URL.revokeObjectURL(url); } catch (eRv) {} }, 60000);
+      ssToast("✅ रिकवर रिकॉर्डिंग डाउनलोड शुरू ✓");
+    }).catch(function() { ssToast("⚠️ डाउनलोड में त्रुटि"); });
+  };
+  window.ssClearRecordingCheckpointUI = function() {
+    ssClearRecordingCheckpointIdb().then(function() {
+      ssState._forceLobbyRerender = true;
+      renderSwarSabhaLobby();
+      ssToast("अधूरी रिकॉर्डिंग हटाई गई");
+    });
+  };
 
   window.ssResetReadScroll = function() {
     ssStopReadAutoScroll();
@@ -3051,8 +3316,13 @@
       var stepRead = function(ts) {
         var el = document.getElementById("ss-read-view-box");
         if (!el || !_ssReadRunning || !ssState.myReadScrollSpeed || ssState.openDrawer !== "read") { ssStopReadAutoScroll(); return; }
-        if (!ssState.myReadScrollLastTs) { ssState.myReadScrollLastTs = ts; ssState.myReadScrollY = el.scrollTop; }
-        else {
+        if (ssState._readScrollHoldPaused) {
+          ssState.myReadScrollLastTs = ts;
+          ssState.myReadScrollY = el.scrollTop;
+        } else if (!ssState.myReadScrollLastTs) {
+          ssState.myReadScrollLastTs = ts;
+          ssState.myReadScrollY = el.scrollTop;
+        } else {
           var dt = Math.min(50, Math.max(0, ts - ssState.myReadScrollLastTs));
           ssState.myReadScrollLastTs = ts;
           ssState.myReadScrollY += dt * 0.020 * ssState.myReadScrollSpeed;
@@ -3396,12 +3666,29 @@
     var txt = String(ssState.myReadPoemText || "").trim();
     if (!txt) { ssToast("पहले कोई कविता चुनें या पेस्ट करें"); return; }
     var me = ssGetMyIdentity();
+    var pickedP = (ssState.myReadPoemId && window.state && Array.isArray(state.poems))
+      ? state.poems.find(function(x) { return x && x.id === ssState.myReadPoemId; })
+      : null;
+    var pinT = (pickedP && pickedP.title) ? pickedP.title : "काव्य-पट्ट (मंच प्रस्तुति)";
+    var pinPt = (pickedP && pickedP.poet) ? pickedP.poet : (me.name || "");
+    var pinBody = txt.slice(0, 2400);
+    // [v183 EDGE-SYNCED READ-PAD PIN]: Mirror ssSavePinnedPoem so ALL Listeners receive it immediately via Edge!
+    if (ssState.activeRoom) {
+      ssState.activeRoom.pinnedTitle = pinT;
+      ssState.activeRoom.pinnedPoet = pinPt;
+      ssState.activeRoom.pinnedText = pinBody;
+    }
+    ssSyncRoomMetaToEdge({ pinnedTitle: pinT, pinnedPoet: pinPt, pinnedText: pinBody });
+    renderSwarSabhaRoom();
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId).set({
-      pinnedTitle: "काव्य-पट्ट (मंच प्रस्तुति)",
-      pinnedPoet: me.name || "",
-      pinnedText: txt.slice(0, 2400),
-      updatedAt: Date.now()
-    }, { merge: true }).then(function() { ssToast("📜 कविता पूरे मंच पर प्रदर्शित हो गई ✓"); }).catch(function() {});
+      pinnedTitle: pinT,
+      pinnedPoet: pinPt,
+      pinnedText: pinBody,
+      updatedAt: ssServerNow()
+    }, { merge: true }).then(function() {
+      ssToast("📜 कविता पूरे मंच व सभी श्रोताओं पर प्रदर्शित हो गई ✓");
+      renderSwarSabhaRoom();
+    }).catch(function() { ssToast("काव्य-पट्ट सेव करने में त्रुटि"); });
   };
 
   window.ssToggleDrawer = function(which) {
@@ -3410,6 +3697,7 @@
     if (next === "chat") {
       if (typeof ssState._attachChatListenerNow === "function") ssState._attachChatListenerNow();
       ssState.lastReadChatCount = ssState.chatMsgs.length;
+      ssState._edgeLastReadChatCount = Math.max(Number(ssState._edgeLastReadChatCount || 0), Number(ssState._edgeChatCount || 0));
       ssState.unreadChatCount = 0;
     } else if (ssState.engineMode === "listener" && ssState.unsubChat) {
       try { ssState.unsubChat(); } catch (eUc) {}
@@ -3548,10 +3836,12 @@
 
     if (roomId && myPid) {
       try {
+        var _hSecEx = (ssState.hostSecrets && ssState.hostSecrets[roomId]) || ssState.hostSecret || "";
+        var _pTokEx = (ssState.peerLeaveTokens && ssState.peerLeaveTokens[roomId]) || ssState.peerLeaveToken || "";
         fetch(ssGetWorkerBaseUrl() + "/sfu/room/leave", {
           method: "POST",
           headers: { "Content-Type": "text/plain" },
-          body: JSON.stringify({ roomId: roomId, peerId: myPid, listenerOnly: !_wasStageLeaving })
+          body: JSON.stringify({ roomId: roomId, peerId: myPid, listenerOnly: !_wasStageLeaving, idToken: ssState._cachedIdToken || "", hostSecret: _hSecEx, peerLeaveToken: _pTokEx })
         }).catch(function() {});
       } catch (eLvW) {}
     }
@@ -3587,6 +3877,11 @@
     ssState.chatMsgs = [];
     ssState.unreadChatCount = 0;
     ssState.lastReadChatCount = 0;
+    ssState._edgeChatCount = 0;
+    ssState._edgeLastReadChatCount = -1;
+    ssState._needsSpeakerEscalation = false;
+    ssState._localNetModeOverride = false;
+    ssState.readPadExpanded = false;
     ssState.mySelfDoc = null;
     ssState.raisedHandsMap = {};
     ssState._attachChatListenerNow = null;

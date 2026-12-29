@@ -17,6 +17,7 @@
     if (ovSync) ssState.minimized = ovSync.classList.contains("minimized");
     var me = ssGetMyIdentity();
     var amHostOrAdm = ssIsExactRoomCreator(room, me);
+    var amEmergAdm = !amHostOrAdm && ssIsAppAdmin();
     var canMod = ssCanModerateRoom(room, me);
     var amSpeaker = (ssState.myRole === "host" || ssState.myRole === "cohost" || ssState.myRole === "speaker");
 
@@ -44,7 +45,7 @@
         _earBtn +
         '<button type="button" id="ss24-mini-btn" class="ss-hdr-pill" onclick="ssToggleMinimize()">' + (ssState.minimized ? "⛶ विस्तार" : "लघु") + '</button>' +
         '<button type="button" id="ss24-close-btn" class="ss-hdr-pill danger" onclick="ssCloseOrLeave()">🚪 बाहर</button>' +
-        (!ssState.minimized && amHostOrAdm ? '<button type="button" class="ss-hdr-pill" style="background:#991B1B;border-color:#FCA5A5;color:#FFF;" onclick="ssConfirmEndSabhaDialog()">⏹️ समाप्त</button>' : '');
+        (!ssState.minimized && amHostOrAdm ? '<button type="button" class="ss-hdr-pill" style="background:#991B1B;border-color:#FCA5A5;color:#FFF;" onclick="ssConfirmEndSabhaDialog()">⏹️ समाप्त</button>' : (!ssState.minimized && amEmergAdm ? '<button type="button" class="ss-hdr-pill" style="background:#991B1B;border-color:#FCA5A5;color:#FFF;" onclick="ssConfirmEndSabhaDialog()">⏹️ समाप्त (एडमिन)</button>' : ''));
       if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(hdrBtns, _hdrHtml);
       else hdrBtns.innerHTML = _hdrHtml;
     }
@@ -140,8 +141,7 @@
               '<button type="button" class="ss-hdr-pill" onclick="ssMuteAllSpeakers()">🔇 सबको मौन</button>' +
               '<button type="button" class="ss-hdr-pill" onclick="ssToggleAllowRequests()">' + (room.allowRequests !== false ? "✋ अनुरोध: ON" : "🔒 अनुरोध: OFF") + '</button>' +
               (canMod ? '<button type="button" class="ss-hdr-pill ' + (ssState.isRecording ? "danger" : "gold") + '" onclick="ssToggleRecordingManual()">' + (ssState.isRecording ? "⏹️ REC रोकें" : "⏺️ रिकॉर्ड शुरू") + '</button>' : '') +
-              '<button type="button" class="ss-hdr-pill" onclick="ssResyncAllAudioPeers()">↻ सिंक</button>' +
-              '<button type="button" class="ss-hdr-pill" onclick="ssToggleReactionSfx()">' + (ssState.sfxEnabled ? "🔔 ध्वनि: ON" : "🔕 ध्वनि: OFF") + '</button>' +
+              '<button type="button" class="ss-hdr-pill" onclick="ssResyncAllAudioPeers()">↻ ऑडियो सिंक</button>' +
               '<select onchange="ssChangeNetMode(this.value)" class="kc-net-select-pill">' +
                 '<option value="2g" ' + (ssState.netMode === "2g" ? "selected" : "") + '>📶 24k</option>' +
                 '<option value="3g" ' + (ssState.netMode === "3g" ? "selected" : "") + '>📶 36k</option>' +
@@ -151,8 +151,7 @@
           : '<div class="ss-host-bar" style="margin-top:8px; padding-top:8px; border-top:1px dashed rgba(247,220,139,0.28);">' +
               (ssCanMuteRoom(room, me) ? '<button type="button" class="ss-hdr-pill danger" onclick="ssMuteAllSpeakers()">🔇 सबको मौन (एडमिन)</button>' : '') +
               '<button type="button" class="ss-hdr-pill gold" onclick="ssUnlockAllRemoteAudio()">🔊 आवाज़ अनलॉक</button>' +
-              '<button type="button" class="ss-hdr-pill" onclick="ssResyncAllAudioPeers()">↻ सिंक</button>' +
-              '<button type="button" class="ss-hdr-pill" onclick="ssToggleReactionSfx()">' + (ssState.sfxEnabled ? "🔔 ध्वनि: ON" : "🔕 ध्वनि: OFF") + '</button>' +
+              '<button type="button" class="ss-hdr-pill" onclick="ssResyncAllAudioPeers()">↻ ऑडियो सिंक</button>' +
             '</div>')
       : '';
 
@@ -412,11 +411,12 @@
     if (!drawer) return;
     if (!ssState.openDrawer) {
       ssStopReadAutoScroll();
-      drawer.classList.remove("open");
+      drawer.classList.remove("open", "read-expanded");
       drawer.removeAttribute("data-drawer-mode");
       return;
     }
     drawer.classList.add("open");
+    drawer.classList.toggle("read-expanded", ssState.openDrawer === "read" && !!ssState.readPadExpanded);
     var curMode = drawer.getAttribute("data-drawer-mode") || "";
     var me = ssGetMyIdentity();
     var canMod = ssCanModerateRoom(ssState.activeRoom, me);
@@ -425,12 +425,14 @@
     if (ssState.openDrawer === "more") {
       drawer.setAttribute("data-drawer-mode", "more");
       var amHostOrAdmM = ssIsExactRoomCreator(ssState.activeRoom, me);
+      var amEmergAdmM = !amHostOrAdmM && ssIsAppAdmin();
       var handsCntM = Object.keys(ssState.participants).filter(function(k) {
         var p = ssState.participants[k]; return p && p.handRaised;
       }).length;
+      // [v183 CLEAN DEDUPED CONTROLS]: Audio Sync lives in ⚙️ सेटअप; Share lives in Title Bar; Minimize & Leave live in Top Header!
       drawer.innerHTML =
         '<div class="ss-drawer-head">' +
-          '<strong style="font-size:13.5px; color:#FCE49C;">✨ मंच उपकरण एवं सभा नियंत्रण</strong>' +
+          '<strong style="font-size:13.5px; color:#FCE49C;">✨ मंच उपकरण एवं साहित्यिक नियंत्रण</strong>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssToggleDrawer(\'\')">✕ बंद</button>' +
         '</div>' +
         '<div class="ss-drawer-scroll">' +
@@ -439,14 +441,12 @@
             (canMod ? '<button type="button" class="ss-ctrl-btn" onclick="ssToggleDrawer(\'pin\')">📜 मंच काव्य-पट्ट</button>' : '') +
             '<button type="button" class="ss-ctrl-btn" onclick="ssToggleDrawer(\'sfx\')">🎭 महफ़िल साउंड</button>' +
             (canStepDown ? '<button type="button" class="ss-ctrl-btn" onclick="ssStepDownToListener()">🎧 श्रोता बनें</button>' : '') +
-            '<button type="button" class="ss-ctrl-btn" onclick="ssResyncAllAudioPeers()">↻ ऑडियो सिंक</button>' +
-            '<button type="button" class="ss-ctrl-btn" style="border-color:#86EFAC;" onclick="ssShareSpaceLink()">📲 सभा लिंक शेयर</button>' +
-            '<button type="button" class="ss-ctrl-btn" onclick="ssToggleMinimize()">🔽 लघु करें</button>' +
           '</div>' +
-          '<div style="display:flex; gap:7px; flex-wrap:wrap; padding-top:8px; border-top:1px dashed rgba(247,220,139,0.28);">' +
-            '<button type="button" class="ss-ctrl-btn muted" style="flex:1;" onclick="ssLeaveRoomNowConfirmed()">🚪 सभा से बाहर निकलें</button>' +
-            (amHostOrAdmM ? '<button type="button" class="ss-ctrl-btn" style="flex:1; background:#991B1B; border-color:#FCA5A5; color:#FFF;" onclick="ssConfirmEndSabhaDialog()">⏹️ सभा समाप्त करें</button>' : '') +
-          '</div>' +
+          ((amHostOrAdmM || amEmergAdmM)
+            ? ('<div style="display:flex; gap:7px; flex-wrap:wrap; padding-top:8px; border-top:1px dashed rgba(247,220,139,0.28);">' +
+                '<button type="button" class="ss-ctrl-btn" style="flex:1; background:#991B1B; border-color:#FCA5A5; color:#FFF;" onclick="ssConfirmEndSabhaDialog()">' + (amHostOrAdmM ? '⏹️ सभा समाप्त करें' : '⏹️ सभा समाप्त (एडमिन)') + '</button>' +
+              '</div>')
+            : '') +
           '<div style="font-size:11px; color:rgba(255,249,236,0.72); margin-top:8px; line-height:1.45;">ℹ️ स्वर-सभा केवल ऑडियो मंच है। YouTube / Facebook पर वीडियो लाइव जाने हेतु <strong>मंच → चौपाल स्टूडियो → 🔴 1-क्लिक लाइव</strong> उपयोग करें।</div>' +
         '</div>';
     } else if (ssState.openDrawer === "chat") {
@@ -528,6 +528,7 @@
             (hasPoemLoaded ? '<button type="button" class="ss-hdr-pill ' + (showPicker && !isEditM ? 'gold' : '') + '" onclick="window.ssToggleReadPicker()">🔍 चुनें</button>' : '') +
             '<button type="button" class="ss-hdr-pill ' + (!isEditM ? 'gold' : '') + '" onclick="window.ssSetReadMode(\'read\')">📖 पढ़ें</button>' +
             '<button type="button" class="ss-hdr-pill ' + (isEditM ? 'gold' : '') + '" onclick="window.ssSetReadMode(\'edit\')">✏️ लिखें</button>' +
+            (!isEditM ? '<button type="button" class="ss-hdr-pill ' + (ssState.readPadExpanded ? 'gold' : '') + '" onclick="window.ssToggleReadExpand()">' + (ssState.readPadExpanded ? '🗗 छोटा पटल' : '⛶ बड़ा पटल') + '</button>' : '') +
             '<button type="button" class="ss-hdr-pill" onclick="window.ssAdjustReadFont(-1.5)">अ−</button>' +
             '<button type="button" class="ss-hdr-pill" onclick="window.ssAdjustReadFont(1.5)">अ+</button>' +
             '<button type="button" class="ss-hdr-pill danger" onclick="ssToggleDrawer(\'\')">✕</button>' +
@@ -547,7 +548,7 @@
             : '') +
           (isEditM
             ? '<textarea id="ss-read-poem-pad" oninput="window.ssUpdateReadPad(this.value)" placeholder="यहाँ अपनी कोई भी कविता लिखें या कॉपी-पेस्ट करके ‘📖 पढ़ें’ दबाएँ..." style="width:100%; min-height:145px; max-height:220px; padding:10px 12px; border-radius:12px; border:1.5px solid rgba(247,220,139,0.6); background:rgba(16,4,8,0.78); color:#FFFDF7; font-family:\'Noto Serif Devanagari\',serif; font-size:' + fsPx + 'px; line-height:1.75; resize:vertical;">' + ssEsc(ssState.myReadPoemText || "") + '</textarea>'
-            : '<div id="ss-read-view-box" ontouchstart="if(window.ssStopReadAutoScroll)window.ssStopReadAutoScroll()" style="width:100%; min-height:185px; max-height:34dvh; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 14px 54px; border-radius:12px; border:1.5px solid rgba(247,220,139,0.7); background:rgba(16,4,8,0.88); color:#FFFDF7; font-family:\'Noto Serif Devanagari\',serif; font-size:' + fsPx + 'px; line-height:1.85; white-space:pre-line; text-align:center;">' + ssEsc(ssState.myReadPoemText || "") + '</div>') +
+            : '<div id="ss-read-view-box" ontouchstart="if(window.ssPauseReadScrollHold)window.ssPauseReadScrollHold(true)" ontouchend="if(window.ssPauseReadScrollHold)window.ssPauseReadScrollHold(false)" ontouchcancel="if(window.ssPauseReadScrollHold)window.ssPauseReadScrollHold(false)" onpointerdown="if(window.ssPauseReadScrollHold)window.ssPauseReadScrollHold(true)" onpointerup="if(window.ssPauseReadScrollHold)window.ssPauseReadScrollHold(false)" style="width:100%; min-height:' + (ssState.readPadExpanded ? '56dvh' : '185px') + '; max-height:' + (ssState.readPadExpanded ? '70dvh' : '34dvh') + '; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:12px 14px 54px; border-radius:12px; border:1.5px solid rgba(247,220,139,0.7); background:rgba(16,4,8,0.88); color:#FFFDF7; font-family:\'Noto Serif Devanagari\',serif; font-size:' + fsPx + 'px; line-height:1.85; white-space:pre-line; text-align:center;">' + ssEsc(ssState.myReadPoemText || "") + '</div>') +
           (!isEditM
             ? ('<div class="ss-tp-bar">' +
                 '<button type="button" id="ss-read-scroll-btn" class="ss-ctrl-btn ' + (_ssReadRunning ? 'muted' : 'active-gold') + '" style="padding:6px 12px; font-size:12px;" onclick="window.ssToggleReadAutoScroll()">' + (_ssReadRunning ? '⏹️ रोकें' : '▶️ चलाएँ') + '</button>' +

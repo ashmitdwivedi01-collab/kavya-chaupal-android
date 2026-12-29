@@ -60,6 +60,8 @@
     recSources: {},
     mediaRecorder: null,
     recChunks: [],
+    recSegments: [],
+    recRecoveryCkpt: null,
     isRecording: false,
     recStartMs: 0,
     recElapsedSec: 0,
@@ -84,8 +86,15 @@
     timerInterval: null,
     seenReactIds: {},
     reactInitDone: false,
+    edgeReactInitDone: false,
     unreadChatCount: 0,
     lastReadChatCount: 0,
+    _edgeChatCount: 0,
+    _edgeLastReadChatCount: -1,
+    readPadExpanded: false,
+    _readScrollHoldPaused: false,
+    _needsSpeakerEscalation: false,
+    _localNetModeOverride: false,
     tanpuraOn: false,
     tanpuraNodes: null,
     tanpuraVol: 0.16,
@@ -259,12 +268,18 @@
     return false;
   }
 
-  // STRICT Creator-Only End Permission: ONLY the exact person who started this Sabha can end it!
+  // [v183 CREATOR-2ND-PHONE + EMERGENCY ADMIN END]:
+  // - ssIsUserHostOfRoom stays device-locked so a 2nd phone or visiting Admin NEVER hijacks Host seat!
+  // - ssIsExactRoomCreator matches exact hostPeerId OR exact hostEmail so Host can end a stuck Sabha from a 2nd phone.
+  // - ssCanEndRoom adds explicit emergency App/Master Admin authority (always behind explicit confirmation).
   function ssIsExactRoomCreator(room, me) {
     if (!room || !me) return false;
     if (room.hostPeerId && room.hostPeerId === me.peerId) return true;
-    if (!room.hostPeerId && room.hostEmail && me.email && room.hostEmail.toLowerCase().trim() === me.email) return true;
+    if (room.hostEmail && me.email && room.hostEmail.toLowerCase().trim() === me.email.toLowerCase().trim()) return true;
     return false;
+  }
+  function ssCanEndRoom(room, me) {
+    return ssIsExactRoomCreator(room, me) || ssIsAppAdmin();
   }
 
   function ssIsUserCohostOfRoom(room, me) {
@@ -695,9 +710,10 @@
   // Tracks each peer's activity on THIS device's own monotonic clock so a 5-minute clock skew
   // between two phones can NEVER hide or ghost-delete a live speaker on Host's screen!
   // [v132 ANTI-VANISHING SINGLE-SOURCE LIVENESS]:
-  // Stale threshold = 30 min (1,800,000ms) -> mathematically >3x the 9-min stageSpeakers heartbeat & >10x the 3-min participant heartbeat!
-  // Prevents muted/Doze-throttled/no-mic Co-Hosts or Speakers from EVER flickering or vanishing on ANY Android brand!
-  var SS_SPEAKER_STALE_MS = 1800000;
+  // [v183 BALANCED GHOST TIMEOUT]: Normal drop/crash = 5 min (300,000ms: safely >3x 90s Edge ping & >1.6x 3-min Firestore heartbeat);
+  // GSM phone call (`onPhoneCall === true`) = 20 min (1,200,000ms) so speakers return seamlessly after a call without ghost tiles lingering 30 min!
+  var SS_SPEAKER_STALE_MS = 300000;
+  var SS_PHONE_CALL_STALE_MS = 1200000;
   function ssTouchPeerLocalObs(pid, remoteLastSeen) {
     if (!pid) return;
     if (!ssState._peerLocalObs) ssState._peerLocalObs = {};
@@ -825,6 +841,7 @@
         a.volume = tgtVol;
       });
     }
+    if ((ssState.speakerAudioMuted || ssState.onPhoneCall) && typeof window.ssStopActiveSfxNow === "function") window.ssStopActiveSfxNow();
     ssApplyDynamicRoomMusicVolume();
   }
 
@@ -839,11 +856,11 @@
         delete ssState.activeRoom.stageSpeakers[ssState.myPeerId];
       }
       try {
-        fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, remove: true })
-        }).catch(function() {});
+        var _ridRemB = ssState.activeRoomId, _pidRemB = ssState.myPeerId;
+        var _hSecB = (ssState.hostSecrets && ssState.hostSecrets[_ridRemB]) || ssState.hostSecret || "";
+        if (typeof window.ssAuthedWorkerPost === "function") {
+          window.ssAuthedWorkerPost("/sfu/room/speaker", { roomId: _ridRemB, peerId: _pidRemB, remove: true, hostSecret: _hSecB }, _hSecB).catch(function() {});
+        }
       } catch (eWrRem) {}
       if (window.firebase && firebase.firestore && firebase.firestore.FieldValue && firebase.firestore.FieldValue.delete) {
         var delPatch = {};
@@ -878,12 +895,29 @@
       if (!ssState.activeRoom.stageSpeakers || typeof ssState.activeRoom.stageSpeakers !== "object") ssState.activeRoom.stageSpeakers = {};
       ssState.activeRoom.stageSpeakers[ssState.myPeerId] = rec;
     }
-    // Dual-path reliable sync: Worker /sfu/room/speaker (0ms Edge cache update + immune to Firestore WebChannel stalls!) + Firestore direct
+    // Dual-path reliable sync: Auto-refreshing 401/403-safe Worker /sfu/room/speaker (immune to 1-hour Firebase token expiry!) + Firestore direct
     try {
-      fetch(ssGetWorkerBaseUrl() + "/sfu/room/speaker", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ roomId: ssState.activeRoomId, peerId: ssState.myPeerId, remove: false, speaker: rec })
+      var _ridSpB = ssState.activeRoomId, _pidSpB = ssState.myPeerId;
+      var _hSecSpB = (ssState.hostSecrets && ssState.hostSecrets[_ridSpB]) || ssState.hostSecret || "";
+      var _spPostP = (typeof window.ssAuthedWorkerPost === "function")
+        ? window.ssAuthedWorkerPost("/sfu/room/speaker", { roomId: _ridSpB, peerId: _pidSpB, remove: false, speaker: rec, hostSecret: _hSecSpB }, _hSecSpB)
+        : Promise.resolve(null);
+      _spPostP.then(function(rS) {
+        if (rS && rS.ok) return rS.json().catch(function() { return null; });
+        // [v225 TRANSIENT PUBLISH RETRY]: Retry once after 2.5s if Edge speaker publish failed so Listeners NEVER miss a speaker SFU track!
+        setTimeout(function() {
+          if (ssState.activeRoomId === _ridSpB && ssState.myPeerId === _pidSpB && typeof window.ssAuthedWorkerPost === "function") {
+            window.ssAuthedWorkerPost("/sfu/room/speaker", { roomId: _ridSpB, peerId: _pidSpB, remove: false, speaker: rec, hostSecret: _hSecSpB }, _hSecSpB).catch(function() {});
+          }
+        }, 2500);
+        return null;
+      }).then(function(jS) {
+        if (jS && jS.peerLeaveToken) {
+          ssState.peerLeaveToken = String(jS.peerLeaveToken);
+          if (!ssState.peerLeaveTokens) ssState.peerLeaveTokens = {};
+          ssState.peerLeaveTokens[_ridSpB] = String(jS.peerLeaveToken);
+          if (typeof window.ssSyncNativeSessionMeta === "function") window.ssSyncNativeSessionMeta();
+        }
       }).catch(function() {});
     } catch (eWrSp) {}
     var upd = {};
@@ -1133,6 +1167,24 @@
     } catch (eTap) {}
   };
 
+  window.kcTapSfxIntoSwarSabhaRec = function(audioEl) {
+    if (!ssState.isRecording || !audioEl) return;
+    try {
+      var capFn = (typeof audioEl.captureStream === "function")
+        ? function() { return audioEl.captureStream(); }
+        : ((typeof audioEl.mozCaptureStream === "function") ? function() { return audioEl.mozCaptureStream(); } : null);
+      if (!capFn) return;
+      var sfxSt = audioEl._kcSfxCapturedStream || capFn();
+      if (sfxSt && sfxSt.getAudioTracks && sfxSt.getAudioTracks().some(function(t) { return t && t.readyState === "live"; })) {
+        audioEl._kcSfxCapturedStream = sfxSt;
+        addClonedTrackToRecBus("__sfx__", sfxSt);
+        if (ssState.recGains && ssState.recGains.__sfx__) {
+          try { ssState.recGains.__sfx__.gain.value = 0.72; } catch (eSg) {}
+        }
+      }
+    } catch (eSfxTap) {}
+  };
+
   function removeClonedTrackFromRecBus(key) {
     if (ssState.recExtraNodes && Array.isArray(ssState.recExtraNodes[key])) { ssState.recExtraNodes[key].forEach(function(nd) { try { nd.disconnect(); } catch (eN) {} }); delete ssState.recExtraNodes[key]; }
     if (ssState.recSources[key]) { try { ssState.recSources[key].disconnect(); } catch (e) {} delete ssState.recSources[key]; }
@@ -1148,6 +1200,165 @@
       try { if (MediaRecorder.isTypeSupported(cands[i])) return cands[i]; } catch (e) {}
     }
     return "";
+  }
+
+  // [v183 RECORDING CRASH CHECKPOINT (IndexedDB every 60s)]: Protects 30-60 min Goshthis against WebView crash/OOM!
+  var SS_REC_CKPT_DB = "kc_swarsabha_rec_ckpt_v1";
+  function ssOpenRecCkptDb() {
+    return new Promise(function(resolve) {
+      try {
+        if (typeof indexedDB === "undefined") { resolve(null); return; }
+        var req = indexedDB.open(SS_REC_CKPT_DB, 1);
+        req.onupgradeneeded = function(ev) {
+          var idb = ev.target && ev.target.result;
+          if (idb && !idb.objectStoreNames.contains("ckpts")) idb.createObjectStore("ckpts", { keyPath: "id" });
+        };
+        req.onsuccess = function() { resolve(req.result || null); };
+        req.onerror = function() { resolve(null); };
+      } catch (eDb) { resolve(null); }
+    });
+  }
+  function ssSaveRecordingCheckpointIdb(blob, mime, durSec) {
+    if (!blob || blob.size < 400) return Promise.resolve(false);
+    return ssOpenRecCkptDb().then(function(idb) {
+      if (!idb) return false;
+      return new Promise(function(resolve) {
+        try {
+          var tx = idb.transaction("ckpts", "readwrite");
+          tx.objectStore("ckpts").put({
+            id: "latest",
+            roomId: ssState.activeRoomId || "rec_ckpt",
+            title: (ssState.activeRoom && ssState.activeRoom.title) || "काव्य चौपाल स्वर-सभा",
+            mime: mime || blob.type || "audio/webm",
+            durSec: Number(durSec || 0),
+            savedAt: Date.now(),
+            blob: blob
+          });
+          tx.oncomplete = function() { resolve(true); };
+          tx.onerror = function() { resolve(false); };
+        } catch (eTx) { resolve(false); }
+      });
+    });
+  }
+  function ssLoadRecordingCheckpointIdb() {
+    return ssOpenRecCkptDb().then(function(idb) {
+      if (!idb) return null;
+      return new Promise(function(resolve) {
+        try {
+          var tx = idb.transaction("ckpts", "readonly");
+          var rq = tx.objectStore("ckpts").get("latest");
+          rq.onsuccess = function() {
+            var rec = rq.result || null;
+            resolve(rec && rec.blob && rec.blob.size > 400 ? rec : null);
+          };
+          rq.onerror = function() { resolve(null); };
+        } catch (eLd) { resolve(null); };
+      });
+    });
+  }
+  function ssClearRecordingCheckpointIdb() {
+    ssState.recRecoveryCkpt = null;
+    return ssOpenRecCkptDb().then(function(idb) {
+      if (!idb) return;
+      try {
+        var tx = idb.transaction("ckpts", "readwrite");
+        tx.objectStore("ckpts").delete("latest");
+      } catch (eCl) {}
+    });
+  }
+  function ssHydrateRecordingCheckpointOnBoot() {
+    ssLoadRecordingCheckpointIdb().then(function(rec) {
+      if (rec && !ssState.isRecording && Number(rec.durSec || 0) >= 8) {
+        ssState.recRecoveryCkpt = rec;
+        if (typeof renderSwarSabhaLobby === "function" && !ssState.activeRoomId) renderSwarSabhaLobby();
+      }
+    }).catch(function() {});
+  }
+  setTimeout(ssHydrateRecordingCheckpointOnBoot, 1200);
+
+  // [v183 GAPLESS MULTI-SEGMENT MERGE]: Decodes & stitches direct-fallback + multi-speaker mixer segments cleanly into one continuous MP3!
+  function ssMergeAudioBlobsToMp3(blobsArr, totalDurSec) {
+    var list = (blobsArr || []).filter(function(b) { return b && b.size > 400; });
+    if (!list.length) return Promise.resolve(null);
+    if (list.length === 1) {
+      var b0 = list[0];
+      var isWm = String(b0.type || "").toLowerCase().indexOf("webm") !== -1;
+      var p0 = isWm ? kcFinalizeWebmBlob(b0, Math.max(1000, totalDurSec * 1000)).catch(function() { return b0; }) : Promise.resolve(b0);
+      return p0.then(function(fx) {
+        var baseB = fx || b0;
+        return kcEncodeAudioBlobToMp3(baseB).then(function(mp3) {
+          return (mp3 && mp3.size > 400) ? { blob: mp3, mime: "audio/mpeg", durSec: totalDurSec } : { blob: baseB, mime: baseB.type || "audio/webm", durSec: totalDurSec };
+        });
+      }).catch(function() { return { blob: b0, mime: b0.type || "audio/webm", durSec: totalDurSec }; });
+    }
+    // [v202 ZERO-ANR ASYNC MULTI-SEGMENT MP3]: Cap at <=10MB / <=10min & yield every 40 frames via setTimeout(0)!
+    var totalBytesSeg = list.reduce(function(acc, b) { return acc + Number((b && b.size) || 0); }, 0);
+    var AudioCtxM = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtxM || typeof window.lamejs === "undefined" || totalBytesSeg > 10 * 1024 * 1024 || Number(totalDurSec || 0) > 630) {
+      var lastB = list[list.length - 1];
+      var isLastWm = String(lastB.type || "").toLowerCase().indexOf("webm") !== -1;
+      var finP = isLastWm ? kcFinalizeWebmBlob(lastB, Math.max(1000, totalDurSec * 1000)).catch(function() { return lastB; }) : Promise.resolve(lastB);
+      return finP.then(function(fxL) {
+        var bestL = fxL || lastB;
+        return { blob: bestL, mime: bestL.type || "audio/webm", durSec: totalDurSec };
+      }).catch(function() { return { blob: lastB, mime: lastB.type || "audio/webm", durSec: totalDurSec }; });
+    }
+    var decCtx = null;
+    try { decCtx = new AudioCtxM(); } catch (eC) { decCtx = null; }
+    if (!decCtx) return ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec);
+    return Promise.all(list.map(function(bl) {
+      return bl.arrayBuffer().then(function(ab) { return decCtx.decodeAudioData(ab.slice(0)); }).catch(function() { return null; });
+    })).then(function(bufs) {
+      var valid = bufs.filter(function(x) { return x && x.length > 0; });
+      try { decCtx.close(); } catch (eClM) {}
+      if (!valid.length) return ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec);
+      var sr = valid[0].sampleRate || 44100;
+      var totalLen = valid.reduce(function(acc, b) { return acc + b.length; }, 0);
+      if (totalLen > sr * 630) return ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec);
+      var pcm = new Int16Array(totalLen);
+      var offset = 0;
+      valid.forEach(function(abuf) {
+        var ch0 = abuf.getChannelData(0);
+        var ch1 = abuf.numberOfChannels > 1 ? abuf.getChannelData(1) : null;
+        for (var i = 0; i < ch0.length; i++) {
+          var s = ch1 ? ((ch0[i] + ch1[i]) * 0.5) : ch0[i];
+          if (s > 1) s = 1; else if (s < -1) s = -1;
+          pcm[offset++] = s < 0 ? Math.round(s * 32768) : Math.round(s * 32767);
+        }
+      });
+      return new Promise(function(resolveEnc) {
+        try {
+          var enc = new window.lamejs.Mp3Encoder(1, sr, 96);
+          var mp3Parts = [];
+          var posM = 0;
+          var stepMergeEnc = function() {
+            try {
+              var frames = 0;
+              while (posM < pcm.length && frames < 40) {
+                var buf = enc.encodeBuffer(pcm.subarray(posM, posM + 1152));
+                if (buf && buf.length > 0) mp3Parts.push(new Uint8Array(buf));
+                posM += 1152;
+                frames++;
+              }
+              if (posM < pcm.length) { setTimeout(stepMergeEnc, 0); return; }
+              var fl = enc.flush();
+              if (fl && fl.length > 0) mp3Parts.push(new Uint8Array(fl));
+              var mergedMp3 = new Blob(mp3Parts, { type: "audio/mpeg" });
+              if (mergedMp3.size > 400) { resolveEnc({ blob: mergedMp3, mime: "audio/mpeg", durSec: totalDurSec }); return; }
+              resolveEnc(ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec));
+            } catch (eSm) {
+              resolveEnc(ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec));
+            }
+          };
+          setTimeout(stepMergeEnc, 0);
+        } catch (eInM) {
+          resolveEnc(ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec));
+        }
+      });
+    }).catch(function() {
+      try { if (decCtx) decCtx.close(); } catch (eClE) {}
+      return ssMergeAudioBlobsToMp3([list[list.length - 1]], totalDurSec);
+    });
   }
 
   function startSabhaAudioRecording() {
@@ -1170,6 +1381,8 @@
 
     var mime = pickBestAudioRecMime();
     ssState.recChunks = [];
+    ssState.recSegments = [];
+    ssState._lastRecCkptAtSec = 0;
     try {
       var recBps = (mime && mime.indexOf("mp4") !== -1) ? 128000 : 96000;
       var opts = { audioBitsPerSecond: recBps };
@@ -1226,6 +1439,47 @@
         }
       } else if (liveSig) {
         ssState._recSilentTicks = 0;
+      }
+      // [v183 MULTI-SPEAKER RECOVERY FROM DIRECT FALLBACK]: If a remote speaker or BG music joins while in direct-mic fallback,
+      // preserve the direct segment and seamlessly upgrade MediaRecorder back onto the multi-speaker mixer bus!
+      if (ssState.recUsedDirectFallback && ssState.mediaRecorder && ssState.recMixDest) {
+        var remNowR = Object.keys(ssState.remoteStreams || {}).length;
+        var hasBgNowR = !!(ssState.recSources && ssState.recSources.__bgmusic__);
+        if (remNowR > 0 || hasBgNowR) {
+          try {
+            var curDirectMr = ssState.mediaRecorder;
+            var curDirectMime = curDirectMr.mimeType || pickBestAudioRecMime() || "audio/webm";
+            curDirectMr.ondataavailable = null;
+            curDirectMr.onstop = null;
+            try { if (curDirectMr.state === "recording") curDirectMr.stop(); } catch (eStD) {}
+            if (ssState.recChunks && ssState.recChunks.length) {
+              ssState.recSegments.push(new Blob(ssState.recChunks.slice(), { type: curDirectMime }));
+            }
+            ssState.recChunks = [];
+            if (ssState.localRawStream) addClonedTrackToRecBus("__local__", ssState.localRawStream);
+            Object.keys(ssState.remoteStreams || {}).forEach(function(rPidM) {
+              if (ssState.remoteStreams[rPidM]) addClonedTrackToRecBus(rPidM, ssState.remoteStreams[rPidM]);
+            });
+            var mixMime2 = pickBestAudioRecMime();
+            var mOpts2 = { audioBitsPerSecond: (mixMime2 && mixMime2.indexOf("mp4") !== -1) ? 128000 : 96000 };
+            if (mixMime2) mOpts2.mimeType = mixMime2;
+            var mixMr2 = new MediaRecorder(ssState.recMixDest.stream, mOpts2);
+            mixMr2.ondataavailable = function(evM) { if (evM && evM.data && evM.data.size > 0) ssState.recChunks.push(evM.data); };
+            mixMr2.start(1000);
+            ssState.mediaRecorder = mixMr2;
+            ssState.recUsedDirectFallback = false;
+            ssState.recHasSignal = true;
+          } catch (eUpM) {}
+        }
+      }
+      // [v183 60s CRASH CHECKPOINT]: Persist current recording snapshot to IndexedDB every 60s (protects 30-60 min sessions!)
+      if (ssState.recElapsedSec >= 60 && (ssState.recElapsedSec - (ssState._lastRecCkptAtSec || 0)) >= 60 && ssState.recChunks && ssState.recChunks.length) {
+        ssState._lastRecCkptAtSec = ssState.recElapsedSec;
+        try {
+          var ckMime = (ssState.mediaRecorder && ssState.mediaRecorder.mimeType) || "audio/webm";
+          var ckBlob = new Blob(ssState.recChunks.slice(), { type: ckMime });
+          ssSaveRecordingCheckpointIdb(ckBlob, ckMime, ssState.recElapsedSec);
+        } catch (eCkS) {}
       }
       var rp = document.getElementById("ss24-hdr-rec-pill");
       if (rp) {
@@ -1638,20 +1892,15 @@
         }
         var rawBlob = ssState.recChunks.length ? new Blob(ssState.recChunks, { type: mime }) : null;
         ssState.recChunks = [];
-        if (!rawBlob) { resolve(null); return; }
-        var isWebmRaw = (String(mime || "").toLowerCase().indexOf("webm") !== -1);
-        var prepP = isWebmRaw ? kcFinalizeWebmBlob(rawBlob, Math.max(1000, dur * 1000)).catch(function() { return rawBlob; }) : Promise.resolve(rawBlob);
-        prepP.then(function(fixedBlob) {
-          var baseB = fixedBlob || rawBlob;
-          return kcEncodeAudioBlobToMp3(baseB).then(function(mp3Blob) {
-            if (mp3Blob && mp3Blob.size > 400) {
-              resolve({ blob: mp3Blob, mime: "audio/mpeg", durSec: dur });
-            } else {
-              resolve({ blob: baseB, mime: baseB.type || mime, durSec: dur });
-            }
-          });
+        var allSegs = (Array.isArray(ssState.recSegments) ? ssState.recSegments.slice() : []);
+        ssState.recSegments = [];
+        if (rawBlob && rawBlob.size > 400) allSegs.push(rawBlob);
+        ssClearRecordingCheckpointIdb();
+        if (!allSegs.length) { resolve(null); return; }
+        ssMergeAudioBlobsToMp3(allSegs, dur).then(function(mergedRes) {
+          resolve(mergedRes || (rawBlob ? { blob: rawBlob, mime: mime, durSec: dur } : null));
         }).catch(function() {
-          resolve({ blob: rawBlob, mime: mime, durSec: dur });
+          resolve(rawBlob ? { blob: rawBlob, mime: mime, durSec: dur } : null);
         });
       };
       mr.onstop = finish;

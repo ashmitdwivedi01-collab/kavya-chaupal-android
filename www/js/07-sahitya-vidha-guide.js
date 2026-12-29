@@ -29,13 +29,8 @@
       });
       // skipIdb=true: already embedded offline in memory -> 0 IndexedDB writes at boot!
       window.kcApplyCloudShabdakosh(batch, true);
-    };
-    // Defer offline extra dictionary hydration after first paint so cold boot stays <1s!
-    setTimeout(function() {
-      try { window.kcEnsureExtraDictMerged(); } catch (e) {}
-    }, 2350);
-    setTimeout(function() {
-      if (window.KC_GURU_HOOKS) {
+      // [v190 ZERO-RACE GURU MERGE]: Sync all ~100 Hindi/Urdu/Awadhi words into KC_GURU_HOOKS right after `batch` is populated!
+      if (window.KC_GURU_HOOKS && batch.length) {
         var synMap = {};
         var qWords = [];
         batch.forEach(function(it) {
@@ -43,10 +38,14 @@
           var comb = (it.hindiSyns || []).concat(it.urduSyns || []).filter(function(x) { return x && x !== it.word && x.indexOf(" ") === -1; });
           if (comb.length) synMap[it.word] = comb.slice(0, 10);
         });
-        window.KC_GURU_HOOKS.mergeSynonyms(synMap);
-        window.KC_GURU_HOOKS.addQafiyaWords(qWords);
+        if (typeof window.KC_GURU_HOOKS.mergeSynonyms === "function") window.KC_GURU_HOOKS.mergeSynonyms(synMap);
+        if (typeof window.KC_GURU_HOOKS.addQafiyaWords === "function") window.KC_GURU_HOOKS.addQafiyaWords(qWords);
       }
-    }, 90);
+    };
+    // Defer offline extra dictionary + Guru hydration after first paint so cold boot stays <1s!
+    setTimeout(function() {
+      try { window.kcEnsureExtraDictMerged(); } catch (e) {}
+    }, 2350);
   }
 
   function relabelAwadhiBadges() {
@@ -64,10 +63,8 @@
     });
   }
 
-  var _prevOpenDict2544 = window.openMahaShabdakoshModal;
-  if (typeof _prevOpenDict2544 === "function") {
-    window.openMahaShabdakoshModal = function(initialWord) {
-      _prevOpenDict2544.apply(this, arguments);
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openMahaShabdakoshModal:after", "07_awadhi_strip", function() {
       var body = document.getElementById("shabdakosh-modal-body");
       if (body && !document.getElementById("kc-dict-awadhi-strip-2544")) {
         var hero = body.querySelector(".kc-dict-hero");
@@ -84,24 +81,10 @@
         }
       }
       setTimeout(relabelAwadhiBadges, 15);
-    };
-  }
-
-  var _prevSearchDict2544 = window.kcSearchMahaDict;
-  if (typeof _prevSearchDict2544 === "function") {
-    window.kcSearchMahaDict = function() {
-      var r = _prevSearchDict2544.apply(this, arguments);
+    }, 20);
+    window.KC_LIFECYCLE.register("dictSearch:after", "07_awadhi_badge_relabel", function() {
       setTimeout(relabelAwadhiBadges, 15);
-      return r;
-    };
-  }
-  var _prevDictType2544 = window.kcOnDictInputType;
-  if (typeof _prevDictType2544 === "function") {
-    window.kcOnDictInputType = function() {
-      var r = _prevDictType2544.apply(this, arguments);
-      setTimeout(relabelAwadhiBadges, 15);
-      return r;
-    };
+    }, 20);
   }
 
   function cleanEndingWord(line) {
@@ -265,11 +248,21 @@
     };
   }
 
-  var _prevAnalyze2544 = window.analyzeFullPoemOrText;
-  if (typeof _prevAnalyze2544 === "function") {
-    window.analyzeFullPoemOrText = function(rawText, explicitGenre, explicitTarget, metaHints) {
-      var baseRes = _prevAnalyze2544.apply(this, arguments);
-      if (!baseRes || baseRes.prosodySystem === "prose_gadya" || baseRes.prosodySystem === "gadyakavya_vidha") return baseRes;
+  // [v190 ZERO-DOUBLE-ANALYSIS CACHE]: Cache latest analyzeFullPoemOrText() result so buildPoemAnalysisHTML() reuses it at 0ms CPU!
+  var _lastAnalyzeSig2544 = "";
+  var _lastAnalyzeRes2544 = null;
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    var _normMetaSig07 = function(mh) {
+      if (!mh || typeof mh !== "object") return "";
+      return String(mh.title || "").trim() + "~" + String(mh.poet || "").trim() + "~" + String(mh.target || "").trim();
+    };
+    window.KC_LIFECYCLE.register("analyzeFullPoemOrText:pipe", "07_vidha_geet_pipe", function(baseRes, ctx) {
+      var rawText = ctx && ctx.rawText, explicitGenre = ctx && ctx.explicitGenre, explicitTarget = ctx && ctx.explicitTarget, metaHints = ctx && ctx.metaHints;
+      // [v202 META-AWARE VIDHA CACHE]: Include serialized metaHints in _sig2544 & store/clear cleanly on early returns!
+      var _sig2544 = String(rawText || "") + "||" + String(explicitGenre || "") + "||" + String(explicitTarget || "") + "||" + _normMetaSig07(metaHints);
+      var _storeCache = function(rOut) { _lastAnalyzeSig2544 = _sig2544; _lastAnalyzeRes2544 = rOut; return rOut; };
+      if (!baseRes) { _lastAnalyzeSig2544 = ""; _lastAnalyzeRes2544 = null; return baseRes; }
+      if (baseRes.prosodySystem === "prose_gadya" || baseRes.prosodySystem === "gadyakavya_vidha") return _storeCache(baseRes);
       var tgt = String(explicitTarget || "auto").trim();
       var gStr = String(explicitGenre || "").trim();
       var isExplicitGeetGenre = /गीत|नवगीत|भजन/.test(gStr) && gStr.indexOf("गीतिका") === -1;
@@ -318,18 +311,18 @@
           };
           res.strengths = ng.strengths.concat(origStr.filter(function(x) { return ng.strengths.indexOf(x) === -1; }).slice(0, 2));
           res.aroozPro = null;
-          return res;
+          return _storeCache(res);
         }
       }
-      return baseRes;
-    };
-  }
-
-  var _prevBuildHtml2544 = window.buildPoemAnalysisHTML;
-  if (typeof _prevBuildHtml2544 === "function") {
-    window.buildPoemAnalysisHTML = function(rawText, explicitGenre, explicitTarget, metaHints) {
-      var htmlOut = _prevBuildHtml2544.apply(this, arguments);
-      var res = window.analyzeFullPoemOrText(rawText, explicitGenre, explicitTarget, metaHints);
+      return _storeCache(baseRes);
+    }, 20);
+    window.KC_LIFECYCLE.register("buildPoemAnalysisHTML:pipe", "07_vidha_geet_html", function(htmlOut, ctx) {
+      var rawText = ctx && ctx.rawText, explicitGenre = ctx && ctx.explicitGenre, explicitTarget = ctx && ctx.explicitTarget, metaHints = ctx && ctx.metaHints;
+      var _mhB = (metaHints && typeof metaHints === "object") ? (String(metaHints.title || "").trim() + "~" + String(metaHints.poet || "").trim() + "~" + String(metaHints.target || "").trim()) : "";
+      var _sigB = String(rawText || "") + "||" + String(explicitGenre || "") + "||" + String(explicitTarget || "") + "||" + _mhB;
+      var res = (ctx && ctx.res) || ((_lastAnalyzeRes2544 && _lastAnalyzeSig2544 === _sigB)
+        ? _lastAnalyzeRes2544
+        : window.analyzeFullPoemOrText(rawText, explicitGenre, explicitTarget, metaHints));
       if (res && res.navgeetReport) {
         var ng = res.navgeetReport;
         var card =
@@ -357,7 +350,7 @@
         htmlOut = idxM !== -1 ? (htmlOut.slice(0, idxM) + card + htmlOut.slice(idxM)) : (htmlOut + card);
       }
       return htmlOut;
-    };
+    }, 30);
   }
 
   window.kcLoadAvneeshNavgeetSample = function() {
@@ -380,10 +373,8 @@
     setTimeout(function() { window.kcLoadAvneeshNavgeetSample(); }, 60);
   };
 
-  var _prevRenderMatra2544 = window.renderMatraPane;
-  if (typeof _prevRenderMatra2544 === "function") {
-    window.renderMatraPane = function() {
-      _prevRenderMatra2544();
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderMatraPane:after", "07_vidha_and_navgeet", function() {
       var sampleBar = document.getElementById("kc-arooz-sample-bar-2541");
       if (sampleBar && !document.getElementById("kc-navgeet-sample-btn-2544")) {
         var btn = document.createElement("button");
@@ -400,10 +391,12 @@
 
       var pane = document.getElementById("manch-matra");
       if (!pane) return;
+      // [v190 ENGLISH-SAFE VIDHA/URDU TAB DETECT]: Use kcGetChhandHubState() / data-chhand-tab (100% English UI safe!)
       var activeSubBtn = pane.querySelector(".chhand-subbtn.active");
-      var subTxt = activeSubBtn ? activeSubBtn.textContent : "";
+      var hubSt07 = (typeof window.kcGetChhandHubState === "function") ? window.kcGetChhandHubState() : null;
+      var activeTab07 = (hubSt07 && hubSt07.tab) || (activeSubBtn && activeSubBtn.getAttribute("data-chhand-tab")) || "";
 
-      if (subTxt.indexOf("विधा") !== -1 && !document.getElementById("kc-deep-vidha-guide-2544")) {
+      if (activeTab07 === "vidha" && !document.getElementById("kc-deep-vidha-guide-2544")) {
         var wrap = document.createElement("div");
         wrap.id = "kc-deep-vidha-guide-2544";
         wrap.style.marginTop = "12px";
@@ -446,7 +439,7 @@
         pane.appendChild(wrap);
       }
 
-      if (subTxt.indexOf("उर्दू") !== -1 && !document.getElementById("kc-urdu-strict-qafiya-card-2544")) {
+      if (activeTab07 === "urdu" && !document.getElementById("kc-urdu-strict-qafiya-card-2544")) {
         var qCard = document.createElement("div");
         qCard.id = "kc-urdu-strict-qafiya-card-2544";
         qCard.className = "chhand-guide-card";
@@ -457,6 +450,6 @@
           "<div style=\"font-size:13px; line-height:1.72; white-space:pre-line;\">" + esc(qa.body) + "</div>";
         pane.appendChild(qCard);
       }
-    };
+    }, 60);
   }
 })();

@@ -18,6 +18,7 @@
     );
     document.body.classList.toggle("kc-modal-open", anyOpen);
   }
+  window.kcSyncModalOpenClass = syncModalOpenClass;
 
   function syncBirthdayStoryBadge() {
     var ringBtn = document.getElementById("kc-story-jayanti-btn");
@@ -95,14 +96,19 @@
       if (exInp) exInp.focus();
       return;
     }
-    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"]/g, ""); };
-    var argFn = typeof arg === "function" ? arg : function(s) { return encodeURIComponent(String(s || "")); };
+    var escFn = window.kcEsc;
+    var argFn = function(s) { return (typeof window.kcSafeArg === "function") ? window.kcSafeArg(s) : encodeURIComponent(String(s || "")).replace(/'/g, "%27"); };
 
     var ov = document.createElement("div");
     ov.id = "kc-global-search-modal";
     ov.className = "modal-overlay open";
     ov.style.zIndex = "999995";
-    ov.addEventListener("click", function(ev) { if (ev.target === ov) ov.remove(); });
+    window.kcCloseGlobalSearchModal = function() {
+      var mGs = document.getElementById("kc-global-search-modal");
+      if (mGs && mGs.parentNode) mGs.parentNode.removeChild(mGs);
+      syncModalOpenClass();
+    };
+    ov.addEventListener("click", function(ev) { if (ev.target === ov) window.kcCloseGlobalSearchModal(); });
     ov.innerHTML =
       "<div class=\"modal-sheet\" style=\"max-width:640px;\">" +
         "<div class=\"modal-head\">" +
@@ -117,8 +123,9 @@
           "<div id=\"kc-global-search-results\" style=\"max-height:58vh; overflow-y:auto;\"></div>" +
         "</div>" +
       "</div>";
-    ov.querySelector("[data-kc-gs-close]").addEventListener("click", function() { ov.remove(); });
+    ov.querySelector("[data-kc-gs-close]").addEventListener("click", function() { window.kcCloseGlobalSearchModal(); });
     document.body.appendChild(ov);
+    syncModalOpenClass();
 
     var inp = document.getElementById("kc-global-search-input");
     var resBox = document.getElementById("kc-global-search-results");
@@ -145,7 +152,7 @@
         resBox.innerHTML =
           "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:7px;\">✨ लोकप्रिय रचनाएँ (हिंदी या English में शीर्षक, कवि, विधा या शब्द लिखें)</div>" +
           topP.map(function(p) {
-            return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:7px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openReader(dec('" + argFn(p.id) + "'))\">" +
+            return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:7px;\" onclick=\"kcCloseGlobalSearchModal(); openReader(dec('" + argFn(p.id) + "'))\">" +
               "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📜 " + escFn(p.title || "रचना") + "</div><div class=\"admin-item-sub\">✒️ " + escFn(p.poet || "") + " • " + escFn(p.genre || "कविता") + "</div></div>" +
             "</div>";
           }).join("");
@@ -170,17 +177,19 @@
 
       var html = "";
       if (mPoets.length) {
-        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:4px 0 6px;\">✒️ कवि (" + mPoets.length + ")</div>";
+        html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:4px 0 6px;\">✒️ रचनाकार व पाठक (" + mPoets.length + ")</div>";
         html += mPoets.map(function(pt) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPoetProfile(dec('" + argFn(pt.name) + "'))\">" +
-            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">✒️ " + escFn(pt.name) + "</div><div class=\"admin-item-sub\">" + escFn(pt.city || "काव्य चौपाल परिवार") + "</div></div>" +
+          var isRdGs = (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(pt);
+          var rTagGs = isRdGs ? " <span class=\"mini-badge\" style=\"background:rgba(204,132,12,0.14);color:#92400E;\">📖 पाठक</span>" : "";
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"kcCloseGlobalSearchModal(); openPoetProfile(dec('" + argFn(pt.name) + "'))\">" +
+            "<div class=\"admin-item-info\"><div class=\"admin-item-title\">" + (isRdGs ? "📖 " : "✒️ ") + escFn(pt.name) + rTagGs + "</div><div class=\"admin-item-sub\">" + escFn(pt.city || "काव्य चौपाल परिवार") + "</div></div>" +
           "</div>";
         }).join("");
       }
       if (mPoems.length) {
         html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📜 रचनाएँ (" + mPoems.length + ")</div>";
         html += mPoems.map(function(p) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openReader(dec('" + argFn(p.id) + "'))\">" +
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"kcCloseGlobalSearchModal(); openReader(dec('" + argFn(p.id) + "'))\">" +
             "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📜 " + escFn(p.title || "रचना") + "</div><div class=\"admin-item-sub\">✒️ " + escFn(p.poet || "") + " • " + escFn(p.genre || "कविता") + "</div></div>" +
           "</div>";
         }).join("");
@@ -188,7 +197,7 @@
       if (mVids.length) {
         html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">🎬 वीडियो (" + mVids.length + ")</div>";
         html += mVids.map(function(v) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openVideoPlayer(dec('" + argFn(v.id) + "'))\">" +
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"kcCloseGlobalSearchModal(); openVideoPlayer(dec('" + argFn(v.id) + "'))\">" +
             "<div class=\"admin-item-info\"><div class=\"admin-item-title\">🎬 " + escFn(v.title || "वीडियो") + "</div><div class=\"admin-item-sub\">" + escFn(v.lowerThirdPoet || v.category || "") + "</div></div>" +
           "</div>";
         }).join("");
@@ -196,7 +205,7 @@
       if (mBooks.length) {
         html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📚 ई-पुस्तकें (" + mBooks.length + ")</div>";
         html += mBooks.map(function(b) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openPdfReader(dec('" + argFn(b.id) + "'))\">" +
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"kcCloseGlobalSearchModal(); openPdfReader(dec('" + argFn(b.id) + "'))\">" +
             "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📚 " + escFn(b.title || "ई-पुस्तक") + "</div><div class=\"admin-item-sub\">" + escFn(b.author || "") + "</div></div>" +
           "</div>";
         }).join("");
@@ -204,19 +213,20 @@
       if (mEvts.length) {
         html += "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin:8px 0 6px;\">📅 कार्यक्रम (" + mEvts.length + ")</div>";
         html += mEvts.map(function(e) {
-          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openManchSub('events')\">" +
+          return "<div class=\"admin-list-item\" style=\"cursor:pointer; margin-bottom:6px;\" onclick=\"kcCloseGlobalSearchModal(); openManchSub('events')\">" +
             "<div class=\"admin-item-info\"><div class=\"admin-item-title\">📅 " + escFn(e.title || "कार्यक्रम") + "</div><div class=\"admin-item-sub\">" + escFn((e.date || "") + " " + (e.time || "")) + "</div></div>" +
           "</div>";
         }).join("");
       }
       var dictJump = (qRaw.split(/\s+/).length <= 2)
-        ? ("<div style=\"margin-top:9px; text-align:center;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:700;\" onclick=\"document.getElementById('kc-global-search-modal').remove(); openMahaShabdakoshModal(dec('" + argFn(qRaw) + "'))\">📖 ‘" + escFn(qRaw) + "’ का अर्थ महा-शब्दकोश में देखें →</button></div>")
+        ? ("<div style=\"margin-top:9px; text-align:center;\"><button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-weight:700;\" onclick=\"kcCloseGlobalSearchModal(); openMahaShabdakoshModal(dec('" + argFn(qRaw) + "'))\">📖 ‘" + escFn(qRaw) + "’ का अर्थ महा-शब्दकोश में देखें →</button></div>")
         : "";
       resBox.innerHTML = (html || "<div class=\"empty-box\" style=\"padding:16px;\">“" + escFn(qRaw) + "” के लिए कोई रचना/कवि परिणाम नहीं मिला।</div>") + dictJump;
     };
 
     if (inp) {
-      inp.addEventListener("input", runSearch);
+      var _gsDebTmr = null;
+      inp.addEventListener("input", function() { if (_gsDebTmr) clearTimeout(_gsDebTmr); _gsDebTmr = setTimeout(runSearch, 120); });
       runSearch();
       setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60);
     }
@@ -264,6 +274,10 @@
         emptyNote.style.cssText = "text-align:center; padding:18px 10px; font-size:13px; color:var(--text-muted);";
         emptyNote.textContent = "आज के लिए विशेष विवरण लोड हो रहा है…";
         mount.appendChild(emptyNote);
+      }
+      if (!bd._kcBackdropBound) {
+        bd._kcBackdropBound = true;
+        bd.addEventListener("click", function(ev) { if (ev.target === bd) window.kcCloseDailySpecialSheet(); });
       }
       bd.classList.add("open");
       syncModalOpenClass();
@@ -313,10 +327,16 @@
         '</div>'
       : "";
 
+    var isReaderMenu = !!(logged && prof && typeof window.kcIsReaderProfile === "function" && window.kcIsReaderProfile(prof));
+    var menuRolePill = (logged && prof)
+      ? (isReaderMenu ? ' <span class="mini-badge" style="background:rgba(204,132,12,0.16);color:#92400E;font-size:10px;vertical-align:middle;">📖 पाठक</span>' : ' <span class="mini-badge" style="background:rgba(123,22,32,0.12);color:var(--primary);font-size:10px;vertical-align:middle;">✒️ रचनाकार</span>')
+      : "";
     var profActions = logged
       ? '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:8px;">' +
           '<button type="button" class="action-btn primary" style="padding:6px 12px; font-size:12px;" onclick="kcCloseNativeMenuSheet(); if(typeof openMyCorner===\'function\')openMyCorner();">🏛️ मेरा कॉर्नर</button>' +
-          '<button type="button" class="action-btn gold" style="padding:6px 12px; font-size:12px;" onclick="kcCloseNativeMenuSheet(); if(typeof openSubmitModal===\'function\')openSubmitModal(\'poem\');">✍️ रचना पोस्ट करें</button>' +
+          (prof
+            ? ('<button type="button" class="action-btn gold" style="padding:6px 12px; font-size:12px;" onclick="kcCloseNativeMenuSheet(); if(typeof openSubmitModal===\'function\')openSubmitModal(\'poem\');">' + (isReaderMenu ? "✍️ रचनाकार बनें" : "✍️ रचना पोस्ट करें") + '</button>')
+            : '<button type="button" class="action-btn gold" style="padding:6px 12px; font-size:12px;" onclick="kcCloseNativeMenuSheet(); if(typeof openSubmitModal===\'function\')openSubmitModal(\'poet\');">👤 प्रोफ़ाइल बनाएँ</button>') +
           '<button type="button" class="sm-btn del" style="padding:6px 10px; font-size:11.5px;" onclick="kcCloseNativeMenuSheet(); if(typeof signOutAccount===\'function\')signOutAccount();">लॉगआउट</button>' +
         '</div>'
       : '<div style="display:flex; gap:7px; flex-wrap:wrap; margin-top:8px;">' +
@@ -328,7 +348,7 @@
       '<div class="kc-menu-profile-card">' +
         '<div class="kc-menu-av">' + avHtml + '</div>' +
         '<div style="min-width:0; flex:1;">' +
-          '<div style="font-size:14.5px; font-weight:800; color:var(--primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + safeEsc(nm) + '</div>' +
+          '<div style="font-size:14.5px; font-weight:800; color:var(--primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">' + safeEsc(nm) + menuRolePill + '</div>' +
           '<div style="font-size:11.5px; color:var(--text-muted); margin-top:2px; line-height:1.35;">' + safeEsc(sub) + '</div>' +
           profActions +
         '</div>' +
@@ -350,8 +370,8 @@
         '<button type="button" class="kc-menu-tile" onclick="kcCloseNativeMenuSheet(); if(typeof switchTab===\'function\')switchTab(\'about\');"><span class="kc-menu-tile-ic">⚙️</span><span>ऐप परिचय व नीतियाँ</span></button>' +
       '</div>' +
       '<div style="margin-top:11px;padding-top:10px;border-top:1px dashed var(--border);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">' +
-        '<a class="sm-btn" style="text-decoration:none;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/privacy" target="_blank" rel="noopener">📜 गोपनीयता नीति</a>' +
-        '<a class="sm-btn" style="text-decoration:none;" href="https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/child-safety" target="_blank" rel="noopener">👶 बाल सुरक्षा</a>' +
+        '<button type="button" class="sm-btn" onclick="kcCloseNativeMenuSheet(); if(typeof kcOpenInAppPolicyModal===\'function\')kcOpenInAppPolicyModal(\'privacy\');">📜 गोपनीयता नीति</button>' +
+        '<button type="button" class="sm-btn" onclick="kcCloseNativeMenuSheet(); if(typeof kcOpenInAppPolicyModal===\'function\')kcOpenInAppPolicyModal(\'child_safety\');">👶 बाल सुरक्षा</button>' +
         '<button type="button" class="sm-btn" onclick="kcCloseNativeMenuSheet(); if(typeof kcOpenBlockedUsersModal===\'function\')kcOpenBlockedUsersModal();">🚫 ब्लॉक सूची</button>' +
         (logged ? '<button type="button" class="sm-btn del" onclick="kcCloseNativeMenuSheet(); if(typeof kcRequestInAppAccountDeletion===\'function\')kcRequestInAppAccountDeletion();">🗑️ मेरा खाता हटाएँ</button>' : '') +
       '</div>';
@@ -366,13 +386,7 @@
     syncModalOpenClass();
   };
 
-  if (typeof window.openSwarSabhaLobby !== "function") {
-    window.openSwarSabhaLobby = function() {
-      if (typeof window.openSwarSabhaOverlay === "function") return window.openSwarSabhaOverlay();
-      if (typeof window.switchTab === "function") window.switchTab("manch");
-      if (typeof window.showToast === "function") window.showToast("🪔 स्वर-सभा कक्ष खोला जा रहा है…");
-    };
-  }
+  /* [v213 CLEAN ARCH]: Retired dead openSwarSabhaLobby fallback (single canonical owner: 09d-swarsabha-rooms-moderation.js) */
   if (typeof window.openSocialCallHub !== "function") {
     window.openSocialCallHub = function() {
       if (typeof window.openChaupalSocial === "function") return window.openChaupalSocial();
@@ -419,28 +433,16 @@
       });
     }
 
-    if (typeof window.openModal === "function" && !window.openModal.__kcV2605Hooked) {
-      var origOM = window.openModal;
-      var wrappedOM = function() {
-        var r = origOM.apply(this, arguments);
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+      window.KC_LIFECYCLE.register("closeModal:before", "14_native_sheets_close", function(handled, ctx) {
+        if (handled || !ctx) return handled;
+        if (ctx.id === "kc-daily-special-sheet") { window.kcCloseDailySpecialSheet(); return true; }
+        if (ctx.id === "kc-native-menu-sheet") { window.kcCloseNativeMenuSheet(); return true; }
+        return false;
+      }, 10);
+      window.KC_LIFECYCLE.register("closeModal:after", "14_sync_modal_open_class", function() {
         syncModalOpenClass();
-        return r;
-      };
-      wrappedOM.__kcV2605Hooked = true;
-      window.openModal = wrappedOM;
-    }
-
-    if (typeof window.closeModal === "function" && !window.closeModal.__kcV2605Hooked) {
-      var origCM = window.closeModal;
-      var wrappedCM = function(id, fromPop) {
-        if (id === "kc-daily-special-sheet") { window.kcCloseDailySpecialSheet(); return; }
-        if (id === "kc-native-menu-sheet") { window.kcCloseNativeMenuSheet(); return; }
-        var r = origCM.apply(this, arguments);
-        syncModalOpenClass();
-        return r;
-      };
-      wrappedCM.__kcV2605Hooked = true;
-      window.closeModal = wrappedCM;
+      }, 10);
     }
 
     // [v173 KC_LIFECYCLE]: Native UI tab/reader/profile hooks registered cleanly (ZERO switchTab/openReader/openPoetProfile monkey-patching!)
@@ -460,50 +462,23 @@
       }, 5);
     }
 
-    if (typeof window.openAdminDetail === "function" && !window.openAdminDetail.__kcV2605Hooked) {
-      var origOAD = window.openAdminDetail;
-      var wrappedOAD = function() {
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+      window.KC_LIFECYCLE.register("openAdminDetail:before", "14_close_daily_sheet", function() {
         autoCloseDailySheetIfOpen();
-        return origOAD.apply(this, arguments);
-      };
-      wrappedOAD.__kcV2605Hooked = true;
-      window.openAdminDetail = wrappedOAD;
-    }
-
-    if (typeof window.renderDailyJayantiCorner === "function" && !window.renderDailyJayantiCorner.__kcV2605Hooked) {
-      var origDJ = window.renderDailyJayantiCorner;
-      var wrappedDJ = function() {
-        var r = origDJ.apply(this, arguments);
+      }, 10);
+      window.KC_LIFECYCLE.register("renderDailyJayantiCorner:after", "14_bday_story_badge", function() {
         syncBirthdayStoryBadge();
-        return r;
-      };
-      wrappedDJ.__kcV2605Hooked = true;
-      window.renderDailyJayantiCorner = wrappedDJ;
-    }
-
-    if (typeof window.renderTopAccountBar === "function" && !window.renderTopAccountBar.__kcV2605Hooked) {
-      var origAcc = window.renderTopAccountBar;
-      var wrappedAcc = function() {
-        var r = origAcc.apply(this, arguments);
+      }, 20);
+      window.KC_LIFECYCLE.register("renderTopAccountBar:after", "14_header_avatar_and_follow", function() {
         syncLoggedInStateAndHeaderAvatar();
         try { window.kcRenderAboutFollowPanel(); } catch (e) {}
-        return r;
-      };
-      wrappedAcc.__kcV2605Hooked = true;
-      window.renderTopAccountBar = wrappedAcc;
-    }
-
-    if (typeof window.setManchSub === "function" && !window.setManchSub.__kcV2605Hooked) {
-      var origMS = window.setManchSub;
-      var wrappedMS = function(sub) {
-        var r = origMS.apply(this, arguments);
+      }, 20);
+      window.KC_LIFECYCLE.register("setManchSub:after", "14_manch_tile_active", function(ctx) {
+        var sub = ctx && ctx.sub;
         document.querySelectorAll("#kc-manch-app-grid .kc-manch-tile").forEach(function(btn) {
           btn.classList.toggle("active", btn.getAttribute("data-sub") === sub);
         });
-        return r;
-      };
-      wrappedMS.__kcV2605Hooked = true;
-      window.setManchSub = wrappedMS;
+      }, 20);
     }
   }
 
@@ -560,12 +535,13 @@
     var old = document.getElementById("kc-play-safety-modal");
     if (old) old.remove();
     var list = loadBlockedList();
-    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
-    var argFn = typeof arg === "function" ? arg : function(s) { return encodeURIComponent(String(s || "")); };
+    var escFn = window.kcEsc;
+    var argFn = function(s) { return (typeof window.kcSafeArg === "function") ? window.kcSafeArg(s) : encodeURIComponent(String(s || "")).replace(/'/g, "%27"); };
     var ov = document.createElement("div");
     ov.id = "kc-play-safety-modal";
+    ov.className = "modal-overlay open";
     ov.style.cssText = "position:fixed;inset:0;z-index:999996;background:rgba(12,4,8,0.82);display:flex;align-items:center;justify-content:center;padding:16px;";
-    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+    ov.onclick = function(ev) { if (ev.target === ov) { ov.remove(); if (typeof window.kcSyncModalOpenClass === "function") window.kcSyncModalOpenClass(); } };
     ov.innerHTML =
       '<div style="width:100%;max-width:420px;background:var(--bg-elevated);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:16px;max-height:86vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
@@ -582,16 +558,18 @@
           : '<div style="font-size:13px;color:var(--text-muted);padding:12px 4px;">अभी कोई उपयोगकर्ता ब्लॉक नहीं है।</div>') +
       '</div>';
     document.body.appendChild(ov);
+    if (typeof window.kcSyncModalOpenClass === "function") window.kcSyncModalOpenClass();
   };
 
   window.kcOpenUgcReportModal = function(targetType, targetId, targetTitle, authorName) {
     var old = document.getElementById("kc-play-safety-modal");
     if (old) old.remove();
-    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
+    var escFn = window.kcEsc;
     var ov = document.createElement("div");
     ov.id = "kc-play-safety-modal";
+    ov.className = "modal-overlay open";
     ov.style.cssText = "position:fixed;inset:0;z-index:999996;background:rgba(12,4,8,0.82);display:flex;align-items:center;justify-content:center;padding:16px;";
-    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+    ov.onclick = function(ev) { if (ev.target === ov) { ov.remove(); if (typeof window.kcSyncModalOpenClass === "function") window.kcSyncModalOpenClass(); } };
     ov.innerHTML =
       '<div style="width:100%;max-width:430px;background:var(--bg-elevated);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:16px;max-height:90vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
@@ -616,6 +594,7 @@
         '</div>' +
       '</div>';
     document.body.appendChild(ov);
+    if (typeof window.kcSyncModalOpenClass === "function") window.kcSyncModalOpenClass();
     var blk = document.getElementById("kc-ugc-block-btn");
     if (blk) blk.onclick = function() {
       window.kcToggleBlockAuthor(authorName);
@@ -632,7 +611,13 @@
       if (window.db && typeof ROOT_COL !== "undefined") {
         db.collection(ROOT_COL).doc("ugc_reports").collection("items").doc(recId).set(payload).catch(function() {});
       }
+      // [v189 UGC ADMIN ALERT]: Notify verified Admin directly whenever a UGC safety report is filed!
+      var ugcAdmEm = String((window.state && state.settings && state.settings.adminEmail) || (typeof MASTER_UNRESTRICTED_ADMIN_EMAIL !== "undefined" ? MASTER_UNRESTRICTED_ADMIN_EMAIL : "") || "").toLowerCase().trim();
+      if (ugcAdmEm && typeof pushNotification === "function") {
+        pushNotification("🚩 नई UGC सुरक्षा रिपोर्ट (" + (targetType || "content") + ")", (reason || "रिपोर्ट") + (targetTitle ? (" — " + String(targetTitle).slice(0, 60)) : ""), "ugc_report", recId, ugcAdmEm);
+      }
       ov.remove();
+      syncModalOpenClass();
       if (typeof showToast === "function") showToast("✅ आपकी रिपोर्ट दर्ज हो गई — एडमिन मंडल 24 घंटे में जाँच करेगा");
     };
   };
@@ -644,27 +629,81 @@
       return;
     }
     var em = String(cu.email).trim().toLowerCase();
-    if (!window.__kcAccDelConfirmed && typeof window.kcConfirmAction === "function") { window.kcConfirmAction("⚠️ खाता स्थायी रूप से हटाएँ", "क्या आप सचमुच अपना काव्य चौपाल खाता (" + em + ") और व्यक्तिगत डेटा स्थायी रूप से हटाना चाहते हैं?\n\nयह क्रिया वापस नहीं की जा सकती।", "🗑️ स्थायी रूप से हटाएँ", function() { window.__kcAccDelConfirmed = true; try { window.kcRequestInAppAccountDeletion(); } finally { window.__kcAccDelConfirmed = false; } }); return; }
+    // [v203 MANDATORY DELETE CONFIRM]: Always require confirmation (window.confirm fallback if kcConfirmAction absent)!
+    if (!window.__kcAccDelConfirmed) {
+      if (typeof window.kcConfirmAction === "function") {
+        window.kcConfirmAction("⚠️ खाता स्थायी रूप से हटाएँ", "क्या आप सचमुच अपना काव्य चौपाल खाता (" + em + ") और व्यक्तिगत डेटा स्थायी रूप से हटाना चाहते हैं?\n\nयह क्रिया वापस नहीं की जा सकती।", "🗑️ स्थायी रूप से हटाएँ", function() { window.__kcAccDelConfirmed = true; try { window.kcRequestInAppAccountDeletion(); } finally { window.__kcAccDelConfirmed = false; } });
+        return;
+      }
+      if (typeof window.confirm !== "function" || !window.confirm("क्या आप सचमुच अपना काव्य चौपाल खाता (" + em + ") और व्यक्तिगत डेटा स्थायी रूप से हटाना चाहते हैं?")) return;
+    }
 
+    // [v189 COMPLETE PLAY STORE ACCOUNT DELETION]: Delete real suser_* doc + legacy fallback + anonymize poets/pending_poets + clear ALL session/FCM keys!
     var tasks = [];
     try {
       if (window.db && typeof ROOT_COL !== "undefined") {
-        var docId = em.replace(/[^a-z0-9._-]/g, "_");
-        tasks.push(db.collection(ROOT_COL).doc("social_users").collection("items").doc(docId).delete().catch(function() {}));
-        tasks.push(db.collection(ROOT_COL).doc("device_tokens").collection("items").doc(docId).delete().catch(function() {}));
+        var suserDocId = "suser_" + em.replace(/[^a-zA-Z0-9_@.-]/g, "_");
+        var legacyDocId = em.replace(/[^a-z0-9._-]/g, "_");
+        tasks.push(db.collection(ROOT_COL).doc("social_users").collection("items").doc(suserDocId).delete().catch(function() {}));
+        if (legacyDocId !== suserDocId) {
+          tasks.push(db.collection(ROOT_COL).doc("social_users").collection("items").doc(legacyDocId).delete().catch(function() {}));
+        }
+        tasks.push(db.collection(ROOT_COL).doc("device_tokens").collection("items").doc(legacyDocId).delete().catch(function() {}));
+        tasks.push(db.collection(ROOT_COL).doc("device_tokens").collection("items").doc(suserDocId).delete().catch(function() {}));
         tasks.push(db.collection(ROOT_COL).doc("fcm_tokens").collection("items").where("email", "==", em).get().then(function(s) { if (s && !s.empty) s.forEach(function(d) { d.ref.delete().catch(function() {}); }); }).catch(function() {}));
+        var engDocId = "eng_" + em.replace(/[^a-z0-9]/g, "_");
+        tasks.push(db.collection(ROOT_COL).doc("engagement").collection("items").doc(engDocId).delete().catch(function() {}));
+        tasks.push(db.collection(ROOT_COL).doc("poets").collection("items").where("ownerEmail", "==", em).get().then(function(s) {
+          if (s && !s.empty) {
+            var pAnons = [];
+            s.forEach(function(d) {
+              var anonPatch = { id: d.id, ownerEmail: "", email: "", photo: "", mobile: "", _photoExplicitlyCleared: true, accountDeletedAt: Date.now() };
+              pAnons.push(d.ref.set(anonPatch, { merge: true }).then(function() {
+                if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("poets", "", anonPatch);
+              }).catch(function() {}));
+            });
+            return Promise.all(pAnons);
+          }
+        }).catch(function() {}));
+        tasks.push(db.collection(ROOT_COL).doc("pending_poets").collection("items").where("ownerEmail", "==", em).get().then(function(s) {
+          if (s && !s.empty) s.forEach(function(d) { d.ref.delete().catch(function() {}); });
+        }).catch(function() {}));
         tasks.push(db.collection(ROOT_COL).doc("deletion_requests").collection("items").doc("del_" + Date.now()).set({ email: em, deletedAt: Date.now(), source: "in_app" }).catch(function() {}));
+        if (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function") {
+          var _wDelBase = (typeof window.kcGetEdgeBaseUrl === "function") ? window.kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+          tasks.push(auth.currentUser.getIdToken(false).then(function(tokDel) {
+            if (!tokDel) return;
+            return fetch(_wDelBase + "/fcm/register", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + tokDel }, body: JSON.stringify({ email: em, remove: true }) });
+          }).catch(function() {}));
+        }
+      }
+      if (window.state && Array.isArray(state.poets)) {
+        state.poets.forEach(function(pt) {
+          if (pt && String(pt.ownerEmail || pt.email || "").toLowerCase().trim() === em) {
+            pt.ownerEmail = ""; pt.email = ""; pt.photo = ""; pt.mobile = ""; pt._photoExplicitlyCleared = true;
+          }
+        });
+      }
+      if (window.state && Array.isArray(state.pendingPoets)) {
+        state.pendingPoets = state.pendingPoets.filter(function(pt) { return !pt || String(pt.ownerEmail || pt.email || "").toLowerCase().trim() !== em; });
       }
     } catch (e) {}
 
+    var wipeLocalAuthAndFcm = function() {
+      try {
+        window.__KC_EXPLICIT_LOGOUT__ = true;
+        if (window.state) state.currentUser = null;
+        ["kc_saved_login_email_v1", "kc_saved_user_v1", "kc_instant_auth_session_v1", "kc_fcm_bound_email", "kc_kv_fcm_sig_v1", "kc_fs_fcm_saved_v1"].forEach(function(kRm) {
+          try { localStorage.removeItem(kRm); } catch (eK) {}
+        });
+      } catch (e) {}
+    };
+
     Promise.all(tasks).finally(function() {
       var doneCleanup = function() {
-        try {
-          if (window.state) state.currentUser = null;
-          localStorage.removeItem("kc_saved_login_email_v1");
-          localStorage.removeItem("kc_saved_user_v1");
-        } catch (e) {}
-        if (typeof window.signOutUser === "function") { try { window.signOutUser(); } catch (e) {} }
+        wipeLocalAuthAndFcm();
+        // [v188 FULL ACCOUNT-DEL WIPE]: Call canonical signOutAccount() to wipe private messages, queues & local profile!
+        if (typeof window.signOutAccount === "function") { try { window.signOutAccount(); } catch (e) {} }
         else if (window.auth && typeof auth.signOut === "function") { try { auth.signOut(); } catch (e) {} }
         if (typeof renderAll === "function") { try { renderAll(); } catch (e) {} }
         if (typeof showToast === "function") showToast("✅ आपका खाता व व्यक्तिगत डेटा स्थायी रूप से हटा दिया गया है");
@@ -674,12 +713,8 @@
           auth.currentUser.delete().then(doneCleanup).catch(function(delErr) {
             var code = String((delErr && (delErr.code || delErr.message)) || "");
             if (/requires-recent-login/i.test(code)) {
-              try {
-                if (window.state) state.currentUser = null;
-                localStorage.removeItem("kc_saved_login_email_v1");
-                localStorage.removeItem("kc_saved_user_v1");
-              } catch (e2) {}
-              if (typeof window.signOutUser === "function") { try { window.signOutUser(); } catch (e2) {} }
+              wipeLocalAuthAndFcm();
+              if (typeof window.signOutAccount === "function") { try { window.signOutAccount(); } catch (e2) {} }
               else if (window.auth && typeof auth.signOut === "function") { try { auth.signOut(); } catch (e2) {} }
               if (typeof renderAll === "function") { try { renderAll(); } catch (e2) {} }
               if (typeof showToast === "function") showToast("✅ आपका प्रोफ़ाइल डेटा हटा दिया गया व अनुरोध दर्ज हो गया है। सुरक्षा हेतु पुनः लॉगिन कर अंतिम खाता विलोपन पूरा कर सकते हैं।");
@@ -698,6 +733,10 @@
 // ================= v26.05 ADMIN UGC REPORT MODERATION ENGINE (24-HOUR PLAY STORE SLA) =================
 (function kcInitAdminUgcModerationV2605() {
   window.kcLoadAdminUgcReports = function(showAlert) {
+    if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) {
+      if (showAlert && typeof showToast === "function") showToast("🔒 यह अधिकार केवल सत्यापित एडमिन मण्डल को है");
+      return;
+    }
     var box = document.getElementById("kc-admin-ugc-reports-list");
     if (!box) return;
     if (!window.db || typeof ROOT_COL === "undefined") {
@@ -719,8 +758,8 @@
         if (showAlert && typeof showToast === "function") showToast("✅ कोई लंबित रिपोर्ट नहीं है");
         return;
       }
-      var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
-      var argFn = typeof arg === "function" ? arg : function(s) { return encodeURIComponent(String(s || "")); };
+      var escFn = window.kcEsc;
+      var argFn = function(s) { return (typeof window.kcSafeArg === "function") ? window.kcSafeArg(s) : encodeURIComponent(String(s || "")).replace(/'/g, "%27"); };
       box.innerHTML = rows.map(function(r) {
         return '<div class="pending-card" style="border-color:#D9264E;margin-bottom:8px;padding:11px 12px;">' +
           '<div style="font-weight:800;color:#D9264E;font-size:13px;">🚩 ' + escFn(r.reason || "रिपोर्ट") + ' <span class="mini-badge">' + escFn(r.targetType || "content") + '</span></div>' +
@@ -741,6 +780,11 @@
   };
 
   window.kcResolveUgcReport = function(repId, removeContent, targetType, targetId) {
+    // [v189 ADMIN-ONLY UGC RESOLVE]: Strictly require verified Admin before deleting/resolving reported content!
+    if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) {
+      if (typeof showToast === "function") showToast("🔒 यह अधिकार केवल सत्यापित एडमिन मण्डल को है");
+      return;
+    }
     if (!window.db || typeof ROOT_COL === "undefined" || !repId) return;
     var p = Promise.resolve();
     if (removeContent && targetId) {
@@ -748,8 +792,20 @@
         if (window.state && Array.isArray(state.poems)) state.poems = state.poems.filter(function(x) { return x && x.id !== targetId; });
         if (typeof cloudDeleteDoc === "function") p = cloudDeleteDoc("poems", targetId);
       } else if (targetType === "comment") {
-        if (window.state && Array.isArray(state.comments)) state.comments = state.comments.filter(function(x) { return x && x.id !== targetId && x.parentId !== targetId; });
-        if (typeof cloudDeleteDoc === "function") p = cloudDeleteDoc("comments", targetId);
+        var childIdsUgc = [];
+        if (window.state && Array.isArray(state.comments)) {
+          state.comments.forEach(function(x) { if (x && x.parentId === targetId && x.id) childIdsUgc.push(x.id); });
+          state.comments = state.comments.filter(function(x) { return x && x.id !== targetId && x.parentId !== targetId; });
+        }
+        var delCmtJobs = [];
+        if (typeof cloudDeleteDoc === "function") {
+          delCmtJobs.push(cloudDeleteDoc("comments", targetId));
+          childIdsUgc.forEach(function(cid) { delCmtJobs.push(cloudDeleteDoc("comments", cid)); });
+        }
+        delCmtJobs.push(db.collection(ROOT_COL).doc("comments").collection("items").where("parentId", "==", targetId).get().then(function(cs) {
+          if (cs && !cs.empty) return Promise.all(cs.docs.map(function(cd) { return cd.ref.delete().catch(function() {}); }));
+        }).catch(function() {}));
+        p = Promise.all(delCmtJobs);
       } else if (targetType === "video") {
         if (window.state && Array.isArray(state.videos)) state.videos = state.videos.filter(function(x) { return x && x.id !== targetId; });
         if (typeof cloudDeleteDoc === "function") p = cloudDeleteDoc("videos", targetId);
@@ -767,17 +823,12 @@
     });
   };
 
-  if (typeof window.renderAdminStudio === "function" && !window.renderAdminStudio._kcUgcHooked) {
-    var origAdm = window.renderAdminStudio;
-    window.renderAdminStudio = function() {
-      origAdm.apply(this, arguments);
-      try {
-        if (window.state && state.adminUnlocked && state.adminTab === "approvals") {
-          setTimeout(function() { window.kcLoadAdminUgcReports(false); }, 180);
-        }
-      } catch (e) {}
-    };
-    window.renderAdminStudio._kcUgcHooked = true;
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAdminStudio:after", "14_ugc_reports_loader", function() {
+      if (window.state && state.adminUnlocked && state.adminTab === "approvals") {
+        setTimeout(function() { window.kcLoadAdminUgcReports(false); }, 180);
+      }
+    }, 20);
   }
 })();
 

@@ -9,7 +9,7 @@
   var io = null;
 
   function fireImpressionForEl(el) {
-    if (!el || document.visibilityState !== "visible") return;
+    if (!el || !el.isConnected || document.visibilityState !== "visible") return;
     var type = el.getAttribute("data-kc-imp-type") || "";
     var id = el.getAttribute("data-kc-imp-id") || "";
     if (!type || !id) return;
@@ -86,7 +86,7 @@
   try {
     if (typeof MutationObserver !== "undefined") {
       var mo = new MutationObserver(scheduleScan);
-      ["tab-poems", "tab-kosh", "tab-poets", "manch-videos"].forEach(function(tid) {
+      ["tab-poems", "tab-kosh", "tab-poets", "manch-videos", "tab-sahitya", "tab-favorites"].forEach(function(tid) {
         var el = document.getElementById(tid);
         if (el) mo.observe(el, { childList: true, subtree: true });
       });
@@ -252,21 +252,27 @@
     } catch (e) {}
   }
 
-  document.addEventListener("visibilitychange", function() {
-    if (document.visibilityState === "visible") {
-      var m = document.getElementById("kc-notif-wizard-modal");
-      if (m && m.classList.contains("open")) {
-        setTimeout(function() {
-          renderNotifWizardBody();
-          var p = getWizardPermState();
-          if (p.allReady) {
-            if (typeof showToast === "function") showToast("🎉 सभी नोटिफिकेशन व कॉल अलर्ट 100% चालू हो गए ✓");
-            setTimeout(function() { window.kcDismissNotifWizard(true); }, 1100);
-          }
-        }, 350);
+  // [v203 FOCUS+VISIBILITY WIZARD REFRESH]: Immediately reflects Android 13+ permission dialog dismissal!
+  var _wizRefreshTmr13 = null;
+  function kcRefreshOpenNotifWizardNow() {
+    var m = document.getElementById("kc-notif-wizard-modal");
+    if (!m || !m.classList.contains("open")) return;
+    if (_wizRefreshTmr13) clearTimeout(_wizRefreshTmr13);
+    _wizRefreshTmr13 = setTimeout(function() {
+      _wizRefreshTmr13 = null;
+      renderNotifWizardBody();
+      var p = getWizardPermState();
+      if (p.allReady) {
+        if (typeof showToast === "function") showToast("🎉 सभी नोटिफिकेशन व कॉल अलर्ट 100% चालू हो गए ✓");
+        setTimeout(function() { window.kcDismissNotifWizard(true); }, 1100);
       }
-    }
+    }, 350);
+  }
+  document.addEventListener("visibilitychange", function() {
+    if (document.visibilityState === "visible") kcRefreshOpenNotifWizardNow();
   });
+  window.addEventListener("focus", kcRefreshOpenNotifWizardNow);
+  window.kcOnNativeNotifPermResult = function() { kcRefreshOpenNotifWizardNow(); };
 
   setTimeout(maybeAutoPromptWizard, 1500);
 })();
@@ -416,9 +422,11 @@
   function injectScholarlyCompendiumInVidhaTab() {
     var pane = document.getElementById("manch-matra");
     if (!pane) return;
+    // [v190 ENGLISH-SAFE VIDHA COMPENDIUM DETECT]: Use kcGetChhandHubState() / data-chhand-tab (works in English mode!)
     var activeSubBtn = pane.querySelector(".chhand-subbtn.active");
-    var subTxt = activeSubBtn ? activeSubBtn.textContent : "";
-    if (subTxt.indexOf("विधा") === -1) return;
+    var hubSt13 = (typeof window.kcGetChhandHubState === "function") ? window.kcGetChhandHubState() : null;
+    var activeTab13 = (hubSt13 && hubSt13.tab) || (activeSubBtn && activeSubBtn.getAttribute("data-chhand-tab")) || "";
+    if (activeTab13 !== "vidha") return;
     if (document.getElementById("kc-12sources-compendium-2554")) return;
 
     var hostWrap = document.getElementById("kc-deep-vidha-guide-2544") || pane;
@@ -473,10 +481,8 @@
     hostWrap.appendChild(box);
   }
 
-  var _prevRenderMatra2554 = window.renderMatraPane;
-  if (typeof _prevRenderMatra2554 === "function") {
-    window.renderMatraPane = function() {
-      _prevRenderMatra2554();
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderMatraPane:after", "13_prosody_pillar_bar", function() {
       var gBox = document.getElementById("kc-ganak-v46-box");
       var sel = document.getElementById("matra-target-select");
       if (gBox && sel && !document.getElementById("kc-prosody-pillar-bar-2554")) {
@@ -494,7 +500,7 @@
       }
       applyPillarFilterToGanakaUI();
       injectScholarlyCompendiumInVidhaTab();
-    };
+    }, 70);
   }
 })();
 
@@ -549,7 +555,7 @@
       def: "आठ सगण के अंत में एक गुरु जुड़ने से 25 वर्णों का सुन्दरी सवैया बनता है।",
       rule: "• प्रति चरण 25 वर्ण (दुर्मिल सवैया + 1 गुरु)।",
       workLabel: "शास्त्रीय लक्षण",
-      workText: "हरि नाम सुधा रस पान करो, मन मंदिर में सुख दीप जले गा।\nमधु गीत गुँजे नव प्रात खिले, उर आँगन में नव फूल खिले गा॥",
+      workText: "हरि नाम सुधा रस पान करो, मन मंदिर में सुख दीप जलेगा।\nमधु गीत गुँजे नव प्रात खिले, उर आँगन में नव फूल खिलेगा॥",
       poet: "छन्दार्णव पिंगल परंपरा"
     },
     {
@@ -758,11 +764,9 @@
   }
 
   // 3. Ensure ALL 11 new classical Varnik chhands + 14 Vachik Maapni meters appear inside matra-target-select dropdown!
-  var _prevRender2579 = window.renderMatraPane;
-  if (typeof _prevRender2579 === "function") {
-    window.renderMatraPane = function() {
-      var _savedTgt2579 = (window.state && state.matraTargetChhand) || "auto";
-      _prevRender2579();
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderMatraPane:after", "13_extra_varnik_vachik", function(ctx) {
+      var _savedTgt2579 = (ctx && ctx.savedTarget) || (window.state && state.matraTargetChhand) || "auto";
       var sel = document.getElementById("matra-target-select");
       if (sel && !sel.dataset.v2579VarnikAdded) {
         var tgt = _savedTgt2579 || (window.state && state.matraTargetChhand) || "auto";
@@ -813,6 +817,6 @@
           }
         }
       }
-    };
+    }, 80);
   }
 })();

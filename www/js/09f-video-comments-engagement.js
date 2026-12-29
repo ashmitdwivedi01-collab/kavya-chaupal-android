@@ -70,6 +70,7 @@
     var likedBy = Array.isArray(c.likedBy) ? c.likedBy.slice() : [];
     var already = (likedBy.indexOf(actor) !== -1) || !!localLikes[commentId];
 
+    var deltaC = already ? -1 : 1;
     if (already) {
       likedBy = likedBy.filter(function(u) { return u !== actor; });
       delete localLikes[commentId];
@@ -82,8 +83,13 @@
     c.likedBy = likedBy;
     saveJsonSet(CMT_LIKE_KEY, localLikes);
     if (typeof saveLocalCache === "function") saveLocalCache();
-    if (typeof cloudSaveDoc === "function") {
-      cloudSaveDoc("comments", c.id, c);
+    // [v202 ATOMIC COMMENT LIKE]: Never overwrite full comment doc — use FieldValue.increment + arrayUnion/arrayRemove!
+    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
+      var fv = firebase.firestore.FieldValue;
+      db.collection(ROOT_COL).doc("comments").collection("items").doc(c.id).set({
+        likes: fv.increment(deltaC),
+        likedBy: already ? fv.arrayRemove(actor) : fv.arrayUnion(actor)
+      }, { merge: true }).catch(function() {});
     }
     if (targetType === "video") {
       kcRenderVideoEngagementBox(targetId);
@@ -101,17 +107,66 @@
     }
   };
 
+  // [v234 END-TO-END COMMENT & REPLY NOTIFICATIONS]: Dispatches targeted in-app + FCM push notifications to poet & parent commenter (zero self-notify, zero global spam!)
+  function kcDispatchCommentNotification(isReply, targetType, targetId, authorName, txt, parentCmt) {
+    try {
+      if (typeof pushNotification !== "function") return;
+      var myEm = String((window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+      var previewTxt = authorName + ": " + (txt.length > 72 ? (txt.slice(0, 70) + "…") : txt);
+      if (targetType === "video") {
+        var vidObj = (window.state && Array.isArray(state.videos)) ? state.videos.find(function(x) { return x && x.id === targetId; }) : null;
+        var vidTitle = (vidObj && vidObj.title) ? vidObj.title : "काव्य चौपाल वीडियो";
+        var vidKey = "vid:" + targetId;
+        var parentEmV = (isReply && parentCmt && parentCmt.authorEmail) ? String(parentCmt.authorEmail).toLowerCase().trim() : "";
+        if (isReply && parentEmV && parentEmV !== myEm) {
+          pushNotification("↩️ वीडियो टिप्पणी पर प्रत्युत्तर: “" + vidTitle + "”", previewTxt, "comment_reply", vidKey, [parentEmV]);
+        }
+        var vidOwnerEm = (vidObj && (vidObj.ownerEmail || vidObj.email)) ? String(vidObj.ownerEmail || vidObj.email).toLowerCase().trim() : "";
+        if (vidOwnerEm && vidOwnerEm !== myEm && vidOwnerEm !== parentEmV) {
+          pushNotification(isReply ? ("💬 वीडियो पर टिप्पणी-प्रत्युत्तर: “" + vidTitle + "”") : ("💬 वीडियो पर नई टिप्पणी: “" + vidTitle + "”"), previewTxt, isReply ? "comment_reply" : "comment", vidKey, [vidOwnerEm]);
+        }
+        return;
+      }
+      var poemObj = (window.state && Array.isArray(state.poems)) ? state.poems.find(function(x) { return x && x.id === targetId; }) : null;
+      if (!poemObj) return;
+      var pTitle = poemObj.title || "रचना";
+      var ownerEms = (typeof window.kcResolvePoemOwnerEmails === "function")
+        ? window.kcResolvePoemOwnerEmails(poemObj)
+        : ((typeof window.kcResolvePoemOwnerEmail === "function" && window.kcResolvePoemOwnerEmail(poemObj)) ? [window.kcResolvePoemOwnerEmail(poemObj)] : []);
+      if (isReply) {
+        var parentEm = (parentCmt && parentCmt.authorEmail) ? String(parentCmt.authorEmail).toLowerCase().trim() : "";
+        if (parentEm && parentEm !== myEm) {
+          pushNotification("↩️ आपकी टिप्पणी पर प्रत्युत्तर: “" + pTitle + "”", previewTxt, "comment_reply", targetId, [parentEm]);
+        }
+        var remOwners = ownerEms.filter(function(e) { return e && e !== myEm && e !== parentEm; });
+        if (remOwners.length) {
+          pushNotification("💬 आपकी रचना पर टिप्पणी-प्रत्युत्तर: “" + pTitle + "”", previewTxt, "comment_reply", targetId, remOwners);
+        }
+      } else {
+        var targets = ownerEms.filter(function(e) { return e && e !== myEm; });
+        if (targets.length) {
+          pushNotification("💬 रचना पर नई टिप्पणी: “" + pTitle + "”", previewTxt, "comment", targetId, targets);
+        }
+      }
+    } catch (eNotif) {}
+  }
+
   window.kcSubmitCommentReply = function(parentId, targetType, targetId) {
     if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
     var inp = document.getElementById("kc-reply-inp-" + parentId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया प्रत्युत्तर लिखें"); return; }
+    var dispNm = getMyDisplayName();
+    var parentCmt = (state.comments || []).find(function(x) { return x && x.id === parentId; }) || null;
+    var poemRef = (targetType !== "video" && state.poems) ? state.poems.find(function(x) { return x && x.id === targetId; }) : null;
     var id = "cmt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     var item = {
       id: id,
       poemId: targetType === "video" ? ("vid:" + targetId) : targetId,
+      poemTitle: poemRef ? (poemRef.title || "") : "",
       parentId: parentId,
-      author: getMyDisplayName(),
+      author: dispNm,
+      authorName: dispNm,
       authorEmail: (state.currentUser && state.currentUser.email) || "",
       text: txt,
       likes: 0,
@@ -120,7 +175,11 @@
     };
     state.comments.unshift(item);
     activeReplyTargetId = "";
-    if (typeof cloudSaveDoc === "function") cloudSaveDoc("comments", id, item);
+    if (targetType !== "video" && typeof recordPoemView === "function") { try { recordPoemView(targetId, "interact"); } catch (eV) {} }
+    var saveP = (typeof cloudSaveDoc === "function") ? Promise.resolve(cloudSaveDoc("comments", id, item)) : Promise.resolve(true);
+    saveP.then(function() {
+      kcDispatchCommentNotification(true, targetType, targetId, dispNm, txt, parentCmt);
+    });
     vToast("↩️ प्रत्युत्तर प्रकाशित हुआ ✓");
     if (targetType === "video") {
       kcRenderVideoEngagementBox(targetId);
@@ -134,12 +193,16 @@
     var inp = document.getElementById(inputId);
     var txt = inp ? inp.value.trim() : "";
     if (!txt) { vToast("कृपया टिप्पणी लिखें"); return; }
+    var dispNm = getMyDisplayName();
+    var poemRef = (targetType !== "video" && state.poems) ? state.poems.find(function(x) { return x && x.id === targetId; }) : null;
     var id = "cmt_" + Date.now() + "_" + Math.floor(Math.random() * 999);
     var item = {
       id: id,
       poemId: targetType === "video" ? ("vid:" + targetId) : targetId,
+      poemTitle: poemRef ? (poemRef.title || "") : "",
       parentId: "",
-      author: getMyDisplayName(),
+      author: dispNm,
+      authorName: dispNm,
       authorEmail: (state.currentUser && state.currentUser.email) || "",
       text: txt,
       likes: 0,
@@ -148,7 +211,11 @@
     };
     state.comments.unshift(item);
     if (inp) inp.value = "";
-    if (typeof cloudSaveDoc === "function") cloudSaveDoc("comments", id, item);
+    if (targetType !== "video" && typeof recordPoemView === "function") { try { recordPoemView(targetId, "interact"); } catch (eV) {} }
+    var saveP = (typeof cloudSaveDoc === "function") ? Promise.resolve(cloudSaveDoc("comments", id, item)) : Promise.resolve(true);
+    saveP.then(function() {
+      kcDispatchCommentNotification(false, targetType, targetId, dispNm, txt, null);
+    });
     vToast("💬 टिप्पणी सहेजी गई ✓");
     if (targetType === "video") {
       kcRenderVideoEngagementBox(targetId);
@@ -158,22 +225,34 @@
   };
 
   window.kcDeleteRichComment = function(commentId, targetType, targetId) {
-    var delIds = (state.comments || []).filter(function(x) {
-      return x && (x.id === commentId || x.parentId === commentId);
-    }).map(function(x) { return x.id; });
-    if (delIds.indexOf(commentId) === -1) delIds.push(commentId);
-    state.comments = (state.comments || []).filter(function(x) {
-      return x && x.id !== commentId && x.parentId !== commentId;
-    });
-    if (typeof cloudDeleteDoc === "function") {
-      delIds.forEach(function(cid) { cloudDeleteDoc("comments", cid); });
-    }
-    vToast("टिप्पणी हटाई गई");
-    if (targetType === "video") {
-      kcRenderVideoEngagementBox(targetId);
-    } else {
-      kcEnhancePoemCommentsInReader(targetId);
-    }
+    if (!commentId) return;
+    // [v202 COMMENT DELETE AUTH & CONFIRM]: Enforce isAdmin || isAuthor & kcConfirmAction!
+    var cObj = (state.comments || []).find(function(x) { return x && x.id === commentId; });
+    var isAdmC = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) || !!(state && state.adminUnlocked);
+    var curEmC = (state && state.currentUser && state.currentUser.email) ? String(state.currentUser.email).toLowerCase().trim() : "";
+    var isAuthC = !!(cObj && cObj.authorEmail && curEmC && String(cObj.authorEmail).toLowerCase().trim() === curEmC);
+    if (!isAdmC && !isAuthC) { vToast("🔒 आप केवल अपनी स्वयं की टिप्पणी हटा सकते हैं"); return; }
+    var _doDelRich = function() {
+      var delIds = (state.comments || []).filter(function(x) {
+        return x && (x.id === commentId || x.parentId === commentId);
+      }).map(function(x) { return x.id; });
+      if (delIds.indexOf(commentId) === -1) delIds.push(commentId);
+      state.comments = (state.comments || []).filter(function(x) {
+        return x && x.id !== commentId && x.parentId !== commentId;
+      });
+      if (typeof cloudDeleteDoc === "function") {
+        delIds.forEach(function(cid) { cloudDeleteDoc("comments", cid); });
+      }
+      vToast("टिप्पणी हटाई गई");
+      if (targetType === "video") {
+        kcRenderVideoEngagementBox(targetId);
+      } else {
+        kcEnhancePoemCommentsInReader(targetId);
+      }
+    };
+    if (typeof window.kcConfirmAction === "function") {
+      window.kcConfirmAction("🗑️ टिप्पणी हटाएँ", "क्या आप इस टिप्पणी (व इसके प्रत्युत्तर) को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", _doDelRich);
+    } else { _doDelRich(); }
   };
 
   function buildThreadedCommentsHTML(targetType, targetId, inputId) {
@@ -194,7 +273,7 @@
 
       return '<div class="kc-cmt-v1640-item">' +
         '<div class="comment-head">' +
-          '<span class="comment-author">' + (isReply ? "↳ " : "") + vEsc(c.author || "पाठक") + '</span>' +
+          '<span class="comment-author">' + (isReply ? "↳ " : "") + vEsc(c.author || c.authorName || "पाठक") + '</span>' +
           '<span class="comment-time">' + vEsc(formatRelTimeHi(c.createdAt)) + '</span>' +
         '</div>' +
         '<div class="comment-body">' + vEsc(c.text) + '</div>' +
@@ -212,7 +291,7 @@
         '</div>' +
         (!isReply && activeReplyTargetId === c.id
           ? '<div class="kc-cmt-reply-box">' +
-              '<input id="kc-reply-inp-' + vEsc(c.id) + '" type="text" placeholder="@' + vEsc(c.author || "पाठक") + ' को प्रत्युत्तर लिखें..." onkeydown="if(event.key===\'Enter\')kcSubmitCommentReply(\'' + vEsc(c.id) + '\',\'' + targetType + '\',\'' + vEsc(targetId) + '\')" style="flex:1; padding:7px 10px; border-radius:10px; border:1px solid var(--gold); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:12.5px;" />' +
+              '<input id="kc-reply-inp-' + vEsc(c.id) + '" type="text" placeholder="@' + vEsc(c.author || c.authorName || "पाठक") + ' को प्रत्युत्तर लिखें..." onkeydown="if(event.key===\'Enter\')kcSubmitCommentReply(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))" style="flex:1; padding:7px 10px; border-radius:10px; border:1px solid var(--gold); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:12.5px;" />' +
               '<button type="button" class="sm-btn" style="background:var(--primary); color:#FFF9EC;" onclick="kcSubmitCommentReply(kcSafeDec(\'' + kcSafeArg(c.id) + '\'),\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'))">भेजें</button>' +
             '</div>'
           : '') +
@@ -227,7 +306,7 @@
         '<strong style="color:var(--primary); font-size:14px;">💬 टिप्पणियाँ एवं प्रत्युत्तर (' + all.length + ')</strong>' +
       '</div>' +
       '<div style="display:flex; gap:6px; margin-bottom:10px;">' +
-        '<input id="' + inputId + '" type="text" placeholder="अपनी दाद, भाव या टिप्पणी लिखें..." onkeydown="if(event.key===\'Enter\')kcPostRichComment(\'' + targetType + '\',\'' + vEsc(targetId) + '\',\'' + inputId + '\')" style="flex:1; padding:8px 11px; border-radius:11px; border:1.5px solid var(--border); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:13px;" />' +
+        '<input id="' + inputId + '" type="text" placeholder="अपनी दाद, भाव या टिप्पणी लिखें..." onkeydown="if(event.key===\'Enter\')kcPostRichComment(\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'),\'' + inputId + '\')" style="flex:1; padding:8px 11px; border-radius:11px; border:1.5px solid var(--border); background:var(--bg-elevated); color:var(--text); font-family:inherit; font-size:13px;" />' +
         '<button type="button" class="action-btn primary" style="padding:8px 13px; font-size:12.5px;" onclick="kcPostRichComment(\'' + targetType + '\',kcSafeDec(\'' + kcSafeArg(targetId) + '\'),\'' + inputId + '\')">भेजें</button>' +
       '</div>' +
       (roots.length
@@ -239,20 +318,7 @@
   function kcEnhancePoemCommentsInReader(poemId) {
     var bodyEl = document.getElementById("reader-body");
     if (!bodyEl || !poemId) return;
-    // Also add reading time badge if not present
-    var poem = (state.poems || []).find(function(p) { return p.id === poemId; });
-    if (poem && !document.getElementById("kc-read-time-pill")) {
-      var words = String(poem.content || "").trim().split(/\s+/).filter(Boolean).length;
-      var mins = Math.max(1, Math.round(words / 110));
-      var paper = bodyEl.querySelector(".kc-royal-paper, .reader-paper");
-      if (paper) {
-        var pill = document.createElement("div");
-        pill.id = "kc-read-time-pill";
-        pill.style.cssText = "text-align:center; font-size:11.5px; color:var(--text-muted); margin-bottom:6px;";
-        pill.textContent = "⏱️ अनुमानित पाठ-समय: " + mins + " मिनट • " + words + " शब्द";
-        paper.insertBefore(pill, paper.firstChild);
-      }
-    }
+    /* [v202 DEDUPE]: Removed duplicate reading-time badge (08 already renders reading time inside .kc-royal-paper) */
     var oldSec = bodyEl.querySelector(".comments-section");
     var holder = document.getElementById("kc-rich-poem-comments-holder");
     if (!holder) {
@@ -267,6 +333,7 @@
     }
     holder.innerHTML = buildThreadedCommentsHTML("poem", poemId, "kc-rich-poem-cmt-inp");
   }
+  window.kcRefreshPoemCommentsInReader = kcEnhancePoemCommentsInReader;
 
   /* =========================================================================
      2. VIDEO VIEWS COUNTER, LIKES, SHARE & COMMENTS
@@ -291,7 +358,9 @@
     var v = (state.videos || []).find(function(x) { return x.id === videoId; });
     if (!v) return;
     var localV = loadJsonSet(VID_LIKE_KEY);
-    if (localV[videoId]) {
+    var wasLikedV = !!localV[videoId];
+    var deltaV = wasLikedV ? -1 : 1;
+    if (wasLikedV) {
       delete localV[videoId];
       v.likes = Math.max(0, Number(v.likes || 1) - 1);
     } else {
@@ -300,7 +369,11 @@
     }
     saveJsonSet(VID_LIKE_KEY, localV);
     if (typeof saveLocalCache === "function") saveLocalCache();
-    if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", videoId, v);
+    // [v202 ATOMIC VIDEO LIKE]: Increment likes atomically via FieldValue.increment (NEVER overwrite live views via cloudSaveDoc!)
+    if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
+      db.collection(ROOT_COL).doc("videos").collection("items").doc(videoId)
+        .set({ likes: firebase.firestore.FieldValue.increment(deltaV) }, { merge: true }).catch(function() {});
+    }
     kcRenderVideoEngagementBox(videoId);
   };
 
@@ -355,8 +428,9 @@
     var cards = pane.querySelectorAll(".video-card");
     cards.forEach(function(card, idx) {
       if (card.querySelector(".kc-vid-card-views-pill")) return;
-      var vidAttr = card.getAttribute("data-vid-id") || "";
-      var v = vidAttr ? state.videos.find(function(x) { return x && x.id === vidAttr; }) : state.videos[idx];
+      var vidAttr = card.getAttribute("data-vid-id") || card.getAttribute("data-kc-imp-id") || "";
+      if (!vidAttr) return;
+      var v = state.videos.find(function(x) { return x && x.id === vidAttr; });
       if (!v) return;
       card.setAttribute("data-kc-imp-type", "video");
       card.setAttribute("data-kc-imp-id", v.id);
@@ -372,13 +446,7 @@
     });
   }
 
-  /* =========================================================================
-     3. SWAR-SABHA ARCHIVE (विगत स्वर-सभाएँ अभिलेखागार)
-     ========================================================================= */
-  var archivedSabhas = [];
-  function initSwarSabhaArchiveSync() {
-    /* [v25.29] Retired: Swar-Sabha v24 loads archivedRooms cleanly on-demand with 0 boot reads */
-  }
+  /* [v202 CLEANUP]: Removed retired dead v22 Swar-Sabha archive block (archivedSabhas/initSwarSabhaArchiveSync/injectSwarSabhaArchiveInLobby) */
 
   function injectSwarSabhaArchiveInLobby() {
     if (window.__KC_SWARSABHA_PRO_V2200__) return;
@@ -426,21 +494,16 @@
     }, 70);
   }
 
-  var _origOpenVideoPlayer = window.openVideoPlayer;
-  if (typeof _origOpenVideoPlayer === "function") {
-    window.openVideoPlayer = function(videoId) {
-      recordVideoViewCount(videoId);
-      _origOpenVideoPlayer.apply(this, arguments);
-      setTimeout(function() { kcRenderVideoEngagementBox(videoId); }, 80);
-    };
-  }
-
-  var _origRenderVideosPane = window.renderVideosPane;
-  if (typeof _origRenderVideosPane === "function") {
-    window.renderVideosPane = function() {
-      _origRenderVideosPane.apply(this, arguments);
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("openVideoPlayer:after", "09f_video_engagement_box", function(ctx) {
+      var vid = ctx && ctx.videoId;
+      if (!vid) return;
+      if (ctx && ctx.isLiveFallback) recordVideoViewCount(vid);
+      setTimeout(function() { kcRenderVideoEngagementBox(vid); }, 80);
+    }, 20);
+    window.KC_LIFECYCLE.register("renderVideosPane:after", "09f_video_views_pills", function() {
       setTimeout(kcInjectViewsOnVideoCards, 60);
-    };
+    }, 20);
   }
 
   /* Legacy v22 openSwarSabhaLobby wrapper retired cleanly in v78 */

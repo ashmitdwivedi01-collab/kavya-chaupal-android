@@ -83,7 +83,10 @@ var MOOD_OPTIONS = [
 ];
 
 var ROLE_OPTIONS = [
-  "कवि", "कवयित्री", "गीतकार", "ग़ज़लकार", "दोहाकार", "नवगीतकार", "छंदकार", "कहानीकार / लेखक", "साहित्य प्रेमी पाठक"
+  "कवि", "कवयित्री", "गीतकार", "ग़ज़लकार", "दोहाकार", "नवगीतकार", "छंदकार", "कहानीकार / लेखक", "समीक्षक / साहित्यकार"
+];
+var READER_ROLE_OPTIONS = [
+  "साहित्य प्रेमी पाठक", "काव्य रसिक / श्रोता", "साहित्य विद्यार्थी", "समीक्षक / पाठक"
 ];
 
 var LOCATION_TREE = {
@@ -1460,8 +1463,9 @@ function initFirebaseSync() {
     cloudStatus = "live";
     updateSyncUI();
     var nextSettings = Object.assign({}, DEFAULT_SETTINGS, data, { socials: Object.assign({}, DEFAULT_SETTINGS.socials, data.socials || {}) });
-    var nextSig = window.kcFastHash(JSON.stringify({ n: nextSettings.appName, t: nextSettings.tagline, s: data.chaupalSahityaIds || [], sp: data.chaupalSahityaPoets || [], w: nextSettings.pushWebhookUrl || "" }));
+    var nextSig = window.kcFastHash(JSON.stringify({ n: nextSettings.appName, t: nextSettings.tagline, s: data.chaupalSahityaIds || [], sp: data.chaupalSahityaPoets || [], w: nextSettings.pushWebhookUrl || "", rc: nextSettings.remoteConfig || null }));
     state.settings = nextSettings;
+    if (typeof window.kcApplyRemoteConfigNow === "function") window.kcApplyRemoteConfigNow();
     if (Array.isArray(data.chaupalSahityaIds)) state.chaupalSahityaIds = data.chaupalSahityaIds;
     if (Array.isArray(data.chaupalSahityaPoets)) state.chaupalSahityaPoets = data.chaupalSahityaPoets;
     saveLocalCache();
@@ -1585,6 +1589,8 @@ function initFirebaseSync() {
           }
         }
         if (Array.isArray(d.shabdakosh) && d.shabdakosh.length) {
+          // [v201 DETERMINISTIC DICT READY GATE]: Buffer cloud words if 06 has not hydrated yet so verified entries are NEVER clobbered!
+          window.__KC_PENDING_CLOUD_SHABDAKOSH__ = d.shabdakosh;
           if (typeof window.kcApplyCloudShabdakosh === "function") {
             try { window.kcApplyCloudShabdakosh(d.shabdakosh); } catch (e) {}
           }
@@ -1694,7 +1700,9 @@ function initFirebaseSync() {
       // [v136 INSTANT KV UPSERT]: When saving a poem/poet/event/video/ebook, immediately upsert into Worker KV backup so 0 new poems are ever lost!
       if (upsertDoc && typeof upsertDoc === "object" && upsertDoc.id) {
         var slimUp = {};
+        var _privKeysPurge = { adminPin: 1, fcmToken: 1, mobile: 1, deviceToken: 1, pushToken: 1, password: 1, hostSecret: 1 };
         Object.keys(upsertDoc).forEach(function(uk) {
+          if (_privKeysPurge[uk]) return;
           var uv = upsertDoc[uk];
           if (typeof uv === "string" && uv.indexOf("data:") === 0 && uv.length > 4096) return;
           slimUp[uk] = uv;
@@ -1711,9 +1719,16 @@ function initFirebaseSync() {
     } catch (e) {}
   };
 
+  var _kcSocialSyncEmail = "";
   window.kcEnsureSocialLiveSync = function() {
     if (_kcSocialDetachTimer) { clearTimeout(_kcSocialDetachTimer); _kcSocialDetachTimer = null; }
-    if (_kcSocialUnsubs.length) return;
+    var curEmSoc = (state.currentUser && state.currentUser.email) ? String(state.currentUser.email).toLowerCase().trim() : "";
+    if (_kcSocialUnsubs.length && _kcSocialSyncEmail === curEmSoc) return;
+    if (_kcSocialUnsubs.length) {
+      _kcSocialUnsubs.forEach(function(fn) { try { fn(); } catch (e) {} });
+      _kcSocialUnsubs = [];
+    }
+    _kcSocialSyncEmail = curEmSoc;
     var bindLive = function(colName, stateKey, sortField, lim, useServerOrder) {
       var q = rootRef.doc(colName).collection("items");
       if (lim && useServerOrder && sortField) q = q.orderBy(sortField, "desc").limit(lim);
@@ -1727,9 +1742,42 @@ function initFirebaseSync() {
       }, function() {});
       _kcSocialUnsubs.push(unsub);
     };
-    // [v122 MASTER ARCH — SOCIAL QUOTA SHIELD]: 85 live docs instead of 520 (84% read savings);
-    // social_permissions loaded as 1-shot (debounced 3 min -> 100% privacy rules intact!); social_users comes FREE from Edge /catalog/extra!
-    bindLive("social_chats", "socialChats", "createdAt", 40, true);
+    // [v201 SCOPED DM & GROUP SYNC]: Separates group traffic from private 1-on-1 DMs (zero other-user DM leak, zero 40-msg DM eviction, zero composite index needed!)
+    var _socChatBuckets = { grp: [], dmPart: [], dmSent: [], dmRecv: [] };
+    var _flushSocialChatBuckets = function() {
+      var byId = {};
+      var allB = [].concat(_socChatBuckets.grp, _socChatBuckets.dmPart, _socChatBuckets.dmSent, _socChatBuckets.dmRecv);
+      allB.forEach(function(m) { if (m && m.id) byId[m.id] = m; });
+      var merged = Object.keys(byId).map(function(k) { return byId[k]; });
+      kcApplyListIntoState("socialChats", merged, "createdAt");
+    };
+    var chatsCol = rootRef.doc("social_chats").collection("items");
+    _kcSocialUnsubs.push(chatsCol.where("scope", "==", "group").limit(40).onSnapshot(function(snap) {
+      var arr = [];
+      snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
+      _socChatBuckets.grp = arr;
+      _flushSocialChatBuckets();
+    }, function() {}));
+    if (curEmSoc) {
+      _kcSocialUnsubs.push(chatsCol.where("participants", "array-contains", curEmSoc).limit(50).onSnapshot(function(snap) {
+        var arr = [];
+        snap.forEach(function(d) { arr.push(Object.assign({ id: d.id }, d.data() || {})); });
+        _socChatBuckets.dmPart = arr;
+        _flushSocialChatBuckets();
+      }, function() {}));
+      _kcSocialUnsubs.push(chatsCol.where("senderEmail", "==", curEmSoc).limit(30).onSnapshot(function(snap) {
+        var arr = [];
+        snap.forEach(function(d) { var dt = d.data() || {}; if (dt.scope !== "group") arr.push(Object.assign({ id: d.id }, dt)); });
+        _socChatBuckets.dmSent = arr;
+        _flushSocialChatBuckets();
+      }, function() {}));
+      _kcSocialUnsubs.push(chatsCol.where("receiverEmail", "==", curEmSoc).limit(30).onSnapshot(function(snap) {
+        var arr = [];
+        snap.forEach(function(d) { var dt = d.data() || {}; if (dt.scope !== "group") arr.push(Object.assign({ id: d.id }, dt)); });
+        _socChatBuckets.dmRecv = arr;
+        _flushSocialChatBuckets();
+      }, function() {}));
+    }
     bindLive("social_groups", "socialGroups", "createdAt", 25, false);
     bindLive("social_call_requests", "socialCallRequests", "createdAt", 20, false);
     if (!window._kcSocPermLoadedAt || (Date.now() - window._kcSocPermLoadedAt) > 180000) {
@@ -1780,6 +1828,22 @@ function initFirebaseSync() {
               if (idx >= 0) arrP[idx] = obj; else arrP.push(obj);
             });
             state.pendingPoets = arrP;
+          }
+        }).catch(function() {});
+        // [v187 MEMBER OWN MESSAGES SYNC]: Fetch only this member's own messages (limit 30, 0 global scan!) so replies survive restarts & 2nd phones!
+        rootRef.doc("messages").collection("items").where("senderEmail", "==", myEmC).limit(30).get().then(function(sm) {
+          if (sm && !sm.empty) {
+            var arrM = Array.isArray(state.messages) ? state.messages.slice() : [];
+            sm.forEach(function(dm) {
+              var objM = Object.assign({ id: dm.id }, dm.data() || {});
+              var idxM = arrM.findIndex(function(x) { return x && x.id === objM.id; });
+              if (idxM >= 0) arrM[idxM] = objM; else arrM.push(objM);
+            });
+            arrM.sort(function(a, b) { return (Number(b && b.createdAt) || 0) - (Number(a && a.createdAt) || 0); });
+            state.messages = arrM;
+            if (state.activeTab === "corner" && typeof renderMyCorner === "function") {
+              try { renderMyCorner(); } catch (eRm) {}
+            }
           }
         }).catch(function() {});
       }
@@ -2001,10 +2065,10 @@ function initFirebaseSync() {
             if (nd.createdAt && (nowMs - Number(nd.createdAt) < 120000)) {
               var nt = String(nd.type || "").toLowerCase();
               if (_kcNotifFirstSnapDone) {
-                var _isBgOrPersonal = (document.visibilityState !== "visible") || (nt === "approval" || nt === "reply" || nt === "admin_edit");
+                var _isBgOrPersonal = (document.visibilityState !== "visible") || (nt === "approval" || nt === "reply" || nt === "admin_edit" || nt === "comment" || nt === "comment_reply" || nt === "daad");
                 if (_isBgOrPersonal) triggerDeviceSystemNotification(nd);
                 if (nt === "poem" || nt === "admin_edit" || nt === "poet") needLiveCorePull = true;
-                else if (nt === "event" || nt === "video" || nt === "ebook") needLiveExtraPull = true;
+                else if (nt === "event" || nt === "video" || nt === "ebook" || nt === "comment" || nt === "comment_reply") needLiveExtraPull = true;
               }
             }
           }
@@ -2248,8 +2312,9 @@ function kcTryAdminWorkerSaveDoc(section, id, safeData) {
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
     var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
     var myEm = String((auth.currentUser && auth.currentUser.email) || (window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
-    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (section === "follows" ? (safeData.followerEmail || safeData.ownerEmail) : (section === "messages" ? (safeData.senderEmail || safeData.ownerEmail || safeData.email) : (safeData.ownerEmail || safeData.email || safeData.authorEmail))))) || "").toLowerCase().trim();
-    var memberAllowed = (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users" || section === "comments" || section === "messages" || section === "videos" || section === "follows");
+    var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (section === "follows" ? (safeData.followerEmail || safeData.ownerEmail) : ((section === "messages" || section === "notifications") ? (safeData.senderEmail || safeData.ownerEmail || safeData.email) : (safeData.ownerEmail || safeData.email || safeData.authorEmail))))) || "").toLowerCase().trim();
+    var _notifTgtOk = (section !== "notifications") || !!(safeData && (safeData.targetEmail || (Array.isArray(safeData.targetEmails) && safeData.targetEmails.length)));
+    var memberAllowed = _notifTgtOk && (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users" || section === "comments" || section === "messages" || section === "videos" || section === "follows" || section === "notifications");
     var myProfW = (myEm && typeof getPoetByEmail === "function") ? getPoetByEmail(myEm) : null;
     var profPrimEmW = String((myProfW && myProfW.ownerEmail) || "").toLowerCase().trim();
     var linkedOwnOk = !!(myEm && ((safeData && Array.isArray(safeData.linkedEmails) && safeData.linkedEmails.some(function(x) { return String(x || "").toLowerCase().trim() === myEm; })) || (docEm && profPrimEmW && docEm === profPrimEmW)));
@@ -2379,6 +2444,9 @@ window.kcClearRecentLocalSave = function(section, id) {
 };
 
 function cloudSaveDoc(section, id, data) {
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") {
+    window.KC_LIFECYCLE.emit("cloudSaveDoc:before", { section: section, id: id, data: data });
+  }
   saveLocalCache(section === "poems" || section === "pending_poems" || section === "poets" || section === "videos");
   var safeData = kcPrepareSafeFirestoreDoc(section, data);
   // Strip any accidental ephemeral blob: URL before writing to Firestore!
@@ -2402,11 +2470,24 @@ function cloudSaveDoc(section, id, data) {
     });
   }
   var rootRef = db.collection(ROOT_COL);
+  // [v201 COUNTER-SAFE MERGE SAVE]: Always merge poems/videos/events/ebooks & omit stale views/daad counters on existing-doc updates!
+  var mergeSections = { poets: 1, admins: 1, social_users: 1, fcm_tokens: 1, poems: 1, videos: 1, events: 1, ebooks: 1 };
+  var fsPayload = safeData;
+  if ((section === "poems" || section === "videos" || section === "events" || section === "ebooks") && safeData && typeof safeData === "object") {
+    var isBrandNewDoc = !safeData.createdAt || (Date.now() - Number(safeData.createdAt || 0)) < 15000;
+    if (!isBrandNewDoc && !safeData._forceOverwriteCounters) {
+      fsPayload = Object.assign({}, safeData);
+      delete fsPayload.views;
+      delete fsPayload.daad;
+      delete fsPayload.likes;
+      delete fsPayload.viewCount;
+    }
+  }
   var writeP = (section === "settings" || section === "competition")
-    ? rootRef.doc(section).set(safeData, { merge: true })
-    : ((section === "poets" || section === "admins" || section === "social_users" || section === "fcm_tokens")
-        ? rootRef.doc(section).collection("items").doc(id).set(safeData, { merge: true })
-        : rootRef.doc(section).collection("items").doc(id).set(safeData));
+    ? rootRef.doc(section).set(fsPayload, { merge: true })
+    : (mergeSections[section]
+        ? rootRef.doc(section).collection("items").doc(id).set(fsPayload, { merge: true })
+        : rootRef.doc(section).collection("items").doc(id).set(fsPayload));
 
   // Hard 6-second timeout guard so stalled mobile WebChannel NEVER freezes any Save/Update button!
   var racedP = new Promise(function(resolve, reject) {
@@ -2524,13 +2605,18 @@ var _kcCallNotifPulseTimer = null;
 var _notifiedAlertIds = {};
 
 function triggerDeviceSystemNotification(notifItem) {
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("triggerDeviceSystemNotification:before", { notifItem: notifItem });
   if (!notifItem || !notifItem.id) return;
   if (_notifiedAlertIds[notifItem.id]) return;
   if (state.readNotifIds && state.readNotifIds.indexOf(notifItem.id) !== -1) return;
   var myEmail = (state.currentUser && state.currentUser.email || "").toLowerCase().trim();
-  var tgt = (notifItem.targetEmail || "").toLowerCase().trim();
-  if (tgt && (!myEmail || tgt !== myEmail)) return;
-  if (!tgt && !myEmail) return;
+  var excl = String(notifItem.excludeEmail || "").toLowerCase().trim();
+  if (excl && myEmail && excl === myEmail) return;
+  var tgt = String(notifItem.targetEmail || "").toLowerCase().trim();
+  var tgtArr = Array.isArray(notifItem.targetEmails) ? notifItem.targetEmails.map(function(x) { return String(x || "").toLowerCase().trim(); }).filter(Boolean) : [];
+  if (tgt && tgtArr.indexOf(tgt) === -1) tgtArr.unshift(tgt);
+  if (tgtArr.length && (!myEmail || tgtArr.indexOf(myEmail) === -1)) return;
+  if (!tgtArr.length && !myEmail) return;
   _notifiedAlertIds[notifItem.id] = true;
 
   try {
@@ -2579,29 +2665,7 @@ function triggerDeviceSystemNotification(notifItem) {
   } catch (e) {}
 }
 
-function enableDevicePushNotifications() {
-  if (!("Notification" in window)) {
-    showToast("आपके ब्राउज़र में सिस्टम नोटिफिकेशन समर्थित नहीं है");
-    return;
-  }
-  Notification.requestPermission().then(function(perm) {
-    if (perm === "granted") {
-      showToast("फ़ोन नोटिफिकेशन अनुमति चालू हो गई है 🔔✓");
-      triggerDeviceSystemNotification({
-        id: "test_" + Date.now(),
-        title: "काव्य चौपाल सूचनाएँ सक्रिय 🔔",
-        body: "अब रचना स्वीकृति, कॉल और संदेश की सूचना सीधे आपके फ़ोन पर आएगी।",
-        type: "info",
-        targetEmail: (state.currentUser && state.currentUser.email) || ""
-      });
-    } else {
-      showToast("फ़ोन अलर्ट व ईमेल अलर्ट सक्रिय हैं 🔔✉️");
-    }
-    renderTopAccountBar();
-    var nm = document.getElementById("notif-modal");
-    if (nm && nm.classList.contains("open")) renderNotificationsModal();
-  }).catch(function() {});
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy enableDevicePushNotifications() — single canonical owner: 11-auth-ota-admin-back.js */
 
 function queueEmailAlertInCloud(recipientEmail, subjectText, bodyText, refId) {
   var toEm = (recipientEmail || "").toLowerCase().trim();
@@ -2626,33 +2690,75 @@ function queueEmailAlertInCloud(recipientEmail, subjectText, bodyText, refId) {
   // [v86 Zero-Bloat Spark Shield] Dead `mail/` Firestore collection writes retired (no Blaze Trigger-Email extension); FCM v1 push handles all live alerts.
 }
 
-function kcResolvePoemOwnerEmail(poemObj) {
-  if (!poemObj) return "";
-  var em = String(poemObj.ownerEmail || poemObj.email || "").toLowerCase().trim();
-  if (em) return em;
-  if (poemObj.poet && typeof getAllPoetObjects === "function") {
-    var normFn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(s) { return String(s || "").trim().toLowerCase(); };
-    var pKey = normFn(poemObj.poet);
-    var pt = getAllPoetObjects().find(function(x) { return x && normFn(x.name) === pKey && (x.ownerEmail || x.email); });
-    if (pt) return String(pt.ownerEmail || pt.email || "").toLowerCase().trim();
+function kcResolvePoemOwnerEmails(poemObj) {
+  var out = [];
+  if (!poemObj) return out;
+  var addE = function(e) {
+    var c = String(e || "").toLowerCase().trim();
+    if (c && c.indexOf("@") !== -1 && out.indexOf(c) === -1) out.push(c);
+  };
+  addE(poemObj.ownerEmail); addE(poemObj.email); addE(poemObj.authorEmail);
+  var normFn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(s) { return String(s || "").trim().toLowerCase(); };
+  var pKey = poemObj.poet ? normFn(poemObj.poet) : "";
+  if (typeof getAllPoetObjects === "function") {
+    var pts = getAllPoetObjects();
+    var pt = pts.find(function(x) {
+      if (!x) return false;
+      var xe = String(x.ownerEmail || x.email || "").toLowerCase().trim();
+      if (out.length && xe && out.indexOf(xe) !== -1) return true;
+      if (out.length && Array.isArray(x.linkedEmails) && x.linkedEmails.some(function(le) { return out.indexOf(String(le || "").toLowerCase().trim()) !== -1; })) return true;
+      return !!(pKey && normFn(x.name) === pKey);
+    });
+    if (pt) {
+      addE(pt.ownerEmail); addE(pt.email);
+      if (Array.isArray(pt.linkedEmails)) pt.linkedEmails.forEach(addE);
+    }
   }
-  return "";
+  if (window.state && Array.isArray(state.admins) && (pKey || out.length)) {
+    state.admins.forEach(function(a) {
+      if (!a) return;
+      var ae = String(a.ownerEmail || a.email || "").toLowerCase().trim();
+      if ((pKey && normFn(a.name) === pKey) || (ae && out.indexOf(ae) !== -1)) {
+        addE(ae);
+        if (Array.isArray(a.linkedEmails)) a.linkedEmails.forEach(addE);
+      }
+    });
+  }
+  return out;
 }
+function kcResolvePoemOwnerEmail(poemObj) {
+  var list = kcResolvePoemOwnerEmails(poemObj);
+  return list.length ? list[0] : "";
+}
+window.kcResolvePoemOwnerEmails = kcResolvePoemOwnerEmails;
 window.kcResolvePoemOwnerEmail = kcResolvePoemOwnerEmail;
 
 function pushNotification(title, body, type, targetId, targetEmail) {
   var id = "notif_" + Date.now() + "_" + Math.floor(Math.random() * 999);
-  var normTarget = (targetEmail || "").toLowerCase().trim();
+  var nType = String(type || "info").trim();
   var senderEm = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
-  // Never send a targeted notification to yourself (except missed_call local log)
-  if (normTarget && senderEm && normTarget === senderEm && type !== "missed_call") return;
+  var rawTargets = Array.isArray(targetEmail) ? targetEmail : (targetEmail ? [targetEmail] : []);
+  var targetList = [];
+  rawTargets.forEach(function(te) {
+    var c = String(te || "").toLowerCase().trim();
+    if (c && c.indexOf("@") !== -1 && targetList.indexOf(c) === -1) {
+      if (senderEm && c === senderEm && nType !== "missed_call") return;
+      targetList.push(c);
+    }
+  });
+  // [v234 ZERO-SPAM PERSONAL GUARD]: Never turn personal alerts (comment/reply/daad/like/follow/chat) into global broadcasts when target email is missing or self!
+  var personalOnlyTypes = { comment: 1, comment_reply: 1, daad: 1, like: 1, follow: 1, reply: 1, admin_edit: 1, poet_profile: 1, social_chat: 1, chat: 1, missed_call: 1 };
+  if (personalOnlyTypes[nType] && targetList.length === 0) return;
+  var normTarget = targetList[0] || "";
   var item = {
     id: id,
     title: title,
     body: body,
-    type: type || "info",
+    type: nType,
     targetId: targetId || "",
     targetEmail: normTarget,
+    targetEmails: targetList.length ? targetList : [],
+    senderEmail: senderEm,
     excludeEmail: normTarget ? "" : senderEm,
     createdAt: Date.now()
   };
@@ -2661,13 +2767,12 @@ function pushNotification(title, body, type, targetId, targetEmail) {
   cloudSaveDoc("notifications", id, item);
   triggerDeviceSystemNotification(item);
   if (typeof window.kcSendFreePush === "function") {
-    var senderEm = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
     window.kcSendFreePush({
-      type: type || "info",
+      type: nType,
       title: title || "काव्य चौपाल 🪔",
       body: (body || "").slice(0, 180),
       targetId: targetId || id,
-      targetEmails: normTarget ? [normTarget] : [],
+      targetEmails: targetList,
       broadcastAll: !normTarget,
       excludeEmail: senderEm
     });
@@ -2837,10 +2942,46 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
     }
     fontSize -= 1.5;
   }
+  // [v187 BHAV-CARD WORD-WRAP]: Never let long Ghanakshari/Kavitt lines clip outside card margins — word-wrap cleanly against innerMaxTextW!
   if (!wrappedLines.length) {
-    fontSize = Math.max(20, fontSize);
-    ctx.font = "600 " + fontSize + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
-    wrappedLines = chosenLines.slice();
+    var wrapSingleLine = function(rawLn, maxW) {
+      var words = String(rawLn || "").trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return [""];
+      var out = [];
+      var cur = "";
+      for (var wi = 0; wi < words.length; wi++) {
+        var wd = words[wi];
+        var trial = cur ? (cur + " " + wd) : wd;
+        if (ctx.measureText(trial).width <= maxW) { cur = trial; }
+        else {
+          if (cur) out.push(cur);
+          if (ctx.measureText(wd).width <= maxW) { cur = wd; }
+          else {
+            var chBuf = "";
+            for (var ci = 0; ci < wd.length; ci++) {
+              var chT = chBuf + wd.charAt(ci);
+              if (ctx.measureText(chT).width > maxW && chBuf) { out.push(chBuf); chBuf = wd.charAt(ci); }
+              else chBuf = chT;
+            }
+            cur = chBuf;
+          }
+        }
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+    var wrapFs = 20;
+    while (wrapFs >= 16) {
+      ctx.font = "600 " + wrapFs + "px 'Tiro Devanagari Hindi', 'Noto Serif Devanagari', serif";
+      var candWrap = [];
+      for (var li = 0; li < chosenLines.length; li++) { candWrap = candWrap.concat(wrapSingleLine(chosenLines[li], innerMaxTextW)); }
+      if ((candWrap.length * Math.round(wrapFs * 1.56)) <= (cardH - 56) || wrapFs <= 16) {
+        fontSize = wrapFs;
+        wrappedLines = candWrap;
+        break;
+      }
+      wrapFs -= 1;
+    }
   }
 
   // 5. Draw Glassmorphic Inner Verse Panel (just like the Spotlight quote card!)
@@ -2911,22 +3052,7 @@ function renderAdaptiveRoyalPosterToCanvas(canvas, opts) {
   }
 }
 
-function generateAutoBhavImage(poem) {
-  var canvas = document.getElementById("auto-bhav-canvas");
-  if (!canvas || !poem) return "";
-  var lines = String(poem.content || "").split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
-  var autoPick = lines.length <= 4 ? lines.join("\n") : lines.slice(0, 4).join("\n");
-  return renderAdaptiveRoyalPosterToCanvas(canvas, {
-    title: poem.title || "",
-    poet: poem.poet || "काव्य चौपाल",
-    genre: poem.genre || "काव्य",
-    moodId: detectPoemMood(poem.content, poem.mood),
-    content: autoPick,
-    maxLines: 4,
-    mime: "image/jpeg",
-    quality: 0.84
-  });
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy generateAutoBhavImage() — single canonical owner: 08-covers-neuroai-reader.js */
 
 var DIYA_SVG = "<svg width=\"48\" height=\"48\" viewBox=\"0 0 64 64\" fill=\"none\"><path d=\"M32 7C36.5 15.5 41 20.5 41 27C41 32 37 36 32 36C27 36 23 32 23 27C23 20.5 27.5 15.5 32 7Z\" fill=\"#F7B733\"/><path d=\"M12 37C12 47.5 21 54 32 54C43 54 52 47.5 52 37H12Z\" fill=\"#C6922C\"/></svg>";
 
@@ -2948,11 +3074,7 @@ function renderBrandLogo() {
   if (favLink) favLink.href = logo;
 }
 
-function extractYouTubeId(url) {
-  if (!url) return "";
-  var m = url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/live\/|youtube\.com\/shorts\/)([A-Za-z0-9_-]{11})/);
-  return (m && m[1]) ? m[1] : "";
-}
+/* [v217 ZERO-OVERWRITE]: Retired legacy extractYouTubeId() — single canonical owner: 11-auth-ota-admin-back.js */
 
 function initSplashParticles() {
   var box = document.getElementById("splash-particles");
@@ -3015,22 +3137,116 @@ function toggleTheme() {
 function showToast(msg) {
   var t = document.getElementById("toast");
   if (!t) return;
-  t.textContent = msg;
+  var finalMsg = (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.pipe === "function") ? window.KC_LIFECYCLE.pipe("showToast:text", String(msg || "")) : String(msg || "");
+  t.textContent = finalMsg;
   t.classList.add("show");
   clearTimeout(t._timer);
   t._timer = setTimeout(function() { t.classList.remove("show"); }, 2800);
 }
 
-function esc(str) {
-  var s = String(str || "");
-  return s.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split("\"").join("&quot;").split("'").join("&#39;");
-}
+
+// ==================== [v227 PLAY-SAFE LIVE REMOTE CONFIG ENGINE] ====================
+window.kcGetRemoteConfig = function() {
+  var raw = (window.state && state.settings && state.settings.remoteConfig && typeof state.settings.remoteConfig === "object")
+    ? state.settings.remoteConfig
+    : {};
+  return {
+    noticeActive: !!raw.noticeActive,
+    noticeTitle: String(raw.noticeTitle || "").trim(),
+    noticeText: String(raw.noticeText || "").trim(),
+    noticeTone: (raw.noticeTone === "info" || raw.noticeTone === "warn") ? raw.noticeTone : "gold",
+    noticeCtaLabel: String(raw.noticeCtaLabel || "").trim(),
+    noticeCtaAction: String(raw.noticeCtaAction || "none").trim(),
+    showStoryBar: raw.showStoryBar !== false,
+    showSpotlight: raw.showSpotlight !== false,
+    showCineCarousel: raw.showCineCarousel !== false,
+    enableSwarSabha: raw.enableSwarSabha !== false,
+    enableStudio: raw.enableStudio !== false,
+    enableSocialCall: raw.enableSocialCall !== false,
+    maintenanceBanner: String(raw.maintenanceBanner || "").trim(),
+    minPlayVersionCode: Math.max(0, parseInt(raw.minPlayVersionCode || 0, 10) || 0),
+    playUpdateRecommended: !!raw.playUpdateRecommended
+  };
+};
+
+window.kcIsRemoteFeatureEnabled = function(featureKey) {
+  var rc = window.kcGetRemoteConfig();
+  if (rc[featureKey] !== false) return true;
+  if (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) return true;
+  var note = rc.maintenanceBanner || "🔧 यह सुविधा अभी रखरखाव (Maintenance) में है — कृपया कुछ देर बाद पुनः प्रयास करें।";
+  if (typeof showToast === "function") showToast(note);
+  return false;
+};
+
+window.kcDismissRemoteNotice = function() {
+  try {
+    var rc = window.kcGetRemoteConfig();
+    var sig = rc.noticeTitle + "|" + rc.noticeText + "|" + rc.maintenanceBanner;
+    sessionStorage.setItem("kc_rc_dismissed_sig_v1", sig);
+  } catch (e) {}
+  var slot = document.getElementById("kc-remote-notice-banner");
+  if (slot) slot.innerHTML = "";
+};
+
+window.kcRunRemoteNoticeCta = function(actionKey) {
+  var act = String(actionKey || "").trim();
+  if (!act || act === "none") return;
+  if (act === "swarsabha" && typeof window.openSwarSabhaLobby === "function") { window.openSwarSabhaLobby(); return; }
+  if (act === "studio" && typeof openManchSub === "function") { openManchSub("studio"); return; }
+  if (act === "kosh" && typeof window.openKavyaKoshTab === "function") { window.openKavyaKoshTab("poems"); return; }
+  if (act === "events" && typeof openManchSub === "function") { openManchSub("events"); return; }
+  if (act === "competition" && typeof openManchSub === "function") { openManchSub("competition"); return; }
+  if (act === "play_update" && typeof window.kcCheckAppUpdateFromAbout === "function") { window.kcCheckAppUpdateFromAbout(); return; }
+};
+
+window.kcApplyRemoteConfigNow = function() {
+  try {
+    var rc = window.kcGetRemoteConfig();
+    if (document.body) {
+      document.body.classList.toggle("kc-rc-hide-story-bar", !rc.showStoryBar);
+      document.body.classList.toggle("kc-rc-hide-spotlight", !rc.showSpotlight);
+      document.body.classList.toggle("kc-rc-hide-cine-carousel", !rc.showCineCarousel);
+    }
+    var slot = document.getElementById("kc-remote-notice-banner");
+    if (slot) {
+      var showNotice = !!(rc.maintenanceBanner || (rc.noticeActive && (rc.noticeTitle || rc.noticeText)));
+      var sig = rc.noticeTitle + "|" + rc.noticeText + "|" + rc.maintenanceBanner;
+      var dismissed = "";
+      try { dismissed = sessionStorage.getItem("kc_rc_dismissed_sig_v1") || ""; } catch (eD) {}
+      if (!showNotice || (dismissed === sig && !rc.maintenanceBanner)) {
+        if (slot.innerHTML) slot.innerHTML = "";
+      } else {
+        var tone = rc.maintenanceBanner ? "warn" : rc.noticeTone;
+        var titleTxt = rc.maintenanceBanner ? "🔧 मंच रखरखाव सूचना" : (rc.noticeTitle || "📢 काव्य चौपाल सूचना");
+        var bodyTxt = rc.maintenanceBanner || rc.noticeText;
+        var ctaHtml = (rc.noticeCtaLabel && rc.noticeCtaAction && rc.noticeCtaAction !== "none")
+          ? ('<button type="button" class="sm-btn" style="border-color:var(--gold); font-weight:800;" onclick="kcRunRemoteNoticeCta(\'' + window.kcEsc(rc.noticeCtaAction) + '\')">' + window.kcEsc(rc.noticeCtaLabel) + '</button>')
+          : '';
+        var dismissHtml = rc.maintenanceBanner ? '' : '<button type="button" class="sm-btn" style="padding:4px 8px;" aria-label="बंद करें" onclick="kcDismissRemoteNotice()">✕</button>';
+        var html =
+          '<div class="kc-rc-banner tone-' + tone + '">' +
+            '<div class="kc-rc-banner-main">' +
+              '<div class="kc-rc-banner-title">' + window.kcEsc(titleTxt) + '</div>' +
+              (bodyTxt ? ('<div class="kc-rc-banner-text">' + window.kcEsc(bodyTxt) + '</div>') : '') +
+            '</div>' +
+            '<div class="kc-rc-banner-acts">' + ctaHtml + dismissHtml + '</div>' +
+          '</div>';
+        if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(slot, html);
+        else if (slot.innerHTML !== html) slot.innerHTML = html;
+      }
+    }
+    if (window.KC_PLAY_STORE_BUILD && typeof window.kcSyncPlayInAppUpdateFromRemoteConfig === "function") window.kcSyncPlayInAppUpdateFromRemoteConfig(rc);
+  } catch (eRc) {}
+};
+
+function esc(str) { return window.kcEsc(str); }
 function arg(str) { return encodeURIComponent(String(str || "")).split("'").join("%27"); }
 function dec(str) { try { return decodeURIComponent(str); } catch (e) { return str; } }
 function initials(name) { return (name || "क").trim().slice(0, 2); }
 function formatTimeHi(ts) {
-  if (!ts) return "";
-  try { return new Date(ts).toLocaleDateString("hi-IN", { day: "numeric", month: "short" }); } catch (e) { return ""; }
+  var fallback = "";
+  if (ts) { try { fallback = new Date(ts).toLocaleDateString("hi-IN", { day: "numeric", month: "short" }); } catch (e) {} }
+  return (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.pipe === "function") ? window.KC_LIFECYCLE.pipe("formatTimeHi:pipe", fallback, { ts: ts }) : fallback;
 }
 
 function getAllGenres() {
@@ -3039,6 +3255,28 @@ function getAllGenres() {
   state.poems.forEach(function(p) { if (p.genre) set.add(p.genre.trim()); });
   return Array.from(set);
 }
+
+
+// ==================== [v230 CANONICAL READER vs CREATOR PROFILE HELPERS] ====================
+window.kcIsReaderProfile = function(person, poemCountHint) {
+  if (!person || typeof person !== "object") return false;
+  // [v233 PUBLISHED-POET INVARIANT]: Any member with >=1 published poem is ALWAYS a Creator, never a Reader!
+  var effCnt = (typeof poemCountHint === "number")
+    ? poemCountHint
+    : ((typeof window.kcGetPoemsForAuthor === "function") ? window.kcGetPoemsForAuthor(person, null).length : 0);
+  if (effCnt > 0) return false;
+  if (person.profileType === "reader") return true;
+  if (person.profileType === "poet") return false;
+  var occ = String(person.occupation || "").trim();
+  if (occ === "साहित्य प्रेमी पाठक" || occ === "काव्य रसिक / श्रोता" || occ === "साहित्य विद्यार्थी" || occ === "समीक्षक / पाठक" || occ === "पाठक" || occ === "पंजीकृत सदस्य") {
+    return true;
+  }
+  return false;
+};
+
+window.kcGetProfileTypeLabel = function(person, poemCountHint) {
+  return window.kcIsReaderProfile(person, poemCountHint) ? "📖 साहित्य प्रेमी पाठक" : "✒️ रचनाकार / कवि";
+};
 
 // [v167 UNIFIED ZERO-DUPLICATE PROFILE MERGER]: Never overwrite rich profile fields with blank duplicates!
 window.kcProfileRichnessScore = function(p) {
@@ -3064,6 +3302,8 @@ window.kcMergePoetProfileData = function(primary, secondary) {
     var v2 = (secondary[k] != null) ? String(secondary[k]).trim() : "";
     if (!v1 && v2) out[k] = secondary[k];
   }
+  if (primary.profileType === "poet" || secondary.profileType === "poet") out.profileType = "poet";
+  else if (primary.profileType === "reader" || secondary.profileType === "reader") out.profileType = "reader";
   if (!out.occupation && secondary.designation && String(secondary.designation).trim()) out.occupation = secondary.designation;
   if (!out.special && secondary.role && String(secondary.role).trim()) out.special = secondary.role;
   if (!out.birthPlaceObj && secondary.birthPlaceObj) out.birthPlaceObj = secondary.birthPlaceObj;

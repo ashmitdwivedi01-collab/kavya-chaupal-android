@@ -340,7 +340,14 @@
     }
   }
   setTimeout(function() {
-    try { ensureDictHydrated(); } catch (e) {}
+    try {
+      ensureDictHydrated();
+      if (Array.isArray(window.__KC_PENDING_CLOUD_SHABDAKOSH__) && window.__KC_PENDING_CLOUD_SHABDAKOSH__.length) {
+        var _pendDict = window.__KC_PENDING_CLOUD_SHABDAKOSH__;
+        window.__KC_PENDING_CLOUD_SHABDAKOSH__ = null;
+        window.kcApplyCloudShabdakosh(_pendDict);
+      }
+    } catch (e) {}
   }, 2200);
 
   var IDB_NAME = "kc_maha_dict_idb_v5";
@@ -392,11 +399,14 @@
 
   window.kcApplyCloudShabdakosh = function(list, skipIdb) {
     if (!Array.isArray(list)) return;
+    // [v201 DETERMINISTIC HYDRATION]: Ensure built-in verified dictionary hydrates BEFORE merging cloud words (eliminates 900ms vs 2200ms boot race)!
+    ensureDictHydrated();
     list.forEach(function(item) {
       if (!item || !item.word || !item.meaning) return;
       if (item.autoDiscovered && !item.adminVerified) return;
       var w = String(item.word).trim();
-      if (DICT[w] && (DICT[w].verified || DICT[w]._verifiedTrilingual)) return;
+      // [v202 ADMIN EDIT OVERRIDE]: Never silently drop adminVerified updates even if built-in DICT[w] is verified!
+      if (DICT[w] && (DICT[w].verified || DICT[w]._verifiedTrilingual) && item.adminVerified !== true) return;
       var entry = {
         word: w,
         m: String(item.meaning),
@@ -539,9 +549,23 @@
     return { meaning: defs.slice(0, 3).join("; "), origin: orig, syns: syns, antonym: ants.slice(0, 2).join(" / ") };
   }
 
+  // [v188 DICT FETCH TIMEOUT]: Guarantees stalled external dictionary APIs abort cleanly after 8s so Promise.all NEVER hangs!
+  function kcFetchDictTimeout(url, ms) {
+    var acD = (typeof AbortController !== "undefined") ? new AbortController() : null;
+    var tmD = acD ? setTimeout(function() { try { acD.abort(); } catch (eAb) {} }, ms || 8000) : null;
+    var optD = acD ? { signal: acD.signal } : {};
+    return fetch(url, optD).then(function(r) {
+      if (tmD) clearTimeout(tmD);
+      return r;
+    }, function(err) {
+      if (tmD) clearTimeout(tmD);
+      throw err;
+    });
+  }
+
   function kcFetchWikiPageTextCors(host, title) {
     var url = "https://" + host + "/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main&format=json&redirects=1&origin=*&titles=" + encodeURIComponent(title);
-    return fetch(url).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+    return kcFetchDictTimeout(url, 8000).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       var pg = d && d.query && d.query.pages;
       if (!pg) return "";
       var ks = Object.keys(pg);
@@ -556,7 +580,7 @@
 
   function kcFetchHiWikiSummaryCors(title) {
     var url = "https://hi.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&redirects=1&format=json&origin=*&titles=" + encodeURIComponent(title);
-    return fetch(url).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
+    return kcFetchDictTimeout(url, 8000).then(function(r) { return r.ok ? r.json() : null; }).then(function(d) {
       var pg = d && d.query && d.query.pages;
       if (!pg) return "";
       var ks = Object.keys(pg);
@@ -574,7 +598,7 @@
   function kcTranslateClientCors(txt, pair) {
     var c = String(txt || "").trim().slice(0, 240);
     if (!c) return Promise.resolve("");
-    return fetch("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(c) + "&langpair=" + encodeURIComponent(pair))
+    return kcFetchDictTimeout("https://api.mymemory.translated.net/get?q=" + encodeURIComponent(c) + "&langpair=" + encodeURIComponent(pair), 7500)
       .then(function(r) { return r.ok ? r.json() : null; })
       .then(function(d) {
         var tr = d && d.responseData && d.responseData.translatedText ? String(d.responseData.translatedText).trim() : "";
@@ -583,28 +607,7 @@
       }).catch(function() { return ""; });
   }
 
-  function kcAutoContributeWordToCloud(entry) {
-    return;
-    try {
-      if (!entry || !entry.word || !entry.m || !/[ऀ-ॿ]/.test(entry.m)) return;
-      if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
-      if (!window.state || !state.currentUser || !state.currentUser.email) return;
-      if (DICT[entry.word]) return;
-      var rec = {
-        id: entry.word,
-        word: entry.word,
-        meaning: String(entry.m).slice(0, 320),
-        origin: entry.l || "हिं",
-        hindiSyns: (entry.h || []).slice(0, 10),
-        urduSyns: (entry.u || []).slice(0, 10),
-        antonym: entry.a || "",
-        wazan: entry.w || "",
-        autoDiscovered: true,
-        updatedAt: Date.now()
-      };
-      db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(entry.word).set(rec, { merge: true }).catch(function() {});
-    } catch (e) {}
-  }
+  /* [v190 CLEANUP]: Removed dead kcAutoContributeWordToCloud() no-op function */
 
   // [v149 ZERO-QUOTA LAZY R2 SHARD + WIKIDATA CLIENT LAYER]
   var _kcDictShardMem = {};
@@ -623,7 +626,7 @@
       return Promise.resolve(hit ? Object.assign({ word: w }, hit) : null);
     }
     if (_kcDictShardFail[ch]) return Promise.resolve(null);
-    return fetch(getWorkerBaseUrl() + "/dict/shard/" + encodeURIComponent(ch))
+    return kcFetchDictTimeout(getWorkerBaseUrl() + "/dict/shard/" + encodeURIComponent(ch), 8000)
       .then(function(r) {
         if (!r || !r.ok) { _kcDictShardFail[ch] = true; return null; }
         return r.json().catch(function() { _kcDictShardFail[ch] = true; return null; });
@@ -645,38 +648,12 @@
         return null;
       }).catch(function() { _kcDictShardFail[ch] = true; return null; });
   }
-  function kcFetchWikidataCors(q) {
-    var term = String(q || "").trim();
-    if (!term || term.length < 2 || /^[a-zA-Z\s'-]+$/.test(term)) return Promise.resolve(null);
-    var url = "https://www.wikidata.org/w/api.php?action=wbsearchentities&search=" + encodeURIComponent(term) + "&language=hi&uselang=hi&limit=2&format=json&origin=*";
-    return fetch(url).then(function(r) { return r.ok ? r.json() : null; }).then(function(sd) {
-      var hits = (sd && Array.isArray(sd.search)) ? sd.search : [];
-      var hit = hits.find(function(h) { return h && h.id && h.label === term; }) || hits[0];
-      if (!hit || !hit.id) return null;
-      var u2 = "https://www.wikidata.org/w/api.php?action=wbgetentities&ids=" + encodeURIComponent(hit.id) + "&props=labels|descriptions|aliases&languages=hi|sa|ur&format=json&origin=*";
-      return fetch(u2).then(function(r2) { return r2.ok ? r2.json() : null; }).then(function(ed) {
-        var ent = ed && ed.entities && ed.entities[hit.id];
-        if (!ent) return null;
-        var gLbl = function(l) { return (ent.labels && ent.labels[l] && ent.labels[l].value) || ""; };
-        var gDesc = function(l) { return (ent.descriptions && ent.descriptions[l] && ent.descriptions[l].value) || ""; };
-        var gAli = function(l) { return ((ent.aliases && ent.aliases[l]) || []).map(function(x) { return String((x && x.value) || "").trim(); }).filter(Boolean); };
-        var dHi = gDesc("hi");
-        // [v150 ANTI-ENTITY-POLLUTION]: Reject films/actors/politicians/places/books as dictionary meanings!
-        if (/बहुविकल्पी|विकिमीडिया|नाम वाला व्यक्ति|उपनाम|फ़िल्म|फिल्म|मूवी|उपन्यास|गीत|धारावाहिक|सीरियल|अभिनेता|अभिनेत्री|राजनेता|नेता|क्रिकेटर|खिलाड़ी|गायक|गायिका|शहर|गाँव|गांव|नगर|ज़िला|जिला|राज्य|देश|कंपनी|कम्पनी|संगठन|संस्था|बैंक|एल्बम|अल्बम|द्वीप|तहसील|प्रखंड|रेलवे|पुस्तक|पत्रिका|योजना|विश्वविद्यालय|विद्यालय|अस्पताल|स्टेशन|एयरपोर्ट|चुनाव|व्यक्ति|फ़ुटबॉलर|फुटबॉलर|राजनीतिक|पार्टी|अध्यक्ष|मंत्री|क्रिकेट|खेल|अधिनियम|अनुच्छेद|\b\d{4}\b/.test(dHi)) dHi = "";
-        return {
-          desc: dHi,
-          sa: [gLbl("sa")].concat(gAli("sa")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6),
-          hi: [gLbl("hi")].concat(gAli("hi")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6),
-          ur: [gLbl("ur")].concat(gAli("ur")).filter(function(x, i, a) { return x && x !== term && /[ऀ-ॿ]/.test(x) && a.indexOf(x) === i; }).slice(0, 6)
-        };
-      });
-    }).catch(function() { return null; });
-  }
+  /* [v201 CLEANUP]: Removed unused dead kcFetchWikidataCors() */
   function fetchWordDirectCorsFailover(q) {
     var isLat = /^[a-zA-Z\s'-]+$/.test(q);
     var isUr = /(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(q);
     var fetchFreeDictApi = function(langCode, word) {
-      return fetch("https://freedictionaryapi.com/api/v1/entries/" + langCode + "/" + encodeURIComponent(word))
+      return kcFetchDictTimeout("https://freedictionaryapi.com/api/v1/entries/" + langCode + "/" + encodeURIComponent(word), 7500)
         .then(function(r) { return r.ok ? r.json() : null; })
         .then(function(d) {
           if (!d || !Array.isArray(d.entries) || !d.entries.length) return "";
@@ -764,7 +741,6 @@
           doneResolved = true;
           if (entry && entry.m) {
             idbPutWord(idbKey, entry);
-            kcAutoContributeWordToCloud(entry);
             resolve(entry);
           } else {
             resolve(null);
@@ -772,7 +748,7 @@
         };
         kcTryLoadShardWord(q).then(function(shardHit) {
           if (shardHit && shardHit.m) { finalizeEntry(shardHit); return; }
-          fetch(getWorkerBaseUrl() + "/dict/lookup?q=" + encodeURIComponent(q))
+          kcFetchDictTimeout(getWorkerBaseUrl() + "/dict/lookup?q=" + encodeURIComponent(q), 8500)
           .then(function(r) { return r.ok ? r.json() : null; })
           .then(function(d) {
             if (d && d.ok && d.found && d.meaning) {
@@ -896,8 +872,9 @@
       try { pushAppView("shabdakosh"); } catch (e) {}
     }
     if (dictModalState.query) {
-      runDictSearchNow(dictModalState.query, false);
+      window.runDictSearchNow(dictModalState.query, false);
     }
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("openMahaShabdakoshModal:after", { initialWord: initialWord });
   };
 
   window.kcSearchMahaDict = function(encWord) {
@@ -912,7 +889,7 @@
     dictModalState.query = w;
     var inp = document.getElementById("kc-dict-search-input");
     if (inp) inp.value = w;
-    runDictSearchNow(w, false);
+    window.runDictSearchNow(w, false);
   };
 
   var _dictOnlineDebounce = null;
@@ -922,11 +899,11 @@
     var qTrim = dictModalState.query.trim();
     var _quickHit = qTrim ? ((window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function") ? window.KC_MAHA_DICT_API.lookupLocal(qTrim) : lookupOfflineLocal(qTrim)) : null;
     if (!qTrim || _quickHit) {
-      runDictSearchNow(qTrim, false);
+      window.runDictSearchNow(qTrim, false);
       return;
     }
     _dictOnlineDebounce = setTimeout(function() {
-      runDictSearchNow(dictModalState.query, false);
+      window.runDictSearchNow(dictModalState.query, false);
     }, 360);
   };
 
@@ -937,10 +914,15 @@
       if (typeof showToast === "function") showToast("कृपया कोई हिंदी या उर्दू शब्द लिखें");
       return;
     }
-    runDictSearchNow(q, true);
+    window.runDictSearchNow(q, true);
   };
 
   window.kcAdminAddShabdakoshWord = function() {
+    // [v190 ADMIN-ONLY DICT ADD]: Strictly verify Admin permission before opening/saving cloud dictionary entries!
+    if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) && !(window.state && state.adminUnlocked)) {
+      if (typeof showToast === "function") showToast("🔒 महा-शब्दकोश में नया शब्द जोड़ने का अधिकार केवल सत्यापित एडमिन को है");
+      return;
+    }
     var curQ = (document.getElementById("kc-dict-search-input") && document.getElementById("kc-dict-search-input").value.trim()) || "";
     var old = document.getElementById("kc-shabdakosh-add-modal");
     if (old) old.remove();
@@ -986,11 +968,16 @@
       var ant = ((document.getElementById("kc-da-ant") || {}).value || "").trim();
       var hArr = hRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
       var uArr = uRaw.split(/[,،、]/).map(function(x) { return x.trim(); }).filter(Boolean);
-      var rec = { id: cleanW, word: cleanW, meaning: meanTxt, origin: orig, hindiSyns: hArr, urduSyns: uArr, antonym: ant, updatedAt: Date.now() };
+      var kcSanitizeDictDocId = function(w) {
+        var s = String(w || "").trim().replace(/\//g, "_").replace(/^\.+$/g, function(m) { return "dot_" + m.length; });
+        return s.replace(/[\\#?%\[\]]+/g, "_").slice(0, 120) || ("word_" + Date.now());
+      };
+      var safeDocId = kcSanitizeDictDocId(cleanW);
+      var rec = { id: safeDocId, word: cleanW, meaning: meanTxt, origin: orig, hindiSyns: hArr, urduSyns: uArr, antonym: ant, adminVerified: true, updatedAt: Date.now() };
       ov.remove();
       window.kcApplyCloudShabdakosh([rec]);
       if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined") {
-        db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(cleanW).set(rec, { merge: true }).then(function() {
+        db.collection(ROOT_COL).doc("shabdakosh").collection("items").doc(safeDocId).set(rec, { merge: true }).then(function() {
           if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("shabdakosh");
           if (typeof showToast === "function") showToast("☁️ ‘" + cleanW + "’ क्लाउड महा-शब्दकोश में सभी पाठकों हेतु सेव हुआ ✓");
         }).catch(function() {
@@ -1002,7 +989,7 @@
       dictModalState.query = cleanW;
       var inp = document.getElementById("kc-dict-search-input");
       if (inp) inp.value = cleanW;
-      runDictSearchNow(cleanW, false);
+      window.runDictSearchNow(cleanW, false);
     };
   };
 
@@ -1066,7 +1053,16 @@
       return;
     }
 
-    var exact = lookupOfflineLocal(q);
+    // [v190 ACTIVE V2605 PRECISION PIPELINE] + [v213 SINGLE-OWNER PRECISION PIPELINE]: Delegate alias & high-precision shortcut cleanly without monkey-patching window.runDictSearchNow!
+    if (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API._precisionHook === "function") {
+      var _pRes = window.KC_MAHA_DICT_API._precisionHook(q, !!forceOnline, outBox);
+      if (_pRes && _pRes.handled) {
+        if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("dictSearch:after", { query: _pRes.canonical || q });
+        return;
+      }
+      if (_pRes && _pRes.canonical) q = _pRes.canonical;
+    }
+    var exact = (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function") ? window.KC_MAHA_DICT_API.lookupLocal(q) : lookupOfflineLocal(q);
     var nk = stripNuqta(q);
     var partials = [];
     if (nk.length >= 2) {
@@ -1099,6 +1095,7 @@
         "<div style=\"text-align:center; margin-top:6px;\">" +
           "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-size:11.5px;\" onclick=\"kcTriggerGlobalDictSearch()\">🌐 काव्य चौपाल विश्व शब्दकोश से और विस्तृत अर्थ देखें</button>" +
         "</div>";
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("dictSearch:after", { query: q });
       return;
     }
 
@@ -1146,7 +1143,7 @@
         "<button type=\"button\" class=\"action-btn primary\" style=\"padding:9px 14px; font-size:13px; flex-shrink:0;\" onclick=\"kcTriggerGlobalDictSearch()\">🔍 खोजें</button>" +
       "</div>" +
       "<div id=\"kc-dict-results-box\"></div>";
-    runDictSearchNow(dictModalState.query, false);
+    window.runDictSearchNow(dictModalState.query, false);
   }
 
   var COMMON_STOPWORDS = {
@@ -1382,10 +1379,8 @@
     }, 50);
   }
 
-  var _prevRenderMatra2543 = window.renderMatraPane;
-  if (typeof _prevRenderMatra2543 === "function") {
-    window.renderMatraPane = function() {
-      _prevRenderMatra2543();
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderMatraPane:after", "06_ganak_dict_btn", function() {
       var gBox = document.getElementById("kc-ganak-v46-box");
       if (gBox && !document.getElementById("kc-ganak-dict-btn-2543")) {
         var hdr = gBox.querySelector(".section-head");
@@ -1400,14 +1395,24 @@
           hdr.appendChild(btn);
         }
       }
-    };
+    }, 50);
   }
+
+  window.runDictSearchNow = runDictSearchNow;
 
   window.KC_MAHA_DICT_API = {
     get count() { ensureDictHydrated(); return ALL_KEYS.length; },
     getCount: function() { ensureDictHydrated(); return ALL_KEYS.length; },
     hasExactWord: function(w) { ensureDictHydrated(); return !!(w && DICT[w]); },
-    lookupLocal: lookupOfflineLocal,
+    lookupLocal: function(rawWord) {
+      var hook = (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API._lookupPrecisionHook === "function") ? window.KC_MAHA_DICT_API._lookupPrecisionHook : null;
+      if (hook) {
+        var pr = hook(rawWord);
+        if (pr && pr.hit) return pr.hit;
+        if (pr && pr.canonical) return lookupOfflineLocal(pr.canonical);
+      }
+      return lookupOfflineLocal(rawWord);
+    },
     lookupGlobal: fetchWordGlobalOnline,
     renderCardHTML: renderWordCardHTML,
     extractPoemGlossary: extractHardWordsFromPoem
@@ -1421,8 +1426,9 @@
     "उतीष्ठ": "उत्तिष्ठ",
     "आशिर्वाद": "आशीर्वाद",
     "कवित्री": "कवयित्री",
-    "श्रृंगार": "शृंगार",
-    "श्रंगार": "शृंगार",
+    "श्रृंगार": "शृङ्गार",
+    "श्रंगार": "शृङ्गार",
+    "शृंगार": "शृङ्गार",
     "अन्जलि": "अंजलि",
     "अंजोरिया": "अँजोरिया",
     "समंदर": "समुंदर",
@@ -1436,6 +1442,24 @@
   };
 
   var HIGH_PRECISION_ENTRIES = {
+    "शृङ्गार": {
+      m: "सजावट, अलङ्करण, सौन्दर्य-प्रसाधन; काव्यशास्त्र में नवरसों का रसराज ‘शृङ्गार रस’ (संयोग एवं विप्रलम्भ/वियोग प्रेम)",
+      l: "हिं",
+      s: ["अलङ्करण", "रसराज", "प्रसाधन"],
+      h: ["सजावट", "सज्जा", "अलंकरण", "रसराज", "प्रणय-भाव"],
+      u: ["आराइश", "ज़ेबाइश", "सिंगार", "हुस्न-ओ-इश्क़"],
+      a: "वैराग्य / विरूपता",
+      w: "221"
+    },
+    "कवयित्री": {
+      m: "कविता की रचना करने वाली स्त्री, महिला काव्य-साधिका (शुद्ध मानक वर्तनी — ‘कवित्री’ अशुद्ध रूप है)",
+      l: "हिं",
+      s: ["कवयित्री", "काव्यकर्त्री"],
+      h: ["काव्यकर्त्री", "रचनाकार", "गीतकार", "साहित्यकारा"],
+      u: ["शायरा", "सुख़नवर"],
+      a: "कवि (पुल्लिंग)",
+      w: "1122"
+    },
     "उत्तिष्ठ": {
       s: ["उत्तिष्ठ", "जागृहि", "उद्बुध्यस्व"],
       m: "उठो, खड़े हो जाओ, जागृत हो जाओ, आलस्य त्यागकर कर्म के लिए तत्पर हो जाओ। (उर्दू: اٹھو، بیدار ہو جاؤ، کمر بستہ ہو جاؤ)",
@@ -1537,48 +1561,58 @@
     }
   };
 
-  // Inject into window.KC_MAHA_DICT_API.lookupLocal cleanly
-  if (window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.lookupLocal === "function" && !window.KC_MAHA_DICT_API._v2605Wrapped) {
-    var origLookup = window.KC_MAHA_DICT_API.lookupLocal;
-    window.KC_MAHA_DICT_API.lookupLocal = function(rawWord) {
+  // Register precision lookup hook directly on KC_MAHA_DICT_API (ZERO lookupLocal monkey-patching!)
+  if (window.KC_MAHA_DICT_API) {
+    window.KC_MAHA_DICT_API._lookupPrecisionHook = function(rawWord) {
       var w = String(rawWord || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
       var canonical = SPELLING_ALIASES[w] || w;
       if (HIGH_PRECISION_ENTRIES[canonical]) {
         var e = HIGH_PRECISION_ENTRIES[canonical];
         return {
-          word: canonical,
-          matchedFrom: (canonical !== w) ? w : "",
-          m: e.m, l: e.l, s: e.s || [], h: e.h, u: e.u, a: e.a, w: e.w,
-          src: "काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश"
+          canonical: canonical,
+          hit: {
+            word: canonical,
+            matchedFrom: (canonical !== w) ? w : "",
+            m: e.m, l: e.l, s: e.s || [], h: e.h, u: e.u, a: e.a, w: e.w,
+            src: "काव्य चौपाल प्रमाणित हिंदी-उर्दू महा-शब्दकोश"
+          }
         };
       }
-      return origLookup.call(this, canonical);
+      return { canonical: canonical, hit: null };
     };
-    window.KC_MAHA_DICT_API._v2605Wrapped = true;
   }
 
-  // Intercept runDictSearchNow so aliases like उतिष्ठ -> उत्तिष्ठ NEVER return wrong machine-translation words like उत्कृष्ट!
-  if (typeof window.runDictSearchNow === "function" && !window.runDictSearchNow._v2605Wrapped) {
-    var origRun = window.runDictSearchNow;
-    window.runDictSearchNow = function(rawQ, forceOnline) {
+  // Register precision alias hook directly on KC_MAHA_DICT_API (ZERO window.runDictSearchNow monkey-patching!)
+  if (window.KC_MAHA_DICT_API) {
+    window.KC_MAHA_DICT_API._precisionHook = function(rawQ, forceOnline, outBox) {
       var q = String(rawQ || "").replace(/[।॥,|!?;:"“”‘’()—–\[\]]+/g, "").trim();
       var canonical = SPELLING_ALIASES[q] || q;
-      if (HIGH_PRECISION_ENTRIES[canonical]) {
-        var outBox = document.getElementById("kc-dict-results-box");
+      if (!forceOnline && HIGH_PRECISION_ENTRIES[canonical]) {
+        var boxP = outBox || document.getElementById("kc-dict-results-box");
         var e = HIGH_PRECISION_ENTRIES[canonical];
-        var escFn = typeof esc === "function" ? esc : function(s) { return String(s || ""); };
-        if (outBox && window.KC_MAHA_DICT_API && typeof window.KC_MAHA_DICT_API.renderCardHTML === "function") {
-          outBox.innerHTML = window.KC_MAHA_DICT_API.renderCardHTML({
+        if (boxP && typeof window.KC_MAHA_DICT_API.renderCardHTML === "function") {
+          // [v202 PRECISION + ONLINE BUTTON & PARTIAL BAR]: Keep online expansion button & related suggestions visible!
+          var _escP = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"']/g, function(m) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]; }); };
+          var _relSyns = [].concat(e.s || [], e.h || [], e.u || []).filter(function(x, i, a) { return x && x !== canonical && a.indexOf(x) === i; }).slice(0, 8);
+          var _partialBarP = _relSyns.length
+            ? ("<div style=\"margin-bottom:9px;\"><span style=\"font-size:11.5px; color:var(--text-muted); font-weight:700;\">मिलते-जुलते शब्द:</span> " +
+               "<div class=\"kc-dict-suggest-row\" style=\"margin-top:4px; margin-bottom:0;\">" +
+                 _relSyns.map(function(pk) { return "<button type=\"button\" class=\"kc-dict-syn-chip\" onclick=\"kcSearchMahaDict('" + encodeURIComponent(pk).replace(/'/g, "%27") + "')\">" + _escP(pk) + "</button>"; }).join("") +
+               "</div></div>")
+            : "";
+          boxP.innerHTML = window.KC_MAHA_DICT_API.renderCardHTML({
             word: canonical,
             matchedFrom: (canonical !== q) ? q : "",
             m: e.m, l: e.l, s: e.s || [], h: e.h || [], u: e.u || [], a: e.a || "", w: e.w || "",
             src: "काव्य चौपाल प्रमाणित त्रिभाषी महा-शब्दकोश"
-          });
-          return;
+          }) + _partialBarP +
+          "<div style=\"text-align:center; margin-top:6px;\">" +
+            "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold); font-size:11.5px;\" onclick=\"kcTriggerGlobalDictSearch()\">🌐 काव्य चौपाल विश्व शब्दकोश से और विस्तृत अर्थ देखें</button>" +
+          "</div>";
+          return { handled: true, canonical: canonical };
         }
       }
-      return origRun.call(this, canonical, forceOnline);
+      return { handled: false, canonical: canonical };
     };
-    window.runDictSearchNow._v2605Wrapped = true;
   }
 })();

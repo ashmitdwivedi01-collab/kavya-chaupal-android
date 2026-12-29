@@ -71,20 +71,25 @@
     localStorage.removeItem("kc_live_bundle_v2");
     localStorage.removeItem("kc_live_bundle_html_v1");
     localStorage.removeItem("kc_live_bundle_ver_v1");
+    // [v189 PLAY STORE BOOT OTA GUARD]: Never execute OTA document.write() on Play Store builds!
     var savedEpochFlag = parseInt(window.kcSafeGetLS("kc_applied_bundle_epoch", "0"), 10);
-    if (savedEpochFlag > window.KC_BUILD_EPOCH && !window.__KC_OTA_BOOTED__) {
+    if (!window.KC_PLAY_STORE_BUILD && savedEpochFlag > window.KC_BUILD_EPOCH && !window.__KC_OTA_BOOTED__) {
       loadOtaBundleFromIdb().then(function(rec) {
         if (rec && rec.epoch > window.KC_BUILD_EPOCH && rec.html && rec.html.length > 300000 && rec.html.indexOf("<!DOCTYPE html>") !== -1 && rec.html.indexOf("KC_BUILD_EPOCH") !== -1 && rec.html.toLowerCase().indexOf("</html>") !== -1) {
-          try { Object.keys(window).forEach(function(k) { if (k.indexOf("__KC_") === 0 && k !== "__KC_OTA_BOOTED__") { try { delete window[k]; } catch (e) { window[k] = false; } } }); } catch (e) {}
-          if (typeof window.kcTeardownBeforeOtaSwap === "function") window.kcTeardownBeforeOtaSwap();
-          window.__KC_OTA_BOOTED__ = true;
-          document.open();
-          document.write(rec.html);
-          document.close();
+          kcSwapLiveOtaHtml(rec.html);
         }
       });
     }
   } catch (e) {}
+
+  function kcSwapLiveOtaHtml(htmlStr) {
+    try { Object.keys(window).forEach(function(k) { if (k.indexOf("__KC_") === 0 && k !== "__KC_OTA_BOOTED__") { try { delete window[k]; } catch (e) { window[k] = false; } } }); } catch (e) {}
+    if (typeof window.kcTeardownBeforeOtaSwap === "function") window.kcTeardownBeforeOtaSwap();
+    window.__KC_OTA_BOOTED__ = true;
+    document.open();
+    document.write(htmlStr);
+    document.close();
+  }
 
   function isCapNative() {
     return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
@@ -295,9 +300,18 @@
         if (typeof renderTopAccountBar === "function") renderTopAccountBar();
         if (typeof renderMyCorner === "function") renderMyCorner();
         if (typeof renderAll === "function") renderAll();
+        try { input.value = ""; } catch (eIv) {}
         if (typeof showToast === "function") showToast("✅ आपका असली कवि चित्र सभी जगह सिंक हो गया ✨");
       };
+      img.onerror = function() {
+        try { input.value = ""; } catch (eIv2) {}
+        if (typeof showToast === "function") showToast("⚠️ चित्र पढ़ा नहीं जा सका — कृपया वैध JPG/PNG फ़ाइल चुनें");
+      };
       img.src = ev.target.result;
+    };
+    reader.onerror = function() {
+      try { input.value = ""; } catch (eIv3) {}
+      if (typeof showToast === "function") showToast("⚠️ फ़ाइल पढ़ने में त्रुटि आई — पुनः प्रयास करें");
     };
     reader.readAsDataURL(f);
   };
@@ -581,9 +595,8 @@
     } catch (e) {}
   }
 
-  var _origRenderTopAccBar = window.renderTopAccountBar;
-  if (typeof _origRenderTopAccBar === "function") {
-    window.renderTopAccountBar = function() {
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderTopAccountBar:before", "11_resolve_profile_session", function() {
       if (window.state && state.currentUser && state.currentUser.email) {
         var em = normEm(state.currentUser.email);
         var info = resolveFullMemberProfile(em, state.currentUser.displayName || state.currentUser.name || "", state.currentUser.photoURL || state.currentUser.photo || "");
@@ -596,8 +609,7 @@
           state.currentUser.photoURL = info.photo;
         }
       }
-      return _origRenderTopAccBar.apply(this, arguments);
-    };
+    }, 10);
   }
 
   // ==================== 2. SECURE IN-APP AUTH SHEET (NATIVE GOOGLE SIGN-IN + EMAIL/PASSWORD) ====================
@@ -938,19 +950,14 @@
   }
   window.kcManualRefreshAppNow = function() { smoothInPlaceRefresh(true); };
 
-  var _origRenderHomePushBanner = window.renderHomePushSetupBanner;
-  window.renderHomePushSetupBanner = function() {
-    var host = document.getElementById("kc-home-push-banner");
-    var granted = false;
-    try { granted = (localStorage.getItem(NOTIF_GRANT_KEY) === "1"); } catch (e) {}
-    if (isCapNative() || granted) {
-      if (host) host.innerHTML = "";
-      return;
-    }
-    if (typeof _origRenderHomePushBanner === "function") {
-      try { return _origRenderHomePushBanner.apply(this, arguments); } catch (e) {}
-    }
-  };
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderHomePushSetupBanner:shouldHide", "11_native_or_granted_hide", function(prevHide) {
+      if (prevHide) return true;
+      var granted = false;
+      try { granted = (localStorage.getItem(NOTIF_GRANT_KEY) === "1"); } catch (e) {}
+      return !!(isCapNative() || granted);
+    }, 10);
+  }
 
   var ptrStartY = 0, ptrActive = false, ptrPill = null;
   function kcShouldBlockPullToRefresh(targetEl) {
@@ -1033,7 +1040,7 @@
     var cmts = (window.state && Array.isArray(state.comments))
       ? state.comments.filter(function(c) { return c && c.poemId === cKey; })
       : [];
-    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"']/g, function(c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+    var escFn = window.kcEsc;
 
     holder.innerHTML =
       '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:10px;">' +
@@ -1061,16 +1068,25 @@
     var likeBtn = document.getElementById("kc-fb-vid-like-btn");
     if (likeBtn) {
       likeBtn.onclick = function() {
+        var delta = 1;
         if (likedMap[v.id]) {
           delete likedMap[v.id];
+          delta = -1;
           v.likes = Math.max(0, Number(v.likes || 1) - 1);
         } else {
           likedMap[v.id] = true;
+          delta = 1;
           v.likes = Number(v.likes || 0) + 1;
         }
         try { localStorage.setItem(likedKey, JSON.stringify(likedMap)); } catch (e) {}
         if (typeof saveLocalCache === "function") saveLocalCache();
-        if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", v.id, v);
+        // [v189 ATOMIC VIDEO LIKE]: Increment only `likes` via Firestore FieldValue.increment (never overwrite entire video doc!)
+        if (window.db && typeof ROOT_COL !== "undefined") {
+          var likeVal = (window.firebase && firebase.firestore && firebase.firestore.FieldValue && typeof firebase.firestore.FieldValue.increment === "function")
+            ? firebase.firestore.FieldValue.increment(delta)
+            : v.likes;
+          db.collection(ROOT_COL).doc("videos").collection("items").doc(v.id).set({ likes: likeVal }, { merge: true }).catch(function() {});
+        }
         renderFallbackVideoEngagement(v);
       };
     }
@@ -1110,7 +1126,7 @@
     }
   }
 
-  var _prevOpenVideoPlayer = window.openVideoPlayer;
+  // [v213 SINGLE-OWNER UNIVERSAL VIDEO PLAYER]: Delegates app-native WebRTC live streams to kcOpenStudioLiveVideoPlayer!
   window.openVideoPlayer = function(id) {
     var vidIdKey = id;
     try {
@@ -1123,10 +1139,11 @@
     var v = vids.find(function(x) { return x && x.id === vidIdKey; });
 
     if (!v || (v.isLive && !String(v.url || "").trim())) {
-      if (typeof _prevOpenVideoPlayer === "function") {
-        _prevOpenVideoPlayer.apply(this, arguments);
+      if (typeof window.kcOpenStudioLiveVideoPlayer === "function") {
+        window.kcOpenStudioLiveVideoPlayer.apply(this, arguments);
       }
       if (v) {
+        if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("openVideoPlayer:after", { videoId: v.id, isLiveFallback: true });
         setTimeout(function() {
           var mb = document.getElementById("video-modal-body");
           if (mb && !document.getElementById("kc-video-eng-v1640")) {
@@ -1167,7 +1184,7 @@
     var needsChunkOrIdb = isBlobUrl || !!v.hasLocalBlob || v.cloudMode === "firestore_chunks";
     var posterAttr = (v.thumb || (ytId ? ("https://img.youtube.com/vi/" + ytId + "/hqdefault.jpg") : OFFICIAL_LOGO_URI));
 
-    var escFn = typeof esc === "function" ? esc : function(s) { return String(s || "").replace(/[&<>"']/g, function(c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); };
+    var escFn = window.kcEsc;
     var argFn = typeof kcSafeArg === "function" ? kcSafeArg : (typeof arg === "function" ? arg : function(s) { return encodeURIComponent(String(s || "")).replace(/'/g, "%27"); });
 
     // Smart Auto-Ratio & Zero-Zoom Fullscreen Engine (Vertical stays Portrait, Horizontal rotates Landscape — ZERO forced zoom!)
@@ -1323,6 +1340,7 @@
     modal.classList.add("open");
     if (typeof window.kcRenderVideoEngagementBox === "function") window.kcRenderVideoEngagementBox(v.id);
     else renderFallbackVideoEngagement(v);
+    if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("openVideoPlayer:after", { videoId: v.id, isLiveFallback: false });
 
     var kcAutoAdaptVideoBoxRatio = function(vEl, stgEl) {
       if (!vEl || !stgEl) return;
@@ -1359,7 +1377,13 @@
         if (fbMeta.isReel) v.orientation = "vertical";
         if (fbMeta.resolvedUrl && fbMeta.resolvedUrl !== v.fbResolvedUrl) {
           v.fbResolvedUrl = fbMeta.resolvedUrl;
-          if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", v.id, v);
+          // [v203 ADMIN-ONLY PARTIAL FB META MERGE]: Never overwrite full video doc for regular viewers!
+          if (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin() && window.db && typeof ROOT_COL !== "undefined") {
+            var fbPatch = { fbResolvedUrl: fbMeta.resolvedUrl, updatedAt: Date.now() };
+            if (fbMeta.thumb) fbPatch.thumb = fbMeta.thumb;
+            if (fbMeta.isReel) fbPatch.orientation = "vertical";
+            db.collection(ROOT_COL).doc("videos").collection("items").doc(v.id).set(fbPatch, { merge: true }).catch(function() {});
+          }
         }
         var extLnk = document.getElementById("kc-fb-vid-ext-lnk");
         if (extLnk && fbMeta.resolvedUrl) extLnk.href = fbMeta.resolvedUrl;
@@ -1521,7 +1545,7 @@
       '<div style="width:100%;max-width:390px;background:linear-gradient(155deg,#5B1118,#24070C);color:#FFF9EC;border:2px solid #F7DC8B;border-radius:22px;padding:22px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.65);">' +
         '<div style="font-size:44px;margin-bottom:6px;">' + (isError ? '⚠️' : (isNeedPerm ? '🔓' : '🚀')) + '</div>' +
         '<div style="font-size:19px;font-weight:900;color:#FDE68A;margin-bottom:6px;">काव्य चौपाल इन-ऐप अपडेट</div>' +
-        '<div style="font-size:13px;color:#FFF5E1;line-height:1.55;margin-bottom:14px;">' + String(msg || "अपडेट तैयार हो रहा है…") + '</div>' +
+        '<div style="font-size:13px;color:#FFF5E1;line-height:1.55;margin-bottom:14px;">' + kcEsc(String(msg || "अपडेट तैयार हो रहा है…")) + '</div>' +
         '<div style="height:10px;border-radius:999px;background:rgba(255,255,255,0.18);overflow:hidden;margin-bottom:6px;">' +
           '<div style="height:100%;width:' + safePct + '%;background:linear-gradient(90deg,#FDE047,#4ADE80);transition:width 0.2s ease;"></div>' +
         '</div>' +
@@ -1599,7 +1623,7 @@
       var curt = document.createElement("div");
       curt.id = "kc-upd-curtain";
       curt.style.cssText = "position:fixed;inset:0;z-index:9999999;background:linear-gradient(160deg,#3E0B14,#14081A);color:#FEF08A;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:sans-serif;text-align:center;padding:24px;";
-      curt.innerHTML = "<div style='font-size:48px;margin-bottom:10px;'>🪔</div><div style='font-size:20px;font-weight:800;'>काव्य चौपाल v" + upd.version + " इंस्टॉल हो रहा है…</div><div style='font-size:12.5px;color:#FDE68A;margin-top:8px;'>पुरानी फ़ाइल नई से बदलकर ऐप ताज़ा शुरू होगा</div>";
+      curt.innerHTML = "<div style='font-size:48px;margin-bottom:10px;'>🪔</div><div style='font-size:20px;font-weight:800;'>काव्य चौपाल v" + kcEsc(upd.version || "") + " इंस्टॉल हो रहा है…</div><div style='font-size:12.5px;color:#FDE68A;margin-top:8px;'>पुरानी फ़ाइल नई से बदलकर ऐप ताज़ा शुरू होगा</div>";
       document.body.appendChild(curt);
     } catch (e) {}
 
@@ -1630,14 +1654,7 @@
         return saveOtaBundleToIdb(validHtml, upd.epoch, upd.version)
           .catch(function() {})
           .then(function() {
-            setTimeout(function() {
-              try { Object.keys(window).forEach(function(k) { if (k.indexOf("__KC_") === 0 && k !== "__KC_OTA_BOOTED__") { try { delete window[k]; } catch (e) { window[k] = false; } } }); } catch (e) {}
-              if (typeof window.kcTeardownBeforeOtaSwap === "function") window.kcTeardownBeforeOtaSwap();
-              window.__KC_OTA_BOOTED__ = true;
-              document.open();
-              document.write(validHtml);
-              document.close();
-            }, 120);
+            setTimeout(function() { kcSwapLiveOtaHtml(validHtml); }, 120);
           });
       })
       .catch(function() {
@@ -1675,21 +1692,7 @@
     });
   };
 
-  function resolveFreshIndexUrl() {
-    var apiUrl = "https://api.github.com/repos/ashmitdwivedi01-collab/kavya-chaupal-android/commits/main?path=www/index.html&per_page=1";
-    return fetch(apiUrl, { cache: "no-store" })
-      .then(function(r) { return r.ok ? r.json() : null; })
-      .then(function(data) {
-        var sha = (data && data.sha) ? data.sha : (Array.isArray(data) && data[0] && data[0].sha ? data[0].sha : "");
-        if (sha && /^[a-f0-9]{7,40}$/i.test(sha)) {
-          return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/" + sha + "/www/index.html";
-        }
-        return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/main/www/index.html?t=" + Date.now();
-      })
-      .catch(function() {
-        return "https://raw.githubusercontent.com/ashmitdwivedi01-collab/kavya-chaupal-android/main/www/index.html?t=" + Date.now();
-      });
-  }
+  /* [v203 CLEANUP]: Removed unused dead resolveFreshIndexUrl() */
 
   function kcFetchLatestApkManifestFast(forceFresh) {
     var workerBase = ((window.state && state.settings && state.settings.pushWebhookUrl) || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev").replace(/\/+$/, "");
@@ -1733,7 +1736,7 @@
       "padding:9px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
       "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
     bar.innerHTML =
-      '<span>' + (needsNativeApk ? '🚀 नया APK अपडेट v' : '✨ नया अपडेट v') + remoteVer + ' आ गया है</span>' +
+      '<span>' + (needsNativeApk ? '🚀 नया APK अपडेट v' : '✨ नया अपडेट v') + kcEsc(remoteVer) + ' आ गया है</span>' +
       '<div style="display:flex;gap:6px;align-items:center;">' +
         '<button type="button" id="kc-do-update-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⬇️ अभी अपडेट करें</button>' +
         '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
@@ -1755,7 +1758,7 @@
         ov.innerHTML =
           '<div style="width:100%;max-width:390px;background:var(--bg-elevated,#FFFDF7);color:var(--text,#26160D);border:2px solid var(--gold,#C6922C);border-radius:20px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,0.5);text-align:center;">' +
             '<div style="font-size:36px;margin-bottom:6px;">🚀</div>' +
-            '<div class="font-royal" style="font-size:20px;color:var(--primary,#7B1620);margin-bottom:6px;">काव्य चौपाल नया APK v' + remoteVer + ' तैयार है!</div>' +
+            '<div class="font-royal" style="font-size:20px;color:var(--primary,#7B1620);margin-bottom:6px;">काव्य चौपाल नया APK v' + kcEsc(remoteVer) + ' तैयार है!</div>' +
             '<div style="font-size:13px;color:var(--text-muted,#6B5342);line-height:1.6;margin-bottom:14px;">नए सुधार व तेज़ प्रदर्शन के साथ ताज़ा APK सीधे ऐप तक पहुँच चुका है। बिना किसी बाहरी लिंक के 1 टैप में अपडेट करें।</div>' +
             '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
               '<button type="button" id="kc-modal-apk-go" class="action-btn primary" style="padding:10px 18px;font-size:13.5px;">⬇️ अभी अपडेट करें</button>' +
@@ -1794,7 +1797,7 @@
       "padding:8px 13px;border-radius:14px;background:linear-gradient(135deg,#14532D,#166534);color:#FEF9C3;" +
       "border:1.5px solid #FDE047;font-size:12px;font-weight:800;box-shadow:0 8px 24px rgba(0,0,0,0.42);";
     bar.innerHTML =
-      '<span>✨ नया सुधार v' + verStr + ' सीधे तैयार है (अगली बार खुलते ही स्वतः लागू होगा)</span>' +
+      '<span>✨ नया सुधार v' + kcEsc(verStr || "") + ' सीधे तैयार है (अगली बार खुलते ही स्वतः लागू होगा)</span>' +
       '<div style="display:flex;gap:6px;align-items:center;">' +
         '<button type="button" id="kc-apply-staged-now" style="padding:5px 11px;border-radius:999px;border:none;background:#FDE047;color:#1F0B04;font-size:11.5px;font-weight:900;cursor:pointer;">⚡ अभी लागू करें</button>' +
         '<button type="button" id="kc-dismiss-upd-bar" style="padding:4px 8px;border-radius:999px;border:1px solid rgba(254,240,138,0.5);background:transparent;color:#FEF9C3;font-size:11px;cursor:pointer;">✕</button>' +
@@ -1892,12 +1895,7 @@
             if (typeof showToast === "function") showToast("✨ नया सुधार v" + remoteVer + " सीधे लागू हो रहा है…");
             setTimeout(function() {
               if (kcIsUserIdleForDirectOtaReload()) {
-                try { Object.keys(window).forEach(function(k) { if (k.indexOf("__KC_") === 0 && k !== "__KC_OTA_BOOTED__") { try { delete window[k]; } catch (e) { window[k] = false; } } }); } catch (e) {}
-                if (typeof window.kcTeardownBeforeOtaSwap === "function") window.kcTeardownBeforeOtaSwap();
-                window.__KC_OTA_BOOTED__ = true;
-                document.open();
-                document.write(htmlTxt);
-                document.close();
+                kcSwapLiveOtaHtml(htmlTxt);
               } else {
                 kcShowStagedMinorReadyBar(remoteVer);
               }
@@ -2127,13 +2125,17 @@
       try { kvSigPrev = localStorage.getItem("kc_kv_fcm_sig_v1") || ""; } catch (eLsKv) {}
       if (kvSigNow !== kvSigPrev) {
         var kvPushBase = (typeof window.kcGetDefaultPushServerUrl === "function") ? String(window.kcGetDefaultPushServerUrl() || "").replace(/\/+$/, "") : "";
-        if (kvPushBase && /^https:\/\//i.test(kvPushBase)) {
-          fetch(kvPushBase + "/fcm/register", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ email: finalEm, token: tk, name: displayName })
-          }).then(function(rK) {
-            if (rK && rK.ok) { try { localStorage.setItem("kc_kv_fcm_sig_v1", kvSigNow); } catch (eLsK2) {} }
+        if (kvPushBase && /^https:\/\//i.test(kvPushBase) && window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function") {
+          // [v194 AUTHED FCM REGISTER]: Attach verified Firebase ID token so Worker /fcm/register blocks spoofing!
+          auth.currentUser.getIdToken(false).then(function(idTokFcm) {
+            if (!idTokFcm) return;
+            fetch(kvPushBase + "/fcm/register", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", "Authorization": "Bearer " + idTokFcm },
+              body: JSON.stringify({ email: finalEm, token: tk, name: displayName })
+            }).then(function(rK) {
+              if (rK && rK.ok) { try { localStorage.setItem("kc_kv_fcm_sig_v1", kvSigNow); } catch (eLsK2) {} }
+            }).catch(function() {});
           }).catch(function() {});
         }
       }
@@ -2226,13 +2228,21 @@
       if (explicitTokens.length) p.tokens = explicitTokens.slice(0, 38);
       else delete p.tokens;
 
+      // [v194 AUTHED PUSH DISPATCH]: Always attach Authorization: Bearer <idToken> from auth.currentUser.getIdToken()!
       var postToWorker = function(bodyObj) {
-        return fetch(whUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-79" },
-          body: JSON.stringify(bodyObj)
-        }).then(function(r) {
-          return r.json().catch(function() { return null; });
+        var tokP = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
+          ? auth.currentUser.getIdToken(false).catch(function() { return ""; })
+          : Promise.resolve("");
+        return tokP.then(function(idTokP) {
+          var hdrs = { "Content-Type": "application/json", "X-KC-App": "kavya-chaupal-v25-79" };
+          if (idTokP) hdrs["Authorization"] = "Bearer " + idTokP;
+          return fetch(whUrl, {
+            method: "POST",
+            headers: hdrs,
+            body: JSON.stringify(bodyObj)
+          }).then(function(r) {
+            return r.json().catch(function() { return null; });
+          });
         });
       };
 
@@ -2326,6 +2336,11 @@
         if (myTk && myTk.length > 15) {
           kcSaveFcmTokenToFirestore(myTk, myEm, true);
         }
+        // [v203 AUTHED TEST PUSH]: Require signed-in Firebase ID token so Worker POST / returns 200 instead of 403!
+        if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") {
+          if (typeof showToast === "function") showToast("🔐 टेस्ट कॉल घंटी भेजने के लिए कृपया पहले लॉगिन करें");
+          return;
+        }
         var payload = {
           type: "incoming_call",
           roomId: "test_call_demo",
@@ -2335,10 +2350,14 @@
           targetEmails: myEm ? [myEm] : [],
           tokens: myTk ? [myTk] : []
         };
-        return fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
+        return auth.currentUser.getIdToken(false).then(function(idTokTest) {
+          var hdrT = { "Content-Type": "application/json" };
+          if (idTokTest) hdrT["Authorization"] = "Bearer " + idTokTest;
+          return fetch(url, {
+            method: "POST",
+            headers: hdrT,
+            body: JSON.stringify(payload)
+          });
         }).then(function(r2) { return r2.json(); }).then(function(res2) {
           if (res2 && res2.ok && Number(res2.sent || 0) > 0) {
             if (typeof showToast === "function") showToast("🎉 100% सफल! असली Google FCM पुश भेजा गया — बंद फ़ोन में भी घंटी बजेगी ✓");
@@ -2603,7 +2622,7 @@
       "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:10px;\">" +
         (st.nativeBridge ? "<button type=\"button\" class=\"action-btn primary\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"KCNativeNotify.testIncomingCallRing('काव्य चौपाल टेस्ट कॉल','audio')\">📞 लोकल घंटी जाँचें</button>" : "") +
         "<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcTestFreePushServer()\">🚀 क्लाउड FCM रिंग टेस्ट</button>" +
-        "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcLoadRegisteredPushDevices()\">📋 जुड़े फ़ोन जाँचें</button>" +(st.nativeBridge && window.KCNativeNotify && typeof window.KCNativeNotify.forceRefreshFcmToken === "function" ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcForceRefreshMyFcmToken()\">🔄 नया टोकन बनाएँ</button>" : "") +(kcIsMasterAdminNow() ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcCleanupGuestTokensNow()\">🧹 Guest टोकन साफ़ करें</button>" : "") +
+        ((kcIsMasterAdminNow() || isVerifiedAdminEmail(boundEm)) ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcLoadRegisteredPushDevices()\">📋 जुड़े फ़ोन जाँचें</button>" : "") +(st.nativeBridge && window.KCNativeNotify && typeof window.KCNativeNotify.forceRefreshFcmToken === "function" ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcForceRefreshMyFcmToken()\">🔄 नया टोकन बनाएँ</button>" : "") +(kcIsMasterAdminNow() ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"kcCleanupGuestTokensNow()\">🧹 Guest टोकन साफ़ करें</button>" : "") +
         (st.nativeBridge ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"if(window.KCNativeNotify&&KCNativeNotify.openAutostartSettings)KCNativeNotify.openAutostartSettings()\">" + ((window.KC_PLAY_STORE_BUILD || st.playStoreBuild) ? "⚙️ ऐप सेटिंग्स" : "⚡ ऑटो-स्टार्ट सेटिंग") + "</button>" : "") +
         (st.nativeBridge ? "<button type=\"button\" class=\"action-btn\" style=\"padding:8px 12px; font-size:12px;\" onclick=\"KCNativeNotify.openChannelSettings('kc_incoming_calls_v4')\">🔊 कॉल रिंगटोन सेटिंग</button>" : "") +
       "</div>" +
@@ -2654,7 +2673,17 @@
       });
   };
 
+  function kcIsVerifiedAdminActor11() {
+    var curEm = normEm(kcResolveCurrentLoginEmail(""));
+    return !!(kcIsMasterAdminNow() || (curEm && isVerifiedAdminEmail(curEm)) || (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()));
+  }
+
   window.kcSendTestRingToEmail = function(targetEmail) {
+    // [v189 ADMIN-ONLY FCM DIAG GUARD]: Block non-admins from sending arbitrary test rings!
+    if (!kcIsVerifiedAdminActor11()) {
+      if (typeof showToast === "function") showToast("🔒 यह परीक्षण सुविधा केवल सत्यापित एडमिन मण्डल के लिए है");
+      return;
+    }
     var em = String(targetEmail || "").trim().toLowerCase();
     if (!em) return;
     if (typeof showToast === "function") showToast("📡 " + em + " पर लाइव FCM कॉल रिंग भेजी जा रही है...");
@@ -2679,13 +2708,19 @@
 
   window.kcLoadRegisteredPushDevices = function() {
     var box = document.getElementById("kc-push-devices-diag-box");
+    if (!kcIsVerifiedAdminActor11()) {
+      if (box) box.innerHTML = "<div style=\"font-size:12px; color:#B91C1C;\">🔒 यह निजी डिवाइस सूची केवल सत्यापित एडमिन मण्डल के लिए है।</div>";
+      if (typeof showToast === "function") showToast("🔒 यह अधिकार केवल सत्यापित एडमिन मण्डल को है");
+      return;
+    }
     if (!box) return;
     if (!window.db || typeof ROOT_COL === "undefined") {
       box.innerHTML = "<div style=\"font-size:12px; color:#B91C1C;\">Firestore उपलब्ध नहीं है।</div>";
       return;
     }
     box.innerHTML = "<div style=\"font-size:12px; color:var(--text-muted);\">⏳ पंजीकृत फ़ोन लोड हो रहे हैं...</div>";
-    db.collection(ROOT_COL).doc("fcm_tokens").collection("items").get().then(function(snap) {
+    // [v188 BOUNDED ADMIN PUSH DIAG]: Cap fcm_tokens diagnostic read at 100 docs!
+    db.collection(ROOT_COL).doc("fcm_tokens").collection("items").limit(100).get().then(function(snap) {
       var list = [];
       snap.forEach(function(d) {
         var x = d.data() || {};
@@ -2700,10 +2735,9 @@
         var em = String(item.email || "guest").trim().toLowerCase();
         var ver = String(item.appVersion || "—");
         var nm = String(item.name || em);
-        var safeEm = em.replace(/'/g, "");
         return "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; padding:6px 8px; border-radius:9px; background:var(--bg); border:1px solid var(--border); margin-top:5px; font-size:11.5px;\">" +
           "<div style=\"min-width:0; overflow:hidden; text-overflow:ellipsis;\"><strong>" + esc(nm) + "</strong><br/><span style=\"color:var(--text-muted);\">" + esc(em) + " • v" + esc(ver) + "</span></div>" +
-          (em !== "guest" ? "<button type=\"button\" class=\"sm-btn\" onclick=\"kcSendTestRingToEmail('" + safeEm + "')\">📞 टेस्ट रिंग</button>" : "<span style=\"color:#B45309;\">लॉगिन बाकी</span>") +
+          (em !== "guest" ? "<button type=\"button\" class=\"sm-btn\" onclick=\"kcSendTestRingToEmail(kcSafeDec('" + kcSafeArg(em) + "'))\">📞 टेस्ट रिंग</button>" : "<span style=\"color:#B45309;\">लॉगिन बाकी</span>") +
         "</div>";
       }).join("");
       box.innerHTML = "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:4px;\">📱 कुल पंजीकृत फ़ोन: " + list.length + "</div>" + rows;
@@ -2929,10 +2963,8 @@
     smoothInPlaceRefresh(false);
   };
 
-  var _origRenderNotifModal = window.renderNotificationsModal;
-  if (typeof _origRenderNotifModal === "function") {
-    window.renderNotificationsModal = function() {
-      var r = _origRenderNotifModal.apply(this, arguments);
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderNotificationsModal:after", "11_native_call_setup_card", function() {
       var body = document.getElementById("notif-modal-body");
       if (body && typeof window.kcBuildNativeCallSetupCardHtml === "function") {
         var existingCard = document.getElementById("kc-native-call-setup-box");
@@ -2952,8 +2984,7 @@
           }
         });
       }
-      return r;
-    };
+    }, 20);
   }
 
   patchAllSignInHandlers();
@@ -3235,13 +3266,7 @@
   };
 
   // 5. Dynamic Designation Bars Renderer (Auto-creates a bar for every designation / new पद!)
-  function kcEsc(s) {
-    return typeof esc === "function"
-      ? esc(s)
-      : String(s == null ? "" : s).replace(/[&<>"']/g, function(m) {
-          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[m];
-        });
-  }
+  var kcEsc = window.kcEsc;
   function kcArg(s) {
     return typeof arg === "function" ? arg(s) : encodeURIComponent(String(s == null ? "" : s));
   }
@@ -3284,7 +3309,8 @@
             (adminRoleTxt ? ("<div style=\"font-size:12.5px; margin-bottom:4px; line-height:1.5;\"><strong>🎯 कार्यक्षेत्र / दायित्व:</strong> " + kcEsc(adminRoleTxt) + "</div>") : "") +
             (adminBioTxt ? ("<div class=\"font-literary\" style=\"font-size:13px; line-height:1.6; white-space:pre-line;\">" + kcEsc(adminBioTxt) + "</div>") : "") +
           "</div>" +
-          
+          // [v189 BALANCED ADMIN CARD DOM]: Restore missing opening wrapper div so .kc-admin-strip-body & .kc-admin-strip-card never break!
+          "<div class=\"kc-admin-poet-box\">" +
             (poetQuote ? ("<div style=\"padding:7px 10px; border-radius:10px; background:var(--gold-soft); border-left:3px solid var(--gold); font-family:'Noto Serif Devanagari', serif; font-size:13px; font-style:italic; margin-bottom:7px; white-space:pre-line;\">“" + kcEsc(poetQuote) + "”</div>") : "") +
             (poetGenres ? ("<div style=\"font-size:12.5px; margin-bottom:4px;\"><strong>✍️ मुख्य विधाएँ:</strong> " + kcEsc(poetGenres) + "</div>") : "") +
             (poetEdu ? ("<div style=\"font-size:12.5px; margin-bottom:4px;\"><strong>🎓 शिक्षा:</strong> " + kcEsc(poetEdu) + "</div>") : "") +
@@ -3418,14 +3444,21 @@
   };
   window.toggleAdminStripAccordion = window.kcToggleAdminMemberCard;
 
-  window.onAdminAccordionSearch = function(val) {
+  // [v202 ZERO-FOCUS-HIJACK ADMIN SEARCH]: Updates only #kc-about-admin-list & #admins-dir-grid in-place without rebuilding search inputs!
+  window.onAdminAccordionSearch = function(val, srcInputId) {
     _adminSearchQuery = String(val || "");
-    window.renderAdminsInAboutTab();
+    var q = _adminSearchQuery.trim().toLowerCase();
+    var list = window.kcSortAdminsHierarchically((window.state && state.admins) || []).filter(function(a) {
+      return !q || (typeof window.kcSmartHindiMatch === "function" ? window.kcSmartHindiMatch((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || ""), q) : (((a.name || "") + " " + (a.designation || "") + " " + (a.city || "") + " " + (a.role || "")).toLowerCase().indexOf(q) !== -1));
+    });
+    var aboutList = document.getElementById("kc-about-admin-list");
+    if (aboutList) window.kcSetHtmlIfChanged(aboutList, kcBuildDesignationBarsHTML(list, _adminSearchQuery));
+    else window.renderAdminsInAboutTab();
     window.renderAdminsDirectory();
-    var inp = document.getElementById("kc-about-admin-search") || document.getElementById("admin-search");
-    if (inp) {
-      inp.focus();
-      try { inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) {}
+    var activeId = srcInputId || (document.activeElement && document.activeElement.id) || "";
+    if (activeId === "admin-search" || activeId === "kc-about-admin-search") {
+      var keepInp = document.getElementById(activeId);
+      if (keepInp && document.activeElement !== keepInp) { try { keepInp.focus(); } catch (e) {} }
     }
   };
 
@@ -3454,9 +3487,9 @@
         "<div style=\"font-size:12px; color:var(--text-muted); margin-bottom:9px;\">पद के अनुसार बार खोलें — हर सदस्य की कवि प्रोफ़ाइल और अतिरिक्त एडमिन विवरण यहीं उपलब्ध हैं।</div>" +
         "<div class=\"search-box\" style=\"margin-bottom:11px;\">" +
           "<span class=\"search-icon\">🔍</span>" +
-          "<input id=\"kc-about-admin-search\" value=\"" + kcEsc(_adminSearchQuery) + "\" type=\"text\" placeholder=\"नाम, पद या शहर खोजें...\" oninput=\"onAdminAccordionSearch(this.value)\" />" +
+          "<input id=\"kc-about-admin-search\" value=\"" + kcEsc(_adminSearchQuery) + "\" type=\"text\" placeholder=\"नाम, पद या शहर खोजें...\" oninput=\"onAdminAccordionSearch(this.value, this.id)\" />" +
         "</div>" +
-        kcBuildDesignationBarsHTML(list, _adminSearchQuery) +
+        "<div id=\"kc-about-admin-list\">" + kcBuildDesignationBarsHTML(list, _adminSearchQuery) + "</div>" +
       "</div>";
   };
 
@@ -3476,14 +3509,17 @@
   };
 
   window.openAdminDetail = function(id) {
-    _openAdminMemberId = id;
-    var adm = (window.state && state.admins || []).find(function(x) { return x && x.id === id; });
-    if (adm) {
-      var k = String(adm.designation || "प्रबन्धकीय सदस्य").trim().replace(/\s+/g, " ").toLowerCase();
-      _openDesigKeys[k] = true;
-    }
-    window.renderAdminsInAboutTab();
-    window.renderAdminsDirectory();
+    return window.kcNavTxn("openAdminDetail", false, function() {
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("openAdminDetail:before", { id: id });
+      _openAdminMemberId = id;
+      var adm = (window.state && state.admins || []).find(function(x) { return x && x.id === id; });
+      if (adm) {
+        var k = String(adm.designation || "प्रबन्धकीय सदस्य").trim().replace(/\s+/g, " ").toLowerCase();
+        _openDesigKeys[k] = true;
+      }
+      window.renderAdminsInAboutTab();
+      window.renderAdminsDirectory();
+    });
   };
 
   // [v20.00] Eliminated redundant boot setTimeout rebuild storm (single unified boot pass)
@@ -3546,56 +3582,28 @@
     if (_kcPageStack.length > 40) _kcPageStack.shift();
   }
 
-  var _rawNav = {};
-  function kcWrapAtomicNav(fnName, skipIfArgIdxTrue) {
-    var orig = window[fnName];
-    if (typeof orig !== "function") return;
-    _rawNav[fnName] = orig;
-    window[fnName] = function() {
-      var skipPush = (typeof skipIfArgIdxTrue === "number" && !!arguments[skipIfArgIdxTrue]);
-      if (_kcRestoringBack || skipPush) {
-        return orig.apply(this, arguments);
+  // [v217 ZERO-MONKEY-PATCH NAV HANDLER]: Registered cleanly on window._kcNavTxnHandler (ZERO dynamic global wrapping!)
+  window._kcNavTxnHandler = function(fnName, skipPush, fn) {
+    if (_kcRestoringBack || skipPush) return fn();
+    var isOuter = (_kcNavTxnDepth === 0);
+    var prevSnap = isOuter ? kcCaptureCurrentPageSnap() : null;
+    _kcNavTxnDepth += 1;
+    try {
+      return fn();
+    } finally {
+      _kcNavTxnDepth -= 1;
+      if (isOuter && prevSnap) {
+        var nextSnap = kcCaptureCurrentPageSnap();
+        if (!kcSnapsEqual(prevSnap, nextSnap)) kcPushPageSnapshot(prevSnap);
       }
-      var isOuter = (_kcNavTxnDepth === 0);
-      var prevSnap = isOuter ? kcCaptureCurrentPageSnap() : null;
-      _kcNavTxnDepth += 1;
-      try {
-        var args = arguments;
-        if (fnName === "switchTab" && isCapNative()) {
-          args = [arguments[0], true];
-        }
-        return orig.apply(this, args);
-      } finally {
-        _kcNavTxnDepth -= 1;
-        if (isOuter && prevSnap) {
-          var nextSnap = kcCaptureCurrentPageSnap();
-          if (!kcSnapsEqual(prevSnap, nextSnap)) {
-            kcPushPageSnapshot(prevSnap);
-          }
-        }
-      }
-    };
-  }
-
-  kcWrapAtomicNav("switchTab", 1);
-  kcWrapAtomicNav("openManchSub");
-  kcWrapAtomicNav("kcOpenManchSection");
-  kcWrapAtomicNav("kcCloseManchSection");
-  kcWrapAtomicNav("setManchSub");
-  kcWrapAtomicNav("openPoetProfile");
-  kcWrapAtomicNav("closePoetDetail", 0);
-  kcWrapAtomicNav("openAdminDetail");
-  kcWrapAtomicNav("closeAdminDetail", 0);
-  kcWrapAtomicNav("setKoshSubTab");
-  kcWrapAtomicNav("openMyCorner");
-  kcWrapAtomicNav("setCornerSubTab");
-  kcWrapAtomicNav("openChaupalSahityaCorner");
+    }
+  };
 
   function kcRestorePageSnapshot(snap) {
     if (!snap || !snap.tab) return;
     _kcRestoringBack = true;
     try {
-      var rawSwitch = _rawNav.switchTab || window.switchTab;
+      var rawSwitch = window.switchTab;
       if (snap.tab === "manch") {
         window.__kcOpeningManchDirectSub = (snap.manchView === "detail");
         window.__kcPreserveManchSub = snap.manchSub || "";
@@ -3603,34 +3611,34 @@
         window.__kcOpeningManchDirectSub = false;
         window.__kcPreserveManchSub = "";
         if (snap.manchView === "detail" && snap.manchSub) {
-          if (typeof (_rawNav.setManchSub || window.setManchSub) === "function") {
-            (_rawNav.setManchSub || window.setManchSub)(snap.manchSub);
+          if (typeof window.setManchSub === "function") {
+            window.setManchSub(snap.manchSub);
           }
-        } else if (typeof (_rawNav.kcCloseManchSection || window.kcCloseManchSection) === "function") {
-          (_rawNav.kcCloseManchSection || window.kcCloseManchSection)();
+        } else if (typeof window.kcCloseManchSection === "function") {
+          window.kcCloseManchSection();
         }
       } else if (snap.tab === "poets") {
         if (snap.poetName) {
-          if (typeof (_rawNav.openPoetProfile || window.openPoetProfile) === "function") {
-            (_rawNav.openPoetProfile || window.openPoetProfile)(snap.poetName);
+          if (typeof window.openPoetProfile === "function") {
+            window.openPoetProfile(snap.poetName);
           }
         } else {
           if (typeof rawSwitch === "function") rawSwitch("poets", true);
-          if (typeof (_rawNav.closePoetDetail || window.closePoetDetail) === "function") {
-            (_rawNav.closePoetDetail || window.closePoetDetail)(true);
+          if (typeof window.closePoetDetail === "function") {
+            window.closePoetDetail(true);
           }
         }
       } else if (snap.tab === "admins") {
         if (typeof rawSwitch === "function") rawSwitch("admins", true);
-        if (snap.adminId && typeof (_rawNav.openAdminDetail || window.openAdminDetail) === "function") {
-          (_rawNav.openAdminDetail || window.openAdminDetail)(snap.adminId);
-        } else if (typeof (_rawNav.closeAdminDetail || window.closeAdminDetail) === "function") {
-          (_rawNav.closeAdminDetail || window.closeAdminDetail)(true);
+        if (snap.adminId && typeof window.openAdminDetail === "function") {
+          window.openAdminDetail(snap.adminId);
+        } else if (typeof window.closeAdminDetail === "function") {
+          window.closeAdminDetail(true);
         }
       } else if (snap.tab === "kosh") {
         if (typeof rawSwitch === "function") rawSwitch("kosh", true);
-        if (snap.koshSub && typeof (_rawNav.setKoshSubTab || window.setKoshSubTab) === "function") {
-          (_rawNav.setKoshSubTab || window.setKoshSubTab)(snap.koshSub);
+        if (snap.koshSub && typeof window.setKavyaKoshSubMode === "function") {
+          window.setKavyaKoshSubMode(snap.koshSub);
         }
       } else if (snap.tab === "corner") {
         if (snap.cornerSub && window.state) state.cornerSubTab = snap.cornerSub;
@@ -3690,14 +3698,21 @@
       "ss-action-sheet-ov",
       "kc-inapp-auth-sheet"
     ];
+    // [v203 CLEAN UNIFIED BACK-MODAL CLOSE]: Use dedicated closers, sync body.kc-modal-open & remove duplicate branches!
     for (var ti = 0; ti < topDynamicIds.length; ti++) {
-      var dEl = document.getElementById(topDynamicIds[ti]);
+      var dId = topDynamicIds[ti];
+      var dEl = document.getElementById(dId);
       if (dEl) {
-        if (topDynamicIds[ti] === "kc-word-meaning-popover" && typeof window.kcCloseWordMeaningPopover === "function") {
+        if (dId === "kc-word-meaning-popover" && typeof window.kcCloseWordMeaningPopover === "function") {
           window.kcCloseWordMeaningPopover();
+        } else if (dId === "kc-global-search-modal" && typeof window.kcCloseGlobalSearchModal === "function") {
+          window.kcCloseGlobalSearchModal();
+        } else if (dId === "ss-action-sheet-ov" && typeof window.ssCloseActionSheet === "function") {
+          window.ssCloseActionSheet();
         } else {
           dEl.remove();
         }
+        try { if (typeof window.kcSyncModalOpenClass === "function") window.kcSyncModalOpenClass(); else document.body.classList.toggle("kc-modal-open", !!document.querySelector(".modal-overlay.open")); } catch (eSm) {}
         return;
       }
     }
@@ -3723,14 +3738,6 @@
       return;
     }
 
-    var safetyOv = document.getElementById("kc-play-safety-modal");
-    if (safetyOv) { safetyOv.remove(); return; }
-    var ssSheet = document.getElementById("ss-action-sheet-ov");
-    if (ssSheet) {
-      if (typeof window.ssCloseActionSheet === "function") window.ssCloseActionSheet();
-      else ssSheet.remove();
-      return;
-    }
     var ssOv = document.getElementById("kc-ss24-overlay") || document.getElementById("kc-swarsabha-overlay");
     if (ssOv && ssOv.classList.contains("open") && !ssOv.classList.contains("minimized")) {
       var ssDr = document.getElementById("ss24-drawer") || document.getElementById("ss-drawer");
@@ -3766,9 +3773,16 @@
         window.kcDismissNotifWizard(false);
       } else if (mId === "video-modal" && typeof window.closeVideoModal === "function") {
         window.closeVideoModal(true);
+      } else if (mId === "kc-sahitya-poet-modal") {
+        if (typeof window.kcCloseSahityaPoetModal === "function") window.kcCloseSahityaPoetModal(true);
+        else topModal.remove();
+      } else if (mId === "kc-shabdakosh-add-modal") {
+        topModal.remove();
       } else if (mId && typeof window.closeModal === "function") {
+        if (mId === "reader-modal" && typeof window.kcStopActiveVoiceRecitationNow === "function") window.kcStopActiveVoiceRecitationNow();
         window.closeModal(mId, true);
       } else {
+        if (mId === "reader-modal" && typeof window.kcStopActiveVoiceRecitationNow === "function") window.kcStopActiveVoiceRecitationNow();
         topModal.classList.remove("open");
       }
       return;
@@ -3825,8 +3839,9 @@
     }
     if (window.chaupalSocialState && chaupalSocialState.activeCallSession) {
       var callOvB = document.getElementById("kc-persistent-call-overlay");
-      if (callOvB && callOvB.classList.contains("minimized") && typeof window.toggleCallOverlayMinimize === "function") {
-        try { window.toggleCallOverlayMinimize(); return; } catch (eClB) {}
+      // [v189 CORRECT CALL RESTORE FN]: Use canonical window.toggleCallMinimizeMode() to restore minimized call!
+      if (callOvB && callOvB.classList.contains("minimized") && typeof window.toggleCallMinimizeMode === "function") {
+        try { window.toggleCallMinimizeMode(); return; } catch (eClB) {}
       }
       if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") {
         try { window.KCAndroidAudio.moveAppToBackground(); return; } catch (eBgC) {}
@@ -3864,13 +3879,17 @@
     };
     window.addEventListener("popstate", window.__KC_POPSTATE_FN__);
 
-    // B. Cordova/WebView backbutton fallback
-    document.addEventListener("backbutton", function(ev) {
+    // B. [v189 DEDUPLICATED BACKBUTTON LISTENER]: Remove stale listener before adding single stable handler!
+    if (window.__KC_DOC_BACKBUTTON_FN__) {
+      try { document.removeEventListener("backbutton", window.__KC_DOC_BACKBUTTON_FN__, false); } catch (e) {}
+    }
+    window.__KC_DOC_BACKBUTTON_FN__ = function(ev) {
       try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {}
       if (typeof window.__KC_LIVE_BACK_FN__ === "function") {
         window.__KC_LIVE_BACK_FN__();
       }
-    }, false);
+    };
+    document.addEventListener("backbutton", window.__KC_DOC_BACKBUTTON_FN__, false);
 
     // C. Capacitor native Android App.addListener("backButton") — cleanly remove stale handle & bind live dispatcher
     if (isCapNative() && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App) {
@@ -3925,28 +3944,24 @@
 
   // ==================== PERMANENT PHOTO PROTECTION SHIELD ====================
   // Prevents any background sync or edit from accidentally wiping a saved poet/admin portrait with empty string!
-  var _origCloudSave85 = window.cloudSaveDoc;
-  if (typeof _origCloudSave85 === "function") {
-    window.cloudSaveDoc = function(section, id, data) {
-      try {
-        if ((section === "poets" || section === "admins") && data && !data.photo && !data._photoExplicitlyCleared) {
-          var existingList = (window.state && (section === "poets" ? state.poets : state.admins)) || [];
-          var prevRec = existingList.find(function(x) { return x && x.id === id; });
-          var rescued = (prevRec && prevRec.photo) || "";
-          if (!rescued && typeof window.kcResolveBestMemberPhoto === "function") {
-            rescued = window.kcResolveBestMemberPhoto(
-              section === "poets" ? data : null,
-              section === "admins" ? data : null,
-              data.ownerEmail || data.email || ""
-            );
-          }
-          if (rescued) {
-            data.photo = rescued;
-          }
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("cloudSaveDoc:before", "11_photo_protection_shield", function(ctx) {
+      if (!ctx) return;
+      var section = ctx.section, id = ctx.id, data = ctx.data;
+      if ((section === "poets" || section === "admins") && data && !data.photo && !data._photoExplicitlyCleared) {
+        var existingList = (window.state && (section === "poets" ? state.poets : state.admins)) || [];
+        var prevRec = existingList.find(function(x) { return x && x.id === id; });
+        var rescued = (prevRec && prevRec.photo) || "";
+        if (!rescued && typeof window.kcResolveBestMemberPhoto === "function") {
+          rescued = window.kcResolveBestMemberPhoto(
+            section === "poets" ? data : null,
+            section === "admins" ? data : null,
+            data.ownerEmail || data.email || ""
+          );
         }
-      } catch (e) {}
-      return _origCloudSave85.apply(this, arguments);
-    };
+        if (rescued) data.photo = rescued;
+      }
+    }, 10);
   }
 
   // Bind immediately and re-verify after boot
@@ -4032,7 +4047,7 @@
     var rb = document.getElementById("reader-body");
     if (!rb) return;
     var vis = resolveExactCardVisualForPoem(p);
-    if ((!vis.isPhoto || vis.isPureArtFallback) && !vis.isCustomCover && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && !rb.dataset.aiReqFor) {
+    if ((!vis.isPhoto || vis.isPureArtFallback) && !vis.isCustomCover && window.__kcWorkerAiBhavEnabled && typeof window.kcGenerateTrueAiBhavCover === "function" && rb.dataset.aiReqFor !== String(p.id || "")) {
       rb.dataset.aiReqFor = String(p.id || "");
       // [v103 ZERO-REGEN LAW] Opening an existing poem in Reader ONLY fetches already-saved permanent covers (cacheOnly: true)!
       window.kcGenerateTrueAiBhavCover(p.id, { silent: true, cacheOnly: true });
@@ -4130,7 +4145,6 @@
     }, 90);
   }, { capture: true, passive: true });
 
-  var _rawRenderAll = window.renderAll;
   function runCoalescedRenderAll(forceImmediate) {
     _rafRenderPending = false;
     if (window.kcIsMediaBusy && window.kcIsMediaBusy()) return;
@@ -4139,8 +4153,8 @@
       _deferredAfterScroll = true;
       return;
     }
-    if (typeof _rawRenderAll === "function") {
-      try { _rawRenderAll.call(window); } catch (e) { try { console.warn("renderAll isolated recovery:", e); } catch (e2) {} }
+    if (typeof window.kcRunRenderAllCore === "function") {
+      try { window.kcRunRenderAllCore(); } catch (e) { try { console.warn("renderAll isolated recovery:", e); } catch (e2) {} }
     }
     try {
       if (window.state && state.activeTab === "poems") {
@@ -4153,7 +4167,6 @@
           window.renderDarbarMetricsStrip();
         }
       }
-      if (window.KC_LIFECYCLE) window.KC_LIFECYCLE.emit("afterRenderAll", { tab: (window.state && state.activeTab) || "poems" });
     } catch (eIso) {}
     var rm = document.getElementById("reader-modal");
     if (rm && rm.classList.contains("open")) {
@@ -4168,15 +4181,16 @@
     else setTimeout(function() { runCoalescedRenderAll(false); }, 16);
   }
 
-  if (typeof _rawRenderAll === "function") {
-    window.kcRenderAllImmediate = function() {
-      _isScrollingNow = false;
-      _deferredAfterScroll = false;
-      runCoalescedRenderAll(true);
-    };
-    window.renderAll = function() {
+  window.kcRenderAllImmediate = function() {
+    _isScrollingNow = false;
+    _deferredAfterScroll = false;
+    runCoalescedRenderAll(true);
+  };
+  if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
+    window.KC_LIFECYCLE.register("renderAll:schedule", "11_raf_coalesced_render", function() {
       scheduleSmoothRenderAll();
-    };
+      return true;
+    }, 10);
   }
 
   // [v26.05] SINGLE UNIFIED TURBO FIRST-PAINT: Render active Home Page ONCE right after all scripts finish parsing!

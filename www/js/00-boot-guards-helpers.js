@@ -19,6 +19,9 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   window.KC_LIFECYCLE = (function() {
     var listeners = {};
     var seq = 0;
+    // [v201 EXPLICIT APP TIMER REGISTRY]: Tracks app-owned timers so OTA teardown NEVER kills Firebase Auth / Firestore WebChannel timers!
+    var appTimeouts = {};
+    var appIntervals = {};
     function sortEntries(arr) {
       arr.sort(function(a, b) { return (a.priority - b.priority) || (a.seq - b.seq); });
     }
@@ -44,6 +47,25 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         if (!evt || !listeners[evt]) return;
         listeners[evt] = listeners[evt].filter(function(x) { return x.id !== id; });
       },
+      trackTimeout: function(fn, ms) {
+        var id = setTimeout(function() { delete appTimeouts[id]; try { if (typeof fn === "function") fn(); } catch (eT) {} }, ms);
+        appTimeouts[id] = true;
+        return id;
+      },
+      trackInterval: function(fn, ms) {
+        var id = setInterval(fn, ms);
+        appIntervals[id] = true;
+        return id;
+      },
+      untrackTimer: function(id) {
+        if (id == null) return;
+        if (appTimeouts[id]) { clearTimeout(id); delete appTimeouts[id]; }
+        if (appIntervals[id]) { clearInterval(id); delete appIntervals[id]; }
+      },
+      clearAppTimers: function() {
+        Object.keys(appTimeouts).forEach(function(k) { try { clearTimeout(Number(k)); } catch (e) {} delete appTimeouts[k]; });
+        Object.keys(appIntervals).forEach(function(k) { try { clearInterval(Number(k)); } catch (e) {} delete appIntervals[k]; });
+      },
       on: function(evt, fn, priority) {
         if (!evt || typeof fn !== "function") return;
         if (!listeners[evt]) listeners[evt] = [];
@@ -59,6 +81,20 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         for (var i = 0; i < snap.length; i++) {
           try { snap[i].fn(payload); } catch (e) { try { console.warn("KC_LIFECYCLE[" + evt + ":" + snap[i].id + "] isolated error:", e); } catch (e2) {} }
         }
+      },
+      // [v213 PIPELINE BUS]: Priority-ordered, crash-isolated value transform pipeline (eliminates ALL window.* wrapper chains!)
+      pipe: function(evt, initialVal, ctx) {
+        var arr = listeners[evt];
+        var val = initialVal;
+        if (!arr || !arr.length) return val;
+        var snap = arr.slice();
+        for (var i = 0; i < snap.length; i++) {
+          try {
+            var next = snap[i].fn(val, ctx);
+            if (next !== undefined) val = next;
+          } catch (e) { try { console.warn("KC_LIFECYCLE.pipe[" + evt + ":" + snap[i].id + "] isolated error:", e); } catch (e2) {} }
+        }
+        return val;
       },
       list: function(evt) {
         return (listeners[evt] || []).map(function(x) { return x.id + "@" + x.priority; });
@@ -82,6 +118,19 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   };
 
   // Strict detector for Gmail / Google / OAuth provider avatars — NEVER allowed as a poet/admin portrait!
+  // [v216 SINGLE-OWNER HTML ESCAPER]: Canonical HTML entity escaper shared across ALL 26 modules!
+  // [v217 ZERO-MONKEY-PATCH NAV TRANSACTION]: Replaces dynamic global wrapping in 11-auth-ota-admin-back.js!
+  window.kcNavTxn = function(fnName, skipPush, fn) {
+    if (typeof window._kcNavTxnHandler === "function") return window._kcNavTxnHandler(fnName, !!skipPush, fn);
+    return fn();
+  };
+
+  window.kcEsc = function(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  };
+
   window.kcSafeArg = function(s) {
     return encodeURIComponent(String(s == null ? "" : s))
       .replace(/'/g, "%27")
@@ -301,7 +350,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       ctx.fillStyle = "#FFFDF7";
       var tSize = titleTxt.length > 26 ? 38 : (titleTxt.length > 18 ? 44 : 50);
       ctx.font = "700 " + tSize + "px 'Yatra One', 'Rozha One', 'Noto Serif Devanagari', serif";
-      ctx.fillText(titleTxt.slice(0, 38), W / 2, titleY);
+      ctx.fillText(titleTxt.slice(0, 38), W / 2, titleY, W - 96);
       ctx.restore();
 
       var ruleG = ctx.createLinearGradient(W / 2 - 140, 0, W / 2 + 140, 0);
@@ -386,7 +435,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
       ctx.fillStyle = "#FEF08A";
       ctx.textAlign = "left";
       ctx.font = "700 25px 'Noto Sans Devanagari', sans-serif";
-      ctx.fillText(poetName.slice(0, 28), pillX + 70, pillY + pillH / 2 + 1);
+      ctx.fillText(poetName.slice(0, 28), pillX + 70, pillY + pillH / 2 + 1, Math.max(120, pillW - 86));
 
       try {
         return cvs.toDataURL("image/jpeg", 0.94);
@@ -539,12 +588,17 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
 
     var tryR2Worker = function() {
       if (!cfg.r2On || !cfg.workerUrl) return Promise.reject(new Error("r2_not_enabled"));
-      return new Promise(function(resolve, reject) {
-        var ep = cfg.workerUrl + "/media/upload?folder=" + encodeURIComponent(safeFolder) + "&name=" + encodeURIComponent(safeFile);
-        var xhr = new XMLHttpRequest();
-        xhr.open("POST", ep, true);
-        xhr.timeout = 180000;
-        xhr.setRequestHeader("Content-Type", blobOrFile.type || (isPdf ? "application/pdf" : "application/octet-stream"));
+      var tokR2P = (window.auth && auth.currentUser && typeof auth.currentUser.getIdToken === "function")
+        ? auth.currentUser.getIdToken(false).catch(function() { return ""; })
+        : Promise.resolve("");
+      return tokR2P.then(function(idTokR2) {
+        return new Promise(function(resolve, reject) {
+          var ep = cfg.workerUrl + "/media/upload?folder=" + encodeURIComponent(safeFolder) + "&name=" + encodeURIComponent(safeFile);
+          var xhr = new XMLHttpRequest();
+          xhr.open("POST", ep, true);
+          xhr.timeout = 180000;
+          if (idTokR2) xhr.setRequestHeader("Authorization", "Bearer " + idTokR2);
+          xhr.setRequestHeader("Content-Type", blobOrFile.type || (isPdf ? "application/pdf" : "application/octet-stream"));
         if (xhr.upload && typeof onProgress === "function") {
           xhr.upload.onprogress = function(ev) {
             if (ev && ev.lengthComputable && ev.total > 0) {
@@ -565,7 +619,8 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
         };
         xhr.onerror = function() { reject(new Error("r2_network_error")); };
         xhr.ontimeout = function() { reject(new Error("r2_timeout")); };
-        xhr.send(blobOrFile);
+          xhr.send(blobOrFile);
+        });
       });
     };
 
@@ -608,6 +663,10 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   };
 
   window.kcReclaimFirestoreBloat = function() {
+    if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) {
+      if (typeof showToast === "function") showToast("🔒 यह कार्य केवल सत्यापित एडमिन के लिए अनुमत है");
+      return;
+    }
     if (!window.db || typeof ROOT_COL === "undefined" || !window.state || !Array.isArray(state.poems)) {
       if (typeof showToast === "function") showToast("⚠️ क्लाउड डेटाबेस उपलब्ध नहीं है");
       return;
@@ -793,14 +852,18 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
     return true;
   };
 
-  // Global Teardown before any live bundle refresh so ZERO zombie timers or Firestore listeners survive!
+  window.kcTrackTimeout = function(fn, ms) { return (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.trackTimeout === "function") ? window.KC_LIFECYCLE.trackTimeout(fn, ms) : setTimeout(fn, ms); };
+  window.kcTrackInterval = function(fn, ms) { return (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.trackInterval === "function") ? window.KC_LIFECYCLE.trackInterval(fn, ms) : setInterval(fn, ms); };
+  window.kcUntrackTimer = function(id) { if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.untrackTimer === "function") window.KC_LIFECYCLE.untrackTimer(id); };
+
+  // [v201 SAFE APP-OWNED TEARDOWN]: Clears ONLY app-tracked timers & unsubs — NEVER kills Firebase Auth / Firestore internal timers!
   window.kcTeardownBeforeOtaSwap = function() {
     try {
-      var maxId = setTimeout(function() {}, 0);
-      for (var i = 1; i <= maxId; i++) {
-        try { clearTimeout(i); } catch (e) {}
-        try { clearInterval(i); } catch (e) {}
-      }
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.clearAppTimers === "function") window.KC_LIFECYCLE.clearAppTimers();
+    } catch (e) {}
+    try {
+      if (typeof window.kcFlushBatchedAnalyticsNow === "function") window.kcFlushBatchedAnalyticsNow();
+      if (typeof window.kcScheduleSocialLiveDetach === "function") window.kcScheduleSocialLiveDetach();
     } catch (e) {}
     try {
       if (Array.isArray(window.__KC_GLOBAL_UNSUBS__)) {
@@ -1032,11 +1095,7 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
 window.kcConfirmAction = function(title, message, confirmLabel, onConfirm) {
   var old = document.getElementById("kc-inapp-confirm-modal");
   if (old) old.remove();
-  var escFn = function(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-  };
+  var escFn = window.kcEsc;
   var ov = document.createElement("div");
   ov.id = "kc-inapp-confirm-modal";
   ov.className = "modal-overlay open";
