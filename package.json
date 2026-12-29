@@ -1,10 +1,19 @@
 {
   "name": "kavya-chaupal-android",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "description": "काव्य चौपाल — हिंदी साहित्य का सारस्वत डिजिटल मंच (Native Android App)",
   "private": true,
   "scripts": {
-    "cap:sync": "npx cap sync android"
+    "cap:sync": "npx cap sync android",
+    "verify:arch": "python3 scripts/verify-module-architecture.py",
+    "verify:shield": "python3 scripts/kc-regression-shield.py",
+    "verify:types": "npx tsc --noEmit",
+    "verify:bundle": "node scripts/build-web-bundle.mjs --check",
+    "verify:behavior": "node scripts/kc-behavioral-verifier.mjs",
+    "verify:sim": "node scripts/kc-runtime-simulator.mjs",
+    "verify:all": "npm run verify:arch && npm run verify:types && npm run verify:bundle && npm run verify:shield && npm run verify:behavior && npm run verify:sim",
+    "build:web": "node scripts/build-web-bundle.mjs",
+    "bundle:standalone": "python3 scripts/bundle-single-html.py"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.2",
@@ -15,6 +24,8 @@
     "@capacitor-firebase/authentication": "^6.3.1"
   },
   "devDependencies": {
-    "@capacitor/cli": "^6.1.2"
+    "@capacitor/cli": "^6.1.2",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
   }
 }

@@ -1,5 +1,5 @@
 ================================================================================
-काव्य चौपाल (v1.0.2 / Listener-Safe Cover Queue, Zero-KV-Clobber Auto-Thumb-Recovery Master v182) — 24 स्वतंत्र मॉड्यूल मानचित्र
+काव्य चौपाल (v1.0.2 / COMMENT NOTIFICATIONS & SCHOLARLY GHAZAL MAQTA SEAL v234 (Wired End-to-End Poem/Video Comment & Threaded Reply Notifications in 09f + Multi-Email Zero-Spam pushNotification & Foreground/Tap Live Sync + Scroll to Visible #kc-rich-poem-comments-holder in 01a/01b/01d/worker.js, AND Fixed False Maqta Labels on Ghazals via Scholarly Devanagari Word-Boundary Takhallus/Name Detector kcIsGhazalMaqtaSher in 08 — 1,150 Automated Checks Passing!)) — 24 स्वतंत्र मॉड्यूल मानचित्र
 ================================================================================
 अब विशाल फ़ाइलों (01-core-app.js और 09-swarsabha-and-engagement.js) को पूरी तरह
 अलग-अलग स्वतंत्र, छोटे, एकल-उत्तरदायित्व (Single-Responsibility) मॉड्यूलों में बाँट
@@ -30,7 +30,7 @@
    - 01d-core-reader-admin-prosody.js  -> नोटिफ़िकेशन, रीडर, 12-गार्ड एडमिन स्टूडियो, कवि स्वामित्व (जोड़ें/संपादित/हटाएँ) व प्रोसॉडी बूट
    - 02-studio-pro.js                  -> 1080p/4K स्टूडियो रिकॉर्डिंग, ब्यूटी+, रिंग लाइट व वीडियो गैलरी
    - 03-push-pdf-master.js             -> पुश सूचना व इन-ऐप ऑफ़लाइन PDF रीडर
-   - 04-chhand-matra-engine.js         -> हिंदी छन्द, मात्रा गणना, जयन्ती, काव्य-पहेली व सीधी रचना प्रकाशन सुरक्षा
+   - 04a/04b/04c-chhand-*.js         -> हिंदी छन्द, मात्रा गणना, जयन्ती, काव्य-पहेली व सीधी रचना प्रकाशन सुरक्षा
    - 05-arooz-taqti-and-guru.js        -> उर्दू अरूज़, 185 बहर व क़ाफ़िया-गुरु
    - 06-maha-shabdakosh.js             -> हिंदी-उर्दू महा-शब्दकोश
    - 07-sahitya-vidha-guide.js         -> साहित्य विधा मार्गदर्शिका
