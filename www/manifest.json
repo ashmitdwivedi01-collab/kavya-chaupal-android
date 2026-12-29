@@ -1,4 +1,5 @@
 {
+  "id": "./index.html",
   "name": "काव्य चौपाल — साहित्य का सारस्वत उत्सव",
   "short_name": "काव्य चौपाल",
   "description": "हिंदी साहित्य का गौरवशाली डिजिटल मंच — रचनाएँ, छंद-मात्रा गणक, स्वर-सभा, चौपाल सोशल व स्टूडियो",
@@ -14,7 +15,13 @@
       "src": "./icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }
