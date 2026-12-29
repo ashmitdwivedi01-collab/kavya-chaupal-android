@@ -2,7 +2,7 @@
 let _tk="",_tkExp=0,_tkInf=null;async function fTo(u,o={},ms=4500){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);try{return await fetch(u,Object.assign({},o,{signal:ac.signal}));}finally{clearTimeout(tm);}}
 // [v140 INSTANT GLOBAL PROPAGATION]: 15s PoP RAM + 20s PoP Edge reads from global KV (4-hr Firestore shield stays intact -> 0 extra Firestore reads!)
 const _mc={core:{b:"",t:0},extra:{b:"",t:0}},_inf={core:null,extra:null},MEM_TTL=15e3,EDGE_TTL=20;
-const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App, If-None-Match","Access-Control-Expose-Headers":"ETag, X-KC-Cache","Content-Type":"application/json; charset=utf-8"};
+const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, HEAD, POST, PUT, OPTIONS","Access-Control-Allow-Headers":"Content-Type, Authorization, X-KC-App, X-KC-Host-Secret, If-None-Match","Access-Control-Expose-Headers":"ETag, X-KC-Cache","Content-Type":"application/json; charset=utf-8"};
 const jr=(o,s=200,h)=>new Response(JSON.stringify(o),{status:s,headers:Object.assign({},CORS,h||{})});
 const ne=e=>String(e||"").trim().toLowerCase();
 const fsBase=p=>`https://firestore.googleapis.com/v1/projects/${p}/databases/(default)/documents/`;
@@ -95,6 +95,8 @@ async function handleCatalog(part,req,env,ctx){
   };
   if(!fresh&&_mc[part].b&&(now-_mc[part].t)<MEM_TTL)return mk(_mc[part].b,"HIT-MEM");
   // [v160 GLOBAL FRESH-REFRESH SHIELD]: Coalesce manual ?fresh=1 bursts across ALL Cloudflare POPs (30s RAM + 5-min KV cooldown so anonymous ?fresh=1 can NEVER drain Firestore quota!)
+  // [v194 FRESH-CATALOG RATE LIMIT]: Cap ?fresh=1 per IP at 3 / 10min to prevent rebuild storms!
+  if(fresh&&!kcCheckRateLimit("cat_fresh",req,3,600000))return jr({ok:false,error:"fresh_rate_limited"},429,{"Cache-Control":"no-store"});
   if(fresh&&_mc[part].b&&(now-_mc[part].t)<30000)return mk(_mc[part].b,"HIT-FRESH-COOLDOWN");
   if(fresh&&env&&env.KC_BHAV_KV){
     try{
@@ -285,13 +287,39 @@ async function kcVerifyFirebaseIdTokenEmail(idToken, apiKey){
   }catch(e){return"";}
 }
 
-const KC_ADMIN_SAVE_ALLOWED_SECS={poems:1,poets:1,videos:1,admins:1,events:1,ebooks:1,settings:1,competition:1,pending_poems:1,pending_poets:1,comments:1,messages:1,follows:1,swarsabha_rooms:1,studio_music:1,social_chats:1,custom_chhands:1};
+const KC_ADMIN_SAVE_ALLOWED_SECS={poems:1,poets:1,videos:1,admins:1,events:1,ebooks:1,settings:1,competition:1,pending_poems:1,pending_poets:1,comments:1,messages:1,follows:1,swarsabha_rooms:1,studio_music:1,social_chats:1,custom_chhands:1,custom_riddles:1,custom_sahityakars:1,arooz_lexicon:1,shabdakosh:1};
 const KC_CORE_CAT_SECS={settings:1,poems:1,poets:1,admins:1,custom_riddles:1,custom_sahityakars:1};
 const KC_EXTRA_CAT_SECS={events:1,videos:1,ebooks:1,competition:1,comments:1,follows:1,social_users:1,custom_chhands:1,studio_music:1,arooz_lexicon:1,shabdakosh:1};
 const kcCatalogPartForSection=s=>KC_CORE_CAT_SECS[s]?"core":(KC_EXTRA_CAT_SECS[s]?"extra":"");
-const KC_MERGE_PATCH_SECS={settings:1,competition:1,poets:1,admins:1,social_users:1};
+const KC_MERGE_PATCH_SECS={settings:1,competition:1,poets:1,admins:1,social_users:1,poems:1,videos:1,events:1,ebooks:1};
 const kcBuildMergeMaskQ=(sec,fObj)=>{if(!KC_MERGE_PATCH_SECS[sec])return"";const ks=Object.keys(fObj||{}).filter(k=>k&&!/[^a-zA-Z0-9_]/.test(k));return ks.length?("?"+ks.map(k=>"updateMask.fieldPaths="+encodeURIComponent(k)).join("&")):"";};
 
+async function kcExtractVerifiedTokenEmail(req, env, bodyObj){
+  const authHdr=(req&&req.headers&&req.headers.get("Authorization"))||"";
+  const idTok=String((bodyObj&&bodyObj.idToken)||(authHdr.startsWith("Bearer ")?authHdr.slice(7):"")).trim();
+  if(!idTok)return "";
+  const fbApiKey=String((env&&env.FIREBASE_WEB_API_KEY)||"AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
+  return await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey).catch(()=>"");
+}
+// [v206 LOCKSCREEN CALL-DECLINE HMAC]: Compact HMAC-SHA256 signer/verifier for overnight Doze lockscreen declines!
+async function kcSignDeclineHmac(secret, roomId, callerEmail, callTs){
+  const kStr=String(secret||"").trim();
+  if(!kStr||!roomId||!callerEmail||!callTs)return "";
+  const enc=new TextEncoder();
+  const key=await crypto.subtle.importKey("raw",enc.encode(kStr.slice(0,256)),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+  const sig=await crypto.subtle.sign("HMAC",key,enc.encode(`${String(roomId).trim()}|${ne(callerEmail)}|${String(callTs).trim()}`));
+  return Array.from(new Uint8Array(sig).slice(0,16),x=>x.toString(16).padStart(2,"0")).join("");
+}
+function kcConstEq(a,b){
+  const x=String(a||""),y=String(b||"");
+  if(!x||x.length!==y.length)return false;
+  let d=0;for(let i=0;i<x.length;i++)d|=x.charCodeAt(i)^y.charCodeAt(i);
+  return d===0;
+}
+function kcGenHostSecret(){
+  const a=new Uint8Array(24);crypto.getRandomValues(a);
+  return Array.from(a,b=>b.toString(16).padStart(2,"0")).join("");
+}
 async function handleAdminSaveDoc(req,env,ctx){
   if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
   let b={};
@@ -344,7 +372,7 @@ async function handleAdminSaveDoc(req,env,ctx){
 }
 
 
-const KC_MEMBER_SAVE_ALLOWED_SECS={poems:1,poets:1,pending_poems:1,pending_poets:1,social_users:1,comments:1,messages:1,videos:1,follows:1};
+const KC_MEMBER_SAVE_ALLOWED_SECS={poems:1,poets:1,pending_poems:1,pending_poets:1,social_users:1,comments:1,messages:1,videos:1,follows:1,notifications:1};
 
 async function handleAdminDeleteDoc(req,env,ctx){
   if(req.method!=="POST")return jr({ok:false,error:"POST required"},405);
@@ -397,7 +425,13 @@ async function handleMemberSaveDoc(req,env,ctx){
   const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
   if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
 
-  const claimedEm=ne(section==="social_users"?(data.email||data.ownerEmail):(section==="follows"?(data.followerEmail||data.ownerEmail):(section==="messages"?(data.senderEmail||data.ownerEmail||data.email):(data.ownerEmail||data.email||data.authorEmail))));
+  if(section==="notifications"){
+    const ntW=String(data.type||"").trim().toLowerCase();
+    const allowedPersonalNotifs={comment:1,comment_reply:1,daad:1,like:1,follow:1,social_chat:1,reply:1,missed_call:1};
+    const hasTgtW=Boolean(ne(data.targetEmail)||(Array.isArray(data.targetEmails)&&data.targetEmails.some(x=>ne(x))));
+    if(!allowedPersonalNotifs[ntW]||!hasTgtW)return jr({ok:false,error:"targeted_personal_notif_required"},403);
+  }
+  const claimedEm=ne(section==="social_users"?(data.email||data.ownerEmail):(section==="follows"?(data.followerEmail||data.ownerEmail):((section==="messages"||section==="notifications")?(data.senderEmail||data.ownerEmail||data.email):(data.ownerEmail||data.email||data.authorEmail))));
   const dataLinkedOk=Array.isArray(data.linkedEmails)&&data.linkedEmails.some(e=>ne(e)===verifiedEm);
   const sa=getSA(env),tk=await getTok(sa);
   // Helper: verify if verifiedEm is an admin-linked secondary email of targetPrimaryEm on the authoritative poets doc!
@@ -426,7 +460,8 @@ async function handleMemberSaveDoc(req,env,ctx){
   const exDoc=await getDoc(sa.project_id,tk,docPath).catch(()=>null);
   let preservedOwner="";
   if(exDoc){
-    const exOwner=ne(section==="social_users"?(exDoc.email||exDoc.ownerEmail):(section==="follows"?(exDoc.followerEmail||exDoc.ownerEmail):(exDoc.ownerEmail||exDoc.email)));
+    // [v204 COMMENT/MESSAGE OWNER SEAL]: Check authorEmail & senderEmail so cross-user comment/message overwrite is impossible!
+    const exOwner=ne(section==="social_users"?(exDoc.email||exDoc.ownerEmail):(section==="follows"?(exDoc.followerEmail||exDoc.ownerEmail):(section==="comments"?(exDoc.authorEmail||exDoc.ownerEmail||exDoc.email):(section==="messages"?(exDoc.senderEmail||exDoc.ownerEmail||exDoc.email):(exDoc.ownerEmail||exDoc.email||exDoc.authorEmail)))));
     const exLinkedOk=Array.isArray(exDoc.linkedEmails)&&exDoc.linkedEmails.some(e=>ne(e)===verifiedEm);
     if(exOwner&&exOwner!==verifiedEm&&!exLinkedOk){
       const exPoetLinkedOk=await verifyPoetLinkedOwner(exOwner);
@@ -439,6 +474,18 @@ async function handleMemberSaveDoc(req,env,ctx){
   if(section==="social_users")safeCopy.email=verifiedEm;
   else if(section==="follows")safeCopy.followerEmail=verifiedEm;
   else safeCopy.ownerEmail=preservedOwner||verifiedEm;
+  // [v204 ANTI-FORGED-COUNTER & PRIVILEGE STRIP]: Block client-forged counters/admin flags on existing docs; init safely on new docs!
+  delete safeCopy.adminVerified; delete safeCopy.isAdmin;
+  if(section==="poems"||section==="poets"||section==="videos"){
+    if(exDoc){
+      delete safeCopy.views; delete safeCopy.daad; delete safeCopy.likes; delete safeCopy.viewCount; delete safeCopy.coverLocked;
+    } else {
+      safeCopy.views=0;
+      if(section==="poems")safeCopy.daad={wah:0,tali:0,phool:0};
+      if(section==="videos")safeCopy.likes=0;
+      delete safeCopy.coverLocked;
+    }
+  }
   safeCopy.updatedAt=Date.now();
   const fields={};
   for(const [k,v] of Object.entries(safeCopy)){
@@ -505,13 +552,22 @@ async function kcVerifyPoetDocOwnership(sa, tk, verifiedEm, exDoc) {
 // [v136 ZERO-POEM-LOSS INSTANT KV UPSERT]: Immediately merges newly saved poems/poets/etc. into KV backup & Edge RAM!
 // Prevents posting 8-10 poems in a row from ever being hidden by a 4-hour stale KV catalog or 15s purge cooldown!
 async function kcUpsertDocInKvBackup(env, part, section, docObj) {
-  if (!part || !section || !docObj || typeof docObj !== "object" || !docObj.id) return false;
-  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands" };
-  const arrK = secKeyMap[section];
+  if (!part || !section || !docObj || typeof docObj !== "object") return false;
+  // [v204 EXTENDED KV BACKUP UPSERT]: Handle singleton settings/competition + riddles/sahityakars/arooz/shabdakosh in-place (0 full rebuilds!)
+  const isSingleton = (section === "settings" || section === "competition");
+  if (!isSingleton && !docObj.id) return false;
+  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands", custom_riddles: "customRiddles", custom_sahityakars: "customSahityakars", arooz_lexicon: "aroozLexicon", shabdakosh: "shabdakosh" };
+  const arrK = isSingleton ? section : secKeyMap[section];
   if (!arrK) return false;
   const cleanDoc = Object.assign({}, docObj);
-  if (section === "social_users") delete cleanDoc.fcmToken;
-  if (section === "poets" || section === "admins") delete cleanDoc.mobile;
+  // [v194 PRIVATE FIELD STRIP]: Never store sensitive tokens/PINs/mobiles/secrets inside public KV catalog backups!
+  delete cleanDoc.adminPin; delete cleanDoc.fcmToken; delete cleanDoc.mobile;
+  delete cleanDoc.deviceToken; delete cleanDoc.pushToken; delete cleanDoc.password; delete cleanDoc.hostSecret;
+  if (section === "settings") {
+    for (const sk of Object.keys(cleanDoc)) {
+      if (/pin|secret|token|apikey|password|private/i.test(sk)) delete cleanDoc[sk];
+    }
+  }
   // [v153 COVER-SAFE UPSERT] + [v177 STALE-THUMB GUARD]: Preserve existing HD covers, and preserve thumbCover ONLY when HD cover did NOT change!
   const covKeys = ["bhavImage", "customCover", "aiBhavImage", "thumbCover"];
   const hdCovKeys = ["bhavImage", "customCover", "aiBhavImage"];
@@ -544,11 +600,16 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
   try {
     if (_mc[part] && _mc[part].b && _mc[part].b.length > 40) {
       const memJ = JSON.parse(_mc[part].b);
-      if (memJ && Array.isArray(memJ[arrK])) {
-        memJ[arrK] = mergeArr(memJ[arrK]);
-        if (part === "core" && arrK === "poems") memJ.poemsCount = memJ.poems.length;
-        if (part === "core" && arrK === "poets") memJ.poetsCount = memJ.poets.length;
-        _mc[part] = { b: JSON.stringify(memJ), t: Date.now() };
+      if (memJ) {
+        if (isSingleton) {
+          memJ[arrK] = Object.assign({}, (memJ[arrK] && typeof memJ[arrK] === "object") ? memJ[arrK] : {}, cleanDoc);
+          _mc[part] = { b: JSON.stringify(memJ), t: Date.now() };
+        } else if (Array.isArray(memJ[arrK])) {
+          memJ[arrK] = mergeArr(memJ[arrK]);
+          if (part === "core" && arrK === "poems") memJ.poemsCount = memJ.poems.length;
+          if (part === "core" && arrK === "poets") memJ.poetsCount = memJ.poets.length;
+          _mc[part] = { b: JSON.stringify(memJ), t: Date.now() };
+        }
       }
     }
   } catch (eMemU) {}
@@ -557,7 +618,11 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
       const rawBk = await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(() => null);
       if (rawBk && rawBk.length > 40) {
         const bkJ = JSON.parse(rawBk);
-        if (bkJ && Array.isArray(bkJ[arrK])) {
+        if (bkJ && isSingleton) {
+          bkJ[arrK] = Object.assign({}, (bkJ[arrK] && typeof bkJ[arrK] === "object") ? bkJ[arrK] : {}, cleanDoc);
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
+          return true;
+        } else if (bkJ && Array.isArray(bkJ[arrK])) {
           bkJ[arrK] = mergeArr(bkJ[arrK]);
           if (part === "core" && arrK === "poems") bkJ.poemsCount = bkJ.poems.length;
           if (part === "core" && arrK === "poets") bkJ.poetsCount = bkJ.poets.length;
@@ -667,6 +732,12 @@ async function handlePurge(req,env,ctx){
   const verifiedEm=await kcVerifyFirebaseIdTokenEmail(idTok,fbApiKey);
   if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
   const isAdm=await kcVerifyAdminEmail(env,verifiedEm);
+  // [v194 ADMIN-ONLY FULL PURGE & UPDOC CAP]: Non-admins CANNOT wipe catalog_meta without ownership-verified upDoc/delId!
+  if(!isAdm&&!(delSec&&(upDoc||delId)))return jr({ok:false,error:"admin_full_purge_required"},403);
+  if(upDoc){
+    delete upDoc.adminPin;delete upDoc.fcmToken;delete upDoc.mobile;delete upDoc.deviceToken;delete upDoc.pushToken;delete upDoc.password;delete upDoc.hostSecret;
+    if(!isAdm&&JSON.stringify(upDoc).length>32768)return jr({ok:false,error:"upsert_doc_too_large"},413);
+  }
   if(!isAdm&&(delSec&&upDoc||delSec&&delId)){
     const memberMutSecs={poems:1,poets:1,videos:1,comments:1,follows:1,social_users:1};
     if(!memberMutSecs[delSec])return jr({ok:false,error:"admin_auth_required"},403);
@@ -738,7 +809,7 @@ async function handlePurge(req,env,ctx){
       }
       // [v137 ZERO-REBUILD-QUOTA-BURN]: When KV backup was cleanly upserted/pruned in place, do NOT wipe catalog_meta!
       // Next visitor gets fresh KV backup at 0 Firestore reads instead of triggering a 300-600 read full rebuild!
-      if(!kvPatchedCleanly&&(nowP-(_lastPurgeKvAt[p]||0))>15000){
+      if(isAdm&&!kvPatchedCleanly&&(nowP-(_lastPurgeKvAt[p]||0))>15000){
         _lastPurgeKvAt[p]=nowP;
         await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});
       }
@@ -828,7 +899,20 @@ async function handleFcmRegisterKv(req, env) {
   if (!kcCheckRateLimit("fcm_reg", req, 12, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
-  const ok = await kcSaveFcmTokenKv(env, b && b.email, b && b.token, b && b.name);
+  // [v194 FCM TOKEN HIJACK PROTECTION]: Require verified Firebase ID token matching b.email!
+  const verifiedEm = await kcExtractVerifiedTokenEmail(req, env, b);
+  if (!verifiedEm) return jr({ ok: false, error: "auth_required" }, 403, { "Cache-Control": "no-store" });
+  const reqEm = ne(b && b.email);
+  if (!reqEm || reqEm !== verifiedEm) return jr({ ok: false, error: "email_mismatch" }, 403, { "Cache-Control": "no-store" });
+  // [v204 FCM KV ACCOUNT-DELETE SUPPORT]: Allow authenticated user to wipe their KV FCM token on account deletion!
+  if (b && b.remove === true) {
+    _fcmKvMem.delete(verifiedEm);
+    if (env && env.KC_BHAV_KV) {
+      try { await env.KC_BHAV_KV.delete(kcFcmKvKey(verifiedEm)); } catch (eRmKv) {}
+    }
+    return jr({ ok: true, removed: true }, 200, { "Cache-Control": "no-store" });
+  }
+  const ok = await kcSaveFcmTokenKv(env, verifiedEm, b && b.token, b && b.name);
   return jr({ ok }, ok ? 200 : 400, { "Cache-Control": "no-store" });
 }
 
@@ -931,21 +1015,47 @@ function kcCheckRateLimit(bucket, req, maxHits, windowMs) {
   mp.set(ip, ent);
   return true;
 }
+function kcCheckRateLimitKey(bucket, rawKey, maxHits, windowMs) {
+  let mp = _kcGenericRateMaps.get(bucket);
+  if (!mp) { mp = new Map(); _kcGenericRateMaps.set(bucket, mp); }
+  const kNorm = String(rawKey || "anon").trim().toLowerCase().slice(0, 96);
+  const now = Date.now();
+  if (mp.size > 400) { for (const [k, v] of mp.entries()) { if (!v || (now - v.s) > windowMs) mp.delete(k); } }
+  let ent = mp.get(kNorm);
+  if (!ent || (now - ent.s) > windowMs) ent = { s: now, c: 0 };
+  if (ent.c >= maxHits) return false;
+  ent.c++; mp.set(kNorm, ent);
+  return true;
+}
 async function uploadR2(req,env){
   if(!kcCheckRateLimit("r2_up",req,25,600000))return jr({ok:false,error:"rate_limited"},429);
+  // [v194 R2 AUTH & ANTI-XSS MIME GATE]: Require verified Firebase ID token & allowlist safe media MIME types only!
+  const verifiedEm=await kcExtractVerifiedTokenEmail(req,env,null);
+  if(!verifiedEm)return jr({ok:false,error:"auth_required"},403);
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"r2_not_bound"},501);if(!req.body)return jr({ok:false,error:"empty_body"},400);
-  const u=new URL(req.url),fl=(u.searchParams.get("folder")||"media").replace(/[^a-zA-Z0-9_/-]/g,"").replace(/^\/+|\/+$/g,"")||"media",nm=(u.searchParams.get("name")||("file_"+Date.now())).replace(/[^a-zA-Z0-9._-]/g,"_"),ct=req.headers.get("Content-Type")||"application/octet-stream";
+  const u=new URL(req.url),fl=(u.searchParams.get("folder")||"media").replace(/[^a-zA-Z0-9_/-]/g,"").replace(/^\/+|\/+$/g,"")||"media",nm=(u.searchParams.get("name")||("file_"+Date.now())).replace(/[^a-zA-Z0-9._-]/g,"_"),ct=String(req.headers.get("Content-Type")||"").trim();
+  const ctBase=ct.split(";")[0].trim().toLowerCase();
+  const isSafeMime=(ctBase==="image/jpeg"||ctBase==="image/png"||ctBase==="image/webp"||ctBase==="image/gif"||ctBase==="application/pdf"||ctBase.startsWith("audio/")||ctBase.startsWith("video/"));
+  if(!isSafeMime||/\.(?:html?|svg|js|mjs|xml)$/i.test(nm))return jr({ok:false,error:"unsupported_media_type"},415);
   if(Number(req.headers.get("Content-Length")||0)>99614720)return jr({ok:false,error:"file_too_large_max_95mb"},413);
-  const key=`${fl}/${Date.now()}_${nm}`;await env.KC_MEDIA_BUCKET.put(key,req.body,{httpMetadata:{contentType:ct}});
-  return jr({ok:true,mode:"r2",key,url:`${u.origin}/media/${key}`,contentType:ct});
+  const key=`${fl}/${Date.now()}_${nm}`;await env.KC_MEDIA_BUCKET.put(key,req.body,{httpMetadata:{contentType:ctBase}});
+  return jr({ok:true,mode:"r2",key,url:`${u.origin}/media/${key}`,contentType:ctBase});
 }
 async function serveR2(req,env,kp){
   if(!env||!env.KC_MEDIA_BUCKET)return jr({ok:false,error:"r2_not_bound"},404);
   let ck="";try{ck=decodeURIComponent(String(kp||"").replace(/^\/+/,""));}catch(e){return jr({ok:false,error:"invalid_key"},400);}if(!ck||ck.includes(".."))return jr({ok:false,error:"invalid_key"},400);
-  const bH={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length","Accept-Ranges":"bytes","Cache-Control":"public, max-age=31536000, immutable"};
+  // [v194 R2 NOSNIFF & STORED-XSS NEUTRALIZER]: Always send X-Content-Type-Options: nosniff & force attachment for legacy HTML/SVG/JS!
+  const bH={"Access-Control-Allow-Origin":"*","Access-Control-Expose-Headers":"Content-Length","Accept-Ranges":"bytes","Cache-Control":"public, max-age=31536000, immutable","X-Content-Type-Options":"nosniff"};
+  const kcSafeServeHeaders=(rawCt,hObj)=>{
+    const ctLow=String(rawCt||"application/octet-stream").split(";")[0].trim().toLowerCase();
+    const isDangerous=/^(?:text\/html|image\/svg\+xml|application\/xhtml\+xml|(?:text|application)\/javascript)$/.test(ctLow)||/\.(?:html?|svg|js|mjs)$/i.test(ck);
+    if(isDangerous){hObj.set("Content-Type","application/octet-stream");hObj.set("Content-Disposition","attachment");}
+    else{hObj.set("Content-Type",rawCt||"application/octet-stream");}
+  };
   if(req.method==="HEAD"){
     const ho=await env.KC_MEDIA_BUCKET.head(ck);if(!ho)return new Response(null,{status:404,headers:{"Access-Control-Allow-Origin":"*"}});
-    return new Response(null,{status:200,headers:Object.assign({},bH,{"Content-Type":(ho.httpMetadata&&ho.httpMetadata.contentType)||"application/octet-stream","Content-Length":String(ho.size)})});
+    const hHead=new Headers(bH);hHead.set("Content-Length",String(ho.size));kcSafeServeHeaders(ho.httpMetadata&&ho.httpMetadata.contentType,hHead);
+    return new Response(null,{status:200,headers:hHead});
   }
   const rh=req.headers.get("Range"),H=new Headers(bH);let obj=null,st=200;
   if(rh){
@@ -960,7 +1070,7 @@ async function serveR2(req,env,kp){
     }
   }
   if(!obj){obj=await env.KC_MEDIA_BUCKET.get(ck);if(!obj)return new Response("Not Found",{status:404,headers:{"Access-Control-Allow-Origin":"*"}});H.set("Content-Length",String(obj.size));}
-  H.set("Content-Type",(obj.httpMetadata&&obj.httpMetadata.contentType)||"application/octet-stream");
+  kcSafeServeHeaders(obj.httpMetadata&&obj.httpMetadata.contentType,H);
   return new Response(obj.body,{status:st,headers:H});
 }
 const normNuq=s=>String(s||"").replace(/\u0958/g,"क\u093C").replace(/\u0959/g,"ख\u093C").replace(/\u095A/g,"ग\u093C").replace(/\u095B/g,"ज\u093C").replace(/\u095C/g,"ड\u093C").replace(/\u095D/g,"ढ\u093C").replace(/\u095E/g,"फ\u093C").replace(/\u095F/g,"य\u093C");const isUrduW=w=>/(?:[कखगजफ]\u093C|[\u0958\u0959\u095A\u095B\u095E])/.test(String(w||""))||/(?:ियत|दारी|नामा|ख़ाना|मंद|बख़्श|पसंद|शनास|आबाद|ज़ार|स्तान|स्ताँ|गीर)$/.test(normNuq(w));
@@ -1090,34 +1200,7 @@ async function handleApkManifest(req,ctx){
   return resp;
 }
 
-// [v149 ZERO-QUOTA WIKIDATA TRILINGUAL BRIDGE]: Cross-language exact labels/descriptions in hi/sa/ur with ZERO API key & ZERO AI neurons!
-async function getWikidataTrilingual(q){
-  const term=String(q||"").trim();
-  if(!term||term.length<2||term.length>40)return null;
-  try{
-    const sr=await fTo(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=hi&uselang=hi&limit=2&format=json`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3200);
-    if(!sr.ok)return null;
-    const sd=await sr.json().catch(()=>null);
-    const hits=(sd&&Array.isArray(sd.search))?sd.search:[];
-    const hit=hits.find(h=>h&&h.id&&(h.label===term||(h.match&&h.match.text===term)))||hits[0];
-    if(!hit||!hit.id)return null;
-    const er=await fTo(`https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${encodeURIComponent(hit.id)}&props=labels|descriptions|aliases&languages=hi|sa|ur&format=json`,{headers:{"User-Agent":"KavyaChaupalDict/1.0.0"}},3200);
-    if(!er.ok)return null;
-    const ed=await er.json().catch(()=>null);
-    const ent=ed&&ed.entities&&ed.entities[hit.id];
-    if(!ent)return null;
-    const lbl=l=>(ent.labels&&ent.labels[l]&&ent.labels[l].value)||"";
-    const desc=l=>(ent.descriptions&&ent.descriptions[l]&&ent.descriptions[l].value)||"";
-    const ali=l=>((ent.aliases&&ent.aliases[l])||[]).map(x=>String((x&&x.value)||"").trim()).filter(Boolean);
-    const hiDesc=desc("hi");
-    const isNoise=/बहुविकल्पी|विकिमीडिया|नाम वाला व्यक्ति|उपनाम|फ़िल्म|फिल्म|मूवी|उपन्यास|गीत|धारावाहिक|सीरियल|अभिनेता|अभिनेत्री|राजनेता|नेता|क्रिकेटर|खिलाड़ी|गायक|गायिका|शहर|गाँव|गांव|नगर|ज़िला|जिला|राज्य|देश|कंपनी|कम्पनी|संगठन|संस्था|बैंक|एल्बम|अल्बम|द्वीप|तहसील|प्रखंड|रेलवे|पुस्तक|पत्रिका|योजना|विश्वविद्यालय|विद्यालय|अस्पताल|स्टेशन|एयरपोर्ट|चुनाव|व्यक्ति|फ़ुटबॉलर|फुटबॉलर|राजनीतिक|पार्टी|अध्यक्ष|मंत्री|क्रिकेट|खेल|अधिनियम|अनुच्छेद|\b\d{4}\b/.test(hiDesc);
-    if(isNoise)return null;
-    const saList=[...new Set([lbl("sa"),...ali("sa")].filter(w=>w&&w!==term&&/[ऀ-ॿ]/.test(w)))].slice(0,6);
-    const hiList=[...new Set([lbl("hi"),...ali("hi")].filter(w=>w&&w!==term&&/[ऀ-ॿ]/.test(w)))].slice(0,6);
-    const urList=[...new Set([lbl("ur"),...ali("ur")].filter(w=>w&&w!==term&&(/[ऀ-ॿ]/.test(w)||/[\u0600-\u06FF]/.test(w))))].slice(0,6);
-    return{desc:hiDesc,sa:saList,hi:hiList,ur:urList};
-  }catch(e){return null;}
-}
+// [v204 CLEANUP]: Removed unused dead getWikidataTrilingual()
 const kcDictR2Key=k=>{
   let h=2166136261;const s=String(k||"").toLowerCase();
   for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}
@@ -1180,7 +1263,10 @@ async function lookupDict(req,env,ctx){
     }catch(eKvD){}
   }
   try{
-    const sa=getSA(env),tk=await getTok(sa),fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
+    const sa=getSA(env),tk=await getTok(sa);
+    const sanQ=String(q||"").trim().replace(/\//g,"_").replace(/^\.+$/g,m=>"dot_"+m.length).replace(/[\\#?%\[\]]+/g,"_").slice(0,120);
+    let fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(sanQ)}`).catch(()=>null);
+    if(!fd&&sanQ!==q)fd=await getDoc(sa.project_id,tk,`kavya_chaupal_data/shabdakosh/items/${encodeURIComponent(q)}`).catch(()=>null);
     if(fd&&fd.meaning&&(!fd.autoDiscovered||fd.adminVerified)){
       const rp=jr({ok:true,found:true,word:fd.word||q,meaning:fd.meaning,origin:fd.origin||"हिं",sanskritSyns:Array.isArray(fd.sanskritSyns)?fd.sanskritSyns:[],hindiSyns:Array.isArray(fd.hindiSyns)?fd.hindiSyns:[],urduSyns:Array.isArray(fd.urduSyns)?fd.urduSyns:[],antonym:fd.antonym||"",wazan:fd.wazan||"",source:"काव्य चौपाल क्लाउड शब्दकोश"},200,{"Cache-Control":"public, max-age=3600, s-maxage=86400","X-KC-Dict-Cache":"CLOUD-FS"});
       if(ec&&ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(ec.put(ck,rp.clone()).catch(()=>{}));
@@ -2025,7 +2111,7 @@ async function kcGetFreeAiCfg(env) {
 // ==================== SELF-OWNED PERMANENT SARASWAT VAULT (FIRESTORE — 0% EXTERNAL DEPENDENCY) ====================
 async function kcListVaultAll(env, forceRefresh = false) {
   const now = Date.now();
-  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 1800000) return _vaultMem.items;
+  if (!forceRefresh && _vaultMem.items.length && (now - _vaultMem.t) < 60000) return _vaultMem.items;
   try {
     const sa = getSA(env), tk = await getTok(sa);
     const docs = await listPlain(sa.project_id, tk, "kavya_chaupal_data/saraswat_art_vault/items", 3, 300).catch(() => []);
@@ -2729,21 +2815,39 @@ async function handleBhavArt(req, env, ctx) {
   if (req.method === "POST") { try { b = await req.json(); } catch (e) {} }
   else b = { poemId: u.searchParams.get("pid") || "", title: u.searchParams.get("title") || "", lines: u.searchParams.get("lines") || "", mood: u.searchParams.get("mood") || "", genre: u.searchParams.get("genre") || "", force: u.searchParams.get("force") === "1" };
 
-  const title = String(b.title || "").trim().slice(0, 120);
-  const twoLines = kcFirstTwoLines(b.lines || b.content || "").slice(0, 260);
+  let title = String(b.title || "").trim().slice(0, 120);
+  let twoLines = kcFirstTwoLines(b.lines || b.content || "").slice(0, 260);
   const mood = String(b.mood || "").trim().slice(0, 60);
   const genre = String(b.genre || "").trim().slice(0, 40);
   const hint = String(b.customPrompt || "").trim().slice(0, 260);
   const force = !!b.force;
+  const cacheOnly = !!b.cacheOnly;
   const origPid = String(b.poemId || "").trim();
   const rawPid = String(origPid || "art").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 48);
   if (!title && !twoLines && !hint) return jr({ ok: false, error: "कविता की पंक्तियाँ आवश्यक हैं" }, 400);
+  // [v194 + v204 BHAV-ART INTEGRITY SEAL]: Generating/regenerating a real published poem cover (!cacheOnly) requires verified auth + authoritative Firestore title/content!
+  const isRealPublishedPid = Boolean(origPid && !/^(?:art_|studio_|test|draft_)/i.test(origPid));
+  if (isRealPublishedPid && !cacheOnly) {
+    const verifiedEmB = await kcExtractVerifiedTokenEmail(req, env, b);
+    if (!verifiedEmB) return jr({ ok: false, error: "auth_required" }, 403);
+    const isAdmB = await kcVerifyAdminEmail(env, verifiedEmB);
+    try {
+      const saB = getSA(env), tkB = await getTok(saB);
+      const exPoemB = await getDoc(saB.project_id, tkB, `kavya_chaupal_data/poems/items/${encodeURIComponent(origPid)}`).catch(() => null);
+      if (exPoemB) {
+        if (exPoemB.title) title = String(exPoemB.title).trim().slice(0, 120);
+        if (exPoemB.content) twoLines = kcFirstTwoLines(exPoemB.content).slice(0, 260);
+        if (force && !isAdmB) {
+          const ownsB = await kcVerifyPoetDocOwnership(saB, tkB, verifiedEmB, exPoemB);
+          if (!ownsB) return jr({ ok: false, error: "cover_owner_or_admin_required" }, 403);
+        }
+      }
+    } catch (eOwnB) { if (force && !isAdmB) return jr({ ok: false, error: "verify_failed" }, 403); }
+  }
 
   const artKey = `${rawPid}_${kcHash32(`${rawPid}|${title}|${twoLines}|${hint}`).toString(36)}`;
   const r2Key = `bhav-art/${artKey}.jpg`;
   const selfUrl = `${u.origin}/bhav-art/img/${artKey}`;
-
-  const cacheOnly = !!b.cacheOnly;
   const kcHasStoredArt = async (k, skipFs) => {
     if (!k) return "";
     if (env && env.KC_BHAV_KV) {
@@ -2903,7 +3007,7 @@ async function handleBhavArtEdgeImg(req, env, ctx) {
     }
   }
   if (!bytes) return new Response("Not Found", { status: 404, headers: { "Access-Control-Allow-Origin": "*", "Cache-Control": "no-store" } });
-  const imgHdrs = { "Content-Type": mime, "Content-Length": String(bytes.byteLength), "Access-Control-Expose-Headers": "Content-Length", "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-KC-Art-Source": srcTag };
+  const imgHdrs = { "Content-Type": mime, "Content-Length": String(bytes.byteLength), "Access-Control-Expose-Headers": "Content-Length", "Cache-Control": "public, max-age=31536000, immutable", "Access-Control-Allow-Origin": "*", "X-Content-Type-Options": "nosniff", "X-KC-Art-Source": srcTag };
   const imgResp = new Response(bytes, { status: 200, headers: imgHdrs });
   if (ec && ctx && typeof ctx.waitUntil === "function") {
     ctx.waitUntil(ec.put(edgeCk, imgResp.clone()).catch(() => {}));
@@ -2970,6 +3074,11 @@ function kcGetSfuCreds(env) {
   return { ok: Boolean(appId && token), appId, token };
 }
 
+const _ssActiveSfuSessions = new Set();
+const _ssRoomSecretsMem = new Map();
+const _ssRoomHostEmailMem = new Map();
+const _ssPeerLeaveTokensMem = new Map();
+function kcPutCappedMap(mp, k, v, maxSz) { mp.set(k, v); if (mp.size > maxSz) { const fk = mp.keys().next().value; if (fk !== undefined) mp.delete(fk); } }
 function kcIsValidSfuSessionId(sid) {
   return typeof sid === "string" && /^[a-zA-Z0-9_-]{8,140}$/.test(sid);
 }
@@ -3020,11 +3129,18 @@ async function handleSfuRoute(req, env, path, ctx) {
   try { b = await req.json(); } catch (e) { b = {}; }
 
   if (path === "/sfu/meter") {
+    // [v194 SFU METER 900GB DOS SHIELD]: Require verified member or valid active sessionId + 20/10min rate-limit + <=25MB/req cap!
+    if (!kcCheckRateLimit("sfu_meter", req, 20, 600000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
+    const meterSid = String((b && b.sessionId) || "").trim();
+    const hasValidSid = Boolean(meterSid && kcIsValidSfuSessionId(meterSid) && _ssActiveSfuSessions.has(meterSid));
+    const verifiedEmM = hasValidSid ? "" : await kcExtractVerifiedTokenEmail(req, env, b);
+    if (!hasValidSid && !verifiedEmM) return jr({ ok: false, error: "auth_or_session_required" }, 403, { "Cache-Control": "no-store" });
     const nTracks = Math.max(0, Math.min(6000, Number(b && b.activeRemoteTracks) || 0));
     const minutes = Math.max(0.1, Math.min(5, Number(b && b.minutes) || 1));
-    const nextMb = await kcAddSfuUsageMb(env, nTracks * minutes * 0.35, ctx);
+    const deltaMb = Math.max(0, Math.min(25, nTracks * minutes * 0.35));
+    const nextMb = await kcAddSfuUsageMb(env, deltaMb, ctx);
     const guardHit = nextMb >= KC_SFU_FREE_CAP_MB;
-    return jr({ ok: true, sfuQuotaGuarded: guardHit, usedGb: Math.round((nextMb / 1000) * 100) / 100, limitGb: capGb }, 200, { "Cache-Control": "no-store" });
+    return jr({ ok: true, sfuQuotaGuarded: guardHit, deltaMb: Math.round(deltaMb * 100) / 100, usedGb: Math.round((nextMb / 1000) * 100) / 100, limitGb: capGb }, 200, { "Cache-Control": "no-store" });
   }
 
   if (quotaGuarded && path !== "/sfu/tracks/close") {
@@ -3040,14 +3156,26 @@ async function handleSfuRoute(req, env, path, ctx) {
   }
 
   if (path === "/sfu/sessions/new") {
+    if (!kcCheckRateLimit("sfu_sess_new", req, 30, 600000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
     const payload = (b && b.sessionDescription && b.sessionDescription.sdp)
       ? { sessionDescription: b.sessionDescription }
       : undefined;
-    return await kcProxyCfRealtimeSfu(env, "POST", "/sessions/new", payload);
+    const sResp = await kcProxyCfRealtimeSfu(env, "POST", "/sessions/new", payload);
+    try {
+      const sClone = await sResp.clone().json().catch(() => null);
+      if (sClone && sClone.sessionId && kcIsValidSfuSessionId(sClone.sessionId)) {
+        _ssActiveSfuSessions.add(sClone.sessionId);
+        if (_ssActiveSfuSessions.size > 400) { const fS = _ssActiveSfuSessions.values().next().value; if (fS) _ssActiveSfuSessions.delete(fS); }
+      }
+    } catch (eStS) {}
+    return sResp;
   }
   const sid = String((b && b.sessionId) || "").trim();
   if (!kcIsValidSfuSessionId(sid)) return jr({ ok: false, error: "invalid_session_id" }, 400, { "Cache-Control": "no-store" });
 
+  if (path === "/sfu/tracks/new" || path === "/sfu/renegotiate" || path === "/sfu/tracks/close") {
+    if (!kcCheckRateLimit("sfu_tracks_ops", req, 150, 600000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
+  }
   if (path === "/sfu/tracks/new") {
     const trList = Array.isArray(b.tracks) ? b.tracks : [];
     const payload = { tracks: trList };
@@ -3136,6 +3264,7 @@ async function kcKvUpsertLiveRoom(env, roomObj, touchIndex) {
 // ==================== DUAL-ENGINE X-SPACES LISTENER BROADCAST EDGE STATE (v1-0-35 KV-BACKED) ====================
 const _ssRoomStateMem = new Map();
 const _ssRemovedSpeakersMem = new Map();
+const _ssSpeakerKvFreshMem = new Map();
 function kcMarkSpeakerRemoved(roomId, peerId, ts) {
   if (!roomId || !peerId) return;
   let mp = _ssRemovedSpeakersMem.get(roomId);
@@ -3156,6 +3285,29 @@ function kcIsSpeakerTombstoned(roomId, peerId, spLastSeen) {
   return Number(spLastSeen || 0) <= remAt + 1000;
 }
 const _ssRoomDaadMem = new Map();
+const _ssRoomDaadKvCache = new Map();
+const _ssRoomDaadLastKvPut = new Map();
+const SS_KV_DAAD_PREFIX = "sfu_daad_v1:";
+async function kcGetMergedRoomDaads(env, roomId, now) {
+  const memArr = (_ssRoomDaadMem.get(roomId) || []).filter(x => x && (now - Number(x.at || 0)) < 40000);
+  let kvArr = [];
+  if (env && env.KC_BHAV_KV) {
+    const kc = _ssRoomDaadKvCache.get(roomId);
+    if (kc && (now - kc.t) < 1200) {
+      kvArr = kc.arr || [];
+    } else {
+      const raw = await kcKvReadJson(env, SS_KV_DAAD_PREFIX + roomId).catch(() => null);
+      kvArr = Array.isArray(raw) ? raw.filter(x => x && (now - Number(x.at || 0)) < 40000) : [];
+      _ssRoomDaadKvCache.set(roomId, { t: now, arr: kvArr });
+      if (_ssRoomDaadKvCache.size > 80) { const fk = _ssRoomDaadKvCache.keys().next().value; if (fk) _ssRoomDaadKvCache.delete(fk); }
+    }
+  }
+  const byId = new Map();
+  for (const x of kvArr) { if (x && x.id) byId.set(x.id, x); }
+  for (const x of memArr) { if (x && x.id) byId.set(x.id, x); }
+  return [...byId.values()].sort((a, b) => Number(a.at || 0) - Number(b.at || 0)).slice(-10);
+}
+const _ssRoomChatMetaMem = new Map();
 const _ssRoomPeersMem = new Map();
 const SS_ROOM_STATE_TTL_MS = 6000;
 
@@ -3233,16 +3385,26 @@ async function handleSfuRoomDaad(req, env) {
     from: String((b && b.from) || "श्रोता").slice(0, 32),
     kind: String((b && b.kind) || "daad").slice(0, 12),
     sfxId: String((b && b.sfxId) || "").slice(0, 32),
+    sfxUrl: (b && typeof b.sfxUrl === "string" && /^https:\/\//i.test(b.sfxUrl.trim())) ? b.sfxUrl.trim().slice(0, 260) : "",
     at: now
   };
-  let arr = _ssRoomDaadMem.get(roomId) || [];
-  arr = arr.filter(x => x && (now - x.at) < 45000);
+  let arr = await kcGetMergedRoomDaads(env, roomId, now);
+  arr = arr.filter(x => x && (now - Number(x.at || 0)) < 45000 && x.id !== entry.id);
   arr.push(entry);
   if (arr.length > 10) arr = arr.slice(-10);
   _ssRoomDaadMem.set(roomId, arr);
+  _ssRoomDaadKvCache.set(roomId, { t: now, arr });
   if (_ssRoomDaadMem.size > 80) {
     const fk = _ssRoomDaadMem.keys().next().value;
     if (fk) _ssRoomDaadMem.delete(fk);
+  }
+  // [v221 CROSS-POP GLOBAL SFX SYNC]: Always persist SFX (clap/wah/laugh/cheer) to shared KV immediately (and throttle emoji daad writes to 1.5s) so ALL global PoP listeners hear every sound effect!
+  if (env && env.KC_BHAV_KV) {
+    const lastW = Number(_ssRoomDaadLastKvPut.get(roomId) || 0);
+    if (entry.kind === "sfx" || (now - lastW) >= 1500) {
+      _ssRoomDaadLastKvPut.set(roomId, now);
+      try { await env.KC_BHAV_KV.put(SS_KV_DAAD_PREFIX + roomId, JSON.stringify(arr), { expirationTtl: 120 }); } catch (eKvD) {}
+    }
   }
   return jr({ ok: true, id: entry.id }, 200, { "Cache-Control": "no-store" });
 }
@@ -3306,7 +3468,7 @@ async function handleSfuRoomState(req, env) {
     }
     return [...seen.values()].slice(0, 48);
   };
-  const daadsNow = (_ssRoomDaadMem.get(roomId) || []).filter(x => x && (now - x.at) < 40000);
+  const daadsNow = await kcGetMergedRoomDaads(env, roomId, now);
   const cached = _ssRoomStateMem.get(roomId);
   if (cached && cached.obj && (now - cached.t) < SS_ROOM_STATE_TTL_MS) {
     const mergedPrevHit = mergeLsPrev(cached.obj.listenersPreview, cached.obj.stageSpeakers, cached.obj.kickedPeers, cached.obj.listenersSyncedAt, cached.obj.listenerCount);
@@ -3314,10 +3476,13 @@ async function handleSfuRoomState(req, env) {
     const exactCntHit = (hostFreshH && Number(cached.obj.listenerCount || 0) < 95)
       ? Math.max(Number(cached.obj.listenerCount || 0), mergedPrevHit.length)
       : Math.max(Number(cached.obj.listenerCount || 0), mergedPrevHit.length, edgeOnlineListeners);
+    const chatMNow = _ssRoomChatMetaMem.get(roomId) || { count: Number(cached.obj.chatCount || 0), lastAt: Number(cached.obj.lastChatAt || 0) };
     const outHit = Object.assign({}, cached.obj, {
       listenerCount: exactCntHit,
       listenersPreview: mergedPrevHit,
       recentDaads: daadsNow,
+      chatCount: Math.max(Number(cached.obj.chatCount || 0), Number(chatMNow.count || 0)),
+      lastChatAt: Math.max(Number(cached.obj.lastChatAt || 0), Number(chatMNow.lastAt || 0)),
       ts: now
     });
     return jr(outHit, 200, { "Cache-Control": "no-store", "X-KC-Room": "HIT-EDGE-MEM" });
@@ -3351,6 +3516,7 @@ async function handleSfuRoomState(req, env) {
       hostName: d.hostName || "",
       title: d.title || "",
       allowRequests: d.allowRequests !== false,
+      netMode: String(d.netMode || "3g"),
       timerEndAt: Number(d.timerEndAt || 0),
       pinnedTitle: d.pinnedTitle || "",
       pinnedPoet: d.pinnedPoet || "",
@@ -3368,8 +3534,14 @@ async function handleSfuRoomState(req, env) {
         const rawSp = (d.stageSpeakers && typeof d.stageSpeakers === "object") ? d.stageSpeakers : {};
         const cleanSp = {};
         const kMap = (d.kickedPeers && typeof d.kickedPeers === "object") ? d.kickedPeers : {};
+        // [v221 ZERO-1HR-GHOST-STARVATION]: Prune abandoned non-host speakers (>6 min idle, or >20 min on GSM call) so new speakers after 1 hour NEVER get locked out of 12-speaker slots!
+        const hPidClean = String(d.hostPeerId || "");
         for (const [k, v] of Object.entries(rawSp)) {
-          if (kMap[k] || kcIsSpeakerTombstoned(roomId, k, v && v.lastSeen)) continue;
+          if (!v || v.present === false || kMap[k] || kcIsSpeakerTombstoned(roomId, k, v && v.lastSeen)) continue;
+          const lsSp = Number(v.lastSeen || 0);
+          const isHostSp = (k === hPidClean || v.role === "host");
+          const staleLimSp = v.onPhoneCall ? 1200000 : 600000;
+          if (!isHostSp && lsSp > 0 && (now - lsSp) > staleLimSp) continue;
           cleanSp[k] = v;
         }
         return cleanSp;
@@ -3378,6 +3550,8 @@ async function handleSfuRoomState(req, env) {
       listenersPreview: [],
       listenerCount: 0,
       recentDaads: daadsNow,
+      chatCount: Math.max(Number(d.chatCount || 0), Number((_ssRoomChatMetaMem.get(roomId) || {}).count || 0)),
+      lastChatAt: Math.max(Number(d.lastChatAt || 0), Number((_ssRoomChatMetaMem.get(roomId) || {}).lastAt || 0)),
       ts: now
     };
     baseObj.listenersPreview = mergeLsPrev(d.listenersPreview, baseObj.stageSpeakers, baseObj.kickedPeers, baseObj.listenersSyncedAt, d.listenerCount);
@@ -3401,6 +3575,9 @@ async function handleSfuRoomCreate(req, env) {
   if (!kcCheckRateLimit("sfu_create", req, 10, 600000)) return jr({ ok: false, error: "rate_limited" }, 429);
   let b = {};
   try { b = await req.json(); } catch (e) { return jr({ ok: false, error: "invalid_json" }, 400); }
+  // [v194 AUTHENTICATED ROOM CREATE & PRIVATE HOST SECRET]: Verify Firebase ID token, bind hostEmail=verifiedEm & issue private hostSecret!
+  const verifiedEm = await kcExtractVerifiedTokenEmail(req, env, b);
+  if (!verifiedEm) return jr({ ok: false, error: "auth_required" }, 403, { "Cache-Control": "no-store" });
   const roomDoc = (b && b.roomDoc && typeof b.roomDoc === "object") ? b.roomDoc : null;
   const roomId = String((roomDoc && roomDoc.id) || (b && b.roomId) || "").trim();
   if (!roomDoc || !roomId || roomId.includes("/") || roomId.length > 90) {
@@ -3408,16 +3585,24 @@ async function handleSfuRoomCreate(req, env) {
   }
   try {
     const now = Date.now();
+    const hostSecret = kcGenHostSecret();
+    const peerLeaveToken = kcGenHostSecret();
+    kcPutCappedMap(_ssRoomSecretsMem, roomId, hostSecret, 200);
+    if (verifiedEm) kcPutCappedMap(_ssRoomHostEmailMem, roomId, verifiedEm, 200);
+    if (roomDoc.hostPeerId) _ssPeerLeaveTokensMem.set(`${roomId}|${roomDoc.hostPeerId}`, peerLeaveToken);
     const initSpk = {};
     if (roomDoc.hostPeerId) {
       initSpk[roomDoc.hostPeerId] = {
-        peerId: roomDoc.hostPeerId, name: roomDoc.hostName || "सूत्रधार", email: roomDoc.hostEmail || "",
+        peerId: roomDoc.hostPeerId, name: roomDoc.hostName || "सूत्रधार", email: verifiedEm,
         photo: roomDoc.hostPhoto || "", role: "host", muted: true, handRaised: false,
         sfuCapable: true, sfuActive: false, sfuSessionId: "", sfuTrackName: "", present: true, leftAt: 0, lastSeen: now
       };
     }
     const cleanDoc = Object.assign({}, roomDoc, {
       id: roomId,
+      hostEmail: verifiedEm,
+      hostSecret: hostSecret,
+      peerLeaveTokens: roomDoc.hostPeerId ? { [roomDoc.hostPeerId]: peerLeaveToken } : {},
       active: true,
       status: "live",
       endedAt: 0,
@@ -3428,7 +3613,7 @@ async function handleSfuRoomCreate(req, env) {
     const kvOk = await kcKvUpsertLiveRoom(env, cleanDoc);
     const fields = {};
     for (const [k, v] of Object.entries(cleanDoc)) {
-      if (v === undefined) continue;
+      if (v === undefined || k === "hostSecret" || k === "peerLeaveTokens") continue;
       fields[k] = kcJsToFsValue(v);
     }
     const docPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
@@ -3487,10 +3672,45 @@ async function handleSfuRoomCreate(req, env) {
       },
       t: now
     });
-    return jr({ ok: true, roomId, createdAt: now, kvOk, fsOk, fsStatus, via: kvOk ? "kv_plus_fs" : "fs_only" }, 200, { "Cache-Control": "no-store" });
+    return jr({ ok: true, roomId, hostSecret, peerLeaveToken, createdAt: now, kvOk, fsOk, fsStatus, via: kvOk ? "kv_plus_fs" : "fs_only" }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
+}
+
+// [v194 SWAR-SABHA HOST/COHOST/ADMIN AUTH HELPER]: Verifies hostSecret, hostEmail, cohost email, admin, or self-peer!
+async function kcVerifySwarSabhaRoleAuth(req, env, b, roomId, roomDoc, targetPeerId) {
+  let d = roomDoc || await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
+  if (!d) {
+    const memR = _ssRoomStateMem.get(roomId);
+    if (memR && memR.obj) d = memR.obj;
+  }
+  if (!d) {
+    try {
+      const saA = getSA(env), tkA = await getTok(saA);
+      d = await getDoc(saA.project_id, tkA, `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`).catch(() => null);
+    } catch (eA) {}
+  }
+  const providedSecret = String((b && b.hostSecret) || (req && req.headers && req.headers.get("X-KC-Host-Secret")) || "").trim();
+  const storedSecret = String((d && d.hostSecret) || _ssRoomSecretsMem.get(roomId) || "").trim();
+  const secretOk = Boolean(storedSecret && providedSecret && providedSecret === storedSecret);
+  if (d && d.hostEmail) kcPutCappedMap(_ssRoomHostEmailMem, roomId, ne(d.hostEmail), 200);
+  const hostEm = ne((d && d.hostEmail) || _ssRoomHostEmailMem.get(roomId) || "");
+  const verifiedEm = secretOk ? hostEm : await kcExtractVerifiedTokenEmail(req, env, b);
+  const isHost = Boolean(secretOk || (verifiedEm && hostEm && verifiedEm === hostEm));
+  let isCohost = false;
+  if (!isHost && verifiedEm && d) {
+    const coIds = Array.isArray(d.cohostPeerIds) ? d.cohostPeerIds : [];
+    const spkMap = (d.stageSpeakers && typeof d.stageSpeakers === "object") ? d.stageSpeakers : {};
+    isCohost = coIds.some(cid => spkMap[cid] && ne(spkMap[cid].email) === verifiedEm);
+  }
+  const isAdmin = (!isHost && !isCohost && verifiedEm) ? Boolean(await kcVerifyAdminEmail(env, verifiedEm).catch(() => false)) : false;
+  let isSelfPeer = false;
+  if (verifiedEm && targetPeerId && d && d.stageSpeakers && d.stageSpeakers[targetPeerId]) {
+    const tEm = ne(d.stageSpeakers[targetPeerId].email || "");
+    if (tEm && tEm === verifiedEm) isSelfPeer = true;
+  }
+  return { room: d, secretOk, verifiedEm, isHost, isCohost, isAdmin, isSelfPeer };
 }
 
 async function handleSfuRoomSpeakerUpdate(req, env) {
@@ -3512,24 +3732,71 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
     }
     const isSimpleKey = /^[_a-zA-Z][_a-zA-Z0-9]*$/.test(peerId);
     if (removeFlag) {
+      // [v194 SPEAKER REMOVE AUTH]: Only Host, Co-Host, Admin, or the speaker themselves may remove a speaker!
+      const spAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, null, peerId);
+      if (!spAuth.isHost && !spAuth.isCohost && !spAuth.isAdmin && !spAuth.isSelfPeer) {
+        return jr({ ok: false, error: "speaker_mod_auth_required" }, 403, { "Cache-Control": "no-store" });
+      }
       kcMarkSpeakerRemoved(roomId, peerId, now);
     } else {
+      if (!kcCheckRateLimit("sfu_spk_upd", req, 90, 600000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
       // [v117] Reject stale in-flight speaker heartbeat if Host just demoted/removed this speaker within last 4s!
       if (kcIsSpeakerTombstoned(roomId, peerId, Number((rec && rec.lastSeen) || 0))) {
         return jr({ ok: true, ignoredStaleTombstone: true, roomId, peerId }, 200, { "Cache-Control": "no-store" });
       }
-      kcClearSpeakerRemoved(roomId, peerId);
     }
     const cleanSpkObj = removeFlag ? null : Object.assign({}, rec, { peerId, present: true, leftAt: 0, lastSeen: now });
-    // [v122 ZERO-KV-AND-FIRESTORE-BURN SHIELD]: Detect pure heartbeats where speaker state is unchanged -> update Edge RAM ONLY (0 KV writes + 0 Firestore writes!)
+    // [v225 CROSS-POP UNIVERSAL AUDIO SHIELD]: NEVER let `heartbeatOnly:true` skip KV/Firestore if sfuSessionId/sfuTrackName/role/muted changed, AND refresh KV every 4 min so other PoPs NEVER prune quiet stage speakers!
     const prevSpForDiff = (cachedPre && cachedPre.obj && cachedPre.obj.stageSpeakers && cachedPre.obj.stageSpeakers[peerId]) || null;
-    const isHeartbeatOnly = !removeFlag && (Boolean(b && b.heartbeatOnly) || Boolean(prevSpForDiff &&
+    const _spkFieldsUnchanged = Boolean(prevSpForDiff) &&
       prevSpForDiff.role === cleanSpkObj.role &&
       Boolean(prevSpForDiff.muted) === Boolean(cleanSpkObj.muted) &&
       String(prevSpForDiff.sfuTrackName || "") === String(cleanSpkObj.sfuTrackName || "") &&
       String(prevSpForDiff.sfuSessionId || "") === String(cleanSpkObj.sfuSessionId || "") &&
       Boolean(prevSpForDiff.onPhoneCall) === Boolean(cleanSpkObj.onPhoneCall) &&
-      Boolean(prevSpForDiff.handRaised) === Boolean(cleanSpkObj.handRaised)));
+      Boolean(prevSpForDiff.handRaised) === Boolean(cleanSpkObj.handRaised);
+    const _spkKvKey = `${roomId}|${peerId}`;
+    const _lastSpkKvAt = Number(_ssSpeakerKvFreshMem.get(_spkKvKey) || 0);
+    const _needs4MinKvFresh = (now - _lastSpkKvAt) >= 240000;
+    const isHeartbeatOnly = !removeFlag && _spkFieldsUnchanged && !_needs4MinKvFresh;
+    // [v200 SPEAKER WRITE PRIVILEGE-ESCALATION SEAL]: Enforce verified auth & anti-slot-overwrite on every non-heartbeat speaker update!
+    let issuedPeerLeaveToken = "";
+    if (!removeFlag && !isHeartbeatOnly) {
+      const spWAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, null, peerId);
+      if (!spWAuth.isHost && !spWAuth.isCohost && !spWAuth.isAdmin) {
+        if (!spWAuth.verifiedEm) {
+          return jr({ ok: false, error: "speaker_auth_required" }, 403, { "Cache-Control": "no-store" });
+        }
+        const rObj = spWAuth.room || {};
+        const coIdsW = Array.isArray(rObj.cohostPeerIds) ? rObj.cohostPeerIds : [];
+        const exSlot = (rObj.stageSpeakers && rObj.stageSpeakers[peerId]) || null;
+        const exSlotEm = ne((exSlot && exSlot.email) || "");
+        const claimedEmW = ne((rec && rec.email) || "");
+        if (claimedEmW && claimedEmW !== spWAuth.verifiedEm) {
+          return jr({ ok: false, error: "speaker_email_mismatch" }, 403, { "Cache-Control": "no-store" });
+        }
+        if (rObj.hostPeerId && rObj.hostPeerId === peerId) {
+          return jr({ ok: false, error: "cannot_overwrite_host_slot" }, 403, { "Cache-Control": "no-store" });
+        }
+        if (exSlotEm && exSlotEm !== spWAuth.verifiedEm) {
+          return jr({ ok: false, error: "cannot_overwrite_other_speaker" }, 403, { "Cache-Control": "no-store" });
+        }
+        if (coIdsW.includes(peerId) && exSlotEm !== spWAuth.verifiedEm) {
+          return jr({ ok: false, error: "cannot_overwrite_cohost_slot" }, 403, { "Cache-Control": "no-store" });
+        }
+        cleanSpkObj.email = spWAuth.verifiedEm;
+        if (cleanSpkObj.role === "host" || (cleanSpkObj.role === "cohost" && !coIdsW.includes(peerId))) {
+          cleanSpkObj.role = "speaker";
+        }
+      }
+      kcClearSpeakerRemoved(roomId, peerId);
+      const existingLt = _ssPeerLeaveTokensMem.get(`${roomId}|${peerId}`) || (spWAuth.room && spWAuth.room.peerLeaveTokens && spWAuth.room.peerLeaveTokens[peerId]) || "";
+      issuedPeerLeaveToken = existingLt || kcGenHostSecret();
+      _ssPeerLeaveTokensMem.set(`${roomId}|${peerId}`, issuedPeerLeaveToken);
+    } else if (!removeFlag) {
+      kcClearSpeakerRemoved(roomId, peerId);
+    }
+
     // 1. Update KV ONLY on real state change (protects Cloudflare 1,000 KV writes/day free cap!); ALWAYS update Edge RAM!
     let kvSpOk = isHeartbeatOnly;
     if (!isHeartbeatOnly) {
@@ -3554,6 +3821,14 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
           }
         }
         if (removeFlag) delete kvSp[peerId]; else kvSp[peerId] = cleanSpkObj;
+        // Prune stale abandoned non-host ghosts from KV stageSpeakers whenever any speaker updates!
+        const _hPidKv = String(kvRoom.hostPeerId || "");
+        for (const [_sk, _sv] of Object.entries(kvSp)) {
+          if (_sk === peerId || _sk === _hPidKv || (_sv && _sv.role === "host")) continue;
+          const _sl = Number((_sv && _sv.lastSeen) || 0);
+          const _slim = (_sv && _sv.onPhoneCall) ? 1200000 : 600000;
+          if (!_sv || _sv.present === false || (_sl > 0 && (now - _sl) > _slim)) delete kvSp[_sk];
+        }
         if (!removeFlag) {
           const pmSp = _ssRoomPeersMem.get(roomId); if (pmSp) pmSp.delete(peerId);
           if (Array.isArray(kvRoom.listenersPreview)) {
@@ -3564,9 +3839,24 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
             }
           }
         }
+        if (issuedPeerLeaveToken) {
+          if (!kvRoom.peerLeaveTokens || typeof kvRoom.peerLeaveTokens !== "object") kvRoom.peerLeaveTokens = {};
+          kvRoom.peerLeaveTokens[peerId] = issuedPeerLeaveToken;
+        } else if (removeFlag && kvRoom.peerLeaveTokens && typeof kvRoom.peerLeaveTokens === "object") {
+          delete kvRoom.peerLeaveTokens[peerId];
+        }
+        const keepSecSp = kvRoom.hostSecret || _ssRoomSecretsMem.get(roomId);
+        if (keepSecSp) kvRoom.hostSecret = keepSecSp;
         kvRoom.stageSpeakers = kvSp;
         kvRoom.updatedAt = now;
         kvSpOk = await kcKvUpsertLiveRoom(env, kvRoom, false);
+        if (kvSpOk) {
+          if (removeFlag) _ssSpeakerKvFreshMem.delete(_spkKvKey);
+          else {
+            _ssSpeakerKvFreshMem.set(_spkKvKey, now);
+            if (_ssSpeakerKvFreshMem.size > 400) { const _fkS = _ssSpeakerKvFreshMem.keys().next().value; if (_fkS) _ssSpeakerKvFreshMem.delete(_fkS); }
+          }
+        }
       }
     }
     const cached = _ssRoomStateMem.get(roomId);
@@ -3612,7 +3902,7 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
         }
       }
     } catch (eFsSp) {}
-    return jr({ ok: Boolean(kvSpOk || (r && r.ok)), roomId, peerId, atomic: isSimpleKey, kvSpOk, ts: now }, 200, { "Cache-Control": "no-store" });
+    return jr({ ok: Boolean(kvSpOk || (r && r.ok)), roomId, peerId, peerLeaveToken: issuedPeerLeaveToken || undefined, atomic: isSimpleKey, kvSpOk, ts: now }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
   }
@@ -3629,19 +3919,44 @@ async function handleSfuRoomMetaUpdate(req, env) {
   }
   const isKeepalive = Boolean(patch && patch.keepalive);
   const removeSpeakerPeerId = String((patch && patch.removeSpeakerPeerId) || "").trim();
+  // [v194 META MODERATION AUTH]: Privileged stage/moderation keys require Host, Co-Host, or Verified Admin!
+  const privMetaKeys = ["kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin", "cohostPeerIds", "pinnedTitle", "pinnedPoet", "pinnedText", "roomMusic", "timerEndAt", "allowRequests", "netMode", "youtubeId", "clips", "listenerCount", "listenersPreview", "listenersSyncedAt"];
+  const touchesPrivilegedMeta = Boolean(removeSpeakerPeerId || privMetaKeys.some(pk => Object.prototype.hasOwnProperty.call(patch, pk) && patch[pk] !== undefined));
+  if (touchesPrivilegedMeta) {
+    const mAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, null, "");
+    if (!mAuth.isHost && !mAuth.isCohost && !mAuth.isAdmin) {
+      return jr({ ok: false, error: "host_or_cohost_auth_required" }, 403, { "Cache-Control": "no-store" });
+    }
+  } else {
+    if (!kcCheckRateLimit("sfu_meta_chat", req, 60, 60000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
+  }
   if (removeSpeakerPeerId) kcMarkSpeakerRemoved(roomId, removeSpeakerPeerId, Date.now());
   if (patch && patch.kickedPeers && typeof patch.kickedPeers === "object") { for (const kM of Object.keys(patch.kickedPeers)) { if (patch.kickedPeers[kM]) kcMarkSpeakerRemoved(roomId, kM, Date.now()); } }
-  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "listenersSyncedAt", "roomMusic", "kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin"];
+  const allowedKeys = ["pinnedTitle", "pinnedPoet", "pinnedText", "timerEndAt", "allowRequests", "netMode", "youtubeId", "clips", "cohostPeerIds", "listenerCount", "listenersPreview", "listenersSyncedAt", "roomMusic", "kickedPeers", "muteAllAt", "muteAllBy", "muteAllByAdmin", "chatCount", "lastChatAt"];
   const safePatch = {};
   for (const k of allowedKeys) {
     if (Object.prototype.hasOwnProperty.call(patch, k) && patch[k] !== undefined) safePatch[k] = patch[k];
   }
+  const now = Date.now();
+  if (patch && patch.incChat) {
+    const prevCm = _ssRoomChatMetaMem.get(roomId) || { count: 0, lastAt: 0 };
+    const nextCnt = Math.max(Number(prevCm.count || 0) + 1, Number(patch.chatCount || 0));
+    const nextAt = Math.max(Number(prevCm.lastAt || 0), Number(patch.lastChatAt || now));
+    _ssRoomChatMetaMem.set(roomId, { count: nextCnt, lastAt: nextAt });
+    safePatch.chatCount = nextCnt;
+    safePatch.lastChatAt = nextAt;
+  } else if (typeof safePatch.chatCount === "number" || typeof safePatch.lastChatAt === "number") {
+    const prevCm2 = _ssRoomChatMetaMem.get(roomId) || { count: 0, lastAt: 0 };
+    _ssRoomChatMetaMem.set(roomId, {
+      count: Math.max(Number(prevCm2.count || 0), Number(safePatch.chatCount || 0)),
+      lastAt: Math.max(Number(prevCm2.lastAt || 0), Number(safePatch.lastChatAt || now))
+    });
+  }
   const patchKeys = Object.keys(safePatch);
   if (!patchKeys.length && !isKeepalive) return jr({ ok: true, noop: true }, 200, { "Cache-Control": "no-store" });
-  const now = Date.now();
   safePatch.updatedAt = now;
-  // [v158 GLOBAL KV LISTENER SYNC]: Persist Host-debounced (10s) listenerCount & listenersPreview to shared KV so EVERY Cloudflare POP sees identical listeners!
-  const memOnlyKeys = {};
+  // [v158 GLOBAL KV LISTENER SYNC] + [v183 ZERO-KV CHAT COUNTER]: chatCount/lastChatAt stay RAM-only (0 KV writes on chat bursts!)
+  const memOnlyKeys = { chatCount: true, lastChatAt: true };
   const needsKvWrite = isKeepalive || patchKeys.some(k => !memOnlyKeys[k]);
   try {
     let kvOk = false;
@@ -3679,6 +3994,10 @@ async function handleSfuRoomMetaUpdate(req, env) {
         for (const spChk of Object.keys(mergedSp)) {
           if (kcIsSpeakerTombstoned(roomId, spChk, mergedSp[spChk] && mergedSp[spChk].lastSeen)) delete mergedSp[spChk];
         }
+        // [v200 PRESERVE ROOM SECRETS ON META MERGE]: Never lose hostSecret or peerLeaveTokens across meta patches!
+        const keepSecMeta = (kvRoom && kvRoom.hostSecret) || _ssRoomSecretsMem.get(roomId);
+        if (keepSecMeta) mergedKv.hostSecret = keepSecMeta;
+        if (kvRoom && kvRoom.peerLeaveTokens && typeof kvRoom.peerLeaveTokens === "object") mergedKv.peerLeaveTokens = kvRoom.peerLeaveTokens;
         mergedKv.stageSpeakers = mergedSp;
         kvOk = await kcKvUpsertLiveRoom(env, mergedKv, isKeepalive);
       }
@@ -3718,16 +4037,10 @@ async function handleSfuRoomEnd(req, env) {
   }
   if (!d) return jr({ ok: true, alreadyEnded: true }, 200, { "Cache-Control": "no-store" });
 
-  // STRICT CREATOR-ONLY AUTHORIZATION: Verify caller is the exact creator (hostPeerId OR verified Firebase ID Token matching hostEmail)!
-  const authHdr = req.headers.get("Authorization") || "";
-  const idTok = String((b && b.idToken) || (authHdr.startsWith("Bearer ") ? authHdr.slice(7) : "")).trim();
-  const fbApiKey = String((env && env.FIREBASE_WEB_API_KEY) || "AIzaSyCnGLsegGezV0sgThrffn9lQnsrVTY6qQw").trim();
-  const verifiedEm = idTok ? await kcVerifyFirebaseIdTokenEmail(idTok, fbApiKey).catch(() => "") : "";
-  const hostEm = ne(d.hostEmail || "");
-  const exactPeerOk = Boolean(d.hostPeerId && peerId && d.hostPeerId === peerId);
-  const verifiedCreatorOk = Boolean(verifiedEm && hostEm && verifiedEm === hostEm);
-  if (!exactPeerOk && !verifiedCreatorOk) {
-    return jr({ ok: false, error: "creator_only_end_required" }, 403, { "Cache-Control": "no-store" });
+  // [v194 ANTI-SPOOF ROOM END]: NEVER accept public hostPeerId alone! Require verified hostEmail token, verified Admin token, OR private hostSecret!
+  const endAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, d, "");
+  if (!endAuth.isHost && !endAuth.isAdmin) {
+    return jr({ ok: false, error: "creator_or_admin_end_required" }, 403, { "Cache-Control": "no-store" });
   }
 
   const endNow = Date.now();
@@ -3760,6 +4073,17 @@ async function handleSfuRoomEnd(req, env) {
   _ssRoomPeersMem.delete(roomId);
   _ssRemovedSpeakersMem.delete(roomId);
   _ssRoomDaadMem.delete(roomId);
+  _ssRoomDaadKvCache.delete(roomId);
+  _ssRoomDaadLastKvPut.delete(roomId);
+  _ssRoomChatMetaMem.delete(roomId);
+  _ssRoomSecretsMem.delete(roomId);
+  _ssRoomHostEmailMem.delete(roomId);
+  for (const ltk of Array.from(_ssPeerLeaveTokensMem.keys())) {
+    if (ltk.startsWith(`${roomId}|`)) _ssPeerLeaveTokensMem.delete(ltk);
+  }
+  for (const skK of Array.from(_ssSpeakerKvFreshMem.keys())) {
+    if (skK.startsWith(`${roomId}|`)) _ssSpeakerKvFreshMem.delete(skK);
+  }
   const okEnd = Boolean(kvEndOk || (r && r.ok));
   return jr({ ok: okEnd, roomId, endedAt: endNow, kvEndOk, via: "worker_creator_end" }, okEnd ? 200 : 502, { "Cache-Control": "no-store" });
 }
@@ -3785,6 +4109,15 @@ async function handleSfuRoomLeaveBeacon(req, env) {
     if (b.listenerOnly === true) {
       return jr({ ok: true, roomId, peerId, listenerOnly: true, ts: now }, 200, { "Cache-Control": "no-store" });
     }
+    // [v200 LEAVE-BEACON PEER TOKEN AUTH]: Accept valid peerLeaveToken, hostSecret, or verified self/host/cohost/admin (0 403 on Recents swipe / sendBeacon, 403 on spoof)!
+    const lvAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, null, peerId);
+    const providedLeaveTok = String((b && b.peerLeaveToken) || "").trim();
+    const storedLeaveTok = String(_ssPeerLeaveTokensMem.get(`${roomId}|${peerId}`) || (lvAuth.room && lvAuth.room.peerLeaveTokens && lvAuth.room.peerLeaveTokens[peerId]) || "").trim();
+    const peerLeaveTokOk = Boolean(storedLeaveTok && providedLeaveTok && providedLeaveTok === storedLeaveTok);
+    if (!peerLeaveTokOk && !lvAuth.isHost && !lvAuth.isCohost && !lvAuth.isAdmin && !lvAuth.isSelfPeer) {
+      return jr({ ok: false, error: "leave_auth_required" }, 403, { "Cache-Control": "no-store" });
+    }
+    _ssPeerLeaveTokensMem.delete(`${roomId}|${peerId}`);
     // 1. Remove departed peer from KV + Edge Memory FIRST (0ms, immune to OAuth/Firestore stalls!)
     kcMarkSpeakerRemoved(roomId, peerId, now);
     const kvRoomL = await kcKvReadJson(env, SS_KV_ROOM_PREFIX + roomId);
@@ -3973,7 +4306,7 @@ async function runSwarSabhaRetentionSweep(env, forceCron = false) {
         body: JSON.stringify({ fields: { audioWarningSent: { booleanValue: true }, audioWarningSentAt: { integerValue: String(now) }, audioExpiresAt: { integerValue: String(expAt) } } })
       }, 6500).catch(() => {});
       const targetEm = ne(r.hostEmail || (env && env.SUPPORT_EMAIL) || "ashmitdwivedi01@gmail.com");
-      const entries = await getFairTokens(p, tk, [targetEm], [], []);
+      const entries = await getFairTokens(p, tk, [targetEm], [], [], env);
       const title = "⏳ स्वर-सभा रिकॉर्डिंग 24 घंटे में स्वतः हटेगी";
       const body = `“${String(r.title || "स्वर-सभा")}” की ऑडियो रिकॉर्डिंग कल स्वतः हट जाएगी — अभी टैप कर डाउनलोड कर लें।`;
       for (const e of entries) {
@@ -4031,7 +4364,7 @@ export default{
     try{
       if((req.method==="GET"||req.method==="HEAD")&&path==="/.well-known/assetlinks.json")return handleAssetLinks(env);
       if((req.method==="GET"||req.method==="HEAD")&&path==="/app-icon.png")return await handleAppIcon(req,ctx);
-      if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/stage-audio/"))return await handleStageAudio(req,ctx,decodeURIComponent(path.slice(13)));
+      if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/stage-audio/")){let _saName="";try{_saName=decodeURIComponent(path.slice(13));}catch(eSaDec){return new Response("Invalid Audio Path",{status:400,headers:{"Access-Control-Allow-Origin":"*"}});}return await handleStageAudio(req,ctx,_saName);}
       if((req.method==="GET"||req.method==="HEAD")&&path==="/privacy")return handleLegalPage(req,env,"privacy");
       if((req.method==="GET"||req.method==="HEAD")&&path==="/terms")return handleLegalPage(req,env,"terms");
       if((req.method==="GET"||req.method==="HEAD")&&path==="/delete-account")return handleLegalPage(req,env,"delete");
@@ -4066,9 +4399,9 @@ export default{
       if(req.method==="POST"&&path==="/member/save-doc")return await handleMemberSaveDoc(req,env,ctx);
       if(req.method==="POST"&&path==="/member/delete-pending")return await handleMemberDeletePending(req,env);
       if(req.method==="POST"&&path==="/member/delete-own-poem")return await handleMemberDeleteOwnPoem(req,env,ctx);
-      if((req.method==="GET"||req.method==="POST")&&path==="/swarsabha/cleanup-expired")return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});
+      if(req.method==="POST"&&path==="/swarsabha/cleanup-expired"){const _ceEm=await kcExtractVerifiedTokenEmail(req,env,null);if(!_ceEm)return jr({ok:false,error:"auth_required"},403,{"Cache-Control":"no-store"});return jr(await runSwarSabhaRetentionSweep(env),200,{"Cache-Control":"no-store"});}
       if(req.method==="GET"&&path==="/swarsabha/lobby")return await handleSwarSabhaLobbyEdge(req,env,ctx);
-      if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
+      if(req.method==="POST"&&path==="/swarsabha/lobby-purge"){if(!kcCheckRateLimit("ss_lobby_purge",req,6,600000))return jr({ok:false,error:"rate_limited"},429);const _lpEm=await kcExtractVerifiedTokenEmail(req,env,null);if(!_lpEm)return jr({ok:false,error:"auth_required"},403);_ssLobbyMem={b:"",t:0};return jr({ok:true,purged:true},200,{"Cache-Control":"no-store"});}
       if(req.method==="GET"&&path==="/sfu/room/state")return await handleSfuRoomState(req,env);
       if(req.method==="POST"&&path==="/sfu/room/create")return await handleSfuRoomCreate(req,env);
       if(req.method==="POST"&&path==="/sfu/room/speaker")return await handleSfuRoomSpeakerUpdate(req,env);
@@ -4083,14 +4416,47 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v182-playstore-v1-1-45",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v234-playstore-v1-1-97",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
-      let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);const sa=getSA(env),tk=await getTok(sa),p=sa.project_id;
+      let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);
+      // [v194 PUSH AUTH & SPAM SHIELD] + [v206 SIGNED LOCKSCREEN DECLINE]: Require verified Firebase ID token, OR valid HMAC declineSig for lockscreen call_declined!
       let type=String(b.type||b.kind||"info").trim();if(type==="call"||b.kind==="incoming_call")type="incoming_call";
-      const isCallCtrl=type==="call_ended"||type==="call_cancelled"||type==="call_answered";const android={priority:"HIGH",ttl:type==="incoming_call"?"45s":isCallCtrl?"20s":"86400s"};
-      const data={type,roomId:String(b.roomId||""),callerName:String(b.callerName||""),callerEmail:ne(b.callerEmail),callType:String(b.callType||"audio"),title:String(b.title||""),body:String(b.body||"").slice(0,220),targetId:String(b.targetId||b.notifId||""),excludeEmail:ne(b.excludeEmail),ts:String(Date.now())};
+      const isCallCtrl=type==="call_ended"||type==="call_cancelled"||type==="call_answered"||type==="call_declined";
+      let verifiedPushEm=await kcExtractVerifiedTokenEmail(req,env,b);
+      // [v211 AUTH-BEFORE-SA GUARD]: Never throw getSA(env) before returning 403 on unauthenticated POST / requests!
+      let sa=null;
+      const kcResolveDeclineSecret=()=>{const sEnv=String((env&&env.DECLINE_HMAC_SECRET)||"").trim();if(sEnv)return sEnv;try{if(!sa)sa=getSA(env);return String((sa&&sa.private_key)||"").trim();}catch(eSa){return "";}};
+      let declineSigAuthorized=false;
+      if(!verifiedPushEm&&type==="call_declined"){
+        const dSig=String(b.declineSig||"").trim();
+        const dTs=String(b.callTs||"").trim();
+        const dTsNum=Number(dTs||0);
+        const dRoom=String(b.roomId||"").trim();
+        const dTgt=ne(Array.isArray(b.targetEmails)&&b.targetEmails.length===1?b.targetEmails[0]:"");
+        if(dSig&&dTsNum>0&&Math.abs(Date.now()-dTsNum)<=120000&&dRoom&&dTgt){
+          const expSig=await kcSignDeclineHmac(kcResolveDeclineSecret(),dRoom,dTgt,dTs).catch(()=>"");
+          if(expSig&&kcConstEq(dSig,expSig))declineSigAuthorized=true;
+        }
+      }
+      if(!verifiedPushEm&&!declineSigAuthorized)return jr({ok:false,error:"auth_required"},403);
+      const isPushAdmin=verifiedPushEm?await kcVerifyAdminEmail(env,verifiedPushEm):false;
+      const claimedCaller=ne(b.callerEmail);const claimedExcl=ne(b.excludeEmail);
+      if(!declineSigAuthorized&&!isPushAdmin&&((claimedCaller&&claimedCaller!==verifiedPushEm)||(claimedExcl&&claimedExcl!==verifiedPushEm)))return jr({ok:false,error:"sender_email_mismatch"},403);
+      if(!sa)sa=getSA(env);
+      const declineHmacSecret=kcResolveDeclineSecret();
+      const tk=await getTok(sa),p=sa.project_id;
+      const android={priority:"HIGH",ttl:type==="incoming_call"?"45s":isCallCtrl?"20s":"86400s"};
+      const nowTsStr=String(Date.now());
+      const data={type,roomId:String(b.roomId||""),callerName:String(b.callerName||""),callerEmail:claimedCaller||verifiedPushEm||"",callType:String(b.callType||"audio"),title:String(b.title||""),body:String(b.body||"").slice(0,220),targetId:String(b.targetId||b.notifId||""),excludeEmail:claimedExcl||verifiedPushEm||"",ts:nowTsStr};
+      if(type==="incoming_call"&&data.roomId&&data.callerEmail){
+        const outSig=await kcSignDeclineHmac(declineHmacSecret,data.roomId,data.callerEmail,nowTsStr).catch(()=>"");
+        if(outSig){data.declineSig=outSig;data.callTs=nowTsStr;}
+      }
       if(b.broadcastAll===true&&type!=="incoming_call"&&!isCallCtrl){
+        const memberBcastAllowed={poem:1,swar_sabha:1,swar_sabha_live:1,swarsabha:1,live_broadcast:1,video:1,ebook:1,event:1};
+        if(!memberBcastAllowed[type]&&!isPushAdmin)return jr({ok:false,error:"admin_broadcast_required"},403);
+        if(!isPushAdmin&&!kcCheckRateLimitKey("fcm_bcast_em",verifiedPushEm,2,600000))return jr({ok:false,error:"rate_limited"},429);
         if(!kcCheckRateLimit("fcm_bcast",req,6,600000))return jr({ok:false,error:"rate_limited"},429);
         const r=await sendFcm(p,tk,{topic:"kc_all_users",android,data});
         return jr({ok:r.ok,mode:"topic",topic:"kc_all_users",sent:r.ok?1:0,result:r.data});
