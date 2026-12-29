@@ -1,34 +1,41 @@
-=== काव्य चौपाल v1.0.0 — बंद ऐप में व्हाट्सऐप जैसी कॉल घंटी व नोटिफिकेशन सेटअप ===
+=== काव्य चौपाल v1.0.2 — वैकल्पिक बैकअप Firebase Cloud Functions (मुम्बई asia-south1 • Node 22) ===
 
-Android में जब ऐप पूरी तरह बंद रहता है या स्क्रीन लॉक रहती है, तो सामने वाले के फ़ोन को जगाने के लिए
-दो चीज़ें एक साथ काम करती हैं:
+⚠️ अति-महत्वपूर्ण चेतावनी (दोहरे-पुश / दोहरी घण्टी से बचाव):
+यदि आपका निःशुल्क Cloudflare Worker (`cloudflare-worker/worker.js`) पहले से सक्रिय और डिप्लॉय है,
+तो इस Firebase Cloud Function को एक साथ चालू / डिप्लॉय न करें — अन्यथा दोनों सर्वर एक ही कॉल/सन्देश
+पर पुश भेजेंगे और उपयोगकर्ताओं को दोहरी घण्टी व दोहरी सूचनाएँ आएँगी।
+इसे केवल वैकल्पिक बैकअप के रूप में (या Cloudflare Worker बन्द होने की स्थिति में ही) उपयोग करें।
 
-(1) नया v1.0.0 APK (इस ज़िप से GitHub Actions में बना हुआ):
-    - इसमें 5 नए नेटिव Android Java मॉड्यूल जुड़े हैं:
-      • KavyaFirebaseMessagingService (बंद ऐप में भी High-Priority FCM डेटा पकड़ेगा)
-      • KavyaIncomingCallService (लगातार असली फ़ोन रिंगटोन + वाइब्रेशन + Foreground Service)
-      • IncomingCallActivity (लॉक-स्क्रीन पर व्हाट्सऐप जैसी फुल-स्क्रीन कॉल स्क्रीन — 'उठाएँ' व 'काटें')
-      • KavyaCallActionReceiver (नोटिफिकेशन पट्टी से सीधे कॉल काटने हेतु)
-      • KavyaNotificationHelper (3 अलग-अलग हाई-प्रायोरिटी Android नोटिफिकेशन चैनल)
+Android में जब ऐप पूरी तरह बन्द रहता है या स्क्रीन लॉक रहती है, तो सामने वाले के फ़ोन को जगाने के लिए
+दो हिस्से एक साथ काम करते हैं:
 
-(2) Firebase Cloud Function (सर्वर ट्रिगर — यही फ़ोल्डर):
-    जब कोई सदस्य कॉल, चैट, टिप्पणी या लाइव स्वर-सभा शुरू करता है, तो यही फ़ंक्शन तुरंत
-    सामने वाले के फ़ोन पर हाई-प्रायोरिटी FCM सिग्नल भेजता है।
-    (नोट: इस फ़ोल्डर में firebase.json और .firebaserc पहले से kavya-chaupal के लिए तैयार हैं।)
+(1) v1.0.2 नेटिव Android ऐप (Play Store AAB / GitHub Actions APK):
+    - इसमें मुख्य कॉलिंग व नोटिफ़िकेशन हेतु नेटिव Java मॉड्यूल हैं:
+      • KavyaFirebaseMessagingService (बन्द ऐप में High-Priority FCM डेटा व रूम-मैच्ड कॉल-एण्ड पकड़ेगा)
+      • KavyaIncomingCallService (लगातार फ़ोन रिंगटोन + API 33+ रिंगटोन वाइब्रेशन + Foreground Service)
+      • KavyaOngoingCallService (चालू कॉल व स्वर-सभा श्रोताओं हेतु बैकग्राउण्ड ऑडियो FGS + Recents क्लीनअप)
+      • IncomingCallActivity (लॉक-स्क्रीन पर फुल-स्क्रीन कॉल स्क्रीन — 'उठाएँ' व 'काटें')
+      • KavyaCallActionReceiver (नोटिफ़िकेशन से सीधे कॉल काटने व कॉलर को तुरन्त सूचित करने हेतु)
+      • KavyaNotificationHelper (4 अलग-अलग Android नोटिफ़िकेशन चैनल + मोनोक्रोम स्टेटस-बार आइकन:
+        `kc_incoming_calls_v4`, `kc_ongoing_call_v1`, `kc_chat_messages_v3`, `kc_high_alerts_v3`)
 
-अपने Windows लैपटॉप पर बस ये 4 कमांड चलाएँ:
+(2) वैकल्पिक बैकअप Firebase Cloud Function (यही फ़ोल्डर — Node 22, रीजन `asia-south1` मुम्बई):
+    - कॉल रिंगिंग/हैंगअप (`onIncomingCallPush`), 1-टू-1 चैट (`onSocialChatPush`),
+      0-रीड टॉपिक ब्रॉडकास्ट (`onSwarSabhaLivePush`, `onNewNotificationPush` → `kc_all_users`),
+      तथा 3-घण्टे ज़ॉम्बी-रूम + 7-दिवसीय स्वर-सभा रिकॉर्डिंग स्वीप (`cleanupExpiredSwarSabhaRecordings`)।
+    - (नोट: इस फ़ोल्डर में `firebase.json` और `.firebaserc` पहले से `kavya-chaupal` के लिए तैयार हैं।)
+
+यदि आप Cloudflare Worker के स्थान पर बैकअप के रूप में इसे डिप्लॉय करना चाहें:
 1. npm install -g firebase-tools
 2. firebase login
 3. इस 'firebase-cloud-function' फ़ोल्डर में Command Prompt / PowerShell खोलें और चलाएँ:
    npm install
    firebase deploy --only functions
 
-(महत्वपूर्ण: Firebase Cloud Functions डिप्लॉय करने के लिए Firebase Console में प्रोजेक्ट का
-Blaze Plan चालू होना चाहिए — इसमें हर माह 20 लाख फ़ंक्शन कॉल्स मुफ़्त हैं, सामान्य उपयोग पर ₹0 शुल्क आता है।)
+(नोट: Firebase Cloud Functions हेतु Firebase Console में Blaze Plan सक्रिय होना चाहिए;
+सामान्य उपयोग पर मुफ़्त टियर के भीतर ₹0 शुल्क आता है।)
 
-(3) Mi / Redmi / Android फ़ोन पर 1-बार अनुमतियाँ (ऐप के अंदर से 1 क्लिक में):
-    - ऐप खोलें → ऊपर घंटी (🔔) दबाएँ → 'व्हाट्सऐप-ग्रेड कॉल व नोटिफिकेशन स्थिति' कार्ड में:
-      1. 'फ़ोन नोटिफिकेशन अनुमति' चालू करें
-      2. 'लॉक-स्क्रीन फुल-स्क्रीन कॉल' अनुमति चालू करें (Android 14+)
-      3. 'बैकग्राउंड बैटरी छूट' दें (Mi/Redmi में 'No restrictions' + 'ऑटो-स्टार्ट' चालू करें)
-      4. '📞 टेस्ट कॉल घंटी बजाएँ' दबाकर तुरंत अपने फ़ोन पर व्हाट्सऐप जैसी घंटी व स्क्रीन जाँच लें!
+(3) Android फ़ोन पर 1-बार अनुमतियाँ (ऐप के भीतर घंटी 🔔 आइकन से):
+    1. 'फ़ोन नोटिफ़िकेशन अनुमति' चालू करें
+    2. 'लॉक-स्क्रीन फुल-स्क्रीन कॉल' अनुमति चालू करें (Android 14+)
+    3. '📞 टेस्ट कॉल घंटी बजाएँ' से घंटी व स्क्रीन सत्यापित करें।

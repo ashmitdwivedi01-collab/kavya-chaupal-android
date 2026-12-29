@@ -2,6 +2,8 @@ const functions = require("firebase-functions/v1");
 const admin = require("firebase-admin");
 admin.initializeApp();
 
+// [v198 MUMBAI REGION]: Low-latency asia-south1 for all Indian users
+const fn = functions.region("asia-south1");
 const db = admin.firestore();
 const ROOT_COL = "kavya_chaupal_data";
 
@@ -26,7 +28,7 @@ async function getTokenEntriesForEmails(emails) {
         const em = normEmail(d.email);
         if (d.token && String(d.token).length > 15 && !seen.has(d.token)) {
           seen.add(d.token);
-          list.push({ docId: doc.id, token: d.token, email: em });
+          list.push({ docId: doc.id, socialDocId: "", token: d.token, email: em });
         }
       });
     }
@@ -41,38 +43,6 @@ async function getTokenEntriesForEmails(emails) {
         }
       });
     }
-  }
-  return list;
-}
-
-async function getAllTokenEntries(excludeEmail) {
-  const ex = normEmail(excludeEmail);
-  const [fSnap, sSnap] = await Promise.all([
-    db.collection(ROOT_COL).doc("fcm_tokens").collection("items").get().catch(() => null),
-    db.collection(ROOT_COL).doc("social_users").collection("items").get().catch(() => null)
-  ]);
-  const list = [];
-  const seen = new Set();
-  if (fSnap) {
-    fSnap.forEach((doc) => {
-      const d = doc.data() || {};
-      const em = normEmail(d.email);
-      if (d.token && String(d.token).length > 15 && (!ex || em !== ex) && !seen.has(d.token)) {
-        seen.add(d.token);
-        list.push({ docId: doc.id, socialDocId: "", token: d.token, email: em });
-      }
-    });
-  }
-  if (sSnap) {
-    sSnap.forEach((doc) => {
-      const d = doc.data() || {};
-      const tk = d.fcmToken || d.token || "";
-      const em = normEmail(d.email);
-      if (tk && String(tk).length > 15 && (!ex || em !== ex) && !seen.has(tk)) {
-        seen.add(tk);
-        list.push({ docId: "", socialDocId: doc.id, token: tk, email: em });
-      }
-    });
   }
   return list;
 }
@@ -132,8 +102,21 @@ function collectRingingTargets(roomData) {
   return Array.from(out);
 }
 
+async function kcDeleteFirebaseStorageUrlSafe(rawUrl) {
+  const u = String(rawUrl || "").trim();
+  if (!u || !u.includes("firebasestorage.googleapis.com")) return;
+  try {
+    const m = u.match(/\/v0\/b\/([^/]+)\/o\/([^?]+)/);
+    if (!m) return;
+    const bucketName = decodeURIComponent(m[1]);
+    const objPath = decodeURIComponent(m[2]);
+    if (!bucketName || !objPath || objPath.includes("..")) return;
+    await admin.storage().bucket(bucketName).file(objPath).delete().catch(() => {});
+  } catch (ignored) {}
+}
+
 // 1. WhatsApp-Grade Incoming Call Ringing + Instant Hangup Stop (Data-Only High-Priority FCM)
-exports.onIncomingCallPush = functions.firestore
+exports.onIncomingCallPush = fn.firestore
   .document(`${ROOT_COL}/live_calls/rooms/{roomId}`)
   .onWrite(async (change, context) => {
     const roomId = context.params.roomId;
@@ -174,8 +157,9 @@ exports.onIncomingCallPush = functions.firestore
     const entries = await getTokenEntriesForEmails(newlyRinging);
     if (!entries.length) return null;
 
+    const callerEm = normEmail(after.callerEmail);
     const callerName = String(after.callerName || after.callerEmail || "काव्य चौपाल सदस्य");
-    const callType = String(after.callType || "audio");
+    const callType = String(after.callType || after.type || "audio");
 
     // IMPORTANT: Data-only payload (NO top-level `notification`) ensures Android ALWAYS wakes
     // `KavyaFirebaseMessagingService` even when the app is completely killed & screen is locked!
@@ -188,7 +172,8 @@ exports.onIncomingCallPush = functions.firestore
         type: "incoming_call",
         roomId: String(roomId),
         callerName,
-        callerEmail: normEmail(after.callerEmail),
+        callerEmail: callerEm,
+        excludeEmail: callerEm,
         callType,
         ts: String(Date.now())
       }
@@ -196,18 +181,18 @@ exports.onIncomingCallPush = functions.firestore
   });
 
 // 2. Chaupal Social 1-to-1 Chat Push Notification
-exports.onSocialChatPush = functions.firestore
+exports.onSocialChatPush = fn.firestore
   .document(`${ROOT_COL}/social_chats/items/{msgId}`)
   .onCreate(async (snap, context) => {
     const d = snap.data() || {};
     const toEm = normEmail(d.toEmail);
-    const fromEm = normEmail(d.fromEmail);
+    const fromEm = normEmail(d.fromEmail || d.senderEmail);
     if (!toEm || toEm === fromEm) return null;
 
     const entries = await getTokenEntriesForEmails([toEm]);
     if (!entries.length) return null;
 
-    const sender = String(d.fromName || fromEm || "काव्य चौपाल सदस्य");
+    const sender = String(d.fromName || d.senderName || fromEm || "काव्य चौपाल सदस्य");
     const msgTxt = String(d.text || "नया संदेश प्राप्त हुआ").slice(0, 140);
 
     return sendMulticastAndPrune(entries, {
@@ -216,69 +201,122 @@ exports.onSocialChatPush = functions.firestore
         type: "social_chat",
         title: `💬 ${sender}`,
         body: msgTxt,
-        targetId: String(context.params.msgId || ""),
-        fromEmail: fromEm
+        targetId: fromEm,
+        msgId: String(context.params.msgId || ""),
+        fromEmail: fromEm,
+        excludeEmail: fromEm,
+        ts: String(Date.now())
       }
     });
   });
 
-// 3. Live Swar-Sabha Broadcast Alert Push
-exports.onSwarSabhaLivePush = functions.firestore
+// 3. Live Swar-Sabha Broadcast Alert Push (0-Read Topic Broadcast via kc_all_users!)
+exports.onSwarSabhaLivePush = fn.firestore
   .document(`${ROOT_COL}/swarsabha_rooms/items/{roomId}`)
   .onCreate(async (snap, context) => {
     const d = snap.data() || {};
     if (d.active === false || (d.status && d.status !== "live")) return null;
 
-    const entries = await getAllTokenEntries(d.hostEmail || "");
-    if (!entries.length) return null;
-
     const title = `🪔 लाइव स्वर-सभा आरम्भ: ${d.title || "काव्य गोष्ठी"}`;
     const body = `${d.hostName || "काव्य चौपाल"} के साथ सजीव काव्य-मण्डप में जुड़ने के लिए टैप करें।`;
+    const excludeEmail = normEmail(d.hostEmail);
 
-    return sendMulticastAndPrune(entries, {
+    // [v198 ZERO-READ TOPIC BROADCAST]: Uses kc_all_users topic (0 fcm_tokens/social_users collection reads!)
+    return admin.messaging().send({
+      topic: "kc_all_users",
       android: { priority: "high", ttl: 3600000 },
       data: {
         type: "swar_sabha",
         title,
         body,
-        targetId: String(context.params.roomId || "")
+        targetId: String(context.params.roomId || ""),
+        excludeEmail,
+        ts: String(Date.now())
       }
     });
   });
 
 // 4. General App Notifications (New Poems, Comments, Daad, Announcements)
-exports.onNewNotificationPush = functions.firestore
+exports.onNewNotificationPush = fn.firestore
   .document(`${ROOT_COL}/notifications/items/{notifId}`)
   .onCreate(async (snap, context) => {
     const d = snap.data() || {};
-    const entries = d.targetEmail
-      ? await getTokenEntriesForEmails([d.targetEmail])
-      : await getAllTokenEntries(d.excludeEmail || "");
+    const targetEm = normEmail(d.targetEmail);
+    const excludeEmail = normEmail(d.excludeEmail);
+    const dataPayload = {
+      type: String(d.type || "info"),
+      title: String(d.title || "काव्य चौपाल 🪔"),
+      body: String(d.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।").slice(0, 180),
+      targetId: String(d.targetId || ""),
+      notifId: String(d.id || context.params.notifId || ""),
+      excludeEmail,
+      ts: String(Date.now())
+    };
 
+    if (!targetEm) {
+      return admin.messaging().send({
+        topic: "kc_all_users",
+        android: { priority: "high", ttl: 86400000 },
+        data: dataPayload
+      });
+    }
+
+    const entries = await getTokenEntriesForEmails([targetEm]);
     if (!entries.length) return null;
 
     return sendMulticastAndPrune(entries, {
       android: { priority: "high", ttl: 86400000 },
-      data: {
-        type: String(d.type || "info"),
-        title: String(d.title || "काव्य चौपाल 🪔"),
-        body: String(d.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।").slice(0, 180),
-        targetId: String(d.targetId || ""),
-        notifId: String(d.id || context.params.notifId || "")
-      }
+      data: dataPayload
     });
   });
 
-// 5. Scheduled 7-Day Swar-Sabha Audio Recording Warning (24h before) & Auto-Delete
-exports.cleanupExpiredSwarSabhaRecordings = functions.pubsub
+// 5. Scheduled 3-Hour Zombie Auto-End + 7-Day Swar-Sabha Audio Recording Warning (24h before) & Auto-Delete
+exports.cleanupExpiredSwarSabhaRecordings = fn.pubsub
   .schedule("every 6 hours")
   .onRun(async () => {
     const now = Date.now();
     const SEVEN_D = 7 * 24 * 60 * 60 * 1000;
     const ONE_D = 24 * 60 * 60 * 1000;
-    const snap = await db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items")
-      .where("active", "==", false).limit(60).get().catch(() => null);
+    const ZOMBIE_MS = 3 * 60 * 60 * 1000;
+    const roomsCol = db.collection(ROOT_COL).doc("swarsabha_rooms").collection("items");
+
+    // [v198 3-HOUR ZOMBIE SWAR-SABHA SWEEP]: Auto-end abandoned live rooms (>3h idle) just like worker.js!
+    const liveSnap = await roomsCol.where("active", "==", true).limit(60).get().catch(() => null);
+    if (liveSnap && !liveSnap.empty) {
+      for (const ldoc of liveSnap.docs) {
+        const lr = ldoc.data() || {};
+        if (lr.endedAt || lr.status === "ended") continue;
+        const lastTouch = Number(lr.updatedAt || lr.createdAt || 0);
+        if (lastTouch && (now - lastTouch) > ZOMBIE_MS) {
+          await ldoc.ref.set({
+            active: false,
+            status: "ended",
+            endedAt: now,
+            updatedAt: now,
+            stageSpeakers: {},
+            autoEndedZombie: true
+          }, { merge: true }).catch(() => {});
+        }
+      }
+    }
+
+    // [v198 ZERO-STARVATION RECORDING SWEEP]: Filter active==false & hasRecording==true (fallback to orderBy endedAt desc limit 200) so cleanup NEVER stalls after 60 old rooms!
+    let snap = await roomsCol
+      .where("active", "==", false)
+      .where("hasRecording", "==", true)
+      .limit(200)
+      .get()
+      .catch(() => null);
+    if (!snap) {
+      snap = await roomsCol
+        .where("active", "==", false)
+        .orderBy("endedAt", "desc")
+        .limit(200)
+        .get()
+        .catch(() => null);
+    }
     if (!snap || snap.empty) return null;
+
     for (const doc of snap.docs) {
       const r = doc.data() || {};
       if (r.audioExpiredDeletedAt) continue;
@@ -298,16 +336,19 @@ exports.cleanupExpiredSwarSabhaRecordings = functions.pubsub
               type: "swar_sabha_archive",
               title: "⏳ स्वर-सभा रिकॉर्डिंग 24 घंटे में स्वतः हटेगी",
               body: `“${String(r.title || "स्वर-सभा")}” की ऑडियो रिकॉर्डिंग कल स्वतः हट जाएगी — अभी डाउनलोड कर लें।`,
-              targetId: String(doc.id)
+              targetId: String(doc.id),
+              ts: String(Date.now())
             }
           });
         }
       } else if (rem <= 0) {
-        // [v157 CLIP-CHUNK PARITY]: Clean up both main room chunks AND per-clip chunks on 7-day expiry!
+        // [v157 CLIP-CHUNK PARITY]: Clean up both main room chunks AND per-clip chunks (+ Firebase Storage objects) on 7-day expiry!
+        await kcDeleteFirebaseStorageUrlSafe(r.audioUrl);
         const chunkTargets = [doc.id];
         if (Array.isArray(r.clips)) {
           for (const cl of r.clips) {
             if (cl && cl.clipId) chunkTargets.push(String(cl.clipId));
+            if (cl && cl.audioUrl) await kcDeleteFirebaseStorageUrlSafe(cl.audioUrl);
           }
         }
         for (const cid of chunkTargets) {
