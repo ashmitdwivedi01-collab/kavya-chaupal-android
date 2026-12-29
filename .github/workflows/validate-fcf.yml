@@ -1,0 +1,41 @@
+# Kavya Chaupal — Lightweight CI Validation for Firebase Cloud Functions Backup
+name: Validate Firebase Cloud Function
+
+on:
+  push:
+    branches: [ main, master ]
+    paths:
+      - 'firebase-cloud-function/**'
+      - '.github/workflows/validate-fcf.yml'
+  pull_request:
+    paths:
+      - 'firebase-cloud-function/**'
+      - '.github/workflows/validate-fcf.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kc-validate-fcf
+  cancel-in-progress: true
+
+jobs:
+  validate-fcf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: 2. Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: 3. Validate Cloud Function Syntax & JSON Configs
+        run: |
+          node --check firebase-cloud-function/index.js
+          python3 -m json.tool firebase-cloud-function/package.json > /dev/null
+          python3 -m json.tool firebase-cloud-function/firebase.json > /dev/null
+          echo "firebase-cloud-function syntax & JSON configs OK!"

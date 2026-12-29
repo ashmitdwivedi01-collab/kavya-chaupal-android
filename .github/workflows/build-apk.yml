@@ -1,4 +1,4 @@
-# KC_BUILD_2026_12_21_V1_0_1_CLEAN_MODULAR_WORKFLOW
+# KC_BUILD_2026_12_V1_0_2_CLEAN_MODULAR_WORKFLOW
 name: Build Kavya Chaupal APK
 
 on:
@@ -10,52 +10,89 @@ on:
       - 'scripts/deploy-cloudflare-worker.py'
       - '.github/workflows/deploy-worker.yml'
       - '.github/workflows/deploy-web-preview.yml'
+      - '.github/workflows/validate-fcf.yml'
       - 'README_HINDI.txt'
       - 'ARCHITECTURE_HINDI.txt'
       - 'GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt'
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: kc-android-apk-aab-build
+  cancel-in-progress: false
 
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    outputs:
+      app_ver: ${{ steps.meta.outputs.app_ver }}
+      native_rev: ${{ steps.meta.outputs.native_rev }}
+      apk_artifact: KavyaChaupal-v${{ steps.meta.outputs.app_ver }}-APK
+      aab_signed: ${{ steps.play_build.outputs.aab_signed }}
+      direct_signing_mode: ${{ steps.direct_build.outputs.direct_signing_mode }}
 
     steps:
       - name: 1. Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
+
+      - name: 1A. Read App Version Metadata from www/index.html
+        id: meta
+        run: |
+          python3 - <<'PY'
+          import os, re
+          html = open("www/index.html", "r", encoding="utf-8").read()
+          mv = re.search(r'KC_APP_VERSION\s*=\s*["\']([^"\']+)["\']', html)
+          mn = re.search(r'KC_REQUIRED_NATIVE_REV\s*=\s*(\d+)', html)
+          if not mv or not mn:
+              raise SystemExit("ERROR: Failed to parse KC_APP_VERSION or KC_REQUIRED_NATIVE_REV from www/index.html")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"app_ver={mv.group(1)}\n")
+              out.write(f"native_rev={mn.group(1)}\n")
+          print(f"Detected APP_VER={mv.group(1)}, NATIVE_REV={mn.group(1)}")
+          PY
 
       - name: 2. Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
       - name: 3. Setup Java 21 (Required for AGP 8.9+ & Android 16 API 36)
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '21'
 
       - name: 3A. Cache Gradle Dependencies (Prevents Maven Central 429 & 2x Faster Builds)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: kc-gradle-v1-${{ runner.os }}-${{ hashFiles('package.json') }}
+          key: kc-gradle-v2-${{ runner.os }}-${{ hashFiles('package.json', 'package-lock.json', 'scripts/configure-android-project.py') }}
           restore-keys: |
-            kc-gradle-v1-${{ runner.os }}-
+            kc-gradle-v2-${{ runner.os }}-
 
       - name: 3B. Ensure Android 16 (API 36) SDK Platform & Build-Tools
         run: |
-          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
-            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
+          if [ -z "${ANDROID_HOME:-}" ] || [ ! -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            echo "::error::ANDROID_HOME or sdkmanager not found — cannot install platforms;android-36 and build-tools;36.0.0!"
+            exit 1
           fi
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: 4. Install Capacitor & Firebase Auth Dependencies
-        run: npm install
+      - name: 4. Install Capacitor & Firebase Auth Dependencies (Reproducible npm ci)
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
 
       - name: 5. Initialize Android Platform
         run: |
@@ -64,26 +101,24 @@ jobs:
           fi
 
       - name: 6. Lock Exact SHA-1 Keystore, minSdk 24, Native Java Modules, google-services.json, BOM & Icon
-        run: python3 scripts/configure-android-project.py
-
-      - name: 6B. Bundle Offline Firebase SDK into www/vendor/ for Instant <1s Cold Boot
         run: |
-          mkdir -p www/vendor
-          for f in firebase-app-compat.js firebase-firestore-compat.js firebase-auth-compat.js firebase-storage-compat.js firebase-messaging-compat.js; do
-            curl -fsSL --retry 3 "https://www.gstatic.com/firebasejs/10.12.5/$f" -o "www/vendor/$f"
-            ls -lh "www/vendor/$f"
-          done
-          curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" -o "www/vendor/pdf.min.js"
-          curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js" -o "www/vendor/pdf.worker.min.js"
-          ls -lh www/vendor/pdf.min.js www/vendor/pdf.worker.min.js
-          curl -fsSL --retry 3 "https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js" -o "www/vendor/lame.min.js" || curl -fsSL --retry 3 "https://cdnjs.cloudflare.com/ajax/libs/lamejs/1.2.1/lame.min.js" -o "www/vendor/lame.min.js"
+          python3 -c "import PIL" 2>/dev/null || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends python3-pil)
+          python3 scripts/configure-android-project.py
+
+      - name: 6B. Bundle Offline Firebase, PDF.js & MP3 Vendor SDK into www/vendor/ for Instant <1s Cold Boot
+        run: |
+          bash scripts/fetch-vendor-sdk.sh
           ls -lh www/vendor/lame.min.js
 
       - name: 6C. Mandatory Node.js Syntax Gate + Anti-Regression Quality Shield
         run: |
-          for f in www/js/*.js cloudflare-worker/worker.js firebase-cloud-function/index.js; do
+          for f in www/js/*.js firebase-cloud-function/index.js; do
             node --check "$f" || exit 1
           done
+          node --input-type=module --check < cloudflare-worker/worker.js
+          python3 scripts/verify-module-architecture.py
+          npx tsc --noEmit
+          node scripts/build-web-bundle.mjs --check
           python3 scripts/kc-regression-shield.py
           node scripts/kc-behavioral-verifier.mjs
           node scripts/kc-runtime-simulator.mjs
@@ -92,69 +127,223 @@ jobs:
       - name: 7. Sync Web App into Android Native Project
         run: |
           npx cap sync android
-          python3 -c 'import glob; [open(p,"w",encoding="utf-8").write(open(p,"r",encoding="utf-8").read().replace("proguard-android.txt","proguard-android-optimize.txt")) for p in glob.glob("android/**/build.gradle",recursive=True)+glob.glob("node_modules/@capacitor*/**/build.gradle",recursive=True) if "proguard-android.txt" in open(p,"r",encoding="utf-8").read()]'
+          python3 scripts/patch-proguard.py
 
-      - name: 8. Build KavyaChaupal APK & Verify Signed SHA-1
-        working-directory: android
+      - name: 8. Build Direct-Update KavyaChaupal APK & Strictly Verify Signature SHA-1
+        id: direct_build
+        env:
+          DIRECT_RELEASE_KEYSTORE_BASE64: ${{ secrets.DIRECT_RELEASE_KEYSTORE_BASE64 }}
+          DIRECT_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.DIRECT_RELEASE_KEYSTORE_PASSWORD }}
+          DIRECT_RELEASE_KEY_ALIAS: ${{ secrets.DIRECT_RELEASE_KEY_ALIAS }}
+          DIRECT_RELEASE_KEY_PASSWORD: ${{ secrets.DIRECT_RELEASE_KEY_PASSWORD }}
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug || (echo "Retrying assembleDebug after transient network/mirror hiccup..." && sleep 12 && ./gradlew assembleDebug)
-          echo "=== Verifying Built APK Signature SHA-1 ==="
-          keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk | grep -E "SHA1:|SHA256:" || true
+          mkdir -p dist-apk
+          if [ -n "${DIRECT_RELEASE_KEYSTORE_BASE64:-}" ]; then
+            if [ -z "${DIRECT_RELEASE_KEYSTORE_PASSWORD:-}" ] || [ -z "${DIRECT_RELEASE_KEY_ALIAS:-}" ] || [ -z "${DIRECT_RELEASE_KEY_PASSWORD:-}" ]; then
+              echo "::error::DIRECT_RELEASE_KEYSTORE_BASE64 is set but one or more companion signing secrets are missing!"
+              exit 1
+            fi
+            REPO_ROOT="$PWD"
+            cp "$REPO_ROOT/android/app/build.gradle" /tmp/kc_direct_gradle_orig.gradle
+            cleanup_direct() {
+              cd "$REPO_ROOT" || true
+              if [ -f /tmp/kc_direct_gradle_orig.gradle ]; then
+                mv -f /tmp/kc_direct_gradle_orig.gradle android/app/build.gradle
+              fi
+              rm -f android/app/direct-release.keystore
+            }
+            trap cleanup_direct EXIT
+            python3 - <<'PY'
+          import base64, os, re
+          with open("android/app/direct-release.keystore", "wb") as kf:
+              kf.write(base64.b64decode(os.environ["DIRECT_RELEASE_KEYSTORE_BASE64"]))
+          ag = "android/app/build.gradle"
+          gtxt = open(ag, "r", encoding="utf-8").read()
+          if "signingConfigs {" not in gtxt or "buildTypes {" not in gtxt:
+              raise SystemExit("ERROR: android/app/build.gradle missing signingConfigs/buildTypes blocks")
+          rel_sign = (
+              "signingConfigs {\n"
+              "        directRelease {\n"
+              "            storeFile file('direct-release.keystore')\n"
+              "            storePassword System.getenv('DIRECT_RELEASE_KEYSTORE_PASSWORD')\n"
+              "            keyAlias System.getenv('DIRECT_RELEASE_KEY_ALIAS')\n"
+              "            keyPassword System.getenv('DIRECT_RELEASE_KEY_PASSWORD')\n"
+              "        }"
+          )
+          bt_idx = gtxt.index("buildTypes {")
+          before_bt = gtxt[:bt_idx].replace("signingConfigs {", rel_sign, 1)
+          after_bt = re.sub(r'(release\s*\{)', r'\1\n            signingConfig signingConfigs.directRelease', gtxt[bt_idx:], count=1)
+          with open(ag, "w", encoding="utf-8") as gf:
+              gf.write(before_bt + after_bt)
+          PY
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleRelease || (echo "Retrying assembleRelease after transient network/mirror hiccup..." && sleep 12 && ./gradlew assembleRelease)
+            echo "=== Verifying Direct Release-Signed APK ==="
+            jarsigner -verify app/build/outputs/apk/release/app-release.apk
+            keytool -printcert -jarfile app/build/outputs/apk/release/app-release.apk | grep -E "SHA1:|SHA256:"
+            cd ..
+            cp android/app/build/outputs/apk/release/app-release.apk dist-apk/KavyaChaupal-direct.apk
+            echo "direct_signing_mode=release" >> "$GITHUB_OUTPUT"
+          else
+            # Default: preserves seamless in-app updates for existing kavya-debug.keystore installs (same SHA-1)
+            echo "::notice::Direct APK built with kavya-debug.keystore (debug-signed). Configure DIRECT_RELEASE_KEYSTORE_BASE64 secrets for a release-signed direct track (requires one-time reinstall)."
+            cd android
+            chmod +x gradlew
+            ./gradlew assembleDebug || (echo "Retrying assembleDebug after transient network/mirror hiccup..." && sleep 12 && ./gradlew assembleDebug)
+            echo "=== Verifying Built APK Signature SHA-1 ==="
+            EXPECTED_SHA1="f4:af:4e:de:b8:2a:6f:ff:f2:0e:5f:76:25:e7:4e:d9:17:25:7d:44"
+            CERT_OUT="$(keytool -printcert -jarfile app/build/outputs/apk/debug/app-debug.apk)"
+            echo "$CERT_OUT" | grep -E "SHA1:|SHA256:"
+            ACTUAL_SHA1="$(echo "$CERT_OUT" | awk '/SHA1:/{print tolower($2); exit}')"
+            if [ "$ACTUAL_SHA1" != "$EXPECTED_SHA1" ]; then
+              echo "::error::APK SHA-1 mismatch! expected=$EXPECTED_SHA1 actual=$ACTUAL_SHA1"
+              exit 1
+            fi
+            cd ..
+            cp android/app/build/outputs/apk/debug/app-debug.apk dist-apk/KavyaChaupal-direct.apk
+            echo "direct_signing_mode=debug" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: 9. Upload Ready-to-Install APK
-        uses: actions/upload-artifact@v4
+      - name: 9. Upload Ready-to-Install Direct APK
+        uses: actions/upload-artifact@v7
         with:
-          name: KavyaChaupal-v1.0.2-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: KavyaChaupal-v${{ steps.meta.outputs.app_ver }}-APK
+          path: dist-apk/KavyaChaupal-direct.apk
+          retention-days: 30
 
       - name: 9B. Build 100% Google Play Store Compliant Android App Bundle (.aab — API 36, Clean Bytecode & Web Assets)
+        id: play_build
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          REPO_ROOT="$PWD"
+          cleanup_play() {
+            cd "$REPO_ROOT" || true
+            for f in www/index.html www/js/01b-core-literature-corner.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/src/main/java/com/kavyachaupal/app/KavyaOngoingCallService.java android/app/build.gradle; do
+              if [ -f "/tmp/kc_direct_bak/${f}" ]; then
+                mv -f "/tmp/kc_direct_bak/${f}" "${f}"
+              fi
+            done
+            rm -rf /tmp/kc_direct_bak
+            rm -f android/app/play-release.keystore
+            rm -f android/app/src/main/java/com/kavyachaupal/app/KavyaPlayUpdateHelper.java
+          }
+          trap cleanup_play EXIT
           python3 scripts/prepare-play-aab.py
           for f in www/js/*.js; do node --check "$f" || exit 1; done
           echo "PLAY STORE SANITIZED WEB ASSETS PASSED NODE.JS SYNTAX CHECK!"
           npx cap sync android
-          python3 -c 'import glob; [open(p,"w",encoding="utf-8").write(open(p,"r",encoding="utf-8").read().replace("proguard-android.txt","proguard-android-optimize.txt")) for p in glob.glob("android/**/build.gradle",recursive=True)+glob.glob("node_modules/@capacitor*/**/build.gradle",recursive=True) if "proguard-android.txt" in open(p,"r",encoding="utf-8").read()]'
+          python3 scripts/patch-proguard.py
           cd android
           ./gradlew bundleRelease || (echo "Retrying bundleRelease after transient network/mirror hiccup..." && sleep 12 && ./gradlew bundleRelease)
-          if [ -f "app/build/outputs/bundle/release/app-release.aab" ]; then
-            echo "=== Verifying Play Store Release AAB Signature ==="
-            jarsigner -verify app/build/outputs/bundle/release/app-release.aab || true
-            keytool -printcert -jarfile app/build/outputs/bundle/release/app-release.aab | grep -E "SHA1:|SHA256:" || true
+          AAB_PATH="app/build/outputs/bundle/release/app-release.aab"
+          if [ ! -f "$AAB_PATH" ]; then
+            echo "::error::Expected Play Store AAB not found at $AAB_PATH"
+            exit 1
+          fi
+          if [ -n "${KEYSTORE_BASE64:-}" ]; then
+            echo "=== Verifying Signed Play Store Release AAB ==="
+            jarsigner -verify app/build/outputs/bundle/release/app-release.aab
+            keytool -printcert -jarfile "$AAB_PATH" | grep -E "SHA1:|SHA256:"
+            echo "aab_signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::KEYSTORE_BASE64 secret is not configured — app-release.aab is UNSIGNED and cannot be uploaded to Google Play Console until all 4 signing secrets are added."
+            echo "aab_signed=false" >> "$GITHUB_OUTPUT"
           fi
           cd ..
-          for f in www/index.html www/js/01b-core-literature-corner.js www/js/03-push-pdf-master.js www/js/11-auth-ota-admin-back.js android/app/src/main/AndroidManifest.xml android/app/src/main/res/xml/file_paths.xml android/app/src/main/java/com/kavyachaupal/app/MainActivity.java android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java android/app/build.gradle; do
-            if [ -f "/tmp/kc_direct_bak/${f}" ]; then
-              mv "/tmp/kc_direct_bak/${f}" "${f}"
-            fi
-          done
-          rm -f android/app/play-release.keystore
 
-      - name: 9C. Upload Google Play Store App Bundle (.aab)
-        uses: actions/upload-artifact@v4
+      - name: 9C. Upload Signed Google Play Store App Bundle (.aab)
+        if: steps.play_build.outputs.aab_signed == 'true'
+        uses: actions/upload-artifact@v7
         with:
-          name: KavyaChaupal-v1.0.2-PlayStore-AAB
-          path: android/app/build/outputs/bundle/**/*.aab
+          name: KavyaChaupal-v${{ steps.meta.outputs.app_ver }}-PlayStore-AAB
+          path: android/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 30
 
-      - name: 10. Auto-Publish Public APK for Zero-Link In-App Updates (GitHub Releases)
+      - name: 9C (Unsigned). Upload Unsigned App Bundle (.aab — Requires Keystore Secrets for Play Console)
+        if: steps.play_build.outputs.aab_signed != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: KavyaChaupal-v${{ steps.meta.outputs.app_ver }}-PlayStore-AAB-UNSIGNED
+          path: android/app/build/outputs/bundle/**/*.aab
+          retention-days: 30
+
+  publish-release:
+    needs: build-android-apk
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: 1. Checkout Repository
+        uses: actions/checkout@v7
+
+      - name: 2. Download Built Direct APK Artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: ${{ needs.build-android-apk.outputs.apk_artifact }}
+          path: dist-apk
+
+      - name: 10. Auto-Publish Public Direct APK & Rollback Release (GitHub Releases)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPO: ${{ github.repository }}
+          DIRECT_SIGNING_MODE: ${{ needs.build-android-apk.outputs.direct_signing_mode }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk KavyaChaupal-latest.apk
+          if [ ! -s dist-apk/KavyaChaupal-direct.apk ]; then
+            echo "::error::Downloaded APK artifact is missing or empty!"
+            exit 1
+          fi
+          cp dist-apk/KavyaChaupal-direct.apk KavyaChaupal-latest.apk
           python3 scripts/generate-update-manifest.py
           source release_meta.env
+          if [ "$DIRECT_SIGNING_MODE" = "release" ]; then
+            SIGN_NOTE="रिलीज़-हस्ताक्षरित (DIRECT_RELEASE_KEYSTORE_BASE64)"
+          else
+            SIGN_NOTE="डिबग-हस्ताक्षरित (kavya-debug.keystore — मौजूदा इंस्टॉल हेतु समान SHA-1)"
+          fi
+          REL_TITLE="काव्य चौपाल v${APP_VER} (हाइब्रिड ऑटो अपडेट)"
+          REL_NOTES="स्वचालित हाइब्रिड अपडेट (छोटे सुधार = सीधे लाइव OTA • बड़े सुधार = इन-ऐप APK इंस्टॉल) • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV} • डायरेक्ट APK हस्ताक्षर: ${SIGN_NOTE}"
+
           if gh release view latest-apk >/dev/null 2>&1; then
             gh release upload latest-apk KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --clobber
-            gh release edit latest-apk --title "काव्य चौपाल v${APP_VER} (हाइब्रिड ऑटो अपडेट)" --notes "स्वचालित हाइब्रिड अपडेट (छोटे सुधार = सीधे लाइव OTA • बड़े सुधार = इन-ऐप APK इंस्टॉल) • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+            gh release edit latest-apk --title "$REL_TITLE" --notes "$REL_NOTES"
           else
-            gh release create latest-apk KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --title "काव्य चौपाल v${APP_VER} (हाइब्रिड ऑटो अपडेट)" --notes "स्वचालित हाइब्रिड अपडेट (छोटे सुधार = सीधे लाइव OTA • बड़े सुधार = इन-ऐप APK इंस्टॉल) • संस्करण v${APP_VER} • NativeRev ${NATIVE_REV}"
+            gh release create latest-apk KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --title "$REL_TITLE" --notes "$REL_NOTES"
           fi
+
+          # Versioned rollback release tag (v${APP_VER})
+          ROLLBACK_TAG="v${APP_VER}"
+          if gh release view "$ROLLBACK_TAG" >/dev/null 2>&1; then
+            gh release upload "$ROLLBACK_TAG" KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --clobber
+            gh release edit "$ROLLBACK_TAG" --title "$REL_TITLE" --notes "$REL_NOTES"
+          else
+            gh release create "$ROLLBACK_TAG" KavyaChaupal-latest.apk ota-bundle.html update-manifest.json --title "$REL_TITLE" --notes "$REL_NOTES"
+          fi
+
           echo "=== Step 10B: Refreshing Cloudflare Edge Manifest & Live OTA Bundle Cache ==="
-          curl -fsSL "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/apk-manifest?fresh=1" || true
-          curl -fsSL "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/ota-bundle?fresh=1" -o /dev/null || true
+          sleep 5
+          check_edge_200() {
+            local url="$1"
+            local out="$2"
+            local code="000"
+            for attempt in 1 2 3; do
+              code="$(curl -sS --connect-timeout 10 --max-time 30 -o "$out" -w "%{http_code}" "$url" || echo "000")"
+              if [ "$code" = "200" ]; then
+                echo "OK HTTP 200: $url"
+                return 0
+              fi
+              echo "Retry $attempt: HTTP $code from $url" >&2
+              sleep 4
+            done
+            echo "::error::Edge refresh check failed for $url (last HTTP $code)"
+            return 1
+          }
+          check_edge_200 "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/apk-manifest?fresh=1" "/tmp/apk_manifest_check.json"
+          check_edge_200 "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/ota-bundle?fresh=1" "/dev/null"

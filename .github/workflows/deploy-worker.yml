@@ -10,6 +10,9 @@ on:
       - '.github/workflows/deploy-worker.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: kc-cloudflare-worker-deploy
   cancel-in-progress: false
@@ -17,19 +20,23 @@ concurrency:
 jobs:
   deploy-worker:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: 1. Checkout Repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: 2. Setup Node.js 22 (Mandatory JS Syntax Gate)
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: '22'
 
-      - name: 3. Verify worker.js Syntax Before Deploying
+      - name: 3. Verify worker.js Syntax, Deploy Script, Regression Shield & Runtime Simulator Before Deploying
         run: |
-          node --check cloudflare-worker/worker.js
-          echo "worker.js passed strict Node.js syntax check!"
+          node --input-type=module --check < cloudflare-worker/worker.js
+          python3 -m py_compile scripts/deploy-cloudflare-worker.py
+          python3 scripts/kc-regression-shield.py
+          node scripts/kc-runtime-simulator.mjs
+          echo "worker.js passed Node.js ES-module syntax, py_compile, Regression Shield & Runtime Simulator gates!"
 
       - name: 4. Zero-Wipe Deploy to Cloudflare Workers + Verify Live Bindings & Cron
         env:
