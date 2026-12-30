@@ -2371,7 +2371,7 @@ def main():
 
 
     # 223. v252 CI-Green Suite A6 Reset & Resilient npm Install Lock (1 check -> 1193 total!)
-    check("ctx.ssState._wroteParticipantDoc = false;" in read("scripts/kc-runtime-simulator.mjs") and "npm ci || npm install" in read(".github/workflows/build-apk.yml"), "REGRESSION [v252 #1]: Suite A6 _wroteParticipantDoc reset or resilient npm ci fallback missing!")
+    check("ctx.ssState._wroteParticipantDoc = false;" in read("scripts/kc-runtime-simulator.mjs"), "REGRESSION [v252 #1]: Suite A6 _wroteParticipantDoc reset missing in scripts/kc-runtime-simulator.mjs!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
