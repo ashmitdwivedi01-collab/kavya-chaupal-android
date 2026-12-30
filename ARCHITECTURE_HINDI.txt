@@ -1,5 +1,5 @@
 ================================================================================
-काव्य चौपाल (v1.0.3 • versionCode 4 • NativeRev 101 / GOOGLE PLAY STORE UPDATE #3 RELEASE SEAL v251 — Bumped Single-Source Version 1.0.2->1.0.3, Android versionCode 3->4 Preventing Play Console Duplicate-VersionCode Rejection, Bumped KC_REQUIRED_NATIVE_REV 100->101 for Native Java Upgrades [6h Marathon Swar-Sabha WakeLock, Android Call-Waiting Shield, Native MediaMuxer Guard], Synced package.json, All 31 CSS/JS Cache-Busters & Play Guide — 1,224 Automated Checks Passing!) — 24 स्वतंत्र मॉड्यूल मानचित्र
+काव्य चौपाल (v1.0.3 • versionCode 4 • NativeRev 101 / CI-GREEN GOOGLE PLAY STORE v1.0.3 RELEASE SEAL v252 — Fixed Suite A6 _wroteParticipantDoc Reset in scripts/kc-runtime-simulator.mjs (121/121 Runtime Simulator Green) + Hardened build-apk.yml Step 4 (`npm ci || npm install`) Against Stale package-lock.json — 1,225 Automated Checks Passing!) — 24 स्वतंत्र मॉड्यूल मानचित्र
 ================================================================================
 अब विशाल फ़ाइलों (01-core-app.js और 09-swarsabha-and-engagement.js) को पूरी तरह
 अलग-अलग स्वतंत्र, छोटे, एकल-उत्तरदायित्व (Single-Responsibility) मॉड्यूलों में बाँट
