@@ -1055,3 +1055,69 @@ window.kcOpenInAppPolicyModal = function(kind) {
   }
   setInterval(kcInitDraggableFloatingBars255, 4000);
 })();
+
+// [v256 AUTO-LANDSCAPE FULLSCREEN VIDEO CONTROLLER]: Rotates horizontal videos/YouTube to landscape in fullscreen & restores portrait on exit!
+(function() {
+  if (window.__KC_FS_ORIENT_V256__) return;
+  window.__KC_FS_ORIENT_V256__ = true;
+  var _fsLockedLandscape = false;
+
+  function kcApplyNativeOrient256(mode) {
+    try {
+      if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setMode === "function") {
+        window.KCAndroidOrientation.setMode(mode);
+      }
+    } catch (e) {}
+    try {
+      if (screen && screen.orientation && typeof screen.orientation.lock === "function") {
+        if (mode === "landscape") screen.orientation.lock("landscape").catch(function() {});
+        else if (mode === "portrait") screen.orientation.lock("portrait").catch(function() {});
+      }
+    } catch (e2) {}
+  }
+
+  function kcShouldUseLandscapeForFsEl(fsEl) {
+    if (!fsEl) return false;
+    var vid = (fsEl.tagName === "VIDEO") ? fsEl : (fsEl.querySelector ? fsEl.querySelector("video") : null);
+    if (vid && vid.videoWidth > 0 && vid.videoHeight > 0) {
+      return vid.videoWidth >= vid.videoHeight;
+    }
+    var ifr = (fsEl.tagName === "IFRAME") ? fsEl : (fsEl.querySelector ? fsEl.querySelector("iframe") : null);
+    if (ifr) {
+      var src = String(ifr.getAttribute("src") || "").toLowerCase();
+      if (src.indexOf("/shorts/") !== -1) return false;
+      return true;
+    }
+    return true;
+  }
+
+  function kcOnFullscreenChange256() {
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement || null;
+    if (fsEl) {
+      if (kcShouldUseLandscapeForFsEl(fsEl)) {
+        _fsLockedLandscape = true;
+        kcApplyNativeOrient256("landscape");
+      }
+    } else if (_fsLockedLandscape) {
+      _fsLockedLandscape = false;
+      var inStudioLand = !!(window.chaupalStudioState && chaupalStudioState.aspect === "16:9" && (chaupalStudioState.liveFullscreen || chaupalStudioState.isLiveOnApp));
+      if (!inStudioLand) kcApplyNativeOrient256("portrait");
+    }
+  }
+
+  document.addEventListener("fullscreenchange", kcOnFullscreenChange256);
+  document.addEventListener("webkitfullscreenchange", kcOnFullscreenChange256);
+  document.addEventListener("webkitbeginfullscreen", function(ev) {
+    var t = ev && ev.target;
+    if (t && kcShouldUseLandscapeForFsEl(t)) {
+      _fsLockedLandscape = true;
+      kcApplyNativeOrient256("landscape");
+    }
+  }, true);
+  document.addEventListener("webkitendfullscreen", function() {
+    if (_fsLockedLandscape) {
+      _fsLockedLandscape = false;
+      kcApplyNativeOrient256("portrait");
+    }
+  }, true);
+})();
