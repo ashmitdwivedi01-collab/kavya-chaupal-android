@@ -1,8 +1,8 @@
 ================================================================================
-काव्य चौपाल (v1.0.0) — Google Play Store 100% फाइनल पब्लिशिंग गाइड (Android 16 / API 36)
+काव्य चौपाल (v1.0.3 • versionCode 4) — Google Play Store 100% फाइनल पब्लिशिंग गाइड (Android 16 / API 36)
 ================================================================================
 यह संस्करण Google Play Store (2026–2027) के हर तकनीकी व नीति मानक के 100% अनुरूप है:
-• Target SDK & Compile SDK: API 36 (Android 16) • minSdk: 23
+• Target SDK & Compile SDK: API 36 (Android 16) • minSdk: 24 • versionCode: 4 (v1.0.3)
 • AGP 8.9.1 + Gradle 8.11.1 + JDK 21 + 16 KB Page-Size ELF Alignment
 • Play Store .aab में 0% प्रतिबंधित कोड (न APK इंस्टॉलर, न रिमोट OTA, न बैटरी छूट, न पोर्ट्रेट लॉक!)
 • Edge-to-Edge WindowInsetsCompat + HTTPS-Only NetworkSecurityConfig
@@ -41,9 +41,9 @@ Windows में PowerShell खोलें और ये 2 कमांड च
 --------------------------------------------------------------------------------
 चरण 3: GitHub Actions चलाएँ और Signed Play Store .aab डाउनलोड करें
 --------------------------------------------------------------------------------
-• Actions पूरा होते ही "KavyaChaupal-v1.0.0-PlayStore-AAB" में सीधे Play Console पर
+• Actions पूरा होते ही "KavyaChaupal-v1.0.3-PlayStore-AAB" में सीधे Play Console पर
   अपलोड करने योग्य Signed `app-release.aab` मिल जाएगा।
-• साथ ही "KavyaChaupal-v1.0.0-APK" में सीधे फ़ोन में इंस्टॉल करने वाला APK भी रहेगा।
+• साथ ही "KavyaChaupal-v1.0.3-APK" में सीधे फ़ोन में इंस्टॉल करने वाला APK भी रहेगा।
 
 --------------------------------------------------------------------------------
 चरण 4: Google Play Console में भरने योग्य तैयार जानकारी
