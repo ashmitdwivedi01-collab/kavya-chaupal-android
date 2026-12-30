@@ -1172,10 +1172,12 @@
 
   var viewerClientUnsubs = [];
   var viewerClientPc = null;
+  var viewerClientPeerRef = null;
   var viewerActiveBroadcastId = "";
   var viewerLiveIceQueue = [];
   var hostLivePeers = {};
   var hostLiveIceQueues = {};
+  var hostLiveIceUnsubs = {};
   var hostLiveDiscTimers = {};
   var hostLiveUnsubs = [];
   var liveTimerInt = null;
@@ -1618,7 +1620,17 @@
     return _camStartPromise;
   }
 
+  function cancelStudioCountdown() {
+    if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+    var ovC = document.getElementById("kcs18-countdown");
+    if (ovC) ovC.classList.remove("show");
+    var cbC = countdownCancelCb;
+    countdownCancelCb = null;
+    if (typeof cbC === "function") { try { cbC(); } catch (eCc0) {} }
+  }
+
   function stopStudioCamera() {
+    cancelStudioCountdown();
     stopMicVuMeter();
     stopAmbientMusic();
     if (hostCamStream) {
@@ -1705,7 +1717,7 @@
 
   function beginHardwareRecording(skipCountdown, bypassMicPrompt) {
     var st = ensureStudioState();
-    if (st.isRecording) return;
+    if (st.isRecording || countdownTimer) return;
 
     // [Phase-3 Mandatory Pre-Recording Mic Check]
     if (!bypassMicPrompt && st.micMuted) {
@@ -2656,10 +2668,12 @@
     var gIds = Object.keys(st.guestPeers || {});
     var _hasBgMusMix0 = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
     var wantBurnFrame = ((st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird || !!st.stagePoemVisible)) || !!(st.showBrandLogo && !st.cleanScreenHud);
+    // [v247 REAL VISUAL FX IN RECORDED VIDEO]: Never bypass compositor when user enabled Beauty, Filter, Ring-Light, or Zoom!
+    var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || (st.userZoom && st.userZoom > 1.01);
 
     var useStudioAudioDsp = (st.voiceNoiseGate !== false) || _hasBgMusMix0 || gIds.length > 0;
-    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn is OFF -> 100% pure hardware Camera2 video + Clean-Voice DSP audio!
-    if (gIds.length === 0 && !wantBurnFrame) {
+    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn & visual-fx are OFF -> 100% pure hardware Camera2 video + Clean-Voice DSP audio!
+    if (gIds.length === 0 && !wantBurnFrame && !wantVisualFx) {
       if (!useStudioAudioDsp) {
         stopMultiGuestMixer(false);
         return hostCamStream;
@@ -2702,6 +2716,9 @@
         if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud)) {
           var ovSolo = ensureCachedBroadcastOverlay(W, H, s);
           if (ovSolo) mgCtx.drawImage(ovSolo, 0, 0);
+        } else if ((s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
+          var ovSoloFx = ensureCachedBroadcastOverlay(W, H, s);
+          if (ovSoloFx) mgCtx.drawImage(ovSoloFx, 0, 0);
         }
         return;
       }
@@ -2757,8 +2774,8 @@
         mgCtx.fillStyle = "#F7DC8B"; mgCtx.fillRect(gw - 2, 0, 4, H); mgCtx.fillRect(0, gh - 2, W, 4);
       }
 
-      // Single fast GPU blit of cached Royal Frame + Optional Logo + Poet Nameplate!
-      if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud)) {
+      // Single fast GPU blit of cached Royal Frame + Optional Logo + Poet Nameplate + Visual FX!
+      if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud) || (s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
         var ovC = ensureCachedBroadcastOverlay(W, H, s);
         if (ovC) mgCtx.drawImage(ovC, 0, 0);
       }
@@ -3563,6 +3580,8 @@
     Object.keys(hostLivePeers).forEach(function(pid) { try { hostLivePeers[pid].close(); } catch (e) {} });
     Object.keys(hostLiveDiscTimers || {}).forEach(function(k) { try { clearTimeout(hostLiveDiscTimers[k]); } catch (e) {} });
     hostLiveDiscTimers = {};
+    Object.keys(hostLiveIceUnsubs || {}).forEach(function(kI) { try { if (hostLiveIceUnsubs[kI]) hostLiveIceUnsubs[kI](); } catch (eI) {} });
+    hostLiveIceUnsubs = {};
     hostLivePeers = {};
     hostLiveIceQueues = {};
     if (liveTimerInt) { clearInterval(liveTimerInt); liveTimerInt = null; }
@@ -3624,6 +3643,7 @@
         var capHintShown = false;
         var dropLiveViewerPeer = function(vPid) {
           if (hostLiveDiscTimers[vPid]) { clearTimeout(hostLiveDiscTimers[vPid]); delete hostLiveDiscTimers[vPid]; }
+          if (hostLiveIceUnsubs[vPid]) { try { hostLiveIceUnsubs[vPid](); } catch (eDrU) {} delete hostLiveIceUnsubs[vPid]; }
           if (hostLivePeers[vPid]) { try { hostLivePeers[vPid].close(); } catch (eDrP) {} delete hostLivePeers[vPid]; }
           delete hostLiveIceQueues[vPid];
         };
@@ -3694,7 +3714,8 @@
                 }
               });
             });
-            hostLiveUnsubs.push(uVc);
+            if (hostLiveIceUnsubs[pid]) { try { hostLiveIceUnsubs[pid](); } catch (ePrevVc) {} }
+            hostLiveIceUnsubs[pid] = uVc;
           });
         });
         hostLiveUnsubs.push(uPeers);
@@ -3707,8 +3728,9 @@
         var pushLiveRelayFrame = function(forceFirst) {
           if (!st.isLiveOnApp || !db) return;
           _lrTickV160++;
-          // [v160 QUOTA-SMART LIVE RELAY]: 10s cadence when viewers present, 20s when 0 viewers (both well inside 35s window -> cuts idle writes 65%!)
-          if (!forceFirst && !st.viewerCount && (_lrTickV160 % 2 !== 0)) return;
+          // [v160 QUOTA-SMART LIVE RELAY] + [v242 ZERO-IDLE-RELAY-WRITE]: 0 writes at 0 viewers, 20s cadence for 1-6 WebRTC viewers, 10s for 7+ relay viewers!
+          if (!forceFirst && !st.viewerCount) return;
+          if (!forceFirst && st.viewerCount <= MAX_LIVE_RTC_PEERS && (_lrTickV160 % 2 !== 0)) return;
           var snapImg = captureVideoSnapshotDataUrl(360);
           if (snapImg) db.collection(ROOT_COL).doc("live_relay").set({ active: true, broadcastId: bId, frameData: snapImg, updatedAt: Date.now() }, { merge: true }).catch(function() {});
         };
@@ -4336,11 +4358,7 @@
         renderStudioPane();
         return;
       }
-      if (!res.userEnded && dur <= 0 && Number(res.bytesSent || 0) <= 0) { renderStudioPane(); return; }
-      var msg = "🔴 लाइव समाप्त (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB)";
-      window._kcLastRtmpSummary = msg;
-
-      // Auto-end Facebook Graph LIVE_NOW video cleanly so it saves as a completed video on the Page!
+      // [v242 ZERO-GHOST-RTMP-BANNER]: Always clean up FB Live & In-App announcement even if user backs out from Ready Preview (dur=0)!
       var fbVid = window._kcActiveFbLiveVideoId || "";
       try { if (!fbVid) fbVid = sessionStorage.getItem("kc_active_fb_live_id") || ""; } catch (e) {}
       if (fbVid) {
@@ -4348,7 +4366,6 @@
         window._kcActiveFbLiveVideoId = "";
         try { sessionStorage.removeItem("kc_active_fb_live_id"); } catch (e) {}
       }
-
       if (window._kcActiveRtmpAnnounceId) {
         var oldId = window._kcActiveRtmpAnnounceId;
         window._kcActiveRtmpAnnounceId = "";
@@ -4357,7 +4374,12 @@
           if (idx !== -1) state.videos.splice(idx, 1);
         }
         if (typeof cloudDeleteDoc === "function") cloudDeleteDoc("videos", oldId);
+        if (typeof renderActiveLiveBroadcastBanner === "function") renderActiveLiveBroadcastBanner();
+        if (typeof renderVideosPane === "function") renderVideosPane();
       }
+      if (!res.userEnded && dur <= 0 && Number(res.bytesSent || 0) <= 0) { renderStudioPane(); return; }
+      var msg = "🔴 लाइव समाप्त (" + Math.floor(dur / 60) + "m " + (dur % 60) + "s • " + mb + " MB)";
+      window._kcLastRtmpSummary = msg;
       toast(msg);
       renderStudioPane();
     } catch (e) {}
@@ -4755,6 +4777,7 @@
   window.kcStopIdleStudioIfAway = function() {
     var st = ensureStudioState();
     if (!st.isRecording && !st.isLiveOnApp && !st.isGuestRoomOpen && !st.joinedAsGuestRoom) {
+      cancelStudioCountdown();
       closeStudioReviewOverlay(true);
       stopMultiGuestMixer(true);
       stopStudioCamera();
@@ -5034,27 +5057,12 @@
           "<input type=\"range\" min=\"1\" max=\"2.2\" step=\"0.1\" value=\"" + zStr + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcs16Action('setZoom', this.value)\" />" +
           "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcs16Action('setZoom','1.0')\">↺ 1x</button>" +
         "</div>" +
-        "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:6px;\"><span style=\"font-size:12px; font-weight:800; color:var(--primary);\">👑 ब्रॉडकास्ट फ़्रेम थीम (10 अनुपम भव्य फ़्रेम)</span><button type=\"button\" class=\"kcs18-chip " + (st.burnFrameInVideo !== false ? "active" : "") + "\" style=\"padding:4px 9px; font-size:11px;\" onclick=\"kcs16Action('toggleBurnFrame')\">🎨 वीडियो में फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON ✓" : "OFF") + "</button></div>" +
-        "<div class=\"kcs18-chip-row\" style=\"margin-bottom:10px;\">" +
-          STUDIO_FRAMES.map(function(fr) {
-            return "<button type=\"button\" class=\"kcs18-chip " + (st.frameTheme === fr.id ? "active" : "") + "\" onclick=\"kcs16Action('frame','" + fr.id + "')\">" + safeEsc(fr.label) + "</button>";
-          }).join("") +
-        "</div>" +
-        "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">✨ ऑटो फेस-ग्लो (ब्यूटी) व सिनेमा लुक</div>" +
-        "<div style=\"display:flex; align-items:center; gap:8px; padding:6px 10px; border-radius:11px; background:var(--bg); border:1px solid var(--gold); margin-bottom:9px;\">" +
-          "<span style=\"font-size:11.5px; font-weight:800; color:var(--primary); white-space:nowrap;\">🌸 फेस निखार: <span id=\"kcs18-beauty-lbl\">" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 0) + "%</span></span>" +
-          "<input type=\"range\" min=\"0\" max=\"100\" step=\"5\" value=\"" + (typeof st.beautyLevel === "number" ? st.beautyLevel : 0) + "\" style=\"flex:1; accent-color:var(--primary);\" oninput=\"kcSetBeautyLevelV2605(this.value)\" />" +
-          "<button type=\"button\" class=\"kcs18-chip\" style=\"padding:3px 8px; font-size:11px;\" onclick=\"kcSetBeautyLevelV2605(0)\">मूल</button>" +
-        "</div>" +
+        "<div style=\"font-size:12px; font-weight:800; color:var(--primary); margin-bottom:6px;\">👁️ वेब प्रीव्यू गुणवत्ता</div>" +
         "<div class=\"kcs18-chip-row\">" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + ((st.qualityMode === "saver" || st.qualityMode === "auto") ? "active" : "") + "\" onclick=\"kcs16Action('quality','saver')\">👁️ प्रीव्यू: कॉम्पैक्ट</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "hd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','hd')\">👁️ प्रीव्यू: 720p</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.qualityMode === "sd" ? "active" : "") + "\" onclick=\"kcs16Action('quality','sd')\">👁️ प्रीव्यू: 480p</button>" +
-          "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
-          STUDIO_FILTERS.map(function(f) {
-            return "<button type=\"button\" class=\"kcs18-chip " + (st.activeFilter === f.id ? "active" : "") + "\" onclick=\"kcs16Action('filter','" + f.id + "')\">" + safeEsc(f.label) + "</button>";
-          }).join("") +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.autoOrient ? "active" : "") + "\" onclick=\"kcs16Action('toggleAutoOri')\">🔄 ऑटो-रोटेट: " + (st.autoOrient ? "ON" : "OFF") + "</button>" +
         "</div>";
     }
 
@@ -5245,7 +5253,7 @@
       "<div class=\"kcs18-topbar\">" +
         "<div class=\"kcs18-topbar-row\">" +
           "<div>" +
-            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO v1.0.1 • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
+            "<div style=\"font-size:10.5px; color:#FCE49C; font-weight:800; letter-spacing:0.5px;\">KC-STUDIO PRO • हार्डवेयर HD • 10 अनुपम फ़्रेम • मल्टी-गेस्ट</div>" +
             "<div class=\"font-royal\" style=\"font-size:21px; color:#FFF4CC;\">🎙️ चौपाल स्टूडियो प्रो</div>" +
           "</div>" +
           "<div style=\"display:flex; gap:6px; align-items:center;\">" +
@@ -5269,6 +5277,10 @@
 
       "</div>";
 
+    if (st.subMode !== "guest" && openRoomsUnsub) {
+      try { openRoomsUnsub(); } catch (eOr2) {}
+      openRoomsUnsub = null;
+    }
     if (st.subMode === "guest") {
       startOpenRoomsWatcher();
 
@@ -5597,7 +5609,7 @@
 
   function _kcs16ActionCore(act, val) {
     var st = ensureStudioState();
-    if (act === "subMode") { st.subMode = val || "record"; if (val === "live") { st.dockTab = "livecfg"; if (!st.liveSourceMode) st.liveSourceMode = "rtmp"; } renderStudioPane(); return; }
+    if (act === "subMode") { st.subMode = val || "record"; if (st.subMode !== "guest" && openRoomsUnsub) { try { openRoomsUnsub(); } catch (eOr3) {} openRoomsUnsub = null; } if (val === "live") { st.dockTab = "livecfg"; if (!st.liveSourceMode) st.liveSourceMode = "rtmp"; } renderStudioPane(); return; }
     if (act === "dock") {
       st.dockTab = val || "beauty";
       var dbEl = document.getElementById("kcs18-dock-body");
@@ -5958,7 +5970,7 @@
       st.countdownSec = cArr[(cArr.indexOf(Number(st.countdownSec || 0)) + 1) % cArr.length];
       syncStageHudInPlace(); toast(st.countdownSec ? ("⏱️ काउंटडाउन: " + st.countdownSec + " सेकंड") : "⏱️ तुरंत रिकॉर्डिंग (0s)"); return;
     }
-    if (act === "cancelCountdown") { if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; } var ov = document.getElementById("kcs18-countdown"); if (ov) ov.classList.remove("show"); var _cbC = countdownCancelCb; countdownCancelCb = null; if (typeof _cbC === "function") { try { _cbC(); } catch (eCc) {} } return; }
+    if (act === "cancelCountdown") { cancelStudioCountdown(); return; }
     if (act === "toggleFullscreen") {
       st.liveFullscreen = !st.liveFullscreen;
       if (!st.liveFullscreen) { st.cleanFocus = false; st.liveStageDrawer = ""; }
@@ -5994,7 +6006,7 @@
     if (act === "pauseRec") { pauseResumeRecording(); return; }
     if (act === "stopRec") { stopStudioRecording(); return; }
     if (act === "closeReview") { st.reviewOpen = false; closeStudioReviewOverlay(false); syncStageHudInPlace(); return; }
-    if (act === "retakeRec") { st.reviewOpen = false; closeStudioReviewOverlay(false); syncStageHudInPlace(); setTimeout(function() { beginHardwareRecording(false); }, 180); return; }
+    if (act === "retakeRec") { st.reviewOpen = false; closeStudioReviewOverlay(false); if (st.lastRecordedUrl) { try { URL.revokeObjectURL(st.lastRecordedUrl); } catch (eRtU) {} st.lastRecordedUrl = ""; } st.lastRecordedBlob = null; syncStageHudInPlace(); setTimeout(function() { beginHardwareRecording(false); }, 180); return; }
     if (act === "downloadRec") {
       if (!st.lastRecordedBlob) { toast("रिकॉर्डेड फ़ाइल उपलब्ध नहीं है"); return; }
       var ext = (st.lastRecordedMime || "").indexOf("mp4") !== -1 ? "mp4" : "webm";
@@ -6073,6 +6085,7 @@
     viewerClientUnsubs.forEach(function(u) { try { u(); } catch (e) {} });
     viewerClientUnsubs = [];
     viewerLiveIceQueue = [];
+    if (viewerClientPeerRef) { try { viewerClientPeerRef.delete().catch(function() {}); } catch (eVpD) {} viewerClientPeerRef = null; }
     if (window.__KC_VIEWER_LIVE_TMR__) { clearTimeout(window.__KC_VIEWER_LIVE_TMR__); window.__KC_VIEWER_LIVE_TMR__ = null; }
     window.__KC_VIEWER_LIVE_BID__ = "";
     if (viewerClientPc) { try { viewerClientPc.close(); } catch (e) {} viewerClientPc = null; }
@@ -6119,6 +6132,7 @@
     var peerId = genId("vwr");
     var bDocRef = db.collection(ROOT_COL).doc("studio_live_viewers").collection("broadcasts").doc(broadcastId);
     var peerRef = bDocRef.collection("peers").doc(peerId);
+    viewerClientPeerRef = peerRef;
     var pc = new RTCPeerConnection(getStudioIceConfig());
     viewerClientPc = pc;
     var remoteStream = new MediaStream();
@@ -6325,7 +6339,7 @@
       (v.lowerThirdPoet ? ("<div style=\"font-size:13px; font-weight:700; color:var(--primary); margin-bottom:4px;\">✒️ " + safeEsc(v.lowerThirdPoet) + (v.lowerThirdCity ? (" • " + safeEsc(v.lowerThirdCity)) : "") + "</div>") : "") +
       (v.description ? ("<p style=\"font-size:13.5px; color:var(--text-muted); margin:4px 0 12px;\">" + safeEsc(v.description) + "</p>") : "") +
       "<div style=\"display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:8px;\">" +
-        ((v.hasLocalBlob || v.cloudMode === "firestore_chunks" || (rawUrl && rawUrl.indexOf("firebasestorage") !== -1))
+        ((v.hasLocalBlob || v.cloudMode === "firestore_chunks" || (rawUrl && !ytId && !(window.kcIsFacebookVideoUrl && window.kcIsFacebookVideoUrl(rawUrl)) && /^https?:\/\//i.test(rawUrl)))
           ? ("<button type=\"button\" class=\"action-btn gold\" style=\"padding:8px 14px; font-size:12.5px;\" onclick=\"kcs16DownloadVideoById('" + safeArg(v.id) + "')\">⬇️ फ़ोन में डाउनलोड करें</button>")
           : "") +
         (canManageVideo(v) ? ("<button type=\"button\" class=\"action-btn danger\" style=\"padding:8px 13px; font-size:12.5px;\" onclick=\"kcs16DeleteVideo('" + safeArg(v.id) + "')\">🗑️ हटाएँ</button>") : "") +
@@ -6362,7 +6376,7 @@
       try { window.kcExitModalVideoFullscreen(); } catch (eVfs) {}
     }
     cleanupViewerLiveRtc();
-    if (typeof window.kcEnsureLiveRelaySync === "function" && !(window.state && state.activeTab === "manch" && (state.manchSub === "videos" || state.manchSub === "studio"))) {
+    if (typeof window.kcEnsureLiveRelaySync === "function") {
       window.kcEnsureLiveRelaySync(false);
     }
     if (typeof window.kcRevokeVideoModalBlobUrl === "function") window.kcRevokeVideoModalBlobUrl();
@@ -6837,6 +6851,7 @@
   if (!window._kcs18LiveUnloadBound) {
     window._kcs18LiveUnloadBound = true;
     var kcCleanupHostLiveOnUnload = function() {
+      if (viewerClientPeerRef) { try { viewerClientPeerRef.delete().catch(function() {}); } catch (eVpU) {} viewerClientPeerRef = null; }
       var stU = window.chaupalStudioState;
       if (!stU || !stU.isLiveOnApp || !stU.liveBroadcastId) return;
       if (window.KCAndroidAudio && typeof window.KCAndroidAudio.moveAppToBackground === "function") return;
@@ -7152,14 +7167,24 @@
   window.kcToggleVideoLikeV2605 = function(vidId, btnEl) {
     window.state = window.state || {};
     window.state.videoLikes = window.state.videoLikes || {};
-    var cur = window.state.videoLikes[vidId] || { liked: false, count: 0 };
+    var vArrL = (window.state && Array.isArray(state.videos)) ? state.videos : [];
+    var vObjL = vArrL.find(function(x) { return x && String(x.id) === String(vidId); });
+    var cur = window.state.videoLikes[vidId] || { liked: false, count: Number((vObjL && vObjL.likes) || 0) };
+    var baseCount = Math.max(Number(cur.count || 0), Number((vObjL && vObjL.likes) || 0));
     var nextLiked = !cur.liked;
-    var nextCount = Math.max(0, (cur.count || 0) + (nextLiked ? 1 : -1));
+    var deltaL = nextLiked ? 1 : -1;
+    var nextCount = Math.max(0, baseCount + deltaL);
     window.state.videoLikes[vidId] = { liked: nextLiked, count: nextCount };
+    if (vObjL) vObjL.likes = nextCount;
     if (btnEl) {
       btnEl.classList.toggle("save", nextLiked);
       btnEl.textContent = (nextLiked ? "❤️" : "🤍") + " लाइक (" + nextCount + ")";
     }
+    try {
+      if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && vidId && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
+        db.collection(ROOT_COL).doc("videos").collection("items").doc(String(vidId)).set({ likes: firebase.firestore.FieldValue.increment(deltaL) }, { merge: true }).catch(function() {});
+      }
+    } catch (eVlC) {}
     if (typeof saveLocalCache === "function") { try { saveLocalCache(); } catch (e) {} }
     if (typeof showToast === "function") showToast(nextLiked ? "❤️ वीडियो पसंद किया गया" : "लाइक हटाया गया");
   };

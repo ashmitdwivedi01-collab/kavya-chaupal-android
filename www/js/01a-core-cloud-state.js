@@ -1241,7 +1241,13 @@ function initFirebaseSync() {
     _kcBgFlushTimer = null;
     var dirty = _kcBgDirtyKeys;
     _kcBgDirtyKeys = {};
-    if (isUserTypingInForm() || (window.kcIsMediaBusy && window.kcIsMediaBusy())) return;
+    if (isUserTypingInForm() || (window.kcIsMediaBusy && window.kcIsMediaBusy())) {
+      // [v245 LIVE SOCIAL CHAT WHILE TYPING]: Update ONLY active DM/Group message scroll list without closing keyboard or losing draft!
+      if (dirty.socialChats && state.activeTab === "social" && typeof window.kcRefreshActiveSocialThreadInPlace === "function") {
+        try { window.kcRefreshActiveSocialThreadInPlace(); } catch (eSocIp) {}
+      }
+      return;
+    }
 
     kcUpdateHeaderBadgesInPlace();
     if (dirty.socialUsers) kcUpdateOnlineChipInPlace();

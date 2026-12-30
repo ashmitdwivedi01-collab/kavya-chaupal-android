@@ -1368,15 +1368,12 @@
     var showList = pool.slice(0, 8);
     var _cineHtml =
       "<div class=\"kc-cine-showcase\">" +
-        "<div class=\"kc-cine-showcase-hdr\">" +
-          "<div style=\"flex:1; min-width:180px;\">" +
-            "<h2 class=\"kc-cine-showcase-title\">🎬 आपके लिए विशेष काव्य चित्र-पटल</h2>" +
-            "<div class=\"kc-cine-showcase-sub\">हर रचना के शब्दों व भाव के अनुरूप स्वतः निर्मित अनोखे सिनेमाई कवर • 100% मुफ़्त व असीमित</div>" +
-          "</div>" +
-          "<div style=\"display:flex; align-items:center; gap:5px; flex-wrap:wrap;\">" +
+        "<div class=\"kc-cine-showcase-hdr\" style=\"margin-bottom:9px;\">" +
+          "<h2 class=\"kc-cine-showcase-title\" style=\"font-size:17px; margin:0;\">🎬 विशेष काव्य चित्र-पटल</h2>" +
+          "<div style=\"display:flex; align-items:center; gap:5px; flex-shrink:0;\">" +
             "<button type=\"button\" class=\"kc-rail-arrow\" title=\"बाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', -1)\">◀</button>" +
             "<button type=\"button\" class=\"kc-rail-arrow\" title=\"दाएँ सरकाएँ\" onclick=\"kcScrollVidhaRail('kc-cine-main-rail', 1)\">▶</button>" +
-            "<button type=\"button\" class=\"kc-cine-studio-pill\" onclick=\"openAiStudioModal('image')\">🎨 कवर स्टूडियो →</button>" +
+            "<button type=\"button\" class=\"kc-cine-studio-pill\" style=\"padding:5px 10px; font-size:11.5px;\" onclick=\"openAiStudioModal('image')\">🎨 स्टूडियो</button>" +
           "</div>" +
         "</div>" +
         "<div id=\"kc-cine-main-rail\" class=\"kc-cine-rail\">" +
@@ -5348,41 +5345,46 @@
         var _canShowStrip = kcCheckAdminPerm() || (typeof window.kcIsPoemOwnedByCurrentUser === "function" && window.kcIsPoemOwnedByCurrentUser(p));
         var adminStripHtml = _canShowStrip ? "<div id=\"kc-reader-admin-strip\" class=\"kc-reader-admin-strip\"></div>" : "";
 
-        // 2. Build Compact Reading Studio Bar (Paper Mood + Font + Alignment + Font Size)
+        // 2. [v239 COLLAPSIBLE READING STUDIO DRAWER]: Keeps poem verses front & center above the fold with instant inline अ-/अ+ controls & ZERO duplicate orthography toggle!
         var studioBarHtml =
-          "<div class=\"kc-reader-studio-bar\">" +
-            "<div class=\"kc-reader-studio-row\">" +
-              "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"parchment\" onclick=\"setReaderPaperStyle('parchment')\">📜 पर्चमेंट</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"white\" onclick=\"setReaderPaperStyle('white')\">🤍 श्वेत</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"sepia\" onclick=\"setReaderPaperStyle('sepia')\">🌅 क्रीम</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"night\" onclick=\"setReaderPaperStyle('night')\">🌙 रात्रि</button>" +
-              "</div>" +
-              "<div class=\"kc-rs-group\">" +
+          "<details class=\"kc-reader-studio-bar\" style=\"padding:7px 10px; margin-bottom:10px;\">" +
+            "<summary style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; cursor:pointer; list-style:none;\">" +
+              "<span style=\"font-size:12px; font-weight:800; color:var(--primary);\">🎨 पठन शैली (पृष्ठ • फ़ॉन्ट • लय) ▾</span>" +
+              "<span class=\"kc-rs-group\" onclick=\"event.preventDefault(); event.stopPropagation();\">" +
                 "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(-1.5)\">अ-</button>" +
                 "<span class=\"kc-qf-size-pill\" style=\"min-width:34px;font-size:11px;\">19px</span>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" onclick=\"adjustReaderFont(1.5)\">अ+</button>" +
                 "<button type=\"button\" class=\"kc-rs-btn\" title=\"ऑटो फ़िट\" onclick=\"resetReaderFont()\">↺</button>" +
+              "</span>" +
+            "</summary>" +
+            "<div style=\"display:flex; flex-direction:column; gap:7px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);\">" +
+              "<div class=\"kc-reader-studio-row\">" +
+                "<div class=\"kc-rs-group\">" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"parchment\" onclick=\"setReaderPaperStyle('parchment')\">📜 पर्चमेंट</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"white\" onclick=\"setReaderPaperStyle('white')\">🤍 श्वेत</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"sepia\" onclick=\"setReaderPaperStyle('sepia')\">🌅 क्रीम</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-paper=\"night\" onclick=\"setReaderPaperStyle('night')\">🌙 रात्रि</button>" +
+                "</div>" +
+              "</div>" +
+              "<div class=\"kc-reader-studio-row\">" +
+                "<div class=\"kc-rs-group\">" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"yatra\" onclick=\"setReaderFontStyle('yatra')\">✨ यात्रा वन</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">तिरो</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"sahitya\" onclick=\"setReaderFontStyle('sahitya')\">ग्रंथ</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"rozha\" onclick=\"setReaderFontStyle('rozha')\">रोज़ा</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"modern\" onclick=\"setReaderFontStyle('modern')\">आधुनिक</button>" +
+                "</div>" +
+                "<div class=\"kc-rs-group\">" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"diwan\" onclick=\"setReaderAlignStyle('diwan')\">📜 दीवान</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"center\" onclick=\"setReaderAlignStyle('center')\">केंद्रित</button>" +
+                  "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"left\" onclick=\"setReaderAlignStyle('left')\">बायाँ</button>" +
+                  ((typeof window.kcIsOrthoEligibleLanguage !== "function" || window.kcIsOrthoEligibleLanguage(p.language || "हिन्दी"))
+                    ? ("<button type=\"button\" class=\"kc-rs-btn " + ((typeof window.kcIsPoetryOrthoDisplayOn === "function" && window.kcIsPoetryOrthoDisplayOn()) ? "active" : "") + "\" title=\"पारम्परिक पञ्चमाक्षर वर्तनी / मूल रूप\" onclick=\"if(typeof kcTogglePoetryOrthoDisplay==='function')kcTogglePoetryOrthoDisplay()\">" + ((typeof window.kcIsPoetryOrthoDisplayOn === "function" && window.kcIsPoetryOrthoDisplayOn()) ? "🪔 पारम्परिक" : "📝 मूल रूप") + "</button>")
+                    : "") +
+                "</div>" +
               "</div>" +
             "</div>" +
-            "<div class=\"kc-reader-studio-row\">" +
-              "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"yatra\" onclick=\"setReaderFontStyle('yatra')\">✨ यात्रा वन</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"tiro\" onclick=\"setReaderFontStyle('tiro')\">तिरो</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"sahitya\" onclick=\"setReaderFontStyle('sahitya')\">ग्रंथ</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"rozha\" onclick=\"setReaderFontStyle('rozha')\">रोज़ा</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-font=\"modern\" onclick=\"setReaderFontStyle('modern')\">आधुनिक</button>" +
-              "</div>" +
-              "<div class=\"kc-rs-group\">" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"diwan\" onclick=\"setReaderAlignStyle('diwan')\">📜 दीवान (बराबर)</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"center\" onclick=\"setReaderAlignStyle('center')\">केंद्रित</button>" +
-                "<button type=\"button\" class=\"kc-rs-btn\" data-rs-align=\"left\" onclick=\"setReaderAlignStyle('left')\">बायाँ</button>" +
-                ((typeof window.kcIsOrthoEligibleLanguage !== "function" || window.kcIsOrthoEligibleLanguage(p.language || "हिन्दी"))
-                  ? ("<button type=\"button\" class=\"kc-rs-btn " + ((typeof window.kcIsPoetryOrthoDisplayOn === "function" && window.kcIsPoetryOrthoDisplayOn()) ? "active" : "") + "\" title=\"पारम्परिक पञ्चमाक्षर वर्तनी / मूल रूप\" onclick=\"if(typeof kcTogglePoetryOrthoDisplay==='function')kcTogglePoetryOrthoDisplay()\">" + ((typeof window.kcIsPoetryOrthoDisplayOn === "function" && window.kcIsPoetryOrthoDisplayOn()) ? "🪔 पारम्परिक" : "📝 मूल रूप") + "</button>")
-                  : "") +
-              "</div>" +
-            "</div>" +
-          "</div>";
+          "</details>";
 
         // 3. [v179 ZERO-WASTE READER ACCORDION]: Mini-thumb uses instant 0ms blob / ~30KB thumb; full HD downloads ONLY when user expands cover!
         var miniThumbUrl = (typeof window.kcGetCardCoverUrlForPoem === "function") ? window.kcGetCardCoverUrlForPoem(p) : coverUrl;

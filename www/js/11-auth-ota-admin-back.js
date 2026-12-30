@@ -2880,7 +2880,7 @@
           var created = Number(d.updatedAt || d.createdAt || 0);
           // [ZERO GHOST CALL SHIELD] Reject any call invite older than 50 seconds or already locally dismissed!
           if (!created || (nowTs - created) > 50000) return;
-          if (typeof window.kcIsCallRoomDismissed === "function" && window.kcIsCallRoomDismissed(d.id)) return;
+          if (typeof window.kcIsCallRoomDismissed === "function" && window.kcIsCallRoomDismissed(d.id, created)) return;
           if (d.status === "ended" || d.status === "declined") return;
           var callee = normEm(d.calleeEmail);
           var caller = normEm(d.callerEmail);
@@ -3692,6 +3692,7 @@
       "kc-play-safety-modal",
       "kc-auto-apk-modal-2554",
       "kc-apk-upd-modal",
+      "kc-shabdakosh-add-modal",
       "kc-word-meaning-popover",
       "kc-hd-save-sheet",
       "kc-ss-hub-overlay",
@@ -3723,6 +3724,8 @@
         chaupalSocialState.isInviteDrawerOpen = false;
         chaupalSocialState.isChatDrawerOpen = false;
         chaupalSocialState.isStageDrawerOpen = false;
+        if (typeof window.kcSyncDrawerStates === "function") window.kcSyncDrawerStates();
+        else document.querySelectorAll("#kc-call-invite-drawer, #kc-call-chat-drawer, #kc-call-stage-drawer").forEach(function(drC) { drC.classList.remove("open"); });
         if (typeof window.syncPersistentCallStageDOM === "function") window.syncPersistentCallStageDOM();
         return;
       }
@@ -3776,7 +3779,7 @@
       } else if (mId === "kc-sahitya-poet-modal") {
         if (typeof window.kcCloseSahityaPoetModal === "function") window.kcCloseSahityaPoetModal(true);
         else topModal.remove();
-      } else if (mId === "kc-shabdakosh-add-modal") {
+      } else if (mId === "kc-shabdakosh-add-modal" || mId === "kc-chhand-picker-modal" || mId === "kc-pathshala-picker-modal") {
         topModal.remove();
       } else if (mId && typeof window.closeModal === "function") {
         if (mId === "reader-modal" && typeof window.kcStopActiveVoiceRecitationNow === "function") window.kcStopActiveVoiceRecitationNow();

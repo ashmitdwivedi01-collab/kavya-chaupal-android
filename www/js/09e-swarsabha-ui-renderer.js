@@ -193,7 +193,7 @@
             (canMod ? '<span style="font-size:10px; color:#FDE047;">▾</span>' : '') +
           '</div>';
         }).join("")
-      : '<div style="font-size:12px; color:rgba(255,249,236,0.72);">श्रोता जुड़ रहे हैं — ऊपर ‘📲 निमंत्रण’ से लिंक साझा करें।</div>';
+      : '<div style="font-size:12px; color:rgba(255,249,236,0.72);">श्रोता जुड़ रहे हैं — ऊपर ‘📲 शेयर’ से लिंक साझा करें।</div>';
 
     var inviteBannerHTML = "";
     if (!amSpeaker && ssState.stageInvite && ssState.stageInvite.role) {

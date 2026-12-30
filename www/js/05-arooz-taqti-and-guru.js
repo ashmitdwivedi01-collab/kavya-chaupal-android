@@ -843,7 +843,7 @@
   };
 
   function normTukWord(w) {
-    var s = normPrecomposedNuqta(w).replace(/[^ऀ-ॿ]/g, "").replace(/\u093C/g, "");
+    var s = normPrecomposedNuqta(w).replace(/[^ऀ-ॿ]/g, "").replace(/[।॥०-९\u093C]/g, "");
     // Homorganic Panchamakshar <-> Anusvara equivalence (चन्दा=चंदा, सन्त=संत, हिन्दी=हिंदी, पङ्क=पंक, अम्बर=अंबर, मञ्जिल=मंजिल)
     s = s.replace(/ङ्([कखगघ])/g, "ं$1").replace(/ञ्([चछजझ])/g, "ं$1").replace(/ण्([टठडढ])/g, "ं$1").replace(/न्([तथदध])/g, "ं$1").replace(/म्([पफबभ])/g, "ं$1");
     s = s.replace(/िये$/, "िए").replace(/यी$/, "ई").replace(/यें$/, "एं").replace(/येँ$/, "एँ").replace(/ये$/, "ए");
@@ -985,8 +985,13 @@
 
     // 2. CLOSED (व्यञ्जनान्त) — Non-greedy exact Ravi + Optional Qaid + Immediately Preceding Vowel (+ nasal)!
     //    Ensures मान/अभिमान, गुमान/आसमान, बहार/विहार, पुकार/अधिकार, रात/बरात, गीत/संगीत, दिल/आदिल ALL match cleanly!
+    var sameConsPro = function(a, b) {
+      if (a === b) return true;
+      if (!isUrduMode && ((a === "श" && b === "ष") || (a === "ष" && b === "श"))) return true;
+      return false;
+    };
     if (closed1) {
-      if (l1.c !== l2.c) {
+      if (!sameConsPro(l1.c, l2.c)) {
         return { ok: false, dosh: "ravi_break", ko: 0, reason: "हर्फ़-ए-रवी भिन्न है: ‘" + l1.c + "’ बनाम ‘" + l2.c + "’ (‘" + w1 + "’ ↔ ‘" + w2 + "’)" };
       }
       var ic1 = u1.length - 2, ic2 = u2.length - 2;
@@ -1032,7 +1037,7 @@
       return { ok: false, dosh: "nasal_dosh", ko: 0, reason: "अनुनासिकता दोष: ‘" + w1 + "’ और ‘" + w2 + "’ में चन्द्रबिन्दु/अनुस्वार असमान है" };
     }
 
-    var ko = (l1.c && l1.c === l2.c) ? 1 : 0;
+    var ko = (l1.c && l2.c && sameConsPro(l1.c, l2.c)) ? 1 : 0;
     var isBothMono = (u1.length === 1 && u2.length === 1);
     if (ko === 0 && !isBothMono && (reqSharedCons || (!isUrduMode && l1.c && l2.c))) {
       return {
@@ -1041,6 +1046,10 @@
         ko: 0,
         reason: "अंतिम व्यंजन तुक-दोष: ‘" + w1 + "’ (‘" + l1.c + l1.v + "’) और ‘" + w2 + "’ (‘" + l2.c + l2.v + "’) में अंतिम व्यंजन भिन्न है"
       };
+    }
+    // [v250 CLASSICAL URDU OPEN-RAVI]: In Urdu Ghazal when Matla has NOT locked a consonant (ko===0) on long open Ravi (आ/ई/ऊ), differing consonants are free of Qaid/prev-vowel lock (वफ़ा/रास्ता, ख़ुशी/दोस्ती, आँसू/ख़ुशबू/आरज़ू)!
+    if (isUrduMode && !reqSharedCons && ko === 0 && (l1.v === "आ" || l1.v === "ई" || l1.v === "ऊ")) {
+      return { ok: true, dosh: "", ko: 0, reason: "शुद्ध शास्त्रीय उर्दू स्वरान्त क़ाफ़िया (अलामत-ए-क़ाफ़िया ‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
     }
 
     var io1 = u1.length - 2, io2 = u2.length - 2;
@@ -1066,11 +1075,10 @@
     var vo1 = u1[io1].v || "", vo2 = u2[io2].v || "";
     var no1 = !!u1[io1].nasal, no2 = !!u2[io2].nasal;
     if (vo1 !== vo2) {
-      // Classical Urdu Open-Ravi Exemption ONLY in Urdu mode when Matla has NOT locked a shared consonant:
+      // Classical Urdu Short-Harakat Alif-Ravi Exemption (सदा/ख़ुदा/जुदा/फ़िदा) ONLY in Urdu mode when Matla has NOT locked a consonant!
       var isShortV1 = (vo1 === "अ" || vo1 === "इ" || vo1 === "उ");
       var isShortV2 = (vo2 === "अ" || vo2 === "इ" || vo2 === "उ");
-      var isLongOpenRavi = (l1.v === "आ" || l1.v === "ई" || l1.v === "ऊ");
-      var isClassicalOpenRavi = (isUrduMode && !reqSharedCons && isShortV1 && isShortV2 && isLongOpenRavi && (ko === 0 || (l1.v === "आ" && l1.nasal)));
+      var isClassicalOpenRavi = (isUrduMode && !reqSharedCons && isShortV1 && isShortV2 && l1.v === "आ");
       if (isClassicalOpenRavi) {
         return { ok: true, dosh: "", ko: ko, reason: "शुद्ध शास्त्रीय उर्दू स्वरान्त क़ाफ़िया (अलामत-ए-क़ाफ़िया ‘" + l1.v + (l1.nasal ? "ँ" : "") + "’)" };
       }
@@ -1090,9 +1098,9 @@
 
   function cleanWordsForRhyme(line) {
     return String(line || "")
-      .replace(/[।॥,|!?;:"“”‘’()—–\[\]\-]/g, " ")
+      .replace(/[।॥,|!?;:"“”‘’()—–\[\]\-0-9०-९]/g, " ")
       .split(/\s+/)
-      .map(function(w) { return w.replace(/[^ऀ-ॿ]/g, ""); })
+      .map(function(w) { return w.replace(/[^ऀ-ॿ]/g, "").replace(/[।॥०-९]/g, ""); })
       .filter(Boolean);
   }
 
@@ -1253,15 +1261,9 @@
     } else if (isMuktak && N === 4) {
       targetIdxs = [0, 1, 3];
     } else {
-      // Ghazal scheme: Check if line 1 & 2 rhyme (Matla: 0, 1, 3, 5, 7...)
+      // Ghazal scheme: Matla (0, 1) + every Sani misra (3, 5, 7...); Husn-e-Matla verified strictly AFTER stripping Radeef below!
       targetIdxs = [0, 1];
       for (var gi = 3; gi < N; gi += 2) targetIdxs.push(gi);
-      // Check for Husn-e-Matla (line 3 & 4 ALSO both rhyme with Matla!)
-      if (N >= 4) {
-        var p01 = compareQafiyaPro(wordRows[0][wordRows[0].length - 1] || "", wordRows[1][wordRows[1].length - 1] || "");
-        var p02 = compareQafiyaPro(wordRows[0][wordRows[0].length - 1] || "", wordRows[2][wordRows[2].length - 1] || "");
-        if (p01.ok && p02.ok) hasHusnEMatla = true;
-      }
     }
 
     if (isRubai && N !== 4) {
@@ -1295,36 +1297,54 @@
       }
     }
 
-    // Check Husn-e-Matla again with Radeef stripped
+    // [v250 STRICT HUSN-E-MATLA]: Verify Line 3 has BOTH matching Radeef AND valid Qafiya matching Matla (never false-trigger on Ula ending in "है"!)
     var rLen = radWords.length;
     var normRad = radWords.map(normTukWord).join(" ");
-    if (!isQata && !isMuktak && N >= 4 && rLen > 0) {
-      var ws2 = wordRows[2];
-      if (ws2.length > rLen && ws2.slice(ws2.length - rLen).map(normTukWord).join(" ") === normRad) {
+    var isStrictUrduVidha = !isMuktak || isRubai;
+    var extractQAt = function(idxE) {
+      var wsE = wordRows[idxE] || [];
+      var mRE = (rLen === 0) || (wsE.length > rLen && wsE.slice(wsE.length - rLen).map(normTukWord).join(" ") === normRad);
+      var qWE = (rLen > 0 && mRE) ? wsE[wsE.length - rLen - 1] : (wsE.length ? wsE[wsE.length - 1] : "");
+      return { word: qWE, hasRadeef: mRE };
+    };
+    if (!isQata && !isMuktak && N >= 4) {
+      var mq0 = extractQAt(0), mq1 = extractQAt(1), mq2 = extractQAt(2);
+      var m01Ok = mq0.hasRadeef && mq1.hasRadeef && compareQafiyaPro(mq0.word, mq1.word, { isUrdu: isStrictUrduVidha }).ok;
+      var m02Cmp = compareQafiyaPro(mq0.word, mq2.word, { isUrdu: isStrictUrduVidha });
+      if (m01Ok && mq2.hasRadeef && m02Cmp.ok && m02Cmp.dosh !== "eeta") {
         hasHusnEMatla = true;
-        if (targetIdxs.indexOf(2) === -1) {
-          targetIdxs.splice(2, 0, 2);
-        }
+        if (targetIdxs.indexOf(2) === -1) targetIdxs.splice(2, 0, 2);
       }
     }
 
     // Step 2: Extract Qafiya from each target line & validate Radeef
     var qObjs = targetIdxs.map(function(idx) {
-      var ws = wordRows[idx];
-      var matchR = (rLen === 0) || (ws.length > rLen && ws.slice(ws.length - rLen).map(normTukWord).join(" ") === normRad);
-      var qWord = (rLen > 0 && matchR) ? ws[ws.length - rLen - 1] : (ws.length ? ws[ws.length - 1] : "");
-      return { lineNo: idx + 1, idx: idx, word: qWord, hasRadeef: matchR };
+      var exQ = extractQAt(idx);
+      return { lineNo: idx + 1, idx: idx, word: exQ.word, hasRadeef: exQ.hasRadeef };
     });
 
-    var isStrictUrduVidha = !isMuktak || isRubai;
-    // Anchor Qafiya = Matla / Pratham Yugm Qafiya (locks Harf-e-Ravi & Alamat-e-Qafiya for all following lines!)
+    // [v250 MODAL-ANCHOR FALLBACK]: Anchor on Matla when valid; if Line 1 breaks Matla in a multi-sher Ghazal, anchor on consensus majority so ONLY the broken line is flagged!
     var anchor = qObjs[0] ? qObjs[0].word : "";
+    var anchorIdx = 0;
     var matlaLockedCons = false;
     if (qObjs.length >= 2) {
       var mChk = compareQafiyaPro(qObjs[0].word, qObjs[1].word, { isUrdu: isStrictUrduVidha });
       hasMatla = !isQata && qObjs[0].hasRadeef && qObjs[1].hasRadeef && mChk.ok;
       if (mChk.ok && mChk.dosh !== "eeta" && (mChk.ko || 0) >= 1) {
         matlaLockedCons = true;
+      } else if (!mChk.ok && qObjs.length >= 3) {
+        var bestAncIdx = 0, bestAncCnt = 1;
+        for (var ai = 1; ai < qObjs.length; ai++) {
+          var aCnt = 1;
+          for (var aj = 0; aj < qObjs.length; aj++) {
+            if (aj !== ai && compareQafiyaPro(qObjs[ai].word, qObjs[aj].word, { isUrdu: isStrictUrduVidha }).ok) aCnt++;
+          }
+          if (aCnt > bestAncCnt) { bestAncCnt = aCnt; bestAncIdx = ai; }
+        }
+        if (bestAncCnt >= 2) {
+          anchor = qObjs[bestAncIdx].word;
+          anchorIdx = bestAncIdx;
+        }
       }
     }
 
@@ -1342,7 +1362,7 @@
         if (doshTags.indexOf("रदीफ़ भंग") === -1) doshTags.push("रदीफ़ भंग");
       }
       var normQ = normTukWord(q.word);
-      if (qi > 0 && !isFardTwoLine) {
+      if (qi !== anchorIdx && !isFardTwoLine) {
         var cmp = compareQafiyaPro(anchor, q.word, { isUrdu: isStrictUrduVidha, requireSharedCons: matlaLockedCons });
         if (!cmp.ok) {
           issues.push("पंक्ति " + q.lineNo + " (क़ाफ़िया ‘" + q.word + "’): " + cmp.reason + "।");
@@ -1704,7 +1724,7 @@
 
     var hasExplicitPatanMark2578 = /[ऀ-ॿ]['’~⌄]/.test(String(rawText || ""));
     var isStrictClassicHindiChhand = !!(
-      /दोहा|सोरठा|चौपाई|बरवै|उल्लाला|कुण्डलिया|कुण्डलिनी|छप्पय|घनाक्षरी|कवित्त|सवैया|हाइकु|तांका/.test(baseChStr) &&
+      /दोहा|सोरठा|चौपाई|बरवै|उल्लाला|कुण्डलिया|कुण्डलिनी|छप्पय|आर्या|उपगीति|गीति|उद्गीति|माहिया|घनाक्षरी|कवित्त|सवैया|हाइकु|तांका|सेदोका/.test(baseChStr) &&
       baseRes.isExactVerified === true &&
       !(baseRes.lines.length === 2 && hasExplicitPatanMark2578)
     );
@@ -1768,8 +1788,11 @@
       baseRes.isVarnikPure = false;
       baseRes.isExactVerified = arooz.allMatched && arooz.tukant.issues.length === 0;
       baseRes.isDominantMatch = arooz.domMatched;
+      // [v247 BIDIRECTIONAL HINDI CHHAND <-> URDU BAHAR]: Show exact Hindi Chhand twin (e.g. विधाता छंद for हज़ज मुसम्मन सालिम) instead of duplicating the Urdu Bahar name twice!
+      var _pair247 = (typeof window.kcLookupChhandBaharPair === "function") ? (window.kcLookupChhandBaharPair(arooz.bahar.pattern) || window.kcLookupChhandBaharPair(arooz.bahar.id)) : null;
+      var _hiEq247 = (_pair247 && _pair247.hindiLabel) ? _pair247.hindiLabel : ("हिन्दी मापनी: " + arooz.bahar.display + " (" + arooz.bahar.matra + " मात्रा)");
       baseRes.detectedChhand = arooz.bahar.name + " (" + arooz.bahar.matra + " मात्रा भार)";
-      baseRes.detectedUrduBahar = arooz.bahar.name + " — " + arooz.bahar.arkan;
+      baseRes.detectedUrduBahar = _hiEq247;
       baseRes.chhandModeLabel = arooz.bahar.arkan + " • वज़्न: " + arooz.bahar.display;
       baseRes.maapniFormula = arooz.bahar.display + "  (" + arooz.bahar.arkan + ")";
       baseRes.detectedVidha = arooz.vidhaMode;
@@ -1920,6 +1943,7 @@
     if (ta) ta.value = sp.txt;
     if (sel) sel.value = sp.tgt || "auto";
     if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
+    if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
     if (typeof window.kcRefreshLiveRuknBar2542 === "function") window.kcRefreshLiveRuknBar2542();
     if (typeof showToast === "function") showToast("⚖️ हिंदी छंद नमूना लोड हुआ: " + sp.lbl + " ✓");
   };
@@ -1938,6 +1962,7 @@
     if (ta) ta.value = sp.txt;
     if (sel) sel.value = sp.tgt;
     if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
+    if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
     if (typeof window.kcRefreshLiveRuknBar2542 === "function") window.kcRefreshLiveRuknBar2542();
     if (typeof showToast === "function") showToast("🕌 ग़ज़ल नमूना लोड हुआ: " + sp.lbl + " ✓");
   };
@@ -1961,6 +1986,7 @@
       if (typeof window.kcApplyProsodyPillarFilter === "function") window.kcApplyProsodyPillarFilter();
       var sel = document.getElementById("matra-target-select");
       if (sel) sel.value = b.id;
+      if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
       if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
       if (typeof window.kcRefreshLiveRuknBar2542 === "function") window.kcRefreshLiveRuknBar2542();
     }, 30);
@@ -2084,12 +2110,18 @@
         }
         sel.value = tgt;
 
-        // Add Chaupal Arooz 1-tap sample strip above textarea once
+        // [v236 COLLAPSIBLE SAMPLES]: Keep 14 sample buttons neatly folded in a 1-tap drawer so textarea stays immediately above the fold!
         var ta = document.getElementById("matra-textarea-input");
         if (ta && !document.getElementById("kc-arooz-sample-bar-2541")) {
+          var drawer = document.createElement("details");
+          drawer.id = "kc-arooz-sample-drawer-236";
+          drawer.className = "kc-sample-drawer";
+          var sum = document.createElement("summary");
+          sum.innerHTML = "<span>📚 मानक अभ्यास नमूने (हिन्दी छन्द व ग़ज़ल)</span><span style=\"font-size:11px;opacity:0.8;\">खोलें ▾</span>";
           var sBar = document.createElement("div");
           sBar.id = "kc-arooz-sample-bar-2541";
           sBar.className = "kc-arooz-sample-bar";
+          sBar.style.marginBottom = "0";
           sBar.innerHTML =
             "<div style=\"width:100%; display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:4px;\">" +
               "<span style=\"font-size:11px; font-weight:800; color:#15803D;\">⚖️ हिंदी छंद नमूने:</span>" +
@@ -2103,7 +2135,9 @@
                 return "<button type=\"button\" class=\"kc-arooz-sample-btn\" onclick=\"kcLoadAroozSample(" + idx + ")\">" + esc(sp.lbl) + "</button>";
               }).join("") +
             "</div>";
-          ta.parentNode.insertBefore(sBar, ta);
+          drawer.appendChild(sum);
+          drawer.appendChild(sBar);
+          ta.parentNode.insertBefore(drawer, ta);
         }
       }
 
@@ -2157,7 +2191,7 @@
 
   var SYN_MAP = {"मेरा":["मिरा","निज","अपना"],"मेरे":["मिरे","अपने"],"मेरी":["मिरी","अपनी"],"तेरा":["तिरा","तुम्हारा"],"तेरे":["तिरे","तुम्हारे"],"तेरी":["तिरी","तुम्हारी"],"तुम्हारा":["तिरा","तेरा"],"तुम्हारे":["तिरे","तेरे"],"तुम्हारी":["तिरी","तेरी"],"हमारा":["मिरा","मेरा","अपना"],"हमारे":["मिरे","मेरे","अपने"],"हमारी":["मिरी","मेरी","अपनी"],"ख़ामोश":["ख़मोश","चुप","मौन"],"खामोश":["ख़मोश","चुप","मौन"],"ख़मोश":["ख़ामोश","चुप"],"उम्मीद":["उमीद","आस","आशा"],"उमीद":["उम्मीद","आस"],"आसमान":["आसमाँ","गगन","नभ","अम्बर"],"आसमाँ":["आसमान","गगन","नभ"],"ज़मीन":["ज़मीं","धरा","धरती"],"ज़मीं":["ज़मीन","धरा"],"हिन्दुस्तान":["हिन्दोस्ताँ","हिन्द"],"हिन्दोस्ताँ":["हिन्दुस्तान","हिन्द"],"इंसान":["इंसाँ","बशर","आदमी"],"इंसाँ":["इंसान","बशर"],"इम्तिहान":["इम्तिहाँ"],"इम्तिहाँ":["इम्तिहान"],"मकान":["मकाँ","घर"],"मकाँ":["मकान","घर"],"निशान":["निशाँ"],"निशाँ":["निशान"],"बयान":["बयाँ","ज़िक्र"],"बयाँ":["बयान"],"ज़बान":["ज़बाँ","लब"],"ज़बाँ":["ज़बान"],"जवान":["जवाँ"],"जवाँ":["जवान"],"सुकून":["सुकूँ","चैन","क़रार"],"सुकूँ":["सुकून","चैन"],"जुनून":["जुनूँ"],"जुनूँ":["जुनून"],"तूफ़ान":["तूफ़ाँ","आँधी"],"तूफ़ाँ":["तूफ़ान"],"नादान":["नादाँ"],"नादाँ":["नादान"],"हसीन":["हसीं","सुंदर"],"हसीं":["हसीन"],"चराग़":["दिया","दीप","शमा"],"दीपक":["दिया","दीप","चराग़"],"रास्ता":["रस्ता","राह","पथ","डगर"],"रस्ता":["रास्ता","राह","पथ"],"रास्ते":["रस्ते","राहें"],"रस्ते":["रास्ते","राहें"],"निगाह":["नज़र","आँख","चश्म"],"नज़र":["निगाह","आँख","दृष्टि"],"आँख":["नयन","चश्म","नज़र"],"आँखें":["नयन","निगाहें"],"दुनिया":["जग","जहाँ","आलम","संसार"],"संसार":["जग","जहाँ","दुनिया","आलम"],"मोहब्बत":["इश्क़","प्यार","चाहत","उल्फ़त","प्रेम"],"मुहब्बत":["इश्क़","प्यार","चाहत","उल्फ़त"],"इश्क़":["प्यार","प्रेम","मोहब्बत","चाहत"],"प्यार":["इश्क़","प्रेम","मोहब्बत","नेह"],"ज़िन्दगी":["हयात","उम्र","जीवन","जीना"],"ज़िंदगी":["हयात","उम्र","जीवन"],"जीवन":["ज़िन्दगी","हयात","उम्र"],"आँसू":["अश्क","नीर","लोर"],"अश्क":["आँसू","नीर"],"ख़्वाब":["सपना","स्वप्न"],"सपना":["ख़्वाब","ख़याल"],"सपने":["ख़्वाब","ख़याल"],"दोस्त":["यार","मीत","सखा","हमदम"],"यार":["दोस्त","मीत","सनम","दिलबर"],"वक़्त":["दौर","समय","पल","अहद"],"समय":["वक़्त","दौर","काल","पल"],"दिल":["मन","हृदय","क़ल्ब","जिया"],"मन":["दिल","हृदय","चित्त"],"ग़म":["दर्द","दुख","रंज","शोक"],"दर्द":["ग़म","पीर","पीड़ा","दुख"],"दुख":["ग़म","दर्द","पीर","कष्ट"],"ख़ुशी":["सुख","हर्ष","आनंद"],"हवा":["पवन","बयार","सबा","वायु"],"पवन":["हवा","बयार","सबा"],"सफ़र":["राह","यात्रा","डगर"],"चाँद":["क़मर","माह","शशि","चन्द्र"],"सूरज":["आफ़ताब","रवि","सूर्य","दिनकर"],"सुबह":["सहर","भोर","सुब्ह","प्रात"],"सुब्ह":["सुबह","सहर","भोर"],"शाम":["साँझ","संध्या"],"रात":["शब","रैन","निशा","रजनी"],"शब":["रात","रैन","निशा"],"होठ":["लब","अधर"],"होंठ":["लब","अधर"],"लब":["होठ","अधर"],"फूल":["गुल","सुमन","पुष्प","कुसुम"],"गुल":["फूल","सुमन","पुष्प"],"बाग़":["चमन","उपवन","गुलशन","बगिया"],"चमन":["बाग़","गुलशन","उपवन"],"लम्हा":["पल","छिन","क्षण"],"पल":["लम्हा","छिन","क्षण"],"लेकिन":["मगर","पर","किन्तु"],"मगर":["लेकिन","पर"],"अगर":["गर","यदि","जो"],"नहीं":["न","ना","मत"],"बहुत":["बड़ा","ख़ूब","अति"],"हमेशा":["सदा","नित","हरदम"],"एक":["इक"],"इक":["एक"],"यह":["ये","इस"],"वह":["वो","उस"],"और":["व","तथा","एवं"],"थोड़ा":["ज़रा","तनिक","कुछ"],"ज़रा":["थोड़ा","तनिक"],"बारिश":["बरखा","मेह","वर्षा"],"पानी":["नीर","जल","आब"],"आग":["अग्नि","शोला","आतिश"],"ख़ुदा":["प्रभु","ईश","रब","मौला"],"रब":["ख़ुदा","प्रभु","ईश"],"शहर":["नगर","बस्ती"],"घर":["मकाँ","आशियाँ","भवन","गृह"],"ज़माना":["जग","दुनिया","दौर","आलम"],"तन्हा":["अकेला","सूना"],"अकेला":["तन्हा","एकाकी"],"प्यारा":["प्रिय","अज़ीज़","मीठा"],"मीठा":["मधुर","शीरीं"],"अँधेरा":["तम","तिमिरा","ज़ुल्मत","स्याही"],"उजाला":["रोशनी","नूर","प्रकाश","प्रभा"],"रोशनी":["नूर","उजाला","आलोक","प्रभा"]};
   var EXTRA_QF = ["ख़ता","जफ़ा","बला","नशा","मज़ा","घटा","पता","बता","सता","कथा","व्यथा","प्रथा","निदा","ज़िया","दिया","पिया","जिया","लिया","किया","आशियाँ","कहकशाँ","गुलफ़िशाँ","नौनिहाल","पैग़ाम","मेहरम","हमसफ़र","सपना","अपना","तपना","जपना","बचना","रचना","सजना","बजना","हँसना","बसना","फँसना","डसना","तरसना","बरसना","चमकना","दमकना","महकना","बहकना","चहकना","दहकना","लहकना","दिखाना","सुनाना","भुलाना","मनाना","बनाना","जगाना","लगाना","सजाना","बजाना","जलाना","चलाना","हिलाना","मिलाना","पिलाना","खिलाना","बहाना","सहाना","निभाना","लुभाना","सुहाना","पुराना","तराना","ख़ज़ाना","घराना","ठिकाना","फ़साना","नज़राना","मस्ताना","बेगाना","अनजाना","पहचाना","आवाज़","परवाज़","हमराज़","अंदाज़","आग़ाज़","नासाज़","हमसाज़","एजाज़","जांबाज़","शहबाज़","गली","कली","भली","चली","जली","मिली","खिली","ढली","पली","टली","छली","नदी","सदी","बदी","लदी","ध्वनि","मणि","कवि","रवि","छवि","दोस्ती","रोशनी","चाँदनी","रागिनी","कामिनी","यामिनी","दामिनी","आशिक़ी","बंदगी","ज़िन्दगी","ताज़गी","सादगी","मायूस","बेरुख़ी","दिल्लगी","तीरगी","बेबसी","बेख़ुदी","आगही","अजनबी","कहानी","जवानी","निशानी","रवानी","सुहानी","दीवानी","मस्तानी","बिरहानी","वीरानी","हैरानी","परेशानी","मेहरबानी","आसमानी","तूफ़ानी","रूहानी","कमी","नमी","थमी","जमी","रमी","समी","ज़मीं","हसीं","नशीं","यक़ीं","महीं","यहीं","कहीं","वहीं","नहीं","सही","कही","बही","रही","सही","सवेरे","अँधेरे","बसेरे","लुटेरे","मुँडेरे","गहरे","पहरे","चेहरे","ठहरे","लहरे","शहरे","सहारे","किनारे","सितारे","इशारे","नज़ारे","पुकारे","तुम्हारे","हमारे","प्यारे","न्यारे","गवारे","सँवारे","अफ़साने","दीवाने","परवाने","मैख़ाने","पैमाने","वीराने","अंजाने","बेगाने","मस्ताने","नज़राने","बहाने","ठिकाने","ज़माने","ख़ज़ाने","तराने","घराने","बहार","क़रार","प्यार","यार","वार","हार","पार","धार","तार","सार","भार","द्वार","संसार","उपहार","व्योहार","व्यवहार","इज़हार","इक़रार","इंकार","दीदार","बीमार","लाचार","सरकार","दिलदार","ग़मख़्वार","बाज़ार","आज़ार","गुलज़ार","तलवार","रफ़्तार","किरदार","सरदार","हक़दार","वफ़ादार","क़र्ज़दार","ख़रीदार","तलबगार","इंतज़ार","इख़्तियार","एतबार","बेशुमार","बेक़रार","बेज़ार","शिकार","पुकार","विचार","आचार","प्रचार","उधार","सिंगार","शृंगार","ख्याल","ख़याल","विसाल","जमाल","कमाल","सवाल","मलाल","हलाल","ज्वाल","मशाल","बेमिसाल","निहाल","बदहाल","खुशहाल","दलाल","गुलाल","साल","हाल","जाल","काल","ताल","चाल","ढाल","भाल","लाल","शाम","जाम","नाम","काम","दाम","आम","राम","धाम","ग्राम","बदनाम","अंजाम","पैग़ाम","आराम","इल्ज़ाम","एहराम","इनाम","सलाम","कलाम","गुलाम","तमाम","मुक़ाम","निज़ाम","इंतज़ाम","प्रणाम","विराम","रात","बात","साथ","हाथ","मात","घात","पात","जात","तात","प्रभात","सौग़ात","मुलाक़ात","हालात","जज़्बात","ख़यालात","बरसात","कयामत","इनायत","हिदायत","शिकायत","रिवायत","इबादत","शहादत","अमानत","ज़मानत","वकालत","अदालत","मुहब्बत","मोहब्बत","मुरव्वत","नसीहत","वसीयत","तबीयत","राह","चाह","आह","वाह","माह","शाह","गुनाह","पनाह","निगाह","सियाह","तबाह","गवाह","अथाह","बेपनाह","बेगुनाह","बादशाह","ख़ैरख़्वाह","असर","ख़बर","सफ़र","नज़र","शजर","क़मर","सहर","बशर","लहर","नहर","पहर","ठहर","शहर","बहर","ज़हर","क़हर","जिगर","डगर","नगर","मगर","अगर","उधर","इधर","जिधर","किधर","समर","अमर","कमर","भँवर","हूनर","हमसफ़र","बेख़बर","बेक़दर","मुख़्तसर","मुंतज़िर","ग़ज़ल","अज़ल","कँवल","कमल","महल","चहल","पहल","टहल","सफल","विफल","अटल","पटल","निकल","बदल","संभल","मचल","पिघल","फिसल","दख़ल","फ़सल","नस्ल","अस्ल","वस्ल","ग़म","दम","कम","नम","हम","थम","जम","रम","सम","तम","सनम","क़सम","कदम","क़दम","करम","धरम","भरम","शरम","नरम","गरम","सितम","ख़तम","कलम","क़लम","अलम","बहम","वहम","अहम","रहम","मरहम","शबनम","हमदम","मौसम","आलम","परचम","दिल","मिल","खिल","सिल","तिल","बिल","महफ़िल","मुश्किल","मंज़िल","क़ातिल","हासिल","शामिल","कामिल","ग़ाफ़िल","ज़ाहिल","साहिल","क़ाबिल","बातिल","आक़िल","पीर","तीर","नीर","मीर","धीर","वीर","चीर","क्षीर","तस्वीर","तक़दीर","तदबीर","तहरीर","ज़ंजीर","शमशीर","जागीर","तासीर","फ़क़ीर","अमीर","समीर","कबीर","लकीर","नज़ीर","ख़मीर","ज़मीर","वज़ीर","नूर","दूर","चूर","हज़ूर","हुज़ूर","ग़ुरूर","सुरूर","क़ुसूर","मशहूर","मजबूर","मंज़ूर","मग़रूर","दस्तूर","नासूर","भरपूर","मंसूर","कपूर","अंकुर","मधुर","चतुर"];
-  var HINDI_BRIDGE = {"rb_ramal_musamman_mahzoof":"गीतिका छंद (26 मात्रा • २१२२ × 3 + २१२)","rb_hazaj_musamman_salim":"विधाता छंद (28 मात्रा • १२२२ × 4)","rb_rajaz_musamman_salim":"हरिगीतिका / श्रीगीतिका (28 मात्रा • २२१२ × 4)","rb_hazaj_murabba_salim":"विजात छंद (14 मात्रा • १२२२ × 2)","rb_rajaz_murabba_salim":"मधुमालती छंद (14 मात्रा • २२१२ × 2)","rb_ramal_murabba_salim":"मनोरम छंद (14 मात्रा • २१२२ × 2)","rb_ramal_musaddas_mahzoof":"पीयूष वर्ष / आनंद वर्धक छंद (19 मात्रा • २१२२ × 2 + २१२)","rb_hazaj_musaddas_mahzoof":"सुमेरु छंद (19 मात्रा • १२२२ × 2 + १२२)","rb_hazaj_musaddas_salim":"सिन्धु छंद (21 मात्रा • १२२२ × 3)","rb_hazaj_musamman_akhrab_makfoof_mahzoof":"बिहारी छंद (22 मात्रा • २२१ १२२१ १२२१ १२२)","rb_mutaqarib_musamman_mahzoof":"शक्ति छंद (18 मात्रा • १२२ × 3 + १२)","rb_mutaqarib_musamman_salim":"वाचिक भुजंगप्रयात (20 मात्रा • १२२ × 4)","rb_mutadarik_musamman_salim":"वाचिक स्रग्विणी (20 मात्रा • २१२ × 4)","rb_hazaj_musamman_maqbooz":"वाचिक पञ्चचामर (24 मात्रा • १२१२ × 4)","rb_kamil_musamman_salim":"शुद्ध हरिगीतिका / मुनिशेखर (28 मात्रा • ११२१२ × 4)","rb_muzare_musamman_akhrab":"दिगपाल / मृदुगति छंद (24 मात्रा • २२१ २१२२ × 2)","rb_rajaz_musamman_matwi":"सारस छंद (24 मात्रा • २११२ × 4)"};
+  var HINDI_BRIDGE = {"rb_ramal_musamman_mahzoof":"गीतिका छंद (26 मात्रा • २१२२ × 3 + २१२)","rb_ramal_musamman_maqsoor":"शुद्ध गीता छंद (27 मात्रा • २१२२ × 3 + २१२१)","rb_ramal_musamman_salim":"द्विमनोरम / माधव मालती छंद (28 मात्रा • २१२२ × 4)","rb_ramal_musaddas_salim":"सार्द्ध मनोरम / लौकिक छंद (21 मात्रा • २१२२ × 3)","rb_ramal_musaddas_mahzoof":"पीयूष वर्ष / आनंद वर्धक छंद (19 मात्रा • २१२२ × 2 + २१२)","rb_ramal_murabba_salim":"मनोरम छंद (14 मात्रा • २१२२ × 2)","rb_ramal_musaddas_abtar_fa":"माधवी छंद (16 मात्रा • २१२२ × 2 + २)","rb_ramal_musamman_abtar_fa":"ललिता छंद (23 मात्रा • २१२२ × 3 + २)","rb_ramal_musamman_maqtoo_felun":"विलास छंद (25 मात्रा • २१२२ × 3 + २२)","rb_hazaj_musamman_salim":"विधाता छंद (28 मात्रा • 14+14 यति • १२२२ × 4)","rb_hazaj_musamman_mahzoof":"चञ्चरी / विलासिनी छंद (26 मात्रा • १२२२ × 3 + १२२)","rb_hazaj_musamman_abtar_fa":"निशानी छंद (23 मात्रा • १२२२ × 3 + २)","rb_hazaj_musamman_maqtoo_felun":"हेम / सुप्रिया छंद (25 मात्रा • १२२२ × 3 + २२)","rb_hazaj_musaddas_mahzoof":"सुमेरु छंद (19 मात्रा • १२२२ × 2 + १२२)","rb_hazaj_musaddas_maqsoor":"शास्त्र छंद (20 मात्रा • १२२२ × 2 + १२२१)","rb_hazaj_musaddas_salim":"सिन्धु छंद (21 मात्रा • १२२२ × 3)","rb_hazaj_murabba_salim":"विजात छंद (14 मात्रा • १२२२ × 2)","rb_hazaj_musamman_akhrab_makfoof_mahzoof":"बिहारी छंद (22 मात्रा • २२१ १२२१ १२२१ १२२)","rb_hazaj_musamman_maqbooz":"पञ्चचामर / वाचिक पञ्चचामर छंद (24 मात्रा • १२१२ × 4)","rb_rajaz_musamman_salim":"हरिगीतिका / श्रीगीतिका छंद (28 मात्रा • २२१२ × 4)","rb_rajaz_musaddas_salim":"सार्द्ध मधुमालती छंद (21 मात्रा • २२१२ × 3)","rb_rajaz_murabba_salim":"मधुमालती छंद (14 मात्रा • २२१२ × 2)","rb_rajaz_musamman_matwi":"सारस छंद (24 मात्रा • २११२ × 4)","rb_rajaz_musamman_makhboon":"पञ्चचामर / वाचिक पञ्चचामर छंद (24 मात्रा • १२१२ × 4)","rb_mutaqarib_musamman_mahzoof":"शक्ति छंद (18 मात्रा • १२२ × 3 + १२)","rb_mutaqarib_musamman_maqsoor":"सगुण छंद (19 मात्रा • १२२ × 3 + १२१)","rb_mutaqarib_musamman_salim":"भुजंगप्रयात / वाचिक भुजंगप्रयात छंद (20 मात्रा • १२२ × 4)","rb_mutaqarib_musaddas_salim":"वाचिक सार्द्ध सोमराजी छंद (15 मात्रा • १२२ × 3)","rb_mutaqarib_murabba_salim":"सोमराजी / वाचिक सोमराजी छंद (10 मात्रा • १२२ × 2)","rb_mutadarik_musamman_salim":"स्रग्विणी / वाचिक स्रग्विणी छंद (20 मात्रा • २१२ × 4)","rb_mutadarik_musaddas_salim":"महालक्ष्मी / वाचिक महालक्ष्मी छंद (15 मात्रा • २१२ × 3)","rb_mutadarik_murabba_salim":"विमोहा / वाचिक विमोहा छंद (10 मात्रा • २१२ × 2)","rb_mutadarik_musamman_makhboon":"तोटक / वाचिक तोटक छंद (16 मात्रा • ११२ × 4)","rb_mutadarik_musaddas_makhboon":"चन्द्रमणि / त्रोटक छंद (12 मात्रा • ११२ × 3)","rb_mutadarik_musamman_maqtoo":"विद्युन्माला / वाचिक विद्युन्माला छंद (16 मात्रा • २२ × 4)","rb_kamil_musamman_salim":"शुद्ध हरिगीतिका / वाचिक मुनिशेखर (28 मात्रा • ११२१२ × 4)","rb_wafir_musamman_salim":"वाचिक द्विजजभगा छंद (28 मात्रा • १२११२ × 4)","rb_muzare_musamman_akhrab":"दिगपाल / मृदुगति छंद (24 मात्रा • २२१ २१२२ × 2)","rb_madeed_musamman_salim":"गीतमाला छंद (24 मात्रा • २१२२ २१२ × 2)","rb_taweel_musamman_salim":"वासन्तिका छंद (24 मात्रा • १२२ १२२२ × 2)","rb_baseet_musamman_salim":"दीपिका छंद (24 मात्रा • २२१२ २१२ × 2)"};
 
   // Hydrate cached cloud lexicon immediately on boot (0ms, 0 Firestore reads!)
   try {
@@ -2380,7 +2414,8 @@
 
   // [v184 SPAN-SAFE AUTO-FIXER]: Uses identical API.tokenizeLine(ln).spans for hyphen/izafat-safe exact word replacement (ZERO partial-substring corruption!)
   function kcReplaceWordByExactSpan(ln, wordIdx, orig, repl) {
-    var tokInfo = API.tokenizeLine(ln);
+    var _apiR = (typeof API !== "undefined" && API && typeof API.tokenizeLine === "function") ? API : (window.KC_AROOZ_API || null);
+    var tokInfo = (_apiR && typeof _apiR.tokenizeLine === "function") ? _apiR.tokenizeLine(ln) : null;
     var spArr = (tokInfo && Array.isArray(tokInfo.spans)) ? tokInfo.spans : [];
     var cleanTarget = String(orig || "").replace(/[^ऀ-ॿ]/g, "");
     if (!cleanTarget || !spArr.length) return ln;
@@ -2746,7 +2781,8 @@
     }
 
     // 1) Audio Beat Player + Hindi Chhand Equivalent Bridge + Cloud Lexicon Add button
-    var hindiEq = HINDI_BRIDGE[b.id] || "";
+    var _dynBr = (typeof window.kcLookupChhandBaharPair === "function") ? window.kcLookupChhandBaharPair(b.pattern || b.id) : null;
+    var hindiEq = HINDI_BRIDGE[b.id] || (_dynBr && _dynBr.hindiLabel) || "";
     var isPlayThis = beatState.playing && beatState.baharId === b.id;
     var beatBarHtml =
       "<div class=\"kc-beat-bar\">" +

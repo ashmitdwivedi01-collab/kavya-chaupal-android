@@ -1186,6 +1186,7 @@ function renderAdminStudio() {
 }
 
 function replyToMemberMessage(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   if (typeof window.kcBlurActiveField === "function") window.kcBlurActiveField();
   var m = state.messages.find(function(x) { return x.id === id; });
   if (!m) return;
@@ -1208,6 +1209,7 @@ function replyToMemberMessage(id) {
 }
 
 function deleteMemberMessage(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   var _doDelMsg = function() {
     state.messages = state.messages.filter(function(x) { return x.id !== id; });
     cloudDeleteDoc("messages", id).then(function() { renderAll(); renderAdminStudio(); showToast("संदेश हटाया गया"); });
@@ -1868,6 +1870,7 @@ function saveAdminMemberForm() {
   cloudSaveDoc("admins", id, item).then(function() { state.editingAdminId = null; state.tempAdminPhoto = ""; state.tempAdminPhotoCleared = false; renderAll(); renderAdminStudio(); showToast("एडमिन व कवि प्रोफ़ाइल दोनों सिंक होकर सहेजी गईं 👑"); });
 }
 function editAdminMember(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   state.adminTab = "admins";
   state.editingAdminId = id;
   state.tempAdminPhoto = "";
@@ -1904,6 +1907,7 @@ function saveEventForm() {
   cloudSaveDoc("events", id, item).then(function() { renderAll(); renderAdminStudio(); showToast(ex ? "कार्यक्रम अपडेट हो गया 📅" : "कार्यक्रम सहेजा गया 📅"); });
 }
 function editEvent(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   state.adminTab = "events";
   state.editingEventId = id;
   renderAdminStudio();
@@ -2067,6 +2071,7 @@ function saveVideoForm() {
 }
 
 function editVideo(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   state.adminTab = "videos";
   state.editingVideoId = id;
   state.tempAdminVideoFile = null;
@@ -2158,6 +2163,7 @@ function uploadPdfToCloudStorage(id, pdfPayload, fileName) {
 
 /* [v218 FINAL SEAL]: Retired legacy saveEbookForm() — single canonical owner: 03-push-pdf-master.js */
 function editEbook(id) {
+  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
   state.adminTab = "ebooks";
   state.editingEbookId = id;
   renderAdminStudio();
@@ -3030,7 +3036,10 @@ function rejectPendingPoem(id) {
 function approvePendingPoet(id) {
   if (!window.kcIsUserVerifiedAdmin()) { showToast("यह अधिकार केवल एडमिन मण्डल को है 🔒"); return; }
   var pt = state.pendingPoets.find(function(x) { return x.id === id; }); if (!pt) return;
-  var existing = state.poets.find(function(x) { return x.name.trim() === pt.name.trim(); });
+  var _ptEmAp = String(pt.ownerEmail || pt.email || "").toLowerCase().trim();
+  var existing = (pt.targetPoetId && state.poets.find(function(x) { return x && x.id === pt.targetPoetId; }))
+    || (_ptEmAp && state.poets.find(function(x) { return x && String(x.ownerEmail || x.email || "").toLowerCase().trim() === _ptEmAp; }))
+    || state.poets.find(function(x) { return x && String(x.name || "").trim() === String(pt.name || "").trim(); });
   var tid = existing ? existing.id : ("poet_" + Date.now());
   var pub = {
     id: tid,
@@ -3053,7 +3062,7 @@ function approvePendingPoet(id) {
     special: pt.special || (existing && existing.special) || "",
     photo: pt._photoExplicitlyCleared ? "" : (pt.photo || (existing && existing.photo) || ""),
     _photoExplicitlyCleared: !!pt._photoExplicitlyCleared,
-    bio: "",
+    bio: pt.bio || (existing && existing.bio) || "",
     views: Number((existing && existing.views) || pt.views || 0),
     joinedAt: Number((existing && (existing.joinedAt || existing.createdAt)) || pt.joinedAt || pt.submittedAt || Date.now()),
     createdAt: Number((existing && existing.createdAt) || pt.createdAt || pt.submittedAt || Date.now()),

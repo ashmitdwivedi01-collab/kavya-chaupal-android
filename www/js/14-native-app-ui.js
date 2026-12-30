@@ -283,7 +283,7 @@
       syncModalOpenClass();
       return;
     }
-    var folder = document.getElementById("kc-daily-special-folder");
+    var folder = document.getElementById("kc-home-daily-folder");
     if (folder) folder.open = true;
     if (el) el.scrollIntoView({ behavior: "smooth", block: "center" });
   };
@@ -546,7 +546,7 @@
       '<div style="width:100%;max-width:420px;background:var(--bg-elevated);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:16px;max-height:86vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<strong style="font-size:15.5px;color:var(--primary);">🚫 ब्लॉक किए गए उपयोगकर्ता</strong>' +
-          '<button type="button" class="sm-btn" onclick="document.getElementById(\'kc-play-safety-modal\').remove()">✕</button>' +
+          '<button type="button" class="sm-btn" onclick="var _m=document.getElementById(\'kc-play-safety-modal\');if(_m)_m.remove();if(typeof kcSyncModalOpenClass===\'function\')kcSyncModalOpenClass();">✕</button>' +
         '</div>' +
         (list.length
           ? list.map(function(u) {
@@ -574,7 +574,7 @@
       '<div style="width:100%;max-width:430px;background:var(--bg-elevated);color:var(--text);border:2px solid var(--gold);border-radius:20px;padding:16px;max-height:90vh;overflow-y:auto;">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">' +
           '<strong style="font-size:15.5px;color:#D9264E;">🚩 अनुचित सामग्री रिपोर्ट करें</strong>' +
-          '<button type="button" class="sm-btn" onclick="document.getElementById(\'kc-play-safety-modal\').remove()">✕</button>' +
+          '<button type="button" class="sm-btn" onclick="var _m=document.getElementById(\'kc-play-safety-modal\');if(_m)_m.remove();if(typeof kcSyncModalOpenClass===\'function\')kcSyncModalOpenClass();">✕</button>' +
         '</div>' +
         '<div style="font-size:12.5px;color:var(--text-muted);margin-bottom:10px;">विषय: <strong>' + escFn(targetTitle || targetId || "सामग्री") + '</strong>' + (authorName ? (" • " + escFn(authorName)) : "") + '</div>' +
         '<div class="field"><label>रिपोर्ट का कारण चुनें</label>' +
@@ -599,6 +599,7 @@
     if (blk) blk.onclick = function() {
       window.kcToggleBlockAuthor(authorName);
       ov.remove();
+      syncModalOpenClass();
       if (typeof closeModal === "function") { closeModal("reader-modal"); closeModal("video-modal"); }
     };
     var sub = document.getElementById("kc-ugc-submit-btn");
@@ -744,7 +745,10 @@
       return;
     }
     box.innerHTML = "रिपोर्ट्स लोड हो रही हैं…";
-    db.collection(ROOT_COL).doc("ugc_reports").collection("items").limit(40).get().then(function(snap) {
+    // [v245 ZERO-UGC-STARVATION]: Query status=="open" directly so >40 resolved historical reports NEVER hide new open safety reports!
+    db.collection(ROOT_COL).doc("ugc_reports").collection("items").where("status", "==", "open").limit(40).get().catch(function() {
+      return db.collection(ROOT_COL).doc("ugc_reports").collection("items").orderBy("createdAt", "desc").limit(40).get();
+    }).then(function(snap) {
       var rows = [];
       if (snap && !snap.empty) {
         snap.forEach(function(d) {

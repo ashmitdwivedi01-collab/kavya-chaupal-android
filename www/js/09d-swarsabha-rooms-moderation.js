@@ -966,6 +966,7 @@
       ssState.muted = true;
       ssState.stageInvite = null;
       ssState.handRaised = false;
+      ssState._wroteParticipantDoc = false;
       ssState.onPhoneCall = false;
       ssState.participants = {};
       ssState.chatMsgs = [];
@@ -1044,6 +1045,7 @@
           ssSyncNativeSessionMeta();
         } catch (eBgA) {}
         if (isInitialSpeaker) {
+          ssState._wroteParticipantDoc = true;
           roomRef.collection("participants").doc(me.peerId).set(myPartObj).catch(function(errJ) {
             if (typeof window.kcReportCloudHealth === "function") window.kcReportCloudHealth("firestore", false, errJ && errJ.code);
           });
@@ -1062,6 +1064,7 @@
           var _wasPrevStageHere = false;
           try { _wasPrevStageHere = (localStorage.getItem("kc_ss_last_stage_room") === roomId) || !!(roomData && roomData.stageSpeakers && roomData.stageSpeakers[me.peerId]); } catch (eLsSt) {}
           if (Number((roomData && roomData.listenerCount) || 0) < 100 || _wasPrevStageHere) {
+            ssState._wroteParticipantDoc = true;
             roomRef.collection("participants").doc(me.peerId).set(myPartObj).catch(function() {});
           }
           if (_wasPrevStageHere) { try { localStorage.removeItem("kc_ss_last_stage_room"); } catch (eLsSt2) {} }
@@ -1540,7 +1543,8 @@
             var isNonHostSpk = (isSpkRow && pd.role !== "host" && d.id !== ssState.myPeerId);
             var hasSfuSubU = !!(ssState.sfuRemoteSubs && ssState.sfuRemoteSubs[d.id]);
             var maxAgeMs = isNonHostSpk ? (pd.onPhoneCall ? 1200000 : 300000) : 10800000;
-            var notAncient = hasLiveAud || hasSfuSubU || !isNonHostSpk || !ssIsPeerTrulyStale(d.id, pd.lastSeen, maxAgeMs);
+            var isGhostLs247 = (!isSpkRow && d.id !== ssState.myPeerId && Number(pd.lastSeen || 0) > 0 && (now - Number(pd.lastSeen || 0)) > 1800000);
+            var notAncient = !isGhostLs247 && (hasLiveAud || hasSfuSubU || !isNonHostSpk || !ssIsPeerTrulyStale(d.id, pd.lastSeen, maxAgeMs));
             if (notAncient) {
               var _authCoList = (ssState.activeRoom && Array.isArray(ssState.activeRoom.cohostPeerIds)) ? ssState.activeRoom.cohostPeerIds : [];
               if (ssState.activeRoom && ssState.activeRoom.hostPeerId === d.id) {
@@ -1646,7 +1650,7 @@
             if (lsSigNow !== ssState._lastLsSyncSig) {
               ssState._pendingLsSyncPayload = { listenerCount: lsCntH, listenersPreview: lsPrev, sig: lsSigNow };
               if (!ssState._lsSyncTimer) {
-                var waitLsMs = (!ssState._lastLsSyncAt || (Date.now() - ssState._lastLsSyncAt) > 10000) ? 1500 : 10000;
+                var waitLsMs = (!ssState._lastLsSyncAt || (Date.now() - ssState._lastLsSyncAt) > 25000) ? 2000 : 25000;
                 ssState._lsSyncTimer = setTimeout(function() {
                   ssState._lsSyncTimer = null;
                   var payL = ssState._pendingLsSyncPayload;
@@ -2092,6 +2096,7 @@
     }
     var _meRh = ssGetMyIdentity();
     var _safeRhPhoto = (_meRh && _meRh.photo && _meRh.photo.length < 35000) ? _meRh.photo : "";
+    ssState._wroteParticipantDoc = true;
     db.collection(ROOT_COL).doc(SS_COL).collection("items").doc(ssState.activeRoomId)
       .collection("participants").doc(ssState.myPeerId)
       .set({
@@ -2160,6 +2165,7 @@
       }
       ssState.handRaised = false;
       ssState.myMediaSessionId = "ms_" + Date.now();
+      ssState._wroteParticipantDoc = true;
       ssSyncNativeSessionMeta();
       return roomRef.collection("participants").doc(ssState.myPeerId).set({
         role: targetRole,
@@ -2299,6 +2305,7 @@
       if (ssState.sfuActive) ssSyncSfuTracks();
     } else {
       delete ssState._explicitListenerIds[targetPeerId];
+      if (ssState._explicitLeftIds) delete ssState._explicitLeftIds[targetPeerId];
       if (ssState.participants && ssState.participants[targetPeerId]) {
         var _oldR0 = ssState.participants[targetPeerId].role;
         ssState.participants[targetPeerId]._prevRoleWasStage = (_oldR0 === "speaker" || _oldR0 === "cohost");
@@ -2560,7 +2567,7 @@
         '<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">' +
           '<div>' +
             '<div style="font-size:16px; font-weight:800; color:#FEF08A;">' + ssEsc(p.name) + '</div>' +
-            '<div style="font-size:11.5px; color:rgba(255,249,236,0.75);">वर्तमान भूमिका: ' + (isTargetHost ? "सूत्रधार" : (isTargetCo ? "सह-सूत्रधार" : (isTargetSpeaker ? "काव्य-वाचक" : "श्रोता"))) + (!p.sfuActive ? ' • <span style="color:#FDE047;">पुराना ऐप वर्ज़न</span>' : ' • <span style="color:#86EFAC;">नया SFU ✓</span>') + '</div>' +
+            '<div style="font-size:11.5px; color:rgba(255,249,236,0.75);">वर्तमान भूमिका: ' + (isTargetHost ? "सूत्रधार" : (isTargetCo ? "सह-सूत्रधार" : (isTargetSpeaker ? "काव्य-वाचक" : "श्रोता"))) + (isTargetListener ? ' • <span style="color:#86EFAC;">🎧 श्रोता-कक्ष</span>' : (p.sfuActive ? ' • <span style="color:#86EFAC;">SFU सजीव ✓</span>' : ' • <span style="color:#FDE047;">बैकअप ऑडियो</span>')) + '</div>' +
           '</div>' +
           '<button type="button" class="ss-hdr-pill" onclick="ssCloseActionSheet()">✕</button>' +
         '</div>' +
@@ -3468,7 +3475,7 @@
       var updRm = Object.assign({}, curRm, { volume: v });
       ssState.activeRoom.roomMusic = updRm;
       clearTimeout(ssState._musVolSyncTmr);
-      ssState._musVolSyncTmr = setTimeout(function() { ssBroadcastRoomMusic(updRm); }, 380);
+      ssState._musVolSyncTmr = setTimeout(function() { ssBroadcastRoomMusic(updRm); }, 1200);
     }
     ssApplyDynamicRoomMusicVolume();
   };
@@ -3802,7 +3809,7 @@
       try { localStorage.setItem("kc_ss_last_stage_room", roomId); } catch (eLsLv) {}
     }
     var _lsCntLeaving = Number((roomMeta && roomMeta.listenerCount) || 0);
-    var _isPureEdgeListener = (!_wasStageLeaving && _lsCntLeaving >= 100 && !ssState.handRaised);
+    var _isPureEdgeListener = (!_wasStageLeaving && _lsCntLeaving >= 100 && !ssState.handRaised && !ssState._wroteParticipantDoc);
     if (db && roomId && myPid && !_isPureEdgeListener) {
       // Single atomic KV cleanup happens in POST /sfu/room/leave below (avoids 2ms double-write race on Cloudflare KV!).
       if (ssState.activeRoom && ssState.activeRoom.stageSpeakers && ssState.activeRoom.stageSpeakers[myPid]) {
@@ -3888,6 +3895,7 @@
     ssState._escalateToSpeakerListeners = null;
     ssState.muted = true;
     ssState.handRaised = false;
+    ssState._wroteParticipantDoc = false;
     ssState.stageInvite = null;
     ssState.participants = {};
     ssState.openDrawer = "";

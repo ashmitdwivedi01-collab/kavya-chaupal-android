@@ -396,6 +396,7 @@
       if (hiRow) hiRow.style.display = (pil === "urdu") ? "none" : "flex";
       if (urRow) urRow.style.display = (pil === "hindi") ? "none" : "flex";
     }
+    if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
   }
 
   window.kcApplyProsodyPillarFilter = applyPillarFilterToGanakaUI;
@@ -789,10 +790,11 @@
             }
           });
           if (_EXTRA_VACHIK_IDS_2579.length) {
-            var mOpt = sel.querySelector('optgroup[label*="मापनी-युक्त"]');
+            var mOpt = sel.querySelector('optgroup[label*="अन्य वाचिक"]') || sel.querySelector('optgroup[label*="17 मापनी"]') || sel.querySelector('optgroup[label*="मापनी-युक्त"]');
             if (!mOpt && Array.isArray(sel._kcAllOptgroups2555)) {
               var foundM = sel._kcAllOptgroups2555.find(function(it) {
-                return it && it.node && String(it.node.label || "").indexOf("मापनी-युक्त") !== -1;
+                var lbM = (it && it.node) ? String(it.node.label || "") : "";
+                return lbM.indexOf("अन्य वाचिक") !== -1 || lbM.indexOf("17 मापनी") !== -1 || lbM.indexOf("मापनी-युक्त") !== -1;
               });
               if (foundM) mOpt = foundM.node;
             }
@@ -812,7 +814,8 @@
             state.matraTargetChhand = _savedTgt2579;
             if (typeof window.kcApplyProsodyPillarFilter === "function") window.kcApplyProsodyPillarFilter();
             if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
-          } else if (sel._kcAllOptgroups2555 && vOpt.parentNode === sel) {
+          }
+          if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI(); else if (sel._kcAllOptgroups2555 && vOpt.parentNode === sel) {
             if (typeof window.kcApplyProsodyPillarFilter === "function") window.kcApplyProsodyPillarFilter();
           }
         }

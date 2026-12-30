@@ -364,7 +364,9 @@
     if (typeof window.kcApplyProsodyPillarFilter === "function") window.kcApplyProsodyPillarFilter();
     var sel = document.getElementById("matra-target-select");
     if (sel) sel.value = "auto";
+    if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
     if (typeof window.updateMatraResultsOnly === "function") window.updateMatraResultsOnly(true);
+    if (typeof window.kcRefreshLiveRuknBar2542 === "function") window.kcRefreshLiveRuknBar2542();
     if (typeof showToast === "function") showToast("🎵 अवनीश त्रिपाठी का नवगीत लोड हुआ — बंध-शिल्प व पूर्व-मात्रा समांत जाँच देखें ✓");
   };
 

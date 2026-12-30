@@ -611,12 +611,21 @@
     ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
 
     var canSystemShare = !!(navigator.mediaDevices && typeof navigator.mediaDevices.getDisplayMedia === "function");
-    var poems = (window.state && Array.isArray(state.poems)) ? state.poems.slice(0, 35) : [];
-    var poemOpts = '<option value="">— कविता चुनें —</option>' + poems.map(function(p) {
-      var safeT = String(p.title || "रचना").replace(/[<>&"]/g, "");
-      var safeP = String(p.poet || "").replace(/[<>&"]/g, "");
-      return '<option value="' + encodeURIComponent(p.id) + '">' + safeT + (safeP ? (' (' + safeP + ')') : '') + '</option>';
-    }).join("");
+    var allPoemsSs = (window.state && Array.isArray(state.poems)) ? state.poems : [];
+    var buildSsPoemOpts = function(qRaw) {
+      var q = String(qRaw || "").trim();
+      var list = q ? allPoemsSs.filter(function(p) {
+        if (!p) return false;
+        var hay = String(p.title || "") + " " + String(p.poet || "") + " " + String(p.genre || "");
+        return (typeof window.kcSmartHindiMatch === "function") ? window.kcSmartHindiMatch(hay, q) : (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1);
+      }) : allPoemsSs;
+      return '<option value="">— कविता चुनें (' + list.length + ') —</option>' + list.slice(0, 120).map(function(p) {
+        var safeT = String(p.title || "रचना").replace(/[<>&"]/g, "");
+        var safeP = String(p.poet || "").replace(/[<>&"]/g, "");
+        return '<option value="' + encodeURIComponent(p.id) + '">' + safeT + (safeP ? (' (' + safeP + ')') : '') + '</option>';
+      }).join("");
+    };
+    var poemOpts = buildSsPoemOpts("");
 
     ov.innerHTML =
       '<div class="kc-ss-hub-card">' +
@@ -636,7 +645,8 @@
           '<input type="file" id="kc-ss-file-inp" accept="image/*" style="display:none;" />' +
         '</label>' +
         '<div style="padding:10px 12px;border-radius:14px;background:#FFFDF7;border:1.5px solid rgba(217,119,6,0.35);margin-bottom:8px;">' +
-          '<div style="font-size:13px;font-weight:800;color:#7B1620;margin-bottom:6px;">📜 कविता लाइव स्क्रीन पर शेयर करें</div>' +
+          '<div style="font-size:13px;font-weight:800;color:#7B1620;margin-bottom:6px;">📜 कविता लाइव स्क्रीन पर शेयर करें (कुल ' + allPoemsSs.length + ')</div>' +
+          '<input type="search" id="kc-ss-poem-search" placeholder="🔍 कविता या कवि का नाम खोजें…" style="width:100%;box-sizing:border-box;padding:7px 10px;border-radius:10px;border:1px solid #D97706;background:#FFF;font-size:12.5px;margin-bottom:6px;" />' +
           '<div style="display:flex;gap:6px;">' +
             '<select id="kc-ss-poem-sel" style="flex:1;padding:8px;border-radius:10px;border:1px solid #D97706;background:#FFF;font-size:12.5px;">' + poemOpts + '</select>' +
             '<button type="button" id="kc-ss-poem-go" style="padding:8px 13px;border-radius:10px;border:none;background:#7B1620;color:#FFF8EB;font-size:12px;font-weight:800;cursor:pointer;">शेयर करें</button>' +
@@ -699,6 +709,16 @@
       };
     }
 
+    var poemSearchInp = ov.querySelector("#kc-ss-poem-search");
+    if (poemSearchInp) {
+      poemSearchInp.oninput = function() {
+        var selP = ov.querySelector("#kc-ss-poem-sel");
+        if (selP) {
+          selP.innerHTML = buildSsPoemOpts(poemSearchInp.value);
+          if (poemSearchInp.value.trim() && selP.options.length > 1) selP.selectedIndex = 1;
+        }
+      };
+    }
     var poemGo = ov.querySelector("#kc-ss-poem-go");
     if (poemGo) {
       poemGo.onclick = function() {

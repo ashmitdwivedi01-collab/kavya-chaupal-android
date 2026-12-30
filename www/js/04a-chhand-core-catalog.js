@@ -814,6 +814,105 @@
       example: "साजि चतुरंग सैन अंग में उमंग धारि, सरजा सिवाजी जंग जीतन चलत हैं।\nभूषन भनत नाद बिहद नगारन के, नदी नद मद गैबरन के रलत हैं॥",
       poet: "महाकवि भूषण",
       extraExamples: [{ text: "ऊँचे घोर मन्दर के अन्दर रहन वारी, ऊँचे घोर मन्दर के अन्दर रहाती हैं।\nकन्द मूल भोग करैं कन्द मूल भोग करैं, तीन बेर खातीं ते वे तीन बेर खाती हैं॥", poet: "महाकवि भूषण" }]
+    },
+    {
+      id: "v_vidyunmala", name: "विद्युन्माला छंद (शुद्ध वर्णिक • 8 वर्ण)", varnaCount: 8,
+      ganaFormula: "मगण + मगण + गा + गा (4 + 4 यति)", laghuGuruStr: "गा गा गा • गा गा गा • गा गा",
+      pattern12: "22222222",
+      def: "विद्युन्माला 8 वर्णों का प्रसिद्ध सम वर्णिक छंद है जिसमें सभी आठ वर्ण गुरु (गा) होते हैं और 4-4 वर्ण पर यति होती है।",
+      distinction: "सभी आठों वर्ण गुरु (२२२२ २२२२) • समतुल्य उर्दू बह्र: बह्र-ए-मुतदारिक मुसम्मन मक़्तूअ (फ़ेलुन × 4)।",
+      example: "आओ प्यारे, गाओ गाना,\nप्यारा न्यारा, मेरा नाना।",
+      poet: "शास्त्रीय विद्युन्माला उदाहरण"
+    },
+    {
+      id: "v_champakmala", name: "चम्पकमाला / रुक्मवती छंद (शुद्ध वर्णिक • 10 वर्ण)", varnaCount: 10,
+      ganaFormula: "भगण + मगण + सगण + गा (5 + 5 यति)", laghuGuruStr: "गा ल ल • गा गा गा • ल ल गा • गा",
+      pattern12: "2112221122",
+      def: "चम्पकमाला (रुक्मवती) 10 वर्णों का मधुर सम वर्णिक छंद है—प्रत्येक चरण में भगण, मगण, सगण और एक गुरु तथा 5-5 पर यति होती है।",
+      distinction: "10 वर्णों में 5+5 यति व २ ११ २२ २ ११ २२ लय इसकी स्पष्ट पहचान है।",
+      example: "सुन्दर शोभा, पावन बेला,\nअम्बर फैला, चाँद अकेला।",
+      poet: "शास्त्रीय चम्पकमाला उदाहरण"
+    },
+    {
+      id: "v_rathoddhata", name: "रथोद्धता छंद (शुद्ध वर्णिक • 11 वर्ण)", varnaCount: 11,
+      ganaFormula: "रगण + नगण + रगण + ल + गा", laghuGuruStr: "गा ल गा • ल ल ल • गा ल गा • ल गा",
+      pattern12: "21211121212",
+      def: "रथोद्धता 11 वर्णों का ओजस्वी संस्कृत-हिन्दी सम वर्णिक छंद है—प्रत्येक चरण में रगण, नगण, रगण तथा अंत में लघु-गुरु होते हैं।",
+      distinction: "आदि रगण (२१२) के बाद नगण (१११) और फिर रगण (२१२) + १२।",
+      example: "रात्परैर्नरलगै रथोद्धता।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_swagata", name: "स्वागता छंद (शुद्ध वर्णिक • 11 वर्ण)", varnaCount: 11,
+      ganaFormula: "रगण + नगण + भगण + गा + गा", laghuGuruStr: "गा ल गा • ल ल ल • गा ल ल • गा गा",
+      pattern12: "21211121122",
+      def: "स्वागता 11 वर्णों का ललित सम वर्णिक छंद है—रगण, नगण, भगण और अंत में दो गुरु (गा गा)।",
+      distinction: "रथोद्धता से अंतर केवल 9वें व 10वें वर्ण में है (स्वागता का अंत २११२२ होता है)।",
+      example: "स्वागतेति रनभाद्गुरुयुग्मम्।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_shalini", name: "शालिनी छंद (शुद्ध वर्णिक • 11 वर्ण)", varnaCount: 11,
+      ganaFormula: "मगण + तगण + तगण + गा + गा (4 + 7 यति)", laghuGuruStr: "गा गा गा • गा गा ल • गा गा ल • गा गा",
+      pattern12: "22222122122",
+      def: "शालिनी 11 वर्णों का अत्यंत गरिमामय सम वर्णिक छंद है—प्रारंभ में पाँच गुरु (मगण + तगण), फिर तगण और दो गुरु तथा 4 व 7 वर्ण पर यति होती है।",
+      distinction: "आरंभ के लगातार 5 गुरु वर्ण (२२२२२) और 4+7 यति इसकी अचूक पहचान हैं।",
+      example: "मात्तौ गौ चेच्छालिनी वेदलोकैः।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_tamaras", name: "तामरस छंद (शुद्ध वर्णिक • 12 वर्ण)", varnaCount: 12,
+      ganaFormula: "नगण + जगण + जगण + यगण", laghuGuruStr: "ल ल ल • ल गा ल • ल गा ल • ल गा गा",
+      pattern12: "111121121122",
+      def: "तामरस 12 वर्णों का कोमल सम वर्णिक छंद है—नगण, दो जगण और अंत में यगण।",
+      distinction: "आरंभ में चार लघु वर्ण (११११) और अंत में यगण (१२२)।",
+      example: "इह वद तामरसं नजजाद्यः।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_praharsini", name: "प्रहर्षिणी छंद (शुद्ध वर्णिक • 13 वर्ण)", varnaCount: 13,
+      ganaFormula: "मगण + नगण + जगण + रगण + गा (3 + 10 यति)", laghuGuruStr: "गा गा गा • ल ल ल • ल गा ल • गा ल गा • गा",
+      pattern12: "2221111212122",
+      def: "प्रहर्षिणी 13 वर्णों का प्रफुल्ल सम वर्णिक छंद है—मगण, नगण, जगण, रगण और अंत में गुरु तथा 3 व 10 पर यति होती है।",
+      distinction: "प्रथम तीन गुरु (२२२) पर यति और उसके तुरंत बाद चार लघु (११११)।",
+      example: "म्नाौ ज्रौ गस्त्रिदशयतिः प्रहर्षिणीयम्।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_ruchira", name: "रुचिरा छंद (शुद्ध वर्णिक • 13 वर्ण)", varnaCount: 13,
+      ganaFormula: "जगण + भगण + सगण + जगण + गा (4 + 9 यति)", laghuGuruStr: "ल गा ल • गा ल ल • ल ल गा • ल गा ल • गा",
+      pattern12: "1212111121212",
+      def: "रुचिरा 13 वर्णों का चपल-सुन्दर सम वर्णिक छंद है—जगण, भगण, सगण, जगण और गुरु तथा 4 व 9 वर्ण पर यति होती है।",
+      distinction: "प्रहर्षिणी से भिन्न, इसका आरंभ जगण (१२१) से होता है और मध्य में चार लघु आते हैं।",
+      example: "जभौ सजौ गिति रुचिरा चतुर्ग्रहैः।",
+      poet: "शास्त्रीय लक्षण-श्लोक"
+    },
+    {
+      id: "v_kirit_savaiya", name: "किरीट सवैया (शुद्ध वर्णिक • 24 वर्ण)", varnaCount: 24,
+      ganaFormula: "भगण × 8 (भानस × 8 = 24 वर्ण)", laghuGuruStr: "गा ल ल × 8 (२११ × 8)",
+      pattern12: "211211211211211211211211",
+      def: "किरीट सवैया 24 वर्णों का अत्यंत प्रसिद्ध सवैया भेद है जिसमें आठों गण भगण (२११) होते हैं।",
+      distinction: "मत्तगयन्द (7 भगण + 2 गुरु = 23 वर्ण) के स्थान पर इसमें पूरे 8 भगण (24 वर्ण) होते हैं।",
+      example: "कानन दै अँगुरी रहिबो जबही मुरली धुनि मंद बजैहै।",
+      poet: "किरीट सवैया मानक विधान"
+    },
+    {
+      id: "v_durmil_savaiya", name: "दुर्मिल सवैया (शुद्ध वर्णिक • 24 वर्ण)", varnaCount: 24,
+      ganaFormula: "सगण × 8 (सलगा × 8 = 24 वर्ण)", laghuGuruStr: "ल ल गा × 8 (११२ × 8)",
+      pattern12: "112112112112112112112112",
+      def: "दुर्मिल सवैया 24 वर्णों का अत्यंत गेय सवैया भेद है जिसमें आठों गण सगण (११२) होते हैं।",
+      distinction: "पुर तें निकसी रघुबीर बधू — गोस्वामी तुलसीदास का कालजयी दुर्मिल सवैया।",
+      example: "पुर तें निकसी रघुबीर बधू, धरि धीर दए मग में डग द्वै।\nझलकी भरि भाल कनी जल की, पुट सूखि गए मधुराधर वै॥",
+      poet: "गोस्वामी तुलसीदास (कवितावली)"
+    },
+    {
+      id: "v_arbind_savaiya", name: "अरविन्द / लवंगलता सवैया (शुद्ध वर्णिक • 25 वर्ण)", varnaCount: 25,
+      ganaFormula: "भगण × 8 + ल (25 वर्ण)", laghuGuruStr: "गा ल ल × 8 + ल",
+      pattern12: "2112112112112112112112111",
+      def: "अरविन्द सवैया 25 वर्णों का सवैया भेद है जिसमें 8 भगण (२११) के बाद एक लघु वर्ण (ल) आता है।",
+      distinction: "किरीट सवैया (24 वर्ण) के अंत में एक लघु वर्ण जुड़ने से 25 वर्ण का अरविन्द सवैया बनता है।",
+      example: "कानन पावन जीवन मोहन सावन कोमल नूतन सुन्दरहि,\nगावत नाचत खेलत डोलत बोलत शीतल कोमल मानसहि।",
+      poet: "शास्त्रीय सवैया विधान"
     }
   ];
 
@@ -981,6 +1080,43 @@
       primaryEx: { text: "क्यों दवा नशा बनी, यही बना बड़ा सवाल,\nघर कुटुम्ब छोड़ लोग, फेसबुक रहे सँभाल।", poet: "मानक वाचिक उदाहरण" },
       extraEx: [{ text: "नेह दीप आज बाल, पाप ताप दूर टाल,\nसत्य राह नित्य साध, प्रेम गीत आज गात।", poet: "मानक वाचिक उदाहरण" }]
     },
+    // ===== [v247] अतिरिक्त प्रामाणिक मापनी-युक्त हिंदी छंद ↔ समतुल्य उर्दू बहरें =====
+    { id: "m_vachik_totak", hindiName: "वाचिक तोटक छंद (मापनी-युक्त • 16 मात्रा)", urduName: "बह्र-ए-मुतदारिक मुसम्मन मख़बून", arkan: "सलगा × 4 • फ़इलुन × 4", pattern: "112112112112", display: "११२  ११२  ११२  ११२", groups: [3,3,3,3], matra: 16, rule: "चार बार ११२ (16 मात्राएँ) — संस्कृत तोटक का वाचिक मात्रिक रूप।",
+      primaryEx: { text: "मृदु गान सुना मन मोहत है,\nनव जीवन ज्योति जगावत है।", poet: "मानक वाचिक तोटक उदाहरण" }
+    },
+    { id: "m_vachik_vidyunmala", hindiName: "वाचिक विद्युन्माला / चपला छंद (मापनी-युक्त • 16 मात्रा)", urduName: "बह्र-ए-मुतदारिक मुसम्मन मक़्तूअ", arkan: "गागा × 4 • फ़ेलुन × 4", pattern: "22222222", display: "२२  २२  २२  २२", groups: [2,2,2,2], matra: 16, urduOnlyAllGuru: true, rule: "आठ गुरु / चार फ़ेलुन (16 मात्राएँ) — विद्युन्माला वर्णवृत्त का समतुल्य वाचिक रूप।",
+      primaryEx: { text: "आओ प्यारे गाओ गाना,\nप्यारा न्यारा मेरा नाना।", poet: "मानक विद्युन्माला उदाहरण" }
+    },
+    { id: "m_chandramani", hindiName: "चन्द्रमणि / त्रोटक छंद (मापनी-युक्त • 12 मात्रा)", urduName: "बह्र-ए-मुतदारिक मुसद्दस मख़बून", arkan: "सलगा × 3 • फ़इलुन × 3", pattern: "112112112", display: "११२  ११२  ११२", groups: [3,3,3], matra: 12, rule: "तीन बार ११२ (12 मात्राएँ)।",
+      primaryEx: { text: "मन में मृदु राग जगे,\nनव नेह प्रदीप लगे।", poet: "मानक चन्द्रमणि उदाहरण" }
+    },
+    { id: "m_madhavi", hindiName: "माधवी छंद (मापनी-युक्त • 16 मात्रा)", urduName: "बह्र-ए-रमल मुसद्दस अबतर", arkan: "गालगागा × 2 + गा • फ़ाइलातुन × 2 + फ़ा", pattern: "212221222", display: "२१२२  २१२२  २", groups: [4,4,1], matra: 16, rule: "दो बार २१२२ तथा अंत में गुरु (16 मात्राएँ)।",
+      primaryEx: { text: "चाँदनी में ज़िन्दगी में शाम,\nरोशनी में आशिकी में नाम।", poet: "मानक माधवी उदाहरण" }
+    },
+    { id: "m_lalita", hindiName: "ललिता छंद (मापनी-युक्त • 23 मात्रा)", urduName: "बह्र-ए-रमल मुसम्मन अबतर", arkan: "गालगागा × 3 + गा • फ़ाइलातुन × 3 + फ़ा", pattern: "2122212221222", display: "२१२२  २१२२  २१२२  २", groups: [4,4,4,1], matra: 23, rule: "तीन बार २१२२ तथा अंत में गुरु (23 मात्राएँ)।",
+      primaryEx: { text: "आदमी की हर कहानी भूल कर देखा,\nआज हमने इश्क़ को पहचान कर देखा।", poet: "मानक ललिता उदाहरण" }
+    },
+    { id: "m_vilas_chhand", hindiName: "विलास छंद (मापनी-युक्त • 25 मात्रा)", urduName: "बह्र-ए-रमल मुसम्मन मक़्तूअ", arkan: "गालगागा × 3 + गागा • फ़ाइलातुन × 3 + फ़ेलुन", pattern: "21222122212222", display: "२१२२  २१२२  २१२२  २२", groups: [4,4,4,2], matra: 25, rule: "तीन बार २१२२ तथा अंत में दो गुरु (25 मात्राएँ)।",
+      primaryEx: { text: "आसमाँ में आदमी में चाँदनी में सपना,\nकारवाँ में बेख़ुदी में रोशनी में अपना।", poet: "मानक विलास उदाहरण" }
+    },
+    { id: "m_nishani_maapni", hindiName: "निशानी छंद (मापनी-युक्त • 23 मात्रा)", urduName: "बह्र-ए-हज़ज मुसम्मन अबतर", arkan: "लगागागा × 3 + गा • मफ़ाईलुन × 3 + फ़ा", pattern: "1222122212222", display: "१२२२  १२२२  १२२२  २", groups: [4,4,4,1], matra: 23, rule: "तीन बार १२२२ तथा अंत में गुरु (23 मात्राएँ)।",
+      primaryEx: { text: "ज़माने में ज़माने में ज़माने में शाम,\nख़यालों में ख़यालों में ख़यालों में नाम।", poet: "मानक निशानी उदाहरण" }
+    },
+    { id: "m_hem_chhand", hindiName: "हेम / सुप्रिया छंद (मापनी-युक्त • 25 मात्रा)", urduName: "बह्र-ए-हज़ज मुसम्मन मक़्तूअ", arkan: "लगागागा × 3 + गागा • मफ़ाईलुन × 3 + फ़ेलुन", pattern: "12221222122222", display: "१२२२  १२२२  १२२२  २२", groups: [4,4,4,2], matra: 25, rule: "तीन बार १२२२ तथा अंत में दो गुरु (25 मात्राएँ)।",
+      primaryEx: { text: "ज़माने में ज़माने में ज़माने में सपना,\nख़यालों में ख़यालों में ख़यालों में अपना।", poet: "मानक हेम उदाहरण" }
+    },
+    { id: "m_chanchari", hindiName: "चञ्चरी / विलासिनी छंद (मापनी-युक्त • 26 मात्रा)", urduName: "बह्र-ए-हज़ज मुसम्मन महज़ूफ़", arkan: "लगागागा × 3 + लगागा • मफ़ाईलुन × 3 + फ़ऊलुन", pattern: "122212221222122", display: "१२२२  १२२२  १२२२  १२२", groups: [4,4,4,3], matra: 26, rule: "तीन बार १२२२ तथा अंत में १२२ (26 मात्राएँ)।",
+      primaryEx: { text: "ज़माने में ज़माने में ज़माने में सफ़र है,\nख़यालों में ख़यालों में ख़यालों में नज़र है।", poet: "मानक चञ्चरी उदाहरण" }
+    },
+    { id: "m_geetmala", hindiName: "गीतमाला छंद (मापनी-युक्त • 24 मात्रा)", urduName: "बह्र-ए-मदीद मुसम्मन सालिम", arkan: "(गालगागा • गालगा) × 2 • (फ़ाइलातुन फ़ाइलुन) × 2", pattern: "21222122122212", display: "२१२२  २१२  २१२२  २१२", groups: [4,3,4,3], matra: 24, rule: "२१२२ २१२ की दो आवृत्तियाँ (24 मात्राएँ)।",
+      primaryEx: { text: "आदमी में चाँदनी ज़िन्दगी में चाँदनी,\nबेख़ुदी में रोशनी आशिकी में रोशनी।", poet: "मानक गीतमाला उदाहरण" }
+    },
+    { id: "m_vasantika", hindiName: "वासन्तिका छंद (मापनी-युक्त • 24 मात्रा)", urduName: "बह्र-ए-तवील मुसम्मन सालिम", arkan: "(लगागा • लगागागा) × 2 • (फ़ऊलुन मफ़ाईलुन) × 2", pattern: "12212221221222", display: "१२२  १२२२  १२२  १२२२", groups: [3,4,3,4], matra: 24, rule: "१२२ १२२२ की दो आवृत्तियाँ (24 मात्राएँ)।",
+      primaryEx: { text: "सफ़र में ज़माने में हवा में कहानी है,\nशहर में ख़यालों में नज़र में जवानी है।", poet: "मानक वासन्तिका उदाहरण" }
+    },
+    { id: "m_deepika", hindiName: "दीपिका छंद (मापनी-युक्त • 24 मात्रा)", urduName: "बह्र-ए-बसीत मुसम्मन सालिम", arkan: "(गागालगा • गालगा) × 2 • (मुस्तफ़इलुन फ़ाइलुन) × 2", pattern: "22122122212212", display: "२२१२  २१२  २२१२  २१२", groups: [4,3,4,3], matra: 24, rule: "२२१२ २१२ की दो आवृत्तियाँ (24 मात्राएँ)।",
+      primaryEx: { text: "आँखें हसीं आसमाँ यादें हसीं आसमाँ,\nबातें नहीं कारवाँ साँसें नहीं कारवाँ।", poet: "मानक दीपिका उदाहरण" }
+    },
     // ===== मुरक़्क़ब एवं मुज़ाहिफ़ उर्दू बहरें =====
     { id: "ub_ramal_makhbun", hindiName: "मिश्रित मापनी (२१२२ ११२२ ११२२ २२)", urduName: "बह्र-ए-रमल मुसम्मन मख़बून महज़ूफ़", arkan: "फ़ाइलातुन • फ़इलातुन × 2 + फ़ेलुन", pattern: "21221122112222", display: "२१२२  ११२२  ११२२  २२", groups: [4,4,4,2], matra: 23, rule: "उर्दू ग़ज़ल की सर्वाधिक लोकप्रिय मख़बून बहर।",
       primaryEx: { text: "हमको मालूम है जन्नत की हक़ीक़त लेकिन,\nदिल के ख़ुश रखने को ग़ालिब ये ख़याल अच्छा है।", poet: "मिर्ज़ा ग़ालिब" },
@@ -1020,6 +1156,78 @@
     }
   ];
   window.KC_UNIVERSAL_MAAPNI_METERS = UNIVERSAL_MAAPNI_METERS;
+
+  // [v247 BIDIRECTIONAL HINDI CHHAND <-> URDU BAHAR BRIDGE + PATHSHALA AUTO-SYNC]:
+  if (Array.isArray(window.MATRIK_CHHAND_DATA)) {
+    UNIVERSAL_MAAPNI_METERS.forEach(function(um) {
+      if (!um || !um.id || um.id.indexOf("ub_") === 0) return;
+      if (!window.MATRIK_CHHAND_DATA.some(function(x) { return x && x.id === um.id; })) {
+        window.MATRIK_CHHAND_DATA.push({
+          id: um.id,
+          name: um.hindiName,
+          sub: (um.display || "") + " • " + (um.matra || "") + " मात्रा • उर्दू समतुल्य: " + (um.urduName || ""),
+          maapniType: "maapni_yukt",
+          maapniLabel: (um.display || "") + "  (" + (um.arkan || "") + ")",
+          maapniPattern: um.pattern || "",
+          def: (um.hindiName || "") + " — समतुल्य उर्दू बह्र: " + (um.urduName || "") + "।",
+          rule: um.rule || "",
+          workText: (um.primaryEx && um.primaryEx.text) || "",
+          poet: (um.primaryEx && um.primaryEx.poet) || ""
+        });
+      }
+    });
+    var _extraMukt247 = [
+      { id: "m_mahiya", name: "माहिया छंद (अर्द्धसम मात्रिक • 12, 10, 12 मात्रा)", sub: "3 पंक्तियाँ • पंक्ति 1 व 3 समतुकांत (12 मात्रा), मध्य पंक्ति 10 मात्रा", maapniType: "maapni_mukt", def: "पंजाब से हिन्दी में आया अत्यंत लोकप्रिय त्रिपदी छंद—पहली और तीसरी पंक्ति 12-12 मात्रा (समतुकांत) तथा बीच की दूसरी पंक्ति 10 मात्रा की होती है।", rule: "3 पंक्तियाँ: 12 + 10 + 12 = 34 मात्राएँ • पंक्ति 1 व 3 में तुक अनिवार्य।", workText: "आँगन में दीप जले,\nनव भोर सुहानी,\nसपने हर रोज़ खिले।", poet: "मानक माहिया छंद" },
+      { id: "m_upagiti", name: "उपगीति छंद (आर्या-वर्ग • 12, 15, 12, 15 = 54 मात्रा)", sub: "अर्द्धसम मात्रिक • चारों चरणों में 12, 15, 12, 15 मात्रा", maapniType: "maapni_mukt", def: "आर्या जाति का मधुर भेद—प्रथम व तृतीय चरण 12-12 तथा द्वितीय व चतुर्थ चरण 15-15 मात्राओं के होते हैं।", rule: "12 + 15 (27) तथा 12 + 15 (27) = कुल 54 मात्राएँ।", workText: "मन में दीप जलाओ,\nदूर करो अब मन का तिमिर,\nप्रेम सुधा बरसाओ,\nसुन्दर जीवन पाओ सहज।", poet: "आचार्य पिंगल विधान" },
+      { id: "m_geeti", name: "गीति छंद (आर्या-वर्ग • 12, 18, 12, 18 = 60 मात्रा)", sub: "अर्द्धसम मात्रिक • चारों चरणों में 12, 18, 12, 18 मात्रा", maapniType: "maapni_mukt", def: "आर्या जाति का विस्तारित रूप—प्रथम व तृतीय चरण 12-12 तथा द्वितीय व चतुर्थ चरण 18-18 मात्राओं के होते हैं।", rule: "12 + 18 (30) तथा 12 + 18 (30) = कुल 60 मात्राएँ।", workText: "मन में दीप जलाओ,\nदूर करो अब मन का तिमिर घना,\nप्रेम सुधा बरसाओ,\nजग में सदा हो यह मधुर उजास।", poet: "आचार्य पिंगल विधान" },
+      { id: "m_udgiti", name: "उद्गीति छंद (आर्या-वर्ग • 12, 15, 12, 18 = 57 मात्रा)", sub: "विषम-अर्द्धसम मात्रिक • आर्या का विपर्यस्त रूप (12, 15, 12, 18)", maapniType: "maapni_mukt", def: "आर्या का उलटा जाति छंद—द्वितीय चरण 15 और चतुर्थ चरण 18 मात्रा का होता है।", rule: "12 + 15 (27) तथा 12 + 18 (30) = कुल 57 मात्राएँ।", workText: "मन में दीप जलाओ,\nदूर करो अब मन का तिमिर,\nप्रेम सुधा बरसाओ,\nजग में सदा हो यह मधुर उजास।", poet: "आचार्य पिंगल विधान" },
+      { id: "m_arya", name: "आर्या छंद (अर्द्धसम मात्रिक • 12, 18, 12, 15 = 57 मात्रा)", sub: "शास्त्रीय जाति छंद • प्रथम अर्धाली 30 (12+18) व द्वितीय अर्धाली 27 (12+15)", maapniType: "maapni_mukt", def: "आचार्य पिंगल व केदारभट्ट का प्रसिद्ध जाति छंद—प्रथम व तृतीय पाद 12-12, द्वितीय 18 तथा चतुर्थ पाद 15 मात्रा का होता है।", rule: "12 + 18 (30) तथा 12 + 15 (27) = कुल 57 मात्राएँ।", workText: "यस्याः पादे प्रथमे द्वादशमात्रास्तथा तृतीयेऽपि।\nअष्टादश द्वितीये चतुर्थके पञ्चदश साऽऽर्या॥", poet: "शास्त्रीय लक्षण-श्लोक" },
+      { id: "m_ahir", name: "अहीर / आभीर छंद (मापनी-मुक्त सम मात्रिक • 11 मात्रा)", sub: "11 मात्रा प्रति चरण • चरणांत जगण (१ २ १) अनिवार्य", maapniType: "maapni_mukt", def: "11 मात्राओं का लघु व प्रवाहमय सम मात्रिक छंद जिसके प्रत्येक चरण के अंत में जगण (१ २ १) होता है।", rule: "प्रत्येक चरण में 11 मात्राएँ तथा अंत में जगण (१२१) अनिवार्य।", workText: "जगत में सुख अपार,\nकरे हर मन विचार।", poet: "मानक अहीर छंद विधान" }
+    ];
+    _extraMukt247.forEach(function(em) {
+      if (!window.MATRIK_CHHAND_DATA.some(function(x) { return x && x.id === em.id; })) window.MATRIK_CHHAND_DATA.push(em);
+    });
+  }
+
+  window.kcLookupChhandBaharPair = function(patternOrId) {
+    var key = String(patternOrId || "").trim();
+    if (!key) return null;
+    var isPat = /^[12]{6,}$/.test(key);
+    var mList = Array.isArray(window.KC_UNIVERSAL_MAAPNI_METERS) ? window.KC_UNIVERSAL_MAAPNI_METERS : [];
+    var vList = Array.isArray(window.VARNIK_CHHAND_CATALOG) ? window.VARNIK_CHHAND_CATALOG : [];
+    var bList = Array.isArray(window.KC_AROOZ_BAHARS_182) ? window.KC_AROOZ_BAHARS_182 : [];
+    var mHit = null, vHit = null, bHit = null;
+    if (isPat) {
+      mHit = mList.find(function(x) { return x && x.pattern === key && x.id && x.id.indexOf("ub_") !== 0; }) || mList.find(function(x) { return x && x.pattern === key; });
+      vHit = vList.find(function(x) { return x && x.pattern12 === key && !x.isMuktVarnik; });
+      bHit = bList.find(function(x) { return x && x.pattern === key; });
+    } else {
+      mHit = mList.find(function(x) { return x && x.id === key; });
+      vHit = vList.find(function(x) { return x && x.id === key; });
+      bHit = bList.find(function(x) { return x && x.id === key; });
+      var pat = (mHit && mHit.pattern) || (vHit && vHit.pattern12) || (bHit && bHit.pattern) || "";
+      if (pat) {
+        if (!mHit) mHit = mList.find(function(x) { return x && x.pattern === pat && x.id && x.id.indexOf("ub_") !== 0; });
+        if (!vHit) vHit = vList.find(function(x) { return x && x.pattern12 === pat && !x.isMuktVarnik; });
+        if (!bHit) bHit = bList.find(function(x) { return x && x.pattern === pat; });
+      }
+    }
+    var hindiLabel = "";
+    if (mHit && mHit.id && mHit.id.indexOf("ub_") !== 0) {
+      hindiLabel = mHit.hindiName + (mHit.display ? (" • मापनी: " + mHit.display) : "");
+    } else if (vHit && vHit.name) {
+      hindiLabel = vHit.name + (vHit.ganaFormula ? (" • " + vHit.ganaFormula) : "");
+    }
+    var urduLabel = "";
+    if (bHit && bHit.name) {
+      urduLabel = bHit.name + (bHit.arkan ? (" (" + bHit.arkan + ")") : "");
+    } else if (mHit && mHit.urduName) {
+      urduLabel = mHit.urduName + (mHit.arkan ? (" (" + mHit.arkan + ")") : "");
+    }
+    if (!hindiLabel && !urduLabel) return null;
+    return { hindiLabel: hindiLabel, urduLabel: urduLabel, maapniMeter: mHit || null, varnikChhand: vHit || null, urduBahar: bHit || null };
+  };
+
 
   // Supplemental verified extra examples for Matrik Chhands that lacked them
   var MATRIK_VERIFIED_EXTRAS = {
@@ -1643,7 +1851,7 @@
       "m_gitika", "m_geeta", "m_shuddh_geeta", "m_harigitika", "m_shrigitika", "m_vachik_munishekhar", "m_vidhata"
     ]);
     var MUKT_FORCED_IDS = new Set([
-      "m_hakali", "m_manav", "m_chaupai", "m_chaupai_hindi", "m_padpadakulak", "m_kukubh_lavani", "m_sargitika", "m_doha", "m_soratha", "m_rola", "m_barvai", "m_ullala", "m_kundaliya", "m_chhappay", "m_veer_aalha"
+      "m_hakali", "m_manav", "m_chaupai", "m_chaupai_hindi", "m_padpadakulak", "m_kukubh_lavani", "m_sargitika", "m_doha", "m_soratha", "m_rola", "m_roopmala", "m_barvai", "m_ullala", "m_kundaliya", "m_chhappay", "m_veer_aalha"
     ]);
     // Insert any missing Core-17 chhands (पीयूष वर्ष/आनंद वर्धक, सुमेरु, गीता) into MATRIK_CHHAND_DATA!
     var MISSING_CORE17_DEFS = [
@@ -1689,10 +1897,16 @@
     return navHtml +
       "<div class=\"form-box\" id=\"kc-ganak-v46-box\" style=\"margin-bottom:12px;\">" +
         "<div class=\"section-head\" style=\"margin-top:0;\"><h3 class=\"section-title\">⚖️ छंद, मापनी, बह्र एवं तुकांत सुधारक</h3><span class=\"section-hint\">विशेषताएँ + सुधार</span></div>" +
-        "<div class=\"field\" style=\"margin-bottom:9px;\">" +
-          "<label style=\"display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;\"><span>जाँच व सुधार का लक्ष्य (स्वतः पहचान या विशेष छंद/विधा चुनें)</span><span id=\"kc-target-filter-cnt\" style=\"font-size:11px;color:var(--primary);font-weight:700;\"></span></label>" +
-          "<input id=\"kc-target-filter-input\" type=\"search\" placeholder=\"🔍 लक्ष्य छंद या बह्र तुरंत खोजें (जैसे: दोहा, रमल, घनाक्षरी, हज़ज)...\" oninput=\"window.kcFilterMatraTargetSelect(this.value)\" style=\"width:100%;padding:7px 10px;border-radius:10px;border:1.5px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit;font-size:12.5px;margin-bottom:6px;\" />" +
-          "<select id=\"matra-target-select\" onchange=\"state.matraTargetChhand=this.value; updateMatraResultsOnly(true)\">" +
+        "<div class=\"field\" style=\"margin-bottom:8px;\">" +
+          "<label style=\"display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:5px;\"><span>जाँच व सुधार का लक्ष्य</span><span id=\"kc-target-filter-cnt\" style=\"font-size:11px;color:var(--text-muted);font-weight:700;\"></span></label>" +
+          "<button type=\"button\" id=\"kc-target-picker-trigger\" class=\"kc-target-picker-trigger\" onclick=\"kcOpenChhandPickerModal()\">" +
+            "<span class=\"kc-target-picker-main\">" +
+              "<div id=\"kc-target-selected-lbl\" class=\"kc-target-picker-title\">✨ स्मार्ट स्वतः पहचान</div>" +
+              "<div id=\"kc-target-selected-sub\" class=\"kc-target-picker-sub\">किसी भी छन्द, मापनी या 191 उर्दू बह्र में तुरंत खोजें</div>" +
+            "</span>" +
+            "<span class=\"kc-target-picker-cta\">🔎 चुनें ▾</span>" +
+          "</button>" +
+          "<select id=\"matra-target-select\" style=\"display:none;\" aria-hidden=\"true\" onchange=\"kcOnMatraTargetSelectChange(this.value)\">" +
             "<option value=\"auto\" " + (tgt === "auto" ? "selected" : "") + ">✨ स्वतः सटीक पहचान, विशेषताएँ व सर्वांगीण सुझाव</option>" +
             "<optgroup label=\"🎯 17 मापनीयुक्त मात्रिक छंद (14 से 28 मात्रा)\">" +
               "<option value=\"m_madhumalati\" " + (tgt === "m_madhumalati" ? "selected" : "") + ">1. मधुमालती (२२१२×2 • 14 मात्रा)</option>" +
@@ -1720,6 +1934,22 @@
               "<option value=\"m_vachik_sragvini\" " + (tgt === "m_vachik_sragvini" ? "selected" : "") + ">वाचिक स्रग्विणी (२१२×4 • 20 मात्रा)</option>" +
               "<option value=\"m_vachik_dwijatarga\" " + (tgt === "m_vachik_dwijatarga" ? "selected" : "") + ">वाचिक द्विजतरगा (१२१२२×4 • 32 मात्रा)</option>" +
               "<option value=\"m_vachik_chanchala\" " + (tgt === "m_vachik_chanchala" ? "selected" : "") + ">वाचिक चंचला (२१२१×4 • 24 मात्रा)</option>" +
+              "<option value=\"m_vachik_totak\" " + (tgt === "m_vachik_totak" ? "selected" : "") + ">वाचिक तोटक (११२×4 • 16 मात्रा)</option>" +
+              "<option value=\"m_vachik_vidyunmala\" " + (tgt === "m_vachik_vidyunmala" ? "selected" : "") + ">वाचिक विद्युन्माला (२२×4 • 16 मात्रा)</option>" +
+              "<option value=\"m_chandramani\" " + (tgt === "m_chandramani" ? "selected" : "") + ">चन्द्रमणि / त्रोटक (११२×3 • 12 मात्रा)</option>" +
+              "<option value=\"m_madhavi\" " + (tgt === "m_madhavi" ? "selected" : "") + ">माधवी (२१२२×2+२ • 16 मात्रा)</option>" +
+              "<option value=\"m_lalita\" " + (tgt === "m_lalita" ? "selected" : "") + ">ललिता (२१२२×3+२ • 23 मात्रा)</option>" +
+              "<option value=\"m_vilas_chhand\" " + (tgt === "m_vilas_chhand" ? "selected" : "") + ">विलास (२१२२×3+२२ • 25 मात्रा)</option>" +
+              "<option value=\"m_nishani_maapni\" " + (tgt === "m_nishani_maapni" ? "selected" : "") + ">निशानी (१२२२×3+२ • 23 मात्रा)</option>" +
+              "<option value=\"m_hem_chhand\" " + (tgt === "m_hem_chhand" ? "selected" : "") + ">हेम / सुप्रिया (१२२२×3+२२ • 25 मात्रा)</option>" +
+              "<option value=\"m_chanchari\" " + (tgt === "m_chanchari" ? "selected" : "") + ">चञ्चरी (१२२२×3+१२२ • 26 मात्रा)</option>" +
+              "<option value=\"m_geetmala\" " + (tgt === "m_geetmala" ? "selected" : "") + ">गीतमाला (२१२२ २१२ × 2 • 24 मात्रा)</option>" +
+              "<option value=\"m_vasantika\" " + (tgt === "m_vasantika" ? "selected" : "") + ">वासन्तिका (१२२ १२२२ × 2 • 24 मात्रा)</option>" +
+              "<option value=\"m_deepika\" " + (tgt === "m_deepika" ? "selected" : "") + ">दीपिका (२२१२ २१२ × 2 • 24 मात्रा)</option>" +
+              "<option value=\"m_dwimanoram\" " + (tgt === "m_dwimanoram" ? "selected" : "") + ">द्विमनोरम / माधव मालती (२१२२×4 • 28 मात्रा)</option>" +
+              "<option value=\"m_sardd_manoram\" " + (tgt === "m_sardd_manoram" ? "selected" : "") + ">सार्द्ध मनोरम / लौकिक (२१२२×3 • 21 मात्रा)</option>" +
+              "<option value=\"m_sardd_madhumalati\" " + (tgt === "m_sardd_madhumalati" ? "selected" : "") + ">सार्द्ध मधुमालती (२२१२×3 • 21 मात्रा)</option>" +
+              "<option value=\"m_vachik_dwijajabhga\" " + (tgt === "m_vachik_dwijajabhga" ? "selected" : "") + ">वाचिक द्विजजभगा (१२११२×4 • 28 मात्रा)</option>" +
             "</optgroup>" +
             "<optgroup label=\"🌊 मापनी-मुक्त मात्रिक छंद\">" +
               "<option value=\"m_doha\" " + (tgt === "m_doha" ? "selected" : "") + ">दोहा छंद (13 + 11 मात्रा)</option>" +
@@ -1728,6 +1958,17 @@
               "<option value=\"m_rola\" " + (tgt === "m_rola" ? "selected" : "") + ">रोला छंद (24 मात्रा • 11+13 यति)</option>" +
               "<option value=\"m_barvai\" " + (tgt === "m_barvai" ? "selected" : "") + ">बरवै छंद (12 + 7 मात्रा)</option>" +
               "<option value=\"m_kundaliya\" " + (tgt === "m_kundaliya" ? "selected" : "") + ">कुण्डलिया छंद (6 चरण: दोहा + रोला)</option>" +
+              "<option value=\"m_chhappay\" " + (tgt === "m_chhappay" ? "selected" : "") + ">छप्पय छंद (6 चरण: रोला + उल्लाला)</option>" +
+              "<option value=\"m_ullala\" " + (tgt === "m_ullala" ? "selected" : "") + ">उल्लाला छंद (15 + 13 = 28 मात्रा)</option>" +
+              "<option value=\"m_mahiya\" " + (tgt === "m_mahiya" ? "selected" : "") + ">माहिया छंद (3 पंक्तियाँ • 12, 10, 12 मात्रा)</option>" +
+              "<option value=\"m_arya\" " + (tgt === "m_arya" ? "selected" : "") + ">आर्या छंद (12, 18, 12, 15 = 57 मात्रा)</option>" +
+              "<option value=\"m_upagiti\" " + (tgt === "m_upagiti" ? "selected" : "") + ">उपगीति छंद (12, 15, 12, 15 = 54 मात्रा)</option>" +
+              "<option value=\"m_geeti\" " + (tgt === "m_geeti" ? "selected" : "") + ">गीति छंद (12, 18, 12, 18 = 60 मात्रा)</option>" +
+              "<option value=\"m_udgiti\" " + (tgt === "m_udgiti" ? "selected" : "") + ">उद्गीति छंद (12, 15, 12, 18 = 57 मात्रा)</option>" +
+              "<option value=\"m_veer_aalha\" " + (tgt === "m_veer_aalha" ? "selected" : "") + ">वीर / आल्हा छंद (16 + 15 = 31 मात्रा)</option>" +
+              "<option value=\"m_saar\" " + (tgt === "m_saar" ? "selected" : "") + ">सार छंद (16 + 12 = 28 मात्रा)</option>" +
+              "<option value=\"m_sarsi\" " + (tgt === "m_sarsi" ? "selected" : "") + ">सरसी / कबीर छंद (16 + 11 = 27 मात्रा)</option>" +
+              "<option value=\"m_tatank\" " + (tgt === "m_tatank" ? "selected" : "") + ">ताटंक / लावणी छंद (16 + 14 = 30 मात्रा)</option>" +
             "</optgroup>" +
             /* [v184 SINGLE-OWNER BAHAR OPTGROUP]: Canonical Urdu Bahars optgroup owned exclusively by 05-arooz (0 duplicates!) */
             "<optgroup label=\"🔤 शुद्ध वर्णिक छंद\">" +
@@ -1746,6 +1987,7 @@
               "<option value=\"v_muktak\" " + (tgt === "v_muktak" ? "selected" : "") + ">मुक्तक विधा (4 पंक्तियाँ • AABA तुक)</option>" +
               "<option value=\"v_haiku\" " + (tgt === "v_haiku" ? "selected" : "") + ">हाइकु विधा (5 + 7 + 5 वर्ण)</option>" +
               "<option value=\"v_tanka\" " + (tgt === "v_tanka" ? "selected" : "") + ">तांका विधा (5 + 7 + 5 + 7 + 7 वर्ण)</option>" +
+              "<option value=\"v_sedoka\" " + (tgt === "v_sedoka" ? "selected" : "") + ">सेदोका विधा (5 + 7 + 7 + 5 + 7 + 7 वर्ण)</option>" +
               "<option value=\"v_gadyakavya\" " + (tgt === "v_gadyakavya" ? "selected" : "") + ">गद्यकाव्य / गद्यगीत (काव्यात्मक गद्य, बिंब व भाव-लय)</option>" +
             "</optgroup>" +
             "<optgroup label=\"🕌 उर्दू काव्य विधाएँ (पृथक अरूज़ व्यवस्था)\" data-pillar=\"urdu\">" +
@@ -1766,8 +2008,14 @@
   }
 
   function renderMatrikTabHTML(navHtml) {
+    var _hasShriG = (window.MATRIK_CHHAND_DATA || []).some(function(x) { return x && x.id === "m_shrigitika"; });
+    var _seenMIds = {};
     var mAll = (window.MATRIK_CHHAND_DATA || []).filter(function(x) {
-      return x.id !== "m_ghazal_hazaj" && x.id !== "m_ghazal_ramal" && x.id !== "m_ghazal_mutaqarib";
+      if (!x || !x.id || _seenMIds[x.id]) return false;
+      if (x.id === "m_ghazal_hazaj" || x.id === "m_ghazal_ramal" || x.id === "m_ghazal_mutaqarib") return false;
+      if (_hasShriG && x.id === "m_harigitika") return false;
+      _seenMIds[x.id] = true;
+      return true;
     });
     var mYukt = mAll.filter(function(x) { return x.maapniType === "maapni_yukt"; });
     var mMukt = mAll.filter(function(x) { return x.maapniType !== "maapni_yukt"; });
@@ -1787,16 +2035,26 @@
         }).join("");
     }
 
-    var list = (sub === "maapni_yukt") ? mYukt : mMukt;
+    var _extractMatraNum = function(item) {
+      var s = String((item && (item.sub || item.name || item.rule)) || "");
+      var mN = s.match(/(\d+)\s*मात्रा/);
+      return mN ? parseInt(mN[1], 10) : 999;
+    };
+    var list = ((sub === "maapni_yukt") ? mYukt : mMukt).slice().sort(function(a, b) {
+      var ma = _extractMatraNum(a), mb = _extractMatraNum(b);
+      if (ma !== mb) return ma - mb;
+      return String(a.name || "").localeCompare(String(b.name || ""), "hi");
+    });
+    window._kcPathshalaCatalog_matrik = list.map(function(m) { return { id: m.id, label: m.name, sub: m.sub || "" }; });
     var filtered = filterChhandId ? list.filter(function(x) { return x.id === filterChhandId; }) : list;
     return navHtml +
       "<div class=\"form-box\" style=\"margin-bottom:10px;\">" + subBar +
-        "<div class=\"field\" style=\"margin-bottom:0;\">" +
-          "<select onchange=\"if(filterChhandId && filterChhandId!==this.value) openDropTapIds[filterChhandId]=false; filterChhandId=this.value; if(this.value) openDropTapIds[this.value]=true; renderMatraPane()\">" +
-            "<option value=\"\">— सीधे छंद चुनें (" + list.length + " छंद) —</option>" +
-            list.map(function(m) { return "<option value=\"" + esc(m.id) + "\" " + (filterChhandId === m.id ? "selected" : "") + ">" + esc(m.name) + "</option>"; }).join("") +
-          "</select>" +
-          (filterChhandId ? "<div style=\"margin-top:7px; display:flex; justify-content:flex-end;\"><button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary);\" onclick=\"clearPathshalaDropdownFilter()\">✕ फ़िल्टर बंद करें (सभी देखें)</button></div>" : "") +
+        "<div class=\"kc-pathshala-search-row\">" +
+          "<input id=\"kc-pathshala-search-matrik\" type=\"search\" placeholder=\"🔍 छन्द या मात्रा खोजें (" + list.length + " छन्द: दोहा, गीतिका, 28)…\" oninput=\"kcFilterPathshalaList('matrik', this.value)\" />" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);background:var(--gold-soft);color:var(--primary);font-weight:800;white-space:nowrap;padding:7px 11px;\" onclick=\"kcOpenPathshalaPickerModal('matrik', '📐 मात्रिक व वाचिक छन्द सूची')\">📋 सूची (" + list.length + ")</button>" +
+        "</div>" +
+        "<div id=\"kc-pathshala-cnt-matrik\" style=\"font-size:11px;color:var(--text-muted);margin-top:5px;display:flex;justify-content:space-between;align-items:center;gap:6px;\"><span>मात्रा-क्रम (छोटे से बड़े छन्द) में व्यवस्थित</span>" +
+          (filterChhandId ? "<button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary); padding:3px 9px; font-size:11px;\" onclick=\"clearPathshalaDropdownFilter()\">✕ सभी देखें</button>" : "") +
         "</div>" +
       "</div>" +
       filtered.map(function(m) {
@@ -1855,16 +2113,21 @@
         }).join("");
     }
 
-    var list = (sub === "mukt_varnik") ? muktV : vrittV;
+    var list = ((sub === "mukt_varnik") ? muktV : vrittV).slice().sort(function(a, b) {
+      var va = Number(a.varnaCount || 999), vb = Number(b.varnaCount || 999);
+      if (va !== vb) return va - vb;
+      return String(a.name || "").localeCompare(String(b.name || ""), "hi");
+    });
+    window._kcPathshalaCatalog_varnik = list.map(function(c) { var cn = String(c.name || ""); var cl = cn.indexOf("वर्ण") !== -1 ? cn : (cn + " (" + c.varnaCount + " वर्ण)"); return { id: c.id, label: cl, sub: c.ganaFormula || "" }; });
     var filtered = filterChhandId ? list.filter(function(x) { return x.id === filterChhandId; }) : list;
     return navHtml +
       "<div class=\"form-box\" style=\"margin-bottom:10px;\">" + subBar +
-        "<div class=\"field\" style=\"margin-bottom:0;\">" +
-          "<select onchange=\"if(filterChhandId && filterChhandId!==this.value) openDropTapIds[filterChhandId]=false; filterChhandId=this.value; if(this.value) openDropTapIds[this.value]=true; renderMatraPane()\">" +
-            "<option value=\"\">— सीधे वर्णिक छंद चुनें (" + list.length + " छंद) —</option>" +
-            list.map(function(c) { var cn = String(c.name || ""); var cl = cn.indexOf("वर्ण") !== -1 ? cn : (cn + " (" + c.varnaCount + " वर्ण)"); return "<option value=\"" + esc(c.id) + "\" " + (filterChhandId === c.id ? "selected" : "") + ">" + esc(cl) + "</option>"; }).join("") +
-          "</select>" +
-          (filterChhandId ? "<div style=\"margin-top:7px; display:flex; justify-content:flex-end;\"><button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary);\" onclick=\"clearPathshalaDropdownFilter()\">✕ फ़िल्टर बंद करें (सभी देखें)</button></div>" : "") +
+        "<div class=\"kc-pathshala-search-row\">" +
+          "<input id=\"kc-pathshala-search-varnik\" type=\"search\" placeholder=\"🔍 वर्णिक छन्द या वर्ण-संख्या खोजें (" + list.length + " छन्द: सवैया, घनाक्षरी, 31)…\" oninput=\"kcFilterPathshalaList('varnik', this.value)\" />" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);background:var(--gold-soft);color:var(--primary);font-weight:800;white-space:nowrap;padding:7px 11px;\" onclick=\"kcOpenPathshalaPickerModal('varnik', '🔤 वर्णिक छन्द सूची')\">📋 सूची (" + list.length + ")</button>" +
+        "</div>" +
+        "<div id=\"kc-pathshala-cnt-varnik\" style=\"font-size:11px;color:var(--text-muted);margin-top:5px;display:flex;justify-content:space-between;align-items:center;gap:6px;\"><span>वर्ण-संख्या क्रम में व्यवस्थित</span>" +
+          (filterChhandId ? "<button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary); padding:3px 9px; font-size:11px;\" onclick=\"clearPathshalaDropdownFilter()\">✕ सभी देखें</button>" : "") +
         "</div>" +
       "</div>" +
       filtered.map(function(c) {
@@ -1921,6 +2184,7 @@
       if (grp === "मुरक़्क़ब/मुज़ाहिफ़" && isSalim) return false;
       return true;
     });
+    window._kcPathshalaCatalog_urdu = list.map(function(b) { return { id: b.id, label: b.urduName, sub: (b.display || "") + (b.arkan ? (" • " + b.arkan) : "") }; });
     var filtered = filterChhandId ? list.filter(function(b) { return b.id === filterChhandId; }) : list;
 
     return navHtml +
@@ -1930,12 +2194,12 @@
             return "<button type=\"button\" class=\"sm-btn\" style=\"" + (grp === g ? "background:var(--primary); color:#F7DC8B; border-color:var(--gold);" : "") + "\" onclick=\"pathshalaSubState_setUGrp('" + encodeURIComponent(g).replace(/'/g, "%27") + "')\">" + esc(g) + "</button>";
           }).join("") +
         "</div>" +
-        "<div class=\"field\" style=\"margin-bottom:0;\">" +
-          "<select onchange=\"if(filterChhandId && filterChhandId!==this.value) openDropTapIds[filterChhandId]=false; filterChhandId=this.value; if(this.value) openDropTapIds[this.value]=true; renderMatraPane()\">" +
-            "<option value=\"\">— सीधे उर्दू बह्र चुनें (" + list.length + ") —</option>" +
-            list.map(function(b) { return "<option value=\"" + esc(b.id) + "\" " + (filterChhandId === b.id ? "selected" : "") + ">" + esc(b.urduName) + " — " + esc(b.display) + "</option>"; }).join("") +
-          "</select>" +
-          (filterChhandId ? "<div style=\"margin-top:7px; display:flex; justify-content:flex-end;\"><button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary);\" onclick=\"clearPathshalaDropdownFilter()\">✕ फ़िल्टर बंद करें (सभी देखें)</button></div>" : "") +
+        "<div class=\"kc-pathshala-search-row\">" +
+          "<input id=\"kc-pathshala-search-urdu\" type=\"search\" placeholder=\"🔍 उर्दू बह्र या अर्कान खोजें (" + list.length + " बहरें: रमल, हज़ज, २१२२)…\" oninput=\"kcFilterPathshalaList('urdu', this.value)\" />" +
+          "<button type=\"button\" class=\"sm-btn\" style=\"border-color:var(--gold);background:var(--gold-soft);color:var(--primary);font-weight:800;white-space:nowrap;padding:7px 11px;\" onclick=\"kcOpenPathshalaPickerModal('urdu', '🕌 उर्दू बह्र सूची')\">📋 सूची (" + list.length + ")</button>" +
+        "</div>" +
+        "<div id=\"kc-pathshala-cnt-urdu\" style=\"font-size:11px;color:var(--text-muted);margin-top:5px;display:flex;justify-content:space-between;align-items:center;gap:6px;\"><span>उर्दू अरूज़ बहर क्रम में व्यवस्थित</span>" +
+          (filterChhandId ? "<button type=\"button\" class=\"sm-btn\" style=\"background:var(--gold-soft); border-color:var(--gold); color:var(--primary); padding:3px 9px; font-size:11px;\" onclick=\"clearPathshalaDropdownFilter()\">✕ सभी देखें</button>" : "") +
         "</div>" +
       "</div>" +
       filtered.map(function(b) {
@@ -2038,30 +2302,405 @@
     return { tab: chhandHubTab, urduSub: pathshalaSubState.urduSub || "bahar" };
   };
 
-  // [v184 QUICK TARGET FILTER]: Instant <2ms search across all 75+ Chhands & Bahars on mobile!
+  // [v184 QUICK TARGET FILTER] + [v236 UNIFIED SCHOLARLY CHHAND & 185-BAHAR SEARCHABLE PICKER]:
+  // Zero conflict with 13-prosody pillar switcher; searches ALL Hindi Chhands/Vidhas + ALL 185 Urdu Bahars in <2ms!
+  function kcMatchesChhandQuery(hayText, qRaw) {
+    var q = String(qRaw || "").trim();
+    if (!q) return true;
+    var hay = String(hayText || "");
+    if (hay.toLowerCase().indexOf(q.toLowerCase()) !== -1) return true;
+    var devToAsc = function(s) { return String(s || "").replace(/[०-९]/g, function(d) { return String(d.charCodeAt(0) - 2406); }); };
+    if (devToAsc(hay).toLowerCase().indexOf(devToAsc(q).toLowerCase()) !== -1) return true;
+    if (typeof window.kcSmartHindiMatch === "function" && window.kcSmartHindiMatch(hay, q)) return true;
+    return false;
+  }
+
+  function kcCollectAllPickerCatalog() {
+    var sel = document.getElementById("matra-target-select");
+    var groups = [];
+    var autoText = "✨ स्मार्ट स्वतः पहचान (हिन्दी छन्द • गीत • गद्यकाव्य • ग़ज़ल)";
+    if (sel) {
+      var autoOp = sel.querySelector('option[value="auto"]');
+      if (autoOp && autoOp.textContent) autoText = autoOp.textContent;
+      var ogSources = (Array.isArray(sel._kcAllOptgroups2555) && sel._kcAllOptgroups2555.length)
+        ? sel._kcAllOptgroups2555.map(function(x) { return x && x.node; }).filter(Boolean)
+        : Array.prototype.slice.call(sel.querySelectorAll("optgroup"));
+      var liveCustomOg = sel.querySelector('optgroup[data-kc-custom-grp="1"]');
+      if (liveCustomOg) {
+        ogSources = ogSources.filter(function(og) { return og && og.getAttribute("data-kc-custom-grp") !== "1"; });
+        ogSources.push(liveCustomOg);
+      }
+      var seenOgLabels = {};
+      ogSources.forEach(function(og) {
+        if (!og || seenOgLabels[og.label]) return;
+        seenOgLabels[og.label] = true;
+        var pAttr = og.getAttribute("data-pillar") || (/उर्दू|बहरें|बह्र|अरूज़|ग़ज़ल/.test(og.label || "") ? "urdu" : "hindi");
+        var opts = [];
+        for (var j = 0; j < og.options.length; j++) {
+          var o = og.options[j];
+          if (o && o.value) opts.push({ value: o.value, text: o.textContent || o.label || o.value, extra: "" });
+        }
+        if (opts.length) {
+          groups.push({ id: og.id || "", label: og.label || "", pillar: pAttr, options: opts });
+        }
+      });
+    }
+    // Enrich Urdu Bahars group with ALL 185 authoritative Bahars from KC_AROOZ_API.BAHARS (never capped at 35!)
+    var aroozBahars = (window.KC_AROOZ_API && Array.isArray(window.KC_AROOZ_API.BAHARS)) ? window.KC_AROOZ_API.BAHARS : [];
+    if (aroozBahars.length) {
+      var bIdx = groups.findIndex(function(g) { return g.id === "kc-arooz-optgroup-2541" || String(g.label || "").indexOf("प्रमुख बहरें") !== -1; });
+      var fullBaharOpts = aroozBahars.map(function(b) {
+        return {
+          value: b.id,
+          text: (b.name || b.id) + " (" + (b.display || "") + ")",
+          extra: (b.fam || "") + " " + (b.arkan || "") + " " + (b.pattern || "")
+        };
+      });
+      var bGroupObj = {
+        id: "kc-arooz-optgroup-2541",
+        label: "🕌 सम्पूर्ण उर्दू अरूज़ बहर कोष (" + fullBaharOpts.length + " प्रमाणित बहरें)",
+        pillar: "urdu",
+        options: fullBaharOpts
+      };
+      if (bIdx >= 0) groups[bIdx] = bGroupObj;
+      else groups.push(bGroupObj);
+    }
+    return { autoText: autoText, groups: groups };
+  }
+
+  window.kcSyncChhandPickerUI = function() {
+    var sel = document.getElementById("matra-target-select");
+    var lbl = document.getElementById("kc-target-selected-lbl");
+    var sub = document.getElementById("kc-target-selected-sub");
+    var cntEl = document.getElementById("kc-target-filter-cnt");
+    if (!sel || !lbl) return;
+    var curVal = (window.state && state.matraTargetChhand) ? state.matraTargetChhand : (sel.value || "auto");
+    var pil = (window.state && state.matraProsodyPillar) || "auto";
+    var chosenText = "";
+    var chosenSub = "";
+    if (curVal === "auto") {
+      var autoOp = sel.querySelector('option[value="auto"]');
+      chosenText = (autoOp && autoOp.textContent) ? autoOp.textContent.split("(")[0].trim() : "✨ स्मार्ट स्वतः पहचान";
+      chosenSub = pil === "hindi"
+        ? "पृथक हिन्दी छन्दशास्त्र व विधा पहचान सक्रिय"
+        : (pil === "urdu" ? "191 उर्दू बहर व अरूज़ तक़्तीअ सक्रिय" : "हिन्दी छन्द, गीत, गद्यकाव्य व 191 उर्दू बह्र में स्वतः पहचान");
+    } else {
+      var optEl = sel.querySelector('option[value="' + curVal.replace(/"/g, "") + '"]');
+      if (optEl) {
+        var fullT = optEl.textContent || curVal;
+        var pPos = fullT.indexOf("(");
+        chosenText = (pPos > 0) ? fullT.slice(0, pPos).trim() : fullT;
+        chosenSub = (pPos > 0) ? fullT.slice(pPos).replace(/^\(|\)$/g, "").trim() : "विशेष चयनित लक्ष्य छन्द";
+      } else if (curVal.indexOf("rb_") === 0 && window.KC_AROOZ_API && window.KC_AROOZ_API.BAHAR_BY_ID && window.KC_AROOZ_API.BAHAR_BY_ID[curVal]) {
+        var bObj = window.KC_AROOZ_API.BAHAR_BY_ID[curVal];
+        chosenText = bObj.name || curVal;
+        chosenSub = (bObj.display || "") + (bObj.arkan ? (" • " + bObj.arkan) : "");
+      } else {
+        chosenText = curVal;
+        chosenSub = "चयनित लक्ष्य छन्द";
+      }
+    }
+    lbl.textContent = chosenText;
+    if (sub) sub.textContent = chosenSub;
+    if (cntEl) {
+      var cat = kcCollectAllPickerCatalog();
+      var tot = 0;
+      cat.groups.forEach(function(g) {
+        if (pil === "auto" || g.pillar === pil) tot += g.options.length;
+      });
+      cntEl.textContent = tot + "+ छन्द व बह्र उपलब्ध";
+    }
+  };
+
+  window.kcOnMatraTargetSelectChange = function(val) {
+    var chosen = val || "auto";
+    var sel = document.getElementById("matra-target-select");
+    if (sel) {
+      if (chosen !== "auto" && !sel.querySelector('option[value="' + chosen.replace(/"/g, "") + '"]')) {
+        if (chosen.indexOf("rb_") === 0 && window.KC_AROOZ_API && window.KC_AROOZ_API.BAHAR_BY_ID && window.KC_AROOZ_API.BAHAR_BY_ID[chosen]) {
+          var bSel = window.KC_AROOZ_API.BAHAR_BY_ID[chosen];
+          var oNew = document.createElement("option");
+          oNew.value = bSel.id;
+          oNew.textContent = (bSel.name || bSel.id) + " (" + (bSel.display || "") + ")";
+          var rg = document.getElementById("kc-arooz-optgroup-2541") || sel;
+          rg.appendChild(oNew);
+        }
+      }
+      sel.value = chosen;
+    }
+    if (typeof state !== "undefined") state.matraTargetChhand = chosen;
+    window.kcSyncChhandPickerUI();
+    if (typeof updateMatraResultsOnly === "function") updateMatraResultsOnly(true);
+    if (typeof window.kcRefreshLiveRuknBar2542 === "function") window.kcRefreshLiveRuknBar2542();
+  };
+
   window.kcFilterMatraTargetSelect = function(rawQ) {
+    var inpModal = document.getElementById("kc-target-filter-input");
+    if (inpModal) {
+      if (inpModal.value !== String(rawQ || "")) inpModal.value = String(rawQ || "");
+      inpModal.dispatchEvent(new Event("input"));
+    }
+  };
+
+  window.kcOpenChhandPickerModal = function() {
     var sel = document.getElementById("matra-target-select");
     if (!sel) return;
-    var q = String(rawQ || "").trim().toLowerCase();
-    var cntEl = document.getElementById("kc-target-filter-cnt");
-    var visibleOpts = 0;
-    var groups = sel.querySelectorAll("optgroup");
-    for (var gi = 0; gi < groups.length; gi++) {
-      var grp = groups[gi];
-      var opts = grp.querySelectorAll("option");
-      var grpVis = 0;
-      for (var oi = 0; oi < opts.length; oi++) {
-        var op = opts[oi];
-        var txt = (op.textContent || "").toLowerCase();
-        var match = !q || txt.indexOf(q) !== -1 || (typeof window.kcSmartHindiMatch === "function" && window.kcSmartHindiMatch(op.textContent || "", q));
-        op.hidden = !match;
-        op.style.display = match ? "" : "none";
-        if (match) { grpVis++; visibleOpts++; }
+    var old = document.getElementById("kc-chhand-picker-modal");
+    if (old) old.remove();
+    var pil = (window.state && state.matraProsodyPillar) || "auto";
+    var curVal = (typeof state !== "undefined" && state.matraTargetChhand) ? state.matraTargetChhand : (sel.value || "auto");
+    var catalog = kcCollectAllPickerCatalog();
+
+    var ov = document.createElement("div");
+    ov.id = "kc-chhand-picker-modal";
+    ov.className = "modal-overlay open";
+    ov.style.zIndex = "999996";
+    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+
+    var sheet = document.createElement("div");
+    sheet.className = "modal-sheet";
+    sheet.style.cssText = "max-width:620px;max-height:86vh;display:flex;flex-direction:column;";
+    var head = document.createElement("div");
+    head.className = "modal-head";
+    var hTitle = document.createElement("h3");
+    hTitle.className = "modal-title";
+    hTitle.textContent = pil === "hindi" ? "🇮🇳 हिन्दी छन्द व विधा चुनें" : (pil === "urdu" ? "🕌 उर्दू अरूज़ व 191 बहर चुनें" : "🔎 छन्द, मापनी व 191 बह्र चुनें");
+    var xBtn = document.createElement("button");
+    xBtn.type = "button";
+    xBtn.className = "close-btn";
+    xBtn.textContent = "✕";
+    xBtn.onclick = function() { ov.remove(); };
+    head.appendChild(hTitle);
+    head.appendChild(xBtn);
+
+    var topBar = document.createElement("div");
+    topBar.style.cssText = "padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg-elevated);";
+    var inp = document.createElement("input");
+    inp.id = "kc-target-filter-input";
+    inp.type = "search";
+    inp.placeholder = "🔍 नाम, मात्रा, वर्ण या रुकन खोजें (दोहा, 28, घनाक्षरी, रमल, २१२२)…";
+    inp.style.cssText = "width:100%;padding:9px 12px;border-radius:11px;border:1.5px solid var(--gold);background:var(--bg);color:var(--text);font-family:inherit;font-size:13px;margin-bottom:8px;";
+    var catBox = document.createElement("div");
+    catBox.id = "kc-cp-cats";
+    catBox.style.cssText = "display:flex;gap:5px;flex-wrap:wrap;";
+    var statLine = document.createElement("div");
+    statLine.style.cssText = "font-size:11px;color:var(--text-muted);margin-top:6px;font-weight:700;";
+    topBar.appendChild(inp);
+    topBar.appendChild(catBox);
+    topBar.appendChild(statLine);
+
+    var listBox = document.createElement("div");
+    listBox.id = "kc-cp-list";
+    listBox.style.cssText = "flex:1;overflow-y:auto;padding:10px 12px;";
+
+    sheet.appendChild(head);
+    sheet.appendChild(topBar);
+    sheet.appendChild(listBox);
+    ov.appendChild(sheet);
+    document.body.appendChild(ov);
+
+    var allCats = [
+      { id: "all", lbl: "सभी", pil: "both" },
+      { id: "maapni", lbl: "🎯 17 मापनी", pil: "hindi" },
+      { id: "mukt", lbl: "🌊 मात्रिक", pil: "hindi" },
+      { id: "varnik", lbl: "🔤 वर्णिक", pil: "hindi" },
+      { id: "ghanakshari", lbl: "📜 घनाक्षरी", pil: "hindi" },
+      { id: "bahar", lbl: "🕌 उर्दू बह्र", pil: "urdu" },
+      { id: "vidha", lbl: "🎭 विधा", pil: "both" }
+    ];
+    var cats = allCats.filter(function(c) { return pil === "auto" || c.pil === "both" || c.pil === pil; });
+    var activeCat = "all";
+    var classifyGroup = function(lbl) {
+      var s = String(lbl || "");
+      if (s.indexOf("घनाक्षरी") !== -1) return "ghanakshari";
+      if (s.indexOf("17 मापनी") !== -1 || s.indexOf("वाचिक") !== -1) return "maapni";
+      if (s.indexOf("मात्रिक") !== -1) return "mukt";
+      if (s.indexOf("वर्णिक") !== -1) return "varnik";
+      if (s.indexOf("बहर") !== -1 || s.indexOf("बह्र") !== -1) return "bahar";
+      if (s.indexOf("विधा") !== -1) return "vidha";
+      return "mukt";
+    };
+    var pickItem = function(chosen) {
+      ov.remove();
+      window.kcOnMatraTargetSelectChange(chosen);
+    };
+    var makeRowBtn = function(val, txt, subTxt, isActive) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:8px 11px;margin-bottom:5px;border-radius:10px;border:1.5px solid " + (isActive ? "var(--gold)" : "var(--border)") + ";background:" + (isActive ? "var(--gold-soft)" : "var(--bg)") + ";color:var(--text);font-family:inherit;cursor:pointer;";
+      var leftW = document.createElement("div");
+      leftW.style.cssText = "flex:1;min-width:0;";
+      var tDiv = document.createElement("div");
+      tDiv.style.cssText = "font-size:12.5px;font-weight:" + (isActive ? "800" : "700") + ";color:" + (isActive ? "var(--primary)" : "var(--text)") + ";line-height:1.35;";
+      tDiv.textContent = txt;
+      leftW.appendChild(tDiv);
+      if (subTxt) {
+        var sDiv = document.createElement("div");
+        sDiv.style.cssText = "font-size:11px;color:var(--text-muted);margin-top:1px;line-height:1.3;";
+        sDiv.textContent = subTxt;
+        leftW.appendChild(sDiv);
       }
-      grp.hidden = (grpVis === 0);
-      grp.style.display = (grpVis === 0) ? "none" : "";
+      var spR = document.createElement("span");
+      spR.textContent = isActive ? "✓" : "›";
+      spR.style.cssText = "flex-shrink:0;font-weight:800;color:" + (isActive ? "var(--primary)" : "var(--text-muted)") + ";";
+      b.appendChild(leftW);
+      b.appendChild(spR);
+      b.onclick = function() { pickItem(val); };
+      return b;
+    };
+    var paint = function() {
+      catBox.innerHTML = "";
+      cats.forEach(function(c) {
+        var on = (activeCat === c.id);
+        var cb = document.createElement("button");
+        cb.type = "button";
+        cb.className = "sm-btn";
+        cb.textContent = c.lbl;
+        cb.style.cssText = "padding:4px 10px;font-size:11.5px;border-radius:999px;" + (on ? "background:var(--primary);color:#FFF9EC;border-color:var(--primary);font-weight:800;" : "");
+        cb.onclick = function() { activeCat = c.id; paint(); };
+        catBox.appendChild(cb);
+      });
+      var q = String(inp.value || "").trim();
+      listBox.innerHTML = "";
+      var rendered = 0;
+      if (activeCat === "all" && (!q || kcMatchesChhandQuery(catalog.autoText + " स्वतः auto", q))) {
+        listBox.appendChild(makeRowBtn("auto", catalog.autoText, "रचना लिखते ही स्वचालित शास्त्रीय पहचान व सुधार", curVal === "auto"));
+        rendered += 1;
+      }
+      var capPerGroup = q ? 120 : 40;
+      catalog.groups.forEach(function(grp) {
+        if (pil !== "auto" && grp.pillar !== pil) return;
+        var gCat = classifyGroup(grp.label);
+        if (activeCat !== "all" && activeCat !== gCat) return;
+        var rows = grp.options.filter(function(o) {
+          return kcMatchesChhandQuery(o.text + " " + grp.label + " " + (o.extra || "") + " " + o.value, q);
+        });
+        if (!rows.length) return;
+        var hdr = document.createElement("div");
+        hdr.style.cssText = "font-size:11.5px;font-weight:800;color:var(--primary);margin:9px 0 5px;padding-bottom:3px;border-bottom:1px dashed var(--border);";
+        hdr.textContent = grp.label + " (" + rows.length + ")";
+        listBox.appendChild(hdr);
+        var showRows = (activeCat === "all" && !q) ? rows.slice(0, capPerGroup) : rows;
+        showRows.forEach(function(o) {
+          var pIdx = o.text.indexOf("(");
+          var mainT = (pIdx > 0) ? o.text.slice(0, pIdx).trim() : o.text;
+          var subT = (pIdx > 0) ? o.text.slice(pIdx).replace(/^\(|\)$/g, "").trim() : (o.extra || "");
+          listBox.appendChild(makeRowBtn(o.value, mainT, subT, o.value === curVal));
+          rendered += 1;
+        });
+        if (rows.length > showRows.length) {
+          var moreBtn = document.createElement("button");
+          moreBtn.type = "button";
+          moreBtn.className = "sm-btn";
+          moreBtn.style.cssText = "width:100%;margin:4px 0 8px;border-color:var(--gold);color:var(--primary);font-weight:700;";
+          moreBtn.textContent = "➕ शेष " + (rows.length - showRows.length) + " और देखें (या ऊपर नाम लिखकर खोजें)";
+          moreBtn.onclick = function() { activeCat = gCat; paint(); };
+          listBox.appendChild(moreBtn);
+        }
+      });
+      statLine.textContent = q ? ("🔎 खोज परिणाम: " + rendered + " विकल्प मिले") : ("कुल प्रदर्शित: " + rendered + " • नाम, मात्रा या रुकन लिखते ही तुरंत फ़िल्टर होगा");
+      if (!rendered) {
+        var emp = document.createElement("div");
+        emp.className = "empty-box";
+        emp.textContent = "इस खोज से कोई छन्द या बह्र नहीं मिला। कृपया अन्य शब्द या मात्रा संख्या लिखें।";
+        listBox.appendChild(emp);
+      }
+    };
+    paint();
+    inp.addEventListener("input", paint);
+    setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60);
+  };
+
+  window.kcOpenPathshalaPickerModal = function(tabKey, modalTitle) {
+    var items = window["_kcPathshalaCatalog_" + tabKey] || [];
+    if (!items.length) return;
+    var old = document.getElementById("kc-pathshala-picker-modal");
+    if (old) old.remove();
+    var ov = document.createElement("div");
+    ov.id = "kc-pathshala-picker-modal";
+    ov.className = "modal-overlay open";
+    ov.style.zIndex = "999996";
+    ov.onclick = function(ev) { if (ev.target === ov) ov.remove(); };
+    var sheet = document.createElement("div");
+    sheet.className = "modal-sheet";
+    sheet.style.cssText = "max-width:580px;max-height:84vh;display:flex;flex-direction:column;";
+    var head = document.createElement("div");
+    head.className = "modal-head";
+    var hT = document.createElement("h3");
+    hT.className = "modal-title";
+    hT.textContent = modalTitle || "📋 छन्द सूची";
+    var xB = document.createElement("button");
+    xB.type = "button"; xB.className = "close-btn"; xB.textContent = "✕";
+    xB.onclick = function() { ov.remove(); };
+    head.appendChild(hT); head.appendChild(xB);
+    var topB = document.createElement("div");
+    topB.style.cssText = "padding:10px 12px;border-bottom:1px solid var(--border);background:var(--bg-elevated);";
+    var inp = document.createElement("input");
+    inp.type = "search";
+    inp.placeholder = "🔍 नाम या मात्रा/वर्ण लिखकर खोजें…";
+    inp.style.cssText = "width:100%;padding:8px 11px;border-radius:11px;border:1.5px solid var(--gold);background:var(--bg);color:var(--text);font-family:inherit;font-size:13px;";
+    topB.appendChild(inp);
+    var lBox = document.createElement("div");
+    lBox.style.cssText = "flex:1;overflow-y:auto;padding:10px 12px;";
+    sheet.appendChild(head); sheet.appendChild(topB); sheet.appendChild(lBox);
+    ov.appendChild(sheet); document.body.appendChild(ov);
+    var paintP = function() {
+      var q = String(inp.value || "").trim();
+      lBox.innerHTML = "";
+      var matched = items.filter(function(it) { return kcMatchesChhandQuery((it.label || "") + " " + (it.sub || ""), q); });
+      if (!matched.length) {
+        var em = document.createElement("div"); em.className = "empty-box"; em.textContent = "कोई छन्द नहीं मिला।"; lBox.appendChild(em); return;
+      }
+      matched.forEach(function(it) {
+        var isA = (filterChhandId === it.id);
+        var b = document.createElement("button");
+        b.type = "button";
+        b.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:8px 11px;margin-bottom:5px;border-radius:10px;border:1.5px solid " + (isA ? "var(--gold)" : "var(--border)") + ";background:" + (isA ? "var(--gold-soft)" : "var(--bg)") + ";color:var(--text);font-family:inherit;cursor:pointer;";
+        var lw = document.createElement("div");
+        lw.style.cssText = "flex:1;min-width:0;";
+        var td = document.createElement("div");
+        td.style.cssText = "font-size:12.5px;font-weight:700;color:" + (isA ? "var(--primary)" : "var(--text)") + ";";
+        td.textContent = it.label;
+        lw.appendChild(td);
+        if (it.sub) {
+          var sd = document.createElement("div");
+          sd.style.cssText = "font-size:11px;color:var(--text-muted);margin-top:1px;";
+          sd.textContent = it.sub;
+          lw.appendChild(sd);
+        }
+        var sr = document.createElement("span"); sr.textContent = isA ? "✓" : "›";
+        b.appendChild(lw); b.appendChild(sr);
+        b.onclick = function() {
+          if (filterChhandId && filterChhandId !== it.id) openDropTapIds[filterChhandId] = false;
+          filterChhandId = it.id;
+          openDropTapIds[it.id] = true;
+          ov.remove();
+          renderMatraPane();
+        };
+        lBox.appendChild(b);
+      });
+    };
+    paintP();
+    inp.addEventListener("input", paintP);
+    setTimeout(function() { try { inp.focus(); } catch (e) {} }, 60);
+  };
+
+  window.kcFilterPathshalaList = function(tabKey, rawQ) {
+    var box = document.getElementById("manch-matra");
+    if (!box) return;
+    var q = String(rawQ || "").trim();
+    var cards = box.querySelectorAll(".kc-acc-item");
+    var vis = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var match = kcMatchesChhandQuery(card.textContent || "", q);
+      card.style.display = match ? "" : "none";
+      if (match) vis += 1;
     }
-    if (cntEl) cntEl.textContent = q ? (visibleOpts + " विकल्प मिले") : "";
+    var cntEl = document.getElementById("kc-pathshala-cnt-" + tabKey);
+    if (cntEl && cntEl.firstElementChild) {
+      cntEl.firstElementChild.textContent = q ? ("🔎 " + vis + " / " + cards.length + " परिणाम मिले") : (tabKey === "varnik" ? "वर्ण-संख्या क्रम में व्यवस्थित" : (tabKey === "urdu" ? "उर्दू अरूज़ बहर क्रम में व्यवस्थित" : "मात्रा-क्रम (छोटे से बड़े छन्द) में व्यवस्थित"));
+    }
   };
 
   window.renderMatraPane = function() {
@@ -2102,6 +2741,7 @@
     }
     if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") {
       window.KC_LIFECYCLE.emit("renderMatraPane:after", { box: box, tab: chhandHubTab, savedTarget: _savedTgt });
+      if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();
     }
   };
 

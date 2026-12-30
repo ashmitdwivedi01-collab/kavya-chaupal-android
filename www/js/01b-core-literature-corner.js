@@ -960,8 +960,8 @@ function switchTab(tabName, fromPop) {
     if (tabName === "corner" && typeof window.kcLoadAdminAndCornerData === "function") {
       window.kcLoadAdminAndCornerData(false);
     }
-    if (typeof window.kcEnsureLiveRelaySync === "function") {
-      window.kcEnsureLiveRelaySync(tabName === "manch" && (state.manchSub === "videos" || state.manchSub === "studio"));
+    if (typeof window.kcEnsureLiveRelaySync === "function" && tabName !== "manch") {
+      window.kcEnsureLiveRelaySync(false);
     }
     var _prevTabName = state.activeTab;
     var _isCapNativeTab = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform());
@@ -1072,8 +1072,8 @@ function setManchSub(sub) {
   return window.kcNavTxn("setManchSub", false, function() {
     state.manchSub = sub || "events";
     state.manchView = "detail";
-    if (typeof window.kcEnsureLiveRelaySync === "function") {
-      window.kcEnsureLiveRelaySync(state.manchSub === "videos" || state.manchSub === "studio");
+    if (typeof window.kcEnsureLiveRelaySync === "function" && state.manchSub !== "videos" && state.manchSub !== "studio") {
+      window.kcEnsureLiveRelaySync(false);
     }
     var hub = document.getElementById("kc-manch-hub-home");
     var bar = document.getElementById("kc-manch-detail-bar");
@@ -2660,41 +2660,24 @@ function renderSpotlight(shouldFlash) {
   var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(spotRaw) : spotRaw;
   var spotReadyBlob = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(spotOptUrl) : "";
   var spotFinalSrc = spotReadyBlob || spotOptUrl;
+  // [v239 EDITORIAL ZERO-DUPLICATION SPOTLIGHT]: Clean unobstructed artwork + single title/couplet/poet (saves ~220px above the fold!)
+  var fmtSpotTitle = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(feat.title, feat.language) : feat.title;
   var posterOverlayHtml =
-    "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:320px; aspect-ratio:3/4; margin:0 auto; border-radius:20px; overflow:hidden; border:2.5px solid #F7DC8B; box-shadow:0 16px 36px rgba(0,0,0,0.48); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
+    "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:210px; aspect-ratio:4/3; margin:0 auto; border-radius:16px; overflow:hidden; border:2px solid #F7DC8B; box-shadow:0 10px 24px rgba(0,0,0,0.42); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
       "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotFinalSrc) + "\" data-kc-orig-src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
-      "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.52) 0%, rgba(16,5,9,0.06) 34%, rgba(16,5,9,0.72) 68%, rgba(12,4,8,0.95) 100%); pointer-events:none;\"></div>" +
-      "<div style=\"position:absolute; inset:8px; border-radius:14px; border:1px solid rgba(247,220,139,0.55); pointer-events:none;\"></div>" +
-      "<div style=\"position:absolute; top:14px; left:50%; transform:translateX(-50%); padding:3px 13px; border-radius:999px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.78); color:#FEF08A; font-family:'Yatra One',serif; font-size:11.5px; letter-spacing:0.5px; white-space:nowrap;\">✦ काव्य चौपाल ✦</div>" +
-      "<div style=\"position:absolute; left:12px; right:12px; bottom:14px; text-align:center; display:flex; flex-direction:column; align-items:center; gap:7px;\">" +
-        "<div class=\"font-royal\" style=\"font-size:21px; line-height:1.22; color:#FFFDF7; text-shadow:0 2px 12px rgba(0,0,0,0.95), 0 0 16px rgba(204,132,12,0.5);\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(feat.title, feat.language) : feat.title) + "</div>" +
-        "<div style=\"width:90px; height:1.5px; background:linear-gradient(90deg, transparent, #F7DC8B, transparent);\"></div>" +
-        (posterTwoLines.length
-          ? ("<div style=\"width:100%; padding:8px 10px; border-radius:13px; background:rgba(16,5,9,0.74); border:1px solid rgba(247,220,139,0.45); font-family:'Tiro Devanagari Hindi','Noto Serif Devanagari',serif; font-size:" + (posterTwoLines.length >= 3 ? "12px" : "13px") + "; line-height:1.58; color:#FFF8E7; text-shadow:0 1px 4px rgba(0,0,0,0.8);\">" +
-              posterTwoLines.map(function(ln, li) {
-                var prefix = li === 0 ? "“" : "";
-                var suffix = li === posterTwoLines.length - 1 ? "”" : "";
-                var fmtLn = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(ln, feat.language) : ln;
-                return "<div style=\"white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(prefix + fmtLn + suffix) + "</div>";
-              }).join("") +
-            "</div>")
-          : "") +
-        "<div style=\"display:inline-flex; align-items:center; gap:7px; padding:4px 13px 4px 5px; border-radius:999px; background:rgba(18,5,10,0.88); border:1.5px solid #F7DC8B; box-shadow:0 4px 14px rgba(0,0,0,0.45);\">" +
+      "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.22) 0%, rgba(16,5,9,0.0) 45%, rgba(12,4,8,0.82) 100%); pointer-events:none;\"></div>" +
+      "<div style=\"position:absolute; left:8px; right:8px; bottom:8px; display:flex; align-items:center; justify-content:center;\">" +
+        "<div style=\"display:inline-flex; align-items:center; gap:6px; padding:3px 10px 3px 4px; border-radius:999px; background:rgba(18,5,10,0.86); border:1px solid #F7DC8B; max-width:100%;\">" +
           ptAvSp +
-          "<span style=\"color:#FEF08A; font-size:12.5px; font-weight:800;\">" + esc(feat.poet) + "</span>" +
+          "<span style=\"color:#FEF08A; font-size:11.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(feat.poet) + "</span>" +
         "</div>" +
       "</div>" +
     "</div>";
 
   wrap.innerHTML =
     "<div class=\"spotlight-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(feat.id) + "\">" +
-      "<div class=\"spotlight-crown-crest\">" +
-        "<span class=\"spotlight-crest-line\"></span>" +
-        "<span class=\"spotlight-diya-pill\">📖 चौपाल साहित्य • फ़्लैश कॉर्नर</span>" +
-        "<span class=\"spotlight-crest-line\"></span>" +
-      "</div>" +
-      "<div class=\"spotlight-top-row\">" +
-        "<span class=\"spotlight-badge\">✦ " + (hasExplicitSahitya ? "चौपाल साहित्य" : "मुख्य संग्रह") + " • " + esc(feat.genre || "काव्य") + (!spotHidden ? (" • <span data-kc-views-pid=\"" + esc(feat.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(feat) : (feat.views || 0)) + "</span>") : "") + "</span>" +
+      "<div class=\"spotlight-top-row\" style=\"margin-bottom:10px;\">" +
+        "<span class=\"spotlight-badge\">🪔 " + (hasExplicitSahitya ? "चौपाल साहित्य" : "मुख्य संग्रह") + " • " + esc(feat.genre || "काव्य") + (!spotHidden ? (" • <span data-kc-views-pid=\"" + esc(feat.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(feat) : (feat.views || 0)) + "</span>") : "") + "</span>" +
         "<div class=\"spotlight-nav-btns\">" +
           "<button class=\"spot-mini-btn\" onclick=\"toggleSpotlightLineCount()\">" + (linesArr.length === 4 ? "2 पंक्ति" : "4 पंक्ति") + "</button>" +
           "<button class=\"spot-mini-btn\" onclick=\"nextSpotlight(-1)\">◀</button>" +
@@ -2704,21 +2687,23 @@ function renderSpotlight(shouldFlash) {
       "<div class=\"spotlight-body-grid " + (imgUrl ? "has-img" : "") + "\">" +
         posterOverlayHtml +
         "<div style=\"flex:1; min-width:0;\">" +
-          "<div class=\"font-royal\" style=\"font-size:21px; color:#FCE49C; margin-bottom:8px; text-align:center;\">" + esc(feat.title) + "</div>" +
+          "<div class=\"font-royal\" style=\"font-size:19.5px; color:#FCE49C; margin-bottom:7px; text-align:center; line-height:1.25;\">" + esc(fmtSpotTitle) + "</div>" +
           "<div id=\"spotlight-flash-box\" class=\"spotlight-quote-box " + (shouldFlash ? "flash-anim" : "") + "\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
             "<div class=\"spotlight-quote\">" +
               linesArr.map(function(ln, li) {
-                return "<span class=\"spotlight-line-chip\">" + esc((li === 0 ? "“" : "") + ln + (li === linesArr.length - 1 ? "”" : "")) + "</span>";
+                var fmtL = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(ln, feat.language) : ln;
+                return "<span class=\"spotlight-line-chip\">" + esc((li === 0 ? "“" : "") + fmtL + (li === linesArr.length - 1 ? "”" : "")) + "</span>";
               }).join("") +
             "</div>" +
           "</div>" +
         "</div>" +
       "</div>" +
-      "<div class=\"spotlight-foot\">" +
-        "<span>✒️ <strong>" + esc(feat.poet) + "</strong></span>" +
-        "<div class=\"spotlight-actions\">" +
-          "<button class=\"spot-mini-btn\" onclick=\"openChaupalSahityaCorner()\">📖 चौपाल साहित्य</button>" +
-          "<button class=\"spot-mini-btn\" onclick=\"openBhavStudio(dec('" + arg(feat.id) + "'))\">🎨 भाव-कार्ड</button>" +
+      "<div class=\"spotlight-foot\" style=\"margin-top:10px; padding-top:9px;\">" +
+        "<div class=\"spotlight-actions\" style=\"width:100%; justify-content:space-between;\">" +
+          "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
+            "<button class=\"spot-mini-btn\" onclick=\"openChaupalSahityaCorner()\">📖 चौपाल साहित्य</button>" +
+            "<button class=\"spot-mini-btn\" onclick=\"openBhavStudio(dec('" + arg(feat.id) + "'))\">🎨 भाव-कार्ड</button>" +
+          "</div>" +
           "<button class=\"spot-mini-btn\" style=\"background:#F7DC8B; color:#2B080D; font-weight:800;\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">संपूर्ण पढ़ें →</button>" +
         "</div>" +
       "</div>" +
@@ -3421,9 +3406,9 @@ function renderManchHub() {
 }
 function renderEventsPane() {
   var box = document.getElementById("manch-events"); if (!box) return;
-  box.innerHTML = "<div class=\"section-head\" style=\"margin-top:0;\"><h2 class=\"section-title\">📅 आगामी कार्यक्रम</h2><span class=\"section-hint\">" + state.events.length + "</span></div><div class=\"cards-grid\">" + state.events.map(function(e) {
+  box.innerHTML = "<div class=\"section-head\" style=\"margin-top:0;\"><h2 class=\"section-title\">📅 आगामी कार्यक्रम</h2><span class=\"section-hint\">" + state.events.length + "</span></div><div class=\"cards-grid\">" + (state.events.length ? state.events.map(function(e) {
     return "<article class=\"event-card\"><div class=\"event-body\"><h3 class=\"poem-card-title\">" + esc(e.title) + "</h3><div class=\"event-meta-row\"><span class=\"event-meta-pill\">🗓️ " + esc(e.date || "") + "</span><span class=\"event-meta-pill\">⏰ " + esc(e.time || "") + "</span></div><p class=\"font-literary\" style=\"color:var(--text-muted);\">" + esc(e.description || "") + "</p>" + "<div style=\"display:flex;gap:7px;flex-wrap:wrap;margin-top:8px;\">" + (e.link ? ("<a class=\"action-btn primary\" href=\"" + esc(e.link) + "\" target=\"_blank\" rel=\"noopener noreferrer\">जुड़ें ↗</a>") : "") + "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 12px;font-size:12.5px;\" onclick=\"kcShareEntityLink('event', dec('" + arg(e.id || "") + "'), dec('" + arg(e.title || "") + "'), dec('" + arg((e.date || "") + " " + (e.time || "")) + "'))\">📲 शेयर करें</button></div>" + "</div></article>";
-  }).join("") + "</div>";
+  }).join("") : "<div class=\"empty-box\">अभी कोई आगामी कार्यक्रम निर्धारित नहीं है — नई घोषणा होते ही यहाँ दिखेगी।</div>") + "</div>";
 }
 window.kcFilterGridCardsInPlace = function(val, gridId, cardSel, countId, totalLabel) {
   var g = document.getElementById(gridId); if (!g) return;
