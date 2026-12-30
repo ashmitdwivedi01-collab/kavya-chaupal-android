@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "appVersion": "1.0.2",
+  "appVersion": "1.0.3",
   "architecturePhase": "Phase 6 Final Seal — 100% Zero-Overwrite (sync/async/arrow/alias/dynamic/object-method)",
   "css": [
     {
@@ -51,7 +51,7 @@
       "layer": "core",
       "description": "Chaupal Social DM/Group chat, permissions & P2P/multi-party calling core",
       "playSanitized": false,
-      "exportCount": 11
+      "exportCount": 12
     },
     {
       "path": "js/01d-core-reader-admin-prosody.js",
@@ -79,7 +79,7 @@
       "layer": "prosody",
       "description": "Matrik/Varnik core rules, Ganaka UI & v12.46 pronunciation engine",
       "playSanitized": false,
-      "exportCount": 21
+      "exportCount": 27
     },
     {
       "path": "js/04b-chhand-mukt-riddles-jayanti.js",

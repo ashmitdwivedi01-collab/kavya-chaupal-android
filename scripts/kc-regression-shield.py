@@ -2016,7 +2016,7 @@ def main():
     _vma_215 = read("scripts/verify-module-architecture.py")
     _bwb_215 = read("scripts/build-web-bundle.mjs")
     _dts_215 = read("types/kavya-chaupal.d.ts")
-    check('"version": "1.0.2"' in _pkg_215 and '"esbuild"' in _pkg_215 and '"typescript"' in _pkg_215 and '"verify:all"' in _pkg_215, "REGRESSION [v215 #1]: package.json missing v1.0.2 sync, esbuild/typescript devDeps, or verify:all script!")
+    check(f'"version": "{CUR_VER}"' in _pkg_215 and '"esbuild"' in _pkg_215 and '"typescript"' in _pkg_215 and '"verify:all"' in _pkg_215, "REGRESSION [v215 #1]: package.json missing CUR_VER sync, esbuild/typescript devDeps, or verify:all script!")
     check('"maxGlobalWindowOverwrites": 0' in _man_215 and '"maxDuplicateTopCssSelectors": 0' in _man_215 and '"KCAppUpdater"' in _man_215, "REGRESSION [v215 #2]: scripts/module-manifest.json missing zero-overwrite/zero-CSS-dupe budgets or bridge declarations!")
     check("KAVYA CHAUPAL ARCHITECTURE VERIFIER PASSED" in _vma_215 and "orphan_regs" in _vma_215 and "bad_native_calls" in _vma_215, "REGRESSION [v215 #3]: scripts/verify-module-architecture.py missing lifecycle bijection or native bridge verification!")
     check("esbuild.transform" in _bwb_215 and '["es2020", "chrome88"]' in _bwb_215 and "kc-app.min.js" in _bwb_215, "REGRESSION [v215 #4]: scripts/build-web-bundle.mjs missing ES2020/Chrome88 esbuild check or minified bundle builder!")
@@ -2207,6 +2207,167 @@ def main():
     check("var excl = String(n.excludeEmail || \"\").toLowerCase().trim();" in read("www/js/01b-core-literature-corner.js") and "targeted_personal_notif_required" in wrk, "REGRESSION [v234 #4]: Self-exclude unread count in 01b or targeted notification Worker fallback missing!")
     check("[v234 SCHOLARLY GHAZAL MAQTA DETECTOR]" in _j08_234 and "window.kcIsGhazalMaqtaSher = function(" in _j08_234 and "window.kcIsGhazalMaqtaSher(st, poem)" in _j08_234, "REGRESSION [v234 #5]: Scholarly Ghazal Maqta detector missing in 08-covers-neuroai-reader.js!")
     check("✦ मक़ता ✦" not in _j08_234 and "✦ मक़्ता ✦" in _j08_234, "REGRESSION [v234 #6]: Blind or misspelled ✦ मक़ता ✦ label still present in 08-covers-neuroai-reader.js!")
+
+
+    # 206. v235 Green Node CI Verifier + Scholarly Searchable Chhand/Arooz Picker Seal (6 checks -> 1124 total!)
+    _j04a_235 = read("www/js/04a-chhand-core-catalog.js")
+    _bv_235 = read("scripts/kc-behavioral-verifier.mjs")
+    _rs_235 = read("scripts/kc-runtime-simulator.mjs")
+    check("esc: _escS5" in _bv_235 and "esc: _escS6" in _bv_235 and "API: _mockAroozApi" in _bv_235, "REGRESSION [v235 #1]: Suite 5/6C esc or Suite 6D API.tokenizeLine missing in kc-behavioral-verifier.mjs!")
+    check("TextEncoder, TextDecoder, AbortController" in _rs_235 and "kcIsRemoteFeatureEnabled" in _rs_235, "REGRESSION [v235 #2]: Suite A/E VM sandbox globals missing in kc-runtime-simulator.mjs!")
+    check("var _apiR = (typeof API !== \"undefined\"" in read("www/js/05-arooz-taqti-and-guru.js"), "REGRESSION [v235 #3]: Standalone API fallback missing in 05 kcReplaceWordByExactSpan!")
+    check("window.kcOpenChhandPickerModal = function(" in _j04a_235 and "window.kcFilterPathshalaList = function(" in _j04a_235 and "kcCollectAllPickerCatalog" in _j04a_235, "REGRESSION [v235 #4]: Scholarly categorized Chhand/Bahar picker or Pathshala live search missing in 04a!")
+    check("if (_hasShriG && x.id === \"m_harigitika\") return false;" in _j04a_235, "REGRESSION [v235 #5]: Duplicate HariGitika deduplication missing in 04a renderMatrikTabHTML!")
+    check("op.hidden = !match;" not in _j04a_235, "REGRESSION [v235 #6]: Android-broken option.hidden filter returned in 04a!")
+
+
+    # 207. v236 Scholarly Zero-Clutter Chhand & Arooz Hub Seal (4 checks -> 1128 total!)
+    _j04a_236 = read("www/js/04a-chhand-core-catalog.js")
+    _j05_236 = read("www/js/05-arooz-taqti-and-guru.js")
+    _j13_236 = read("www/js/13-impressions-wizard-prosody-plus.js")
+    check('id=\\"kc-target-picker-trigger\\"' in _j04a_236 and "window.kcSyncChhandPickerUI = function(" in _j04a_236 and "window.kcOpenPathshalaPickerModal = function(" in _j04a_236, "REGRESSION [v236 #1]: Sleek 1-tap Scholarly Picker Trigger or Pathshala Picker Modal missing in 04a!")
+    check("window.KC_AROOZ_API.BAHARS" in _j04a_236 and '"m_roopmala"' in _j04a_236, "REGRESSION [v236 #2]: Full 185-Bahar Picker integration or m_roopmala mukt classification missing in 04a!")
+    check("kc-arooz-sample-drawer-236" in _j05_236 and "kc-sample-drawer" in read("www/css/04-prosody-shabdakosh.css"), "REGRESSION [v236 #3]: Collapsible practice samples drawer missing in 05 or 04-prosody-shabdakosh.css!")
+    check('optgroup[label*="अन्य वाचिक"]' in _j13_236 and "window.kcSyncChhandPickerUI()" in _j13_236, "REGRESSION [v236 #4]: 13_extra_varnik_vachik optgroup fix or Pillar->Picker sync missing in 13!")
+
+
+    # 208. v237 Verified Scholarly Chhand Hub Final Seal (2 checks -> 1130 total!)
+    _j04a_237 = read("www/js/04a-chhand-core-catalog.js")
+    check('box.querySelectorAll(".kc-acc-item")' in _j04a_237 and ".kc-acc-card" not in _j04a_237 and 'sel.querySelector(\'optgroup[data-kc-custom-grp="1"]\')' in _j04a_237, "REGRESSION [v237 #1]: Pathshala live search must query real .kc-acc-item cards and include live custom chhands in 04a!")
+    check('if (sel) sel.value = b.id;\n      if (typeof window.kcSyncChhandPickerUI === "function") window.kcSyncChhandPickerUI();' in read("www/js/05-arooz-taqti-and-guru.js"), "REGRESSION [v237 #2]: kcTestAroozBaharInGanak must sync Scholarly Picker Trigger UI in 05!")
+
+
+    # 209. v238 Total-Codebase Forensic Audit Seal (3 checks -> 1133 total!)
+    check('window.kcSyncChhandPickerUI()' in read("www/js/07-sahitya-vidha-guide.js"), "REGRESSION [v238 #1]: kcLoadAvneeshNavgeetSample must sync Scholarly Picker Trigger UI in 07!")
+    check("window._kcPathshalaCatalog_urdu =" in read("www/js/04a-chhand-core-catalog.js") and 'id=\\"kc-pathshala-cnt-urdu\\"' in read("www/js/04a-chhand-core-catalog.js"), "REGRESSION [v238 #2]: Uniform Scholarly Search + Picker Modal missing in 04a renderUrduTabHTML fallback!")
+    check('getElementById("kc-home-daily-folder")' in read("www/js/14-native-app-ui.js") and 'getElementById("kc-daily-special-folder")' not in read("www/js/14-native-app-ui.js"), "REGRESSION [v238 #3]: Broken #kc-daily-special-folder ID returned in 14-native-app-ui.js!")
+
+
+    # 210. v239 Flagship Zero-Clutter Home, Spotlight, Reader & Kavya Kosh Seal (4 checks -> 1137 total!)
+    check("[v239 EDITORIAL ZERO-DUPLICATION SPOTLIGHT]" in read("www/js/01b-core-literature-corner.js"), "REGRESSION [v239 #1]: Zero-duplication editorial Spotlight refactor missing in 01b!")
+    check("[v239 COLLAPSIBLE READING STUDIO DRAWER]" in read("www/js/08-covers-neuroai-reader.js") and "<details class=\\\"kc-reader-studio-bar\\\"" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v239 #2]: Collapsible Reading Studio drawer missing in 08!")
+    check('id="kosh-filter-drawer"' in read("www/index.html") and 'pt.profileType !== "reader"' in read("www/index.html"), "REGRESSION [v239 #3]: Collapsible Kavya Kosh filter drawer or reader-aware first-paint count missing in www/index.html!")
+    check("#tab-poems .kc-gateway-card { display: none; }" in read("www/css/05-native-app-ui.css"), "REGRESSION [v239 #4]: Redundant Home .kc-gateway-card declutter rule missing in 05-native-app-ui.css!")
+
+
+    # 211. v240 Final Release Polish Seal (2 checks -> 1139 total!)
+    check(".kc-reader-studio-bar > summary::-webkit-details-marker { display: none; }" in read("www/css/01-core-theme-layout.css"), "REGRESSION [v240 #1]: Reading Studio summary webkit-details-marker hide missing in 01-core-theme-layout.css!")
+    check('mId === "kc-chhand-picker-modal" || mId === "kc-pathshala-picker-modal"' in read("www/js/11-auth-ota-admin-back.js"), "REGRESSION [v240 #2]: Hardware back removal for Chhand & Pathshala picker modals missing in 11!")
+
+
+    # 212. v241 Swar-Sabha Zero-Quota-Leak & Zero-Loophole Ideal Seal (7 checks -> 1146 total!)
+    _w241 = read("cloudflare-worker/worker.js")
+    _j09d_241 = read("www/js/09d-swarsabha-rooms-moderation.js")
+    _j09e_241 = read("www/js/09e-swarsabha-ui-renderer.js")
+    check("const SS_DAAD_KV_DAILY_CAP = 250;" in _w241 and "const minGapMs = (entry.kind === \"sfx\") ? 4000 : 12000;" in _w241 and "if (kc && (now - kc.t) < 4000)" in _w241, "REGRESSION [v241 #1]: Daad/SFX KV write quota shield (4s/12s + 250/day cap) missing in worker.js!")
+    check("const _needsKvFresh = (now - _lastSpkKvAt) >= 420000;" in _w241 and "const isRealStateChange = removeFlag || !_spkFieldsUnchanged;" in _w241 and "if (!isHeartbeatOnly) try { if (isRealStateChange) {" in _w241, "REGRESSION [v241 #2]: Quiet speaker heartbeat zero-Firestore-fanout guard missing in worker.js!")
+    check("const isStageSpeaker =" in _w241 and "touchesOnlyRoomMusic && mAuth.isStageSpeaker" in _w241, "REGRESSION [v241 #3]: Active Stage Speaker roomMusic permission missing in worker.js!")
+    check("var waitLsMs = (!ssState._lastLsSyncAt || (Date.now() - ssState._lastLsSyncAt) > 25000) ? 2000 : 25000;" in _j09d_241 and "ssBroadcastRoomMusic(updRm); }, 1200);" in _j09d_241, "REGRESSION [v241 #4]: Listener 2s/25s or music volume 1200ms debounce missing in 09d!")
+    check("पुराना ऐप वर्ज़न" not in _j09d_241 and "🎧 श्रोता-कक्ष" in _j09d_241, "REGRESSION [v241 #5]: False legacy-app badge on Listeners returned in 09d!")
+    check("ssState._wroteParticipantDoc = true;" in _j09d_241 and "&& !ssState._wroteParticipantDoc)" in _j09d_241, "REGRESSION [v241 #6]: 100+ listener ghost-doc _wroteParticipantDoc cleanup guard missing in 09d!")
+    check("ऊपर ‘📲 शेयर’ से लिंक साझा करें।" in _j09e_241 and "निमंत्रण" not in _j09e_241, "REGRESSION [v241 #7]: Mismatched 'निमंत्रण' button hint returned in 09e!")
+
+
+    # 213. v242 Chaupal Studio Pro Zero-Leak, Zero-Duplication & Zero-Bug Ideal Seal (8 checks -> 1154 total!)
+    _j02_242 = read("www/js/02-studio-pro.js")
+    _j01b_242 = read("www/js/01b-core-literature-corner.js")
+    _rtmp_242 = read("native-src/android/java/KavyaRtmpLiveActivity.java")
+    check("[v242 ZERO-IDLE-RELAY-WRITE]" in _j02_242 and "if (!forceFirst && !st.viewerCount) return;" in _j02_242 and 'kcEnsureLiveRelaySync(tabName === "manch"' not in _j01b_242, "REGRESSION [v242 #1]: Zero-idle live_relay listener or zero-viewer write guard missing in 01b/02!")
+    check("var hostLiveIceUnsubs = {};" in _j02_242 and "hostLiveIceUnsubs[pid] = uVc;" in _j02_242 and "if (hostLiveIceUnsubs[vPid])" in _j02_242, "REGRESSION [v242 #2]: Per-viewer viewerCandidates listener cleanup (hostLiveIceUnsubs) missing in 02!")
+    check("var viewerClientPeerRef = null;" in _j02_242 and "viewerClientPeerRef.delete()" in _j02_242, "REGRESSION [v242 #3]: Viewer peer doc delete cleanup missing in 02!")
+    check('if (st.subMode !== "guest" && openRoomsUnsub)' in _j02_242, "REGRESSION [v242 #4]: Immediate openRoomsUnsub detach when leaving guest subMode missing in 02!")
+    check("[v242 ZERO-GHOST-RTMP-BANNER]" in _j02_242, "REGRESSION [v242 #5]: Ready Preview back-exit RTMP announcement / FB Live cleanup missing in 02!")
+    check("function cancelStudioCountdown()" in _j02_242 and "if (st.isRecording || countdownTimer) return;" in _j02_242, "REGRESSION [v242 #6]: 3-2-1 countdown double-tap & navigation race guard missing in 02!")
+    check("if (mediaMuxer == null) {" in _rtmp_242 and 'activeQualityBadge != null && !activeQualityBadge.isEmpty()' in _rtmp_242, "REGRESSION [v242 #7]: MediaMuxer null fail-fast or dynamic quality exit title missing in KavyaRtmpLiveActivity.java!")
+    check("KC-STUDIO PRO v1.0.1" not in _j02_242 and "st.lastRecordedBlob = null;" in _j02_242 and 'doc("videos").collection("items").doc(String(vidId)).set({ likes: firebase.firestore.FieldValue.increment(deltaL) }' in _j02_242, "REGRESSION [v242 #8]: Stale Studio v1.0.1 tag, retake Blob free, or atomic cloud video likes sync missing in 02!")
+
+
+    # 214. v243 Atomic Video Like & 24h Ended live_calls Retention Seal (2 checks -> 1156 total!)
+    check("var baseCount = Math.max(Number(cur.count || 0), Number((vObjL && vObjL.likes) || 0));" in read("www/js/02-studio-pro.js") and "firebase.firestore.FieldValue.increment(deltaL)" in read("www/js/02-studio-pro.js"), "REGRESSION [v243 #1]: Cloud-seeded atomic FieldValue.increment missing in kcToggleVideoLikeV2605 (02)!")
+    check("[v243 ZERO-HISTORICAL-CALL-READ-LEAK]" in read("cloudflare-worker/worker.js") and '"kavya_chaupal_data/live_calls/rooms"' in read("cloudflare-worker/worker.js"), "REGRESSION [v243 #2]: 24h ended live_calls/rooms retention cleanup missing in worker.js!")
+
+
+    # 215. v244 Conference Audio/Video Calling Ideal Seal (9 checks -> 1165 total!)
+    _j01c_244 = read("www/js/01c-core-calling-social.js")
+    _j11_244  = read("www/js/11-auth-ota-admin-back.js")
+    _j12_244  = read("www/js/12-rtc-calling-screenshare.js")
+    _fcm_244  = read("native-src/android/java/KavyaFirebaseMessagingService.java")
+    check('d.status === "ended" || d.status === "declined"' in _j01c_244 and 'remotePartsC.every(function(p) { return p.status === "declined"; })' in _j01c_244, "REGRESSION [v244 #1]: Instant decline stop missing in subscribeConfRoomSignals (01c)!")
+    check("[v244 MID-CALL VIDEO/SCREEN-SHARE]" in _j01c_244 and 'chaupalSocialState.callType === "audio"' not in _j01c_244[_j01c_244.find("function kcShouldStreamRemoteVideo"):_j01c_244.find("function kcShouldStreamRemoteVideo")+320], "REGRESSION [v244 #2]: Mid-call video/screen-share blocked in audio calls (01c)!")
+    check("[v244 IN-PLACE CALL CHAT]" in _j01c_244 and 'scExisting.innerHTML = listHtml;' in _j01c_244, "REGRESSION [v244 #3]: In-place call chat update missing in renderCallChatDrawerContent (01c)!")
+    check('typeof window.kcSyncDrawerStates === "function") window.kcSyncDrawerStates();' in _j11_244, "REGRESSION [v244 #4]: Hardware back call drawer close via kcSyncDrawerStates missing in 11!")
+    check('id=\\"kc-btn-leavecall\\"' in _j01c_244 and "var _isGroupRoomEnd = (parts.length > 2);" in _j01c_244, "REGRESSION [v244 #5]: Smart 1-to-1 vs Conference exit button or non-host room-end guard missing in 01c!")
+    check("carryRetryCount" in _j01c_244 and "var savedRetries = mObj.iceRetryCount;" in _j01c_244 and "[v244 SINGLE-OWNER STATS]" in _j01c_244, "REGRESSION [v244 #6]: Preserved iceRetryCount or single-owner stats missing in 01c!")
+    check("[v244 SINGLE CALL_ANSWERED PUSH]" in _j01c_244 and "[v244 PRIVACY & MESH CAP ON MID-CALL INVITE]" in _j01c_244 and "if (freshInviteTs && Number(freshInviteTs) > (ts + 1500)) return false;" in _j01c_244, "REGRESSION [v244 #7]: Single call_answered push, mid-call privacy/cap, or fresh re-invite unblock missing in 01c!")
+    check("kc-ss-poem-search" in _j12_244 and "buildSsPoemOpts" in _j12_244 and "chaupalSocialState.processedReactions = {};" in _j01c_244, "REGRESSION [v244 #8]: Full-catalog poem search in Screen Share Hub (12) or processedReactions reset (01c) missing!")
+    check("[v244 CALL-WAITING SHIELD]" in _fcm_244 and "if (KavyaOngoingCallService.isActive)" in _fcm_244, "REGRESSION [v244 #9]: Native Android Call-Waiting Shield missing in KavyaFirebaseMessagingService.java!")
+
+
+    # 216. v245 Complete App Full-Audit Ideal Seal (Social + Events + Shabdakosh + Admin + UGC — 9 checks -> 1174 total!)
+    _j01a_245 = read("www/js/01a-core-cloud-state.js")
+    _j01b_245 = read("www/js/01b-core-literature-corner.js")
+    _j01c_245 = read("www/js/01c-core-calling-social.js")
+    _j01d_245 = read("www/js/01d-core-reader-admin-prosody.js")
+    _j11_245  = read("www/js/11-auth-ota-admin-back.js")
+    _j14_245  = read("www/js/14-native-app-ui.js")
+    check("[v245 LIVE SOCIAL CHAT WHILE TYPING]" in _j01a_245 and "window.kcRefreshActiveSocialThreadInPlace = function()" in _j01c_245, "REGRESSION [v245 #1]: In-place live social chat update while typing missing in 01a/01c!")
+    check("(activePeerEm && (approvedPeer || isMasterAdminEmail(me.email))" in _j01c_245, "REGRESSION [v245 #2]: Master Admin empty-peer DM/Call panel bug returned in 01c!")
+    check('if (!targets.length) {\n    showToast("👥 ग्रुप कॉल के लिए पहले कम से कम एक अन्य सदस्य को ग्रुप में जोड़ें");' in _j01c_245, "REGRESSION [v245 #3]: Empty 0-target group call guard missing in 01c!")
+    check("इस ग्रुप में संदेश भेजने हेतु पहले ग्रुप सदस्य बनें" in _j01c_245, "REGRESSION [v245 #4]: Group membership check missing in sendSocialGroupMessage (01c)!")
+    check('function editVideo(id) {\n  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()))' in _j01d_245 and 'function replyToMemberMessage(id) {\n  if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()))' in _j01d_245, "REGRESSION [v245 #5]: Verified Admin guard missing on editVideo/replyToMemberMessage (01d)!")
+    check("var _ptEmAp = String(pt.ownerEmail || pt.email || \"\").toLowerCase().trim();" in _j01d_245 and 'bio: pt.bio || (existing && existing.bio) || "",' in _j01d_245, "REGRESSION [v245 #6]: Email-aware dedup or bio preservation missing in approvePendingPoet (01d)!")
+    check("[v245 ZERO-UGC-STARVATION]" in _j14_245 and '.where("status", "==", "open").limit(40).get()' in _j14_245, "REGRESSION [v245 #7]: Open-status UGC report query missing in kcLoadAdminUgcReports (14)!")
+    check('"kc-shabdakosh-add-modal",' in _j11_245, "REGRESSION [v245 #8]: kc-shabdakosh-add-modal missing from hardware Back topDynamicIds (11)!")
+    check("अभी कोई आगामी कार्यक्रम निर्धारित नहीं है" in _j01b_245, "REGRESSION [v245 #9]: Friendly empty-state missing in renderEventsPane (01b)!")
+
+
+    # 217. v246 CI Runtime Simulator B4 Context & Manifest Parity Lock (1 check -> 1175 total!)
+    check("kcAppendSocialBubbleInPlace: () => false" in read("scripts/kc-runtime-simulator.mjs") and "kcRefreshActiveSocialThreadInPlace" in read("types/kavya-chaupal.d.ts") and '"exportCount": 12' in read("scripts/module-manifest.json"), "REGRESSION [v246 #1]: Suite B4 kcAppendSocialBubbleInPlace stub or module-manifest parity missing!")
+
+
+    # 218. v247 Complete Prosody Bridge, Marathon Swar-Sabha & Real-FX Studio Seal (8 checks -> 1183 total!)
+    _j04a_247 = read("www/js/04a-chhand-core-catalog.js")
+    _j04c_247 = read("www/js/04c-chhand-scientific-engine.js")
+    _j05_247  = read("www/js/05-arooz-taqti-and-guru.js")
+    _j02_247  = read("www/js/02-studio-pro.js")
+    _j09d_247 = read("www/js/09d-swarsabha-rooms-moderation.js")
+    _wrk_247  = read("cloudflare-worker/worker.js")
+    _ocs_247  = read("native-src/android/java/KavyaOngoingCallService.java")
+    check("window.kcLookupChhandBaharPair = function" in _j04a_247 and "v_vidyunmala" in _j04a_247 and "v_durmil_savaiya" in _j04a_247 and "m_vachik_totak" in _j04a_247, "REGRESSION [v247 #1]: Bidirectional Chhand-Bahar bridge or new classical Varnik/Maapni chhands missing in 04a!")
+    check("isMahiya" in _j04c_247 and "m_upagiti" in _j04c_247 and "isSedoka" in _j04c_247, "REGRESSION [v247 #2]: Mahiya, Upagiti/Geeti/Udgiti, or Sedoka detection missing in 04c!")
+    check('🪔 समतुल्य हिन्दी छन्द: ' in _j04c_247 and '🕌 समतुल्य उर्दू बह्र: ' in _j04c_247 and 'kcLookupChhandBaharPair(vc.pattern12)' in _j04c_247, "REGRESSION [v247 #3]: Dual Hindi-Urdu label rendering or Varnik->Bahar lookup missing in 04c!")
+    check("[v247 BIDIRECTIONAL HINDI CHHAND <-> URDU BAHAR]" in _j05_247 and '"rb_hazaj_musamman_salim":"विधाता छंद' in _j05_247 and '"rb_mutadarik_musamman_makhboon":"तोटक / वाचिक तोटक छंद' in _j05_247, "REGRESSION [v247 #4]: Bidirectional Hindi Chhand display or expanded HINDI_BRIDGE missing in 05!")
+    check("[v247 MARATHON 6H AUTO-RENEW WAKELOCK]" in _ocs_247 and "6 * 60 * 60 * 1000L" in _ocs_247 and "wakeRenewHandler.removeCallbacks(wakeRenewTask);" in _ocs_247, "REGRESSION [v247 #5]: Marathon 6h self-renewing WakeLock missing in KavyaOngoingCallService.java!")
+    check("[v247 INSTANT RE-PROMOTE]" in _wrk_247 and "Boolean(b && b.heartbeatOnly) && kcIsSpeakerTombstoned" in _wrk_247 and "if (_pmPr) _pmPr.delete(peerId);" in _wrk_247, "REGRESSION [v247 #6]: Instant re-promote tombstone fix or listener-list cleanup on promote missing in worker.js!")
+    check("if (ssState._explicitLeftIds) delete ssState._explicitLeftIds[targetPeerId];" in _j09d_247 and "var isGhostLs247 =" in _j09d_247, "REGRESSION [v247 #7]: Re-promote left-flag clear or 30m ghost listener prune missing in 09d!")
+    check("[v247 REAL VISUAL FX IN RECORDED VIDEO]" in _j02_247 and "if (gIds.length === 0 && !wantBurnFrame && !wantVisualFx)" in _j02_247 and "var ovSoloFx = ensureCachedBroadcastOverlay(W, H, s);" in _j02_247, "REGRESSION [v247 #8]: Real Beauty/Filter/Ring-Light/Zoom recording compositor guard missing in 02!")
+
+
+    # 219. v248 Pathshala-Ganak-Picker 100% Parity & Strict Hindi Chhand Shield (2 checks -> 1185 total!)
+    _j04a_248 = read("www/js/04a-chhand-core-catalog.js")
+    _j05_248  = read("www/js/05-arooz-taqti-and-guru.js")
+    check('id: "m_arya"' in _j04a_248 and 'id: "m_ahir"' in _j04a_248 and "191 उर्दू बह्र" in _j04a_248, "REGRESSION [v248 #1]: m_arya/m_ahir Pathshala sync or 191 Bahar count label missing in 04a!")
+    check("आर्या|उपगीति|गीति|उद्गीति|माहिया|घनाक्षरी|कवित्त|सवैया|हाइकु|तांका|सेदोका" in _j05_248, "REGRESSION [v248 #2]: Strict Hindi classic chhand protection for Arya/Mahiya/Sedoka missing in 05!")
+
+
+    # 220. v249 Zero-Placeholder Scannable Verses Lock (1 check -> 1186 total!)
+    _j04a_249 = read("www/js/04a-chhand-core-catalog.js")
+    check("कानन पावन जीवन मोहन सावन कोमल नूतन सुन्दरहि" in _j04a_249 and "आर्या-वर्ग का शास्त्रीय 12, 15, 12, 15 मात्रा छंद।" not in _j04a_249 and "जग में सदा हो यह मधुर उजास।" in _j04a_249, "REGRESSION [v249 #1]: Placeholder verse text returned in v_arbind_savaiya/m_upagiti/m_geeti/m_udgiti (04a)!")
+
+
+    # 221. v250 Prosody, Qafiya/Tukant & Human-Formatting Perfection Locks (4 checks -> 1190 total!)
+    _j04c_250 = read("www/js/04c-chhand-scientific-engine.js")
+    _j05_250  = read("www/js/05-arooz-taqti-and-guru.js")
+    _bv_250   = read("scripts/kc-behavioral-verifier.mjs")
+    check("[v250 HUMAN-INPUT CLEANER]" in _j04c_250 and "[।॥०-९" in _j04c_250 and "[।॥०-९" in _j05_250, "REGRESSION [v250 #1]: Human verse-number cleaner or Devanagari digit strip missing in 04c/05!")
+    check("[v250 ZERO-FALSE-POET-STRIP]" in _j04c_250 and "matchesAltMeter" in _j04c_250, "REGRESSION [v250 #2]: Barvai/Doha/Muktak last-line poet-strip shield missing in preprocessV135 (04c)!")
+    check("[v250 STRICT HUSN-E-MATLA]" in _j05_250 and "[v250 MODAL-ANCHOR FALLBACK]" in _j05_250 and "if (qi !== anchorIdx && !isFardTwoLine)" in _j05_250, "REGRESSION [v250 #3]: Post-Radeef Husn-e-Matla or Modal-Anchor fallback missing in 05!")
+    check("[v250 CLASSICAL URDU OPEN-RAVI]" in _j05_250 and 'a === "श" && b === "ष"' in _j05_250 and 'a === "श" && b === "ष"' in _j04c_250 and "ghazalUlaHai" in _bv_250, "REGRESSION [v250 #4]: Classical Urdu Open-Ravi, Hindi श↔ष equivalence, or Suite 2 runtime tests missing!")
+
+
+    # 222. v251 Google Play Store v1.0.3 (versionCode 4 / NativeRev 101) Release Lock (2 checks -> 1192 total!)
+    check(CUR_VER == "1.0.3" and CUR_VCODE >= 4 and "window.KC_REQUIRED_NATIVE_REV = 101;" in idx, "REGRESSION [v251 #1]: Play Store v1.0.3 / versionCode>=4 / NativeRev 101 bump missing in www/index.html!")
+    check(f'"version": "{CUR_VER}"' in read("package.json") and f"v{CUR_VER}" in read("GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt") and "v1.0.2" not in idx, "REGRESSION [v251 #2]: package.json, Play guide, or index.html still has stale version string!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")

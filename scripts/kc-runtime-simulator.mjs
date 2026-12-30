@@ -112,6 +112,10 @@ function runSuiteA_SwarSabha() {
     getCurrentMemberIdentity: () => ({ email: ctxObj.state.currentUser.email, name: ctxObj.state.currentUser.displayName, photo: "" }),
     getPoetByEmail: () => null,
     getAdminByEmail: () => null,
+    esc: (s) => String(s == null ? "" : s),
+    kcEsc: (s) => String(s == null ? "" : s),
+    kcIsRemoteFeatureEnabled: () => true,
+    kcIsReaderProfile: () => false,
     kcSafeArg: (s) => encodeURIComponent(String(s || "")),
     kcSafeDec: (s) => decodeURIComponent(String(s || "")),
     kcFastHash: (s) => String(s.length)
@@ -394,6 +398,7 @@ function runSuiteB_Calling() {
     showToast: () => {},
     pushNotification: () => {},
     renderChaupalSocial: () => {},
+    kcAppendSocialBubbleInPlace: () => false,
     cloudSaveDoc: (sec, id, doc) => { savedCloud.push({ sec, id, doc }); return Promise.resolve(true); },
     getCurrentMemberIdentity: () => ({ email: "alice@kavya.in", name: "अलिसा" }),
     document: {
@@ -645,7 +650,7 @@ async function runSuiteE_SecurityAndRtcPacketLoss() {
     FIREBASE_WEB_API_KEY: "test_key"
   };
   const ctxW = vm.createContext({
-    URL, Request, Response, Headers, Map, Set, Array, Object, String, Number, Boolean, Date, JSON, Promise, RegExp, Math, Uint8Array, ArrayBuffer,
+    URL, URLSearchParams, Request, Response, Headers, TextEncoder, TextDecoder, AbortController, Blob, Map, Set, Array, Object, String, Number, Boolean, Date, JSON, Promise, RegExp, Math, Uint8Array, ArrayBuffer,
     crypto: globalThis.crypto,
     fetch: async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 400 }),
     caches: { default: { match: async () => null, put: async () => {}, delete: async () => false } },

@@ -231,6 +231,9 @@ function runSuite1_I18nDatesPanchamakshar() {
 function runSuite2_TukantQafiya() {
   const ctxObj = {
     localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    esc: (s) => String(s == null ? "" : s), kcEsc: (s) => String(s == null ? "" : s), showToast: () => {},
+    encodeURIComponent, decodeURIComponent,
     addEventListener: () => {},
     document: {
       hidden: false,
@@ -301,7 +304,14 @@ function runSuite2_TukantQafiya() {
     ["ख़ुदा", "दवा",   { isUrdu: true },  true, ""],
     ["ख़ुदा", "दवा",   { isUrdu: false }, false, "vyanjan_tuk_dosh"],
     ["जहाँ",  "आसमाँ", { isUrdu: true },  true, ""],
-    ["मिले",  "मिले",  { isUrdu: false }, true, "eeta"]
+    ["मिले",  "मिले",  { isUrdu: false }, true, "eeta"],
+    // [v250] Classical Urdu Open-Ravi + Hindi श↔ष equivalence + Devanagari numeral safety
+    ["वफ़ा",  "रास्ता",{ isUrdu: true },  true, ""],
+    ["ख़ुशी", "दोस्ती",{ isUrdu: true },  true, ""],
+    ["आँसू",  "ख़ुशबू",{ isUrdu: true },  true, ""],
+    ["सदा",   "ख़ुदा", { isUrdu: true },  true, ""],
+    ["देश",   "शेष",   { isUrdu: false }, true, ""],
+    ["आशा",   "भाषा",  { isUrdu: false }, true, ""]
   ];
 
   for (const [w1, w2, opts, expOk, expDosh] of matrix) {
@@ -328,6 +338,14 @@ function runSuite2_TukantQafiya() {
     "मिट जाएँ सब मन के गिले"
   ], "मुक्तक");
   assertOk(muktakGood.issues.length === 0, `Valid Muktak मिले/खिले/गिले should have 0 issues, got ${JSON.stringify(muktakGood.issues)}`);
+  // [v250] Ghazal with Radeef "है" where Line 3 (Ula) ALSO ends in "है" MUST NOT trigger false Husn-e-Matla / Qafiya error!
+  const ghazalUlaHai = ctx.kcAnalyzeTukantProV2541([
+    "दिल में बसा मेरा यार है",
+    "जीवन में सच्चा प्यार है",
+    "मौसम बड़ा ही सुहाना है",
+    "आँगन में आई बहार है"
+  ], "ग़ज़ल");
+  assertOk(ghazalUlaHai.hasHusnEMatla === false && ghazalUlaHai.issues.length === 0, `Ghazal Ula ending in "है" must NOT false-trigger Husn-e-Matla/Qafiya error (got ${JSON.stringify(ghazalUlaHai)})`);
 
   // [v184 AROOZ & CHHAND UNIT TESTS]:
   const L = ctx.KC_AROOZ_API.LEX;
@@ -481,8 +499,11 @@ function runSuite5_PrecisionShabdakosh() {
   const s06 = readRel("www/js/06-maha-shabdakosh.js");
   let lastHtml = "";
   const outBox = { get innerHTML() { return lastHtml; }, set innerHTML(v) { lastHtml = String(v || ""); } };
+  const _escS5 = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const ctxObj = {
     localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    esc: _escS5, kcEsc: _escS5, showToast: () => {}, encodeURIComponent, decodeURIComponent,
     addEventListener: () => {},
     document: {
       readyState: "complete",
@@ -543,8 +564,11 @@ function runSuite6_HardeningInvariants() {
   let boxHtml6 = "";
   let fetchCalled6 = false;
   const outBox6 = { dataset: {}, get innerHTML() { return boxHtml6; }, set innerHTML(v) { boxHtml6 = String(v || ""); } };
+  const _escS6 = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
   const ctx06Obj = {
     localStorage: { getItem: () => null, setItem: () => {} },
+    sessionStorage: { getItem: () => null, setItem: () => {} },
+    esc: _escS6, kcEsc: _escS6, showToast: () => {}, encodeURIComponent, decodeURIComponent,
     addEventListener: () => {},
     document: {
       readyState: "complete",
@@ -573,7 +597,23 @@ function runSuite6_HardeningInvariants() {
   assertOk(Boolean(mRep && mFix), "Suite 6D: Could not extract kcApplyAutoFixToLine from 05-arooz-taqti-and-guru.js");
   if (mRep && mFix) {
     const mockTa = { value: "शीर्षक: चाँदनी रात\n— राहुल द्विवेदी 'स्मित'\n\nदिल में बहुत दर्द है यारो\nशाम सवेरे याद आती है" };
+    const _mockAroozApi = {
+      tokenizeLine: (lineStr) => {
+        const orig = String(lineStr || "");
+        const spans = [];
+        const reTok = /[ऀ-ॿ\u0027\u2019~⌄]+/g;
+        let m;
+        while ((m = reTok.exec(orig)) !== null) {
+          if (!/[ऀ-ॿ]/.test(m[0])) continue;
+          spans.push({ start: m.index, end: m.index + m[0].length, raw: m[0], clean: m[0].replace(/[^ऀ-ॿ]/g, "") });
+        }
+        return { spans };
+      }
+    };
     const ctx05Obj = {
+      API: _mockAroozApi,
+      KC_AROOZ_API: _mockAroozApi,
+      encodeURIComponent, decodeURIComponent,
       document: { getElementById: (id) => (id === "matra-textarea-input" ? mockTa : null) },
       state: { matraInput: mockTa.value },
       updateMatraResultsOnly: () => {},
