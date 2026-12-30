@@ -173,6 +173,7 @@
       likedBy: [],
       createdAt: Date.now()
     };
+    if (!Array.isArray(state.comments)) state.comments = [];
     state.comments.unshift(item);
     activeReplyTargetId = "";
     if (targetType !== "video" && typeof recordPoemView === "function") { try { recordPoemView(targetId, "interact"); } catch (eV) {} }
@@ -209,6 +210,7 @@
       likedBy: [],
       createdAt: Date.now()
     };
+    if (!Array.isArray(state.comments)) state.comments = [];
     state.comments.unshift(item);
     if (inp) inp.value = "";
     if (targetType !== "video" && typeof recordPoemView === "function") { try { recordPoemView(targetId, "interact"); } catch (eV) {} }
@@ -315,7 +317,58 @@
     '</div>';
   }
 
-  function kcEnhancePoemCommentsInReader(poemId) {
+  // [v254 LIVE PER-POEM / PER-VIDEO FIRESTORE COMMENT SYNC]:
+  // Guarantees 100% live comment visibility on every phone (even if Edge cache is still propagating or commenter was guest!),
+  // throttled to max 1 query per 25s per target so scrolling/re-renders cost 0 extra reads, and NEVER wipes active typing!
+  var _kcLiveCmtSyncAt = {};
+  function kcIsTypingInsideEl(el) {
+    try {
+      var ae = document.activeElement;
+      return !!(el && ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA") && el.contains(ae));
+    } catch (e) { return false; }
+  }
+  function kcSyncLiveCommentsForTarget(targetType, targetId, forceNow) {
+    try {
+      if (!targetId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
+      var key = targetType === "video" ? ("vid:" + targetId) : String(targetId);
+      var nowT = Date.now();
+      if (!forceNow && _kcLiveCmtSyncAt[key] && (nowT - _kcLiveCmtSyncAt[key]) < 25000) return;
+      _kcLiveCmtSyncAt[key] = nowT;
+      db.collection(ROOT_COL).doc("comments").collection("items").where("poemId", "==", key).get().then(function(snap) {
+        if (!snap || snap.empty) return;
+        var delMap = window.__KC_DELETED_COMMENT_IDS__ || {};
+        var fresh = [];
+        snap.forEach(function(dc) {
+          if (delMap[dc.id]) return;
+          var obj = Object.assign({ id: dc.id }, dc.data() || {});
+          obj._kcLiveFetchedAt = nowT;
+          fresh.push(obj);
+        });
+        if (!fresh.length) return;
+        if (!Array.isArray(state.comments)) state.comments = [];
+        var byId = {};
+        var prevForKey = state.comments.filter(function(c) { return c && c.poemId === key; }).map(function(c) { return c.id + ":" + (c.likes || 0); }).sort().join("|");
+        fresh.forEach(function(c) { byId[c.id] = c; });
+        state.comments.forEach(function(c) {
+          if (!c || !c.id || delMap[c.id]) return;
+          if (!byId[c.id]) byId[c.id] = c;
+        });
+        state.comments = Object.keys(byId).map(function(k) { return byId[k]; }).sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
+        var nextForKey = state.comments.filter(function(c) { return c && c.poemId === key; }).map(function(c) { return c.id + ":" + (c.likes || 0); }).sort().join("|");
+        if (nextForKey !== prevForKey) {
+          if (targetType === "video") {
+            var vh = document.getElementById("kc-video-eng-v1640");
+            if (vh && !kcIsTypingInsideEl(vh) && window.__kcActiveVideoModalId === targetId) kcRenderVideoEngagementBox(targetId, true);
+          } else {
+            var rh = document.getElementById("kc-rich-poem-comments-holder");
+            if (rh && !kcIsTypingInsideEl(rh) && state.currentReaderPoemId === targetId) kcEnhancePoemCommentsInReader(targetId, true);
+          }
+        }
+      }).catch(function() {});
+    } catch (eSync) {}
+  }
+
+  function kcEnhancePoemCommentsInReader(poemId, skipLivePull) {
     var bodyEl = document.getElementById("reader-body");
     if (!bodyEl || !poemId) return;
     /* [v202 DEDUPE]: Removed duplicate reading-time badge (08 already renders reading time inside .kc-royal-paper) */
@@ -331,7 +384,15 @@
         bodyEl.appendChild(holder);
       }
     }
+    if (kcIsTypingInsideEl(holder)) return;
+    var prevInp = document.getElementById("kc-rich-poem-cmt-inp");
+    var savedDraft = prevInp ? prevInp.value : "";
     holder.innerHTML = buildThreadedCommentsHTML("poem", poemId, "kc-rich-poem-cmt-inp");
+    if (savedDraft) {
+      var newInp = document.getElementById("kc-rich-poem-cmt-inp");
+      if (newInp && !newInp.value) newInp.value = savedDraft;
+    }
+    if (!skipLivePull) kcSyncLiveCommentsForTarget("poem", poemId, false);
   }
   window.kcRefreshPoemCommentsInReader = kcEnhancePoemCommentsInReader;
 
@@ -393,9 +454,10 @@
     }
   };
 
-  function kcRenderVideoEngagementBox(videoId) {
+  function kcRenderVideoEngagementBox(videoId, skipLivePull) {
     var modalBody = document.getElementById("video-modal-body");
     if (!modalBody || !videoId) return;
+    window.__kcActiveVideoModalId = videoId;
     var v = (state.videos || []).find(function(x) { return x.id === videoId; });
     if (!v) return;
     var localV = loadJsonSet(VID_LIKE_KEY);
@@ -406,6 +468,9 @@
       holder.id = "kc-video-eng-v1640";
       modalBody.appendChild(holder);
     }
+    if (kcIsTypingInsideEl(holder)) return;
+    var prevVInp = document.getElementById("kc-rich-vid-cmt-inp");
+    var savedVDraft = prevVInp ? prevVInp.value : "";
     holder.innerHTML =
       '<div class="kc-vid-stats-bar">' +
         '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
@@ -419,6 +484,11 @@
         '</div>' +
       '</div>' +
       buildThreadedCommentsHTML("video", videoId, "kc-rich-vid-cmt-inp");
+    if (savedVDraft) {
+      var newVInp = document.getElementById("kc-rich-vid-cmt-inp");
+      if (newVInp && !newVInp.value) newVInp.value = savedVDraft;
+    }
+    if (!skipLivePull) kcSyncLiveCommentsForTarget("video", videoId, false);
   }
   window.kcRenderVideoEngagementBox = kcRenderVideoEngagementBox;
 

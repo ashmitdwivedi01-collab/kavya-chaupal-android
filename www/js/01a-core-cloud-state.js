@@ -1321,8 +1321,21 @@ function initFirebaseSync() {
         }
       });
     }
-    // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves AND NEVER shift array indices!
-    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems" || stateKey === "pendingPoets") {
+    // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves (incl. comments!) AND NEVER shift array indices!
+    if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems" || stateKey === "pendingPoets" || stateKey === "comments") {
+      if (stateKey === "comments" && Array.isArray(state.comments) && state.comments.length) {
+        var _delCmtMap = window.__KC_DELETED_COMMENT_IDS__ || {};
+        var _nowCmtM = Date.now();
+        var _inCmtIds = {};
+        arr = arr.filter(function(x) { if (!x || !x.id || _delCmtMap[x.id]) return false; _inCmtIds[x.id] = true; return true; });
+        state.comments.forEach(function(ec) {
+          if (!ec || !ec.id || _delCmtMap[ec.id] || _inCmtIds[ec.id]) return;
+          if (ec._kcLiveFetchedAt || (ec.createdAt && (_nowCmtM - Number(ec.createdAt)) < 600000)) {
+            arr.unshift(ec);
+            _inCmtIds[ec.id] = true;
+          }
+        });
+      }
       var mapById = {};
       var orderKeys = [];
       for (var si = 0; si < arr.length; si++) {
@@ -1459,6 +1472,18 @@ function initFirebaseSync() {
     window.__kcCloudCollectionsLoaded[stateKey] = true;
     if ((stateKey === "poets" || stateKey === "admins" || stateKey === "pendingPoets") && typeof window.kcRefreshLoggedInProfileNow === "function") {
       try { window.kcRefreshLoggedInProfileNow(true); } catch (e) {}
+    }
+    if (stateKey === "comments") {
+      try {
+        var _rmOpen = document.getElementById("reader-modal");
+        if (_rmOpen && _rmOpen.classList.contains("open") && state.currentReaderPoemId && typeof window.kcRefreshPoemCommentsInReader === "function") {
+          window.kcRefreshPoemCommentsInReader(state.currentReaderPoemId);
+        }
+        var _vmOpen = document.getElementById("video-modal");
+        if (_vmOpen && _vmOpen.classList.contains("open") && window.__kcActiveVideoModalId && typeof window.kcRenderVideoEngagementBox === "function") {
+          window.kcRenderVideoEngagementBox(window.__kcActiveVideoModalId);
+        }
+      } catch (eCmtUi) {}
     }
     saveLocalCache();
     kcScheduleSilentBgSync(stateKey);
@@ -1681,9 +1706,10 @@ function initFirebaseSync() {
   window.kcPurgeEdgeCatalog = function(section, deletedId, upsertDoc) {
     try {
       var coreCols = { settings: 1, poems: 1, poets: 1, admins: 1, custom_riddles: 1, custom_sahityakars: 1 };
-      // [v127 ZERO-REBUILD-STORM]: Routine comments/follows/social_users NEVER wipe /catalog/extra KV (prevents 1,000-read Firestore rebuilds!)
+      // [v127 ZERO-REBUILD-STORM]: Routine follows/social_users NEVER wipe /catalog/extra KV; [v254 LIVE COMMENTS KV UPSERT]: comments use strict in-place upsert/prune ONLY (0 full rebuilds!)
       var extraCols = { events: 1, videos: 1, ebooks: 1, competition: 1, custom_chhands: 1, studio_music: 1, arooz_lexicon: 1, shabdakosh: 1 };
-      var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : (extraCols[section] ? "extra" : ""));
+      var isInPlaceCommentMut = (section === "comments" && (!!deletedId || !!(upsertDoc && typeof upsertDoc === "object" && upsertDoc.id)));
+      var part = (section === "core" || section === "extra" || section === "both") ? section : (coreCols[section] ? "core" : ((extraCols[section] || isInPlaceCommentMut) ? "extra" : ""));
       if (!part) return;
       // [v153 AUTHENTICATED PURGE]: Attach verified Firebase ID token so Worker /catalog/purge rejects anonymous spoofing!
       var kcSendPurgeAuthed = function(payload) {
@@ -2099,7 +2125,10 @@ function initFirebaseSync() {
       var lastAt = Number(window._kcLastEdgeCoreSyncAt || 0);
       if (Date.now() - lastAt > 45000) {
         window._kcLastEdgeCoreSyncAt = Date.now();
-        if (typeof kcFetchCatalogPart === "function") kcFetchCatalogPart("core", false).catch(function() {});
+        if (typeof kcFetchCatalogPart === "function") {
+          kcFetchCatalogPart("core", false).catch(function() {});
+          kcFetchCatalogPart("extra", false).catch(function() {});
+        }
       }
     });
   }
@@ -2462,7 +2491,7 @@ function cloudSaveDoc(section, id, data) {
     });
   }
   try {
-    if (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "videos") {
+    if (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "videos" || section === "comments") {
       var mapKey = section === "pending_poems" ? "pendingPoems" : (section === "pending_poets" ? "pendingPoets" : section);
       if (!window.__KC_RECENT_LOCAL_SAVES__[mapKey]) window.__KC_RECENT_LOCAL_SAVES__[mapKey] = {};
       window.__KC_RECENT_LOCAL_SAVES__[mapKey][id] = { doc: safeData, savedAt: Date.now() };
@@ -2557,6 +2586,7 @@ function kcTryAdminWorkerDeleteDoc(section, id) {
 
 function cloudDeleteDoc(section, id) {
   // [v153 ZERO-GHOST-RESURRECTION]: Clear 24h local save + retry queue immediately on delete/approve/reject!
+  if (section === "comments" && id) { window.__KC_DELETED_COMMENT_IDS__ = window.__KC_DELETED_COMMENT_IDS__ || {}; window.__KC_DELETED_COMMENT_IDS__[id] = Date.now(); }
   if (typeof window.kcClearRecentLocalSave === "function") window.kcClearRecentLocalSave(section, id);
   saveLocalCache();
   if (!db) return kcTryAdminWorkerDeleteDoc(section, id);
