@@ -90,6 +90,19 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
                 }
             } catch (Throwable ignored) {}
 
+            // [v244 CALL-WAITING SHIELD]: If user is already inside an active call or Swar-Sabha, show non-disruptive call-waiting notification instead of blasting ringtone over active audio!
+            if (KavyaOngoingCallService.isActive) {
+                String cwKind = "video".equalsIgnoreCase(callType) ? "वीडियो" : "ऑडियो";
+                KavyaNotificationHelper.showStandardNotification(
+                    this,
+                    "📞 प्रतीक्षारत " + cwKind + " कॉल: " + callerName,
+                    "आप पहले से सक्रिय कॉल/स्वर-सभा में हैं — बाद में वापस कॉल करें।",
+                    KavyaNotificationHelper.CH_ALERTS,
+                    "missed_call",
+                    callerEmail
+                );
+                return;
+            }
             // [v192 ACTIVE RING ROOM ID]: Set activeRingRoomId BEFORE FullScreenIntent so IncomingCallActivity never hits stale-ring race!
             KavyaIncomingCallService.activeRingRoomId = roomId;
             KavyaIncomingCallService.isRingingNow = true;

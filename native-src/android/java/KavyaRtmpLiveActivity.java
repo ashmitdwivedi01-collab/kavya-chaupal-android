@@ -1805,10 +1805,13 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     mediaMuxer = new MediaMuxer(localMp4File.getAbsolutePath(), MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
                 } catch (Throwable exM) { mediaMuxer = null; }
             }
-            if (mediaMuxer != null) {
-                if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
-                muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
+            if (mediaMuxer == null) {
+                uiHandler.post(() -> Toast.makeText(this, "⚠️ फ़ोन स्टोरेज या फ़ाइल अनुमति न मिलने से रिकॉर्डिंग शुरू नहीं हो सकी।", Toast.LENGTH_LONG).show());
+                stopAndFinish(false);
+                return;
             }
+            if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
+            muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
         }
         publishers.clear();
         targetsChipRow.removeAllViews();
@@ -2354,7 +2357,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         if (countdownRunning) { cancelPreStartCountdown(); return; }
         if (!streaming.get()) { stopAndFinish(false); return; }
         new AlertDialog.Builder(this)
-            .setTitle(localRecordOnly ? "1080p रिकॉर्डिंग समाप्त कर सेव करें?" : "सजीव प्रसारण समाप्त करें?")
+            .setTitle(localRecordOnly ? (((activeQualityBadge != null && !activeQualityBadge.isEmpty()) ? activeQualityBadge : "HD") + " रिकॉर्डिंग समाप्त कर सेव करें?") : "सजीव प्रसारण समाप्त करें?")
             .setMessage(localRecordOnly ? "वीडियो सीधे फ़ोन गैलरी (Movies/KavyaChaupal) में HD MP4 के रूप में सहेजा जाएगा।" : "YouTube / Facebook पर चल रहा लाइव बंद हो जाएगा।")
             .setPositiveButton("हाँ, समाप्त करें", (d, w) -> stopAndFinish(true))
             .setNegativeButton("जारी रखें", null)

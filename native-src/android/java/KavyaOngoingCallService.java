@@ -8,7 +8,9 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
 import androidx.core.content.ContextCompat;
 import java.io.OutputStream;
@@ -23,6 +25,18 @@ public class KavyaOngoingCallService extends Service {
 
     public static volatile boolean isActive = false;
     private PowerManager.WakeLock wakeLock;
+    // [v247 MARATHON 6H AUTO-RENEW WAKELOCK]: Keeps 3-8 hour Swar-Sabhas & calls uninterrupted under Android Doze!
+    private final Handler wakeRenewHandler = new Handler(Looper.getMainLooper());
+    private final Runnable wakeRenewTask = new Runnable() {
+        @Override
+        public void run() {
+            if (!isActive) return;
+            try {
+                if (wakeLock != null) wakeLock.acquire(6 * 60 * 60 * 1000L);
+            } catch (Throwable ignoredW) {}
+            wakeRenewHandler.postDelayed(this, 90 * 60 * 1000L);
+        }
+    };
 
     public static volatile String activePeerName = "";
     public static volatile boolean activeIsVideo = false;
@@ -230,9 +244,13 @@ public class KavyaOngoingCallService extends Service {
                 if (pm != null) {
                     wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "KavyaChaupal:OngoingCallLock");
                     wakeLock.setReferenceCounted(false);
-                    wakeLock.acquire(2 * 60 * 60 * 1000L);
+                    wakeLock.acquire(6 * 60 * 60 * 1000L);
                 }
+            } else {
+                wakeLock.acquire(6 * 60 * 60 * 1000L);
             }
+            wakeRenewHandler.removeCallbacks(wakeRenewTask);
+            wakeRenewHandler.postDelayed(wakeRenewTask, 90 * 60 * 1000L);
         } catch (Throwable ignored) {}
 
         return START_NOT_STICKY;
@@ -244,6 +262,7 @@ public class KavyaOngoingCallService extends Service {
         activeIsVideo = false;
         activeFgsFlags = 0;
         try {
+            wakeRenewHandler.removeCallbacks(wakeRenewTask);
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             wakeLock = null;
         } catch (Throwable ignored) {}
@@ -269,6 +288,7 @@ public class KavyaOngoingCallService extends Service {
         activeIsVideo = false;
         activeFgsFlags = 0;
         try {
+            wakeRenewHandler.removeCallbacks(wakeRenewTask);
             if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
             wakeLock = null;
         } catch (Throwable ignored) {}
