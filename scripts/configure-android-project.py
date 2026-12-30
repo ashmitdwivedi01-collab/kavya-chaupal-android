@@ -79,6 +79,8 @@ if os.path.exists(app_gradle):
           "            storePassword 'android'\n"
           "            keyAlias 'androiddebugkey'\n"
           "            keyPassword 'android'\n"
+          "            enableV1Signing = true\n"
+          "            enableV2Signing = true\n"
           "        }\n"
           "    }\n"
           "    buildTypes {"
