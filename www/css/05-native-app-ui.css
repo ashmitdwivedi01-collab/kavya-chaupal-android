@@ -209,52 +209,31 @@ body:not(.kc-user-logged-in) #top-account-bar .top-account-sub {
   text-overflow: ellipsis;
 }
 
-/* 4. Streamlined Compact Royal Darbar Hero */
+/* 4. [v239 FLAGSHIP COMPACT HERO]: Crisp royal crest + 4 clickable live metrics (no duplicate title/pills clutter above the fold!) */
 #tab-poems .kc-royal-darbar-hero {
-  padding: 12px 14px !important;
-  border-radius: 18px !important;
-  margin-bottom: 11px;
+  padding: 10px 13px !important;
+  border-radius: 16px !important;
+  margin-bottom: 10px;
   border: 1.5px solid var(--gold) !important;
 }
-#tab-poems .kc-darbar-ornament-top { display: none; }
-#tab-poems .kc-darbar-head-row { gap: 8px; align-items: center; }
-#tab-poems .kc-home-kicker { font-size: 10.5px !important; margin-bottom: 2px !important; }
-#tab-poems .kc-darbar-title {
-  font-size: 22px !important;
-  line-height: 1.15;
-  margin: 0;
-}
-#tab-poems .kc-darbar-sub {
-  font-size: 11.8px;
-  margin-top: 2px;
-  opacity: 0.9;
-}
-#tab-poems .kc-home-mode-pills { gap: 5px; margin-top: 4px; }
-#tab-poems .kc-mode-pill {
-  padding: 5px 10px;
-  font-size: 11.5px;
-  border-radius: 999px;
-}
+#tab-poems .kc-darbar-ornament-top,
+#tab-poems .kc-darbar-title,
+#tab-poems .kc-darbar-sub,
+#tab-poems .kc-home-mode-pills { display: none; }
+#tab-poems .kc-darbar-head-row { gap: 6px; align-items: center; }
+#tab-poems .kc-home-kicker { font-size: 11px !important; margin: 0 !important; text-align: center; }
 #tab-poems #kc-darbar-metrics-strip {
-  margin-top: 9px;
-  padding-top: 9px;
+  margin-top: 7px;
+  padding-top: 7px;
   gap: 6px;
 }
 
-/* 5. Clean Compact Gateway & Decluttered Home */
-
-#tab-poems .kc-gateway-hdr { margin-bottom: 8px; padding-bottom: 7px; }
-#tab-poems .kc-gateway-card .quick-grid { gap: 7px !important; margin-bottom: 8px !important; }
-#tab-poems .kc-gateway-card .quick-tile { padding: 8px 5px !important; border-radius: 14px !important; border-width: 1px !important; }
-#tab-poems .kc-gateway-card .quick-ic {
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
-  margin-bottom: 4px;
-}
-#tab-poems .kc-gateway-card .quick-lbl { font-size: 10.8px; line-height: 1.2; }
-#tab-poems #kc-home-daily-folder { display: none; }
+/* 5. [v239 ZERO-DUPLICATE HOME]: Story Rings + Bottom Nav Manch already house all 13 tools — hide redundant Home folders & CTAs! */
+#tab-poems #kc-home-daily-folder,
 #tab-poems .submit-cta-bar { display: none; }
+#tab-kosh .kc-royal-darbar-hero { padding: 11px 13px; margin-bottom: 9px; }
+#tab-kosh .kc-darbar-sub { display: none; }
+#tab-poets .kc-home-welcome-strip { display: none; }
 
 /* 6. Unified Native Pill Search Bar + Inline Filter Button */
 .search-box.kc-native-search-bar {
@@ -940,17 +919,8 @@ header.kc-native-appbar .kc-native-hdr-actions .kc-hdr-avatar-btn {
 /* 1. Move Theme Toggle to Profile Menu Sheet -> Clean Spacious 4-Icon Header (Search, Notif, Admin, Profile) */
 header.kc-native-appbar #theme-toggle-btn { display: none; }
 
-/* 2. Remove redundant duplicate 4-tile Gateway grid on Home (Story Rings already provide 1-tap access!) -> Poems appear higher above the fold! */
-#tab-poems .kc-gateway-card .kc-gateway-hdr,
-#tab-poems .kc-gateway-card .quick-grid { display: none; }
-#tab-poems .kc-gateway-card {
-  border-radius: 17px;
-  padding: 0;
-  border: none;
-  background: transparent;
-  box-shadow: none;
-  margin-bottom: 10px;
-}
+/* 2. [v239 ZERO-REDUNDANCY HOME]: Hide duplicate Home Gateway/Folder box (all 13 tools are 1 tap in Story Rings & Manch tab!) */
+#tab-poems .kc-gateway-card { display: none; }
 
 /* 3. Ideal Chaupal Sahitya Editorial Corner (Content Above the Fold!) */
 #tab-sahitya > .back-bar { display: none; }
