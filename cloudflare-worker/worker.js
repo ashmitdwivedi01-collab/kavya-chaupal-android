@@ -3287,13 +3287,15 @@ function kcIsSpeakerTombstoned(roomId, peerId, spLastSeen) {
 const _ssRoomDaadMem = new Map();
 const _ssRoomDaadKvCache = new Map();
 const _ssRoomDaadLastKvPut = new Map();
+let _ssDaadKvDay = "", _ssDaadKvDayWrites = 0;
+const SS_DAAD_KV_DAILY_CAP = 250;
 const SS_KV_DAAD_PREFIX = "sfu_daad_v1:";
 async function kcGetMergedRoomDaads(env, roomId, now) {
   const memArr = (_ssRoomDaadMem.get(roomId) || []).filter(x => x && (now - Number(x.at || 0)) < 40000);
   let kvArr = [];
   if (env && env.KC_BHAV_KV) {
     const kc = _ssRoomDaadKvCache.get(roomId);
-    if (kc && (now - kc.t) < 1200) {
+    if (kc && (now - kc.t) < 4000) {
       kvArr = kc.arr || [];
     } else {
       const raw = await kcKvReadJson(env, SS_KV_DAAD_PREFIX + roomId).catch(() => null);
@@ -3398,11 +3400,15 @@ async function handleSfuRoomDaad(req, env) {
     const fk = _ssRoomDaadMem.keys().next().value;
     if (fk) _ssRoomDaadMem.delete(fk);
   }
-  // [v221 CROSS-POP GLOBAL SFX SYNC]: Always persist SFX (clap/wah/laugh/cheer) to shared KV immediately (and throttle emoji daad writes to 1.5s) so ALL global PoP listeners hear every sound effect!
+  // [v221 CROSS-POP GLOBAL SFX SYNC] + [v241 ZERO-KV-EXHAUSTION DAAD SHIELD]: 4s SFX / 12s Emoji KV throttle + 250/day hard cap protects Cloudflare 1,000 KV writes/day free tier for entire app (0ms Edge RAM stays live!)
   if (env && env.KC_BHAV_KV) {
+    const dayK = new Date(now).toISOString().slice(0, 10);
+    if (_ssDaadKvDay !== dayK) { _ssDaadKvDay = dayK; _ssDaadKvDayWrites = 0; }
     const lastW = Number(_ssRoomDaadLastKvPut.get(roomId) || 0);
-    if (entry.kind === "sfx" || (now - lastW) >= 1500) {
+    const minGapMs = (entry.kind === "sfx") ? 4000 : 12000;
+    if (_ssDaadKvDayWrites < SS_DAAD_KV_DAILY_CAP && (now - lastW) >= minGapMs) {
       _ssRoomDaadLastKvPut.set(roomId, now);
+      _ssDaadKvDayWrites += 1;
       try { await env.KC_BHAV_KV.put(SS_KV_DAAD_PREFIX + roomId, JSON.stringify(arr), { expirationTtl: 120 }); } catch (eKvD) {}
     }
   }
@@ -3710,7 +3716,8 @@ async function kcVerifySwarSabhaRoleAuth(req, env, b, roomId, roomDoc, targetPee
     const tEm = ne(d.stageSpeakers[targetPeerId].email || "");
     if (tEm && tEm === verifiedEm) isSelfPeer = true;
   }
-  return { room: d, secretOk, verifiedEm, isHost, isCohost, isAdmin, isSelfPeer };
+  const isStageSpeaker = Boolean(!isHost && !isCohost && verifiedEm && d && d.stageSpeakers && typeof d.stageSpeakers === "object" && Object.values(d.stageSpeakers).some(sp => sp && sp.present !== false && ne(sp.email) === verifiedEm));
+  return { room: d, secretOk, verifiedEm, isHost, isCohost, isAdmin, isSelfPeer, isStageSpeaker };
 }
 
 async function handleSfuRoomSpeakerUpdate(req, env) {
@@ -3740,8 +3747,8 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       kcMarkSpeakerRemoved(roomId, peerId, now);
     } else {
       if (!kcCheckRateLimit("sfu_spk_upd", req, 90, 600000)) return jr({ ok: false, error: "rate_limited" }, 429, { "Cache-Control": "no-store" });
-      // [v117] Reject stale in-flight speaker heartbeat if Host just demoted/removed this speaker within last 4s!
-      if (kcIsSpeakerTombstoned(roomId, peerId, Number((rec && rec.lastSeen) || 0))) {
+      // [v117] + [v247 INSTANT RE-PROMOTE]: Reject ONLY stale in-flight heartbeats during tombstone; NEVER drop an explicit Host/Co-Host re-promotion!
+      if (Boolean(b && b.heartbeatOnly) && kcIsSpeakerTombstoned(roomId, peerId, Number((rec && rec.lastSeen) || 0))) {
         return jr({ ok: true, ignoredStaleTombstone: true, roomId, peerId }, 200, { "Cache-Control": "no-store" });
       }
     }
@@ -3757,8 +3764,9 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
       Boolean(prevSpForDiff.handRaised) === Boolean(cleanSpkObj.handRaised);
     const _spkKvKey = `${roomId}|${peerId}`;
     const _lastSpkKvAt = Number(_ssSpeakerKvFreshMem.get(_spkKvKey) || 0);
-    const _needs4MinKvFresh = (now - _lastSpkKvAt) >= 240000;
-    const isHeartbeatOnly = !removeFlag && _spkFieldsUnchanged && !_needs4MinKvFresh;
+    const _needsKvFresh = (now - _lastSpkKvAt) >= 420000;
+    const isRealStateChange = removeFlag || !_spkFieldsUnchanged;
+    const isHeartbeatOnly = !isRealStateChange && !_needsKvFresh;
     // [v200 SPEAKER WRITE PRIVILEGE-ESCALATION SEAL]: Enforce verified auth & anti-slot-overwrite on every non-heartbeat speaker update!
     let issuedPeerLeaveToken = "";
     if (!removeFlag && !isHeartbeatOnly) {
@@ -3790,6 +3798,8 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
         }
       }
       kcClearSpeakerRemoved(roomId, peerId);
+      const _pmPr = _ssRoomPeersMem.get(roomId);
+      if (_pmPr) _pmPr.delete(peerId);
       const existingLt = _ssPeerLeaveTokensMem.get(`${roomId}|${peerId}`) || (spWAuth.room && spWAuth.room.peerLeaveTokens && spWAuth.room.peerLeaveTokens[peerId]) || "";
       issuedPeerLeaveToken = existingLt || kcGenHostSecret();
       _ssPeerLeaveTokensMem.set(`${roomId}|${peerId}`, issuedPeerLeaveToken);
@@ -3874,9 +3884,9 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
     } else if (!isHeartbeatOnly) {
       _ssRoomStateMem.delete(roomId);
     }
-    // 2. Mirror atomically to Firestore ONLY on real state change (0 Firestore writes on heartbeats!)
+    // 2. Mirror atomically to Firestore ONLY on real state change (0 Firestore room fan-out writes on quiet 7-min KV keepalives!)
     let r = null;
-    if (!isHeartbeatOnly) try {
+    if (!isHeartbeatOnly) try { if (isRealStateChange) {
       const sa = getSA(env), tk = await getTok(sa);
       const roomPath = `kavya_chaupal_data/swarsabha_rooms/items/${encodeURIComponent(roomId)}`;
       if (isSimpleKey) {
@@ -3901,7 +3911,7 @@ async function handleSfuRoomSpeakerUpdate(req, env) {
           }, 6500).catch(() => null);
         }
       }
-    } catch (eFsSp) {}
+    } } catch (eFsSp) {}
     return jr({ ok: Boolean(kvSpOk || (r && r.ok)), roomId, peerId, peerLeaveToken: issuedPeerLeaveToken || undefined, atomic: isSimpleKey, kvSpOk, ts: now }, 200, { "Cache-Control": "no-store" });
   } catch (e) {
     return jr({ ok: false, error: String((e && e.message) || e) }, 502, { "Cache-Control": "no-store" });
@@ -3924,7 +3934,9 @@ async function handleSfuRoomMetaUpdate(req, env) {
   const touchesPrivilegedMeta = Boolean(removeSpeakerPeerId || privMetaKeys.some(pk => Object.prototype.hasOwnProperty.call(patch, pk) && patch[pk] !== undefined));
   if (touchesPrivilegedMeta) {
     const mAuth = await kcVerifySwarSabhaRoleAuth(req, env, b, roomId, null, "");
-    if (!mAuth.isHost && !mAuth.isCohost && !mAuth.isAdmin) {
+    const rawPatchKeysM = Object.keys(patch).filter(k => patch[k] !== undefined);
+    const touchesOnlyRoomMusic = !removeSpeakerPeerId && rawPatchKeysM.length > 0 && rawPatchKeysM.every(k => k === "roomMusic");
+    if (!mAuth.isHost && !mAuth.isCohost && !mAuth.isAdmin && !(touchesOnlyRoomMusic && mAuth.isStageSpeaker)) {
       return jr({ ok: false, error: "host_or_cohost_auth_required" }, 403, { "Cache-Control": "no-store" });
     }
   } else {
@@ -4351,7 +4363,23 @@ async function runSwarSabhaRetentionSweep(env, forceCron = false) {
       deleted++;
     }
   }
-  return { ok: true, scanned: rooms.length, autoEndedZombies, warned24h: warned, deletedExpired: deleted, ts: now };
+  // [v243 ZERO-HISTORICAL-CALL-READ-LEAK]: Prune ended/stale 1-to-1 & group live_calls/rooms older than 24h so memberEmails onSnapshot stays tiny forever!
+  let prunedCalls = 0;
+  try {
+    const callDocs = await listDocs(p, tk, "kavya_chaupal_data/live_calls/rooms", 2, null, 80).catch(() => []);
+    for (const cdRaw of callDocs) {
+      if (prunedCalls >= 50) break;
+      const cObj = toObj(cdRaw);
+      if (!cObj || !cObj.id) continue;
+      const cAgeTs = Number(cObj.endedAt || cObj.updatedAt || cObj.createdAt || 0);
+      const isOldCall = cAgeTs > 0 && (now - cAgeTs) > ONE_D;
+      if (isOldCall && (cObj.status === "ended" || (now - cAgeTs) > (2 * ONE_D))) {
+        await fTo(`${fsBase(p)}kavya_chaupal_data/live_calls/rooms/${encodeURIComponent(cObj.id)}`, { method: "DELETE", headers: { Authorization: `Bearer ${tk}` } }, 6000).catch(() => {});
+        prunedCalls++;
+      }
+    }
+  } catch (ePrC) {}
+  return { ok: true, scanned: rooms.length, autoEndedZombies, warned24h: warned, deletedExpired: deleted, prunedCalls, ts: now };
 }
 
 export default{
@@ -4416,7 +4444,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v234-playstore-v1-1-97",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v251-playstore-v1-1-114",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);
