@@ -204,6 +204,7 @@ function runSuiteA_SwarSabha() {
 
   // A6: Listener #150 exiting 500-listener room does ZERO Firestore writes and sends listenerOnly:true!
   ctx.ssState.handRaised = false;
+  ctx.ssState._wroteParticipantDoc = false;
   ctx.ssState.activeRoom.listenerCount = 500;
   fsWrites.length = 0;
   fetchCalls.length = 0;

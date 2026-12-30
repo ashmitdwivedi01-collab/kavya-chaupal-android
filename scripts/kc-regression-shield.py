@@ -2369,6 +2369,10 @@ def main():
     check(CUR_VER == "1.0.3" and CUR_VCODE >= 4 and "window.KC_REQUIRED_NATIVE_REV = 101;" in idx, "REGRESSION [v251 #1]: Play Store v1.0.3 / versionCode>=4 / NativeRev 101 bump missing in www/index.html!")
     check(f'"version": "{CUR_VER}"' in read("package.json") and f"v{CUR_VER}" in read("GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt") and "v1.0.2" not in idx, "REGRESSION [v251 #2]: package.json, Play guide, or index.html still has stale version string!")
 
+
+    # 223. v252 CI-Green Suite A6 Reset & Resilient npm Install Lock (1 check -> 1193 total!)
+    check("ctx.ssState._wroteParticipantDoc = false;" in read("scripts/kc-runtime-simulator.mjs") and "npm ci || npm install" in read(".github/workflows/build-apk.yml"), "REGRESSION [v252 #1]: Suite A6 _wroteParticipantDoc reset or resilient npm ci fallback missing!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:
