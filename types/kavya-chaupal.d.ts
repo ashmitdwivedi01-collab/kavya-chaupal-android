@@ -307,6 +307,7 @@ declare global {
     kcFilterCallStagePoemsInPlace: (...args: any[]) => any; // owner: 01c-core-calling-social.js
     kcFilterGridCardsInPlace: (...args: any[]) => any; // owner: 01b-core-literature-corner.js
     kcFilterMatraTargetSelect: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
+    kcFilterPathshalaList: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     kcFilterSahityaCornerInPlace: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
     kcFilterSahityaModalInPlace: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
     kcFilterSelectOptionsInPlace: (...args: any[]) => any; // owner: 01c-core-calling-social.js
@@ -409,6 +410,7 @@ declare global {
     kcNormalizePoetryOrthographyHi: (...args: any[]) => any; // owner: 15-i18n-dates-orthography.js
     kcObserveLazyCovers: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
     kcOnDictInputType: (...args: any[]) => any; // owner: 06-maha-shabdakosh.js
+    kcOnMatraTargetSelectChange: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     kcOnNativeFcmToken: (...args: any[]) => any; // owner: 11-auth-ota-admin-back.js
     kcOnNativeNotifPermResult: (...args: any[]) => any; // owner: 13-impressions-wizard-prosody-plus.js
     kcOnNativePhoneCallState: (...args: any[]) => any; // owner: 09d-swarsabha-rooms-moderation.js
@@ -421,6 +423,7 @@ declare global {
     kcOpenAroozWeightModal: (...args: any[]) => any; // owner: 05-arooz-taqti-and-guru.js
     kcOpenBlockedUsersModal: (...args: any[]) => any; // owner: 14-native-app-ui.js
     kcOpenCardSaveFallbackSheet: (...args: any[]) => any; // owner: 01b-core-literature-corner.js
+    kcOpenChhandPickerModal: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     kcOpenCloudLexiconQuickAdd: (...args: any[]) => any; // owner: 05-arooz-taqti-and-guru.js
     kcOpenDailySpecialSheet: (...args: any[]) => any; // owner: 14-native-app-ui.js
     kcOpenGenreInKosh: (...args: any[]) => any; // owner: 10-telemetry-ranking-shelves.js
@@ -428,6 +431,7 @@ declare global {
     kcOpenManchSection: (...args: any[]) => any; // owner: 01b-core-literature-corner.js
     kcOpenNativeMenuSheet: (...args: any[]) => any; // owner: 14-native-app-ui.js
     kcOpenNotifWizard: (...args: any[]) => any; // owner: 13-impressions-wizard-prosody-plus.js
+    kcOpenPathshalaPickerModal: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     kcOpenReplyInput: (...args: any[]) => any; // owner: 09f-video-comments-engagement.js
     kcOpenSahityaPoetModal: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
     kcOpenStudioLiveVideoPlayer: (...args: any[]) => any; // owner: 02-studio-pro.js
@@ -457,6 +461,7 @@ declare global {
     kcReclaimFirestoreBloat: (...args: any[]) => any; // owner: 00-boot-guards-helpers.js
     kcReconcileHistoricalViewsOnce: (...args: any[]) => any; // owner: 01b-core-literature-corner.js
     kcRecordUserInterest: (...args: any[]) => any; // owner: 10-telemetry-ranking-shelves.js
+    kcRefreshActiveSocialThreadInPlace: (...args: any[]) => any; // owner: 01c-core-calling-social.js
     kcRefreshApp: (...args: any[]) => any; // owner: 11-auth-ota-admin-back.js
     kcRefreshCloudCatalogNow: (...args: any[]) => any; // owner: 01a-core-cloud-state.js
     kcRefreshFormCoverPreview: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
@@ -561,6 +566,7 @@ declare global {
     kcSubmitCommentReply: (...args: any[]) => any; // owner: 09f-video-comments-engagement.js
     kcSyncAdminVisibility: (...args: any[]) => any; // owner: 01b-core-literature-corner.js
     kcSyncCallRecMuteNow: (...args: any[]) => any; // owner: 12-rtc-calling-screenshare.js
+    kcSyncChhandPickerUI: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     kcSyncExactCoverInReader: (...args: any[]) => any; // owner: 11-auth-ota-admin-back.js
     kcSyncHtmlCacheForNode: (...args: any[]) => any; // owner: 00-boot-guards-helpers.js
     kcSyncModalOpenClass: (...args: any[]) => any; // owner: 14-native-app-ui.js
@@ -815,5 +821,6 @@ declare global {
     unmuteViewerLiveVideo: (...args: any[]) => any; // owner: 02-studio-pro.js
     updateMatraResultsOnly: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     uploadVideoToCloudMultiLayer: (...args: any[]) => any; // owner: 02-studio-pro.js
+    kcLookupChhandBaharPair: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
   }
 }
