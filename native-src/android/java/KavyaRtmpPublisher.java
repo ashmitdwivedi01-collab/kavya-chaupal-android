@@ -199,13 +199,13 @@ public class KavyaRtmpPublisher {
                 long newestAudioTs = -1L;
                 for (int i = drain.size() - 1; i >= 0; i--) {
                     FlvPacket p = drain.get(i);
-                    if (p != null && p.type == 8) { newestAudioTs = p.timestampMs; break; }
+                    if (p != null && p.type == 8) { newestAudioTs = p.tsMs; break; }
                 }
                 for (int i = 0; i < drain.size(); i++) {
                     FlvPacket p = drain.get(i);
                     if (p == null) continue;
                     if (p.type == 8) {
-                        if (newestAudioTs < 0L || (newestAudioTs - p.timestampMs) <= 1500L) queue.offer(p);
+                        if (newestAudioTs < 0L || (newestAudioTs - p.tsMs) <= 1500L) queue.offer(p);
                     } else {
                         droppedVideoFrames.incrementAndGet();
                     }
