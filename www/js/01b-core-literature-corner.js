@@ -2660,14 +2660,16 @@ function renderSpotlight(shouldFlash) {
   var spotOptUrl = (typeof window.kcOptCardCoverUrl === "function") ? window.kcOptCardCoverUrl(spotRaw) : spotRaw;
   var spotReadyBlob = (typeof window.kcGetInstantBlobCoverIfReady === "function") ? window.kcGetInstantBlobCoverIfReady(spotOptUrl) : "";
   var spotFinalSrc = spotReadyBlob || spotOptUrl;
-  // [v239 EDITORIAL ZERO-DUPLICATION SPOTLIGHT]: Clean unobstructed artwork + single title/couplet/poet (saves ~220px above the fold!)
+  // [v239 EDITORIAL ZERO-DUPLICATION SPOTLIGHT] + [v255 COMPACT SIDE-BY-SIDE HOME HERO]: Never takes up 100% mobile screen!
   var fmtSpotTitle = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(feat.title, feat.language) : feat.title;
   var posterOverlayHtml =
-    "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:100%; max-width:210px; aspect-ratio:4/3; margin:0 auto; border-radius:16px; overflow:hidden; border:2px solid #F7DC8B; box-shadow:0 10px 24px rgba(0,0,0,0.42); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
-      "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotFinalSrc) + "\" data-kc-orig-src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
-      "<div style=\"position:absolute; inset:0; background:linear-gradient(180deg, rgba(16,5,9,0.22) 0%, rgba(16,5,9,0.0) 45%, rgba(12,4,8,0.82) 100%); pointer-events:none;\"></div>" +
-      "<div style=\"position:absolute; left:8px; right:8px; bottom:8px; display:flex; align-items:center; justify-content:center;\">" +
-        "<div style=\"display:inline-flex; align-items:center; gap:6px; padding:3px 10px 3px 4px; border-radius:999px; background:rgba(18,5,10,0.86); border:1px solid #F7DC8B; max-width:100%;\">" +
+    "<div style=\"display:flex; align-items:center; gap:11px; margin-bottom:8px;\">" +
+      "<div class=\"kc-flash-poster-box\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"position:relative; width:76px; height:96px; border-radius:12px; overflow:hidden; border:1.5px solid #F7DC8B; box-shadow:0 6px 16px rgba(0,0,0,0.38); background:#1B070C; cursor:pointer; flex-shrink:0;\">" +
+        "<img class=\"spotlight-bhav-thumb\" data-kc-poem-id=\"" + esc(feat.id) + "\" src=\"" + esc(spotFinalSrc) + "\" data-kc-orig-src=\"" + esc(spotOptUrl) + "\" fetchpriority=\"high\" decoding=\"async\" alt=\"\" referrerpolicy=\"no-referrer\" onerror=\"if(window.kcFallbackBrokenPoemImg)kcFallbackBrokenPoemImg(this,this.getAttribute('data-kc-poem-id')||'')\" style=\"width:100% !important; height:100% !important; max-width:none !important; margin:0 !important; border:none !important; border-radius:0 !important; object-fit:cover !important; display:block !important;\" />" +
+      "</div>" +
+      "<div style=\"flex:1; min-width:0; text-align:left;\">" +
+        "<div class=\"font-royal\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\" style=\"font-size:17.5px; color:#FCE49C; margin-bottom:5px; line-height:1.28; cursor:pointer; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;\">" + esc(fmtSpotTitle) + "</div>" +
+        "<div onclick=\"openPoetProfile(dec('" + arg(feat.poet) + "'))\" style=\"display:inline-flex; align-items:center; gap:6px; padding:2px 9px 2px 3px; border-radius:999px; background:rgba(18,5,10,0.68); border:1px solid rgba(247,220,139,0.55); max-width:100%; cursor:pointer;\">" +
           ptAvSp +
           "<span style=\"color:#FEF08A; font-size:11.5px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">" + esc(feat.poet) + "</span>" +
         "</div>" +
@@ -2675,30 +2677,25 @@ function renderSpotlight(shouldFlash) {
     "</div>";
 
   wrap.innerHTML =
-    "<div class=\"spotlight-card\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(feat.id) + "\">" +
-      "<div class=\"spotlight-top-row\" style=\"margin-bottom:10px;\">" +
-        "<span class=\"spotlight-badge\">🪔 " + (hasExplicitSahitya ? "चौपाल साहित्य" : "मुख्य संग्रह") + " • " + esc(feat.genre || "काव्य") + (!spotHidden ? (" • <span data-kc-views-pid=\"" + esc(feat.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(feat) : (feat.views || 0)) + "</span>") : "") + "</span>" +
-        "<div class=\"spotlight-nav-btns\">" +
-          "<button class=\"spot-mini-btn\" onclick=\"toggleSpotlightLineCount()\">" + (linesArr.length === 4 ? "2 पंक्ति" : "4 पंक्ति") + "</button>" +
-          "<button class=\"spot-mini-btn\" onclick=\"nextSpotlight(-1)\">◀</button>" +
-          "<button class=\"spot-mini-btn\" onclick=\"nextSpotlight(1)\">▶</button>" +
+    "<div class=\"spotlight-card\" style=\"padding:12px 13px;\" data-kc-imp-type=\"poem\" data-kc-imp-id=\"" + esc(feat.id) + "\">" +
+      "<div class=\"spotlight-top-row\" style=\"margin-bottom:8px; flex-wrap:nowrap; gap:6px;\">" +
+        "<span class=\"spotlight-badge\" style=\"font-size:11px; padding:3px 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;\">🪔 " + (hasExplicitSahitya ? "चौपाल साहित्य" : "मुख्य संग्रह") + " • " + esc(feat.genre || "काव्य") + (!spotHidden ? (" • <span data-kc-views-pid=\"" + esc(feat.id) + "\">👁️ " + kcFormatViewsCompact(typeof kcGetEffectivePoemViews === "function" ? kcGetEffectivePoemViews(feat) : (feat.views || 0)) + "</span>") : "") + "</span>" +
+        "<div class=\"spotlight-nav-btns\" style=\"flex-shrink:0;\">" +
+          "<button class=\"spot-mini-btn\" style=\"padding:3px 7px; font-size:11px;\" onclick=\"toggleSpotlightLineCount()\">" + (linesArr.length === 4 ? "2 पंक्ति" : "4 पंक्ति") + "</button>" +
+          "<button class=\"spot-mini-btn\" style=\"padding:3px 7px; font-size:11px;\" onclick=\"nextSpotlight(-1)\">◀</button>" +
+          "<button class=\"spot-mini-btn\" style=\"padding:3px 7px; font-size:11px;\" onclick=\"nextSpotlight(1)\">▶</button>" +
         "</div>" +
       "</div>" +
-      "<div class=\"spotlight-body-grid " + (imgUrl ? "has-img" : "") + "\">" +
-        posterOverlayHtml +
-        "<div style=\"flex:1; min-width:0;\">" +
-          "<div class=\"font-royal\" style=\"font-size:19.5px; color:#FCE49C; margin-bottom:7px; text-align:center; line-height:1.25;\">" + esc(fmtSpotTitle) + "</div>" +
-          "<div id=\"spotlight-flash-box\" class=\"spotlight-quote-box " + (shouldFlash ? "flash-anim" : "") + "\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
-            "<div class=\"spotlight-quote\">" +
-              linesArr.map(function(ln, li) {
-                var fmtL = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(ln, feat.language) : ln;
-                return "<span class=\"spotlight-line-chip\">" + esc((li === 0 ? "“" : "") + fmtL + (li === linesArr.length - 1 ? "”" : "")) + "</span>";
-              }).join("") +
-            "</div>" +
-          "</div>" +
+      posterOverlayHtml +
+      "<div id=\"spotlight-flash-box\" class=\"spotlight-quote-box " + (shouldFlash ? "flash-anim" : "") + "\" style=\"padding:9px 11px;\" onclick=\"openReader(dec('" + arg(feat.id) + "'))\">" +
+        "<div class=\"spotlight-quote\" style=\"font-size:14.5px; line-height:1.58;\">" +
+          linesArr.map(function(ln, li) {
+            var fmtL = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(ln, feat.language) : ln;
+            return "<span class=\"spotlight-line-chip\">" + esc((li === 0 ? "“" : "") + fmtL + (li === linesArr.length - 1 ? "”" : "")) + "</span>";
+          }).join("") +
         "</div>" +
       "</div>" +
-      "<div class=\"spotlight-foot\" style=\"margin-top:10px; padding-top:9px;\">" +
+      "<div class=\"spotlight-foot\" style=\"margin-top:8px; padding-top:7px;\">" +
         "<div class=\"spotlight-actions\" style=\"width:100%; justify-content:space-between;\">" +
           "<div style=\"display:flex; gap:6px; flex-wrap:wrap;\">" +
             "<button class=\"spot-mini-btn\" onclick=\"openChaupalSahityaCorner()\">📖 चौपाल साहित्य</button>" +

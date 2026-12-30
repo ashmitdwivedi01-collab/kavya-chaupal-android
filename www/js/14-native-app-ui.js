@@ -981,3 +981,77 @@ window.kcOpenInAppPolicyModal = function(kind) {
   });
   document.body.appendChild(ov);
 };
+
+// [v255 MOVABLE MINIMIZED CALL & SWAR-SABHA BARS]: Smooth touch/mouse drag anywhere on screen (never blocks reading!)
+(function() {
+  function kcAttachMinimizedOverlayDrag(elId) {
+    var el = document.getElementById(elId);
+    if (!el || el._kcDragBound255) return;
+    el._kcDragBound255 = true;
+    var dragging = false, moved = false, startX = 0, startY = 0, origL = 0, origT = 0;
+    var isInteractive = function(t) {
+      return !!(t && t.closest && t.closest("button, a, input, select, textarea"));
+    };
+    var onStart = function(e) {
+      if (!el.classList.contains("minimized") || isInteractive(e.target)) return;
+      var pt = e.touches ? e.touches[0] : e;
+      if (!pt) return;
+      var r = el.getBoundingClientRect();
+      dragging = true;
+      moved = false;
+      startX = pt.clientX;
+      startY = pt.clientY;
+      origL = r.left;
+      origT = r.top;
+    };
+    var onMove = function(e) {
+      if (!dragging || !el.classList.contains("minimized")) { dragging = false; return; }
+      var pt = e.touches ? e.touches[0] : e;
+      if (!pt) return;
+      var dx = pt.clientX - startX;
+      var dy = pt.clientY - startY;
+      if (!moved && (Math.abs(dx) > 6 || Math.abs(dy) > 6)) moved = true;
+      if (!moved) return;
+      if (e.cancelable) e.preventDefault();
+      var vw = window.innerWidth || 360;
+      var vh = window.innerHeight || 640;
+      var ew = el.offsetWidth || 300;
+      var eh = el.offsetHeight || 68;
+      var nx = Math.max(6, Math.min(vw - ew - 6, origL + dx));
+      var ny = Math.max(54, Math.min(vh - eh - 68, origT + dy));
+      el.classList.add("kc-dragged");
+      el.style.left = nx + "px";
+      el.style.top = ny + "px";
+      el.style.bottom = "auto";
+      el.style.right = "auto";
+    };
+    var onEnd = function() { dragging = false; };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd, { passive: true });
+    el.addEventListener("mousedown", onStart);
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onEnd);
+    if (typeof MutationObserver !== "undefined") {
+      new MutationObserver(function() {
+        if (!el.classList.contains("minimized") && el.classList.contains("kc-dragged")) {
+          el.classList.remove("kc-dragged");
+          el.style.left = "";
+          el.style.top = "";
+          el.style.bottom = "";
+          el.style.right = "";
+        }
+      }).observe(el, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+  function kcInitDraggableFloatingBars255() {
+    kcAttachMinimizedOverlayDrag("kc-persistent-call-overlay");
+    kcAttachMinimizedOverlayDrag("kc-ss24-overlay");
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function() { setTimeout(kcInitDraggableFloatingBars255, 500); });
+  } else {
+    setTimeout(kcInitDraggableFloatingBars255, 500);
+  }
+  setInterval(kcInitDraggableFloatingBars255, 4000);
+})();

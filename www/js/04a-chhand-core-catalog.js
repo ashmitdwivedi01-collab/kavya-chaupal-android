@@ -2335,9 +2335,11 @@
         if (!og || seenOgLabels[og.label]) return;
         seenOgLabels[og.label] = true;
         var pAttr = og.getAttribute("data-pillar") || (/उर्दू|बहरें|बह्र|अरूज़|ग़ज़ल/.test(og.label || "") ? "urdu" : "hindi");
+        // [v255 DOM FIX]: <optgroup> has NO .options property in HTML DOM — use querySelectorAll("option")!
+        var ogOpts = og.querySelectorAll ? og.querySelectorAll("option") : (og.children || []);
         var opts = [];
-        for (var j = 0; j < og.options.length; j++) {
-          var o = og.options[j];
+        for (var j = 0; j < ogOpts.length; j++) {
+          var o = ogOpts[j];
           if (o && o.value) opts.push({ value: o.value, text: o.textContent || o.label || o.value, extra: "" });
         }
         if (opts.length) {
