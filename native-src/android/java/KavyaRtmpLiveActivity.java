@@ -2574,94 +2574,96 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             lastResultJson = sum.toString();
         } catch (Throwable ignored) {}
 
+        // [v279 ZERO-ANR ASYNC TEARDOWN]: Move GL detach, thread joins, MediaCodec release & MediaMuxer.stop() off Android Main UI Thread!
+        if (mainActionBtn != null) { try { mainActionBtn.setEnabled(false); } catch (Throwable ignoredBtn) {} }
+        final boolean wasActivelyStreaming = streaming.get() || (localRecordOnly && muxerStarted);
         KavyaRtmpLiveService.stopLive(this);
-        // [v192 CLEAN EOS DRAIN] + [v192 + v207 SAFE GL/EOS/CODEC/OVERLAY SHUTDOWN ORDER]: Sync-detach GL -> signal EOS -> join drains -> release codecs -> quit+join overlayThread -> release overlayRenderer!
-        if (glBridge != null) glBridge.detachEncoderSurfaceSync(500L);
-        if (localRecordOnly && videoEncoder != null) {
-            try { videoEncoder.signalEndOfInputStream(); } catch (Throwable ignoredEos) {}
-            try { if (videoDrainThread != null) videoDrainThread.join(800L); } catch (Throwable ignoredJoin) {}
-        }
-        streaming.set(false);
-        AudioRecord arClose = audioRecord;
-        audioRecord = null;
-        if (arClose != null) { try { arClose.stop(); } catch (Throwable ignored) {} }
-        if (audioMixer != null) { audioMixer.release(); audioMixer = null; }
-        if (videoDrainThread != null) { try { videoDrainThread.join(500L); } catch (Throwable ignored) {} }
-        if (audioRecThread != null) { try { audioRecThread.join(500L); } catch (Throwable ignored) {} }
-        if (audioDrainThread != null) { try { audioDrainThread.join(500L); } catch (Throwable ignored) {} }
-        try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
-        try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
-        try { if (noiseSuppressor != null) { noiseSuppressor.release(); noiseSuppressor = null; } } catch (Throwable ignored) {}
-        try { if (echoCanceler != null) { echoCanceler.release(); echoCanceler = null; } } catch (Throwable ignored) {}
-        try { if (agcEffect != null) { agcEffect.release(); agcEffect = null; } } catch (Throwable ignored) {}
-        synchronized (codecReleaseLock) {
-            if (arClose != null) { try { arClose.release(); } catch (Throwable ignored) {} }
-            try { if (videoEncoder != null) { videoEncoder.stop(); videoEncoder.release(); videoEncoder = null; } } catch (Throwable ignored) {}
-            try { if (audioEncoder != null) { audioEncoder.stop(); audioEncoder.release(); audioEncoder = null; } } catch (Throwable ignored) {}
-        }
-        boolean wasMuxStarted = false;
-        boolean muxStopOk = false;
-        if (localRecordOnly && mediaMuxer != null) {
-            synchronized (muxerLock) {
-                wasMuxStarted = muxerStarted;
-                try { if (muxerStarted) { mediaMuxer.stop(); muxStopOk = true; } } catch (Throwable ignoredMs) { muxStopOk = false; }
-                try { mediaMuxer.release(); } catch (Throwable ignoredMr) {}
-                mediaMuxer = null; muxerStarted = false;
-            }
-        }
-        if (glBridge != null) { glBridge.release(); glBridge = null; }
-        if (overlayHandler != null) { overlayHandler.removeCallbacksAndMessages(null); overlayHandler = null; }
-        if (overlayThread != null) { try { overlayThread.quitSafely(); overlayThread.join(400L); } catch (Throwable ignored) {} overlayThread = null; }
-        if (overlayRenderer != null) { overlayRenderer.release(); overlayRenderer = null; }
-        if (camThread != null) { try { camThread.quitSafely(); } catch (Throwable ignored) {} camThread = null; }
 
-        if (localRecordOnly && directGalleryUri != null) {
-            long directBytes = 0L;
-            try { if (directGalleryPfd != null) directBytes = directGalleryPfd.getStatSize(); } catch (Throwable ignoredSz) {}
-            try { if (directGalleryPfd != null) directGalleryPfd.close(); } catch (Throwable ignoredPfd) {}
-            directGalleryPfd = null;
-            if (wasMuxStarted && muxStopOk && muxGotFirstVideoKey && directBytes > 4096L) {
-                try {
-                    ContentValues cvDone = new ContentValues();
-                    cvDone.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    getContentResolver().update(directGalleryUri, cvDone, null, null);
-                } catch (Throwable ignoredUpDone) {}
-                savedGalleryDisplayName = directGalleryDisplayName;
-                try {
-                    JSONObject sumM = new JSONObject(lastResultJson);
-                    sumM.put("mode", "local_record");
-                    sumM.put("bytesSent", directBytes);
-                    sumM.put("galleryName", savedGalleryDisplayName);
-                    int effW = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
-                    int effH = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
-                    sumM.put("qualityBadge", activeQualityBadge);
-                    sumM.put("width", effW);
-                    sumM.put("height", effH);
-                    lastResultJson = sumM.toString();
-                } catch (Throwable ignoredJ) {}
-            } else {
-                try { getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredDelEmpty) {}
-            }
-            directGalleryUri = null;
-            pendingResultReady = true;
-            finish();
-            return;
-        }
-
-        // [v192 ANR-FREE BACKGROUND GALLERY COPY]: Never block Main UI Thread copying 500MB-2GB MP4; preserve localMp4File if copy fails!
-        if (localRecordOnly && localMp4File != null && localMp4File.exists() && localMp4File.length() > 4096L) {
-            final File srcCopy = localMp4File;
-            final long fBytes = srcCopy.length();
-            AlertDialog savingDlgTmp = null;
+        AlertDialog savingDlgTmp = null;
+        if (wasActivelyStreaming && !isFinishing() && !isDestroyed()) {
             try {
                 savingDlgTmp = new AlertDialog.Builder(this)
-                    .setMessage("⏳ गैलरी में सेव हो रहा है…")
+                    .setMessage(localRecordOnly ? "⏳ HD वीडियो गैलरी में सहेजा जा रहा है…" : "⏳ प्रसारण सुरक्षित समाप्त हो रहा है…")
                     .setCancelable(false)
                     .create();
-                if (!isFinishing() && !isDestroyed()) savingDlgTmp.show();
+                savingDlgTmp.show();
             } catch (Throwable ignoredDlg) { savingDlgTmp = null; }
-            final AlertDialog savingDlg = savingDlgTmp;
-            Thread saveThread = new Thread(() -> {
+        }
+        final AlertDialog savingDlg = savingDlgTmp;
+
+        Thread stopThread = new Thread(() -> {
+            // [v192 CLEAN EOS DRAIN] + [v192 + v207 SAFE GL/EOS/CODEC/OVERLAY SHUTDOWN ORDER]: Sync-detach GL -> signal EOS -> join drains -> release codecs -> quit+join overlayThread -> release overlayRenderer!
+            if (glBridge != null) glBridge.detachEncoderSurfaceSync(500L);
+            if (localRecordOnly && videoEncoder != null) {
+                try { videoEncoder.signalEndOfInputStream(); } catch (Throwable ignoredEos) {}
+                try { if (videoDrainThread != null) videoDrainThread.join(800L); } catch (Throwable ignoredJoin) {}
+            }
+            streaming.set(false);
+            AudioRecord arClose = audioRecord;
+            audioRecord = null;
+            if (arClose != null) { try { arClose.stop(); } catch (Throwable ignored) {} }
+            if (audioMixer != null) { audioMixer.release(); audioMixer = null; }
+            if (videoDrainThread != null) { try { videoDrainThread.join(500L); } catch (Throwable ignored) {} }
+            if (audioRecThread != null) { try { audioRecThread.join(500L); } catch (Throwable ignored) {} }
+            if (audioDrainThread != null) { try { audioDrainThread.join(500L); } catch (Throwable ignored) {} }
+            try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
+            try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
+            try { if (noiseSuppressor != null) { noiseSuppressor.release(); noiseSuppressor = null; } } catch (Throwable ignored) {}
+            try { if (echoCanceler != null) { echoCanceler.release(); echoCanceler = null; } } catch (Throwable ignored) {}
+            try { if (agcEffect != null) { agcEffect.release(); agcEffect = null; } } catch (Throwable ignored) {}
+            synchronized (codecReleaseLock) {
+                if (arClose != null) { try { arClose.release(); } catch (Throwable ignored) {} }
+                try { if (videoEncoder != null) { videoEncoder.stop(); videoEncoder.release(); videoEncoder = null; } } catch (Throwable ignored) {}
+                try { if (audioEncoder != null) { audioEncoder.stop(); audioEncoder.release(); audioEncoder = null; } } catch (Throwable ignored) {}
+            }
+            boolean wasMuxStarted = false;
+            boolean muxStopOk = false;
+            if (localRecordOnly && mediaMuxer != null) {
+                synchronized (muxerLock) {
+                    wasMuxStarted = muxerStarted;
+                    try { if (muxerStarted) { mediaMuxer.stop(); muxStopOk = true; } } catch (Throwable ignoredMs) { muxStopOk = false; }
+                    try { mediaMuxer.release(); } catch (Throwable ignoredMr) {}
+                    mediaMuxer = null; muxerStarted = false;
+                }
+            }
+            if (glBridge != null) { glBridge.release(); glBridge = null; }
+            if (overlayHandler != null) { overlayHandler.removeCallbacksAndMessages(null); overlayHandler = null; }
+            if (overlayThread != null) { try { overlayThread.quitSafely(); overlayThread.join(400L); } catch (Throwable ignored) {} overlayThread = null; }
+            if (overlayRenderer != null) { overlayRenderer.release(); overlayRenderer = null; }
+            if (camThread != null) { try { camThread.quitSafely(); } catch (Throwable ignored) {} camThread = null; }
+
+            if (localRecordOnly && directGalleryUri != null) {
+                long directBytes = 0L;
+                try { if (directGalleryPfd != null) directBytes = directGalleryPfd.getStatSize(); } catch (Throwable ignoredSz) {}
+                try { if (directGalleryPfd != null) directGalleryPfd.close(); } catch (Throwable ignoredPfd) {}
+                directGalleryPfd = null;
+                if (wasMuxStarted && muxStopOk && muxGotFirstVideoKey && directBytes > 4096L) {
+                    try {
+                        ContentValues cvDone = new ContentValues();
+                        cvDone.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        getContentResolver().update(directGalleryUri, cvDone, null, null);
+                    } catch (Throwable ignoredUpDone) {}
+                    savedGalleryDisplayName = directGalleryDisplayName;
+                    try {
+                        JSONObject sumM = new JSONObject(lastResultJson);
+                        sumM.put("mode", "local_record");
+                        sumM.put("bytesSent", directBytes);
+                        sumM.put("galleryName", savedGalleryDisplayName);
+                        int effW = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
+                        int effH = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
+                        sumM.put("qualityBadge", activeQualityBadge);
+                        sumM.put("width", effW);
+                        sumM.put("height", effH);
+                        lastResultJson = sumM.toString();
+                    } catch (Throwable ignoredJ) {}
+                } else {
+                    try { getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredDelEmpty) {}
+                }
+                directGalleryUri = null;
+            } else if (localRecordOnly && localMp4File != null && localMp4File.exists() && localMp4File.length() > 4096L) {
+                // [v192 ANR-FREE BACKGROUND GALLERY COPY]: Copy off Main UI Thread & preserve localMp4File if copy fails!
+                final File srcCopy = localMp4File;
+                final long fBytes = srcCopy.length();
                 String savedPath = saveMp4ToPhoneGallery(srcCopy);
                 if (savedPath != null && !savedPath.isEmpty()) {
                     savedGalleryDisplayName = savedPath;
@@ -2679,18 +2681,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     } catch (Throwable ignoredJ) {}
                     try { srcCopy.delete(); } catch (Throwable ignoredD) {}
                 }
-                pendingResultReady = true;
-                runOnUiThread(() -> {
-                    try { if (savingDlg != null && savingDlg.isShowing()) savingDlg.dismiss(); } catch (Throwable ignoredDs) {}
-                    finish();
-                });
-            }, "kc-gallery-save");
-            saveThread.setDaemon(false);
-            saveThread.start();
-            return;
-        }
-        pendingResultReady = true;
-        finish();
+            }
+            pendingResultReady = true;
+            runOnUiThread(() -> {
+                try { if (savingDlg != null && savingDlg.isShowing()) savingDlg.dismiss(); } catch (Throwable ignoredDs) {}
+                if (!isFinishing() && !isDestroyed()) finish();
+            });
+        }, "kc-stop-cleanup");
+        stopThread.setDaemon(false);
+        stopThread.start();
     }
 
     private String saveMp4ToPhoneGallery(File srcFile) {
