@@ -167,6 +167,7 @@ declare global {
     analyzeFullPoemOrText: (...args: any[]) => any; // owner: 04c-chhand-scientific-engine.js
     analyzeHindiLine: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     analyzeHindiLineOrthographic: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
+    kcGetOverlongSakinInfo: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     analyzeHindiLinePronunciation: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     analyzeHindiWord: (...args: any[]) => any; // owner: 04a-chhand-core-catalog.js
     applyStudioCoverToSelectedPoem: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
