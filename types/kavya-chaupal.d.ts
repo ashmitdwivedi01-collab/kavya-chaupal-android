@@ -107,7 +107,9 @@ export interface KCAndroidMediaBridge {
 }
 
 export interface KCAndroidOrientationBridge {
+  setFullscreenVideoVertical(isVert: boolean): void;
   setMode(mode: string): void;
+  setVideoFullscreen(mode: string): void;
 }
 
 export interface KCAndroidRtmpLiveBridge {
