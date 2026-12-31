@@ -895,7 +895,7 @@
     "playBridgeMethodCounts": {
       "KCAndroidAudio": 15,
       "KCAndroidMedia": 8,
-      "KCAndroidOrientation": 1,
+      "KCAndroidOrientation": 3,
       "KCAndroidRtmpLive": 6,
       "KCNativeNotify": 13,
       "KCPlayUpdate": 4
@@ -903,7 +903,7 @@
     "directBridgeMethodCounts": {
       "KCAndroidAudio": 15,
       "KCAndroidMedia": 8,
-      "KCAndroidOrientation": 1,
+      "KCAndroidOrientation": 3,
       "KCAndroidRtmpLive": 6,
       "KCAppUpdater": 6,
       "KCNativeNotify": 14

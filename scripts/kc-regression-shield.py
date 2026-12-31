@@ -2366,7 +2366,8 @@ def main():
 
 
     # 222. v251 Google Play Store v1.0.3 (versionCode 4 / NativeRev 101) Release Lock (2 checks -> 1192 total!)
-    check(CUR_VER == "1.0.3" and CUR_VCODE >= 4 and "window.KC_REQUIRED_NATIVE_REV = 101;" in idx, "REGRESSION [v251 #1]: Play Store v1.0.3 / versionCode>=4 / NativeRev 101 bump missing in www/index.html!")
+    _m_nrev = re.search(r"window\.KC_REQUIRED_NATIVE_REV\s*=\s*(\d+);", idx)
+    check(CUR_VER == "1.0.3" and CUR_VCODE >= 4 and bool(_m_nrev) and int(_m_nrev.group(1)) >= 101, "REGRESSION [v251 #1]: Play Store v1.0.3 / versionCode>=4 / NativeRev>=101 bump missing in www/index.html!")
     check(f'"version": "{CUR_VER}"' in read("package.json") and f"v{CUR_VER}" in read("GOOGLE_PLAY_CONSOLE_GUIDE_HINDI.txt") and "v1.0.2" not in idx, "REGRESSION [v251 #2]: package.json, Play guide, or index.html still has stale version string!")
 
 
@@ -2447,6 +2448,27 @@ def main():
     check("(!ex || (isLive && !(ex && ex.isLive)))" in read("www/js/01d-core-reader-admin-prosody.js") and '"poet_profile",\n          name,' in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "vidOwnerEms = (vidObj && typeof window.kcResolvePoemOwnerEmails" in read("www/js/09f-video-comments-engagement.js"), "REGRESSION [v265 #3]: Live edit re-broadcast guard, poet_profile broadcast type, or video comment linkedEmails expansion missing!")
     check("swar_sabha_archive:1" in read("cloudflare-worker/worker.js") and "allowedMemberBcastNotifs" in read("cloudflare-worker/worker.js") and "poet_profile:1,swar_sabha:1" in read("cloudflare-worker/worker.js"), "REGRESSION [v265 #4]: Worker swar_sabha_archive/memberBcast fallback or poet_profile broadcast allowlist missing!")
     check('"social_group".equals(type)' in read("native-src/android/java/KavyaFirebaseMessagingService.java") and 'data.type === "social_group"' in read("www/js/11-auth-ota-admin-back.js") and 'd.scope === "group" && d.groupId' in read("firebase-cloud-function/index.js") and "personalOnlyTypes[nType] && !rawTgts.length" in read("firebase-cloud-function/index.js"), "REGRESSION [v265 #5]: Android Java/11 social_group CH_CHATS channel or FCF group-chat/targetEmails/personal-guard missing!")
+
+    # 236. v266 Native Android WebChromeClient Custom-View & Immersive Landscape Video Fullscreen Seal (3 checks -> 1234 total!)
+    _bma_266 = read("native-src/android/java/BaseMainActivity.java")
+    check("[v266 NATIVE VIDEO FULLSCREEN & LANDSCAPE ENGINE]" in _bma_266 and "public void onShowCustomView(" in _bma_266 and "public void onHideCustomView()" in _bma_266 and "public void setVideoFullscreen(" in _bma_266 and "public void setFullscreenVideoVertical(" in _bma_266, "REGRESSION [v266 #1]: Native BridgeWebChromeClient onShowCustomView/onHideCustomView or immersive setVideoFullscreen bridge missing in BaseMainActivity.java!")
+    check("kcSyncNativeVideoVerticalHint266" in read("www/js/14-native-app-ui.js") and "window.__KC_NATIVE_CUSTOM_FS_ACTIVE__" in read("www/js/02-studio-pro.js") and "setVideoFullscreen(mode)" in read("www/js/11-auth-ota-admin-back.js"), "REGRESSION [v266 #2]: JS video orientation hint, studio portrait-reset guard, or setVideoFullscreen integration missing!")
+    _m_nr266 = re.search(r"window\.KC_REQUIRED_NATIVE_REV\s*=\s*(\d+);", idx)
+    check("setFullscreenVideoVertical(isVert: boolean): void;" in read("types/kavya-chaupal.d.ts") and "setVideoFullscreen(mode: string): void;" in read("types/kavya-chaupal.d.ts") and bool(_m_nr266) and int(_m_nr266.group(1)) >= 102, "REGRESSION [v266 #3]: TypeScript KCAndroidOrientationBridge parity or NativeRev>=102 bump missing!")
+
+    # 237. v267 Zero-Deadlock Fullscreen State Machine, MIUI Focus Re-Hide, Cutout Short-Edges & Manifest Parity (2 checks -> 1236 total!)
+    check("[v267 ZERO-DEADLOCK FULLSCREEN STATE MACHINE]" in _bma_266 and "public void onWindowFocusChanged(boolean hasFocus)" in _bma_266 and "LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES" in _bma_266, "REGRESSION [v267 #1]: Zero-deadlock customView/modal state separation, onWindowFocusChanged MIUI immersive lock, or cutout short-edges missing in BaseMainActivity.java!")
+    check('"KCAndroidOrientation": 3' in read("scripts/module-manifest.json") and "if (!window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) kcApplyNativeOrient256" in read("www/js/14-native-app-ui.js"), "REGRESSION [v267 #2]: module-manifest.json KCAndroidOrientation count (3) or 14-native-app-ui native-FS guard missing!")
+
+    # 238. v268 Shabdakosh Free-Text Language, Verified Today-Only Jayanti, Universal Auto-Panchamakshar & Guaranteed Recording Audio Seal (4 checks -> 1240 total!)
+    check('id="kc-da-origin" list="kc-da-origin-list"' in read("www/js/06-maha-shabdakosh.js") and 'value="अरबी"' in read("www/js/06-maha-shabdakosh.js") and 'value="पंजाबी"' in read("www/js/06-maha-shabdakosh.js") and '"🌐 " + _rawLangLbl' in read("www/js/06-maha-shabdakosh.js"), "REGRESSION [v268 #1]: Shabdakosh free-text language input or custom language badge missing in 06!")
+    check("[v268 HISTORICALLY VERIFIED GREGORIAN DATES ONLY]" in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "[v268 STRICT ZERO-FALSE-BIRTHDAY DATE MATCHER]" in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "[v268 STRICT TODAY-ONLY JAYANTI]" in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "मीर तक़ी" not in read("www/js/04b-chhand-mukt-riddles-jayanti.js"), "REGRESSION [v268 #2]: Strict today-only Jayanti, ISO early-return date matcher, or verified dates seal missing in 04b!")
+    check("[v268 COLD-BOOT PANCHAMAKSHAR RE-PAINT]" in read("www/js/15-i18n-dates-orthography.js") and '["ओंकार","ओङ्कार"]' in read("www/js/15-i18n-dates-orthography.js") and "var _bhavSrcTxt =" in read("www/js/01d-core-reader-admin-prosody.js") and "var _stPText =" in read("www/js/02-studio-pro.js"), "REGRESSION [v268 #3]: Cold-boot Panchamakshar repaint or Bhav-Card/Studio/Preview orthography wiring missing!")
+    check("[v268 GUARANTEED DIRECT-MIC AUDIO]" in read("www/js/02-studio-pro.js") and "_kcKeepAliveSink" in read("www/js/02-studio-pro.js") and "[v268 FULL-GAIN CAMCORDER-FIRST CAPTURE]" in read("native-src/android/java/KavyaRtmpLiveActivity.java") and "[v268 VOICE-SAFE SOFT EXPANDER]" in read("native-src/android/java/KavyaBroadcastAudioMixer.java") and "window.KC_REQUIRED_NATIVE_REV = 103;" in idx, "REGRESSION [v268 #4]: Direct-mic solo audio, keep-alive sink, CAMCORDER-first capture, voice-safe expander, or NativeRev 103 missing!")
+
+    # 239. v269 Audio Clock-Epoch Rescue, Zero VU-Mic Contention, Strict Month Boundary & Bhav-Card Title Panchamakshar (2 checks -> 1242 total!)
+    check("[v269 ZERO-MIC-CONTENTION]" in read("www/js/02-studio-pro.js") and "[v269 CLOCK-EPOCH MISMATCH AUDIO RESCUE]" in read("native-src/android/java/KavyaRtmpLiveActivity.java") and "muxAudioBasePtsUs" in read("native-src/android/java/KavyaRtmpLiveActivity.java"), "REGRESSION [v269 #1]: Zero-mic-contention MediaRecorder fix or native audio clock-epoch rescue missing!")
+    check('(?:^|[^a-z])" + al + "(?:[^a-z]|$)' in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "kcFormatPoemDisplayText(p.title ||" in read("www/js/01d-core-reader-admin-prosody.js"), "REGRESSION [v269 #2]: Strict English month boundary check or Bhav-Card title Panchamakshar missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
