@@ -345,6 +345,7 @@ async function handleAdminSaveDoc(req,env,ctx){
     if(v===undefined)continue;
     if(section==="settings"&&_secSetKeys[k]&&String(v||"").trim()==="")continue;
     if((section==="poets"||section==="admins")&&k==="mobile"&&String(v||"").trim()===""&&!data._mobileExplicitlyCleared)continue;
+    if((section==="poets"||section==="admins")&&k==="photo"&&String(v||"").trim()===""&&!data._photoExplicitlyCleared)continue;
     fields[k]=kcJsToFsValue(v);
   }
   if(section==="settings"&&fields.adminPin)_adminPinCache={pin:"",t:0};
@@ -427,9 +428,10 @@ async function handleMemberSaveDoc(req,env,ctx){
 
   if(section==="notifications"){
     const ntW=String(data.type||"").trim().toLowerCase();
-    const allowedPersonalNotifs={comment:1,comment_reply:1,daad:1,like:1,follow:1,social_chat:1,reply:1,missed_call:1};
+    const allowedPersonalNotifs={comment:1,comment_reply:1,daad:1,like:1,follow:1,social_chat:1,social_group:1,reply:1,missed_call:1,message:1,ugc_report:1,swar_sabha_archive:1};
+    const allowedMemberBcastNotifs={poem:1,poet_profile:1,swar_sabha:1,live_broadcast:1,video:1};
     const hasTgtW=Boolean(ne(data.targetEmail)||(Array.isArray(data.targetEmails)&&data.targetEmails.some(x=>ne(x))));
-    if(!allowedPersonalNotifs[ntW]||!hasTgtW)return jr({ok:false,error:"targeted_personal_notif_required"},403);
+    if(!((allowedPersonalNotifs[ntW]&&hasTgtW)||allowedMemberBcastNotifs[ntW]))return jr({ok:false,error:"targeted_personal_notif_required"},403);
   }
   const claimedEm=ne(section==="social_users"?(data.email||data.ownerEmail):(section==="follows"?(data.followerEmail||data.ownerEmail):((section==="messages"||section==="notifications")?(data.senderEmail||data.ownerEmail||data.email):(data.ownerEmail||data.email||data.authorEmail))));
   const dataLinkedOk=Array.isArray(data.linkedEmails)&&data.linkedEmails.some(e=>ne(e)===verifiedEm);
@@ -491,6 +493,7 @@ async function handleMemberSaveDoc(req,env,ctx){
   for(const [k,v] of Object.entries(safeCopy)){
     if(v===undefined)continue;
     if(section==="poets"&&k==="mobile"&&String(v||"").trim()===""&&!safeCopy._mobileExplicitlyCleared)continue;
+    if(section==="poets"&&k==="photo"&&String(v||"").trim()===""&&!safeCopy._photoExplicitlyCleared)continue;
     fields[k]=kcJsToFsValue(v);
   }
   const maskQMem=kcBuildMergeMaskQ(section,fields);
@@ -592,6 +595,9 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
         if (!hdChanged && (patched.thumbCover === "" || patched.thumbCover === undefined) && typeof prevDoc.thumbCover === "string" && /^https?:\/\//i.test(prevDoc.thumbCover)) {
           patched.thumbCover = prevDoc.thumbCover;
         }
+      }
+      if ((section === "poets" || section === "admins") && !patched._photoExplicitlyCleared && (!patched.photo || !String(patched.photo).trim()) && typeof prevDoc.photo === "string" && prevDoc.photo.trim()) {
+        patched.photo = prevDoc.photo;
       }
       list[idx] = Object.assign({}, prevDoc, patched);
     } else list.unshift(cleanDoc);
@@ -4444,7 +4450,7 @@ export default{
         let configured=false,projectId="",errMsg="";try{const sa=getSA(env);configured=true;projectId=sa.project_id;}catch(e){errMsg=e.message;}
         const aiCfg=await kcGetFreeAiCfg(env).catch(()=>({cld:[],geminiKey:"",groqKey:""}));
         const permStorage=aiCfg.cld.length?"cloudinary_free_50gb":(env&&env.KC_MEDIA_BUCKET?"r2":(env&&env.KC_BHAV_KV?"kv_free":(configured?"firestore_permanent":"none")));
-        return jr({ok:true,service:"kavya-chaupal-v253-playstore-v1-1-116",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
+        return jr({ok:true,service:"kavya-chaupal-v265-playstore-v1-1-119",sfuFreeCapGb:900,cfRealtimeSfuBound:Boolean(env&&env.CF_CALLS_APP_ID&&env.CF_CALLS_API_TOKEN),edgeCatalog:true,cacheTtlSec:EDGE_TTL,aiBhavArt:true,selfReliant:true,externalApiDependency:false,galleryCategories:Object.keys(KC_GALLERY_SPEC).length,permanentVaultImages:_vaultMem.items.length,cfAiBound:Boolean(env&&env.AI),cfKvBound:Boolean(env&&env.KC_BHAV_KV),cfR2Bound:Boolean(env&&env.KC_MEDIA_BUCKET),cfQuotaExhaustedToday:kcCfExhausted(),permanentBhavStorage:permStorage,configured,projectId,error:errMsg||undefined});
       }
       if(req.method!=="POST")return jr({ok:false,error:"Method not allowed"},405);
       let b=null;try{b=await req.json();}catch(e){return jr({ok:false,error:"invalid_json"},400);}if(!b||typeof b!=="object")return jr({ok:false,error:"invalid_json"},400);
@@ -4476,13 +4482,33 @@ export default{
       const tk=await getTok(sa),p=sa.project_id;
       const android={priority:"HIGH",ttl:type==="incoming_call"?"45s":isCallCtrl?"20s":"86400s"};
       const nowTsStr=String(Date.now());
-      const data={type,roomId:String(b.roomId||""),callerName:String(b.callerName||""),callerEmail:claimedCaller||verifiedPushEm||"",callType:String(b.callType||"audio"),title:String(b.title||""),body:String(b.body||"").slice(0,220),targetId:String(b.targetId||b.notifId||""),excludeEmail:claimedExcl||verifiedPushEm||"",ts:nowTsStr};
+      // [v264 ZERO-DROP MISSED-CALL & LOCKSCREEN DECLINE SYNC]: Never self-exclude missed_call or call control pushes; update Firestore room on lockscreen call_declined!
+      const finalExclEm=(type==="missed_call"||isCallCtrl)?"":(claimedExcl||verifiedPushEm||"");
+      const data={type,roomId:String(b.roomId||""),callerName:String(b.callerName||""),callerEmail:claimedCaller||verifiedPushEm||"",callType:String(b.callType||"audio"),title:String(b.title||""),body:String(b.body||"").slice(0,220),targetId:String(b.targetId||b.notifId||""),excludeEmail:finalExclEm,ts:nowTsStr};
       if(type==="incoming_call"&&data.roomId&&data.callerEmail){
         const outSig=await kcSignDeclineHmac(declineHmacSecret,data.roomId,data.callerEmail,nowTsStr).catch(()=>"");
         if(outSig){data.declineSig=outSig;data.callTs=nowTsStr;}
       }
+      if(type==="call_declined"&&data.roomId&&p&&tk){
+        const decSyncTask=(async()=>{
+          try{
+            const rPath=`kavya_chaupal_data/live_calls/rooms/${encodeURIComponent(data.roomId)}`;
+            const rmNow=await getDoc(p,tk,rPath).catch(()=>null);
+            if(!rmNow||rmNow.status==="ended"||rmNow.status==="declined")return;
+            const pCnt=Array.isArray(rmNow.participants)?rmNow.participants.length:(rmNow.peerMap&&typeof rmNow.peerMap==="object"?Object.keys(rmNow.peerMap).length:2);
+            if(pCnt<=2){
+              const nowD=Date.now();
+              await fTo(`${fsBase(p)}${rPath}?updateMask.fieldPaths=status&updateMask.fieldPaths=endedReason&updateMask.fieldPaths=endedAt&updateMask.fieldPaths=updatedAt`,{
+                method:"PATCH",headers:{Authorization:`Bearer ${tk}`,"Content-Type":"application/json"},
+                body:JSON.stringify({fields:{status:{stringValue:"declined"},endedReason:{stringValue:"declined"},endedAt:{integerValue:String(nowD)},updatedAt:{integerValue:String(nowD)}}})
+              },4500).catch(()=>{});
+            }
+          }catch(eDs){}
+        })();
+        if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(decSyncTask);
+      }
       if(b.broadcastAll===true&&type!=="incoming_call"&&!isCallCtrl){
-        const memberBcastAllowed={poem:1,swar_sabha:1,swar_sabha_live:1,swarsabha:1,live_broadcast:1,video:1,ebook:1,event:1};
+        const memberBcastAllowed={poem:1,poet_profile:1,swar_sabha:1,swar_sabha_live:1,swarsabha:1,live_broadcast:1,video:1,ebook:1,event:1};
         if(!memberBcastAllowed[type]&&!isPushAdmin)return jr({ok:false,error:"admin_broadcast_required"},403);
         if(!isPushAdmin&&!kcCheckRateLimitKey("fcm_bcast_em",verifiedPushEm,2,600000))return jr({ok:false,error:"rate_limited"},429);
         if(!kcCheckRateLimit("fcm_bcast",req,6,600000))return jr({ok:false,error:"rate_limited"},429);
