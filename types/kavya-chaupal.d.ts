@@ -229,6 +229,7 @@ declare global {
     kcApplyAutoFixToLine: (...args: any[]) => any; // owner: 05-arooz-taqti-and-guru.js
     kcApplyCloudShabdakosh: (...args: any[]) => any; // owner: 06-maha-shabdakosh.js
     kcApplyCoverUrlToAllDomNodes: (...args: any[]) => any; // owner: 08-covers-neuroai-reader.js
+    kcApplyCloudSwarSabhaSfx: (...args: any[]) => any; // owner: 09d-swarsabha-rooms-moderation.js
     kcApplyEdgeStudioMusic: (...args: any[]) => any; // owner: 02-studio-pro.js
     kcApplyEdgeTelemetryData: (...args: any[]) => any; // owner: 10-telemetry-ranking-shelves.js
     kcApplyPanchamaksharHi: (...args: any[]) => any; // owner: 15-i18n-dates-orthography.js
