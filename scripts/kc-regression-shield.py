@@ -2470,6 +2470,14 @@ def main():
     check("[v269 ZERO-MIC-CONTENTION]" in read("www/js/02-studio-pro.js") and "[v269 CLOCK-EPOCH MISMATCH AUDIO RESCUE]" in read("native-src/android/java/KavyaRtmpLiveActivity.java") and "muxAudioBasePtsUs" in read("native-src/android/java/KavyaRtmpLiveActivity.java"), "REGRESSION [v269 #1]: Zero-mic-contention MediaRecorder fix or native audio clock-epoch rescue missing!")
     check('(?:^|[^a-z])" + al + "(?:[^a-z]|$)' in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "kcFormatPoemDisplayText(p.title ||" in read("www/js/01d-core-reader-admin-prosody.js"), "REGRESSION [v269 #2]: Strict English month boundary check or Bhav-Card title Panchamakshar missing!")
 
+    # 240. v270 7-Layer Scholarly Traditional Hindi Orthography Engine, Legacy Self-Healing & Complete हंस Disambiguation (2 checks -> 1244 total!)
+    _j15_270 = read("www/js/15-i18n-dates-orthography.js")
+    check("[v270 7-LAYER PHILOLOGICAL ORTHOGRAPHY ENGINE]" in _j15_270 and "LEGACY_CORRUPTION_HEAL_MAP" in _j15_270 and "function kcSanitizeDevaOrthographyInput(" in _j15_270 and "[v270 COMPLETE CONTEXT-AWARE हंस->हँस DISAMBIGUATION]" in _j15_270, "REGRESSION [v270 #1]: 7-layer philological engine, legacy corruption self-healing, Unicode sanitizer, or complete हंस->हँस disambiguation missing in 15-i18n!")
+    check('["मैने","मैंने","अनुस्वार अशुद्धि"]' in _j15_270 and 'skipViewCount: true, preserveScroll: true' in _j15_270 and 'दर्द को हँस के ज़माने से छुपाया' in read("scripts/kc-behavioral-verifier.mjs"), "REGRESSION [v270 #2]: मैने->मैंने proofreader entry, view-safe orthography toggle, or v270 verifier test suite missing!")
+
+    # 241. v271 9,900-Word Corpus Audit Seal (बांग्ला/स्वाङ्ग/जाँबाज़ + Gesture-Sync BG-Music AudioContext Unlock — 1 check -> 1245 total!)
+    check('"बांग्ला"' in _j15_270 and '["जांबाज़","जाँबाज़"]' in _j15_270 and '["स्वाङ्ग","स्वाँग"]' not in _j15_270 and "[v271 GESTURE-SYNCHRONOUS AUDIO UNLOCK]" in read("www/js/02-studio-pro.js"), "REGRESSION [v271 #1]: बांग्ला/स्वाङ्ग/जाँबाज़ corpus seal or gesture-synchronous BG-music AudioContext unlock missing!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:
