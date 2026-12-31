@@ -1312,7 +1312,7 @@
         "<div class=\"kc-wmp-hdr\">" +
           "<div style=\"display:flex; align-items:center; gap:6px; flex-wrap:wrap;\">" +
             "<span class=\"kc-wmp-word\">" + esc(cleanW) + rootNote + "</span>" +
-            "<span class=\"kc-dict-origin-pill\">" + tag + "</span>" +
+            "<span class=\"kc-dict-origin-pill\">" + esc(tag) + "</span>" +
             wazanPill +
           "</div>" +
           "<button type=\"button\" class=\"sm-btn\" onclick=\"kcCloseWordMeaningPopover()\">✕</button>" +

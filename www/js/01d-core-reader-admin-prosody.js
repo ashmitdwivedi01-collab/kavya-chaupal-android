@@ -243,10 +243,12 @@ function givePoemDaad(id, type) {
   }
 }
 
-var teleprompterTimer = null, teleprompterSpeed = 0, _kcReaderTpFloatY = 0, _kcReaderTpLastTs = 0, _kcReaderTpHold = false, _kcReaderTpResumeAt = 0;
-var KC_READER_TP_SPEEDS = [0, 0.5, 0.8, 1.0, 1.5, 2.0];
+// [v273 SCIENTIFIC LINE-HEIGHT-NORMALIZED READER TELEPROMPTER]: 1.0x = 0.55 lines/sec regardless of font size + 1-tap instant pause/resume!
+var teleprompterTimer = null, teleprompterSpeed = 0, _kcReaderTpFloatY = 0, _kcReaderTpLastTs = 0, _kcReaderTpHold = false, _kcReaderTpResumeAt = 0, _kcReaderTpPaused = false;
+var KC_READER_TP_SPEEDS = [0, 0.4, 0.7, 1.0, 1.4, 1.8];
 function stopTeleprompter() {
   teleprompterSpeed = 0;
+  _kcReaderTpPaused = false;
   if (teleprompterTimer) { try { cancelAnimationFrame(teleprompterTimer); } catch (e) {} clearInterval(teleprompterTimer); teleprompterTimer = null; }
   _kcReaderTpLastTs = 0;
   var b = document.getElementById("tp-toggle-btn");
@@ -254,6 +256,7 @@ function stopTeleprompter() {
 }
 function toggleTeleprompter() {
   var body = document.getElementById("reader-body"); if (!body) return;
+  _kcReaderTpPaused = false;
   teleprompterSpeed = (teleprompterSpeed + 1) % KC_READER_TP_SPEEDS.length;
   if (teleprompterTimer) { try { cancelAnimationFrame(teleprompterTimer); } catch (e) {} clearInterval(teleprompterTimer); teleprompterTimer = null; }
   var b = document.getElementById("tp-toggle-btn");
@@ -262,17 +265,34 @@ function toggleTeleprompter() {
   if (b) { b.classList.add("on"); b.textContent = "📜 गति " + mult + "x"; }
   if (!body._kcRTpTouchBound) {
     body._kcRTpTouchBound = true;
-    body.addEventListener("touchstart", function() { _kcReaderTpHold = true; }, { passive: true });
-    var onUpR = function() { _kcReaderTpHold = false; _kcReaderTpFloatY = body.scrollTop; _kcReaderTpLastTs = 0; _kcReaderTpResumeAt = Date.now() + 300; };
+    var _rtStartY = 0, _rtStartAt = 0;
+    body.addEventListener("touchstart", function(ev) {
+      _kcReaderTpHold = true;
+      _rtStartY = (ev && ev.touches && ev.touches[0]) ? ev.touches[0].clientY : 0;
+      _rtStartAt = Date.now();
+    }, { passive: true });
+    var onUpR = function(ev) {
+      _kcReaderTpHold = false;
+      var endY = (ev && ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientY : _rtStartY;
+      var isCleanTap = (Math.abs(endY - _rtStartY) < 8 && (Date.now() - _rtStartAt) < 250);
+      var tgtEl = ev && ev.target;
+      var onInteractive = !!(tgtEl && tgtEl.closest && tgtEl.closest("button,a,input,textarea,select,.kc-tap-w,summary,details,label,.comments-section"));
+      if (teleprompterSpeed && isCleanTap && !onInteractive) {
+        _kcReaderTpPaused = !_kcReaderTpPaused;
+        var btP = document.getElementById("tp-toggle-btn");
+        if (btP) btP.textContent = _kcReaderTpPaused ? ("⏸️ ठहरा (" + (KC_READER_TP_SPEEDS[teleprompterSpeed] || 1) + "x)") : ("📜 गति " + (KC_READER_TP_SPEEDS[teleprompterSpeed] || 1) + "x");
+      }
+      _kcReaderTpFloatY = body.scrollTop; _kcReaderTpLastTs = 0; _kcReaderTpResumeAt = Date.now() + 260;
+    };
     body.addEventListener("touchend", onUpR, { passive: true });
-    body.addEventListener("touchcancel", onUpR, { passive: true });
+    body.addEventListener("touchcancel", function() { _kcReaderTpHold = false; _kcReaderTpFloatY = body.scrollTop; _kcReaderTpLastTs = 0; }, { passive: true });
   }
   _kcReaderTpFloatY = body.scrollTop;
   _kcReaderTpLastTs = 0;
   var stepReaderTp = function(ts) {
     var _rmTp = document.getElementById("reader-modal");
     if (!_rmTp || !_rmTp.classList.contains("open") || !teleprompterSpeed) { stopTeleprompter(); return; }
-    if (_kcReaderTpHold || Date.now() < _kcReaderTpResumeAt) {
+    if (_kcReaderTpHold || _kcReaderTpPaused || Date.now() < _kcReaderTpResumeAt) {
       _kcReaderTpFloatY = body.scrollTop;
       _kcReaderTpLastTs = ts;
       teleprompterTimer = requestAnimationFrame(stepReaderTp);
@@ -283,7 +303,16 @@ function toggleTeleprompter() {
       var dt = Math.min(48, Math.max(0, ts - _kcReaderTpLastTs));
       _kcReaderTpLastTs = ts;
       var curMult = KC_READER_TP_SPEEDS[teleprompterSpeed] || 1;
-      _kcReaderTpFloatY += dt * 0.022 * curMult;
+      var txtElR = document.getElementById("reader-poem-text");
+      var lhPxR = 34;
+      try {
+        if (txtElR && window.getComputedStyle) {
+          var csR = window.getComputedStyle(txtElR);
+          var parsedLh = parseFloat(csR.lineHeight);
+          lhPxR = (!isNaN(parsedLh) && parsedLh > 14) ? parsedLh : ((parseFloat(csR.fontSize) || 19) * 1.85);
+        }
+      } catch (eLhR) {}
+      _kcReaderTpFloatY += (dt / 1000) * lhPxR * 0.55 * curMult;
       var maxS = Math.max(0, body.scrollHeight - body.clientHeight);
       if (_kcReaderTpFloatY >= maxS - 0.5) { body.scrollTop = maxS; stopTeleprompter(); return; }
       body.scrollTop = _kcReaderTpFloatY;

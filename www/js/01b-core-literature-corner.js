@@ -1658,8 +1658,9 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
 
   var nowObj = new Date();
   var hiMNames = ["जनवरी","फ़रवरी","मार्च","अप्रैल","मई","जून","जुलाई","अगस्त","सितम्बर","अक्टूबर","नवम्बर","दिसम्बर"];
+  var _ribbonKind = isDeath ? "पुण्यतिथि स्मरण" : (isDeceasedLegend ? "साहित्यकार जयंती" : "साहित्यिक जन्मोत्सव");
   var dateStr = person.isTodaySpecial
-    ? ("✦ " + nowObj.getDate() + " " + hiMNames[nowObj.getMonth()] + " • साहित्यिक जन्मोत्सव ✦")
+    ? ("✦ " + nowObj.getDate() + " " + hiMNames[nowObj.getMonth()] + " • " + _ribbonKind + " ✦")
     : ("✦ साहित्यकार विशेष स्मरण ✦");
   var poetName = String(person.name || "रचनाकार").trim();
   var cityLine = String(person.city || person.sub || "काव्य चौपाल परिवार").replace(/•\s*जन्मदिन.*$/i, "").trim();

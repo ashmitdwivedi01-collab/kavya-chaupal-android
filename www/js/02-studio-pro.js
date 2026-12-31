@@ -289,8 +289,12 @@
         customMusicName: "",
 
         showTeleprompter: false,
+        tpMode: "stanza",
+        tpStanzaIdx: 0,
+        tpPoemLang: "हिन्दी",
+        showCaptionBar: false,
         tpScrolling: false,
-        tpSpeed: 0.5,
+        tpSpeed: 0.6,
         tpFontSize: 17,
         teleprompterText: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।\n\nशब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव…\nकाव्य चौपाल के सजीव मंच से आप सभी का हार्दिक अभिनंदन!",
 
@@ -1661,7 +1665,7 @@
         ctx.drawImage(mgCanvas, 0, 0, w, h);
       } else {
         drawCoverRectSafe(ctx, vEl, 0, 0, w, h, (st.facingMode === "user" && st.mirrorFront), "");
-        if ((st.burnFrameInVideo !== false && ((st.frameTheme && st.frameTheme !== "clean") || st.showLowerThird)) || (st.showBrandLogo && !st.cleanScreenHud)) {
+        if ((st.burnFrameInVideo !== false && ((st.frameTheme && st.frameTheme !== "clean") || st.showLowerThird)) || (st.showBrandLogo && !st.cleanScreenHud) || (st.showCaptionBar && !st.cleanScreenHud)) {
           var ovC = ensureCachedBroadcastOverlay(w, h, st);
           if (ovC) ctx.drawImage(ovC, 0, 0);
         }
@@ -2505,7 +2509,8 @@
     var frId = st.frameTheme || "royal_gold";
     var showBrandLogoNow = !!(st.showBrandLogo && !st.cleanScreenHud);
     var drawFrameNow = (st.burnFrameInVideo !== false && !st.cleanScreenHud && frId && frId !== "clean");
-    var sig = [W, H, drawFrameNow ? frId : "clean", showBrandLogoNow ? 1 : 0, st.showLowerThird ? 1 : 0, st.lowerThirdStyle || "royal", st.lowerThirdPoet || "", st.lowerThirdCity || "", st.lowerThirdPoem || "", st.stagePoemVisible ? 1 : 0, st.stagePoemTitle || "", st.activeFilter || "", st.beautyLevel || 0, st.ringLight ? 1 : 0].join("|");
+    var _capTxtOvl = (st.showCaptionBar && !st.cleanScreenHud) ? kcGetActiveTpCaptionText(st) : "";
+    var sig = [W, H, drawFrameNow ? frId : "clean", showBrandLogoNow ? 1 : 0, st.showLowerThird ? 1 : 0, st.lowerThirdStyle || "royal", st.lowerThirdPoet || "", st.lowerThirdCity || "", st.lowerThirdPoem || "", st.stagePoemVisible ? 1 : 0, st.stagePoemTitle || "", _capTxtOvl, st.activeFilter || "", st.beautyLevel || 0, st.ringLight ? 1 : 0].join("|");
     if (mgOverlayCanvas && mgOverlaySig === sig) return mgOverlayCanvas;
 
     if (!mgOverlayCanvas) mgOverlayCanvas = document.createElement("canvas");
@@ -2681,6 +2686,38 @@
       oc.fillText(String(st.lowerThirdPoem || "स्वरचित काव्य पाठ").slice(0, 52), ltX + 18, ltY + Math.round(ltH * 0.82));
     }
 
+    // 4. [v273 OPTIONAL ZERO-QUOTA ACTIVE-STANZA CAPTION BAR (OFF BY DEFAULT)]: Pure Devanagari synced strictly to active stanza!
+    if (_capTxtOvl) {
+      var capLines = _capTxtOvl.split(/\n+/).map(function(l) { return l.trim(); }).filter(Boolean).slice(0, 2);
+      if (capLines.length) {
+        var capFs = Math.round(minS * 0.036);
+        var capLh = Math.round(capFs * 1.42);
+        var capPadX = Math.round(minS * 0.038), capPadY = Math.round(minS * 0.022);
+        var maxCapW = W - (pad + 22) * 2;
+        oc.font = "700 " + capFs + "px 'Yatra One', 'Noto Serif Devanagari', serif";
+        var measW = 0;
+        capLines.forEach(function(cl) { measW = Math.max(measW, oc.measureText(cl).width); });
+        var capW = Math.min(maxCapW, Math.max(Math.round(minS * 0.44), Math.round(measW + capPadX * 2)));
+        var capH = capLines.length * capLh + capPadY * 2;
+        var capX = Math.round((W - capW) / 2);
+        var ltReserve = (st.showLowerThird && (st.lowerThirdPoet || st.lowerThirdPoem)) ? (Math.round(minS * 0.135) + 14) : 0;
+        var baseBot = (frId === "cinema_bars" ? Math.round(H * 0.11) : (pad + 22)) + ltReserve;
+        var capY = Math.max(pad + 60, H - capH - baseBot);
+        oc.fillStyle = "rgba(18, 4, 9, 0.84)";
+        drawOverlayRoundRect(oc, capX, capY, capW, capH, 14);
+        oc.fill();
+        oc.strokeStyle = "rgba(247, 220, 139, 0.82)";
+        oc.lineWidth = 2;
+        oc.stroke();
+        oc.fillStyle = "#FFFDF7";
+        oc.textAlign = "center";
+        oc.textBaseline = "middle";
+        for (var ci = 0; ci < capLines.length; ci++) {
+          oc.fillText(capLines[ci], W / 2, capY + capPadY + capLh * (ci + 0.5), capW - capPadX * 2);
+        }
+      }
+    }
+
     return mgOverlayCanvas;
   }
 
@@ -2688,7 +2725,7 @@
     var st = ensureStudioState();
     var gIds = Object.keys(st.guestPeers || {});
     var _hasBgMusMix0 = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
-    var wantBurnFrame = ((st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird || !!st.stagePoemVisible)) || !!(st.showBrandLogo && !st.cleanScreenHud);
+    var wantBurnFrame = ((st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird || !!st.stagePoemVisible)) || !!(st.showBrandLogo && !st.cleanScreenHud) || !!(st.showCaptionBar && !st.cleanScreenHud);
     // [v247 REAL VISUAL FX IN RECORDED VIDEO]: Never bypass compositor when user enabled Beauty, Filter, Ring-Light, or Zoom!
     var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || (st.userZoom && st.userZoom > 1.01);
 
@@ -2739,7 +2776,7 @@
         if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud)) {
           var ovSolo = ensureCachedBroadcastOverlay(W, H, s);
           if (ovSolo) mgCtx.drawImage(ovSolo, 0, 0);
-        } else if ((s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
+        } else if ((s.showCaptionBar && !s.cleanScreenHud) || (s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
           var ovSoloFx = ensureCachedBroadcastOverlay(W, H, s);
           if (ovSoloFx) mgCtx.drawImage(ovSoloFx, 0, 0);
         }
@@ -2798,7 +2835,7 @@
       }
 
       // Single fast GPU blit of cached Royal Frame + Optional Logo + Poet Nameplate + Visual FX!
-      if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud) || (s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
+      if (s.burnFrameInVideo !== false || (s.showBrandLogo && !s.cleanScreenHud) || (s.showCaptionBar && !s.cleanScreenHud) || (s.activeFilter && s.activeFilter !== "natural") || (typeof s.beautyLevel === "number" && s.beautyLevel > 0 && s.activeFilter !== "classic_bw") || !!s.ringLight) {
         var ovC = ensureCachedBroadcastOverlay(W, H, s);
         if (ovC) mgCtx.drawImage(ovC, 0, 0);
       }
@@ -3480,27 +3517,81 @@
   var tpTouchResumeAt = 0;
   var KC_TP_SPEEDS = [0.25, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0];
 
+  // [v273 SCIENTIFIC 2-MODE TELEPROMPTER ENGINE]: Stanza-by-Stanza (Repetition/Commentary Safe) + Line-Height-Normalized Scroll + Optional Active-Stanza Caption Bar!
+  function kcSplitTextIntoTpStanzas(rawText, poemLang) {
+    var clean = String(rawText || "").replace(/\r\n/g, "\n").trim();
+    if (!clean) return [];
+    if (typeof window.kcFormatPoemDisplayText === "function") clean = window.kcFormatPoemDisplayText(clean, poemLang || "हिन्दी");
+    var rawBlocks = clean.split(/\n\s*\n+/);
+    var out = [];
+    for (var bi = 0; bi < rawBlocks.length; bi++) {
+      var lines = rawBlocks[bi].split("\n").map(function(l) { return l.trim(); }).filter(Boolean);
+      if (!lines.length) continue;
+      for (var j = 0; j < lines.length; j += 2) out.push(lines.slice(j, j + 2).join("\n"));
+    }
+    return out;
+  }
+
+  function kcGetActiveTpCaptionText(st) {
+    if (!st || !st.showCaptionBar || st.cleanScreenHud) return "";
+    var list = kcSplitTextIntoTpStanzas(st.teleprompterText, st.tpPoemLang);
+    if (!list.length) return "";
+    var idx = Math.max(0, Math.min(list.length - 1, Number(st.tpStanzaIdx || 0)));
+    return list[idx] || "";
+  }
+
+  function syncCaptionBarInPlace() {
+    var st = ensureStudioState();
+    var capEl = document.getElementById("kcs18-caption-bar");
+    var txt = kcGetActiveTpCaptionText(st);
+    if (capEl) {
+      capEl.textContent = txt;
+      capEl.classList.toggle("show", !!txt);
+      capEl.classList.toggle("no-lt", !(st.showLowerThird && (st.lowerThirdPoet || st.lowerThirdPoem)));
+    }
+    var cBtn = document.getElementById("kcs18-tp-cap-btn");
+    if (cBtn) {
+      cBtn.classList.toggle("on", !!st.showCaptionBar);
+      cBtn.textContent = st.showCaptionBar ? "💬 पट्टी:ON" : "💬 पट्टी";
+    }
+    mgOverlaySig = "";
+  }
+
   function bindTpTouchGuard(sc) {
     if (!sc || sc._kcTpTouchBound) return;
     sc._kcTpTouchBound = true;
-    var onDown = function() { tpTouchHolding = true; };
-    var onUp = function() {
+    var downY = 0, downAt = 0;
+    var onDown = function(ev) {
+      tpTouchHolding = true;
+      downY = (ev && ev.touches && ev.touches[0]) ? ev.touches[0].clientY : ((ev && typeof ev.clientY === "number") ? ev.clientY : 0);
+      downAt = Date.now();
+    };
+    var onUp = function(ev) {
       tpTouchHolding = false;
+      var upY = (ev && ev.changedTouches && ev.changedTouches[0]) ? ev.changedTouches[0].clientY : ((ev && typeof ev.clientY === "number") ? ev.clientY : downY);
+      var isTap = (Math.abs(upY - downY) < 8 && (Date.now() - downAt) < 260);
+      var st = ensureStudioState();
+      if (isTap && st.tpMode === "scroll" && !(ev && ev.target && ev.target.closest && ev.target.closest("button"))) {
+        st.tpScrolling = !st.tpScrolling;
+        tpLastTs = 0; tpLastAppliedTop = -1;
+        if (st.tpScrolling && !tpRafId) tpRafId = requestAnimationFrame(stepTeleprompter);
+        syncTpInPlace();
+      }
       tpFloatY = sc.scrollTop;
       tpLastAppliedTop = sc.scrollTop;
       tpLastTs = 0;
-      tpTouchResumeAt = Date.now() + 320;
+      tpTouchResumeAt = Date.now() + 260;
     };
     sc.addEventListener("touchstart", onDown, { passive: true });
     sc.addEventListener("touchend", onUp, { passive: true });
-    sc.addEventListener("touchcancel", onUp, { passive: true });
-    sc.addEventListener("pointerdown", onDown, { passive: true });
-    sc.addEventListener("pointerup", onUp, { passive: true });
+    sc.addEventListener("touchcancel", function() { tpTouchHolding = false; }, { passive: true });
+    sc.addEventListener("pointerdown", function(ev) { if (ev && ev.pointerType === "touch") return; onDown(ev); }, { passive: true });
+    sc.addEventListener("pointerup", function(ev) { if (ev && ev.pointerType === "touch") return; onUp(ev); }, { passive: true });
   }
 
   function stepTeleprompter(ts) {
     var st = ensureStudioState();
-    if (!st.showTeleprompter || !st.tpScrolling) { tpRafId = null; tpLastTs = 0; return; }
+    if (!st.showTeleprompter || !st.tpScrolling || st.tpMode !== "scroll") { tpRafId = null; tpLastTs = 0; return; }
     var sc = document.getElementById("kcs18-tp-scroll");
     if (sc) {
       bindTpTouchGuard(sc);
@@ -3520,7 +3611,6 @@
           tpFloatY = sc.scrollTop;
         }
         var elapsedTp = ts - tpLastTs;
-        // During active video recording, pace DOM scroll paint to ~30fps (32ms) so GPU/UI thread stays 100% freeze-free!
         if (st.isRecording && elapsedTp < 32) {
           tpRafId = requestAnimationFrame(stepTeleprompter);
           return;
@@ -3528,7 +3618,8 @@
         var dt = Math.min(64, Math.max(0, elapsedTp));
         tpLastTs = ts;
         var spd = Math.max(0.2, Math.min(2.5, Number(st.tpSpeed || 0.6)));
-        tpFloatY += (dt * 0.022 * spd);
+        var lhPx = Math.max(22, Number(st.tpFontSize || 17) * 1.82);
+        tpFloatY += (dt / 1000) * lhPx * 0.55 * spd;
         var maxScroll = Math.max(0, sc.scrollHeight - sc.clientHeight);
         if (maxScroll <= 1) {
           tpRafId = requestAnimationFrame(stepTeleprompter);
@@ -3551,20 +3642,58 @@
     var st = ensureStudioState();
     var box = document.getElementById("kcs18-tp-box");
     if (box) box.classList.toggle("open", !!st.showTeleprompter);
+    var isStanza = (st.tpMode !== "scroll");
+    var mBtn = document.getElementById("kcs18-tp-mode");
+    if (mBtn) {
+      mBtn.textContent = isStanza ? "📖 बंद" : "📜 स्क्रॉल";
+      mBtn.classList.toggle("on", isStanza);
+    }
     var sc = document.getElementById("kcs18-tp-scroll");
     if (sc) {
       bindTpTouchGuard(sc);
       sc.style.fontSize = (st.tpFontSize || 17) + "px";
-      if (sc.textContent !== (st.teleprompterText || "")) {
-        sc.textContent = st.teleprompterText || "";
-        sc.scrollTop = 0;
-        tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0;
+      if (isStanza) {
+        var stanzas = kcSplitTextIntoTpStanzas(st.teleprompterText, st.tpPoemLang);
+        if (!stanzas.length) {
+          sc.innerHTML = "<div style=\"opacity:0.75;\">✏️ एडिट से कविता जोड़ें</div>";
+        } else {
+          var idx = Math.max(0, Math.min(stanzas.length - 1, Number(st.tpStanzaIdx || 0)));
+          st.tpStanzaIdx = idx;
+          var curTxt = stanzas[idx];
+          var nxtTxt = (idx + 1 < stanzas.length) ? stanzas[idx + 1] : "";
+          sc.innerHTML =
+            "<div style=\"padding:7px 9px;border-radius:9px;background:rgba(247,220,139,0.14);border-left:3px solid #FDE047;color:#FFFDF7;font-weight:700;margin-bottom:6px;cursor:pointer;\" onclick=\"kcs16Action('tpStep',1)\" title=\"अगला बंद लाने हेतु टैप करें\">" + safeEsc(curTxt) + "</div>" +
+            (nxtTxt ? ("<div style=\"opacity:0.55;font-size:0.84em;padding:3px 6px;color:#F7DC8B;\">अगला: " + safeEsc(nxtTxt) + "</div>") : "<div style=\"opacity:0.55;font-size:0.84em;padding:3px 6px;color:#F7DC8B;\">✦ अन्तिम बंद ✦</div>") +
+            "<div style=\"display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:5px;padding-top:5px;border-top:1px dashed rgba(247,220,139,0.28);font-size:11px;color:#FDE68A;\">" +
+              "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpStep',-1)\" " + (idx <= 0 ? "disabled" : "") + ">◀ पिछला</button>" +
+              "<span>बंद " + (idx + 1) + " / " + stanzas.length + " • टैप = अगला</span>" +
+              "<button type=\"button\" class=\"kcs18-tp-btn on\" onclick=\"kcs16Action('tpStep',1)\" " + (idx >= stanzas.length - 1 ? "disabled" : "") + ">अगला ▶</button>" +
+            "</div>";
+          sc.scrollTop = 0;
+        }
+      } else {
+        var dispScrollTxt = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(st.teleprompterText || "", st.tpPoemLang || "हिन्दी") : (st.teleprompterText || "");
+        if (sc.getAttribute("data-tp-mode") !== "scroll" || sc.textContent !== dispScrollTxt) {
+          sc.textContent = dispScrollTxt;
+          sc.scrollTop = 0;
+          tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0;
+        }
       }
+      sc.setAttribute("data-tp-mode", isStanza ? "stanza" : "scroll");
     }
     var pBtn = document.getElementById("kcs18-tp-play");
-    if (pBtn) { pBtn.textContent = st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ"; pBtn.classList.toggle("on", !!st.tpScrolling); }
+    if (pBtn) {
+      pBtn.style.display = isStanza ? "none" : "";
+      pBtn.textContent = st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ";
+      pBtn.classList.toggle("on", !!st.tpScrolling);
+    }
     var sBtn = document.getElementById("kcs18-tp-spd");
-    if (sBtn) sBtn.textContent = (st.tpSpeed || 0.6) + "x";
+    if (sBtn) {
+      sBtn.style.display = isStanza ? "none" : "";
+      sBtn.textContent = (st.tpSpeed || 0.6) + "x";
+    }
+    document.querySelectorAll(".kcs18-tp-spd-step").forEach(function(elS) { elS.style.display = isStanza ? "none" : ""; });
+    syncCaptionBarInPlace();
   }
 
   /* ---------------- 8. LIVE BROADCAST ENGINE ---------------- */
@@ -4070,7 +4199,9 @@
       autoLight: !!st.autoLight,
       mirrorFront: st.mirrorFront !== false,
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
-      teleprompterText: p.sendTeleprompter ? String(st.teleprompterText || "") : "",
+      teleprompterText: p.sendTeleprompter ? (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(st.teleprompterText || ""), st.tpPoemLang || "हिन्दी") : String(st.teleprompterText || "")) : "",
+      tpMode: st.tpMode === "scroll" ? "scroll" : "stanza",
+      showCaptionBar: Boolean(st.showCaptionBar && !st.cleanScreenHud),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
       showLogo: Boolean(st.showBrandLogo && !st.cleanScreenHud),
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
@@ -4279,10 +4410,17 @@
     try {
       var list = (window.state && Array.isArray(state.poems)) ? state.poems : [];
       return list.slice(0, 120).map(function(pm) {
+        var _pLng = (pm && pm.language) || "हिन्दी";
+        var _pTtl = String((pm && pm.title) || "");
+        var _pCnt = String((pm && pm.content) || "");
+        if (typeof window.kcFormatPoemDisplayText === "function") {
+          _pTtl = window.kcFormatPoemDisplayText(_pTtl, _pLng);
+          _pCnt = window.kcFormatPoemDisplayText(_pCnt, _pLng);
+        }
         return {
-          title: String((pm && pm.title) || "").slice(0, 80),
+          title: _pTtl.slice(0, 80),
           poet: String((pm && pm.poet) || "").slice(0, 60),
-          content: String((pm && pm.content) || "").slice(0, 1600)
+          content: _pCnt.slice(0, 1600)
         };
       }).filter(function(x) { return x.title && x.content; });
     } catch (e) { return []; }
@@ -4335,7 +4473,9 @@
       autoLight: !!st.autoLight,
       mirrorFront: st.mirrorFront !== false,
       camera: (st.facingMode === "environment") ? "back" : "front",
-      teleprompterText: String(st.teleprompterText || ""),
+      teleprompterText: (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(st.teleprompterText || ""), st.tpPoemLang || "हिन्दी") : String(st.teleprompterText || "")),
+      tpMode: st.tpMode === "scroll" ? "scroll" : "stanza",
+      showCaptionBar: Boolean(st.showCaptionBar && !st.cleanScreenHud),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
       showLogo: Boolean(st.showBrandLogo && !st.cleanScreenHud),
       showLowerThird: (!st.cleanScreenHud && st.showLowerThird !== false),
@@ -5372,19 +5512,20 @@
               "</div>" +
               "<div id=\"kcs18-tp-box\" class=\"" + (st.showTeleprompter ? "open" : "") + "\" style=\"right:12px;\">" +
                 "<div class=\"kcs18-tp-head\">" +
-                  "<span>🔒 सीक्रेट टेलीप्रॉम्प्टर</span>" +
-                  "<div style=\"display:flex; gap:4px;\">" +
-                    "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
-                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">🐢-</button>" +
-                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.5) + "x</button>" +
-                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
+                  "<span>🔒 टेलीप्रॉम्प्टर</span>" +
+                  "<div style=\"display:flex; gap:4px; flex-wrap:wrap;\">" +
+                    "<button type=\"button\" id=\"kcs18-tp-mode\" class=\"kcs18-tp-btn " + (st.tpMode !== "scroll" ? "on" : "") + "\" onclick=\"kcs16Action('tpMode')\">" + (st.tpMode !== "scroll" ? "📖 बंद" : "📜 स्क्रॉल") + "</button>" +
+                    "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn kcs18-tp-spd-step\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">−</button>" +
+                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.6) + "x</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn kcs18-tp-spd-step\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
-                    "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button>" +
+                    "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️</button>" +
                     "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('toggleTp')\">✕</button>" +
                   "</div>" +
                 "</div>" +
-                "<div id=\"kcs18-tp-scroll\" style=\"font-size:" + (st.tpFontSize || 17) + "px;\">" + safeEsc(st.teleprompterText) + "</div>" +
+                "<div id=\"kcs18-tp-scroll\" style=\"font-size:" + (st.tpFontSize || 17) + "px;\"></div>" +
               "</div>" +
               (meta.stagePoemVisible && meta.stagePoemText
                 ? "<div id=\"kcs18-stage-poem-card\" class=\"show\" style=\"right:12px;\"><div style=\"font-size:12px; font-weight:800; color:#FEF08A; margin-bottom:4px;\">✦ " + safeEsc(meta.stagePoemTitle || "मंच काव्य प्रस्तुति") + "</div><div style=\"font-size:12px; line-height:1.55; white-space:pre-line;\">" + safeEsc(meta.stagePoemText) + "</div></div>"
@@ -5519,20 +5660,24 @@
           "<div id=\"kcs18-live-drawer\" class=\"" + (st.liveStageDrawer ? "open" : "") + "\">" + buildLiveStageDrawerHTML() + "</div>" +
           "<div id=\"kcs18-tp-box\" class=\"" + (st.showTeleprompter ? "open" : "") + "\">" +
             "<div class=\"kcs18-tp-head\">" +
-              "<span>🔒 सीक्रेट टेलीप्रॉम्प्टर</span>" +
-              "<div style=\"display:flex; gap:4px;\">" +
-                "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
-                "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">🐢-</button>" +
-                    "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.5) + "x</button>" +
-                    "<button type=\"button\" class=\"kcs18-tp-btn\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
+              "<span>🔒 टेलीप्रॉम्प्टर</span>" +
+              "<div style=\"display:flex; gap:4px; flex-wrap:wrap;\">" +
+                "<button type=\"button\" id=\"kcs18-tp-mode\" class=\"kcs18-tp-btn " + (st.tpMode !== "scroll" ? "on" : "") + "\" onclick=\"kcs16Action('tpMode')\">" + (st.tpMode !== "scroll" ? "📖 बंद" : "📜 स्क्रॉल") + "</button>" +
+                "<button type=\"button\" id=\"kcs18-tp-cap-btn\" class=\"kcs18-tp-btn " + (st.showCaptionBar ? "on" : "") + "\" title=\"वीडियो पर सक्रिय बंद काव्य-पट्टी (वैकल्पिक)\" onclick=\"kcs16Action('toggleCaptionBar')\">" + (st.showCaptionBar ? "💬 पट्टी:ON" : "💬 पट्टी") + "</button>" +
+                "<button type=\"button\" id=\"kcs18-tp-play\" class=\"kcs18-tp-btn " + (st.tpScrolling ? "on" : "") + "\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" onclick=\"kcs16Action('tpPlay')\">" + (st.tpScrolling ? "⏸️ रोकें" : "▶️ चलाएँ") + "</button>" +
+                "<button type=\"button\" class=\"kcs18-tp-btn kcs18-tp-spd-step\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" title=\"गति धीमी करें\" onclick=\"kcs16Action('tpSpeedStep',-1)\">−</button>" +
+                "<button type=\"button\" id=\"kcs18-tp-spd\" class=\"kcs18-tp-btn\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" onclick=\"kcs16Action('tpSpeed')\">" + (st.tpSpeed || 0.6) + "x</button>" +
+                "<button type=\"button\" class=\"kcs18-tp-btn kcs18-tp-spd-step\" style=\"" + (st.tpMode !== "scroll" ? "display:none;" : "") + "\" title=\"गति बढ़ाएँ\" onclick=\"kcs16Action('tpSpeedStep',1)\">+</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',-2)\">A-</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpFont',2)\">A+</button>" +
-                "<button type=\"button\" id=\"kcs18-tp-edit-btn\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️ एडिट</button><button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpReset')\">↺</button>" +
+                "<button type=\"button\" id=\"kcs18-tp-edit-btn\" class=\"kcs18-tp-btn\" onclick=\"kcToggleStudioTpEditor()\">✏️</button>" +
+                "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('tpReset')\">↺</button>" +
                 "<button type=\"button\" class=\"kcs18-tp-btn\" onclick=\"kcs16Action('toggleTp')\">✕</button>" +
               "</div>" +
             "</div>" +
-            "<div id=\"kcs18-tp-scroll\" style=\"font-size:" + (st.tpFontSize || 17) + "px;\">" + safeEsc(st.teleprompterText) + "</div>" +
+            "<div id=\"kcs18-tp-scroll\" style=\"font-size:" + (st.tpFontSize || 17) + "px;\"></div>" +
           "</div>" +
+          "<div id=\"kcs18-caption-bar\" class=\"kcs18-caption-bar " + (st.showCaptionBar && !st.cleanScreenHud ? "show" : "") + " " + (!(st.showLowerThird && (st.lowerThirdPoet || st.lowerThirdPoem)) ? "no-lt" : "") + "\">" + safeEsc(kcGetActiveTpCaptionText(st)) + "</div>" +
           "<div id=\"kcs18-stage-poem-card\" class=\"" + (st.stagePoemVisible && st.stagePoemText ? "show" : "") + "\">" +
             "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:5px;\">" +
               "<span style=\"font-size:12px; font-weight:800; color:#FEF08A;\">✦ " + safeEsc(st.stagePoemTitle || "काव्य प्रस्तुति") + "</span>" +
@@ -5575,7 +5720,7 @@
   window.kcs16UpdateText = function(field, val) {
     var st = ensureStudioState();
     st[field] = String(val || "");
-    if (field === "teleprompterText") syncTpInPlace();
+    if (field === "teleprompterText") { st.tpStanzaIdx = 0; syncTpInPlace(); }
     if (field === "lowerThirdPoet" || field === "lowerThirdPoem") {
       var lt = document.querySelector(".kcs18-lower-third");
       if (lt) {
@@ -5758,6 +5903,7 @@
       if (lpCh) lpCh.style.display = (st.showBrandLogo && !st.cleanScreenHud) ? "inline-flex" : "none";
       var ltCh = document.querySelector(".kcs18-lower-third");
       if (ltCh) ltCh.classList.toggle("show", !!st.showLowerThird);
+      syncCaptionBarInPlace();
       var dCh = document.getElementById("kcs18-dock-body");
       if (dCh && (st.dockTab === "beauty" || st.dockTab === "look")) dCh.innerHTML = buildDockBodyHTML();
       syncLiveStageDrawerInPlace();
@@ -5918,7 +6064,7 @@
     if (act === "toggleGrid") { st.showGrid = !st.showGrid; var gEl = document.getElementById("kcs18-grid-guide"); if (gEl) gEl.classList.toggle("show", st.showGrid); return; }
     if (act === "toggleLowerThird") {
       st.showLowerThird = !st.showLowerThird;
-      var ltEl = document.querySelector(".kcs18-lower-third"); if (ltEl) ltEl.classList.toggle("show", st.showLowerThird);
+      var ltEl = document.querySelector(".kcs18-lower-third"); if (ltEl) ltEl.classList.toggle("show", st.showLowerThird); syncCaptionBarInPlace();
       document.querySelectorAll(".kcs18-rail-btn[onclick*='toggleLowerThird']").forEach(function(b) { b.classList.toggle("active", !!st.showLowerThird); });
       var dL = document.getElementById("kcs18-dock-body"); if (dL && (st.dockTab === "tp" || st.dockTab === "beauty")) dL.innerHTML = buildDockBodyHTML();
       syncLiveStageDrawerInPlace(); return;
@@ -6017,11 +6163,14 @@
       return;
     }
     if (act === "toggleTp") { st.showTeleprompter = !st.showTeleprompter; if (!st.showTeleprompter) st.tpScrolling = false; syncTpInPlace(); return; }
+    if (act === "tpMode") { st.tpMode = (st.tpMode === "scroll") ? "stanza" : "scroll"; st.tpScrolling = false; tpLastTs = 0; syncTpInPlace(); toast(st.tpMode === "stanza" ? "📖 बंद-दर-बंद मोड — दोहराव व व्याख्या में पाठ स्थिर रहेगा ✓" : "📜 मानकीकृत ऑटो-स्क्रॉल मोड — 1 टैप से तुरंत रोकें/चलाएँ ✓"); return; }
+    if (act === "tpStep") { var stz = kcSplitTextIntoTpStanzas(st.teleprompterText, st.tpPoemLang); if (stz.length) { st.tpStanzaIdx = Math.max(0, Math.min(stz.length - 1, Number(st.tpStanzaIdx || 0) + (Number(val) || 1))); syncTpInPlace(); } return; }
+    if (act === "toggleCaptionBar") { st.showCaptionBar = !st.showCaptionBar; if (st.showCaptionBar && st.tpMode === "scroll") { st.tpMode = "stanza"; st.tpScrolling = false; } syncTpInPlace(); var _recNoCanv = !!(st.isRecording && !mgTimerInt); toast(st.showCaptionBar ? (_recNoCanv ? "💬 काव्य-पट्टी स्क्रीन पर चालू — वीडियो में जोड़ने हेतु अगली रिकॉर्डिंग से पहले चालू रखें" : "💬 सक्रिय बंद काव्य-पट्टी चालू — वीडियो में शुद्ध पंक्तियाँ दिखेंगी ✓") : "💬 काव्य-पट्टी बंद (स्वच्छ वीडियो)"); return; }
     if (act === "tpPlay") { st.tpScrolling = !st.tpScrolling; tpLastTs = 0; tpLastAppliedTop = -1; if (st.tpScrolling && !tpRafId) tpRafId = requestAnimationFrame(stepTeleprompter); syncTpInPlace(); return; }
     if (act === "tpSpeed") { var curIdx = KC_TP_SPEEDS.indexOf(Number(st.tpSpeed)); st.tpSpeed = KC_TP_SPEEDS[(curIdx + 1) % KC_TP_SPEEDS.length]; syncTpInPlace(); toast("टेलीप्रॉम्प्टर गति: " + st.tpSpeed + "x"); return; }
-    if (act === "tpSpeedStep") { var stepDir = Number(val) || 1; var curSp = Number(st.tpSpeed || 0.5); var ci = 0; for (var si = 0; si < KC_TP_SPEEDS.length; si++) { if (Math.abs(KC_TP_SPEEDS[si] - curSp) < Math.abs(KC_TP_SPEEDS[ci] - curSp)) ci = si; } var ni = Math.max(0, Math.min(KC_TP_SPEEDS.length - 1, ci + stepDir)); st.tpSpeed = KC_TP_SPEEDS[ni]; syncTpInPlace(); toast("टेलीप्रॉम्प्टर गति: " + st.tpSpeed + "x"); return; }
+    if (act === "tpSpeedStep") { var stepDir = Number(val) || 1; var curSp = Number(st.tpSpeed || 0.6); var ci = 0; for (var si = 0; si < KC_TP_SPEEDS.length; si++) { if (Math.abs(KC_TP_SPEEDS[si] - curSp) < Math.abs(KC_TP_SPEEDS[ci] - curSp)) ci = si; } var ni = Math.max(0, Math.min(KC_TP_SPEEDS.length - 1, ci + stepDir)); st.tpSpeed = KC_TP_SPEEDS[ni]; syncTpInPlace(); toast("टेलीप्रॉम्प्टर गति: " + st.tpSpeed + "x"); return; }
     if (act === "tpFont") { st.tpFontSize = Math.max(13, Math.min(28, (st.tpFontSize || 17) + Number(val || 0))); syncTpInPlace(); return; }
-    if (act === "tpReset") { tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0; var sc = document.getElementById("kcs18-tp-scroll"); if (sc) sc.scrollTop = 0; return; }
+    if (act === "tpReset") { st.tpStanzaIdx = 0; tpFloatY = 0; tpLastAppliedTop = 0; tpLastTs = 0; var sc = document.getElementById("kcs18-tp-scroll"); if (sc) sc.scrollTop = 0; syncTpInPlace(); return; }
     if (act === "snapshot") {
       var pic = captureVideoSnapshotDataUrl(1080);
       if (!pic) { toast("कैमरा चालू करें"); return; }
@@ -7069,6 +7218,8 @@
     var st = window.chaupalStudioState;
     if (st) {
       st.teleprompterText = txt;
+      st.tpPoemLang = p.language || "हिन्दी";
+      st.tpStanzaIdx = 0;
       st.showTeleprompter = true;
       st.tpScrolling = false;
       st.tpPoemSearch = "";
@@ -7102,6 +7253,8 @@
     var sc = document.getElementById("kcs18-tp-scroll");
     if (st && ta) {
       st.teleprompterText = ta.value;
+      st.tpPoemLang = /[\u0600-\u06FF]/.test(st.teleprompterText || "") ? "उर्दू" : "हिन्दी";
+      st.tpStanzaIdx = 0;
       if (sc) {
         sc.textContent = st.teleprompterText || "";
         sc.scrollTop = 0;
