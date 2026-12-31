@@ -34,6 +34,9 @@ public class KavyaBroadcastOverlayRenderer {
         public String stagePoemText = "";
         public String daadText = "";
         public long daadUntilMs = 0L;
+        // [v273 OPTIONAL ZERO-QUOTA ACTIVE-STANZA CAPTION BAR (OFF BY DEFAULT)]
+        public boolean showCaptionBar = false;
+        public String captionText = "";
     }
 
     private final Object logoLock = new Object();
@@ -82,8 +85,14 @@ public class KavyaBroadcastOverlayRenderer {
         }
 
         // 5. TV Broadcast Lower-Third Nameplate (नाम-पट्टी)
-        if (st.showLowerThird && ((st.poetName != null && !st.poetName.trim().isEmpty()) || (st.poemTitle != null && !st.poemTitle.trim().isEmpty()))) {
+        boolean hasLt = st.showLowerThird && ((st.poetName != null && !st.poetName.trim().isEmpty()) || (st.poemTitle != null && !st.poemTitle.trim().isEmpty()));
+        if (hasLt) {
             drawLowerThird(c, bw, bh, u, st);
+        }
+
+        // 6. Optional Active-Stanza Cinema Caption Bar (strictly OFF by default; cleanly positioned above lower-third!)
+        if (st.showCaptionBar && st.captionText != null && !st.captionText.trim().isEmpty()) {
+            drawCaptionBar(c, bw, bh, u, st.captionText, hasLt, "cinema_bars".equals(st.frameId));
         }
 
         return out;
@@ -395,6 +404,67 @@ public class KavyaBroadcastOverlayRenderer {
 
         c.save();
         c.translate(cx + pad, cy + pad + hdrH);
+        sl.draw(c);
+        c.restore();
+    }
+
+    private void drawCaptionBar(Canvas c, int w, int h, float u, String rawCap, boolean hasLowerThird, boolean hasCinemaBars) {
+        String[] rawLines = rawCap.trim().split("\\n+");
+        StringBuilder sb = new StringBuilder();
+        int count = 0;
+        for (String ln : rawLines) {
+            String t = ln.trim();
+            if (t.isEmpty()) continue;
+            if (count > 0) sb.append("\n");
+            sb.append(t);
+            count++;
+            if (count >= 2) break;
+        }
+        if (count == 0) return;
+
+        boolean isLand = (w > h);
+        float padX = 24f * u;
+        float padY = 14f * u;
+        float maxBoxW = w * (isLand ? 0.78f : 0.88f);
+        TextPaint tp = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(Color.parseColor("#FFFDF7"));
+        tp.setTextSize((isLand ? 24f : 23f) * u);
+        tp.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        tp.setShadowLayer(4f * u, 0f, 1.5f * u, Color.parseColor("#CC000000"));
+
+        float maxTextW = 0f;
+        for (String ln : sb.toString().split("\\n")) {
+            maxTextW = Math.max(maxTextW, tp.measureText(ln));
+        }
+        float boxW = Math.min(maxBoxW, Math.max(260f * u, maxTextW + padX * 2f));
+        int innerW = Math.max(120, Math.round(boxW - padX * 2f));
+        StaticLayout sl = StaticLayout.Builder.obtain(sb.toString(), 0, sb.length(), tp, innerW)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setLineSpacing(4f * u, 1.18f)
+            .setMaxLines(3)
+            .build();
+
+        float boxH = sl.getHeight() + padY * 2f;
+        // [v274 EXACT ZERO-OVERLAP CLEARANCE]: drawLowerThird top sits at h - (isLand ? 104u : 164u); guarantee 16u crisp gap above it!
+        float cinemaFloor = hasCinemaBars ? (h * 0.115f + 12f * u) : (isLand ? 34f * u : 86f * u);
+        float ltTopFromBottom = hasLowerThird ? ((isLand ? 104f : 164f) * u + 16f * u) : 0f;
+        float baseBot = Math.max(cinemaFloor, ltTopFromBottom);
+        float left = (w - boxW) / 2f;
+        float top = Math.max(110f * u, h - boxH - baseBot);
+        RectF r = new RectF(left, top, left + boxW, top + boxH);
+
+        Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bg.setColor(Color.parseColor("#D614040A"));
+        c.drawRoundRect(r, 16f * u, 16f * u, bg);
+
+        Paint brd = new Paint(Paint.ANTI_ALIAS_FLAG);
+        brd.setStyle(Paint.Style.STROKE);
+        brd.setStrokeWidth(2f * u);
+        brd.setColor(Color.parseColor("#D9F7DC8B"));
+        c.drawRoundRect(r, 16f * u, 16f * u, brd);
+
+        c.save();
+        c.translate(left + padX, top + padY);
         sl.draw(c);
         c.restore();
     }

@@ -52,6 +52,7 @@ import android.os.Looper;
 import android.util.Range;
 import android.util.Size;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -201,8 +202,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private String directGalleryDisplayName = "";
     private ScrollView tpOverlay;
     private Button tpPlayBtn;
+    // [v273 2-MODE SCIENTIFIC TELEPROMPTER & VOLUME-KEY STANZA NAV]: Stanza mode (default) + Line-Height-Normalized Scroll + Optional Caption Bar!
     private boolean tpAutoScroll = false;
-    private float tpSpeed = 1.0f;
+    private boolean tpStanzaMode = true;
+    private int tpStanzaIdx = 0;
+    private final List<String> tpStanzas = new ArrayList<>();
+    private TextView tpStanzaCounterTv;
+    private TextView tpNextPreviewTv;
+    private Button tpModeBtn;
+    private Button tpCapBtn;
+    private float tpSpeed = 0.7f;
     private TextView musicStatusTv;
 
     private final Handler uiHandler = new Handler(Looper.getMainLooper());
@@ -290,10 +299,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         @Override
         public void run() {
             if (!"tp".equals(openDrawer) || !tpAutoScroll || tpOverlay == null || activityClosing.get()) return;
-            float dens = getResources().getDisplayMetrics().density;
-            // Distinct non-linear speed curve: धीमा(0.6)=~18dp/s, सामान्य(1.0)=~36dp/s, तेज़(1.5)=~68dp/s, अति(2.0)=~110dp/s
-            float dpPerTick = (tpSpeed <= 0.7f) ? 0.60f : ((tpSpeed <= 1.15f) ? 1.25f : ((tpSpeed <= 1.7f) ? 2.35f : 3.85f));
-            tpScrollFrac += dpPerTick * dens;
+            if (tpStanzaMode) return;
+            // [v273 LINE-HEIGHT-NORMALIZED NATIVE SCROLL]: Identical 0.55 lines/sec standard matching Web Studio & Reader!
+            float lhPx = (tpTvRef != null && tpTvRef.getLineHeight() > 10) ? (float) tpTvRef.getLineHeight() : (tpFontSp * getResources().getDisplayMetrics().scaledDensity * 1.4f);
+            tpScrollFrac += (0.033f * lhPx * 0.55f * tpSpeed);
             int stepPx = (int) tpScrollFrac;
             if (stepPx >= 1) {
                 tpScrollFrac -= stepPx;
@@ -379,6 +388,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 qualityPreset = o.optString("quality", "auto_max");
                 countdownSec = Math.max(0, Math.min(10, o.optInt("countdownSec", 3)));
                 teleprompterText = o.optString("teleprompterText", "");
+                tpStanzaMode = !"scroll".equalsIgnoreCase(o.optString("tpMode", "stanza"));
+                ovlState.showCaptionBar = o.optBoolean("showCaptionBar", false);
+                rebuildNativeTpStanzas();
                 isFrontCamera = !"back".equalsIgnoreCase(o.optString("camera", "front"));
                 initialFilterMode = Math.max(0, Math.min(3, o.optInt("filterMode", 3)));
                 initialMirrorFront = o.optBoolean("mirrorFront", true);
@@ -490,6 +502,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         final String spTxt = ovlState.stagePoemText;
         final String daad = ovlState.daadText;
         final long daadU = ovlState.daadUntilMs;
+        final boolean sCap = ovlState.showCaptionBar;
+        final String capTxt = ovlState.captionText;
         final int ow = isHorizontal ? 1280 : 720;
         final int ohPx = isHorizontal ? 720 : 1280;
         oh.post(() -> {
@@ -501,6 +515,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 snap.poetName = poet; snap.city = city; snap.poemTitle = pTtl;
                 snap.showStagePoem = sPoem; snap.stagePoemTitle = spTtl; snap.stagePoemText = spTxt;
                 snap.daadText = daad; snap.daadUntilMs = daadU;
+                snap.showCaptionBar = sCap; snap.captionText = capTxt;
                 Bitmap bmp = overlayRenderer.render(ow, ohPx, snap);
                 if (bmp != null && !activityClosing.get() && glBridge != null) {
                     glBridge.setOverlayBitmap(bmp);
@@ -680,6 +695,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             openDrawer = "";
             tpAutoScroll = false;
             uiHandler.removeCallbacks(tpScrollRunnable);
+            tpTvRef = null; tpNextPreviewTv = null; tpStanzaCounterTv = null;
             activeDrawerContainer.setVisibility(View.GONE);
             activeDrawerContainer.removeAllViews();
             updateDockActiveStyles();
@@ -688,6 +704,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         openDrawer = which;
         tpAutoScroll = false;
         uiHandler.removeCallbacks(tpScrollRunnable);
+        tpTvRef = null; tpNextPreviewTv = null; tpStanzaCounterTv = null;
         activeDrawerContainer.removeAllViews();
         activeDrawerContainer.setVisibility(View.VISIBLE);
 
@@ -964,21 +981,111 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         activeDrawerContainer.addView(bthsv);
     }
 
-    private void buildTeleprompterDrawer() {
-        activeDrawerContainer.addView(makeDrawerHeader("📜 सीक्रेट टेलीप्रॉम्प्टर (लाइव वीडियो में नहीं दिखेगा)"));
+    private void rebuildNativeTpStanzas() {
+        tpStanzas.clear();
+        String raw = (teleprompterText != null) ? teleprompterText.replace("\r\n", "\n").trim() : "";
+        if (!raw.isEmpty()) {
+            String[] blocks = raw.split("\\n\\s*\\n+");
+            for (String blk : blocks) {
+                String[] rawLns = blk.split("\\n");
+                List<String> cleanLns = new ArrayList<>();
+                for (String ln : rawLns) {
+                    String t = ln.trim();
+                    if (!t.isEmpty()) cleanLns.add(t);
+                }
+                for (int i = 0; i < cleanLns.size(); i += 2) {
+                    if (i + 1 < cleanLns.size()) tpStanzas.add(cleanLns.get(i) + "\n" + cleanLns.get(i + 1));
+                    else tpStanzas.add(cleanLns.get(i));
+                }
+            }
+        }
+        if (tpStanzas.isEmpty()) tpStanzaIdx = 0;
+        else tpStanzaIdx = Math.max(0, Math.min(tpStanzas.size() - 1, tpStanzaIdx));
+        syncNativeTpCaptionOverlay();
+    }
 
-        // Row 1: Pick Poem from App + Edit/Paste + Font Size + Top Reset
+    private void syncNativeTpCaptionOverlay() {
+        ovlState.captionText = (ovlState.showCaptionBar && !tpStanzas.isEmpty()) ? tpStanzas.get(Math.max(0, Math.min(tpStanzas.size() - 1, tpStanzaIdx))) : "";
+        refreshBroadcastOverlay();
+    }
+
+    private void refreshNativeTpDisplay() {
+        // [v274 DRAWER-CLOSED CAPTION SYNC]: Always update caption overlay even when TP drawer is closed (tpTvRef == null)!
+        if (tpTvRef != null) {
+            if (tpStanzaMode) {
+                if (tpStanzas.isEmpty()) {
+                    tpTvRef.setText("ऊपर '📚 कविता' या '✏️ एडिट' दबाकर अपनी कविता जोड़ें।");
+                    if (tpNextPreviewTv != null) tpNextPreviewTv.setText("");
+                    if (tpStanzaCounterTv != null) tpStanzaCounterTv.setText("0 / 0");
+                } else {
+                    int idx = Math.max(0, Math.min(tpStanzas.size() - 1, tpStanzaIdx));
+                    tpStanzaIdx = idx;
+                    tpTvRef.setText(tpStanzas.get(idx));
+                    if (tpNextPreviewTv != null) {
+                        tpNextPreviewTv.setText((idx + 1 < tpStanzas.size()) ? ("अगला: " + tpStanzas.get(idx + 1).replace("\n", "  /  ")) : "✦ अन्तिम बंद ✦");
+                    }
+                    if (tpStanzaCounterTv != null) {
+                        tpStanzaCounterTv.setText("बंद " + (idx + 1) + " / " + tpStanzas.size() + " • टैप या Vol- = अगला");
+                    }
+                }
+                if (tpOverlay != null) tpOverlay.scrollTo(0, 0);
+            } else {
+                tpTvRef.setText(teleprompterText != null && !teleprompterText.trim().isEmpty() ? teleprompterText : "ऊपर '📚 कविता' या '✏️ एडिट' दबाकर अपनी कविता जोड़ें।");
+            }
+        }
+        syncNativeTpCaptionOverlay();
+    }
+
+    private void stepNativeTpStanza(int delta) {
+        if (tpStanzas.isEmpty()) return;
+        int next = Math.max(0, Math.min(tpStanzas.size() - 1, tpStanzaIdx + delta));
+        if (next != tpStanzaIdx || ovlState.showCaptionBar) {
+            tpStanzaIdx = next;
+            refreshNativeTpDisplay();
+        }
+    }
+
+    private void buildTeleprompterDrawer() {
+        rebuildNativeTpStanzas();
+        activeDrawerContainer.addView(makeDrawerHeader("📜 सीक्रेट टेलीप्रॉम्प्टर (वीडियो में नहीं दिखेगा)"));
+
         HorizontalScrollView actHsv = new HorizontalScrollView(this);
         actHsv.setHorizontalScrollBarEnabled(false);
         LinearLayout actRow = new LinearLayout(this);
         actRow.setOrientation(LinearLayout.HORIZONTAL);
         actRow.setPadding(0, dp(4), 0, dp(4));
 
-        Button pickBtn = makeChipBtn("📚 कविता चुनें" + (appPoems.isEmpty() ? "" : (" (" + appPoems.size() + ")")), "#B45309", "#FEF08A");
+        tpModeBtn = makeChipBtn(tpStanzaMode ? "📖 बंद मोड" : "📜 स्क्रॉल मोड", tpStanzaMode ? "#15803D" : "#7B1620", tpStanzaMode ? "#86EFAC" : "#FEF08A");
+        tpModeBtn.setOnClickListener(v -> {
+            tpStanzaMode = !tpStanzaMode;
+            tpAutoScroll = false;
+            uiHandler.removeCallbacks(tpScrollRunnable);
+            toggleStudioDrawer("");
+            toggleStudioDrawer("tp");
+            Toast.makeText(this, tpStanzaMode ? "📖 बंद-दर-बंद मोड (Vol-/टैप = अगला बंद)" : "📜 मानकीकृत स्क्रॉल मोड सक्रिय", Toast.LENGTH_SHORT).show();
+        });
+        actRow.addView(tpModeBtn);
+
+        tpCapBtn = makeChipBtn(ovlState.showCaptionBar ? "💬 काव्य-पट्टी: ON" : "💬 काव्य-पट्टी: OFF", ovlState.showCaptionBar ? "#15803D" : "#3B0A10", ovlState.showCaptionBar ? "#86EFAC" : "#F3D47E");
+        tpCapBtn.setOnClickListener(v -> {
+            ovlState.showCaptionBar = !ovlState.showCaptionBar;
+            if (ovlState.showCaptionBar && !tpStanzaMode) {
+                tpStanzaMode = true;
+                tpAutoScroll = false;
+                uiHandler.removeCallbacks(tpScrollRunnable);
+            }
+            syncNativeTpCaptionOverlay();
+            toggleStudioDrawer("");
+            toggleStudioDrawer("tp");
+            Toast.makeText(this, ovlState.showCaptionBar ? "💬 सक्रिय बंद काव्य-पट्टी वीडियो पर चालू ✓" : "💬 काव्य-पट्टी बंद (स्वच्छ वीडियो)", Toast.LENGTH_SHORT).show();
+        });
+        actRow.addView(tpCapBtn);
+
+        Button pickBtn = makeChipBtn("📚 कविता" + (appPoems.isEmpty() ? "" : (" (" + appPoems.size() + ")")), "#B45309", "#FEF08A");
         pickBtn.setOnClickListener(v -> showTeleprompterPoemPickerDialog());
         actRow.addView(pickBtn);
 
-        Button editBtn = makeChipBtn("✏️ लिखें / पेस्ट", "#15803D", "#DCFCE7");
+        Button editBtn = makeChipBtn("✏️ एडिट", "#3B0A10", "#DCFCE7");
         editBtn.setOnClickListener(v -> showEditTeleprompterDialog());
         actRow.addView(editBtn);
 
@@ -996,70 +1103,123 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         });
         actRow.addView(fsUp);
 
-        Button topBtn = makeChipBtn("↺ ऊपर", "#3B0A10", "#F3D47E");
-        topBtn.setOnClickListener(v -> { if (tpOverlay != null) tpOverlay.smoothScrollTo(0, 0); });
+        Button topBtn = makeChipBtn("↺", "#3B0A10", "#F3D47E");
+        topBtn.setOnClickListener(v -> {
+            tpStanzaIdx = 0;
+            if (tpOverlay != null) tpOverlay.smoothScrollTo(0, 0);
+            refreshNativeTpDisplay();
+        });
         actRow.addView(topBtn);
 
         actHsv.addView(actRow);
         activeDrawerContainer.addView(actHsv);
 
-        // Row 2: Play/Pause + Speed Presets
-        HorizontalScrollView spHsv = new HorizontalScrollView(this);
-        spHsv.setHorizontalScrollBarEnabled(false);
-        LinearLayout tpBar = new LinearLayout(this);
-        tpBar.setOrientation(LinearLayout.HORIZONTAL);
-        tpBar.setGravity(Gravity.CENTER_VERTICAL);
-        tpBar.setPadding(0, dp(2), 0, dp(6));
+        if (tpStanzaMode) {
+            LinearLayout stzBar = new LinearLayout(this);
+            stzBar.setOrientation(LinearLayout.HORIZONTAL);
+            stzBar.setGravity(Gravity.CENTER_VERTICAL);
+            stzBar.setPadding(0, dp(2), 0, dp(6));
 
-        tpPlayBtn = makeChipBtn(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल", tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A");
-        tpPlayBtn.setOnClickListener(v -> {
-            tpAutoScroll = !tpAutoScroll;
-            tpPlayBtn.setText(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल");
-            styleBtnBg(tpPlayBtn, tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A", 99, tpAutoScroll ? 2 : 1);
-            uiHandler.removeCallbacks(tpScrollRunnable);
-            if (tpAutoScroll) { tpScrollFrac = 0f; uiHandler.post(tpScrollRunnable); }
-        });
-        tpBar.addView(tpPlayBtn);
+            Button prevB = makeChipBtn("◀ पिछला", "#3B0A10", "#F3D47E");
+            prevB.setOnClickListener(v -> stepNativeTpStanza(-1));
+            stzBar.addView(prevB);
 
-        final float[] speeds = new float[]{0.6f, 1.0f, 1.5f, 2.0f};
-        final String[] spLbls = new String[]{"धीमा", "सामान्य", "तेज़", "अति"};
-        final Button[] spBtns = new Button[speeds.length];
-        for (int i = 0; i < speeds.length; i++) {
-            final int idxS = i;
-            final float sv = speeds[i];
-            boolean spAct = Math.abs(tpSpeed - sv) < 0.1f;
-            Button sb = makeChipBtn(spLbls[i], spAct ? "#15803D" : "#3B0A10", spAct ? "#86EFAC" : "#F3D47E");
-            spBtns[i] = sb;
-            sb.setOnClickListener(v -> {
-                tpSpeed = sv;
-                for (int k = 0; k < spBtns.length; k++) {
-                    boolean isSel = (k == idxS);
-                    styleBtnBg(spBtns[k], isSel ? "#15803D" : "#3B0A10", isSel ? "#86EFAC" : "#F3D47E", 99, isSel ? 2 : 1);
-                }
-                if (!tpAutoScroll) {
-                    tpAutoScroll = true;
-                    tpPlayBtn.setText("⏸ रोकें");
-                    styleBtnBg(tpPlayBtn, "#15803D", "#86EFAC", 99, 2);
-                    tpScrollFrac = 0f;
-                    uiHandler.removeCallbacks(tpScrollRunnable);
-                    uiHandler.post(tpScrollRunnable);
-                }
-                Toast.makeText(this, "📜 स्क्रॉल गति: " + spLbls[idxS], Toast.LENGTH_SHORT).show();
+            tpStanzaCounterTv = new TextView(this);
+            tpStanzaCounterTv.setTextColor(Color.parseColor("#FDE68A"));
+            tpStanzaCounterTv.setTextSize(11.5f);
+            tpStanzaCounterTv.setGravity(Gravity.CENTER);
+            tpStanzaCounterTv.setTypeface(null, Typeface.BOLD);
+            LinearLayout.LayoutParams cntLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+            stzBar.addView(tpStanzaCounterTv, cntLp);
+
+            Button nextB = makeChipBtn("अगला ▶", "#15803D", "#86EFAC");
+            nextB.setOnClickListener(v -> stepNativeTpStanza(1));
+            stzBar.addView(nextB);
+
+            activeDrawerContainer.addView(stzBar);
+        } else {
+            HorizontalScrollView spHsv = new HorizontalScrollView(this);
+            spHsv.setHorizontalScrollBarEnabled(false);
+            LinearLayout tpBar = new LinearLayout(this);
+            tpBar.setOrientation(LinearLayout.HORIZONTAL);
+            tpBar.setGravity(Gravity.CENTER_VERTICAL);
+            tpBar.setPadding(0, dp(2), 0, dp(6));
+
+            tpPlayBtn = makeChipBtn(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल", tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A");
+            tpPlayBtn.setOnClickListener(v -> {
+                tpAutoScroll = !tpAutoScroll;
+                tpPlayBtn.setText(tpAutoScroll ? "⏸ रोकें" : "▶ स्क्रॉल");
+                styleBtnBg(tpPlayBtn, tpAutoScroll ? "#15803D" : "#7B1620", tpAutoScroll ? "#86EFAC" : "#FEF08A", 99, tpAutoScroll ? 2 : 1);
+                uiHandler.removeCallbacks(tpScrollRunnable);
+                if (tpAutoScroll) { tpScrollFrac = 0f; uiHandler.post(tpScrollRunnable); }
             });
-            tpBar.addView(sb);
+            tpBar.addView(tpPlayBtn);
+
+            final float[] speeds = new float[]{0.4f, 0.7f, 1.0f, 1.4f, 1.8f};
+            final String[] spLbls = new String[]{"अति-धीमा", "धीमा", "सामान्य", "तेज़", "द्रुत"};
+            final Button[] spBtns = new Button[speeds.length];
+            for (int i = 0; i < speeds.length; i++) {
+                final int idxS = i;
+                final float sv = speeds[i];
+                boolean spAct = Math.abs(tpSpeed - sv) < 0.12f;
+                Button sb = makeChipBtn(spLbls[i], spAct ? "#15803D" : "#3B0A10", spAct ? "#86EFAC" : "#F3D47E");
+                spBtns[i] = sb;
+                sb.setOnClickListener(v -> {
+                    tpSpeed = sv;
+                    for (int k = 0; k < spBtns.length; k++) {
+                        boolean isSel = (k == idxS);
+                        styleBtnBg(spBtns[k], isSel ? "#15803D" : "#3B0A10", isSel ? "#86EFAC" : "#F3D47E", 99, isSel ? 2 : 1);
+                    }
+                    if (!tpAutoScroll) {
+                        tpAutoScroll = true;
+                        tpPlayBtn.setText("⏸ रोकें");
+                        styleBtnBg(tpPlayBtn, "#15803D", "#86EFAC", 99, 2);
+                        tpScrollFrac = 0f;
+                        uiHandler.removeCallbacks(tpScrollRunnable);
+                        uiHandler.post(tpScrollRunnable);
+                    }
+                    Toast.makeText(this, "📜 स्क्रॉल गति: " + spLbls[idxS], Toast.LENGTH_SHORT).show();
+                });
+                tpBar.addView(sb);
+            }
+            spHsv.addView(tpBar);
+            activeDrawerContainer.addView(spHsv);
         }
-        spHsv.addView(tpBar);
-        activeDrawerContainer.addView(spHsv);
 
         tpOverlay = new ScrollView(this);
+        LinearLayout tpInner = new LinearLayout(this);
+        tpInner.setOrientation(LinearLayout.VERTICAL);
+
         tpTvRef = new TextView(this);
-        tpTvRef.setText(teleprompterText != null && !teleprompterText.trim().isEmpty() ? teleprompterText : "ऊपर '📚 कविता चुनें' या '✏️ लिखें / पेस्ट' दबाकर अपनी कविता जोड़ें।");
         tpTvRef.setTextColor(Color.parseColor("#FFFDF7"));
         tpTvRef.setTextSize(tpFontSp);
-        tpTvRef.setLineSpacing(dp(4), 1.22f);
-        tpTvRef.setPadding(0, dp(4), 0, dp(44));
-        tpOverlay.addView(tpTvRef);
-        activeDrawerContainer.addView(tpOverlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(155)));
+        tpTvRef.setGravity(Gravity.CENTER_HORIZONTAL);
+        tpTvRef.setLineSpacing(dp(4), 1.28f);
+        tpTvRef.setPadding(dp(8), dp(6), dp(8), tpStanzaMode ? dp(10) : dp(44));
+        tpTvRef.setOnClickListener(v -> {
+            if (tpStanzaMode) {
+                stepNativeTpStanza(1);
+            } else if (tpPlayBtn != null) {
+                tpPlayBtn.performClick();
+            }
+        });
+        tpInner.addView(tpTvRef);
+
+        if (tpStanzaMode) {
+            tpNextPreviewTv = new TextView(this);
+            tpNextPreviewTv.setTextColor(Color.parseColor("#99F7DC8B"));
+            tpNextPreviewTv.setTextSize(13f);
+            tpNextPreviewTv.setGravity(Gravity.CENTER_HORIZONTAL);
+            tpNextPreviewTv.setPadding(dp(8), dp(2), dp(8), dp(12));
+            tpNextPreviewTv.setOnClickListener(v -> stepNativeTpStanza(1));
+            tpInner.addView(tpNextPreviewTv);
+        } else {
+            tpNextPreviewTv = null;
+        }
+
+        tpOverlay.addView(tpInner);
+        activeDrawerContainer.addView(tpOverlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(148)));
+        refreshNativeTpDisplay();
     }
 
     private void showEditTeleprompterDialog() {
@@ -1109,7 +1269,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             .setView(box)
             .setPositiveButton("लागू करें", (d, w) -> {
                 teleprompterText = et.getText().toString().trim();
-                if (tpTvRef != null) tpTvRef.setText(teleprompterText.isEmpty() ? "ऊपर '📚 कविता चुनें' या '✏️ लिखें / पेस्ट' दबाकर अपनी कविता जोड़ें।" : teleprompterText);
+                tpStanzaIdx = 0;
+                rebuildNativeTpStanzas();
+                refreshNativeTpDisplay();
                 if (tpOverlay != null) tpOverlay.scrollTo(0, 0);
                 Toast.makeText(this, "📜 टेलीप्रॉम्प्टर पाठ अपडेट हो गया ✓", Toast.LENGTH_SHORT).show();
             })
@@ -1167,7 +1329,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (position >= 0 && position < filtered.size()) {
                 String[] chosen = filtered.get(position);
                 teleprompterText = chosen[0] + (chosen[1].isEmpty() ? "" : ("\n— " + chosen[1])) + "\n\n" + chosen[2];
-                if (tpTvRef != null) tpTvRef.setText(teleprompterText);
+                tpStanzaIdx = 0;
+                rebuildNativeTpStanzas();
+                refreshNativeTpDisplay();
                 if (tpOverlay != null) tpOverlay.scrollTo(0, 0);
                 ovlState.poemTitle = chosen[0];
                 refreshBroadcastOverlay();
@@ -2582,6 +2746,31 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             camDisconnectedByOs = false;
             openCamera();
         }
+    }
+
+    @Override
+    public boolean onKeyDown(int keyCode, KeyEvent event) {
+        if (!tpStanzas.isEmpty() && ((tpStanzaMode && "tp".equals(openDrawer)) || ovlState.showCaptionBar)) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
+                if (event == null || event.getRepeatCount() == 0) stepNativeTpStanza(1);
+                return true;
+            }
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                if (event == null || event.getRepeatCount() == 0) stepNativeTpStanza(-1);
+                return true;
+            }
+        }
+        return super.onKeyDown(keyCode, event);
+    }
+
+    @Override
+    public boolean onKeyUp(int keyCode, KeyEvent event) {
+        if (!tpStanzas.isEmpty() && ((tpStanzaMode && "tp".equals(openDrawer)) || ovlState.showCaptionBar)) {
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP) {
+                return true;
+            }
+        }
+        return super.onKeyUp(keyCode, event);
     }
 
     @Override

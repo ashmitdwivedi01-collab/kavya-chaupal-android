@@ -620,6 +620,7 @@ public abstract class BaseMainActivity extends BridgeActivity {
     }
 
     private void kcExitCustomFullscreenView() {
+        if (kcCustomFsView == null && kcCustomFsContainer == null && kcCustomFsCallback == null) return;
         runOnUiThread(() -> {
             try {
                 if (kcFsBackCallback != null) kcFsBackCallback.setEnabled(false);
@@ -636,6 +637,7 @@ public abstract class BaseMainActivity extends BridgeActivity {
                     try { cb.onCustomViewHidden(); } catch (Throwable ignored) {}
                 }
                 try { if (getWindow() != null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) {}
+                if (isFinishing() || isDestroyed()) return;
                 if (!kcModalVideoFsActive) {
                     kcApplyImmersiveFullscreen(false);
                     boolean isPhone = getResources().getConfiguration().smallestScreenWidthDp < 600;
