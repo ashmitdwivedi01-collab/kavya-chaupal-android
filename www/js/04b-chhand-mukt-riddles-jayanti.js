@@ -979,10 +979,10 @@
       ownerEmail: userEmail,
       name: name,
       profileType: finalProfileType,
-      birthPlace: isReaderSave ? ((existingPub && existingPub.birthPlace) || "") : birthLoc.formatted,
-      birthPlaceObj: isReaderSave ? ((existingPub && existingPub.birthPlaceObj) || null) : birthLoc.obj,
-      city: city,
-      cityObj: currLoc.obj,
+      birthPlace: isReaderSave ? ((existingPub && existingPub.birthPlace) || "") : (birthLoc.formatted || (existingPub && existingPub.birthPlace) || ""),
+      birthPlaceObj: isReaderSave ? ((existingPub && existingPub.birthPlaceObj) || null) : ((birthLoc.obj && birthLoc.obj.city) ? birthLoc.obj : ((existingPub && existingPub.birthPlaceObj) || null)),
+      city: currLoc.formatted || (existingPub && existingPub.city) || city,
+      cityObj: (currLoc.obj && currLoc.obj.city) ? currLoc.obj : ((existingPub && existingPub.cityObj) || null),
       mobile: (((document.getElementById("sub-poet-mobile") || { value: "" }).value || "").trim() || (existingPub && existingPub.mobile) || ""),
       birth: (((document.getElementById("sub-poet-birth") || { value: "" }).value || "").trim() || (existingPub && existingPub.birth) || ""),
       death: isReaderSave ? "" : (((document.getElementById("sub-poet-death") || { value: "" }).value || "").trim() || (existingPub && existingPub.death) || ""),
@@ -1049,8 +1049,8 @@
             ? (existingPub ? ("पाठक प्रोफ़ाइल अपडेट हुई: " + name) : ("नए साहित्य प्रेमी पाठक जुड़े: " + name))
             : (existingPub ? ("रचनाकार प्रोफ़ाइल अपडेट हुई: " + name) : ("नए रचनाकार जुड़े: " + name)),
           (item.occupation || (isReaderSave ? "साहित्य प्रेमी पाठक" : "रचनाकार")) + " • " + city,
-          "info",
-          id,
+          "poet_profile",
+          name,
           ""
         );
         state.submitSuccessMsg = isReaderSave

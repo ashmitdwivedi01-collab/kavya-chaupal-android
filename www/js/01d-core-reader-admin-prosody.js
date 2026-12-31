@@ -32,7 +32,7 @@ function renderNotificationsModal() {
     "</div>" +
     (list.length ? list.map(function(n) {
       var isUnread = state.readNotifIds.indexOf(n.id) === -1;
-      var icMap = { comment: "💬", comment_reply: "↩️", poem: "📜", daad: "👏", like: "❤️", admin_edit: "✏️", poet_profile: "✒️", missed_call: "📵", call: "📞", social_chat: "💬", chat: "💬", swar_sabha: "🎙️", swar_sabha_archive: "⏳", approval: "✅", reply: "✉️", video: "🎬", ebook: "📚", event: "📅", competition: "🏆" };
+      var icMap = { comment: "💬", comment_reply: "↩️", poem: "📜", daad: "👏", like: "❤️", follow: "🤝", admin_edit: "✏️", poet_profile: "✒️", missed_call: "📵", call: "📞", social_chat: "💬", social_group: "👥", chat: "💬", message: "✉️", ugc_report: "🚩", swar_sabha: "🎙️", swar_sabha_archive: "⏳", live_broadcast: "🔴", approval: "✅", reply: "✉️", video: "🎬", ebook: "📚", event: "📅", competition: "🏆" };
       var ic = icMap[n.type] || "🪔";
       return "<div class=\"notif-card " + (isUnread ? "unread" : "") + "\" onclick=\"handleNotifClick(dec('" + arg(n.id) + "'))\">" +
         "<div class=\"notif-ic\">" + ic + "</div>" +
@@ -63,7 +63,7 @@ window.kcNavigateToNotificationTarget = function(type, targetId) {
     if (typeof window.kcCheckAppUpdateFromAbout === "function") setTimeout(window.kcCheckAppUpdateFromAbout, 220);
     return;
   }
-  if ((nt === "comment" || nt === "comment_reply") && tid.indexOf("vid:") === 0) {
+  if ((nt === "comment" || nt === "comment_reply" || nt === "like") && tid.indexOf("vid:") === 0) {
     var vidRealId = tid.slice(4);
     openManchSub("videos");
     if (vidRealId && typeof openVideoPlayer === "function") setTimeout(function() { openVideoPlayer(vidRealId); }, 240);
@@ -111,8 +111,21 @@ window.kcNavigateToNotificationTarget = function(type, targetId) {
     openPoemWhenReady(12);
     return;
   }
-  if (nt === "poet_profile" && tid) {
-    if (typeof openPoetProfile === "function") setTimeout(function() { openPoetProfile(tid); }, 180);
+  if ((nt === "poet_profile" || nt === "follow") && tid) {
+    var ptByIdN = (state.poets || []).find(function(x) { return x && x.id === tid; });
+    var targetPoetNmN = (ptByIdN && ptByIdN.name) ? ptByIdN.name : tid;
+    if (typeof openPoetProfile === "function") setTimeout(function() { openPoetProfile(targetPoetNmN); }, 180);
+    return;
+  }
+  if (nt === "follow") {
+    if (typeof window.openCornerFollowList === "function") window.openCornerFollowList("followers");
+    else openMyCorner("network");
+    return;
+  }
+  if (nt === "social_group") {
+    if (tid) chaupalSocialState.selectedGroupId = tid;
+    if (typeof window.openChaupalSocial === "function") window.openChaupalSocial("groups");
+    else { chaupalSocialState.subTab = "groups"; switchTab("social"); }
     return;
   }
   if (nt === "missed_call" || nt === "call") {
@@ -142,9 +155,18 @@ window.kcNavigateToNotificationTarget = function(type, targetId) {
     else if (typeof window.openSwarSabhaLobby === "function") window.openSwarSabhaLobby();
     return;
   }
-  if (nt === "video" || tid.indexOf("vid_") === 0) {
+  if (nt === "video" || nt === "live_broadcast" || tid.indexOf("vid_") === 0 || tid.indexOf("live_") === 0 || tid.indexOf("rtmp_") === 0) {
     openManchSub("videos");
     if (tid && typeof openVideoPlayer === "function") setTimeout(function() { openVideoPlayer(tid); }, 240);
+    return;
+  }
+  if (nt === "message" || nt === "ugc_report") {
+    if (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin()) {
+      openAdminStudio();
+      if (typeof setAdminTab === "function") setAdminTab(nt === "ugc_report" ? "approvals" : "messages");
+    } else {
+      openMyCorner("messages");
+    }
     return;
   }
   if (nt === "ebook" || tid.indexOf("eb_") === 0) {
@@ -208,13 +230,14 @@ function givePoemDaad(id, type) {
   if (!_kcNotifiedDaadMap[dKey]) {
     _kcNotifiedDaadMap[dKey] = true;
     try {
-      var ownerEm = kcResolvePoemOwnerEmail(p);
+      var ownerEmsD = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(p) : (kcResolvePoemOwnerEmail(p) ? [kcResolvePoemOwnerEmail(p)] : []);
       var myEmD = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
-      if (ownerEm && ownerEm !== myEmD) {
+      var tgtEmsD = ownerEmsD.filter(function(e) { return e && e !== myEmD; });
+      if (tgtEmsD.length) {
         var mePr = myEmD ? (getPoetByEmail(myEmD) || getPendingPoetByEmail(myEmD)) : null;
         var fanNm = (mePr && mePr.name) || (state.currentUser && state.currentUser.displayName) || "एक सहृदय पाठक";
         var dLbl = type === "wah" ? "👏 वाह-वाह" : (type === "naman" ? "🪔 नमन" : "🌹 अद्भुत");
-        pushNotification(dLbl + " की दाद मिली: “" + (p.title || "रचना") + "”", fanNm + " ने आपकी रचना की सराहना की है।", "daad", id, ownerEm);
+        pushNotification(dLbl + " की दाद मिली: “" + (p.title || "रचना") + "”", fanNm + " ने आपकी रचना की सराहना की है।", "daad", id, tgtEmsD);
       }
     } catch (eDd) {}
   }
@@ -1195,12 +1218,13 @@ function replyToMemberMessage(id) {
   m.adminReply = rep;
   m.repliedAt = Date.now();
   cloudSaveDoc("messages", id, m).then(function() {
+    var repTgts = (m.senderEmail && typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: m.senderEmail, name: m.senderName || "" }) : (m.senderEmail ? [m.senderEmail] : []);
     pushNotification(
       "एडमिन टीम का उत्तर प्राप्त हुआ 👑",
       "विषय (" + m.subject + "): " + (rep.length > 65 ? (rep.slice(0, 62) + "…") : rep),
       "reply",
       id,
-      m.senderEmail || ""
+      repTgts
     );
     renderAll();
     renderAdminStudio();
@@ -1350,9 +1374,9 @@ function savePoemForm() {
       if (!ex) {
         pushNotification("📜 नई रचना प्रकाशित: “" + title + "”", poet + " (" + genre + " • " + mood + ")", "poem", id, "");
       } else {
-        var edOwnerEm = kcResolvePoemOwnerEmail(item);
-        if (edOwnerEm) {
-          pushNotification("✏️ आपकी रचना में एडमिन संशोधन: “" + title + "”", "एडमिन मण्डल द्वारा आपकी रचना अद्यतन की गई है — देखने के लिए टैप करें।", "admin_edit", id, edOwnerEm);
+        var edOwnerEms = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(item) : (kcResolvePoemOwnerEmail(item) ? [kcResolvePoemOwnerEmail(item)] : []);
+        if (edOwnerEms.length) {
+          pushNotification("✏️ आपकी रचना में एडमिन संशोधन: “" + title + "”", "एडमिन मण्डल द्वारा आपकी रचना अद्यतन की गई है — देखने के लिए टैप करें।", "admin_edit", id, edOwnerEms);
         }
       }
       if (pickedAdmCov && pickedAdmCov.indexOf("data:image/") === 0) {
@@ -1418,14 +1442,19 @@ function syncPoetToLinkedAdmin(poetObj) {
 
   state.admins.forEach(function(adm) {
     var admEmail = (adm.ownerEmail || "").toLowerCase().trim();
-    var isMatch = (adm.linkedPoetId && adm.linkedPoetId === poetObj.id) ||
+    var pNormS = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(pName) : pName.toLowerCase();
+    var aNormS = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr(adm.name || "") : String(adm.name || "").trim().toLowerCase();
+    var emConflictS = !!(pEmail && admEmail && admEmail !== pEmail);
+    var isMatch = !emConflictS && (
+      (adm.linkedPoetId && adm.linkedPoetId === poetObj.id && (!pNormS || !aNormS || pNormS === aNormS || (pEmail && admEmail === pEmail))) ||
       (pEmail && admEmail && admEmail === pEmail) ||
-      (pName && (adm.name || "").trim() === pName);
+      (pNormS && aNormS && pNormS === aNormS)
+    );
     if (isMatch) {
       adm.name = pName || adm.name;
       adm.city = poetObj.city || adm.city || "";
       if (poetObj.photo) adm.photo = poetObj.photo;
-      if (bioSummary) adm.bio = bioSummary;
+      if (bioSummary && !adm.bio) adm.bio = bioSummary;
       if (pEmail) adm.ownerEmail = pEmail;
       ["quote", "mainGenres", "education", "publications", "awards", "birth", "birthPlace", "occupation", "special"].forEach(function(fk) {
         if (poetObj[fk]) adm[fk] = poetObj[fk];
@@ -1453,10 +1482,10 @@ function savePoetForm() {
     mobile: (document.getElementById("f-poet-mobile") ? (document.getElementById("f-poet-mobile").value.trim() || ex.mobile || "") : (ex.mobile || "")),
     birth: (document.getElementById("f-poet-birth") || { value: "" }).value.trim(),
     death: (document.getElementById("f-poet-death") || { value: "" }).value.trim(),
-    birthPlace: birthLoc.formatted,
-    birthPlaceObj: birthLoc.obj,
+    birthPlace: birthLoc.formatted || ex.birthPlace || "",
+    birthPlaceObj: (birthLoc.obj && birthLoc.obj.city) ? birthLoc.obj : (ex.birthPlaceObj || null),
     city: currLoc.formatted || ex.city || "",
-    cityObj: currLoc.obj,
+    cityObj: (currLoc.obj && currLoc.obj.city) ? currLoc.obj : (ex.cityObj || null),
     education: (document.getElementById("f-poet-edu") || { value: "" }).value.trim(),
     occupation: (document.getElementById("f-poet-occ") || { value: "" }).value.trim(),
     mainGenres: readMultiGenreSelectorValue("adm-poet"),
@@ -1489,6 +1518,7 @@ function savePoetForm() {
     state.poets.push(item);
   }
   syncPoetToLinkedAdmin(item);
+  if (typeof window.kcInvalidateRankingCache === "function") window.kcInvalidateRankingCache();
   cloudSaveDoc("poets", id, item).then(function() {
     state.editingPoetId = null;
     state.tempPoetPhoto = "";
@@ -1497,8 +1527,11 @@ function savePoetForm() {
     if (pdv && pdv.style.display !== "none" && typeof renderPoetDetail === "function") {
       try { renderPoetDetail(name); } catch (e) {}
     }
-    if (existed && item.ownerEmail) {
-      pushNotification("✏️ आपकी कवि प्रोफ़ाइल अद्यतन हुई", "एडमिन मण्डल ने आपकी कवि प्रोफ़ाइल संपादित की है — देखने के लिए टैप करें।", "poet_profile", item.name, item.ownerEmail);
+    if (existed) {
+      var ptNotifEms = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(item) : (item.ownerEmail ? [item.ownerEmail] : []);
+      if (ptNotifEms.length) {
+        pushNotification("✏️ आपकी कवि प्रोफ़ाइल अद्यतन हुई", "एडमिन मण्डल ने आपकी कवि प्रोफ़ाइल संपादित की है — देखने के लिए टैप करें।", "poet_profile", item.name, ptNotifEms);
+      }
     }
     renderAll();
     renderAdminStudio();
@@ -1647,6 +1680,9 @@ window.kcAdminLinkEmailToMainPoet = function(memberEmail, targetPoetId) {
         if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks(true);
         var m = document.getElementById("kc-adm-link-poet-modal");
         if (m) m.remove();
+        var lnkNotifEms = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(pt) : [em];
+        if (lnkNotifEms.indexOf(em) === -1) lnkNotifEms.push(em);
+        pushNotification("🔗 आपकी कवि प्रोफ़ाइल लिंक हुई", "एडमिन मण्डल ने आपका ईमेल मुख्य प्रोफ़ाइल “" + pt.name + "” से जोड़ दिया है।", "poet_profile", pt.name, lnkNotifEms);
         renderAll();
         renderAdminStudio();
         showToast("✅ ईमेल (" + em + ") को “" + pt.name + "” से लिंक व सभी विवरण एकीकृत कर दिए गए ✓");
@@ -1825,6 +1861,9 @@ window.kcAdminExecuteMergePoet = function(sourcePoetId, targetPoetId) {
       Promise.all(jobs).then(function() {
         var m = document.getElementById("kc-adm-merge-poet-modal");
         if (m) m.remove();
+        if (allEmails.length) {
+          pushNotification("🔗 आपकी प्रोफ़ाइल व रचनाएँ एकीकृत हुईं", "एडमिन मण्डल ने आपकी सभी रचनाएँ व विवरण मुख्य प्रोफ़ाइल “" + tgt.name + "” में सुरक्षित एकीकृत कर दिए हैं।", "poet_profile", tgt.name, allEmails);
+        }
         renderAll();
         renderAdminStudio();
         showToast("✅ “" + src.name + "” को मुख्य प्रोफ़ाइल “" + tgt.name + "” में सफलतापूर्वक मर्ज कर दिया गया ✨");
@@ -1860,14 +1899,22 @@ function saveAdminMemberForm() {
     city: (document.getElementById("f-adm-city") || { value: "" }).value.trim() || (linkedPt && linkedPt.city) || "",
     role: (document.getElementById("f-adm-role") || { value: "" }).value.trim(),
     photo: state.tempAdminPhotoCleared ? "" : (state.tempAdminPhoto || ex.photo || (linkedPt && linkedPt.photo) || ""),
+    _photoExplicitlyCleared: !!state.tempAdminPhotoCleared,
     bio: ex.bio || (linkedPt && (linkedPt.special || linkedPt.bio)) || "",
     order: ex.order || (state.admins.length + 1),
     updatedAt: Date.now()
   });
-  syncAdminToLinkedPoet(item);
+  syncAdminToLinkedPoet(item, true);
   var existed = state.admins.some(function(x) { return x.id === id; });
   if (existed) state.admins = state.admins.map(function(x) { return x.id === id ? item : x; }); else state.admins.push(item);
-  cloudSaveDoc("admins", id, item).then(function() { state.editingAdminId = null; state.tempAdminPhoto = ""; state.tempAdminPhotoCleared = false; renderAll(); renderAdminStudio(); showToast("एडमिन व कवि प्रोफ़ाइल दोनों सिंक होकर सहेजी गईं 👑"); });
+  if (typeof window.kcInvalidateRankingCache === "function") window.kcInvalidateRankingCache();
+  cloudSaveDoc("admins", id, item).then(function() {
+    if (existed) {
+      var admNotifEms = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(item) : (item.ownerEmail ? [item.ownerEmail] : []);
+      if (admNotifEms.length) pushNotification("👑 आपकी एडमिन प्रोफ़ाइल अद्यतन हुई", "एडमिन मण्डल द्वारा आपकी प्रोफ़ाइल (" + item.name + ") अद्यतन की गई है।", "poet_profile", item.name, admNotifEms);
+    }
+    state.editingAdminId = null; state.tempAdminPhoto = ""; state.tempAdminPhotoCleared = false; renderAll(); renderAdminStudio(); showToast("एडमिन व कवि प्रोफ़ाइल दोनों सिंक होकर सहेजी गईं 👑");
+  });
 }
 function editAdminMember(id) {
   if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
@@ -1904,7 +1951,10 @@ function saveEventForm() {
   });
   if (ex) state.events = state.events.map(function(x) { return x.id === id ? item : x; }); else state.events.unshift(item);
   state.editingEventId = null;
-  cloudSaveDoc("events", id, item).then(function() { renderAll(); renderAdminStudio(); showToast(ex ? "कार्यक्रम अपडेट हो गया 📅" : "कार्यक्रम सहेजा गया 📅"); });
+  cloudSaveDoc("events", id, item).then(function() {
+    if (!ex) pushNotification("📅 नया कार्यक्रम: “" + title + "”", [item.date, item.time].filter(Boolean).join(" • ") || "विवरण देखने हेतु टैप करें", "event", id, "");
+    renderAll(); renderAdminStudio(); showToast(ex ? "कार्यक्रम अपडेट हो गया 📅" : "कार्यक्रम सहेजा गया 📅");
+  });
 }
 function editEvent(id) {
   if (!(typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin())) { showToast("🔒 यह अधिकार केवल एडमिन मण्डल को है"); return; }
@@ -2018,6 +2068,9 @@ function saveVideoForm() {
     try { renderAdminStudio(); } catch (eRa) {}
     showToast(ex ? "⏳ वीडियो अपडेट हो रहा है…" : "⏳ वीडियो जोड़ा जा रहा है…");
     cloudSaveDoc("videos", id, item).then(function(okV) {
+      if (okV && (!ex || (isLive && !(ex && ex.isLive)))) {
+        pushNotification(isLive ? ("🔴 लाइव शुरू: " + title) : ("🎬 नया वीडियो: “" + title + "”"), (item.lowerThirdPoet || "काव्य चौपाल") + " • " + autoCat, isLive ? "live_broadcast" : "video", id, "");
+      }
       try { renderAll(); } catch (eRv2) {}
       try { if (typeof renderVideosPane === "function") renderVideosPane(); } catch (eVp2) {}
       showToast(okV ? (ex ? "✅ वीडियो क्लाउड पर अपडेट हो गया ✨" : "✅ वीडियो प्रकाशित हो गया 🎬") : "💾 वीडियो सहेजा गया — क्लाउड सिंक कतार में ✓");
@@ -2644,7 +2697,8 @@ function renderSubmitModal() {
     var draftP = state._submitProfileFormDraft || {};
     var rolePool = isReaderMode ? (typeof READER_ROLE_OPTIONS !== "undefined" ? READER_ROLE_OPTIONS : ["साहित्य प्रेमी पाठक"]) : ROLE_OPTIONS;
     var rawCurRole = (activePoetObj && activePoetObj.occupation) || "";
-    var curRole = (rawCurRole && rolePool.indexOf(rawCurRole) !== -1) ? rawCurRole : rolePool[0];
+    // [v261 PRESERVE CUSTOM OCCUPATION]: Never reset a poet's custom occupation (e.g. "कवि एवं संस्थापक — काव्य चौपाल") back to "कवि"!
+    var curRole = rawCurRole || rolePool[0];
     var valName = draftP.name || (activePoetObj ? activePoetObj.name : ((state.currentUser && state.currentUser.displayName) || ""));
     var valBirth = draftP.birth || (activePoetObj ? (activePoetObj.birth || "") : "");
     var valMob = draftP.mobile || (activePoetObj ? (activePoetObj.mobile || "") : "");
@@ -3015,8 +3069,9 @@ function approvePendingPoem(id) {
   }
   state.pendingPoems = state.pendingPoems.filter(function(x) { return x.id !== id; });
   Promise.all(_appJobs).then(function() {
-    if (pub.ownerEmail) {
-      pushNotification("✅ आपकी रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", "आपकी रचना काव्य चौपाल पर प्रकाशित हो चुकी है — पढ़ने के लिए टैप करें।", "poem", newId, pub.ownerEmail);
+    var appPoemTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(pub) : (pub.ownerEmail ? [pub.ownerEmail] : []);
+    if (appPoemTgts.length) {
+      pushNotification("✅ आपकी रचना स्वीकृत व प्रकाशित: “" + pub.title + "”", "आपकी रचना काव्य चौपाल पर प्रकाशित हो चुकी है — पढ़ने के लिए टैप करें।", "poem", newId, appPoemTgts);
     }
     if (!exPub) {
       pushNotification("📜 नई रचना प्रकाशित: “" + pub.title + "”", pub.poet + " (" + (pub.genre || "काव्य") + ")", "poem", newId, "");
@@ -3066,14 +3121,17 @@ function approvePendingPoet(id) {
     views: Number((existing && existing.views) || pt.views || 0),
     joinedAt: Number((existing && (existing.joinedAt || existing.createdAt)) || pt.joinedAt || pt.submittedAt || Date.now()),
     createdAt: Number((existing && existing.createdAt) || pt.createdAt || pt.submittedAt || Date.now()),
+    updatedAt: Date.now(),
     hideViews: !!(pt.hideViews !== undefined ? pt.hideViews : (existing && existing.hideViews))
   };
   if (existing) state.poets = state.poets.map(function(x) { return x.id === tid ? pub : x; }); else state.poets.push(pub);
   state.pendingPoets = state.pendingPoets.filter(function(x) { return x.id !== id; });
+  if (typeof window.kcInvalidateRankingCache === "function") window.kcInvalidateRankingCache();
   syncPoetToLinkedAdmin(pub);
   Promise.all([cloudSaveDoc("poets", tid, pub), cloudDeleteDoc("pending_poets", id)]).then(function() {
-    if (pub.ownerEmail) {
-      pushNotification("आपकी कवि प्रोफ़ाइल स्वीकृत हुई ✅", pub.name + " जी, आपकी प्रोफ़ाइल व चित्र काव्य चौपाल पर प्रकाशित हो चुके हैं।", "poet_profile", pub.name, pub.ownerEmail);
+    var appPoetTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(pub) : (pub.ownerEmail ? [pub.ownerEmail] : []);
+    if (appPoetTgts.length) {
+      pushNotification("आपकी कवि प्रोफ़ाइल स्वीकृत हुई ✅", pub.name + " जी, आपकी प्रोफ़ाइल व चित्र काव्य चौपाल पर प्रकाशित हो चुके हैं।", "poet_profile", pub.name, appPoetTgts);
     }
     renderAll(); renderAdminStudio(); showToast("कवि प्रोफ़ाइल प्रकाशित हुई ✅");
   });

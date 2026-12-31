@@ -918,6 +918,11 @@
            Number(d.dil || 0) + Number(d.deep || 0) + Number(d.tali || 0) + Number(d.phool || 0);
   }
 
+  window.kcInvalidateRankingCache = function() {
+    hofState.cacheTs = 0;
+    hofState.data = null;
+  };
+
   function computeRankings(force) {
     var now = Date.now();
     if (!force && hofState.data && (now - hofState.cacheTs) < 5000) {
@@ -927,7 +932,8 @@
 
     var _blkHof = (typeof window.kcGetBlockedAuthors === "function") ? window.kcGetBlockedAuthors() : [];
     var poems = (state.poems || []).filter(function(p) { return !!p && (!_blkHof.length || _blkHof.indexOf(String(p.poet || "").trim()) === -1); });
-    var poets = (state.poets || []).filter(function(pt) { return !!pt && (!_blkHof.length || _blkHof.indexOf(String(pt.name || "").trim()) === -1); });
+    var _rawPoetsHof = (typeof getAllPoetObjects === "function") ? getAllPoetObjects() : (state.poets || []);
+    var poets = _rawPoetsHof.filter(function(pt) { return !!pt && (!_blkHof.length || _blkHof.indexOf(String(pt.name || "").trim()) === -1); });
     var comments = (state.comments || []).filter(function(c) { return !!c && (!_blkHof.length || _blkHof.indexOf(String(c.author || c.authorName || "").trim()) === -1); });
     var socialUsers = (state.socialUsers || []).filter(function(u) { return !!u && (!_blkHof.length || (_blkHof.indexOf(String(u.name || "").trim()) === -1 && _blkHof.indexOf(String(u.email || "").trim()) === -1)); });
 
@@ -949,61 +955,87 @@
       };
     }).sort(function(a, b) { return b.score - a.score || b.views - a.views; });
 
-    // 2. Top Poets (by total poem views + profile views + daad)
+    // 2. [v261 UNIFIED EXACT POET RANKINGS]: Preserves photos & linked admin portraits, prevents duplicate overwrite & cross-author bleed!
+    var normHof = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
     var poetMap = {};
+    var poetKeyByNorm = {};
+    var poetKeyByEmail = {};
     poets.forEach(function(pt) {
       var nm = (pt.name || "").trim();
       if (!nm) return;
+      var nk = normHof(nm);
+      var emPt = String(pt.ownerEmail || pt.email || "").toLowerCase().trim();
+      var _lAdmH = (typeof window.getLinkedAdminForPoet === "function") ? window.getLinkedAdminForPoet(pt) : null;
       var _bestPtPh = (typeof window.kcResolveBestMemberPhoto === "function")
-        ? (window.kcResolveBestMemberPhoto(pt, null, pt.ownerEmail || "") || "")
+        ? (window.kcResolveBestMemberPhoto(pt, _lAdmH, emPt) || "")
         : ((pt.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(pt.photo)) && !(typeof window.kcIsAppLogoOrEmpty === "function" && window.kcIsAppLogoOrEmpty(pt.photo))) ? pt.photo : "");
-      poetMap[nm] = {
-        id: pt.id,
-        name: nm,
-        isReader: (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(pt),
-        city: pt.city || "",
-        photo: _bestPtPh,
-        email: (pt.ownerEmail || "").toLowerCase().trim(),
-        profileViews: Number(pt.views || 0),
-        poemCount: 0,
-        poemViews: 0,
-        totalDaad: 0,
-        followers: typeof getFollowersForPoet === "function" ? getFollowersForPoet(pt).length : 0,
-        commentsWritten: 0,
-        lastActiveAt: 0
-      };
+      var mapKey = (emPt && poetKeyByEmail[emPt]) ? poetKeyByEmail[emPt] : ((nk && poetKeyByNorm[nk] && (!emPt || !poetMap[poetKeyByNorm[nk]].email || poetMap[poetKeyByNorm[nk]].email === emPt)) ? poetKeyByNorm[nk] : (pt.id || nm));
+      if (poetMap[mapKey]) {
+        if (!poetMap[mapKey].photo && _bestPtPh) poetMap[mapKey].photo = _bestPtPh;
+        if (!poetMap[mapKey].city && pt.city) poetMap[mapKey].city = pt.city;
+        poetMap[mapKey].profileViews = Math.max(poetMap[mapKey].profileViews, Number(pt.views || 0));
+      } else {
+        poetMap[mapKey] = {
+          id: pt.id,
+          name: nm,
+          isReader: (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(pt),
+          city: pt.city || "",
+          photo: _bestPtPh,
+          email: emPt,
+          linkedEmails: Array.isArray(pt.linkedEmails) ? pt.linkedEmails.map(function(x) { return String(x || "").toLowerCase().trim(); }).filter(Boolean) : [],
+          profileViews: Number(pt.views || 0),
+          poemCount: 0,
+          poemViews: 0,
+          totalDaad: 0,
+          followers: typeof getFollowersForPoet === "function" ? getFollowersForPoet(pt).length : 0,
+          commentsWritten: 0,
+          lastActiveAt: 0
+        };
+      }
+      if (nk && !poetKeyByNorm[nk]) poetKeyByNorm[nk] = mapKey;
+      if (emPt) poetKeyByEmail[emPt] = mapKey;
+      if (Array.isArray(pt.linkedEmails)) pt.linkedEmails.forEach(function(le) { var cle = String(le || "").toLowerCase().trim(); if (cle) poetKeyByEmail[cle] = mapKey; });
     });
 
     poems.forEach(function(p) {
       var nm = (p.poet || "").trim();
       if (!nm) return;
-      if (!poetMap[nm]) {
-        poetMap[nm] = {
-          id: "", name: nm, city: "", photo: "", email: (p.ownerEmail || "").toLowerCase().trim(),
-          profileViews: 0, poemCount: 0, poemViews: 0, totalDaad: 0, followers: 0, commentsWritten: 0, lastActiveAt: 0
-        };
+      var nk = normHof(nm);
+      var pe = String(p.ownerEmail || p.email || p.authorEmail || "").toLowerCase().trim();
+      var targetK = (pe && poetKeyByEmail[pe]) ? poetKeyByEmail[pe] : (nk && poetKeyByNorm[nk] ? poetKeyByNorm[nk] : "");
+      if (targetK && pe && poetMap[targetK].email && poetMap[targetK].email !== pe && (poetMap[targetK].linkedEmails || []).indexOf(pe) === -1) {
+        targetK = "";
       }
-      poetMap[nm].poemCount += 1;
-      poetMap[nm].poemViews += ((typeof window.kcGetEffectivePoemViews === "function") ? window.kcGetEffectivePoemViews(p) : Number(p.views || 0));
-      poetMap[nm].totalDaad += getDaadTotal(p);
+      if (!targetK) {
+        targetK = pe || nm;
+        if (!poetMap[targetK]) {
+          poetMap[targetK] = {
+            id: "", name: nm, city: "", photo: "", email: pe, linkedEmails: [],
+            profileViews: 0, poemCount: 0, poemViews: 0, totalDaad: 0, followers: 0, commentsWritten: 0, lastActiveAt: 0
+          };
+          if (nk && !poetKeyByNorm[nk]) poetKeyByNorm[nk] = targetK;
+          if (pe) poetKeyByEmail[pe] = targetK;
+        }
+      }
+      poetMap[targetK].poemCount += 1;
+      poetMap[targetK].poemViews += ((typeof window.kcGetEffectivePoemViews === "function") ? window.kcGetEffectivePoemViews(p) : Number(p.views || 0));
+      poetMap[targetK].totalDaad += getDaadTotal(p);
     });
 
     comments.forEach(function(c) {
       var nm = (c.author || "").trim();
-      if (nm && poetMap[nm]) poetMap[nm].commentsWritten += 1;
+      var nk = normHof(nm);
+      var tk = (nk && poetKeyByNorm[nk]) ? poetKeyByNorm[nk] : "";
+      if (tk && poetMap[tk]) poetMap[tk].commentsWritten += 1;
     });
 
     socialUsers.forEach(function(u) {
       var em = (u.email || "").toLowerCase().trim();
       var nm = (u.name || "").trim();
+      var nk = normHof(nm);
       var ts = Number(u.lastActiveAt || u.updatedAt || 0);
-      var target = null;
-      if (nm && poetMap[nm]) target = poetMap[nm];
-      else if (em) {
-        Object.keys(poetMap).forEach(function(k) {
-          if (poetMap[k].email && poetMap[k].email === em) target = poetMap[k];
-        });
-      }
+      var targetK = (em && poetKeyByEmail[em]) ? poetKeyByEmail[em] : ((nk && poetKeyByNorm[nk] && (!em || !poetMap[poetKeyByNorm[nk]].email || poetMap[poetKeyByNorm[nk]].email === em)) ? poetKeyByNorm[nk] : "");
+      var target = targetK ? poetMap[targetK] : null;
       var _cleanUPh = (typeof window.kcResolveBestMemberPhoto === "function")
         ? (window.kcResolveBestMemberPhoto(null, null, em) || ((u.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(u.photo)) && !(typeof window.kcIsAppLogoOrEmpty === "function" && window.kcIsAppLogoOrEmpty(u.photo))) ? u.photo : ""))
         : ((u.photo && !(typeof window.kcIsEmailAvatarUrl === "function" && window.kcIsEmailAvatarUrl(u.photo)) && !(typeof window.kcIsAppLogoOrEmpty === "function" && window.kcIsAppLogoOrEmpty(u.photo))) ? u.photo : "");
@@ -1011,10 +1043,13 @@
         if (ts > target.lastActiveAt) target.lastActiveAt = ts;
         if (!target.photo && _cleanUPh) target.photo = _cleanUPh;
       } else if (nm) {
-        poetMap[nm] = {
-          id: "", name: nm, city: u.city || "", photo: _cleanUPh, email: em,
-          profileViews: 0, poemCount: 0, poemViews: 0, totalDaad: 0, followers: 0, commentsWritten: 0, lastActiveAt: ts
-        };
+        var suKey = em || nm;
+        if (!poetMap[suKey]) {
+          poetMap[suKey] = {
+            id: "", name: nm, city: u.city || "", photo: _cleanUPh, email: em, linkedEmails: [],
+            profileViews: 0, poemCount: 0, poemViews: 0, totalDaad: 0, followers: 0, commentsWritten: 0, lastActiveAt: ts
+          };
+        }
       }
     });
 
@@ -1241,8 +1276,9 @@
           if (spEl && spEl.parentNode) spEl.parentNode.insertBefore(flashWrap, spEl.nextSibling);
           else homeTab.insertBefore(flashWrap, homeTab.firstChild);
         }
-        var pPhoto = (topPoet && topPoet.photo)
-          ? ("<img src=\"" + escH(topPoet.photo) + "\" alt=\"\" style=\"width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #FDE047;flex-shrink:0;\" />")
+        var topPoetPhLive = (topPoet && topPoet.photo) || ((topPoet && typeof window.kcResolveBestMemberPhoto === "function") ? window.kcResolveBestMemberPhoto({ id: topPoet.id, name: topPoet.name, ownerEmail: topPoet.email }, null, topPoet.email) : "");
+        var pPhoto = topPoetPhLive
+          ? ("<img src=\"" + escH(topPoetPhLive) + "\" alt=\"\" style=\"width:42px;height:42px;border-radius:50%;object-fit:cover;border:2px solid #FDE047;flex-shrink:0;\" />")
           : ("<span style=\"width:42px;height:42px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-weight:900;font-size:15px;border:2px solid #FDE047;flex-shrink:0;\">" + escH(topPoet ? String(topPoet.name || "क").slice(0, 1) : "क") + "</span>");
         var flashHtml =
           "<div style=\"border-radius:18px; padding:12px 13px; background:linear-gradient(135deg,#4A0B12 0%,#7B1620 55%,#3B0A10 100%); border:1.5px solid #F3D47E; box-shadow:0 10px 26px rgba(90,17,24,0.22); color:#FFF9EC;\">" +

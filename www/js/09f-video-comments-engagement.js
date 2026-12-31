@@ -91,6 +91,23 @@
         likedBy: already ? fv.arrayRemove(actor) : fv.arrayUnion(actor)
       }, { merge: true }).catch(function() {});
     }
+    if (!already && typeof pushNotification === "function") {
+      window._kcNotifiedCmtLikeMap = window._kcNotifiedCmtLikeMap || {};
+      if (!window._kcNotifiedCmtLikeMap[c.id]) {
+        window._kcNotifiedCmtLikeMap[c.id] = true;
+        try {
+          var myEmCl = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+          var cOwnerEm = String(c.authorEmail || "").toLowerCase().trim();
+          if (cOwnerEm && cOwnerEm !== myEmCl) {
+            var likerC = getMyDisplayName();
+            var cTgtId = (targetType === "video") ? ("vid:" + targetId) : targetId;
+            var cSnip = String(c.text || "").trim();
+            if (cSnip.length > 52) cSnip = cSnip.slice(0, 50) + "…";
+            pushNotification("❤️ आपकी टिप्पणी को पसंद किया गया", likerC + " ने आपकी टिप्पणी (“" + cSnip + "”) को पसंद किया।", "like", cTgtId, [cOwnerEm]);
+          }
+        } catch (eCln) {}
+      }
+    }
     if (targetType === "video") {
       kcRenderVideoEngagementBox(targetId);
     } else {
@@ -121,9 +138,10 @@
         if (isReply && parentEmV && parentEmV !== myEm) {
           pushNotification("↩️ वीडियो टिप्पणी पर प्रत्युत्तर: “" + vidTitle + "”", previewTxt, "comment_reply", vidKey, [parentEmV]);
         }
-        var vidOwnerEm = (vidObj && (vidObj.ownerEmail || vidObj.email)) ? String(vidObj.ownerEmail || vidObj.email).toLowerCase().trim() : "";
-        if (vidOwnerEm && vidOwnerEm !== myEm && vidOwnerEm !== parentEmV) {
-          pushNotification(isReply ? ("💬 वीडियो पर टिप्पणी-प्रत्युत्तर: “" + vidTitle + "”") : ("💬 वीडियो पर नई टिप्पणी: “" + vidTitle + "”"), previewTxt, isReply ? "comment_reply" : "comment", vidKey, [vidOwnerEm]);
+        var vidOwnerEms = (vidObj && typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(vidObj) : ((vidObj && (vidObj.ownerEmail || vidObj.email)) ? [String(vidObj.ownerEmail || vidObj.email).toLowerCase().trim()] : []);
+        vidOwnerEms = vidOwnerEms.filter(function(e) { return e && e !== myEm && e !== parentEmV; });
+        if (vidOwnerEms.length) {
+          pushNotification(isReply ? ("💬 वीडियो पर टिप्पणी-प्रत्युत्तर: “" + vidTitle + "”") : ("💬 वीडियो पर नई टिप्पणी: “" + vidTitle + "”"), previewTxt, isReply ? "comment_reply" : "comment", vidKey, vidOwnerEms);
         }
         return;
       }
@@ -434,6 +452,20 @@
     if (typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined" && typeof firebase !== "undefined" && firebase.firestore && firebase.firestore.FieldValue) {
       db.collection(ROOT_COL).doc("videos").collection("items").doc(videoId)
         .set({ likes: firebase.firestore.FieldValue.increment(deltaV) }, { merge: true }).catch(function() {});
+    }
+    if (!wasLikedV && typeof pushNotification === "function") {
+      window._kcNotifiedVidLikeMap = window._kcNotifiedVidLikeMap || {};
+      if (!window._kcNotifiedVidLikeMap[videoId]) {
+        window._kcNotifiedVidLikeMap[videoId] = true;
+        try {
+          var myEmV9 = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+          var vOwners9 = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(v) : (v.ownerEmail ? [String(v.ownerEmail).toLowerCase().trim()] : []);
+          vOwners9 = vOwners9.filter(function(e) { return e && e !== myEmV9; });
+          if (vOwners9.length) {
+            pushNotification("❤️ आपके वीडियो को पसंद किया गया", getMyDisplayName() + " ने आपका वीडियो “" + (v.title || "वीडियो") + "” पसंद किया।", "like", "vid:" + videoId, vOwners9);
+          }
+        } catch (eV9n) {}
+      }
     }
     kcRenderVideoEngagementBox(videoId);
   };

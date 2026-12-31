@@ -2727,20 +2727,8 @@ async function startChaupalCallSession(callType, label, peerEmail, peerName, ext
       targetList.forEach(function(t) {
         var rawEm = _cleanEm(t && t.email);
         if (rawEm) expandedTargets.push(rawEm);
-        var nm = (t && t.name) ? String(t.name).trim() : "";
-        if (nm && window.state && Array.isArray(state.poets)) {
-          state.poets.forEach(function(p) {
-            if (p && p.ownerEmail && String(p.name || "").trim() === nm) {
-              expandedTargets.push(_cleanEm(p.ownerEmail));
-            }
-          });
-        }
-        if (nm && window.state && Array.isArray(state.admins)) {
-          state.admins.forEach(function(a) {
-            if (a && a.ownerEmail && String(a.name || "").trim() === nm) {
-              expandedTargets.push(_cleanEm(a.ownerEmail));
-            }
-          });
+        if (typeof window.kcResolvePoemOwnerEmails === "function") {
+          window.kcResolvePoemOwnerEmails({ email: rawEm, name: (t && t.name) || "" }).forEach(function(le) { expandedTargets.push(_cleanEm(le)); });
         }
       });
       expandedTargets = expandedTargets.filter(function(v, i, a) { return v && v !== me && a.indexOf(v) === i; });
@@ -2796,7 +2784,9 @@ async function rejoinActiveRoomSession(callDoc, audioOnlyAnswer) {
 
   if (typeof window.kcMarkCallRoomDismissed === "function") window.kcMarkCallRoomDismissed(callDoc.id);
   if (typeof window.kcSendFreePush === "function" && me) {
-    window.kcSendFreePush({ type: "call_answered", roomId: callDoc.id || "", targetEmails: [me] });
+    var ansSelfTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: me, name: myName }) : [me];
+    if (ansSelfTgts.indexOf(me) === -1) ansSelfTgts.unshift(me);
+    window.kcSendFreePush({ type: "call_answered", roomId: callDoc.id || "", targetEmails: ansSelfTgts });
   }
   var parts = kcExtractParticipantsFromRoomDoc(callDoc);
   var nowTs = Date.now();
@@ -2899,13 +2889,22 @@ function declineIncomingCall(isMissedTimeout) {
       }, { merge: true }).catch(function() {});
     }
     if (typeof window.kcSendFreePush === "function") {
-      window.kcSendFreePush({ type: "call_cancelled", roomId: callDoc.id || "", targetEmails: [me] });
+      var cnlSelfTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: me, name: (meObj && meObj.name) || "" }) : [me];
+      if (cnlSelfTgts.indexOf(me) === -1) cnlSelfTgts.unshift(me);
+      window.kcSendFreePush({ type: "call_cancelled", roomId: callDoc.id || "", targetEmails: cnlSelfTgts });
+      if (!isMissedTimeout && parts.length <= 2) {
+        var decCallerEm = normConfEmail(callDoc.callerEmail || "");
+        var decCallerTgts = (decCallerEm && typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: decCallerEm, name: callDoc.callerName || "" }) : (decCallerEm ? [decCallerEm] : []);
+        decCallerTgts = decCallerTgts.filter(function(e) { return e && e !== me; });
+        if (decCallerTgts.length) window.kcSendFreePush({ type: "call_declined", roomId: callDoc.id || "", targetEmails: decCallerTgts });
+      }
     }
     if (isMissedTimeout) {
       var cNm = callDoc.callerName || callDoc.callerEmail || "काव्य चौपाल सदस्य";
       var cEm = normConfEmail(callDoc.callerEmail || "");
       var kLbl = (callDoc.callType === "video") ? "वीडियो" : "ऑडियो";
-      pushNotification("📵 मिस्ड " + kLbl + " कॉल: " + cNm, "वापस कॉल या संदेश भेजने के लिए टैप करें।", "missed_call", cEm, me);
+      var missDetIdR = "notif_missed_" + String(callDoc.id || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "") + "_" + me.replace(/[^a-zA-Z0-9]/g, "").slice(0, 18);
+      pushNotification("📵 मिस्ड " + kLbl + " कॉल: " + cNm, "वापस कॉल या संदेश भेजने के लिए टैप करें।", "missed_call", cEm, me, missDetIdR);
     }
   }
   if (typeof renderGlobalActiveCallBanner === "function") renderGlobalActiveCallBanner();
@@ -2969,12 +2968,9 @@ async function inviteMemberToActiveCall(peerEmail, peerName) {
   if (typeof window.kcSendFreePush === "function") {
     var inviterNm = (meObj && meObj.name) || (state.currentUser && state.currentUser.displayName) || myEm;
     var invTargets = [tEm];
-    if (tNm && window.state && Array.isArray(state.poets)) {
-      state.poets.forEach(function(p) {
-        if (p && p.ownerEmail && String(p.name || "").trim() === tNm) {
-          var pe = String(p.ownerEmail).trim().toLowerCase();
-          if (pe && invTargets.indexOf(pe) === -1) invTargets.push(pe);
-        }
+    if (typeof window.kcResolvePoemOwnerEmails === "function") {
+      window.kcResolvePoemOwnerEmails({ email: tEm, name: tNm }).forEach(function(pe) {
+        if (pe && pe !== myEm && invTargets.indexOf(pe) === -1) invTargets.push(pe);
       });
     }
     window.kcSendFreePush({
@@ -3109,7 +3105,13 @@ function stopChaupalCallSession(skipRemoteUpdate, endReason) {
       if ((!_isGroupRoomEnd && activeOthers.length <= 1) || activeOthers.length === 0 || kcIsHostOrAdminForActiveCall()) {
         var isMediaFailEnd = (endReason === "media_failed");
         if (!isMediaFailEnd && typeof window.kcSendFreePush === "function") {
-          var endTargets = parts.map(function(p) { return normConfEmail(p && p.email); }).filter(function(em) { return em && em !== me; });
+          var endTargets = [];
+          parts.forEach(function(p) {
+            var em = normConfEmail(p && p.email);
+            if (!em || em === me) return;
+            var exp = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: em, name: (p && p.name) || "" }) : [em];
+            exp.forEach(function(e) { if (e && e !== me && endTargets.indexOf(e) === -1) endTargets.push(e); });
+          });
           if (endTargets.length) {
             window.kcSendFreePush({ type: "call_ended", roomId: cs.roomId, targetEmails: endTargets });
           }
@@ -3124,13 +3126,17 @@ function stopChaupalCallSession(skipRemoteUpdate, endReason) {
           var callKindHi = (cs.type === "video") ? "वीडियो" : "ऑडियो";
           unansweredRinging.forEach(function(up) {
             var uEm = normConfEmail(up && up.email);
-            if (uEm && uEm !== me) {
+            var missTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: uEm, name: (up && up.name) || "" }) : (uEm ? [uEm] : []);
+            missTgts = missTgts.filter(function(e) { return e && e !== me; });
+            if (missTgts.length) {
+              var missDetIdC = "notif_missed_" + String(cs.roomId || Date.now()).replace(/[^a-zA-Z0-9_-]/g, "") + "_" + String(uEm || missTgts[0]).replace(/[^a-zA-Z0-9]/g, "").slice(0, 18);
               pushNotification(
                 "📵 मिस्ड " + callKindHi + " कॉल: " + myNmS,
                 myNmS + " ने आपको " + callKindHi + " कॉल किया था — वापस कॉल/चैट के लिए टैप करें।",
                 "missed_call",
                 me,
-                uEm
+                missTgts,
+                missDetIdC
               );
             }
           });
@@ -3342,7 +3348,9 @@ function requestChatOrCallPermission(targetEmail, targetName, reqType) {
   else state.socialCallRequests.push(reqDoc);
   cloudSaveDoc("social_call_requests", reqId, reqDoc);
   if (typeof pushNotification === "function") {
-    pushNotification("📞 संवाद/कॉल अनुमति अनुरोध", myNm + " (" + myEm + ") ने आपसे चैट/कॉल की अनुमति मांगी है।", "info", "", tEm);
+    var reqTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: tEm }) : [tEm];
+    reqTgts = reqTgts.filter(function(e) { return e && e !== myEm; });
+    if (reqTgts.length) pushNotification("📞 संवाद/कॉल अनुमति अनुरोध", myNm + " (" + myEm + ") ने आपसे चैट/कॉल की अनुमति मांगी है।", "social_chat", myEm, reqTgts);
   }
   showToast("📨 अनुमति अनुरोध भेजा गया");
   if (typeof renderChaupalSocial === "function") renderChaupalSocial();
@@ -3375,10 +3383,12 @@ function respondToCallRequest(reqId, approveFlag) {
     });
   }
   if (typeof pushNotification === "function" && rReqEm) {
-    pushNotification(
+    var respTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: rReqEm }) : [rReqEm];
+    respTgts = respTgts.filter(function(e) { return e && e !== myEm; });
+    if (respTgts.length) pushNotification(
       approveFlag ? "✅ कॉल/चैट अनुमति स्वीकृत" : "❌ अनुरोध अस्वीकृत",
       (myEm) + " ने आपका अनुरोध " + (approveFlag ? "स्वीकार कर लिया है।" : "अस्वीकार किया है।"),
-      "info", "", rReqEm
+      "social_chat", myEm, respTgts
     );
   }
   showToast(approveFlag ? "अनुमति स्वीकृत ✓" : "अनुरोध अस्वीकृत");
@@ -3488,9 +3498,11 @@ function sendSocialDirectChat() {
   state.socialChats.push(docObj);
   cloudSaveDoc("social_chats", id, docObj);
   if (typeof window.kcSendFreePush === "function" && tEm && tEm !== myEm) {
-    window.kcSendFreePush({
+    var dmTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: tEm }) : [tEm];
+    dmTgts = dmTgts.filter(function(e) { return e && e !== myEm; });
+    if (dmTgts.length) window.kcSendFreePush({
       type: "social_chat",
-      targetEmails: [tEm],
+      targetEmails: dmTgts,
       title: "💬 " + myNm,
       body: txt.slice(0, 140),
       targetId: myEm,
@@ -3559,10 +3571,12 @@ function inviteMemberToSocialGroup(groupId, targetEmail) {
   }
   cloudSaveDoc("social_groups", g.id, g);
   if (typeof pushNotification === "function") {
+    var invGrpTgts = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: tEm }) : [tEm];
+    if (invGrpTgts.indexOf(tEm) === -1) invGrpTgts.unshift(tEm);
     pushNotification(
       (tCfg && tCfg.allowGroupAuto) ? "👥 ग्रुप में जोड़ा गया" : "👥 ग्रुप आमंत्रण",
       (g.ownerName || g.ownerEmail) + " ने आपको ग्रुप “" + g.name + "” में आमंत्रित किया है।",
-      "info", "", tEm
+      "social_group", g.id, invGrpTgts
     );
   }
   if (selEl) selEl.value = "";
@@ -3617,12 +3631,18 @@ function sendSocialGroupMessage(groupId) {
   state.socialChats.push(grpDocObj);
   cloudSaveDoc("social_chats", msgId, grpDocObj);
   if (typeof window.kcSendFreePush === "function" && Array.isArray(g.members)) {
-    var grpTargets = g.members.map(function(m) { return normConfEmail(m); }).filter(function(em) { return em && em !== myEm; });
+    var grpTargets = [];
+    g.members.forEach(function(m) {
+      var em = normConfEmail(m);
+      if (!em || em === myEm) return;
+      var expG = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: em }) : [em];
+      expG.forEach(function(e) { if (e && e !== myEm && grpTargets.indexOf(e) === -1) grpTargets.push(e); });
+    });
     if (grpTargets.length) {
       window.kcSendFreePush({
-        type: "social_chat",
+        type: "social_group",
         targetEmails: grpTargets,
-        title: "💬 " + (g.name || "चौपाल ग्रुप") + " — " + myNm,
+        title: "👥 " + (g.name || "चौपाल ग्रुप") + " — " + myNm,
         body: txt.slice(0, 140),
         targetId: g.id,
         excludeEmail: myEm
@@ -4122,7 +4142,7 @@ function startGroupConferenceCall(modeType, groupId) {
 
 /* [v217 ZERO-OVERWRITE]: Retired legacy getLinkedAdminForPoet() — single canonical owner: 11-auth-ota-admin-back.js */
 
-function syncAdminToLinkedPoet(admObj) {
+function syncAdminToLinkedPoet(admObj, skipAdminSave) {
   if (!admObj) return;
   var aName = (admObj.name || "").trim();
   var aEmail = (admObj.ownerEmail || "").toLowerCase().trim();
@@ -4130,7 +4150,8 @@ function syncAdminToLinkedPoet(admObj) {
   if (matchedPoet) {
     matchedPoet.name = aName || matchedPoet.name;
     if (admObj.city) matchedPoet.city = admObj.city;
-    if (admObj.photo) matchedPoet.photo = admObj.photo;
+    if (admObj._photoExplicitlyCleared) { matchedPoet.photo = ""; matchedPoet._photoExplicitlyCleared = true; }
+    else if (admObj.photo) { matchedPoet.photo = admObj.photo; matchedPoet._photoExplicitlyCleared = false; }
     if (aEmail) matchedPoet.ownerEmail = aEmail;
     if (admObj.designation && !matchedPoet.occupation) matchedPoet.occupation = admObj.designation;
     if ((admObj.role || admObj.bio) && !matchedPoet.special) matchedPoet.special = admObj.role || admObj.bio;
@@ -4139,9 +4160,10 @@ function syncAdminToLinkedPoet(admObj) {
       if (admObj[fk] && !matchedPoet[fk]) matchedPoet[fk] = admObj[fk];
       if (matchedPoet[fk] && !admObj[fk]) admObj[fk] = matchedPoet[fk];
     });
+    matchedPoet.updatedAt = Date.now();
     admObj.linkedPoetId = matchedPoet.id;
     cloudSaveDoc("poets", matchedPoet.id, matchedPoet);
-    cloudSaveDoc("admins", admObj.id, admObj);
+    if (!skipAdminSave) cloudSaveDoc("admins", admObj.id, admObj);
   } else if (aName) {
     var newPoetId = "poet_" + Date.now();
     var newPoet = {
@@ -4160,12 +4182,13 @@ function syncAdminToLinkedPoet(admObj) {
       quote: "",
       socialLink: "",
       photo: admObj.photo || "",
-      bio: admObj.bio || ""
+      bio: admObj.bio || "",
+      updatedAt: Date.now()
     };
     state.poets.push(newPoet);
     admObj.linkedPoetId = newPoetId;
     cloudSaveDoc("poets", newPoetId, newPoet);
-    cloudSaveDoc("admins", admObj.id, admObj);
+    if (!skipAdminSave) cloudSaveDoc("admins", admObj.id, admObj);
   }
 }
 
@@ -4181,9 +4204,12 @@ function renderAdminDetail(id, scopePrefix) {
   var pfx = _kcAdmScopePfx(scopePrefix || state.activeAdminScope || "");
   var a = state.admins.find(function(x) { return x.id === id; }); var c = document.getElementById(pfx + "admin-detail-view"); if (!a || !c) return;
   var linkedPt = getLinkedPoetForAdmin(a);
-  if (linkedPt) syncPoetToLinkedAdmin(linkedPt);
+  // [v263 ZERO-WRITE-ON-VIEW]: Never trigger cloudSaveDoc inside read-only renderAdminDetail!
+  var bestAdmPh = (typeof window.kcResolveBestMemberPhoto === "function")
+    ? window.kcResolveBestMemberPhoto(linkedPt, a, a.ownerEmail || (linkedPt && linkedPt.ownerEmail) || "")
+    : (a.photo || (linkedPt && linkedPt.photo) || "");
   var merged = Object.assign({}, linkedPt || {}, a, {
-    photo: a.photo || (linkedPt && linkedPt.photo) || "",
+    photo: bestAdmPh || "",
     city: a.city || (linkedPt && linkedPt.city) || "",
     birth: (linkedPt && linkedPt.birth) || a.birth || "",
     birthPlace: (linkedPt && linkedPt.birthPlace) || a.birthPlace || "",

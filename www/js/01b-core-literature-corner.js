@@ -501,13 +501,15 @@ function toggleFollowPoet(poetName, poetId) {
     var _rmFol = document.getElementById("reader-modal"); if (_rmFol && _rmFol.classList.contains("open") && state.currentReaderPoemId) openReader(state.currentReaderPoemId);
     cloudSaveDoc("follows", docId, rec);
     var isFollowBack = rel.followsMe;
-    if (rec.targetEmail) {
+    var flwTargets = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(target) : (rec.targetEmail ? [rec.targetEmail] : []);
+    if (rec.targetEmail && flwTargets.indexOf(rec.targetEmail) === -1) flwTargets.unshift(rec.targetEmail);
+    if (flwTargets.length) {
       pushNotification(
         isFollowBack ? ("🤝 " + me.name + " ने आपको फ़ॉलोबैक किया!") : ("➕ " + me.name + " ने आपको फ़ॉलो किया"),
         isFollowBack ? "अब आप दोनों परस्पर जुड़े हुए हैं।" : "अपने ‘मेरा कॉर्नर > फ़ॉलोअर्स’ से आप भी फ़ॉलोबैक कर सकते हैं।",
-        "info",
-        me.poetId || "",
-        rec.targetEmail
+        "follow",
+        me.name || me.poetId || "",
+        flwTargets
       );
     }
     showToast(isFollowBack ? ("🤝 " + target.name + " जी को फ़ॉलोबैक किया गया!") : ("✓ अब आप " + target.name + " जी को फ़ॉलो कर रहे हैं"));
@@ -640,7 +642,8 @@ function isPersonCurrentlyActive(personObj) {
   return actList.some(function(m) {
     var mEm = (m.email || "").toLowerCase().trim();
     var mNm = normalizePersonMatchKey(m.name);
-    return (em && mEm && em === mEm) || (nm && mNm && (nm === mNm || nm.indexOf(mNm) === 0 || mNm.indexOf(nm) === 0));
+    if (em && mEm) return em === mEm;
+    return !!(nm && mNm && nm === mNm);
   });
 }
 
@@ -802,22 +805,23 @@ function resolveTargetEmailForPerson(peerEmail, peerName) {
   if (tEm) return tEm;
   var nm = (peerName || "").trim();
   if (!nm) return "";
-  // Search socialUsers by exact or partial name match
-  var su = (state.socialUsers || []).find(function(u) {
-    return (u.name || "").trim() === nm || (u.name || "").trim().indexOf(nm) !== -1 || nm.indexOf((u.name || "").trim()) !== -1;
-  });
-  if (su && su.email) return su.email.toLowerCase().trim();
-  // Search poets by name
+  var normFn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(s) { return String(s || "").trim().toLowerCase(); };
+  var nk = normFn(nm);
+  if (!nk) return "";
+  // [v262 STRICT EXACT EMAIL RESOLVER]: Zero partial-substring cross-person routing!
   var pt = (state.poets || []).find(function(p) {
-    return p.ownerEmail && ((p.name || "").trim() === nm || (p.name || "").trim().indexOf(nm) !== -1);
+    return p && p.ownerEmail && normFn(p.name) === nk;
   });
   if (pt && pt.ownerEmail) return pt.ownerEmail.toLowerCase().trim();
-  // Search admins by name
   var adm = (state.admins || []).find(function(a) {
-    return a.ownerEmail && ((a.name || "").trim() === nm || (a.name || "").trim().indexOf(nm) !== -1);
+    return a && a.ownerEmail && normFn(a.name) === nk;
   });
   if (adm && adm.ownerEmail) return adm.ownerEmail.toLowerCase().trim();
-  if (nm.indexOf("राहुल") !== -1) return MASTER_UNRESTRICTED_ADMIN_EMAIL;
+  var su = (state.socialUsers || []).find(function(u) {
+    return u && u.email && normFn(u.name) === nk;
+  });
+  if (su && su.email) return su.email.toLowerCase().trim();
+  if (nk === normFn("राहुल द्विवेदी 'स्मित'")) return MASTER_UNRESTRICTED_ADMIN_EMAIL;
   return "";
 }
 function startPromotePoetToAdmin(poetId) {
@@ -2602,17 +2606,11 @@ function getChaupalSahityaPoems() {
   ids.forEach(function(id) { if (id) idSet[id] = true; });
   var picked = [];
   var seen = {};
-  var pKeysArr = Object.keys(pSet);
   (state.poems || []).forEach(function(p) {
     if (!p || !p.id || seen[p.id]) return;
     var pn = normP(p.poet);
+    // [v262 EXACT SAHITYA POET MATCH]: Never pull a different pen-name poet via prefix match!
     var poetHit = !!(pn && pSet[pn]);
-    if (!poetHit && pn && pKeysArr.length) {
-      for (var pi = 0; pi < pKeysArr.length; pi++) {
-        var pk = pKeysArr[pi];
-        if (pk && (pn.indexOf(pk + " ") === 0 || pk.indexOf(pn + " ") === 0)) { poetHit = true; break; }
-      }
-    }
     if (poetHit || (ids.length && idSet[p.id])) {
       seen[p.id] = true;
       picked.push(p);
@@ -2650,7 +2648,9 @@ function renderSpotlight(shouldFlash) {
     || bestSavedCov
     || (typeof window.kcGetOrCreatePoemCover === "function" ? window.kcGetOrCreatePoemCover(feat, false, true) : "");
   var ptObjSp = (typeof getAllPoetObjects === "function") ? (getAllPoetObjects() || []).find(function(x) { return x && x.name === feat.poet; }) : null;
-  var ptPhotoSp = (ptObjSp && ptObjSp.photo) ? ptObjSp.photo : "";
+  var ptPhotoSp = (typeof window.kcResolveBestMemberPhoto === "function")
+    ? window.kcResolveBestMemberPhoto(ptObjSp, null, (ptObjSp && ptObjSp.ownerEmail) || "")
+    : ((ptObjSp && ptObjSp.photo) ? ptObjSp.photo : "");
   var ptAvSp = ptPhotoSp
     ? ("<img src=\"" + esc(ptPhotoSp) + "\" alt=\"\" style=\"width:28px;height:28px;border-radius:50%;object-fit:cover;border:1.5px solid #FDE047;flex-shrink:0;\" />")
     : ("<span style=\"width:28px;height:28px;border-radius:50%;display:inline-grid;place-items:center;background:#7B1620;color:#FEF08A;font-size:12px;font-weight:800;border:1.5px solid #FDE047;flex-shrink:0;\">" + esc(String(feat.poet || "क").charAt(0)) + "</span>");
@@ -3380,8 +3380,10 @@ function sendMemberMessageToAdmin() {
   if (bodyEl) bodyEl.value = "";
   cloudSaveDoc("messages", id, item).then(function() {
     var admTargetEm = String((state.settings && state.settings.adminEmail) || (typeof MASTER_UNRESTRICTED_ADMIN_EMAIL !== "undefined" ? MASTER_UNRESTRICTED_ADMIN_EMAIL : "") || "").toLowerCase().trim();
-    if (admTargetEm && typeof pushNotification === "function") {
-      pushNotification("✉️ सदस्य संदेश (" + subj + ")", senderName + ": " + (bodyTxt.length > 85 ? (bodyTxt.slice(0, 82) + "…") : bodyTxt), "message", id, admTargetEm);
+    var admMsgTgts = (admTargetEm && typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: admTargetEm }) : (admTargetEm ? [admTargetEm] : []);
+    if (admTargetEm && admMsgTgts.indexOf(admTargetEm) === -1) admMsgTgts.unshift(admTargetEm);
+    if (admMsgTgts.length && typeof pushNotification === "function") {
+      pushNotification("✉️ सदस्य संदेश (" + subj + ")", senderName + ": " + (bodyTxt.length > 85 ? (bodyTxt.slice(0, 82) + "…") : bodyTxt), "message", id, admMsgTgts);
     }
     if (typeof renderMyCorner === "function") try { renderMyCorner(); } catch (e) {}
     renderAll();
@@ -3620,12 +3622,13 @@ function toggleFavorite(id) {
     _kcNotifiedLikeMap[id] = true;
     try {
       var lp = (state.poems || []).find(function(x) { return x && x.id === id; });
-      var ownerEm = kcResolvePoemOwnerEmail(lp);
+      var ownerEmsL = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(lp) : (kcResolvePoemOwnerEmail(lp) ? [kcResolvePoemOwnerEmail(lp)] : []);
       var myEmL = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
-      if (lp && ownerEm && ownerEm !== myEmL) {
+      var tgtEmsL = ownerEmsL.filter(function(e) { return e && e !== myEmL; });
+      if (lp && tgtEmsL.length) {
         var mePr = myEmL ? (getPoetByEmail(myEmL) || getPendingPoetByEmail(myEmL)) : null;
         var likerNm = (mePr && mePr.name) || (state.currentUser && state.currentUser.displayName) || "एक पाठक";
-        pushNotification("❤️ आपकी रचना को पसंद किया गया", likerNm + " ने आपकी रचना “" + (lp.title || "रचना") + "” को पसंद किया।", "like", id, ownerEm);
+        pushNotification("❤️ आपकी रचना को पसंद किया गया", likerNm + " ने आपकी रचना “" + (lp.title || "रचना") + "” को पसंद किया।", "like", id, tgtEmsL);
       }
     } catch (eLk) {}
   }

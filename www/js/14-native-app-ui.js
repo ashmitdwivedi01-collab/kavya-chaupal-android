@@ -614,8 +614,10 @@
       }
       // [v189 UGC ADMIN ALERT]: Notify verified Admin directly whenever a UGC safety report is filed!
       var ugcAdmEm = String((window.state && state.settings && state.settings.adminEmail) || (typeof MASTER_UNRESTRICTED_ADMIN_EMAIL !== "undefined" ? MASTER_UNRESTRICTED_ADMIN_EMAIL : "") || "").toLowerCase().trim();
-      if (ugcAdmEm && typeof pushNotification === "function") {
-        pushNotification("🚩 नई UGC सुरक्षा रिपोर्ट (" + (targetType || "content") + ")", (reason || "रिपोर्ट") + (targetTitle ? (" — " + String(targetTitle).slice(0, 60)) : ""), "ugc_report", recId, ugcAdmEm);
+      var ugcAdmTgts = (ugcAdmEm && typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails({ email: ugcAdmEm }) : (ugcAdmEm ? [ugcAdmEm] : []);
+      if (ugcAdmEm && ugcAdmTgts.indexOf(ugcAdmEm) === -1) ugcAdmTgts.unshift(ugcAdmEm);
+      if (ugcAdmTgts.length && typeof pushNotification === "function") {
+        pushNotification("🚩 नई UGC सुरक्षा रिपोर्ट (" + (targetType || "content") + ")", (reason || "रिपोर्ट") + (targetTitle ? (" — " + String(targetTitle).slice(0, 60)) : ""), "ugc_report", recId, ugcAdmTgts);
       }
       ov.remove();
       syncModalOpenClass();

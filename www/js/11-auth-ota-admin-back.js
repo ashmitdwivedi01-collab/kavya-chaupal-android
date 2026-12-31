@@ -196,8 +196,13 @@
     // 1. [v168 RICHEST MERGED PROFILE]: Pick the richest matching poet (never an empty duplicate!) & merge any linked duplicate/admin details!
     var directMatches = state.poets.filter(function(pt) { return recordMatchesEmail(pt, em); });
     if (directMatches.length) {
-      if (directMatches.length > 1 && typeof window.kcProfileRichnessScore === "function") {
-        directMatches.sort(function(a, b) { return window.kcProfileRichnessScore(b) - window.kcProfileRichnessScore(a); });
+      if (directMatches.length > 1) {
+        directMatches.sort(function(a, b) {
+          var uA = Number(a.updatedAt || 0), uB = Number(b.updatedAt || 0);
+          if (uA !== uB) return uB - uA;
+          var sFn = window.kcProfileRichnessScore;
+          return sFn ? (sFn(b) - sFn(a)) : 0;
+        });
       }
       var bestPt = directMatches[0];
       if (typeof window.kcMergePoetProfileData === "function") {
@@ -1087,6 +1092,16 @@
             : v.likes;
           db.collection(ROOT_COL).doc("videos").collection("items").doc(v.id).set({ likes: likeVal }, { merge: true }).catch(function() {});
         }
+        if (delta > 0 && typeof pushNotification === "function") {
+          window._kcNotifiedVidLikeMap = window._kcNotifiedVidLikeMap || {};
+          if (!window._kcNotifiedVidLikeMap[v.id]) {
+            window._kcNotifiedVidLikeMap[v.id] = true;
+            var myEmFb = getActiveEmail();
+            var vOwnFb = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(v) : (v.ownerEmail ? [normEm(v.ownerEmail)] : []);
+            vOwnFb = vOwnFb.filter(function(e) { return e && e !== myEmFb; });
+            if (vOwnFb.length) pushNotification("❤️ आपके वीडियो को पसंद किया गया", ((state.currentUser && (state.currentUser.displayName || state.currentUser.name)) || "एक दर्शक") + " ने आपका वीडियो “" + (v.title || "वीडियो") + "” पसंद किया।", "like", "vid:" + v.id, vOwnFb);
+          }
+        }
         renderFallbackVideoEngagement(v);
       };
     }
@@ -1120,6 +1135,12 @@
         if (window.state && Array.isArray(state.comments)) state.comments.unshift(item);
         if (typeof saveLocalCache === "function") saveLocalCache();
         if (typeof cloudSaveDoc === "function") cloudSaveDoc("comments", cid, item);
+        if (typeof pushNotification === "function") {
+          var myEmFbc = getActiveEmail();
+          var vOwnFbc = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(v) : (v.ownerEmail ? [normEm(v.ownerEmail)] : []);
+          vOwnFbc = vOwnFbc.filter(function(e) { return e && e !== myEmFbc; });
+          if (vOwnFbc.length) pushNotification("💬 वीडियो पर नई टिप्पणी: “" + (v.title || "वीडियो") + "”", authorNm + ": " + txt.slice(0, 72), "comment", "vid:" + v.id, vOwnFbc);
+        }
         if (typeof showToast === "function") showToast("💬 टिप्पणी सहेजी गई ✓");
         renderFallbackVideoEngagement(v);
       };
@@ -2789,15 +2810,22 @@
           setTimeout(checkRingingCallsNow, 200);
           return;
         }
-        if (data.type === "call_ended" || data.type === "call_cancelled" || data.type === "call_answered") {
+        if (data.type === "call_ended" || data.type === "call_cancelled" || data.type === "call_answered" || data.type === "call_declined") {
           if (typeof window.hideIncomingCallOverlay === "function") window.hideIncomingCallOverlay();
+          if (data.type === "call_declined" && data.roomId && window.chaupalSocialState && chaupalSocialState.activeCallSession && chaupalSocialState.activeCallSession.roomId === data.roomId && chaupalSocialState.activeCallSession.status === "ringing") {
+            var pLenDec = Array.isArray(chaupalSocialState.activeCallSession.participants) ? chaupalSocialState.activeCallSession.participants.length : 2;
+            if (pLenDec <= 2 && typeof window.stopChaupalCallSession === "function") {
+              if (typeof showToast === "function") showToast("📵 कॉल अस्वीकार की गई");
+              window.stopChaupalCallSession(true);
+            }
+          }
           return;
         }
         var myNowEm = kcResolveCurrentLoginEmail("");
         if (data.excludeEmail && myNowEm && normEm(data.excludeEmail) === myNowEm) return;
         var t = (notif && notif.title) || data.title || "काव्य चौपाल";
         var b = (notif && notif.body) || data.body || "";
-        var ch = (data.type === "social_chat") ? "kc_chat_messages_v3" : "kc_high_alerts_v3";
+        var ch = (data.type === "social_chat" || data.type === "social_group") ? "kc_chat_messages_v3" : "kc_high_alerts_v3";
         sendNativeNotification(t, b, [280, 140, 280], ch, { notifType: data.type || "info", targetId: data.targetId || data.notifId || data.callerEmail || "" });
       });
 
@@ -3041,39 +3069,30 @@
   var _adminSearchQuery = "";
   var _userToggledDesig = false;
 
-  // 1. Deep Hindi-Aware Name Normalizer (handles डॉ०/डॉ., पं०, quotes, nukta \u093C, brackets, honorifics)
+  // 1. [v261 STRICT IDENTITY NORMALIZER]: Exact Hindi name match (precomposed nukta + emoji safe; NEVER conflates distinct pen-names like "धीरज श्रीवास्तव" vs "धीरज श्रीवास्तव धैर्य"!)
   function kcNormHindiName(str) {
-    return String(str || "")
-      .normalize("NFC")
-      .replace(/\u093C/g, "") // strip Hindi nukta (ज़ -> ज, ड़ -> ड, फ़ -> फ)
-      .replace(/['‘’"“”`~()\[\]{}।.,:;!?—–-]/g, " ")
+    var s = String(str || "");
+    try { if (s.normalize) s = s.normalize("NFC"); } catch (e) {}
+    return s
+      .replace(/[\u200B-\u200F\uFEFF\uFE0F]/g, "")
+      .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ")
+      .replace(/[\u2600-\u27BF]/g, " ")
+      .replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग").replace(/ज़/g, "ज")
+      .replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ").replace(/य़/g, "य")
+      .replace(/\u093C/g, "")
+      .replace(/\([^)]*\)/g, " ")
+      .replace(/['‘’"“”`~()\[\]{}।॥.,:;!?—–\-_~*]/g, " ")
       .replace(/०/g, " ")
-      .replace(/(?:^|\s)(?:डॉ|डा|पं|प्रो|आचार्य|श्री|श्रीमती|सुश्री|वरिष्ठ|गीतकार|कवि|कवयित्री|नवगीतकार)(?=\s|$)/g, " ")
+      .replace(/(?:^|\s)(?:डॉ|डा|पं|पंडित|प्रो|आचार्य|श्री|श्रीमती|सुश्री|वरिष्ठ|गीतकार|कवि|कवयित्री|नवगीतकार|स्व)(?=\s|$)/g, " ")
       .replace(/\s+/g, " ")
       .trim()
       .toLowerCase();
   }
 
-  function kcNameTokens(str) {
-    return kcNormHindiName(str).split(" ").filter(function(t) { return t.length >= 2; });
-  }
-
   function kcNamesMatchStrong(nameA, nameB) {
     var a = kcNormHindiName(nameA);
     var b = kcNormHindiName(nameB);
-    if (!a || !b) return false;
-    if (a === b) return true;
-    if (a.length >= 4 && b.length >= 4 && (a.indexOf(b) !== -1 || b.indexOf(a) !== -1)) return true;
-    var ta = kcNameTokens(nameA);
-    var tb = kcNameTokens(nameB);
-    if (ta.length >= 2 && tb.length >= 2) {
-      var hits = 0;
-      for (var i = 0; i < ta.length; i++) {
-        if (tb.indexOf(ta[i]) !== -1) hits++;
-      }
-      if (hits >= 2) return true;
-    }
-    return false;
+    return !!(a && b && a === b);
   }
 
   function kcValidPhoto(src) {
@@ -3095,77 +3114,108 @@
     return String(e || "").trim().toLowerCase();
   }
 
+  function kcCollectObjEmails(obj) {
+    var out = [];
+    if (!obj) return out;
+    var push = function(v) { var c = kcNormEmail(v); if (c && out.indexOf(c) === -1) out.push(c); };
+    push(obj.ownerEmail); push(obj.email); push(obj.userEmail); push(obj.contactEmail); push(obj.gmail); push(obj.loginEmail);
+    if (Array.isArray(obj.linkedEmails)) obj.linkedEmails.forEach(push);
+    return out;
+  }
+
   function kcEmailMatchesObj(obj, em) {
-    if (!obj || !em) return false;
-    var list = [obj.ownerEmail, obj.email, obj.userEmail, obj.contactEmail];
-    for (var i = 0; i < list.length; i++) {
-      if (kcNormEmail(list[i]) === em) return true;
-    }
+    var target = kcNormEmail(em);
+    if (!obj || !target) return false;
+    return kcCollectObjEmails(obj).indexOf(target) !== -1;
+  }
+
+  function kcEmailsOverlap(emA, emB) {
+    if (!emA.length || !emB.length) return false;
+    for (var i = 0; i < emA.length; i++) { if (emB.indexOf(emA[i]) !== -1) return true; }
     return false;
+  }
+
+  function kcEmailsConflict(objA, objB) {
+    var ea = kcCollectObjEmails(objA), eb = kcCollectObjEmails(objB);
+    return ea.length > 0 && eb.length > 0 && !kcEmailsOverlap(ea, eb);
   }
 
   // Upgrade global normalizePersonMatchKey for entire app consistency
   window.normalizePersonMatchKey = kcNormHindiName;
 
-  // 2. Smart Poet <-> Admin Linking (ALWAYS prefers matching record that HAS a real photo!)
+  // 2. [v261 EMAIL-SAFE EXACT LINKING]: Never link two records with conflicting emails or differing pen-names!
   window.getLinkedPoetForAdmin = function(a) {
     if (!a || !window.state) return null;
-    var aEmail = kcNormEmail(a.ownerEmail || a.email);
+    var aEmails = kcCollectObjEmails(a);
+    var aNormNm = kcNormHindiName(a.name);
     var allPoets = (state.poets || []).concat(state.pendingPoets || []);
     var candidates = [];
 
     for (var i = 0; i < allPoets.length; i++) {
       var pt = allPoets[i];
       if (!pt) continue;
+      if (kcEmailsConflict(a, pt)) continue;
+      var pEmails = kcCollectObjEmails(pt);
+      var emMatch = kcEmailsOverlap(aEmails, pEmails);
+      var exactNm = !!(aNormNm && aNormNm === kcNormHindiName(pt.name));
       var score = 0;
-      if (a.linkedPoetId && pt.id === a.linkedPoetId) score += 100;
-      if (aEmail && kcEmailMatchesObj(pt, aEmail)) score += 90;
-      if (kcNormHindiName(a.name) && kcNormHindiName(a.name) === kcNormHindiName(pt.name)) score += 80;
-      else if (kcNamesMatchStrong(a.name, pt.name)) score += 60;
+      if (a.linkedPoetId && pt.id === a.linkedPoetId && (emMatch || exactNm || !aNormNm || !pt.name)) score += 120;
+      if (emMatch) score += 100;
+      if (exactNm) score += 80;
       if (score > 0) {
-        if (kcPickPhotoFromObj(pt)) score += 35; // Strongly prefer the record WITH real portrait!
-        if (pt.bio || pt.special || pt.quote) score += 10;
-        candidates.push({ pt: pt, score: score });
+        if (kcPickPhotoFromObj(pt)) score += 25;
+        if (Number(pt.updatedAt || 0) > 0) score += 8;
+        if (pt.bio || pt.special || pt.quote) score += 6;
+        candidates.push({ pt: pt, score: score, upd: Number(pt.updatedAt || 0) });
       }
     }
 
     if (!candidates.length) return null;
-    candidates.sort(function(x, y) { return y.score - x.score; });
+    candidates.sort(function(x, y) { return (y.score - x.score) || (y.upd - x.upd); });
     return candidates[0].pt;
   };
 
   window.getLinkedAdminForPoet = function(pt) {
     if (!pt || !window.state) return null;
-    var pEmail = kcNormEmail(pt.ownerEmail || pt.email);
+    var pEmails = kcCollectObjEmails(pt);
+    var pNormNm = kcNormHindiName(pt.name);
     var admins = state.admins || [];
     var candidates = [];
     for (var i = 0; i < admins.length; i++) {
       var a = admins[i];
       if (!a) continue;
+      if (kcEmailsConflict(pt, a)) continue;
+      var aEmails = kcCollectObjEmails(a);
+      var emMatch = kcEmailsOverlap(pEmails, aEmails);
+      var exactNm = !!(pNormNm && pNormNm === kcNormHindiName(a.name));
       var score = 0;
-      if (a.linkedPoetId && a.linkedPoetId === pt.id) score += 100;
-      if (pEmail && kcEmailMatchesObj(a, pEmail)) score += 90;
-      if (kcNormHindiName(pt.name) && kcNormHindiName(pt.name) === kcNormHindiName(a.name)) score += 80;
-      else if (kcNamesMatchStrong(pt.name, a.name)) score += 60;
+      if (a.linkedPoetId && a.linkedPoetId === pt.id && (emMatch || exactNm || !pNormNm || !a.name)) score += 120;
+      if (emMatch) score += 100;
+      if (exactNm) score += 80;
       if (score > 0) {
-        if (kcPickPhotoFromObj(a)) score += 35;
-        candidates.push({ adm: a, score: score });
+        if (kcPickPhotoFromObj(a)) score += 25;
+        if (Number(a.updatedAt || 0) > 0) score += 8;
+        candidates.push({ adm: a, score: score, upd: Number(a.updatedAt || 0) });
       }
     }
     if (!candidates.length) return null;
-    candidates.sort(function(x, y) { return y.score - x.score; });
+    candidates.sort(function(x, y) { return (y.score - x.score) || (y.upd - x.upd); });
     return candidates[0].adm;
   };
 
-  // 3. Universal Deep Photo Resolver (scans ALL matching poets, pendingPoets, admins & socialUsers!)
+  // 3. [v261 STRICT PHOTO RESOLVER]: Zero cross-person photo leaks (checks email overlap first, exact normalized name ONLY when emails do not conflict!)
   window.kcResolveBestMemberPhoto = function(poetObj, adminObj, email) {
     var direct = kcPickPhotoFromObj(poetObj) || kcPickPhotoFromObj(adminObj);
     if (direct) return direct;
 
-    var em = kcNormEmail(email || (poetObj && (poetObj.ownerEmail || poetObj.email)) || (adminObj && (adminObj.ownerEmail || adminObj.email)));
-    var refName = (adminObj && adminObj.name) || (poetObj && poetObj.name) || "";
+    var refEmails = [];
+    var addRefEm = function(v) { var c = kcNormEmail(v); if (c && refEmails.indexOf(c) === -1) refEmails.push(c); };
+    addRefEm(email);
+    kcCollectObjEmails(poetObj).forEach(addRefEm);
+    kcCollectObjEmails(adminObj).forEach(addRefEm);
+    var refName = (poetObj && poetObj.name) || (adminObj && adminObj.name) || "";
+    var refNormNm = kcNormHindiName(refName);
 
-    // Check ALL pools for ANY matching record that actually has a real photo
     var pools = [
       (window.state && state.poets) || [],
       (window.state && state.admins) || [],
@@ -3173,19 +3223,35 @@
       (window.state && state.socialUsers) || []
     ];
 
-    for (var p = 0; p < pools.length; p++) {
-      var arr = pools[p];
-      for (var i = 0; i < arr.length; i++) {
-        var rec = arr[i];
-        if (!rec) continue;
-        var ph = kcPickPhotoFromObj(rec);
-        if (!ph) continue;
-        if (em && kcEmailMatchesObj(rec, em)) return ph;
-        if (refName && kcNamesMatchStrong(refName, rec.name || rec.displayName || "")) return ph;
+    // Pass 1: Exact Email Match (highest authority)
+    if (refEmails.length) {
+      for (var p1 = 0; p1 < pools.length; p1++) {
+        var arr1 = pools[p1];
+        for (var i1 = 0; i1 < arr1.length; i1++) {
+          var r1 = arr1[i1];
+          if (!r1) continue;
+          var ph1 = kcPickPhotoFromObj(r1);
+          if (ph1 && kcEmailsOverlap(refEmails, kcCollectObjEmails(r1))) return ph1;
+        }
       }
     }
 
-    // STRICT: NEVER return Google/Gmail email photoURL; only real uploaded poet/admin portraits!
+    // Pass 2: Exact Normalized Name Match ONLY when emails do NOT conflict!
+    if (refNormNm) {
+      for (var p2 = 0; p2 < pools.length; p2++) {
+        var arr2 = pools[p2];
+        for (var i2 = 0; i2 < arr2.length; i2++) {
+          var r2 = arr2[i2];
+          if (!r2) continue;
+          var ph2 = kcPickPhotoFromObj(r2);
+          if (!ph2) continue;
+          var r2Ems = kcCollectObjEmails(r2);
+          if (refEmails.length && r2Ems.length && !kcEmailsOverlap(refEmails, r2Ems)) continue;
+          if (kcNormHindiName(r2.name || r2.displayName || "") === refNormNm) return ph2;
+        }
+      }
+    }
+
     return "";
   };
 
@@ -3228,11 +3294,20 @@
   var _kcLastReconcileSig = "";
   window.reconcileAllPoetAdminLinks = function(forceRun) {
     if (!forceRun && window.state) {
-      var aLen = (state.admins && state.admins.length) || 0;
-      var pLen = (state.poets && state.poets.length) || 0;
-      var aTop = aLen ? ((state.admins[0] && (state.admins[0].updatedAt || state.admins[0].id)) || "") : "";
-      var pTop = pLen ? ((state.poets[0] && (state.poets[0].updatedAt || state.poets[0].id)) || "") : "";
-      var sigR = aLen + ":" + pLen + ":" + aTop + ":" + pTop;
+      // [v263 ALL-INDEX RECONCILE SIG]: Track max updatedAt & photo count across ALL admins/poets, not just index [0]!
+      var aArr = state.admins || [], pArr = state.poets || [];
+      var aMaxU = 0, pMaxU = 0, aPhC = 0, pPhC = 0;
+      for (var ri = 0; ri < aArr.length; ri++) {
+        var ax = aArr[ri]; if (!ax) continue;
+        var au = Number(ax.updatedAt || 0); if (au > aMaxU) aMaxU = au;
+        if (ax.photo) aPhC++;
+      }
+      for (var rj = 0; rj < pArr.length; rj++) {
+        var px = pArr[rj]; if (!px) continue;
+        var pu = Number(px.updatedAt || 0); if (pu > pMaxU) pMaxU = pu;
+        if (px.photo) pPhC++;
+      }
+      var sigR = aArr.length + ":" + pArr.length + ":" + aMaxU + ":" + pMaxU + ":" + aPhC + ":" + pPhC;
       if (sigR === _kcLastReconcileSig) return;
       _kcLastReconcileSig = sigR;
     }
@@ -3248,8 +3323,8 @@
         if (!kcPickPhotoFromObj(a)) a.photo = bestPhoto;
         if (pt && !kcPickPhotoFromObj(pt)) pt.photo = bestPhoto;
       }
-      if (pt) {
-        if (!a.linkedPoetId && pt.id && pt.id.indexOf("auto_") !== 0) a.linkedPoetId = pt.id;
+      if (pt && !kcEmailsConflict(a, pt)) {
+        if (pt.id && pt.id.indexOf("auto_") !== 0 && (!a.linkedPoetId || a.linkedPoetId !== pt.id)) a.linkedPoetId = pt.id;
         if (pt.ownerEmail && !a.ownerEmail) a.ownerEmail = pt.ownerEmail;
         if (a.ownerEmail && !pt.ownerEmail) pt.ownerEmail = a.ownerEmail;
         if (pt.city && !a.city) a.city = pt.city;

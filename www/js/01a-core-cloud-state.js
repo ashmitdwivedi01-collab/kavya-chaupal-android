@@ -496,9 +496,13 @@ function kcNormPoetMatchStr(s) {
     .replace(/[\u200B-\u200F\uFEFF\uFE0F]/g, "")
     .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, " ")
     .replace(/[\u2600-\u27BF]/g, " ")
+    .replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग").replace(/ज़/g, "ज")
+    .replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ").replace(/य़/g, "य")
+    .replace(/\u093C/g, "")
     .replace(/\([^)]*\)/g, " ")
-    .replace(/(?:^|\s)(?:डॉ\.?|डॉ०|डा\.?|प्रो\.?|पं\.?|पंडित|श्री|श्रीमती|सुश्री|आचार्य|कवि|कवयित्री|स्व\.?)(?=\s|$)/gi, " ")
-    .replace(/[‘’'"“”.,।॥,:;|\/\\\-–—_~*]+/g, " ")
+    .replace(/०/g, " ")
+    .replace(/(?:^|\s)(?:डॉ\.?|डा\.?|प्रो\.?|पं\.?|पंडित|श्री|श्रीमती|सुश्री|आचार्य|वरिष्ठ|गीतकार|कवि|कवयित्री|नवगीतकार|स्व\.?)(?=\s|$)/gi, " ")
+    .replace(/[‘’'"“”.,।॥,:;|\/\\\-–—_~*`\[\]{}]+/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
@@ -545,29 +549,12 @@ function kcGetPoemsForAuthor(poetObjOrName, adminObj) {
     if (pe && emails.length && emails.indexOf(pe) !== -1) {
       hit = true;
     } else {
+      // [v261 ZERO-CROSS-AUTHOR-BLEED]: Exact normalized name ONLY (never merge distinct poets like "धीरज श्रीवास्तव" vs "धीरज श्रीवास्तव धैर्य"!) + strict email-conflict block!
       var pn = kcNormPoetMatchStr(p.poet);
       var nameMatched = !!(pn && names.indexOf(pn) !== -1);
-      // Also match pen-name/takhallus variations (e.g. "धीरज श्रीवास्तव" <-> "धीरज श्रीवास्तव ❤️ धैर्य ❤️", "राहुल द्विवेदी" <-> "राहुल द्विवेदी 'स्मित'")!
-      if (!nameMatched && pn) {
-        for (var ni = 0; ni < names.length; ni++) {
-          var nm = names[ni];
-          if (!nm) continue;
-          var nmWords = nm.split(" ").filter(Boolean);
-          var pnWords = pn.split(" ").filter(Boolean);
-          if (nmWords.length >= 2 && pn.indexOf(nm + " ") === 0) { nameMatched = true; break; }
-          if (pnWords.length >= 2 && nm.indexOf(pn + " ") === 0) { nameMatched = true; break; }
-        }
-      }
       if (nameMatched) {
-        var belongsToSameNamedOtherPoet = false;
-        if (pe && emails.length && emails.indexOf(pe) === -1 && window.state && Array.isArray(state.poets)) {
-          belongsToSameNamedOtherPoet = state.poets.some(function(op) {
-            if (!op || (pObj && op.id && pObj.id && op.id === pObj.id)) return false;
-            var opEm = String(op.ownerEmail || op.email || "").toLowerCase().trim();
-            return opEm && opEm === pe && kcNormPoetMatchStr(op.name) === pn;
-          });
-        }
-        if (!belongsToSameNamedOtherPoet) hit = true;
+        var emailConflicts = !!(pe && emails.length && emails.indexOf(pe) === -1);
+        if (!emailConflicts) hit = true;
       }
     }
     if (hit) seenIds[pid] = true;
@@ -853,6 +840,10 @@ function kcDedupeListById(list) {
         if (goodBh) base.bhavImage = goodBh;
       }
       if (prev.coverLocked || it.coverLocked) base.coverLocked = true;
+      if (!base.photo && !base._photoExplicitlyCleared) {
+        var keepPhDd = (prev.photo && String(prev.photo).trim()) || (it.photo && String(it.photo).trim()) || "";
+        if (keepPhDd) base.photo = keepPhDd;
+      }
       byId[k] = base;
     }
   }
@@ -943,7 +934,11 @@ function kcHydrateMemberPhotosFromIdb() {
         (state.admins || []).forEach(function(ad) {
           if (ad && ad.id && !ad.photo && map["a:" + ad.id]) { ad.photo = map["a:" + ad.id]; updated = true; }
         });
-        if (updated && typeof window.renderAll === "function") window.renderAll();
+        if (updated) {
+          if (typeof window.kcInvalidateRankingCache === "function") window.kcInvalidateRankingCache();
+          if (typeof window.reconcileAllPoetAdminLinks === "function") window.reconcileAllPoetAdminLinks(true);
+          if (typeof window.renderAll === "function") window.renderAll();
+        }
       };
     } catch (e) {}
   });
@@ -1361,7 +1356,10 @@ function initFirebaseSync() {
         } else {
           var remoteItem = mapById[rid];
           if (Number(ent.doc.updatedAt || ent.savedAt || 0) > Number(remoteItem.updatedAt || remoteItem.createdAt || 0)) {
-            mapById[rid] = Object.assign({}, remoteItem, ent.doc);
+            var mergedLoc = Object.assign({}, remoteItem, ent.doc);
+            // [v261 PHOTO-SAFE LOCAL SAVE MERGE]: Slimmed localStorage save strips >4KB data: photo to ""; never overwrite valid cloud photo!
+            if (!mergedLoc.photo && !mergedLoc._photoExplicitlyCleared && remoteItem.photo) mergedLoc.photo = remoteItem.photo;
+            mapById[rid] = mergedLoc;
           }
         }
       });
@@ -1470,8 +1468,10 @@ function initFirebaseSync() {
     state[stateKey] = arr;
     window.__kcCloudCollectionsLoaded = window.__kcCloudCollectionsLoaded || {};
     window.__kcCloudCollectionsLoaded[stateKey] = true;
-    if ((stateKey === "poets" || stateKey === "admins" || stateKey === "pendingPoets") && typeof window.kcRefreshLoggedInProfileNow === "function") {
-      try { window.kcRefreshLoggedInProfileNow(true); } catch (e) {}
+    if (stateKey === "poets" || stateKey === "admins" || stateKey === "pendingPoets") {
+      if (typeof window.kcInvalidateRankingCache === "function") { try { window.kcInvalidateRankingCache(); } catch (e) {} }
+      if (typeof window.reconcileAllPoetAdminLinks === "function") { try { window.reconcileAllPoetAdminLinks(true); } catch (e) {} }
+      if (typeof window.kcRefreshLoggedInProfileNow === "function") { try { window.kcRefreshLoggedInProfileNow(true); } catch (e) {} }
     }
     if (stateKey === "comments") {
       try {
@@ -2097,10 +2097,10 @@ function initFirebaseSync() {
             if (nd.createdAt && (nowMs - Number(nd.createdAt) < 120000)) {
               var nt = String(nd.type || "").toLowerCase();
               if (_kcNotifFirstSnapDone) {
-                var _isBgOrPersonal = (document.visibilityState !== "visible") || (nt === "approval" || nt === "reply" || nt === "admin_edit" || nt === "comment" || nt === "comment_reply" || nt === "daad");
+                var _isBgOrPersonal = (document.visibilityState !== "visible") || (nt === "approval" || nt === "reply" || nt === "admin_edit" || nt === "comment" || nt === "comment_reply" || nt === "daad" || nt === "like" || nt === "follow" || nt === "poet_profile" || nt === "missed_call" || nt === "social_chat" || nt === "social_group" || nt === "message" || nt === "ugc_report" || nt === "live_broadcast");
                 if (_isBgOrPersonal) triggerDeviceSystemNotification(nd);
-                if (nt === "poem" || nt === "admin_edit" || nt === "poet") needLiveCorePull = true;
-                else if (nt === "event" || nt === "video" || nt === "ebook" || nt === "comment" || nt === "comment_reply") needLiveExtraPull = true;
+                if (nt === "poem" || nt === "admin_edit" || nt === "poet" || nt === "poet_profile") needLiveCorePull = true;
+                else if (nt === "event" || nt === "video" || nt === "live_broadcast" || nt === "ebook" || nt === "comment" || nt === "comment_reply") needLiveExtraPull = true;
               }
             }
           }
@@ -2348,7 +2348,9 @@ function kcTryAdminWorkerSaveDoc(section, id, safeData) {
     var isAdm = (typeof window.kcIsUserVerifiedAdmin === "function" && window.kcIsUserVerifiedAdmin());
     var myEm = String((auth.currentUser && auth.currentUser.email) || (window.state && state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
     var docEm = String((safeData && (section === "social_users" ? (safeData.email || safeData.ownerEmail) : (section === "follows" ? (safeData.followerEmail || safeData.ownerEmail) : ((section === "messages" || section === "notifications") ? (safeData.senderEmail || safeData.ownerEmail || safeData.email) : (safeData.ownerEmail || safeData.email || safeData.authorEmail))))) || "").toLowerCase().trim();
-    var _notifTgtOk = (section !== "notifications") || !!(safeData && (safeData.targetEmail || (Array.isArray(safeData.targetEmails) && safeData.targetEmails.length)));
+    var _notifTypeW = String((safeData && safeData.type) || "").toLowerCase().trim();
+    var _notifBcastMemberOk = (_notifTypeW === "poem" || _notifTypeW === "poet_profile" || _notifTypeW === "swar_sabha" || _notifTypeW === "live_broadcast" || _notifTypeW === "video");
+    var _notifTgtOk = (section !== "notifications") || _notifBcastMemberOk || !!(safeData && (safeData.targetEmail || (Array.isArray(safeData.targetEmails) && safeData.targetEmails.length)));
     var memberAllowed = _notifTgtOk && (section === "poems" || section === "poets" || section === "pending_poems" || section === "pending_poets" || section === "social_users" || section === "comments" || section === "messages" || section === "videos" || section === "follows" || section === "notifications");
     var myProfW = (myEm && typeof getPoetByEmail === "function") ? getPoetByEmail(myEm) : null;
     var profPrimEmW = String((myProfW && myProfW.ownerEmail) || "").toLowerCase().trim();
@@ -2734,8 +2736,10 @@ function kcResolvePoemOwnerEmails(poemObj) {
     if (c && c.indexOf("@") !== -1 && out.indexOf(c) === -1) out.push(c);
   };
   addE(poemObj.ownerEmail); addE(poemObj.email); addE(poemObj.authorEmail);
+  if (Array.isArray(poemObj.linkedEmails)) poemObj.linkedEmails.forEach(addE);
   var normFn = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(s) { return String(s || "").trim().toLowerCase(); };
-  var pKey = poemObj.poet ? normFn(poemObj.poet) : "";
+  var rawOwnerNm = poemObj.poet || poemObj.name || poemObj.lowerThirdPoet || "";
+  var pKey = rawOwnerNm ? normFn(rawOwnerNm) : "";
   if (typeof getAllPoetObjects === "function") {
     var pts = getAllPoetObjects();
     var pt = pts.find(function(x) {
@@ -2769,8 +2773,10 @@ function kcResolvePoemOwnerEmail(poemObj) {
 window.kcResolvePoemOwnerEmails = kcResolvePoemOwnerEmails;
 window.kcResolvePoemOwnerEmail = kcResolvePoemOwnerEmail;
 
-function pushNotification(title, body, type, targetId, targetEmail) {
-  var id = "notif_" + Date.now() + "_" + Math.floor(Math.random() * 999);
+function pushNotification(title, body, type, targetId, targetEmail, customId) {
+  // [v265 ZERO-DUPLICATE NOTIF ID]: Honor deterministic customId (e.g. missed_call per room) & deduplicate in state!
+  var id = (customId && typeof customId === "string" && customId.trim()) ? customId.trim().replace(/[^a-zA-Z0-9_.-]/g, "_").slice(0, 96) : ("notif_" + Date.now() + "_" + Math.floor(Math.random() * 999));
+  if (customId && Array.isArray(state.notifications) && state.notifications.some(function(x) { return x && x.id === id; })) return;
   var nType = String(type || "info").trim();
   var senderEm = (state.currentUser && state.currentUser.email) ? state.currentUser.email.toLowerCase().trim() : "";
   var rawTargets = Array.isArray(targetEmail) ? targetEmail : (targetEmail ? [targetEmail] : []);
@@ -2782,10 +2788,11 @@ function pushNotification(title, body, type, targetId, targetEmail) {
       targetList.push(c);
     }
   });
-  // [v234 ZERO-SPAM PERSONAL GUARD]: Never turn personal alerts (comment/reply/daad/like/follow/chat) into global broadcasts when target email is missing or self!
-  var personalOnlyTypes = { comment: 1, comment_reply: 1, daad: 1, like: 1, follow: 1, reply: 1, admin_edit: 1, poet_profile: 1, social_chat: 1, chat: 1, missed_call: 1 };
+  // [v234 ZERO-SPAM PERSONAL GUARD] [v264 COMPLETE PERSONAL GUARD]: Never turn personal alerts into global broadcasts; never self-exclude missed_call!
+  var personalOnlyTypes = { comment: 1, comment_reply: 1, daad: 1, like: 1, follow: 1, reply: 1, admin_edit: 1, poet_profile: 1, social_chat: 1, social_group: 1, chat: 1, missed_call: 1, message: 1, ugc_report: 1 };
   if (personalOnlyTypes[nType] && targetList.length === 0) return;
   var normTarget = targetList[0] || "";
+  var pushExclEm = (nType === "missed_call") ? "" : senderEm;
   var item = {
     id: id,
     title: title,
@@ -2795,10 +2802,10 @@ function pushNotification(title, body, type, targetId, targetEmail) {
     targetEmail: normTarget,
     targetEmails: targetList.length ? targetList : [],
     senderEmail: senderEm,
-    excludeEmail: normTarget ? "" : senderEm,
+    excludeEmail: (normTarget || nType === "missed_call") ? "" : senderEm,
     createdAt: Date.now()
   };
-  state.notifications.unshift(item);
+  state.notifications = [item].concat((state.notifications || []).filter(function(x) { return x && x.id !== id; }));
   if (state.notifications.length > 40) state.notifications = state.notifications.slice(0, 40);
   cloudSaveDoc("notifications", id, item);
   triggerDeviceSystemNotification(item);
@@ -2810,7 +2817,7 @@ function pushNotification(title, body, type, targetId, targetEmail) {
       targetId: targetId || id,
       targetEmails: targetList,
       broadcastAll: !normTarget,
-      excludeEmail: senderEm
+      excludeEmail: pushExclEm
     });
   }
 
@@ -3379,6 +3386,7 @@ window.kcMergePoetProfileData = function(primary, secondary) {
   var textFields = ["name", "city", "birth", "death", "birthPlace", "education", "occupation", "mainGenres", "publications", "awards", "quote", "special", "bio", "socialLink", "mobile", "photo"];
   for (var i = 0; i < textFields.length; i++) {
     var k = textFields[i];
+    if (k === "photo" && primary._photoExplicitlyCleared) continue;
     var v1 = (out[k] != null) ? String(out[k]).trim() : "";
     var v2 = (secondary[k] != null) ? String(secondary[k]).trim() : "";
     if (!v1 && v2) out[k] = secondary[k];
@@ -3425,28 +3433,40 @@ function getAllPoetObjects() {
     }
     return arr;
   };
+  var emailsOverlapP = function(a, b) {
+    for (var i = 0; i < a.length; i++) { if (b.indexOf(a[i]) !== -1) return true; }
+    return false;
+  };
   (state.poets || []).forEach(function(p) {
     if (!p || !String(p.name || "").trim()) return;
     var nk = normNm(p.name);
     var ems = getEmails(p);
-    var existingIdx = (nk && byNameKey[nk] !== undefined) ? byNameKey[nk] : -1;
-    if (existingIdx === -1) {
-      for (var ei = 0; ei < ems.length; ei++) {
-        if (byEmail[ems[ei]] !== undefined) { existingIdx = byEmail[ems[ei]]; break; }
+    var existingIdx = -1;
+    for (var ei = 0; ei < ems.length; ei++) {
+      if (byEmail[ems[ei]] !== undefined) { existingIdx = byEmail[ems[ei]]; break; }
+    }
+    if (existingIdx === -1 && nk && byNameKey[nk] !== undefined) {
+      var candPrev = list[byNameKey[nk]];
+      var prevEms = getEmails(candPrev);
+      // [v261 EMAIL-ISOLATION]: Never merge two same-named poets who have DIFFERENT registered emails!
+      if (!(ems.length && prevEms.length && !emailsOverlapP(ems, prevEms))) {
+        existingIdx = byNameKey[nk];
       }
     }
     if (existingIdx >= 0) {
       var prev = list[existingIdx];
-      var sPrev = window.kcProfileRichnessScore(prev);
-      var sNew = window.kcProfileRichnessScore(p);
-      var merged = (sNew > sPrev) ? window.kcMergePoetProfileData(p, prev) : window.kcMergePoetProfileData(prev, p);
+      // [v261 LATEST-SAVED WINS]: Real cloud/edited profile (higher updatedAt or has email) ALWAYS beats stale/default seed!
+      var uPrev = Number(prev.updatedAt || 0), uNew = Number(p.updatedAt || 0);
+      var newWins = (uNew !== uPrev) ? (uNew > uPrev) : (window.kcProfileRichnessScore(p) > window.kcProfileRichnessScore(prev));
+      var merged = newWins ? window.kcMergePoetProfileData(p, prev) : window.kcMergePoetProfileData(prev, p);
+      merged.updatedAt = Math.max(uPrev, uNew);
       list[existingIdx] = merged;
-      if (nk) byNameKey[nk] = existingIdx;
+      if (nk && byNameKey[nk] === undefined) byNameKey[nk] = existingIdx;
       getEmails(merged).forEach(function(em) { byEmail[em] = existingIdx; });
     } else {
       var idx = list.length;
       list.push(Object.assign({}, p));
-      if (nk) byNameKey[nk] = idx;
+      if (nk && byNameKey[nk] === undefined) byNameKey[nk] = idx;
       ems.forEach(function(em) { byEmail[em] = idx; });
     }
   });

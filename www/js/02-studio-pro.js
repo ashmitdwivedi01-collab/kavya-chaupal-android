@@ -3754,8 +3754,11 @@
         if (txtEl) txtEl.textContent = "LIVE • " + fmtSec(st.liveElapsedSec);
       }, 1000);
 
-      if (notifyMembersOnStart && typeof pushNotification === "function") {
-        pushNotification("🚨 त्वरित सुरक्षित लाइव शुरू!", (owner.name || "एक सदस्य") + " ने लाइव शुरू किया है — अभी जुड़ें!", "video", bId, "");
+      // [v264 UNIVERSAL LIVE BROADCAST NOTIFICATION]: Notify members on EVERY Studio Live start (App HD, vMix/OBS, External & Emergency)!
+      if (typeof pushNotification === "function") {
+        var liveNotifT = notifyMembersOnStart ? "🚨 त्वरित सुरक्षित लाइव शुरू!" : ("🔴 सजीव प्रसारण शुरू: " + (liveRec.title || "काव्य चौपाल लाइव"));
+        var liveNotifB = (owner.name || "काव्य चौपाल") + " अभी लाइव हैं — तुरंत जुड़ें!";
+        pushNotification(liveNotifT, liveNotifB, "live_broadcast", bId, "");
       }
       syncHostRoomMetaToFirestore();
       acquireStudioWakeLock();
@@ -4005,20 +4008,24 @@
     try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
 
     var finalWatch = String(watchUrlOverride || p.publicWatchUrl || "").trim();
-    if (p.announceInApp && finalWatch && /^https?:\/\//i.test(finalWatch)) {
-      var bId = genId("rtmp_live");
-      window._kcActiveRtmpAnnounceId = bId;
+    if (p.announceInApp !== false) {
       var owner = getCurrentOwnerInfo();
-      var liveRec = {
-        id: bId, broadcastId: bId, title: liveTitle, url: finalWatch,
-        category: "🔴 LIVE • YouTube / FB सीधा लाइव", date: "अभी सजीव (LIVE)",
-        orientation: st.orientation || "vertical", thumb: "",
-        ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
-      };
-      if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
-      if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", bId, liveRec);
+      var rtmpPlats = (targets || []).map(function(t) { return t && t.label; }).filter(Boolean).join(" + ") || "YouTube / Facebook";
+      var hasWatchUrl = !!(finalWatch && /^https?:\/\//i.test(finalWatch));
+      var bId = hasWatchUrl ? genId("rtmp_live") : "";
+      if (hasWatchUrl) {
+        window._kcActiveRtmpAnnounceId = bId;
+        var liveRec = {
+          id: bId, broadcastId: bId, title: liveTitle, url: finalWatch,
+          category: "🔴 LIVE • " + rtmpPlats, date: "अभी सजीव (LIVE)",
+          orientation: st.orientation || "vertical", thumb: "",
+          ownerUid: owner.uid, ownerEmail: owner.email, isLive: true, createdAt: Date.now()
+        };
+        if (typeof state !== "undefined" && Array.isArray(state.videos)) state.videos.unshift(liveRec);
+        if (typeof cloudSaveDoc === "function") cloudSaveDoc("videos", bId, liveRec);
+      }
       if (typeof pushNotification === "function") {
-        pushNotification("🔴 लाइव शुरू: " + liveTitle, (owner.name || "काव्य चौपाल") + " अभी सीधा लाइव हैं — तुरंत जुड़ें!", "video", bId, "");
+        pushNotification("🔴 लाइव शुरू: " + liveTitle, (owner.name || "काव्य चौपाल") + " (" + rtmpPlats + ") अभी सीधा लाइव हैं — तुरंत जुड़ें!", "live_broadcast", bId, "");
       }
     }
 
@@ -7185,6 +7192,21 @@
         db.collection(ROOT_COL).doc("videos").collection("items").doc(String(vidId)).set({ likes: firebase.firestore.FieldValue.increment(deltaL) }, { merge: true }).catch(function() {});
       }
     } catch (eVlC) {}
+    if (nextLiked && vObjL && typeof pushNotification === "function") {
+      window._kcNotifiedVidLikeMap = window._kcNotifiedVidLikeMap || {};
+      if (!window._kcNotifiedVidLikeMap[vidId]) {
+        window._kcNotifiedVidLikeMap[vidId] = true;
+        try {
+          var myEmVl = String((state.currentUser && state.currentUser.email) || "").toLowerCase().trim();
+          var vOwners = (typeof window.kcResolvePoemOwnerEmails === "function") ? window.kcResolvePoemOwnerEmails(vObjL) : (vObjL.ownerEmail ? [String(vObjL.ownerEmail).toLowerCase().trim()] : []);
+          vOwners = vOwners.filter(function(e) { return e && e !== myEmVl; });
+          if (vOwners.length) {
+            var likerV = (typeof getCurrentMemberIdentity === "function" && getCurrentMemberIdentity() && getCurrentMemberIdentity().name) || (state.currentUser && state.currentUser.displayName) || "एक दर्शक";
+            pushNotification("❤️ आपके वीडियो को पसंद किया गया", likerV + " ने आपका वीडियो “" + (vObjL.title || "वीडियो") + "” पसंद किया।", "like", "vid:" + vidId, vOwners);
+          }
+        } catch (eVln) {}
+      }
+    }
     if (typeof saveLocalCache === "function") { try { saveLocalCache(); } catch (e) {} }
     if (typeof showToast === "function") showToast(nextLiked ? "❤️ वीडियो पसंद किया गया" : "लाइक हटाया गया");
   };
