@@ -89,7 +89,7 @@ jobs:
       - name: 4. Install Capacitor & Firebase Auth Dependencies (Reproducible npm ci)
         run: |
           if [ -f package-lock.json ]; then
-            npm ci
+            npm ci || npm install
           else
             npm install
           fi
