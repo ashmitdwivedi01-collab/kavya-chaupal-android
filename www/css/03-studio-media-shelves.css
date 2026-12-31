@@ -887,6 +887,8 @@ body.kc-motion-off .kc-honor-badge::after { animation: none; }
 .kcs18-lower-third { position: absolute; left: 12px; right: 54px; bottom: 66px; z-index: 7; padding: 7px 11px; border-radius: 12px; background: linear-gradient(90deg, rgba(64, 10, 18, 0.90), rgba(20, 5, 9, 0.80)); border-left: 3.5px solid #F7DC8B; color: #FFF9EC; pointer-events: none; display: none; }
 .kcs18-lower-third.show { display: block; }
 .kcs18-lower-third.lt-tv { background: linear-gradient(90deg, #991B1B, #1E1B4B); border-left: 4px solid #FDE047; border-radius: 6px; }
+.kcs18-caption-bar{position:absolute;left:16px;right:56px;bottom:calc(134px + env(safe-area-inset-bottom,0px));z-index:8;padding:8px 12px;border-radius:12px;background:#120409d6;border:1.5px solid #f7dc8bcc;color:#FFFDF7;font:700 15px/1.5 'Yatra One',serif;text-align:center;white-space:pre-line;pointer-events:none;display:none}
+.kcs18-caption-bar.show{display:block}.kcs18-caption-bar.no-lt{bottom:calc(72px + env(safe-area-inset-bottom,0px))}
 
 
 #kcs18-countdown { position: absolute; inset: 0; z-index: 20; background: rgba(12, 3, 6, 0.74); display: none; flex-direction: column; align-items: center; justify-content: center; color: #FFF8EA; }
