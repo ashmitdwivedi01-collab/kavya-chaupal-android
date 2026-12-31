@@ -170,7 +170,7 @@
       "layer": "telemetry",
       "description": "Visitor ticker, Hall of Fame rankings, Vidha shelves & Admin live monitor",
       "playSanitized": false,
-      "exportCount": 22
+      "exportCount": 23
     },
     {
       "path": "js/11-auth-ota-admin-back.js",

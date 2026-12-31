@@ -1338,7 +1338,7 @@ def main():
 
 
     # 135. v164 True Viewport-Only IntersectionObserver Cover Engine (Zero Off-Screen Shelf/Hidden-Tab Flood) (3 checks -> 736 total!)
-    check("[v164 TRUE VIEWPORT-ONLY IO]" in read("www/js/08-covers-neuroai-reader.js") and "window.kcObserveLazyCovers = function" in read("www/js/08-covers-neuroai-reader.js") and "data-kc-src=\\\"" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v164 #1]: True Viewport-Only IntersectionObserver or data-kc-src missing in 08-covers!")
+    check("[v261 INSTANT NATIVE-LAZY COVER ENGINE" in read("www/js/08-covers-neuroai-reader.js") and "window.kcObserveLazyCovers = function" in read("www/js/08-covers-neuroai-reader.js") and 'loading=\\"lazy\\"' in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v164->v261 #1]: Instant native-lazy cover engine missing in 08-covers!")
     check("baseImg.src =" not in read("www/js/10-telemetry-ranking-shelves.js") and "var maxPerShelf = 10;" in read("www/js/10-telemetry-ranking-shelves.js"), "REGRESSION [v164/v171 #2]: Competing baseImg.src mutation returned or 10-card Home shelf cap missing in 10-telemetry!")
     check("w_360,c_limit/" in read("www/js/08-covers-neuroai-reader.js") and "var spotOptUrl =" in j01b and "fetchpriority=\\\"high\\\"" in j01b, "REGRESSION [v164 #3]: Universal Cloudinary w_360 card transform or high-priority Spotlight missing!")
 
@@ -1354,7 +1354,7 @@ def main():
 
     # 137. v166 Permanent On-Device CacheStorage Covers + Zero-Wipe kcSyncHtmlCacheForNode + Nested-Rail Scroll Failsafe (3 checks -> 745 total!)
     check("[v166 ZERO-BLACK-FLASH SYNC]" in read("www/js/00-boot-guards-helpers.js") and "window.kcSyncHtmlCacheForNode = function(node)" in read("www/js/00-boot-guards-helpers.js"), "REGRESSION [v166 #1]: kcSyncHtmlCacheForNode missing in 00-boot-guards-helpers.js (causes renderAll() black-card wipe)!")
-    check("[v166 PERMANENT ON-DEVICE DISK COVER CACHE]" in read("www/js/08-covers-neuroai-reader.js") and "kc-covers-thumb-v3" in read("www/js/08-covers-neuroai-reader.js") and "function kcIsImgNearViewport(im)" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v166/v170 #2]: Persistent 18KB thumbnail CacheStorage v3 or direct viewport rect check missing in 08-covers!")
+    check("[v166 PERMANENT ON-DEVICE DISK COVER CACHE]" in read("www/js/08-covers-neuroai-reader.js") and "kc-covers-thumb-v3" in read("www/js/08-covers-neuroai-reader.js") and "data-kc-hd-fb" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v166/v261 #2]: Persistent thumbnail CacheStorage v3 or HD fallback missing in 08-covers!")
     check("window.kcSyncHtmlCacheForNode" in read("www/js/08-covers-neuroai-reader.js") and "window.kcGetInstantBlobCoverIfReady" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v166/v171 #3]: Ancestor HTML cache sync or instant blob helper missing in 08-covers!")
 
 
@@ -1407,7 +1407,7 @@ def main():
 
 
     # 145. v174 Viewport-Prioritized Concurrency-2 Cover Queue + 1-Click 35KB Server Cover Optimizer (3 checks -> 774 total!)
-    check("[v174 VIEWPORT-PRIORITIZED CONCURRENCY-2 IMAGE QUEUE]" in read("www/js/08-covers-neuroai-reader.js") and "function kcPumpNativeCoverQueue()" in read("www/js/08-covers-neuroai-reader.js") and "_kcNetCovInFlight < 2" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v174 #1]: Viewport-prioritized Concurrency-2 image queue missing in 08-covers!")
+    check("[v261 INSTANT NATIVE-LAZY COVER ENGINE" in read("www/js/08-covers-neuroai-reader.js") and "kcCancelOffscreenInFlightCovers" not in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v174->v261 #1]: Fragile offscreen-blanking cover cancel queue returned in 08-covers!")
     check("[v174 1-CLICK HEAVY-COVER OPTIMIZER]" in read("www/js/08-covers-neuroai-reader.js") and "kcAdminOptimizeHeavyCovers(250)" in j01d, "REGRESSION [v174 #2]: 1-click Admin heavy-cover optimizer missing in 08-covers or 01d!")
     check("[v174 ADMIN OPTIMIZER TIER]" in wrk and 'bhav_persist_adm' in wrk and 'b.tag === "opt360"' in wrk, "REGRESSION [v174 #3]: Admin optimizer rate-limit tier or opt360 key tag missing in worker.js!")
 
@@ -1448,12 +1448,12 @@ def main():
 
     # 152. v181 Zero-KV-Clobber Auto-Thumb-Recovery + Off-Screen Download Cancel + CORS Content-Length Expose + Kosh kSig Thumb Sync (3 checks -> 793 total!)
     check("[v181 AUTO-THUMB-RECOVER]" in wrk and "[v181 ZERO-KV-CLOBBER]" in wrk and '"Access-Control-Expose-Headers": "Content-Length"' in wrk, "REGRESSION [v181 #1]: Auto-thumb catalog_meta v181 tag, batchMode skipKvBackup, or CORS Content-Length expose missing in worker.js!")
-    check("[v181 CANCEL-OFFSCREEN-CLOG]" in read("www/js/08-covers-neuroai-reader.js") and "function kcCancelOffscreenInFlightCovers()" in read("www/js/08-covers-neuroai-reader.js") and "batchMode: true" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v181 #2]: Off-screen download cancel or batchMode atomic purge missing in 08-covers!")
+    check("batchMode: true" in read("www/js/08-covers-neuroai-reader.js") and "data-kc-hd-fb" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v181->v261 #2]: batchMode atomic purge or HD cover fallback missing in 08-covers!")
     check("_kThumbCnt" in j04, "REGRESSION [v181 #3]: thumbCover count missing in Kavya Kosh kSig!")
 
 
     # 153. v182 Listener-Safe Off-Screen Cover Cancel + Queue Dedupe + kcDedupeListById thumbCover Preservation (2 checks -> 795 total!)
-    check("[v182 LISTENER-SAFE CANCEL]" in read("www/js/08-covers-neuroai-reader.js") and 'imEl.removeEventListener("load", onKcCovLoad)' in read("www/js/08-covers-neuroai-reader.js") and 'data:image/gif") === 0' in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v182 #1]: Listener-safe off-screen cancel or transparent GIF load guard missing in 08-covers!")
+    check('curS.indexOf("data:image/gif") === 0' in read("www/js/08-covers-neuroai-reader.js") and "[v261 HD-COVER FALLBACK]" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v182->v261 #1]: Stuck transparent GIF self-healer or HD fallback missing in 08-covers!")
     check("if (!_hdChgDd && !base.thumbCover) base.thumbCover" in j01a, "REGRESSION [v182 #2]: thumbCover preservation missing in kcDedupeListById()!")
 
 
@@ -2414,6 +2414,39 @@ def main():
     check("var effMsForDom = la.map(" in read("www/js/04c-chhand-scientific-engine.js") and "madAround135(effMsForDom, domM)" in read("www/js/04c-chhand-scientific-engine.js") and "(x._usedOverlongAlt && x._resolvedMatra) ? x._resolvedMatra : x.orthoMatra" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v260 #1]: Effective mMadFull or resolved primaryMetricText missing in 04c!")
     check("wordEndTokenIdxsAlt" in read("www/js/04c-chhand-scientific-engine.js") and "for (var ovD = 1; ovD <= lineItems[k].overlongDelta; ovD++)" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v260 #2]: Half-line alt yati or partial-delta Maapni overlong missing in 04c!")
     check("baseRes.scholarlyNotes = [];" in read("www/js/05-arooz-taqti-and-guru.js") and "res.scholarlyNotes = [];" in read("www/js/07-sahitya-vidha-guide.js"), "REGRESSION [v260 #3]: Stale scholarlyNotes clear on Urdu/Geet override missing in 05/07!")
+
+
+    # 231. v261 Strict Poet/Admin Identity, Photo-Safe Sync, Latest-Details Priority & Instant Native-Lazy Covers (5 checks -> 1217 total!)
+    check("[v261 STRICT IDENTITY NORMALIZER]" in read("www/js/11-auth-ota-admin-back.js") and "function kcEmailsConflict(objA, objB)" in read("www/js/11-auth-ota-admin-back.js") and "if (hits >= 2) return true;" not in read("www/js/11-auth-ota-admin-back.js"), "REGRESSION [v261 #1]: Strict exact identity normalizer or kcEmailsConflict guard missing in 11-auth!")
+    check("[v261 ZERO-CROSS-AUTHOR-BLEED]" in read("www/js/01a-core-cloud-state.js") and "[v261 EMAIL-ISOLATION]" in read("www/js/01a-core-cloud-state.js") and "[v261 LATEST-SAVED WINS]" in read("www/js/01a-core-cloud-state.js") and "[v261 PHOTO-SAFE LOCAL SAVE MERGE]" in read("www/js/01a-core-cloud-state.js"), "REGRESSION [v261 #2]: Zero-cross-author poem guard, email-isolated getAllPoetObjects, or photo-safe local save merge missing in 01a!")
+    check('k==="photo"&&String(v||"").trim()===""&&!data._photoExplicitlyCleared' in read("cloudflare-worker/worker.js") and 'k==="photo"&&String(v||"").trim()===""&&!safeCopy._photoExplicitlyCleared' in read("cloudflare-worker/worker.js") and "!patched._photoExplicitlyCleared" in read("cloudflare-worker/worker.js"), "REGRESSION [v261 #3]: Server-side photo-safe save/KV upsert guard missing in worker.js!")
+    check("[v261 PRESERVE CUSTOM OCCUPATION]" in read("www/js/01d-core-reader-admin-prosody.js") and "birthLoc.formatted || ex.birthPlace" in read("www/js/01d-core-reader-admin-prosody.js") and "birthLoc.formatted || (existingPub && existingPub.birthPlace)" in read("www/js/04b-chhand-mukt-riddles-jayanti.js"), "REGRESSION [v261 #4]: Custom occupation or birthPlace preservation missing in 01d/04b!")
+    check("[v261 UNIFIED EXACT POET RANKINGS]" in read("www/js/10-telemetry-ranking-shelves.js") and "window.kcInvalidateRankingCache = function()" in read("www/js/10-telemetry-ranking-shelves.js") and "[v261 INSTANT NATIVE-LAZY COVER ENGINE" in read("www/js/08-covers-neuroai-reader.js"), "REGRESSION [v261 #5]: Unified rankings photo refresh or instant native-lazy cover engine missing in 10/08!")
+
+
+    # 232. v262 Complete Zero-Cross-Bleed Seal (Exact Sahitya, Active-Dot, Email-Routing & Manifest Parity) (2 checks -> 1219 total!)
+    check("[v262 STRICT EXACT EMAIL RESOLVER]" in read("www/js/01b-core-literature-corner.js") and "[v262 EXACT SAHITYA POET MATCH]" in read("www/js/01b-core-literature-corner.js") and 'if (nm.indexOf("राहुल") !== -1) return MASTER_UNRESTRICTED_ADMIN_EMAIL;' not in read("www/js/01b-core-literature-corner.js"), "REGRESSION [v262 #1]: Partial-substring email routing or Sahitya prefix bleed returned in 01b!")
+    check('if (pn !== pfKey) return false;' in read("www/js/08-covers-neuroai-reader.js") and 'pn.indexOf(pfKey + " ") === 0' not in read("www/js/08-covers-neuroai-reader.js") and '"exportCount": 23' in read("scripts/module-manifest.json"), "REGRESSION [v262 #2]: Sahitya filter prefix bleed returned in 08-covers or 10-telemetry exportCount drifted in module-manifest.json!")
+
+
+    # 233. v263 All-Index Reconcile, Zero-Write-On-View Admin Detail & Immediate Ranking Sync Seal (2 checks -> 1221 total!)
+    check("[v263 ALL-INDEX RECONCILE SIG]" in read("www/js/11-auth-ota-admin-back.js") and "[v263 ZERO-WRITE-ON-VIEW]" in read("www/js/01c-core-calling-social.js") and "if (linkedPt) syncPoetToLinkedAdmin(linkedPt);" not in read("www/js/01c-core-calling-social.js"), "REGRESSION [v263 #1]: Index-0 reconcile bug or write-on-view in renderAdminDetail returned!")
+    check("syncAdminToLinkedPoet(item, true);" in read("www/js/01d-core-reader-admin-prosody.js") and "_photoExplicitlyCleared: !!state.tempAdminPhotoCleared" in read("www/js/01d-core-reader-admin-prosody.js") and "window.kcResolveBestMemberPhoto(ptObjSp, null," in read("www/js/01b-core-literature-corner.js"), "REGRESSION [v263 #2]: Deduped admin save, _photoExplicitlyCleared, or Spotlight portrait resolver missing!")
+
+
+    # 234. v264 Complete End-to-End Notifications, Calling Decline/Linked-Email & Universal Live Broadcast Seal (5 checks -> 1226 total!)
+    check('[v264 COMPLETE PERSONAL GUARD]' in read("www/js/01a-core-cloud-state.js") and 'nt === "poet_profile"' in read("www/js/01a-core-cloud-state.js") and 'pushExclEm = (nType === "missed_call") ? "" : senderEm' in read("www/js/01a-core-cloud-state.js"), "REGRESSION [v264 #1]: missed_call self-exclude fix or poet_profile live sync missing in 01a!")
+    check('"follow",\n        me.name || me.poetId || "",' in read("www/js/01b-core-literature-corner.js") and 'kcResolvePoemOwnerEmails(lp)' in read("www/js/01b-core-literature-corner.js") and 'kcResolvePoemOwnerEmails({ email: rawEm' in read("www/js/01c-core-calling-social.js") and '"social_group", g.id, invGrpTgts' in read("www/js/01c-core-calling-social.js"), "REGRESSION [v264 #2]: Follow type, linkedEmails call/like expansion, or social_group routing missing in 01b/01c!")
+    check('nt === "like") && tid.indexOf("vid:") === 0' in read("www/js/01d-core-reader-admin-prosody.js") and 'nt === "message" || nt === "ugc_report"' in read("www/js/01d-core-reader-admin-prosody.js") and 'आपकी एडमिन प्रोफ़ाइल अद्यतन हुई' in read("www/js/01d-core-reader-admin-prosody.js") and 'आपकी कवि प्रोफ़ाइल लिंक हुई' in read("www/js/01d-core-reader-admin-prosody.js"), "REGRESSION [v264 #3]: Complete notification routing or Admin profile/link/merge/event/video alerts missing in 01d!")
+    check('[v264 UNIVERSAL LIVE BROADCAST NOTIFICATION]' in read("www/js/02-studio-pro.js") and 'p.announceInApp !== false' in read("www/js/02-studio-pro.js") and 'आपकी टिप्पणी को पसंद किया गया' in read("www/js/09f-video-comments-engagement.js") and 'आपके वीडियो को पसंद किया गया' in read("www/js/09f-video-comments-engagement.js"), "REGRESSION [v264 #4]: Universal Studio/RTMP live broadcast alert or comment/video like alerts missing in 02/09f!")
+    check('[v264 ZERO-DROP MISSED-CALL & LOCKSCREEN DECLINE SYNC]' in read("cloudflare-worker/worker.js") and 'social_group:1,reply:1,missed_call:1,message:1,ugc_report:1' in read("cloudflare-worker/worker.js") and 'data.type === "call_declined"' in read("www/js/11-auth-ota-admin-back.js"), "REGRESSION [v264 #5]: Worker lockscreen call_declined Firestore sync, zero-drop missed_call, or foreground call_declined stop missing!")
+
+    # 235. v265 Four-Layer Complete Perfection Seal (Web JS + Worker + Android Java + FCF — 5 checks -> 1231 total!)
+    check("[v265 ZERO-DUPLICATE NOTIF ID]" in read("www/js/01a-core-cloud-state.js") and "_notifBcastMemberOk" in read("www/js/01a-core-cloud-state.js"), "REGRESSION [v265 #1]: Deterministic customId dedupe or member broadcast worker fallback missing in 01a!")
+    check('type: "social_group"' in read("www/js/01c-core-calling-social.js") and 'type: "call_declined"' in read("www/js/01c-core-calling-social.js") and "missDetIdR" in read("www/js/01c-core-calling-social.js") and "missDetIdC" in read("www/js/01c-core-calling-social.js"), "REGRESSION [v265 #2]: Group chat social_group push, in-app call_declined push, or deterministic missed_call ID missing in 01c!")
+    check("(!ex || (isLive && !(ex && ex.isLive)))" in read("www/js/01d-core-reader-admin-prosody.js") and '"poet_profile",\n          name,' in read("www/js/04b-chhand-mukt-riddles-jayanti.js") and "vidOwnerEms = (vidObj && typeof window.kcResolvePoemOwnerEmails" in read("www/js/09f-video-comments-engagement.js"), "REGRESSION [v265 #3]: Live edit re-broadcast guard, poet_profile broadcast type, or video comment linkedEmails expansion missing!")
+    check("swar_sabha_archive:1" in read("cloudflare-worker/worker.js") and "allowedMemberBcastNotifs" in read("cloudflare-worker/worker.js") and "poet_profile:1,swar_sabha:1" in read("cloudflare-worker/worker.js"), "REGRESSION [v265 #4]: Worker swar_sabha_archive/memberBcast fallback or poet_profile broadcast allowlist missing!")
+    check('"social_group".equals(type)' in read("native-src/android/java/KavyaFirebaseMessagingService.java") and 'data.type === "social_group"' in read("www/js/11-auth-ota-admin-back.js") and 'd.scope === "group" && d.groupId' in read("firebase-cloud-function/index.js") and "personalOnlyTypes[nType] && !rawTgts.length" in read("firebase-cloud-function/index.js"), "REGRESSION [v265 #5]: Android Java/11 social_group CH_CHATS channel or FCF group-chat/targetEmails/personal-guard missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
