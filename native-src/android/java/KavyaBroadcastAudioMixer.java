@@ -469,10 +469,11 @@ public class KavyaBroadcastAudioMixer {
         boolean voiceOpenNow = false;
         boolean speechDuckNow = false;
         if (!micMuted) {
+            // [v268 VOICE-SAFE SOFT EXPANDER]: Cap noise floor at 0.032f & gentle 0.42f pause floor so soft voices NEVER drop to silence!
             if (noiseCalibFrames < 8) {
                 noiseCalibFrames++;
                 adaptiveNoiseFloor = (noiseCalibFrames == 1) ? rms : (adaptiveNoiseFloor * 0.70f + rms * 0.30f);
-                adaptiveNoiseFloor = Math.max(0.0025f, Math.min(0.085f, adaptiveNoiseFloor));
+                adaptiveNoiseFloor = Math.max(0.0020f, Math.min(0.032f, adaptiveNoiseFloor));
                 if (rms < minStatCur) minStatCur = rms;
                 minStatPrev = adaptiveNoiseFloor;
                 minStatWinStartMs = nowMs;
@@ -480,16 +481,16 @@ public class KavyaBroadcastAudioMixer {
                 if (rms < minStatCur) minStatCur = rms;
                 if ((nowMs - minStatWinStartMs) >= 650L) {
                     float winEst = (minStatPrev < 0.9f) ? Math.min(minStatCur, minStatPrev) : minStatCur;
-                    winEst = Math.max(0.0025f, Math.min(0.085f, winEst));
+                    winEst = Math.max(0.0020f, Math.min(0.032f, winEst));
                     adaptiveNoiseFloor = adaptiveNoiseFloor * 0.55f + winEst * 0.45f;
                     minStatPrev = minStatCur;
                     minStatCur = 1.0f;
                     minStatWinStartMs = nowMs;
                 } else if (rms < adaptiveNoiseFloor) {
-                    adaptiveNoiseFloor = Math.max(0.0025f, adaptiveNoiseFloor * 0.88f + rms * 0.12f);
+                    adaptiveNoiseFloor = Math.max(0.0020f, adaptiveNoiseFloor * 0.88f + rms * 0.12f);
                 }
             }
-            float openThresh = Math.max(0.014f, adaptiveNoiseFloor * 2.10f);
+            float openThresh = Math.max(0.006f, adaptiveNoiseFloor * 1.65f);
             float closeThresh = openThresh * 0.72f;
             if (!gateSpeechOpen) {
                 if (rms > openThresh) { gateSpeechOpen = true; lastVoiceSpeechMs = nowMs; }
@@ -522,12 +523,12 @@ public class KavyaBroadcastAudioMixer {
         }
 
         // Per-sample DSP smoothing constants at 44.1kHz
-        final float gateTarget = micMuted ? 0f : (voiceOpenNow ? 1.0f : 0.055f); // -25.2dB clean noise floor in pauses!
-        final float gateStep = (gateTarget > gateGainSmooth) ? 0.0032f : 0.00014f; // ~7ms fast open, ~170ms silky release
+        final float gateTarget = micMuted ? 0f : (voiceOpenNow ? 1.0f : 0.42f); // Gentle -7.5dB pause floor (NEVER silences quiet vocals!)
+        final float gateStep = (gateTarget > gateGainSmooth) ? 0.0045f : 0.00016f; // ~5ms instant open, ~150ms smooth release
         final float compThresh = 0.158f; // -16 dBFS
         final float compAtk = 0.0038f;   // ~6ms attack
         final float compRel = 0.00017f;  // ~130ms release
-        final float vocalMakeup = 1.32f; // +2.4dB post-gate broadcast clarity
+        final float vocalMakeup = 1.48f; // +3.4dB clear broadcast vocal loudness
 
         float gSmooth = gateGainSmooth;
         float cEnv = compEnv;

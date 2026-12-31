@@ -134,6 +134,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile boolean muxerStarted = false;
     private volatile boolean muxGotFirstVideoKey = false;
     private volatile long muxBasePtsUs = -1L;
+    private volatile long muxAudioBasePtsUs = -1L;
     private volatile boolean muxRotate90Portrait = false;
     private volatile long muxLastVideoPtsUs = -1L;
     private volatile long muxLastAudioPtsUs = -1L;
@@ -1811,7 +1812,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 return;
             }
             if (muxRotate90Portrait) { try { mediaMuxer.setOrientationHint(90); } catch (Throwable ignoredOh) {} }
-            muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
+            muxVideoTrack = -1; muxAudioTrack = -1; muxerStarted = false; muxGotFirstVideoKey = false; muxBasePtsUs = -1L; muxAudioBasePtsUs = -1L; muxLastVideoPtsUs = -1L; muxLastAudioPtsUs = -1L;
         }
         publishers.clear();
         targetsChipRow.removeAllViews();
@@ -2061,10 +2062,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 // NEVER use VOICE_COMMUNICATION, hardware AGC, or hardware AEC in solo Recording/RTMP Live!
                 // Hardware AGC pumps ceiling-fan/room noise +20dB in pauses; hardware AEC garbles vocals whenever music plays.
                 // Use clean full-bandwidth vocal sources + NoiseSuppressor ONLY; KavyaBroadcastAudioMixer runs deterministic 44.1kHz Studio DSP!
+                // [v268 FULL-GAIN CAMCORDER-FIRST CAPTURE]: CAMCORDER/MIC deliver full vocal loudness on Redmi/Samsung/Vivo (VOICE_RECOGNITION fallback retained)!
                 int[] sources = new int[]{
-                    MediaRecorder.AudioSource.VOICE_RECOGNITION,
                     MediaRecorder.AudioSource.CAMCORDER,
-                    MediaRecorder.AudioSource.MIC
+                    MediaRecorder.AudioSource.MIC,
+                    MediaRecorder.AudioSource.VOICE_RECOGNITION
                 };
                 for (int src : sources) {
                     try {
@@ -2082,6 +2084,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 }
             }
         } catch (Throwable ignored) {}
+        if (audioRecord == null) {
+            uiHandler.post(() -> Toast.makeText(this, "⚠️ माइक्रोफ़ोन उपलब्ध नहीं है — कृपया Mic अनुमति जाँचें या अन्य कॉल बंद करें।", Toast.LENGTH_LONG).show());
+        }
         cachedAacSeq = KavyaRtmpPublisher.buildAacSequenceHeader(new byte[]{0x12, 0x08});
         for (KavyaRtmpPublisher p : publishers) p.setAacSequenceHeader(cachedAacSeq);
     }
@@ -2258,7 +2263,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                             if (localRecordOnly && muxerStarted && muxAudioTrack >= 0 && muxGotFirstVideoKey) {
                                 synchronized (muxerLock) {
                                     if (muxGotFirstVideoKey && muxBasePtsUs >= 0L) {
+                                        // [v269 CLOCK-EPOCH MISMATCH AUDIO RESCUE]: Some Xiaomi/Qualcomm/MediaTek Surface encoders output raw uptime PTS instead of 0-based eglPresentationTime!
+                                        // Keep shared muxBasePtsUs when clocks match (<=0.5s); if clocks diverge (>0.5s), anchor audio cleanly at first post-keyframe audio PTS so ZERO audio samples are ever dropped!
                                         long relPtsA = bi.presentationTimeUs - muxBasePtsUs;
+                                        if (muxAudioBasePtsUs < 0L) {
+                                            muxAudioBasePtsUs = (Math.abs(relPtsA) > 500000L) ? bi.presentationTimeUs : muxBasePtsUs;
+                                        }
+                                        if (muxAudioBasePtsUs != muxBasePtsUs) {
+                                            relPtsA = bi.presentationTimeUs - muxAudioBasePtsUs;
+                                        }
                                         if (relPtsA >= -20000L) {
                                             try {
                                                 MediaCodec.BufferInfo abi = new MediaCodec.BufferInfo();

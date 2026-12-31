@@ -24,15 +24,25 @@ import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
 import android.provider.Settings;
+import android.graphics.Color;
 import android.util.Base64;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebChromeClient;
+import android.widget.FrameLayout;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.BridgeWebChromeClient;
 import com.google.firebase.messaging.FirebaseMessaging;
 import org.json.JSONObject;
 import java.io.File;
@@ -50,6 +60,16 @@ public abstract class BaseMainActivity extends BridgeActivity {
     protected volatile String kcPendingNativeActionJson = "";
     protected final Object kcActionLock = new Object();
     protected static final int KC_WARM_BG = 0xFF2B070D;
+    // [v266 NATIVE VIDEO FULLSCREEN & LANDSCAPE ENGINE]: True Android WebChromeClient custom-view + immersive landscape rotation!
+    private boolean kcWebChromeInstalled = false;
+    private volatile boolean kcImmersiveFsActive = false;
+    private volatile boolean kcModalVideoFsActive = false;
+    private volatile boolean kcStudioLandscapeActive = false;
+    private volatile boolean kcNextFullscreenIsVertical = false;
+    private View kcCustomFsView = null;
+    private FrameLayout kcCustomFsContainer = null;
+    private WebChromeClient.CustomViewCallback kcCustomFsCallback = null;
+    private OnBackPressedCallback kcFsBackCallback = null;
 
     protected boolean kcIsPlayStoreBuild() { return true; }
     protected boolean kcIsBatteryUnrestricted() { return true; }
@@ -524,6 +544,10 @@ public abstract class BaseMainActivity extends BridgeActivity {
                 android.view.View contentRoot = findViewById(android.R.id.content);
                 if (contentRoot != null) {
                     ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
+                        if (kcImmersiveFsActive) {
+                            v.setPadding(0, 0, 0, 0);
+                            return WindowInsetsCompat.CONSUMED;
+                        }
                         Insets sb = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
                         Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
                         v.setPadding(sb.left, sb.top, sb.right, Math.max(sb.bottom, ime.bottom));
@@ -532,7 +556,161 @@ public abstract class BaseMainActivity extends BridgeActivity {
                 }
             }
         } catch (Throwable ignored) {}
+        kcInitFullscreenBackCallback();
+        kcInstallFullscreenWebChromeClient();
         kcEnsureNativeBridges();
+    }
+
+    private void kcInitFullscreenBackCallback() {
+        if (kcFsBackCallback != null) return;
+        try {
+            kcFsBackCallback = new OnBackPressedCallback(false) {
+                @Override
+                public void handleOnBackPressed() {
+                    if (kcCustomFsView != null) {
+                        kcExitCustomFullscreenView();
+                    } else {
+                        setEnabled(false);
+                    }
+                }
+            };
+            getOnBackPressedDispatcher().addCallback(this, kcFsBackCallback);
+        } catch (Throwable ignored) {}
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && kcImmersiveFsActive) {
+            kcApplyImmersiveFullscreen(true);
+        }
+    }
+
+    private void kcApplyImmersiveFullscreen(final boolean enable) {
+        kcImmersiveFsActive = enable;
+        try {
+            if (getWindow() == null || getWindow().getDecorView() == null) return;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                WindowManager.LayoutParams lp = getWindow().getAttributes();
+                if (lp != null) {
+                    lp.layoutInDisplayCutoutMode = enable
+                        ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                        : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                    getWindow().setAttributes(lp);
+                }
+            }
+            WindowInsetsControllerCompat ctrl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+            if (ctrl != null) {
+                if (enable) {
+                    ctrl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    ctrl.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    ctrl.show(WindowInsetsCompat.Type.systemBars());
+                }
+            }
+            View contentRoot = findViewById(android.R.id.content);
+            if (contentRoot != null) {
+                if (enable) {
+                    contentRoot.setPadding(0, 0, 0, 0);
+                } else {
+                    ViewCompat.requestApplyInsets(contentRoot);
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private void kcExitCustomFullscreenView() {
+        runOnUiThread(() -> {
+            try {
+                if (kcFsBackCallback != null) kcFsBackCallback.setEnabled(false);
+                if (kcCustomFsContainer != null && getWindow() != null && getWindow().getDecorView() instanceof ViewGroup) {
+                    ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+                    try { kcCustomFsContainer.removeAllViews(); } catch (Throwable ignored) {}
+                    try { decor.removeView(kcCustomFsContainer); } catch (Throwable ignored) {}
+                    kcCustomFsContainer = null;
+                }
+                kcCustomFsView = null;
+                WebChromeClient.CustomViewCallback cb = kcCustomFsCallback;
+                kcCustomFsCallback = null;
+                if (cb != null) {
+                    try { cb.onCustomViewHidden(); } catch (Throwable ignored) {}
+                }
+                try { if (getWindow() != null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } catch (Throwable ignored) {}
+                if (!kcModalVideoFsActive) {
+                    kcApplyImmersiveFullscreen(false);
+                    boolean isPhone = getResources().getConfiguration().smallestScreenWidthDp < 600;
+                    if (isPhone && !kcStudioLandscapeActive) {
+                        setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                    }
+                }
+                if (getBridge() != null && getBridge().getWebView() != null) {
+                    getBridge().getWebView().evaluateJavascript("window.__KC_NATIVE_CUSTOM_FS_ACTIVE__=false;", null);
+                }
+            } catch (Throwable ignored) {}
+        });
+    }
+
+    private void kcInstallFullscreenWebChromeClient() {
+        if (kcWebChromeInstalled) return;
+        if (getBridge() == null || getBridge().getWebView() == null) return;
+        kcWebChromeInstalled = true;
+        try {
+            getBridge().getWebView().setWebChromeClient(new BridgeWebChromeClient(getBridge()) {
+                @Override
+                public void onShowCustomView(final View view, final WebChromeClient.CustomViewCallback callback) {
+                    runOnUiThread(() -> {
+                        try {
+                            if (view == null || getWindow() == null || !(getWindow().getDecorView() instanceof ViewGroup)) {
+                                if (callback != null) callback.onCustomViewHidden();
+                                return;
+                            }
+                            if (kcCustomFsView != null) {
+                                if (callback != null) {
+                                    try { callback.onCustomViewHidden(); } catch (Throwable ignored) {}
+                                }
+                                return;
+                            }
+                            kcCustomFsView = view;
+                            kcCustomFsCallback = callback;
+                            ViewGroup decor = (ViewGroup) getWindow().getDecorView();
+                            FrameLayout container = new FrameLayout(BaseMainActivity.this);
+                            container.setBackgroundColor(Color.BLACK);
+                            container.setClickable(true);
+                            container.setFocusable(true);
+                            container.setFocusableInTouchMode(true);
+                            container.addView(view, new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            ));
+                            decor.addView(container, new FrameLayout.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT
+                            ));
+                            kcCustomFsContainer = container;
+                            kcApplyImmersiveFullscreen(true);
+                            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            if (kcFsBackCallback != null) kcFsBackCallback.setEnabled(true);
+                            boolean isPhone = getResources().getConfiguration().smallestScreenWidthDp < 600;
+                            if (isPhone) {
+                                if (kcNextFullscreenIsVertical) {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                                } else {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+                                }
+                            }
+                            if (getBridge() != null && getBridge().getWebView() != null) {
+                                getBridge().getWebView().evaluateJavascript("window.__KC_NATIVE_CUSTOM_FS_ACTIVE__=true;", null);
+                            }
+                        } catch (Throwable ignored) {}
+                    });
+                }
+
+                @Override
+                public void onHideCustomView() {
+                    kcExitCustomFullscreenView();
+                }
+            });
+        } catch (Throwable ignored) {}
     }
 
     @Override
@@ -704,6 +882,7 @@ public abstract class BaseMainActivity extends BridgeActivity {
             for (File f : kcVidFiles.values()) { if (f != null && f.exists()) { try { f.delete(); } catch (Throwable ignored) {} } }
             kcVidStreams.clear(); kcVidUris.clear(); kcVidFiles.clear(); kcVidMimes.clear();
         } catch (Throwable ignored) {}
+        kcExitCustomFullscreenView();
         kcMainHandler.removeCallbacksAndMessages(null);
         kcOnDestroyExtra();
         kcReleaseCallAudioRouting();
@@ -722,13 +901,55 @@ public abstract class BaseMainActivity extends BridgeActivity {
             public void setMode(final String mode) {
                 runOnUiThread(() -> {
                     try {
+                        kcStudioLandscapeActive = "landscape".equals(mode);
                         if (getResources().getConfiguration().smallestScreenWidthDp >= 600) return;
                         if ("landscape".equals(mode)) {
                             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
                         } else if ("portrait".equals(mode)) {
-                            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                            if (kcCustomFsView == null && !kcModalVideoFsActive) {
+                                setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                            }
                         } else {
                             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                        }
+                    } catch (Throwable ignored) {}
+                });
+            }
+
+            @JavascriptInterface
+            public void setFullscreenVideoVertical(final boolean isVert) {
+                kcNextFullscreenIsVertical = isVert;
+            }
+
+            @JavascriptInterface
+            public void setVideoFullscreen(final String mode) {
+                runOnUiThread(() -> {
+                    try {
+                        // [v267 ZERO-DEADLOCK FULLSCREEN STATE MACHINE]: Never let JS fullscreenchange pollute kcModalVideoFsActive while native custom-view owns fullscreen!
+                        boolean isPhone = getResources().getConfiguration().smallestScreenWidthDp < 600;
+                        if ("landscape".equals(mode) || "portrait".equals(mode)) {
+                            if (kcCustomFsView == null) {
+                                kcModalVideoFsActive = true;
+                            }
+                            kcNextFullscreenIsVertical = "portrait".equals(mode);
+                            kcApplyImmersiveFullscreen(true);
+                            if (getWindow() != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                            if (isPhone) {
+                                setRequestedOrientation("landscape".equals(mode)
+                                    ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                    : ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                            }
+                        } else {
+                            kcModalVideoFsActive = false;
+                            if (kcCustomFsView != null) {
+                                kcExitCustomFullscreenView();
+                            } else {
+                                kcApplyImmersiveFullscreen(false);
+                                if (getWindow() != null) getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                                if (isPhone && !kcStudioLandscapeActive) {
+                                    setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT);
+                                }
+                            }
                         }
                     } catch (Throwable ignored) {}
                 });
