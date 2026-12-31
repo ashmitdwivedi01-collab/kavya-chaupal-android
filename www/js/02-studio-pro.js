@@ -1725,8 +1725,16 @@
       kcShowPreRecMicCheckSheet("muted", !!skipCountdown);
       return;
     }
-    // [v268 GESTURE-SYNCHRONOUS AUDIO UNLOCK]: Resume WebAudio inside the user click gesture before countdown!
+    // [v271 GESTURE-SYNCHRONOUS AUDIO UNLOCK]: If BG music or guests are active, ensure & resume mgAudioCtx inside the direct click gesture BEFORE 3s countdown!
     try {
+      var _needMixOnTap = !!(Object.keys(st.guestPeers || {}).length > 0 || (studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function"));
+      if (_needMixOnTap && !mgAudioCtx) {
+        var _ACtap = window.AudioContext || window.webkitAudioContext;
+        if (_ACtap) {
+          mgAudioCtx = new _ACtap();
+          mgAudioDest = mgAudioCtx.createMediaStreamDestination();
+        }
+      }
       if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state === "suspended") {
         mgAudioCtx.resume().catch(function() {});
       }
