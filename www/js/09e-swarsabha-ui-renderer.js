@@ -568,10 +568,12 @@
     } else if (ssState.openDrawer === "sfx") {
       if (!forceRebuild && curMode === "sfx") return;
       drawer.setAttribute("data-drawer-mode", "sfx");
+      if (typeof window.kcSyncOfficialStudioMusicNow === "function") window.kcSyncOfficialStudioMusicNow(false);
       var sfxBtns = SS_REAL_SFX_LIST.map(function(s) {
-        var hasLoc = !!_ssLocalSfxUrls[s.id];
+        var hasCloud = !!_ssRemoteSfxUrls[s.id];
+        var hasLoc = hasCloud || !!_ssLocalSfxUrls[s.id];
         return '<div style="display:inline-flex; align-items:center; gap:3px;">' +
-          '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSendRealSfx(\'' + s.id + '\')">' + s.emoji + ' ' + ssEsc(s.label) + (hasLoc ? ' ✓' : '') + '</button>' +
+          '<button type="button" class="ss-ctrl-btn active-gold" onclick="ssSendRealSfx(\'' + s.id + '\')">' + s.emoji + ' ' + ssEsc(s.label) + (hasCloud ? ' ☁️✓' : (hasLoc ? ' ✓' : '')) + '</button>' +
           '<label class="ss-hdr-pill" title="फ़ोन से असली क्लिप चुनें" style="cursor:pointer; padding:6px 8px;">📁<input type="file" accept="audio/*" style="display:none;" onchange="ssUploadRealSfxClip(\'' + s.id + '\', this)" /></label>' +
         '</div>';
       }).join("");

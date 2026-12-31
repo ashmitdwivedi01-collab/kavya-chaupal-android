@@ -2302,12 +2302,25 @@
     };
     window.addEventListener("scroll", function() { kcSchedLazyScan(140); }, { passive: true, capture: true });
     try {
-      var _moCov = new MutationObserver(function() {
+      // [v279 ZERO-LAG COVER OBSERVER]: Skip hidden/media-busy ticks & pure text mutations; 180ms debounce eliminates timer DOM storms!
+      var _moCov = new MutationObserver(function(muts) {
+        if (document.hidden || (window.kcIsMediaBusy && window.kcIsMediaBusy())) return;
+        if (Array.isArray(muts)) {
+          var hasEl = false;
+          for (var mi = 0; mi < muts.length; mi++) {
+            var an = muts[mi].addedNodes;
+            if (an && an.length) {
+              for (var nj = 0; nj < an.length; nj++) { if (an[nj] && an[nj].nodeType === 1) { hasEl = true; break; } }
+            }
+            if (hasEl) break;
+          }
+          if (!hasEl) return;
+        }
         if (_kcLazyMutTimer) return;
         _kcLazyMutTimer = setTimeout(function() {
           _kcLazyMutTimer = null;
-          window.kcObserveLazyCovers(document);
-        }, 30);
+          if (!document.hidden && !(window.kcIsMediaBusy && window.kcIsMediaBusy())) window.kcObserveLazyCovers(document);
+        }, 180);
       });
       if (document.body) _moCov.observe(document.body, { childList: true, subtree: true });
       else document.addEventListener("DOMContentLoaded", function() {

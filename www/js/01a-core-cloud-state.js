@@ -1066,7 +1066,7 @@ function _kcWriteCacheSlimNow() {
 }
 
 function saveLocalCache(immediate) {
-  if (immediate) {
+  if (immediate && !(window.kcIsMediaBusy && window.kcIsMediaBusy())) {
     if (_kcSaveCacheTimer) clearTimeout(_kcSaveCacheTimer);
     _kcWriteCacheSlimNow();
     return;

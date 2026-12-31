@@ -1785,7 +1785,11 @@
   };
   window.ssJoinRoomById = window.joinSwarSabhaRoom;
 
-  // ==================== REAL RECORDED MEHFIL SOUND EFFECTS (100% REAL AUDIO — ZERO FAKE SYNTH/TOY BEEPS!) ====================
+  // ==================== REAL RECORDED MEHFIL SOUND EFFECTS (100% REAL AUDIO — ZERO FAKE SYNTH — PERMANENT CLOUD SYNC!) ====================
+  // [v279 PERMANENT CLOUD REAL SFX — ZERO ARTIFICIAL SYNTH]:
+  //   1. Uploaded real clips persist permanently to Cloudflare R2 + Firestore (`studio_music/items/kc_sfx_<id>`, zero extra boot reads via Edge /catalog/extra!)
+  //   2. Zero Base64 localStorage bloat (uses instant ephemeral URL.createObjectURL + tiny HTTPS URL cache `kc_ss_custom_sfx_r2_v1`)
+  //   3. Zero artificial/synthetic white-noise sound anywhere; preserves CORS-safe captureStream(), sequential .m4a->.mp3 fallback, and rapid-tap AbortError guard!
   var SS_REAL_SFX_BASE = "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/stage-audio/";
   var SS_REAL_SFX_LIST = [
     { id: "clap",  emoji: "👏", label: "असली तालियाँ",    file: "sfx_clap.m4a" },
@@ -1798,15 +1802,59 @@
 
   var _ssLocalSfxUrls = {};
   var _ssRemoteSfxUrls = {};
+  function ssPruneLegacyBase64SfxLS(sfxIdOrNull) {
+    try {
+      var raw = localStorage.getItem("kc_ss_custom_sfx_v1");
+      if (!raw) return;
+      var saved = JSON.parse(raw) || {};
+      var changed = false;
+      Object.keys(saved).forEach(function(k) {
+        if ((sfxIdOrNull && k === sfxIdOrNull) || _ssRemoteSfxUrls[k]) {
+          delete saved[k];
+          changed = true;
+        }
+      });
+      if (!Object.keys(saved).length) localStorage.removeItem("kc_ss_custom_sfx_v1");
+      else if (changed) localStorage.setItem("kc_ss_custom_sfx_v1", JSON.stringify(saved));
+    } catch (ePr) {}
+  }
+
   function ssLoadLocalSfxFromLS() {
     try {
-      var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
-      Object.keys(saved).forEach(function(k) { if (typeof saved[k] === "string" && saved[k].length > 30) _ssLocalSfxUrls[k] = saved[k]; });
       var savedR2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {};
       Object.keys(savedR2).forEach(function(k) { if (typeof savedR2[k] === "string" && /^https:\/\//i.test(savedR2[k])) _ssRemoteSfxUrls[k] = savedR2[k]; });
+      var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
+      Object.keys(saved).forEach(function(k) {
+        if (!_ssRemoteSfxUrls[k] && typeof saved[k] === "string" && saved[k].length > 30) _ssLocalSfxUrls[k] = saved[k];
+      });
+      ssPruneLegacyBase64SfxLS(null);
     } catch (e) {}
   }
   ssLoadLocalSfxFromLS();
+
+  window.kcApplyCloudSwarSabhaSfx = function(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    var updated = false;
+    var sr2 = {};
+    try { sr2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {}; } catch (e0) { sr2 = {}; }
+    list.forEach(function(doc) {
+      if (!doc || !doc.url || !/^https:\/\//i.test(String(doc.url))) return;
+      var sid = String(doc.sfxId || String(doc.id || "").replace(/^kc_sfx_/, "")).trim();
+      if (!sid) return;
+      if (_ssRemoteSfxUrls[sid] !== doc.url) {
+        _ssRemoteSfxUrls[sid] = String(doc.url).trim();
+        sr2[sid] = _ssRemoteSfxUrls[sid];
+        updated = true;
+      }
+    });
+    if (updated) {
+      try { localStorage.setItem("kc_ss_custom_sfx_r2_v1", JSON.stringify(sr2)); } catch (e1) {}
+      ssPruneLegacyBase64SfxLS(null);
+      if (ssState && ssState.openDrawer === "sfx" && typeof renderSwarSabhaDrawer === "function") {
+        try { renderSwarSabhaDrawer(true); } catch (eDr) {}
+      }
+    }
+  };
 
   window.ssStopActiveSfxNow = function() {
     _ssSfxPlaySeq++;
@@ -1822,44 +1870,55 @@
     var f = input && input.files && input.files[0];
     if (!f) return;
     if (f.size > 8 * 1024 * 1024) { ssToast("⚠️ कृपया 8 MB से छोटी क्लिप चुनें"); return; }
-    var rdr = new FileReader();
-    rdr.onload = function() {
-      var dataUrl = String(rdr.result || "");
-      if (!dataUrl) return;
-      _ssLocalSfxUrls[sfxId] = dataUrl;
-      if (f.size <= 1500000) {
-        try {
-          var saved = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_v1") || "{}") || {};
-          saved[sfxId] = dataUrl;
-          localStorage.setItem("kc_ss_custom_sfx_v1", JSON.stringify(saved));
-        } catch (e) {}
-      }
-      try { input.value = ""; } catch (e) {}
-      ssPlayRealSfxFile(sfxId, true);
-      renderSwarSabhaDrawer(true);
-      // [v221 GLOBAL CUSTOM SFX CLOUD SHARE] + [v226 CANONICAL VAULT FIX]: Mirror custom clip via window.kcUploadToFreeMediaVault() so ALL speakers & listeners hear it!
-      if (typeof window.kcUploadToFreeMediaVault === "function") {
-        ssToast("☁️ असली साउंड क्लिप सभी श्रोताओं के लिए सिंक हो रही है…");
-        var extSfx = (f.name && /\.(mp3|m4a|ogg|wav|webm)$/i.test(f.name)) ? f.name.match(/\.(mp3|m4a|ogg|wav|webm)$/i)[1].toLowerCase() : "m4a";
-        window.kcUploadToFreeMediaVault(f, "kavya_chaupal/sfx", "sfx_" + sfxId + "_" + Date.now() + "." + extSfx).then(function(upRes) {
-          var r2Url = (upRes && typeof upRes === "object") ? String(upRes.url || "") : String(upRes || "");
-          if (r2Url && /^https:\/\//i.test(r2Url)) {
-            _ssRemoteSfxUrls[sfxId] = r2Url;
-            try {
-              var sr2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {};
-              sr2[sfxId] = r2Url;
-              localStorage.setItem("kc_ss_custom_sfx_r2_v1", JSON.stringify(sr2));
-            } catch (eR2s) {}
-            ssToast("✅ असली साउंड क्लिप क्लाउड से जुड़ गई — अब पूरी सभा में सबको सुनाई देगी ✓");
-          } else {
-            ssToast("✅ क्लिप लोकल में सहेजी गई (सभी के लिए लॉगिन करके अपलोड करें)");
-          }
-        }).catch(function() { ssToast("✅ क्लिप आपके फ़ोन पर सहेजी गई ✓"); });
-      } else {
-        ssToast("✅ असली साउंड क्लिप सहेजी गई — अब चलाकर जाँचें ✓");
-      }
-    };
-    rdr.readAsDataURL(f);
+    var item = SS_REAL_SFX_LIST.find(function(x) { return x.id === sfxId; }) || { id: sfxId, label: "साउंड इफ़ेक्ट" };
+    // Instant zero-copy Blob URL in RAM (zero Base64 stall, zero 5MB localStorage overflow!)
+    try {
+      var prevLoc = _ssLocalSfxUrls[sfxId];
+      if (typeof prevLoc === "string" && prevLoc.indexOf("blob:") === 0) URL.revokeObjectURL(prevLoc);
+      _ssLocalSfxUrls[sfxId] = URL.createObjectURL(f);
+    } catch (eObjU) {}
+    try { input.value = ""; } catch (eClrIn) {}
+    ssPlayRealSfxFile(sfxId, true);
+    renderSwarSabhaDrawer(true);
+
+    // [v221 GLOBAL CUSTOM SFX CLOUD SHARE] + [v226 CANONICAL VAULT FIX]: Mirror custom clip via window.kcUploadToFreeMediaVault() + permanent Firestore sync!
+    if (typeof window.kcUploadToFreeMediaVault === "function") {
+      ssToast("☁️ असली साउंड क्लिप स्थायी क्लाउड में सहेजी जा रही है…");
+      var extSfx = (f.name && /\.(mp3|m4a|ogg|wav|webm)$/i.test(f.name)) ? f.name.match(/\.(mp3|m4a|ogg|wav|webm)$/i)[1].toLowerCase() : "m4a";
+      window.kcUploadToFreeMediaVault(f, "kavya_chaupal/sfx", "sfx_" + sfxId + "_" + Date.now() + "." + extSfx).then(function(upRes) {
+        var r2Url = (upRes && typeof upRes === "object") ? String(upRes.url || "") : String(upRes || "");
+        if (r2Url && /^https:\/\//i.test(r2Url)) {
+          _ssRemoteSfxUrls[sfxId] = r2Url;
+          try {
+            var sr2 = JSON.parse(localStorage.getItem("kc_ss_custom_sfx_r2_v1") || "{}") || {};
+            sr2[sfxId] = r2Url;
+            localStorage.setItem("kc_ss_custom_sfx_r2_v1", JSON.stringify(sr2));
+          } catch (eR2s) {}
+          ssPruneLegacyBase64SfxLS(sfxId);
+          var docId = "kc_sfx_" + sfxId;
+          var sfxRec = { id: docId, kind: "sfx", sfxId: sfxId, name: item.label, url: r2Url, mime: f.type || "audio/mpeg", updatedAt: Date.now(), createdAt: Date.now() };
+          var persistP = (typeof window.cloudSaveDoc === "function")
+            ? window.cloudSaveDoc("studio_music", docId, sfxRec)
+            : ((typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined")
+                ? db.collection(ROOT_COL).doc("studio_music").collection("items").doc(docId).set(sfxRec, { merge: true }).then(function() { return true; })
+                : Promise.resolve(false));
+          persistP.then(function(savedOk) {
+            if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
+            renderSwarSabhaDrawer(true);
+            ssToast(savedOk !== false
+              ? "✅ असली क्लिप स्थायी क्लाउड में सहेजी गई — अपडेट व सभी फ़ोनों पर सदा उपलब्ध रहेगी ✓"
+              : "✅ क्लिप क्लाउड URL में सहेजी गई (सभी के लिए स्थायी सिंक हेतु एडमिन लॉगिन रखें)");
+          }).catch(function() {
+            renderSwarSabhaDrawer(true);
+            ssToast("✅ क्लिप क्लाउड URL में जुड़ गई ✓");
+          });
+        } else {
+          ssToast("⚠️ क्लाउड अपलोड हेतु लॉगिन आवश्यक है — अभी यह क्लिप केवल इस सत्र में चलेगी");
+        }
+      }).catch(function() { ssToast("⚠️ क्लाउड अपलोड विफल — अभी यह क्लिप केवल इस सत्र में चलेगी"); });
+    } else {
+      ssToast("✓ असली साउंड क्लिप इस सत्र के लिए लोड हो गई");
+    }
   };
 
   function ssPlayRealSfxFile(sfxId, isLocalTrigger, remoteSfxUrl) {
@@ -1874,7 +1933,7 @@
         _ssSfxAudioEl = new Audio();
         _ssSfxAudioEl.preload = "auto";
       }
-      // [v277 RAPID-TAP RACE & ABORTERROR GUARD]: Sequence token ensures a cancelled prior tap NEVER triggers stale onerror/synth over the new tap!
+      // [v277 RAPID-TAP RACE & ABORTERROR GUARD]: Sequence token ensures a cancelled prior tap NEVER triggers stale onerror over the new tap!
       var mySeq = ++_ssSfxPlaySeq;
       var isStaleSfx = function(err) { return mySeq !== _ssSfxPlaySeq || !!(err && err.name === "AbortError"); };
       _ssSfxAudioEl.onerror = null;
@@ -1893,59 +1952,13 @@
           if (barS) barS.classList.add("show");
         }
       };
-      // [v272 SFX ZERO-MUTE & GUARANTEED SOUND] + [v275 SINGLE-CONTEXT RECORDING MIX & ZERO-DOUBLE-FIRE]:
-      var _sfxFallbackFired = false;
-      var playFallbackSfxSynth = function() {
-        if (_sfxFallbackFired || mySeq !== _ssSfxPlaySeq) return;
-        _sfxFallbackFired = true;
-        try {
-          var AC = window.AudioContext || window.webkitAudioContext;
-          if (!AC) return;
-          var useRecCtx = !!(ssState.isRecording && ssState.recAudioCtx && ssState.recMixDest && ssState.recAudioCtx.state !== "closed");
-          var actx = useRecCtx ? ssState.recAudioCtx : new AC();
-          if (actx.state === "suspended") actx.resume().catch(function() {});
-          var dur = (sfxId === "cheer") ? 1.8 : 1.3;
-          var len = Math.floor(actx.sampleRate * dur);
-          var buf = actx.createBuffer(1, len, actx.sampleRate);
-          var ch = buf.getChannelData(0);
-          for (var i = 0; i < len; i++) {
-            var t = i / actx.sampleRate;
-            var env = Math.sin(Math.min(1, t / 0.12) * Math.PI * 0.5) * Math.exp(-t * 1.4);
-            var burst = (sfxId === "clap") ? (0.45 + 0.55 * Math.pow(Math.abs(Math.sin(t * 28)), 6)) : (0.65 + 0.35 * Math.sin(t * 9));
-            ch[i] = (Math.random() * 2 - 1) * env * burst * 0.55;
-          }
-          var src = actx.createBufferSource();
-          src.buffer = buf;
-          var bp = actx.createBiquadFilter();
-          bp.type = "bandpass";
-          bp.frequency.value = (sfxId === "clap") ? 1850 : ((sfxId === "laugh") ? 1100 : 1400);
-          bp.Q.value = 0.9;
-          var g = actx.createGain();
-          g.gain.value = 0.75;
-          src.connect(bp); bp.connect(g); g.connect(actx.destination);
-          var rGain = null;
-          if (useRecCtx && ssState.recMixDest) {
-            try {
-              rGain = actx.createGain();
-              rGain.gain.value = 0.78;
-              bp.connect(rGain); rGain.connect(ssState.recMixDest);
-            } catch (eRm) {}
-          }
-          // [v278 ZERO-NODE-LEAK CLEANUP]: Disconnect ephemeral synth nodes immediately on playback end!
-          src.onended = function() {
-            try { src.disconnect(); } catch (e1) {}
-            try { bp.disconnect(); } catch (e2) {}
-            try { g.disconnect(); } catch (e3) {}
-            try { if (rGain) rGain.disconnect(); } catch (e4) {}
-            if (!useRecCtx) { try { if (actx.state !== "closed") actx.close(); } catch (eC) {} }
-          };
-          src.start();
-          if (!useRecCtx) {
-            setTimeout(function() { try { if (actx.state !== "closed") actx.close(); } catch (eC) {} }, (dur + 0.6) * 1000);
-          }
-        } catch (eSyn) {}
+      var notifyMissingRealClip = function() {
+        if (mySeq !== _ssSfxPlaySeq) return;
+        if (isLocalTrigger) {
+          ssToast("ℹ️ ‘" + item.label + "’ के लिए 📁 बटन से अपनी असली क्लिप चुनें — वह क्लाउड में स्थायी सेव हो जाएगी ✓");
+        }
       };
-      // [v276 CORS-SAFE RECORDING CAPTURE & SEQUENTIAL SFX FALLBACK]: Keep crossOrigin="anonymous" on HTTPS Worker/R2 URLs so captureStream() records real audio (zero CORS-taint silence), and NEVER fire synth while .mp3 fallback is still trying!
+      // [v276 CORS-SAFE RECORDING CAPTURE & SEQUENTIAL REAL-AUDIO CHAIN]: Keep crossOrigin="anonymous" on HTTPS Worker/R2 URLs so captureStream() records real audio (ZERO artificial synth!)
       var cleanRemoteUrl = (typeof remoteSfxUrl === "string" && /^https:\/\//i.test(remoteSfxUrl.trim())) ? remoteSfxUrl.trim() : "";
       var localData = _ssLocalSfxUrls[sfxId] || "";
       var ownCloudUrl = _ssRemoteSfxUrls[sfxId] || "";
@@ -1972,10 +1985,10 @@
       };
       if (isLocalTrigger && localData) {
         _ssSfxAudioEl.removeAttribute("crossorigin");
-        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; if (ownCloudUrl) playHttpsWithCorsFallback(ownCloudUrl, notifyMissingRealClip); else notifyMissingRealClip(); };
         _ssSfxAudioEl.volume = 0.92;
         _ssSfxAudioEl.src = localData;
-        _ssSfxAudioEl.play().then(onPlayOk).catch(function(e) { if (isStaleSfx(e)) return; if (e && e.name === "NotAllowedError") onPlayBlocked(); else playFallbackSfxSynth(); });
+        _ssSfxAudioEl.play().then(onPlayOk).catch(function(e) { if (isStaleSfx(e)) return; if (e && e.name === "NotAllowedError") onPlayBlocked(); else if (ownCloudUrl) playHttpsWithCorsFallback(ownCloudUrl, notifyMissingRealClip); else notifyMissingRealClip(); });
         return;
       }
       if (cleanRemoteUrl) {
@@ -1983,27 +1996,37 @@
           if (isStaleSfx(null)) return;
           if (localData) {
             _ssSfxAudioEl.removeAttribute("crossorigin");
-            _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+            _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; notifyMissingRealClip(); };
             _ssSfxAudioEl.src = localData;
-            _ssSfxAudioEl.play().then(onPlayOk).catch(function(eL) { if (isStaleSfx(eL)) return; if (eL && eL.name === "NotAllowedError") onPlayBlocked(); else playFallbackSfxSynth(); });
+            _ssSfxAudioEl.play().then(onPlayOk).catch(function(eL) { if (isStaleSfx(eL)) return; if (eL && eL.name === "NotAllowedError") onPlayBlocked(); else notifyMissingRealClip(); });
           } else if (ownCloudUrl && ownCloudUrl !== cleanRemoteUrl) {
-            playHttpsWithCorsFallback(ownCloudUrl, playFallbackSfxSynth);
+            playHttpsWithCorsFallback(ownCloudUrl, notifyMissingRealClip);
           } else {
-            playFallbackSfxSynth();
+            notifyMissingRealClip();
+          }
+        });
+        return;
+      }
+      if (ownCloudUrl) {
+        playHttpsWithCorsFallback(ownCloudUrl, function() {
+          if (isStaleSfx(null)) return;
+          if (localData) {
+            _ssSfxAudioEl.removeAttribute("crossorigin");
+            _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; notifyMissingRealClip(); };
+            _ssSfxAudioEl.src = localData;
+            _ssSfxAudioEl.play().then(onPlayOk).catch(function(eL2) { if (isStaleSfx(eL2)) return; if (eL2 && eL2.name === "NotAllowedError") onPlayBlocked(); else notifyMissingRealClip(); });
+          } else {
+            notifyMissingRealClip();
           }
         });
         return;
       }
       if (localData) {
         _ssSfxAudioEl.removeAttribute("crossorigin");
-        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; notifyMissingRealClip(); };
         _ssSfxAudioEl.volume = 0.92;
         _ssSfxAudioEl.src = localData;
-        _ssSfxAudioEl.play().then(onPlayOk).catch(function(e) { if (isStaleSfx(e)) return; if (e && e.name === "NotAllowedError") onPlayBlocked(); else playFallbackSfxSynth(); });
-        return;
-      }
-      if (ownCloudUrl) {
-        playHttpsWithCorsFallback(ownCloudUrl, playFallbackSfxSynth);
+        _ssSfxAudioEl.play().then(onPlayOk).catch(function(e) { if (isStaleSfx(e)) return; if (e && e.name === "NotAllowedError") onPlayBlocked(); else notifyMissingRealClip(); });
         return;
       }
       var m4aUrl = SS_REAL_SFX_BASE + encodeURIComponent(item.file);
@@ -2011,21 +2034,21 @@
       var triedMp3 = false;
       _ssSfxAudioEl.crossOrigin = "anonymous";
       _ssSfxAudioEl.volume = 0.92;
-      var tryMp3OrSynth = function(err) {
+      var tryMp3OrNotify = function(err) {
         if (isStaleSfx(err)) return;
         if (err && err.name === "NotAllowedError") { onPlayBlocked(); return; }
         if (!triedMp3 && mp3Url) {
           triedMp3 = true;
-          _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+          _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; notifyMissingRealClip(); };
           _ssSfxAudioEl.src = mp3Url;
-          _ssSfxAudioEl.play().then(onPlayOk).catch(function(e2) { if (isStaleSfx(e2)) return; if (e2 && e2.name === "NotAllowedError") onPlayBlocked(); else playFallbackSfxSynth(); });
+          _ssSfxAudioEl.play().then(onPlayOk).catch(function(e2) { if (isStaleSfx(e2)) return; if (e2 && e2.name === "NotAllowedError") onPlayBlocked(); else notifyMissingRealClip(); });
           return;
         }
-        playFallbackSfxSynth();
+        notifyMissingRealClip();
       };
-      _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; tryMp3OrSynth(null); };
+      _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; tryMp3OrNotify(null); };
       _ssSfxAudioEl.src = m4aUrl;
-      _ssSfxAudioEl.play().then(onPlayOk).catch(tryMp3OrSynth);
+      _ssSfxAudioEl.play().then(onPlayOk).catch(tryMp3OrNotify);
     } catch (e) {}
   }
 

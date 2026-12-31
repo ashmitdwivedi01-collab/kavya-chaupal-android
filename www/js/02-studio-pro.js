@@ -778,7 +778,12 @@
 
   window.kcApplyEdgeStudioMusic = function(list) {
     try {
-      var arr = (Array.isArray(list) ? list : []).filter(function(x) { return x && x.url; });
+      var raw = (Array.isArray(list) ? list : []).filter(function(x) { return x && x.url; });
+      var sfxDocs = raw.filter(function(x) { return x.kind === "sfx" || String(x.id || "").indexOf("kc_sfx_") === 0; });
+      if (sfxDocs.length && typeof window.kcApplyCloudSwarSabhaSfx === "function") {
+        try { window.kcApplyCloudSwarSabhaSfx(sfxDocs); } catch (eSfxC) {}
+      }
+      var arr = raw.filter(function(x) { return x.kind !== "sfx" && String(x.id || "").indexOf("kc_sfx_") !== 0; });
       arr.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
       studioCloudMusic = arr;
       var st = ensureStudioState();
@@ -790,11 +795,16 @@
     if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     if (!forceNow && studioCloudMusic.length) return;
     db.collection(ROOT_COL).doc("studio_music").collection("items").get().then(function(snap) {
-      var arr = [];
+      var raw = [];
       snap.forEach(function(d) {
         var o = Object.assign({ id: d.id }, d.data() || {});
-        if (o && o.url) arr.push(o);
+        if (o && o.url) raw.push(o);
       });
+      var sfxDocs = raw.filter(function(x) { return x.kind === "sfx" || String(x.id || "").indexOf("kc_sfx_") === 0; });
+      if (sfxDocs.length && typeof window.kcApplyCloudSwarSabhaSfx === "function") {
+        try { window.kcApplyCloudSwarSabhaSfx(sfxDocs); } catch (eSfxC2) {}
+      }
+      var arr = raw.filter(function(x) { return x.kind !== "sfx" && String(x.id || "").indexOf("kc_sfx_") !== 0; });
       arr.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
       if (arr.length) {
         studioCloudMusic = arr;

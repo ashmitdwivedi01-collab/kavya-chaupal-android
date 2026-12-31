@@ -1046,16 +1046,24 @@ window.kcOpenInAppPolicyModal = function(kind) {
       }).observe(el, { attributes: true, attributeFilter: ["class"] });
     }
   }
+  // [v279 SELF-STOPPING DRAG POLL]: Auto-clears interval once both overlays are bound (0 idle background ticks!)
+  var _kcDragPollInt255 = null;
   function kcInitDraggableFloatingBars255() {
     kcAttachMinimizedOverlayDrag("kc-persistent-call-overlay");
     kcAttachMinimizedOverlayDrag("kc-ss24-overlay");
+    var cEl = document.getElementById("kc-persistent-call-overlay");
+    var sEl = document.getElementById("kc-ss24-overlay");
+    if (cEl && cEl._kcDragBound255 && sEl && sEl._kcDragBound255 && _kcDragPollInt255) {
+      clearInterval(_kcDragPollInt255);
+      _kcDragPollInt255 = null;
+    }
   }
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", function() { setTimeout(kcInitDraggableFloatingBars255, 500); });
   } else {
     setTimeout(kcInitDraggableFloatingBars255, 500);
   }
-  setInterval(kcInitDraggableFloatingBars255, 4000);
+  _kcDragPollInt255 = setInterval(kcInitDraggableFloatingBars255, 4000);
 })();
 
 // [v256 AUTO-LANDSCAPE FULLSCREEN VIDEO CONTROLLER]: Rotates horizontal videos/YouTube to landscape in fullscreen & restores portrait on exit!
