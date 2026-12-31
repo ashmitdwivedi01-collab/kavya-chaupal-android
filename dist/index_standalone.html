@@ -12,8 +12,8 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.3";
     window.KC_ANDROID_VERSION_CODE = 4;
-    window.KC_BUILD_EPOCH = 1801400000265;
-    window.KC_REQUIRED_NATIVE_REV = 101;
+    window.KC_BUILD_EPOCH = 1801400000269;
+    window.KC_REQUIRED_NATIVE_REV = 103;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
   </script>
@@ -16179,7 +16179,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var ctx = canvas.getContext("2d");
 
   var isDeath = !!person.isTributeDeath;
-  var isDeceasedLegend = !!(isDeath || (person.death && String(person.death).trim()) || /\b(18|19|20)\d{2}\s*[–-]\s*(18|19|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
+  var isDeceasedLegend = !!(isDeath || person.isDeceasedLegend || (person.death && String(person.death).trim()) || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
   var hasRealPhoto = !!(portraitImg && portraitImg.naturalWidth > 0);
   var crestHeaderLogo = hasRealPhoto ? logoImg : null;
   var wishHeadlineShort = isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : (isDeceasedLegend ? "साहित्यकार जयंती पर सादर नमन" : "जन्मदिन की हार्दिक मंगलकामनाएँ");
@@ -16871,7 +16871,8 @@ window.kcDownloadBirthdayCardNow = function() {
     jayantiCardDataUrl = url;
     var fname = "kavya-chaupal-birthday-" + Date.now() + ".jpg";
     var appUrl = window.kcGetAppShareUrl();
-    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ") + cur.name + "\n🪔 काव्य चौपाल ऐप: " + appUrl;
+    var _isLegD = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : (_isLegD ? "🪔 जन्म-जयंती पर सादर नमन — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ")) + cur.name + "\n🪔 काव्य चौपाल ऐप: " + appUrl;
     window.kcDownloadImageDataUrl(url, fname, "काव्य चौपाल शुभकामना कार्ड • " + cur.name, wishTxt);
   });
 };
@@ -16887,7 +16888,8 @@ window.kcShareBirthdayCardImageNow = function() {
     jayantiCardDataUrl = url;
     renderDailyJayantiCorner();
     var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : window.kcGetAppShareUrl();
-    var fullTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *") +
+    var _isLegS = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+    var fullTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : (_isLegS ? "🪔 जन्म-जयंती पर सादर नमन — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *")) +
       cur.name + "*\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\n📱 सीधे काव्य चौपाल ऐप पर जुड़ें:\n" + appUrl;
     window.kcShareImageCardWithText(url, "kavya-chaupal-card-" + Date.now() + ".jpg", "काव्य चौपाल • " + cur.name, fullTxt).then(function(ok) {
       if (!ok) {
@@ -16903,8 +16905,9 @@ window.kcShareBirthdayEmailNow = function() {
   var idxCur = ((jayantiIndex % list.length) + list.length) % list.length;
   var cur = list[idxCur] || list[0];
   var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : window.kcGetAppShareUrl();
-  var subj = (cur.isTributeDeath ? "भावपूर्ण श्रद्धांजलि — " : "जन्मदिन की हार्दिक शुभकामनाएँ — ") + cur.name + " | काव्य चौपाल";
-  var body = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — ") +
+  var _isLegE = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+  var subj = (cur.isTributeDeath ? "भावपूर्ण श्रद्धांजलि — " : (_isLegE ? "जन्म-जयंती पर सादर नमन — " : "जन्मदिन की हार्दिक शुभकामनाएँ — ")) + cur.name + " | काव्य चौपाल";
+  var body = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : (_isLegE ? "🪔 जन्म-जयंती पर सादर नमन — " : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — ")) +
     cur.name + "\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\nसीधे काव्य चौपाल ऐप से जुड़ें: " + appUrl;
   window.location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
 };
@@ -17780,7 +17783,7 @@ function renderMyCorner() {
         "</div></div>";
     }).join("") + "</div>") : (isReaderMe ? "<div class=\"empty-box\">📖 आप अभी <strong>पाठक प्रोफ़ाइल</strong> के रूप में जुड़े हैं। यदि आप अपनी मौलिक रचना प्रकाशित करना चाहते हैं, तो ऊपर ‘✍️ रचनाकार बनें / रचना लिखें’ दबाएँ — आपकी प्रोफ़ाइल स्वतः रचनाकार में उन्नत हो जाएगी।</div>" : "<div class=\"empty-box\">आपकी कोई प्रकाशित रचना अभी नहीं दिखी। यदि आपने अभी-अभी डेटा क्लियर किया है, तो ऊपर ‘↻ ताज़ा करें’ दबाएँ या ‘✍️ नई रचना पोस्ट करें’ से शुरुआत करें।</div>"));
     var pendCards = myPendingPoems.length ? ("<h4 class=\"section-title\" style=\"margin-top:16px;\">⏳ समीक्षाधीन रचनाएँ (" + myPendingPoems.length + ")</h4>" + myPendingPoems.map(function(p) {
-      return "<div class=\"pending-card\"><div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;\"><div><span class=\"genre-tag\">" + esc(p.genre) + "</span>" + (p.mood ? (" <span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") + "</div><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyPendingPoem(dec('" + arg(p.id) + "'))\">✏️ संपादित करें</button><button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyPendingPoem(dec('" + arg(p.id) + "'))\">🗑️ हटाएँ</button></div></div><div class=\"font-royal\" style=\"font-size:18px; color:var(--primary); margin-top:5px;\">" + esc(p.title) + "</div>" + (p.bhavImage ? ("<img src=\"" + p.bhavImage + "\" style=\"width:120px; border-radius:10px; border:1px solid var(--gold); margin-top:6px;\" />") : "") + "<div class=\"pending-poem-preview\">" + esc(p.content) + "</div></div>";
+      return "<div class=\"pending-card\"><div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;\"><div><span class=\"genre-tag\">" + esc(p.genre) + "</span>" + (p.mood ? (" <span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") + "</div><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyPendingPoem(dec('" + arg(p.id) + "'))\">✏️ संपादित करें</button><button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyPendingPoem(dec('" + arg(p.id) + "'))\">🗑️ हटाएँ</button></div></div><div class=\"font-royal\" style=\"font-size:18px; color:var(--primary); margin-top:5px;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</div>" + (p.bhavImage ? ("<img src=\"" + p.bhavImage + "\" style=\"width:120px; border-radius:10px; border:1px solid var(--gold); margin-top:6px;\" />") : "") + "<div class=\"pending-poem-preview\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</div></div>";
     }).join("")) : "";
     subHtml = "<h3 class=\"section-title\">📜 मेरी प्रकाशित रचनाएँ (" + myPublishedPoems.length + ")</h3>" + pubCards + pendCards;
   } else if (state.cornerSubTab === "bio") {
@@ -23281,8 +23284,8 @@ function renderAdminStudio() {
         var picked = sIds.indexOf(p.id) !== -1;
         return "<div class=\"admin-list-item\">" +
           "<div class=\"admin-item-info\">" +
-            "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
-            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
+            "<div class=\"admin-item-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
+            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(p.content || "").replace(/\n+/g, " ").slice(0, 85), p.language) : String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
           "</div>" +
           "<div class=\"admin-item-btns\">" +
             "<button type=\"button\" class=\"" + (picked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "')); renderAdminStudio();\">" + (picked ? "✓ चयनित (हटाएँ)" : "+ जोड़ें") + "</button>" +
@@ -25422,10 +25425,10 @@ function openAdminSubmissionPreview(kind, id) {
           "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
           (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
         "</div>" +
-        "<h2 class=\"reader-poem-title\">" + esc(p.title) + "</h2>" +
+        "<h2 class=\"reader-poem-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h2>" +
         "<div style=\"font-weight:700; color:var(--primary); margin-bottom:10px;\">✒️ " + esc(p.poet) + (p.ownerEmail ? (" (" + esc(p.ownerEmail) + ")") : "") + "</div>" +
         (autoImg ? ("<img class=\"reader-bhav-img\" src=\"" + autoImg + "\" alt=\"भाव चित्र प्रिव्यू\" />") : "") +
-        "<div class=\"reader-text\" style=\"font-size:17px;\">" + esc(p.content) + "</div>" +
+        "<div class=\"reader-text\" style=\"font-size:17px;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</div>" +
       "</div>" +
       "<div class=\"form-box\">" +
         "<h4 class=\"section-title\" style=\"margin-bottom:8px;\">✏️ स्वीकृति से पूर्व सुधार (वैकल्पिक)</h4>" +
@@ -28101,8 +28104,9 @@ window.addEventListener("beforeunload", function() {
     if (!ctx) return;
 
     var poetStr = String(p.poet || "काव्य चौपाल").trim();
-    var titleStr = String(p.title || "काव्य चौपाल").trim();
-    var linesRaw = String(st.bhavCustomText || p.content || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 6);
+    var titleStr = String((typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title || "काव्य चौपाल", p.language) : (p.title || "काव्य चौपाल"))).trim();
+    var _bhavSrcTxt = st.bhavCustomText || (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || ""));
+  var linesRaw = String(_bhavSrcTxt || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 6);
     var themeId = st.bhavTheme || "colored_pencil";
 
     var ptObj = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x) { return x && x.name === poetStr; }) : null;
@@ -28401,6 +28405,7 @@ window.addEventListener("beforeunload", function() {
   }
 
   function syncOrientationPolicyForCurrentScreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains("kc-vid-fs-open") || window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) return;
     if (!isStudioCurrentlyVisible()) {
       if (window.chaupalStudioState && chaupalStudioState.liveFullscreen) {
         chaupalStudioState.liveFullscreen = false;
@@ -30012,6 +30017,12 @@ window.addEventListener("beforeunload", function() {
       kcShowPreRecMicCheckSheet("muted", !!skipCountdown);
       return;
     }
+    // [v268 GESTURE-SYNCHRONOUS AUDIO UNLOCK]: Resume WebAudio inside the user click gesture before countdown!
+    try {
+      if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state === "suspended") {
+        mgAudioCtx.resume().catch(function() {});
+      }
+    } catch (eUnlA) {}
 
     var ensureReadyThenRecord = function() {
       var prep = (st.isCameraReady && hostCamStream && hostCamStream.active) ? Promise.resolve(hostCamStream) : startStudioCamera(true);
@@ -30061,10 +30072,7 @@ window.addEventListener("beforeunload", function() {
             window._kcStudioPausedSwarSabha = true;
             window.kcPauseSwarSabhaForInAppCall(true);
           }
-          // If no mgAudioCtx was needed (pure direct mic), re-enable lightweight VU meter cleanly
-          if (!mgAudioCtx && hostCamStream) {
-            try { startLightweightMicVu(hostCamStream); } catch (eV1) {}
-          }
+          // [v269 ZERO-MIC-CONTENTION]: Never re-open vuAudioCtx while MediaRecorder records direct mic (prevents Android WebView silent audio!)
           var mime = pickFastHardwareMime();
           // Mobile-optimal crisp HD bitrates -> lean hardware MediaCodec pipeline with ZERO freeze!
           var bps = (st.qualityMode === "sd") ? 950000 : ((st.qualityMode === "hd") ? 1850000 : 1350000);
@@ -30559,6 +30567,14 @@ window.addEventListener("beforeunload", function() {
         mgAudioCtx = new AC();
         mgAudioDest = mgAudioCtx.createMediaStreamDestination();
       }
+      if (!mgAudioDest._kcKeepAliveSink) {
+        try {
+          var _kaGain = mgAudioCtx.createGain();
+          _kaGain.gain.value = 0.0;
+          _kaGain.connect(mgAudioCtx.destination);
+          mgAudioDest._kcKeepAliveSink = _kaGain;
+        } catch (eKa) {}
+      }
       if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
       var st = ensureStudioState();
 
@@ -30586,10 +30602,11 @@ window.addEventListener("beforeunload", function() {
           var mLim = mgAudioCtx.createDynamicsCompressor();
           mLim.threshold.value = -2.5; mLim.knee.value = 4; mLim.ratio.value = 12; mLim.attack.value = 0.002; mLim.release.value = 0.08;
           mLim.connect(mgAudioDest);
+          if (mgAudioDest._kcKeepAliveSink) mLim.connect(mgAudioDest._kcKeepAliveSink);
           mgAudioDest._kcMasterLim = mLim;
         }
         var hGate = mgAudioCtx.createGain();
-        hGate.gain.value = (st.voiceNoiseGate !== false) ? 0.06 : 1.0;
+        hGate.gain.value = (st.voiceNoiseGate !== false) ? 0.45 : 1.0;
         var hGain = mgAudioCtx.createGain();
         hGain.gain.value = st.micMuted ? 0 : 1.35;
         var hComp = mgAudioCtx.createDynamicsCompressor();
@@ -30679,8 +30696,8 @@ window.addEventListener("beforeunload", function() {
 
               if (hNode.gate) {
                 if (curS.voiceNoiseGate !== false) {
-                  // Smooth Expander/Gate: 12ms fast open on speech (zero clipped syllables!), 210ms smooth drop to -24dB in pauses!
-                  hNode.gate.gain.setTargetAtTime(isVoiceOpen ? 1.0 : 0.06, nowT, isVoiceOpen ? 0.012 : 0.21);
+                  // [v268 NON-SILENCING SOFT EXPANDER]: Gentle -7dB pause floor (0.45) so soft poetry voices are NEVER muted!
+                  hNode.gate.gain.setTargetAtTime(isVoiceOpen ? 1.0 : 0.45, nowT, isVoiceOpen ? 0.012 : 0.21);
                 } else {
                   hNode.gate.gain.setTargetAtTime(1.0, nowT, 0.03);
                 }
@@ -30959,18 +30976,20 @@ window.addEventListener("beforeunload", function() {
     // [v247 REAL VISUAL FX IN RECORDED VIDEO]: Never bypass compositor when user enabled Beauty, Filter, Ring-Light, or Zoom!
     var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || (st.userZoom && st.userZoom > 1.01);
 
-    var useStudioAudioDsp = (st.voiceNoiseGate !== false) || _hasBgMusMix0 || gIds.length > 0;
-    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn & visual-fx are OFF -> 100% pure hardware Camera2 video + Clean-Voice DSP audio!
+    // [v268 GUARANTEED DIRECT-MIC AUDIO]: Solo recordings without BG music/guests use direct hardware mic track (prevents Android WebView WebAudio silent recording bug!)
+    var useStudioAudioDsp = _hasBgMusMix0 || gIds.length > 0;
+    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn & visual-fx are OFF -> 100% pure hardware Camera2 video + direct mic audio!
     if (gIds.length === 0 && !wantBurnFrame && !wantVisualFx) {
       if (!useStudioAudioDsp) {
         stopMultiGuestMixer(false);
         return hostCamStream;
       }
-      // Solo Direct Video + Studio Clean-Voice Noise Gate & Mid-Recording Music Bus (ZERO Canvas overhead!)
+      // Solo Direct Video + Background Music Mix Bus (ZERO Canvas overhead!)
       syncMultiGuestAudioSources();
       var directMix = new MediaStream();
       if (hostCamStream && hostCamStream.getVideoTracks().length) directMix.addTrack(hostCamStream.getVideoTracks()[0]);
-      var destAud0 = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var ctxRunning0 = !!(mgAudioCtx && mgAudioCtx.state === "running");
+      var destAud0 = (ctxRunning0 && mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
       var rawMic0 = kcGetLiveHostMicTrack();
       if (destAud0) directMix.addTrack(destAud0);
       else if (rawMic0) directMix.addTrack(rawMic0);
@@ -31070,7 +31089,7 @@ window.addEventListener("beforeunload", function() {
     };
 
     var _hasBgMusMix = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
-    var _useCanvasDspAud = (st.voiceNoiseGate !== false) || gIds.length > 0 || _hasBgMusMix;
+    var _useCanvasDspAud = gIds.length > 0 || _hasBgMusMix;
     if (_useCanvasDspAud) syncMultiGuestAudioSources();
 
     var _canvasPushTrack = null;
@@ -31096,7 +31115,8 @@ window.addEventListener("beforeunload", function() {
       }
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
-      var destAudTr = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var ctxRunningC = !!(mgAudioCtx && mgAudioCtx.state === "running");
+      var destAudTr = (ctxRunningC && mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
       var rawMicTr = kcGetLiveHostMicTrack();
       if (_useCanvasDspAud && destAudTr) {
         out.addTrack(destAudTr);
@@ -33864,8 +33884,9 @@ window.addEventListener("beforeunload", function() {
     if (!p) return;
     if (target === "stage") {
       st.stagePoemId = p.id || "";
-      st.stagePoemTitle = p.title || "कविता";
-      st.stagePoemText = String(p.content || "").split(/\n+/).slice(0, 8).join("\n");
+      st.stagePoemTitle = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.title || "कविता", p.language) : (p.title || "कविता");
+      var _stPText = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || "");
+    st.stagePoemText = String(_stPText).split(/\n+/).slice(0, 8).join("\n");
       st.stagePoemVisible = true;
       renderStudioPane();
       toast("📌 कविता मंच स्क्रीन पर लग गई — हटाने हेतु ‘✕ हटाएँ’ दबाएँ ✓");
@@ -34546,9 +34567,13 @@ window.addEventListener("beforeunload", function() {
   function toggleViewerLiveFullscreen() {
     var wrap = document.getElementById("kcs16-viewer-stage-wrap");
     if (!wrap) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(function() {});
+    var isVertLive = wrap.classList.contains("ori-vertical");
+    try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isVertLive); } catch (e) {}
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); } catch (e) {}
     } else if (wrap.requestFullscreen) {
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen(isVertLive ? "portrait" : "landscape"); } catch (e) {}
       wrap.requestFullscreen().catch(function() {});
     }
   }
@@ -34585,6 +34610,7 @@ window.addEventListener("beforeunload", function() {
 
     var playerHtml = "";
     if (isAppLive) {
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(v.orientation === "vertical"); } catch (eLvO) {}
       var bId = v.broadcastId || v.id;
       playerHtml =
         "<div id=\"kcs16-viewer-stage-wrap\" class=\"kcs16-viewer-wrap " + oriCls + "\">" +
@@ -34669,6 +34695,9 @@ window.addEventListener("beforeunload", function() {
     // [v189 AUTO-EXIT VIDEO FULLSCREEN]: Ensure .kc-vid-fs-active & landscape lock never stick on modal close!
     if (document.querySelector(".kc-vid-fs-active") && typeof window.kcExitModalVideoFullscreen === "function") {
       try { window.kcExitModalVideoFullscreen(); } catch (eVfs) {}
+    } else if (document.fullscreenElement || document.webkitFullscreenElement || window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) {
+      try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {}); } catch (eVfs2) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); } catch (eVfs3) {}
     }
     cleanupViewerLiveRtc();
     if (typeof window.kcEnsureLiveRelaySync === "function") {
@@ -41830,38 +41859,36 @@ window.addEventListener("beforeunload", function() {
 
   /* ---------------- 4. UNLIMITED साहित्यकार विशेष (55+ BUILT-IN + ADMIN ADD + PREV/NEXT) ---------------- */
   var CUSTOM_SAHITYAKARS_LS = "kavya_chaupal_custom_sahityakars_v1";
+  // [v268 HISTORICALLY VERIFIED GREGORIAN DATES ONLY]: Removed all lunar-tithi & wrong-date entries!
   var BUILTIN_SAHITYAKAR_55 = [
     // जनवरी
     { m: 1, d: 1,  name: "उदय प्रकाश", era: "1952–", note: "साहित्य अकादमी सम्मानित कवि एवं कथाकार", line: "जो चीज़ें बहुत क़रीब से देखी जाती हैं,\nवे अक्सर अपनी असली शक्ल खो देती हैं।" },
+    { m: 1, d: 1,  name: "राहत इंदौरी", era: "1950–2020", note: "लोकप्रिय शायर एवं मंच-कवि", line: "लगेगी आग तो आएँगे घर कई ज़द में,\nयहाँ पे सिर्फ़ हमारा मकान थोड़ी है।" },
+    { m: 1, d: 1,  name: "श्रीकृष्ण 'सरल'", era: "1919–2000", note: "क्रांतिकारी महाकाव्यों के अमर रचयिता", line: "मैं अमर शहीदों का चारण, उनके गुण गाया करता हूँ,\nजो कर्ज राष्ट्र ने खाया है, मैं उसे चुकाया करता हूँ।" },
     { m: 1, d: 4,  name: "गोपाल दास 'नीरज'", era: "1925–2018", note: "पद्मभूषण महाकवि एवं अमर गीतकार", line: "कारवाँ गुज़र गया, गुबार देखते रहे,\nहम खड़े-खड़े यहाँ, बहार देखते रहे।\nनींद भी खुली न थी कि हाय धूप ढल गई,\nपाँव जब तलक उठे कि ज़िन्दगी फिसल गई।" },
     { m: 1, d: 8,  name: "मोहन राकेश", era: "1925–1972", note: "नई कहानी व आधुनिक हिंदी नाटक के शिखर पुरुष", line: "आषाढ़ का एक दिन फिर मन के आँगन में उतर आया,\nशब्दों की मर्यादा में संवेदना का दीप जलाया।" },
     { m: 1, d: 11, name: "राहुल द्विवेदी 'स्मित'", era: "1987–", note: "कवि एवं संस्थापक — काव्य चौपाल", line: "साँझ की मैं देहरी पर प्राण देकर जा रहा था,\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम।\nशब्द जहाँ संवाद बनें, और भाव जहाँ उत्सव हों,\nमौन की उन घाटियों में गान लेकर आ गये तुम।" },
     { m: 1, d: 12, name: "स्वामी विवेकानन्द", era: "1863–1902", note: "युगद्रष्टा दार्शनिक एवं प्रेरक साहित्यकार", line: "उठो, जागो और तब तक मत रुको,\nजब तक लक्ष्य की प्राप्ति न हो जाए।" },
     { m: 1, d: 13, name: "शमशेर बहादुर सिंह", era: "1911–1993", note: "कवियों के कवि • नई कविता के स्तम्भ", line: "बात बोलेगी, हम नहीं,\nभेद खोलेगी बात ही।" },
     { m: 1, d: 14, name: "कैफ़ी आज़मी", era: "1919–2002", note: "प्रगतिशील शायर एवं गीतकार", line: "कर चले हम फ़िदा जान-ओ-तन साथियो,\nअब तुम्हारे हवाले वतन साथियो।" },
-    { m: 1, d: 15, name: "राहत इंदौरी", era: "1950–2020", note: "लोकप्रिय शायर एवं मंच-कवि", line: "लगेगी आग तो आएँगे घर कई ज़द में,\nयहाँ पे सिर्फ़ हमारा मकान थोड़ी है।" },
     { m: 1, d: 17, name: "जावेद अख़्तर", era: "1945–", note: "पद्मभूषण शायर एवं गीतकार", line: "किधर जाते हैं सब, कोई नहीं जानता,\nमगर एक दीप उम्मीद का हर रात जलता है।" },
-    { m: 1, d: 18, name: "पण्डित जगन्नाथदास 'रत्नाकर'", era: "1866–1932", note: "ब्रजभाषा के श्रेष्ठ आधुनिक महाकवि", line: "भेजे मनभावन के ऊधव के आवन की,\nसुधि ब्रज-गाँवनि मैं पावन जबै लगी।" },
-    { m: 1, d: 21, name: "अमृतलाल नागर", era: "1916–1990", note: "लखनऊ के कालजयी उपन्यासकार (मानस का हंस)", line: "बूँद और समुद्र का यह अद्भुत संगम ही जीवन है,\nजहाँ हर व्यक्ति में सम्पूर्ण समाज धड़कता है।" },
-    { m: 1, d: 24, name: "डॉ० रामकुमार वर्मा", era: "1905–1990", note: "हिंदी एकांकी के जनक एवं छायावादी कवि", line: "दीपदान की ज्योति में त्याग का अमर संदेश है,\nसंस्कृति की रक्षा में ही मानवता का परिवेश है।" },
     { m: 1, d: 30, name: "जयशंकर प्रसाद", era: "1889–1937", note: "छायावाद के प्रवर्तक • कामायनीकार", line: "हिमाद्रि तुंग श्रृंग से प्रबुद्ध शुद्ध भारती,\nस्वयंप्रभा समुज्ज्वला स्वतंत्रता पुकारती।\nअमर्त्य वीर पुत्र हो, दृढ़-प्रतिज्ञ सोच लो,\nप्रशस्त पुण्य पंथ है, बढ़े चलो, बढ़े चलो!" },
     // फ़रवरी
-    { m: 2, d: 1,  name: "रमानाथ अवस्थी", era: "1924–2002", note: "सजल गीतों के अप्रतिम रचनाकार", line: "रात और दिन का यही तो फ़ासला है,\nचाँदनी में भी कोई तन्हा खड़ा है।" },
-    { m: 2, d: 4,  name: "पण्डित भीमसेन / साहित्य स्मरण — नीरज प्रसंग", era: "साहित्य स्मरण", note: "भारतीय वाङ्मय एवं काव्य साधना", line: "शब्द जब संवेदना के दीप बन जलते हैं,\nतब अंधेरे पथ स्वयं ही उजियारे में ढलते हैं।" },
+    { m: 2, d: 2,  name: "चंद्रभूषण त्रिवेदी 'रमई काका'", era: "1915–1982", note: "अवधी लोककाव्य के अमर हास्य-व्यंग्यकार", line: "अवधी की मिठास और गाँव की चौपाल,\nहर पंक्ति में बसता है जीवन का सुर-ताल।" },
     { m: 2, d: 6,  name: "कवि प्रदीप", era: "1915–1998", note: "राष्ट्रकवि एवं दादासाहेब फाल्के सम्मानित गीतकार", line: "ऐ मेरे वतन के लोगो, ज़रा आँख में भर लो पानी,\nजो शहीद हुए हैं उनकी, ज़रा याद करो क़ुरबानी।" },
+    { m: 2, d: 8,  name: "अशोक चक्रधर", era: "1951–", note: "पद्मश्री हास्य-व्यंग्य कवि एवं भाषाविद्", line: "शब्दों की मुस्कान से जब सत्य निखरता है,\nतब हास्य भी गहन दर्शन बन उभरता है।" },
     { m: 2, d: 13, name: "फ़ैज़ अहमद फ़ैज़", era: "1911–1984", note: "प्रसिद्ध क्रांतिकारी शायर", line: "नहीं निगाह में मंज़िल तो जुस्तजू ही सही,\nनहीं विसाल मयस्सर तो आरज़ू ही सही।" },
     { m: 2, d: 15, name: "बशीर बद्र", era: "1935–", note: "पद्मश्री उर्दू ग़ज़लकार", line: "उजाले अपनी यादों के हमारे साथ रहने दो,\nन जाने किस गली में ज़िंदगी की शाम हो जाए।" },
-    { m: 2, d: 17, name: "सूर्यकांत त्रिपाठी 'निराला'", era: "1899–1961", note: "छायावाद के शलाका पुरुष", line: "वर दे, वीणावादिनी वर दे!\nप्रिय स्वतंत्र रव अमृत मंत्र नव भारत में भर दे।\nकाट अंध उर के बंधन स्तर,\nबहा जननि, ज्योतिर्मय निर्झर!" },
     { m: 2, d: 18, name: "कृष्णा सोबती", era: "1925–2019", note: "ज्ञानपीठ सम्मानित कथाकार (ज़िन्दगीनामा)", line: "ज़िन्दगीनामा केवल अक्षरों की कहानी नहीं,\nयह समय और संस्कृति की जीवंत धड़कन है।" },
+    { m: 2, d: 18, name: "वसीम बरेलवी", era: "1940–", note: "सुप्रसिद्ध उर्दू व हिंदी मंचीय शायर", line: "उसूलों पे जहाँ आँच आए टकराना ज़रूरी है,\nजो ज़िंदा हों तो फिर ज़िंदा नज़र आना ज़रूरी है।" },
+    { m: 2, d: 21, name: "सूर्यकांत त्रिपाठी 'निराला'", era: "1899–1961", note: "छायावाद के शलाका पुरुष", line: "वर दे, वीणावादिनी वर दे!\nप्रिय स्वतंत्र रव अमृत मंत्र नव भारत में भर दे।\nकाट अंध उर के बंधन स्तर,\nबहा जननि, ज्योतिर्मय निर्झर!" },
     { m: 2, d: 22, name: "सोहनलाल द्विवेदी", era: "1906–1988", note: "राष्ट्रीय चेतना के महाकवि", line: "लहरों से डर कर नौका पार नहीं होती,\nकोशिश करने वालों की कभी हार नहीं होती।" },
-    { m: 2, d: 24, name: "कविवर रसलीन", era: "1699–1750", note: "रीतिकाल के अमर दोहाकार", line: "अमिय हलाहल मदभरे, सेत स्याम रतनार,\nजियत मरत झुकि झुकि परत, जेहि चितवत इक बार।" },
     // मार्च
     { m: 3, d: 4,  name: "फणीश्वरनाथ 'रेणु'", era: "1921–1977", note: "आंचलिक उपन्यासकार (मैला आँचल)", line: "धरती की सोंधी गंध और लोकजीवन का मर्म ही,\nसच्चे भारतीय साहित्य की आत्मा है।" },
+    { m: 3, d: 4,  name: "रामनरेश त्रिपाठी", era: "1889–1962", note: "स्वच्छंदतावादी हिंदी महाकवि", line: "हे प्रभु आनंददाता ज्ञान हमको दीजिए,\nशीघ्र सारे दुर्गुणों को दूर हमसे कीजिए।" },
     { m: 3, d: 7,  name: "सच्चिदानंद हीरानंद वात्स्यायन 'अज्ञेय'", era: "1911–1987", note: "ज्ञानपीठ सम्मानित • प्रयोगवाद के प्रवर्तक", line: "यह दीप अकेला स्नेह भरा,\nहै गर्व भरा मदमाता, पर इसको भी पंक्ति को दे दो।" },
     { m: 3, d: 8,  name: "साहिर लुधियानवी", era: "1921–1980", note: "प्रसिद्ध शायर एवं फ़िल्म गीतकार", line: "मैं पल दो पल का शायर हूँ,\nपल दो पल मेरी कहानी है।" },
-    { m: 3, d: 10, name: "अदम गोंडवी", era: "1947–2011", note: "जनचेतना के निर्भीक हिंदी ग़ज़लकार", line: "तुम्हारी फ़ाइलों में गाँव का मौसम गुलाबी है,\nमगर ये आँकड़े झूठे हैं ये दावा किताबी है।" },
-    { m: 3, d: 18, name: "रफ़ीक शादानी", era: "1934–2010", note: "अवधी व उर्दू के लोक-व्यंग्यकार", line: "हँसी-हँसी में समाज की सच्चाई कह जाना,\nयही तो सच्चे लोककवि की पहचान है।" },
-    { m: 3, d: 22, name: "जगदीश गुप्त", era: "1924–2001", note: "नई कविता आंदोलन के प्रमुख स्तम्भ", line: "सच हम नहीं, सच तुम नहीं,\nसच है सतत संघर्ष ही।" },
+    { m: 3, d: 17, name: "रामावतार त्यागी", era: "1925–1985", note: "समर्पण और राष्ट्रप्रेम के अमर कवि", line: "मन समर्पित, तन समर्पित और यह जीवन समर्पित,\nचाहता हूँ देश की धरती, तुझे कुछ और भी दूँ!" },
     { m: 3, d: 26, name: "महादेवी वर्मा", era: "1907–1987", note: "ज्ञानपीठ सम्मानित • आधुनिक मीरा", line: "मैं नीर भरी दुख की बदली!\nपरिचय इतना इतिहास यही,\nउमड़ी कल थी मिट आज चली!" },
     { m: 3, d: 29, name: "भवानीप्रसाद मिश्र", era: "1913–1985", note: "गांधीवादी सहज-कविता के शिल्पी", line: "जी हाँ हुज़ूर, मैं गीत बेचता हूँ,\nमैं तरह-तरह के गीत बेचता हूँ।" },
     // अप्रैल
@@ -41870,53 +41897,47 @@ window.addEventListener("beforeunload", function() {
     { m: 4, d: 4,  name: "माखनलाल चतुर्वेदी", era: "1889–1968", note: "एक भारतीय आत्मा • प्रथम साहित्य अकादमी विजेता", line: "चाह नहीं मैं सुरबाला के गहनों में गूँथा जाऊँ,\nमुझे तोड़ लेना वनमाली, उस पथ पर देना तुम फेंक,\nमातृभूमि पर शीश चढ़ाने, जिस पथ जावें वीर अनेक!" },
     { m: 4, d: 9,  name: "महापण्डित राहुल सांकृत्यायन", era: "1893–1963", note: "हिंदी यात्रा-साहित्य के पितामह", line: "सैर कर दुनिया की ग़ाफ़िल, ज़िन्दगानी फिर कहाँ,\nज़िन्दगानी गर रही तो नौजवानी फिर कहाँ।" },
     { m: 4, d: 15, name: "अयोध्यासिंह उपाध्याय 'हरिऔध'", era: "1865–1947", note: "खड़ी बोली के प्रथम महाकाव्य 'प्रियप्रवास' के रचयिता", line: "दिवस का अवसान समीप था,\nगगन था कुछ लोहित हो चला।\nतरु-शिखा पर थी अब राजती,\nकमलिनी-कुल-वल्लभ की प्रभा।" },
-    { m: 4, d: 16, name: "चंद्रभूषण त्रिवेदी 'रमई काका'", era: "1915–1982", note: "अवधी लोककाव्य के अमर हास्य-व्यंग्यकार", line: "अवधी की मिठास और गाँव की चौपाल,\nहर पंक्ति में बसता है जीवन का सुर-ताल।" },
-    { m: 4, d: 20, name: "गोपाल सिंह नेपाली", era: "1911–1963", note: "प्रकृति व राष्ट्रप्रेम के ओजस्वी गीतकार", line: "मेरा धन है स्वाधीन कलम,\nलिखता हूँ मैं आज़ाद ग़ज़ल।" },
-    { m: 4, d: 28, name: "सुदामा पाण्डेय 'धूमिल'", era: "1936–1975", note: "साठोत्तरी कविता के क्रांतिकारी स्वर", line: "कविता भाषा में आदमी होने की तमीज़ है।" },
     // मई
+    { m: 5, d: 4,  name: "बालस्वरूप राही", era: "1936–", note: "हिंदी नवगीत एवं बाल साहित्य के वरिष्ठ कवि", line: "जो निगाहों से बयाँ हो जाए वह एहसास हूँ,\nमैं तुम्हारे गीत का सबसे मधुर मधुमास हूँ।" },
     { m: 5, d: 7,  name: "गुरुदेव रवीन्द्रनाथ टैगोर", era: "1861–1941", note: "नोबेल पुरस्कार विजेता विश्वकवि", line: "यदि तोर डाक शुने केउ ना आसे,\nतबे एकला चलो रे!" },
     { m: 5, d: 15, name: "आचार्य महावीरप्रसाद द्विवेदी", era: "1864–1938", note: "द्विवेदी युग के प्रवर्तक एवं सरस्वती संपादक", line: "ज्ञान-राशि के संचित कोष का ही नाम साहित्य है।" },
-    { m: 5, d: 16, name: "महाकवि रसखान", era: "1548–1628", note: "कृष्णभक्ति के अनुपम सवैयाकार", line: "मानुष हौं तो वही रसखानि, बसौं ब्रज गोकुल गाँव के ग्वारन,\nजो पसु हौं तो कहा बस मेरो, चरौं नित नंद की धेनु मँझारन।" },
     { m: 5, d: 18, name: "उदय प्रताप सिंह", era: "1932–", note: "वरिष्ठ हिंदी गीतकार एवं मंच-कवि", line: "न तेरा है न मेरा है, यह हिन्दुस्तान सबका है,\nनहीं समझी गई ये बात तो नुक़सान सबका है।" },
     { m: 5, d: 20, name: "सुमित्रानंदन पंत", era: "1900–1977", note: "प्रकृति के सुकुमार कवि • प्रथम हिंदी ज्ञानपीठ विजेता", line: "छोड़ द्रुमों की मृदु छाया,\nतोड़ प्रकृति से भी माया,\nबाले! तेरे बाल-जाल में कैसे उलझा दूँ लोचन?" },
     { m: 5, d: 21, name: "शरद जोशी", era: "1931–1991", note: "हिंदी व्यंग्य साहित्य के शिखर पुरुष", line: "व्यंग्य केवल हँसाने की कला नहीं,\nवह समय के सच को आईना दिखाने का साहस है।" },
     { m: 5, d: 29, name: "कन्हैयालाल मिश्र 'प्रभाकर'", era: "1906–1995", note: "श्रेष्ठ ललित निबंधकार एवं पत्रकार", line: "ज़िन्दगी मुस्कुराई तब, जब कलम ने सत्य का हाथ थामा।" },
     // जून
-    { m: 6, d: 1,  name: "डॉ० कुँवर बेचैन", era: "1942–2021", note: "गीत व ग़ज़ल के अद्वितीय हस्ताक्षर", line: "नदी की धार से हटकर किनारे पर न जा बैठो,\nभँवर से जूझने का हौसला हर पल नया रखो।" },
     { m: 6, d: 10, name: "अनीता सिन्हा 'बालमन'", era: "1958–", note: "वरिष्ठ बाल साहित्यकार • काव्य चौपाल परिवार", line: "तितली के पर रंग रँगीले, बच्चों का मन पावन है,\nबाल-साहित्य की हर पंक्ति में खुशियों का ही सावन है।" },
-    { m: 6, d: 14, name: "संत कबीरदास", era: "1398–1518", note: "निर्गुण भक्तिधारा के युगप्रवर्तक महाकवि", line: "कबिरा खड़ा बाज़ार में, माँगे सबकी ख़ैर,\nना काहू से दोस्ती, ना काहू से बैर।\nपोथी पढ़ि पढ़ि जग मुआ, पंडित भया न कोय,\nढाई आखर प्रेम का, पढ़े सो पंडित होय।" },
     { m: 6, d: 27, name: "बंकिमचंद्र चट्टोपाध्याय", era: "1838–1894", note: "राष्ट्रगीत 'वन्दे मातरम्' के अमर रचयिता", line: "वन्दे मातरम्! सुजलां सुफलां मलयजशीतलाम्,\nशस्यश्यामलां मातरम्!" },
     { m: 6, d: 30, name: "बाबा नागार्जुन", era: "1911–1998", note: "जनचेतना के महाकवि एवं यात्री", line: "कई दिनों तक चूल्हा रोया, चक्की रही उदास,\nकई दिनों तक कानी कुतिया सोई उनके पास।\nदाने आए घर के अंदर कई दिनों के बाद,\nचमक उठी घर भर की आँखें कई दिनों के बाद!" },
     // जुलाई
-    { m: 7, d: 1,  name: "डॉ० कुँवर बेचैन स्मरण / डॉ० राही मासूम रज़ा", era: "1927–1992", note: "प्रख्यात कथाकार एवं गीतकार", line: "मैं समय हूँ, जो हर युग की गाथा अपने शब्दों में सँजोता हूँ।" },
+    { m: 7, d: 1,  name: "डॉ० कुँवर बेचैन", era: "1942–2021", note: "गीत व ग़ज़ल के अद्वितीय हस्ताक्षर", line: "नदी की धार से हटकर किनारे पर न जा बैठो,\nभँवर से जूझने का हौसला हर पल नया रखो।" },
     { m: 7, d: 7,  name: "चंद्रधर शर्मा 'गुलेरी'", era: "1883–1922", note: "'उसने कहा था' के अमर कथाकार", line: "तेरी कुड़माई हो गई? — हिंदी कहानी का सबसे मार्मिक स्वर।" },
-    { m: 7, d: 10, name: "अशोक चक्रधर", era: "1951–", note: "पद्मश्री हास्य-व्यंग्य कवि एवं भाषाविद्", line: "शब्दों की मुस्कान से जब सत्य निखरता है,\nतब हास्य भी गहन दर्शन बन उभरता है।" },
-    { m: 7, d: 14, name: "नामवर सिंह", era: "1926–2019", note: "हिंदी आलोचना के शिखर पुरुष", line: "दूसरी परंपरा की खोज ही साहित्य को जीवंत बनाती है।" },
-    { m: 7, d: 19, name: "केदारनाथ सिंह", era: "1934–2018", note: "ज्ञानपीठ सम्मानित हिंदी कवि", line: "जाना कि सबसे ख़तरनाक चीज़ है,\nएक सुंदर शब्द का अनसुना रह जाना।" },
-    { m: 7, d: 20, name: "श्याम नारायण पाण्डेय", era: "1907–1991", note: "वीर रस के महाकवि ('हल्दीघाटी' रचयिता)", line: "रणबीच चौकड़ी भर-भर कर, चेतक बन गया निराला था,\nराणाप्रताप के घोड़े से, पड़ गया हवा का पाला था!" },
-    { m: 7, d: 24, name: "वसीम बरेलवी", era: "1940–", note: "सुप्रसिद्ध उर्दू व हिंदी मंचीय शायर", line: "उसूलों पे जहाँ आँच आए टकराना ज़रूरी है,\nजो ज़िंदा हों तो फिर ज़िंदा नज़र आना ज़रूरी है।" },
+    { m: 7, d: 7,  name: "केदारनाथ सिंह", era: "1934–2018", note: "ज्ञानपीठ सम्मानित हिंदी कवि", line: "जाना कि सबसे ख़तरनाक चीज़ है,\nएक सुंदर शब्द का अनसुना रह जाना।" },
+    { m: 7, d: 28, name: "नामवर सिंह", era: "1926–2019", note: "हिंदी आलोचना के शिखर पुरुष", line: "दूसरी परंपरा की खोज ही साहित्य को जीवंत बनाती है।" },
     { m: 7, d: 29, name: "सुरेन्द्र शर्मा", era: "1945–", note: "पद्मश्री हास्य कवि", line: "चार लाइना सुना रया हूँ — जीवन में हँसी का दीप जलाए रखिए।" },
     { m: 7, d: 31, name: "उपन्यास सम्राट मुंशी प्रेमचंद", era: "1880–1936", note: "कथा सम्राट (गोदान, गबन, मानसरोवर)", line: "साहित्य राजनीति के आगे चलने वाली मशाल है,\nजो समाज को सत्य, करुणा और समता का मार्ग दिखाती है।" },
     // अगस्त
     { m: 8, d: 3,  name: "राष्ट्रकवि मैथिलीशरण गुप्त", era: "1886–1964", note: "साकेत व भारत-भारती के अमर रचयिता", line: "नर हो, न निराश करो मन को,\nकुछ काम करो, कुछ काम करो!\nजग में रह कर कुछ नाम करो,\nयह जन्म हुआ किस अर्थ अहो!" },
     { m: 8, d: 5,  name: "शिवमंगल सिंह 'सुमन'", era: "1915–2002", note: "पद्मभूषण ओजस्वी गीतकार", line: "क्या हार में क्या जीत में, किंचित नहीं भयभीत मैं,\nकर्तव्य पथ पर जो भी मिला, यह भी सही वह भी सही!\nवरदान नहीं माँगूँगा, हो कुछ पर हार नहीं मानूँगा!" },
     { m: 8, d: 8,  name: "भीष्म साहनी", era: "1915–2003", note: "पद्मभूषण कथाकार ('तमस' रचयिता)", line: "मानवीय संवेदना ही साहित्य का सबसे बड़ा धर्म है।" },
-    { m: 8, d: 15, name: "स्वतंत्रता दिवस विशेष — भारतेंदु व राष्ट्रकाव्य", era: "15 अगस्त", note: "स्वाधीनता काव्य स्मरण", line: "विजयी विश्व तिरंगा प्यारा,\nझण्डा ऊँचा रहे हमारा!" },
+    { m: 8, d: 11, name: "गोपाल सिंह नेपाली", era: "1911–1963", note: "प्रकृति व राष्ट्रप्रेम के ओजस्वी गीतकार", line: "मेरा धन है स्वाधीन कलम,\nलिखता हूँ मैं आज़ाद ग़ज़ल।" },
     { m: 8, d: 16, name: "सुभद्रा कुमारी चौहान", era: "1904–1948", note: "वीर रस की अमर कवयित्री", line: "बुंदेले हरबोलों के मुँह हमने सुनी कहानी थी,\nखूब लड़ी मर्दानी वह तो झाँसी वाली रानी थी!" },
+    { m: 8, d: 17, name: "अमृतलाल नागर", era: "1916–1990", note: "लखनऊ के कालजयी उपन्यासकार (मानस का हंस)", line: "बूँद और समुद्र का यह अद्भुत संगम ही जीवन है,\nजहाँ हर व्यक्ति में सम्पूर्ण समाज धड़कता है।" },
     { m: 8, d: 18, name: "गुलज़ार", era: "1934–", note: "ज्ञानपीठ व ऑस्कर सम्मानित कवि एवं गीतकार", line: "आपकी आँखों में कुछ महके हुए से राज़ हैं,\nआपसे भी ख़ूबसूरत आपके अंदाज़ हैं।" },
     { m: 8, d: 19, name: "आचार्य हजारीप्रसाद द्विवेदी", era: "1907–1979", note: "पद्मभूषण निबंधकार व साहित्य इतिहासकार", line: "अशोक का वृक्ष आज भी उसी मौज में है,\nजिसमें आज से दो हज़ार वर्ष पहले था।" },
     { m: 8, d: 20, name: "त्रिलोचन शास्त्री", era: "1917–2007", note: "सॉनेट के शिल्पी एवं प्रगतिशील कवि", line: "मुझे जगत जीवन का प्रेमी बना रहा है प्यार तुम्हारा।" },
     { m: 8, d: 22, name: "हरिशंकर परसाई", era: "1924–1995", note: "हिंदी व्यंग्य के युगप्रवर्तक", line: "सच्चा व्यंग्य जीवन से साक्षात्कार करता है और विसंगतियों को उजागर करता है।" },
     { m: 8, d: 28, name: "फ़िराक़ गोरखपुरी", era: "1896–1982", note: "ज्ञानपीठ सम्मानित महान शायर", line: "सर में सौदा भी नहीं, दिल में तमन्ना भी नहीं,\nलेकिन इस तर्क-ए-मोहब्बत का भरोसा भी नहीं।" },
-    { m: 8, d: 29, name: "भगवतीचरण वर्मा", era: "1903–1981", note: "पद्मभूषण कवि एवं उपन्यासकार ('चित्रलेखा')", line: "हम दीवानों की क्या हस्ती, हैं आज यहाँ कल वहाँ चले,\nमस्ती का आलम साथ चला, हम धूल उड़ाते जहाँ चले!" },
+    { m: 8, d: 30, name: "भगवतीचरण वर्मा", era: "1903–1981", note: "पद्मभूषण कवि एवं उपन्यासकार ('चित्रलेखा')", line: "हम दीवानों की क्या हस्ती, हैं आज यहाँ कल वहाँ चले,\nमस्ती का आलम साथ चला, हम धूल उड़ाते जहाँ चले!" },
     { m: 8, d: 30, name: "गीतकार शैलेंद्र", era: "1923–1966", note: "जनमन के अमर हिंदी गीतकार", line: "जीना इसी का नाम है — किसी की मुस्कुराहटों पे हो निसार,\nकिसी का दर्द मिल सके तो ले उधार!" },
     { m: 8, d: 31, name: "अमृता प्रीतम", era: "1919–2005", note: "ज्ञानपीठ सम्मानित कवयित्री एवं कथाकार", line: "अज्ज आखां वारिस शाह नूँ, कित्थों क़ब्रां विच्चों बोल।" },
     // सितम्बर
     { m: 9, d: 1,  name: "दुष्यंत कुमार", era: "1933–1975", note: "हिंदी ग़ज़ल के युगप्रवर्तक महाकवि", line: "हो गई है पीर पर्वत-सी पिघलनी चाहिए,\nइस हिमालय से कोई गंगा निकलनी चाहिए।\nमेरे सीने में नहीं तो तेरे सीने में सही,\nहो कहीं भी आग, लेकिन आग जलनी चाहिए!" },
+    { m: 9, d: 1,  name: "डॉ० राही मासूम रज़ा", era: "1927–1992", note: "प्रख्यात कथाकार एवं गीतकार", line: "मैं समय हूँ, जो हर युग की गाथा अपने शब्दों में सँजोता हूँ।" },
     { m: 9, d: 4,  name: "सियारामशरण गुप्त", era: "1895–1963", note: "करुणा व गांधीवादी चेतना के कवि", line: "एक फूल की चाह में मानवता का अमर स्पंदन बसता है।" },
     { m: 9, d: 9,  name: "भारतेन्दु हरिश्चन्द्र", era: "1850–1885", note: "आधुनिक हिंदी साहित्य के पितामह", line: "निज भाषा उन्नति अहै, सब उन्नति को मूल,\nबिन निज भाषा-ज्ञान के, मिटत न हिय को सूल।" },
-    { m: 9, d: 14, name: "हिंदी दिवस विशेष — राष्ट्रभाषा वंदना", era: "14 सितम्बर", note: "हिंदी भाषा उत्सव", line: "जन-जन की भाषा है हिंदी, भारत की आशा है हिंदी,\nजिसने पूरे देश को जोड़े रखा है, वह मज़बूत धागा है हिंदी!" },
     { m: 9, d: 15, name: "सर्वेश्वरदयाल सक्सेना", era: "1927–1983", note: "तीसरा सप्तक के प्रमुख हिंदी कवि", line: "लीक पर वे चलें जिनके चरण दुर्बल और हारे हैं,\nहमें तो जो हमारी यात्रा से बने ऐसे अनिर्मित पंथ प्यारे हैं।" },
+    { m: 9, d: 15, name: "डॉ० रामकुमार वर्मा", era: "1905–1990", note: "हिंदी एकांकी के जनक एवं छायावादी कवि", line: "दीपदान की ज्योति में त्याग का अमर संदेश है,\nसंस्कृति की रक्षा में ही मानवता का परिवेश है।" },
     { m: 9, d: 18, name: "काका हाथरसी", era: "1906–1995", note: "पद्मश्री हास्यरस सम्राट", line: "अंतरपट में खोजिए, छिपा हुआ है खोट,\nमिल जाएगी आपको, बिल्कुल सही रिपोर्ट!" },
     { m: 9, d: 19, name: "कुँवर नारायण", era: "1927–2017", note: "ज्ञानपीठ सम्मानित कवि ('आत्मजयी')", line: "कविता एक खेल है बच्चों के बहाने,\nबाहर भीतर यह घर वह घर सब घर एक कर देने के माने।" },
     { m: 9, d: 23, name: "राष्ट्रकवि रामधारी सिंह 'दिनकर'", era: "1908–1974", note: "ज्ञानपीठ सम्मानित • ओज व पौरुष के महाकवि", line: "सच है, विपत्ति जब आती है, कायर को ही दहलाती है,\nसूरमा नहीं विचलित होते, क्षण एक नहीं धीरज खोते।\nविघ्नों को गले लगाते हैं, काँटों में राह बनाते हैं!" },
@@ -41925,20 +41946,17 @@ window.addEventListener("beforeunload", function() {
     { m: 10, d: 4,  name: "आचार्य रामचंद्र शुक्ल", era: "1884–1941", note: "हिंदी साहित्य के इतिहासकार व महाआलोचक", line: "प्रत्येक देश का साहित्य वहाँ की जनता की चित्तवृत्ति का संचित प्रतिबिंब होता है।" },
     { m: 10, d: 10, name: "रामविलास शर्मा", era: "1912–2000", note: "प्रख्यात आलोचक एवं भाषाविद्", line: "जातीय संस्कृति और लोकभाषा की जड़ों में ही साहित्य की शक्ति निहित है।" },
     { m: 10, d: 12, name: "निदा फ़ाज़ली", era: "1938–2016", note: "पद्मश्री शायर एवं दोहाकार", line: "कभी किसी को मुकम्मल जहाँ नहीं मिलता,\nकहीं ज़मीन तो कहीं आसमाँ नहीं मिलता।" },
-    { m: 10, d: 15, name: "गोस्वामी तुलसीदास", era: "1532–1623", note: "श्रीरामचरितमानस के अमर महाकवि", line: "सिया राम मय सब जग जानी,\nकरउँ प्रनाम जोरि जुग पानी।\nपरहित सरिस धर्म नहिं भाई,\nपरपीड़ा सम नहिं अधमाई।" },
-    { m: 10, d: 20, name: "मीराबाई", era: "1498–1547", note: "कृष्णप्रेम की अमर संत कवयित्री", line: "पायो जी मैंने राम रतन धन पायो,\nवस्तु अमोलिक दी मेरे सतगुरु, किरपा कर अपनायो।" },
-    { m: 10, d: 25, name: "महाकवि सूरदास", era: "1478–1583", note: "वात्सल्य रस के सम्राट ('सूरसागर')", line: "मैया मोरी मैं नहिं माखन खायो,\nभोर भयो गैयन के पाछे मधुबन मोहिं पठायो।" },
+    { m: 10, d: 22, name: "अदम गोंडवी", era: "1947–2011", note: "जनचेतना के निर्भीक हिंदी ग़ज़लकार", line: "तुम्हारी फ़ाइलों में गाँव का मौसम गुलाबी है,\nमगर ये आँकड़े झूठे हैं ये दावा किताबी है।" },
     // नवम्बर
     { m: 11, d: 5,  name: "ओमप्रकाश 'आदित्य'", era: "1936–2009", note: "छंदबद्ध हास्य-व्यंग्य के लोकप्रिय कवि", line: "इधर भी गधे हैं, उधर भी गधे हैं — व्यंग्य में भी छंद की साधना अद्भुत थी।" },
+    { m: 11, d: 8,  name: "रमानाथ अवस्थी", era: "1924–2002", note: "सजल गीतों के अप्रतिम रचनाकार", line: "रात और दिन का यही तो फ़ासला है,\nचाँदनी में भी कोई तन्हा खड़ा है।" },
     { m: 11, d: 9,  name: "अल्लामा इक़बाल", era: "1877–1938", note: "सारे जहाँ से अच्छा के अमर शायर", line: "सारे जहाँ से अच्छा हिन्दोस्ताँ हमारा,\nहम बुलबुलें हैं इसकी ये गुलसिताँ हमारा।" },
+    { m: 11, d: 9,  name: "सुदामा पाण्डेय 'धूमिल'", era: "1936–1975", note: "साठोत्तरी कविता के क्रांतिकारी स्वर", line: "कविता भाषा में आदमी होने की तमीज़ है।" },
     { m: 11, d: 13, name: "गजानन माधव 'मुक्तिबोध'", era: "1917–1964", note: "अँधेरे में व चाँद का मुँह टेढ़ा है के महाकवि", line: "अब अभिव्यक्ति के सारे ख़तरे उठाने ही होंगे,\nतोड़ने होंगे ही मठ और गढ़ सब!" },
-    { m: 11, d: 15, name: "महाकवि बिहारी", era: "1595–1663", note: "गागर में सागर भरने वाले सतसईकार", line: "सतसैया के दोहरे, ज्यों नावक के तीर,\nदेखन में छोटे लगें, घाव करें गंभीर।" },
-    { m: 11, d: 17, name: "रामावतार त्यागी", era: "1925–1985", note: "समर्पण और राष्ट्रप्रेम के अमर कवि", line: "मन समर्पित, तन समर्पित और यह जीवन समर्पित,\nचाहता हूँ देश की धरती, तुझे कुछ और भी दूँ!" },
     { m: 11, d: 26, name: "मुनव्वर राना", era: "1952–2024", note: "साहित्य अकादमी सम्मानित शायर ('माँ')", line: "किसी को घर मिला हिस्से में या कोई दुकाँ आई,\nमैं घर में सब से छोटा था मेरे हिस्से में माँ आई।" },
     { m: 11, d: 27, name: "हरिवंशराय बच्चन", era: "1907–2003", note: "हालावाद के प्रवर्तक • मधुशाला के रचयिता", line: "मृदु भावों के अंगूरों की आज बना लाया हाला,\nप्रियतम, अपने ही हाथों से आज पिलाऊँगा प्याला।\nअग्निपथ! अग्निपथ! अग्निपथ! तू न थकेगा कभी, तू न थमेगा कभी!" },
     // दिसम्बर
     { m: 12, d: 3,  name: "यशपाल", era: "1903–1976", note: "पद्मभूषण क्रांतिकारी उपन्यासकार ('झूठा सच')", line: "सत्य की खोज ही कथाकार की सबसे बड़ी प्रतिबद्धता है।" },
-    { m: 12, d: 4,  name: "रामनरेश त्रिपाठी", era: "1889–1962", note: "स्वच्छंदतावादी हिंदी महाकवि", line: "हे प्रभु आनंददाता ज्ञान हमको दीजिए,\nशीघ्र सारे दुर्गुणों को दूर हमसे कीजिए।" },
     { m: 12, d: 5,  name: "जोश मलीहाबादी", era: "1898–1982", note: "शायर-ए-इंक़लाब (मलीहाबाद, लखनऊ)", line: "काम है मेरा तग़य्युर, नाम है मेरा शबाब,\nमेरा नारा इंक़लाब-ओ-इंक़लाब-ओ-इंक़लाब!" },
     { m: 12, d: 8,  name: "बालकृष्ण शर्मा 'नवीन'", era: "1897–1960", note: "राष्ट्रीय व ओजस्वी काव्यधारा के महाकवि", line: "कवि, कुछ ऐसी तान सुनाओ, जिससे उथल-पुथल मच जाए,\nएक हिलोर इधर से आए, एक हिलोर उधर से आए!" },
     { m: 12, d: 9,  name: "रघुवीर सहाय", era: "1929–1990", note: "साहित्य अकादमी सम्मानित हिंदी कवि", line: "राष्ट्रगीत में भला कौन वह भारत-भाग्य-विधाता है,\nफटा सुथन्ना पहने जिसका गुन हरचरना गाता है।" },
@@ -41946,9 +41964,6 @@ window.addEventListener("beforeunload", function() {
     { m: 12, d: 25, name: "अटल बिहारी वाजपेयी", era: "1924–2018", note: "भारत रत्न • युगद्रष्टा जनकवि", line: "हार नहीं मानूँगा, रार नई ठानूँगा,\nकाल के कपाल पे लिखता मिटाता हूँ,\nगीत नया गाता हूँ!" },
     { m: 12, d: 25, name: "धर्मवीर भारती", era: "1926–1997", note: "पद्मश्री कवि एवं लेखक ('अंधा युग', 'गुनाहों का देवता')", line: "कनुप्रिया की हर पंक्ति में प्रेम, करुणा और इतिहास का अद्भुत संवाद है।" },
     { m: 12, d: 27, name: "मिर्ज़ा ग़ालिब", era: "1797–1869", note: "उर्दू शायरी के सर्वकालिक सम्राट", line: "हज़ारों ख़्वाहिशें ऐसी कि हर ख़्वाहिश पे दम निकले,\nबहुत निकले मेरे अरमान लेकिन फिर भी कम निकले।" },
-    { m: 12, d: 28, name: "बालस्वरूप राही", era: "1936–", note: "हिंदी नवगीत एवं बाल साहित्य के वरिष्ठ कवि", line: "जो निगाहों से बयाँ हो जाए वह एहसास हूँ,\nमैं तुम्हारे गीत का सबसे मधुर मधुमास हूँ।" },
-    { m: 12, d: 30, name: "श्रीकृष्ण 'सरल'", era: "1919–2000", note: "क्रांतिकारी महाकाव्यों के अमर रचयिता", line: "मैं अमर शहीदों का चारण, उनके गुण गाया करता हूँ,\nजो कर्ज राष्ट्र ने खाया है, मैं उसे चुकाया करता हूँ।" },
-    { m: 12, d: 31, name: "मीर तक़ी 'मीर'", era: "1723–1810", note: "ख़ुदा-ए-सुख़न • उर्दू शायरी के शिखर पुरुष", line: "पत्ता-पत्ता बूटा-बूटा हाल हमारा जाने है,\nजाने न जाने गुल ही न जाने बाग़ तो सारा जाने है।" },
     { m: 12, d: 31, name: "श्रीलाल शुक्ल", era: "1925–2011", note: "ज्ञानपीठ सम्मानित व्यंग्य उपन्यासकार ('राग दरबारी')", line: "राग दरबारी की हर पंक्ति व्यवस्था पर पैना साहित्यिक कटाक्ष है।" }
   ];
 
@@ -41985,23 +42000,37 @@ window.addEventListener("beforeunload", function() {
     var aliases = monthAliases[(targetMonth - 1)] || [];
     var dayRe = new RegExp("(^|[^0-9])0?" + String(targetDay) + "([^0-9]|$)");
 
-    // 1. Named month check (Hindi traditional/modern or English)
-    for (var i = 0; i < aliases.length; i++) {
-      if (s.indexOf(aliases[i]) !== -1) {
-        if (dayRe.test(s)) return true;
+    // [v268 STRICT ZERO-FALSE-BIRTHDAY DATE MATCHER]: Early return on ISO & named-month checks so YYYY-MM-DD NEVER falls through to DD-MM!
+    var isoM = s.match(/(?:^|[^0-9])(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})(?:[^0-9]|$)/);
+    if (isoM) {
+      return parseInt(isoM[2], 10) === targetMonth && parseInt(isoM[3], 10) === targetDay;
+    }
+
+    // 1. Named month check (Hindi traditional/modern or English) — strip 4-digit years before day match!
+    var sNoYear = s.replace(/(?:^|[^0-9])\d{4}(?:[^0-9]|$)/g, " ");
+    var anyMonthHit = false;
+    for (var mi = 0; mi < monthAliases.length; mi++) {
+      var mList = monthAliases[mi];
+      for (var mj = 0; mj < mList.length; mj++) {
+        var al = mList[mj];
+        var hitAl = /^[a-z]+$/.test(al)
+          ? (new RegExp("(?:^|[^a-z])" + al + "(?:[^a-z]|$)").test(sNoYear))
+          : (sNoYear.indexOf(al) !== -1);
+        if (hitAl) {
+          anyMonthHit = true;
+          if (mi === (targetMonth - 1) && dayRe.test(sNoYear)) return true;
+        }
       }
     }
+    if (anyMonthHit) return false;
 
-    // 2. Numeric YYYY-MM-DD (ISO format)
-    var isoM = s.match(/(\d{4})[\-\/\.](\d{1,2})[\-\/\.](\d{1,2})/);
-    if (isoM) {
-      if (parseInt(isoM[2], 10) === targetMonth && parseInt(isoM[3], 10) === targetDay) return true;
-    }
-
-    // 3. Numeric DD/MM or DD-MM-YYYY or DD.MM.YYYY (Indian standard)
+    // 2. Numeric DD/MM or DD-MM-YYYY or DD.MM.YYYY (Indian standard)
     var indM = s.match(/(?:^|[^0-9])(\d{1,2})[\-\/\.](\d{1,2})(?:[\-\/\.](\d{2,4}))?(?:[^0-9]|$)/);
     if (indM) {
-      if (parseInt(indM[1], 10) === targetDay && parseInt(indM[2], 10) === targetMonth) return true;
+      var pD = parseInt(indM[1], 10), pM = parseInt(indM[2], 10);
+      if (pD >= 1 && pD <= 31 && pM >= 1 && pM <= 12) {
+        return pD === targetDay && pM === targetMonth;
+      }
     }
 
     return false;
@@ -42065,36 +42094,35 @@ window.addEventListener("beforeunload", function() {
           line: kcPickBestPoetLinesForCard(pt),
           photo: photoUrl,
           city: pt.city || "",
-          isMember: true, isTributeDeath: isLate, isTodaySpecial: true
+          death: isLate ? String(pt.death).trim() : "",
+          isMember: true, isTributeDeath: false, isDeceasedLegend: isLate, isTodaySpecial: true
         });
       }
     });
 
-    // 2. All custom + 100+ built-in Hindi Literature Greats (today's birthdays FIRST!)
+    // 2. [v268 STRICT TODAY-ONLY JAYANTI]: Return ONLY genuinely matching TODAY'S birthdays/jayantis/punyatithis — NEVER append wrong-date poets!
     var fullDb = (state.customSahityakars || []).concat(BUILTIN_SAHITYAKAR_55);
-    var others = [];
     fullDb.forEach(function(item) {
       if (!item || !item.name) return;
+      var isToday = (Number(item.m) === m && Number(item.d) === d);
+      if (!isToday) return;
       var nmKey = String(item.name).trim();
       if (seenNames.has(nmKey)) return;
       seenNames.add(nmKey);
-      var isToday = (Number(item.m) === m && Number(item.d) === d);
-      var entry = {
+      var isDeceasedEra = /\b(?:1[4-9]|20)\d{2}\s*[–-]\s*(?:1[4-9]|20)\d{2}\b/.test(String(item.era || ""));
+      todayPriority.push({
         name: item.name,
-        sub: (item.note || "साहित्यकार विशेष") + (item.era ? (" • " + item.era) : ""),
+        sub: (item.note || "साहित्यकार जयंती विशेष") + (item.era ? (" • " + item.era) : ""),
         line: item.line || "साहित्य समाज का दीपस्तंभ है।",
         photo: "",
         isMember: false,
-        isFeaturedTribute: !isToday,
-        isTodaySpecial: isToday
-      };
-      if (isToday) todayPriority.push(entry);
-      else others.push(entry);
+        isTributeDeath: false,
+        isDeceasedLegend: isDeceasedEra,
+        isTodaySpecial: true
+      });
     });
 
-    var shift = others.length ? ((m * 31 + d) % others.length) : 0;
-    var rotatedOthers = others.slice(shift).concat(others.slice(0, shift));
-    return todayPriority.concat(rotatedOthers);
+    return todayPriority;
   };
 
   var _kcTodayBdayCountCache = -1;
@@ -42105,7 +42133,8 @@ window.addEventListener("beforeunload", function() {
     if (!list.length) return;
     var cur = list[((jayantiIndex % list.length) + list.length) % list.length] || list[0];
     var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";
-    var txt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *") +
+    var _isLegW = !!(cur.isDeceasedLegend || /\b(?:1[4-9]|20)\d{2}\s*[–-]\s*(?:1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+    var txt = (cur.isTributeDeath ? "🕯️ पुण्यतिथि पर भावपूर्ण श्रद्धांजलि — *" : (_isLegW ? "🪔 जन्म-जयंती पर सादर नमन — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *")) +
       cur.name + "*\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\n📱 सीधे काव्य चौपाल ऐप पर जुड़ें:\n" + appUrl;
     window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
   };
@@ -42114,7 +42143,25 @@ window.addEventListener("beforeunload", function() {
     var wrap = document.getElementById("daily-jayanti-wrap");
     if (!wrap) return;
     var list = window.getTodaySahityakarBirthdays();
-    if (!list.length) { wrap.innerHTML = ""; return; }
+    if (!list.length) {
+      var dfb0 = document.getElementById("kc-daily-folder-badge");
+      var sfl0 = document.getElementById("kc-sub-jayanti-lbl");
+      if (dfb0 && dfb0.textContent.indexOf("आज जन्मदिन") !== -1) dfb0.textContent = "🪔 आज विशेष";
+      if (sfl0) sfl0.textContent = "🪔 आज की साहित्यकार जयंती व जन्मदिन";
+      var emptyJHtml =
+        "<div class=\"jayanti-card\" style=\"text-align:center; padding:16px 14px;\">" +
+          "<div class=\"jayanti-top\" style=\"justify-content:space-between;\">" +
+            "<span class=\"jayanti-pill\">🪔 आज की जयंती / जन्मदिन विशेष</span>" +
+            (canAdminQuickEdit() ? "<button type=\"button\" class=\"spot-mini-btn\" onclick=\"openAddSahityakarModal()\">➕ जोड़ें</button>" : "") +
+          "</div>" +
+          "<div style=\"font-size:13.5px; color:#FEF08A; font-weight:700; margin:10px 0 4px;\">आज की तिथि पर किसी सदस्य या साहित्यकार की जन्मतिथि / पुण्यतिथि दर्ज नहीं है।</div>" +
+          "<div style=\"font-size:12px; color:rgba(255,249,236,0.78);\">जिस दिन किसी कवि या सदस्य का जन्मदिन, जयंती या पुण्यतिथि होगी, वह यहाँ स्वतः प्रकाशित होगी।</div>" +
+        "</div>";
+      if (typeof window.kcSetHtmlIfChanged === "function") window.kcSetHtmlIfChanged(wrap, emptyJHtml);
+      else wrap.innerHTML = emptyJHtml;
+      if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") window.KC_LIFECYCLE.emit("renderDailyJayantiCorner:after");
+      return;
+    }
 
     var todaySpecials = list.filter(function(x) { return x && x.isTodaySpecial; });
     if (todaySpecials.length > 0) {
@@ -42124,8 +42171,9 @@ window.addEventListener("beforeunload", function() {
       var sfl = document.getElementById("kc-sub-jayanti-lbl");
       if (df && !df.dataset.bdayAutoOpened) { df.open = true; df.dataset.bdayAutoOpened = "1"; }
       if (sf && !sf.dataset.bdayAutoOpened) { sf.open = true; sf.dataset.bdayAutoOpened = "1"; }
-      if (dfb) dfb.textContent = "🎂 आज जन्मदिन (" + todaySpecials.length + ")";
-      if (sfl) sfl.textContent = "🎂 आज का जन्मदिन उत्सव (" + todaySpecials.length + " सदस्य)";
+      var _hasLivingBday = todaySpecials.some(function(x) { return x && !x.isTributeDeath && !x.isDeceasedLegend; });
+      if (dfb) dfb.textContent = (_hasLivingBday ? "🎂 आज जन्मदिन/जयंती (" : "🪔 आज जयंती/स्मरण (") + todaySpecials.length + ")";
+      if (sfl) sfl.textContent = (_hasLivingBday ? "🎂 आज का जन्मदिन व जयंती विशेष (" : "🪔 आज की जयंती व पुण्यतिथि स्मरण (") + todaySpecials.length + ")";
     }
     if (todaySpecials.length > 0 && todaySpecials.length !== _kcTodayBdayCountCache) {
       _kcTodayBdayCountCache = todaySpecials.length;
@@ -42137,14 +42185,15 @@ window.addEventListener("beforeunload", function() {
     var cur = list[idxCur] || list[0];
     var curTh = window.kcBdayCardTheme || "royal_velvet";
 
+    var isCurDeceased = !!(cur.isDeceasedLegend || /\b(?:1[4-9]|20)\d{2}\s*[–-]\s*(?:1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
     var pillText = cur.isTributeDeath
-      ? "🕯️ पुण्यतिथि / श्रद्धांजलि स्मरण"
-      : (cur.isTodaySpecial
-          ? (cur.isMember ? "🎂 आज का जन्मदिन विशेष • काव्य चौपाल" : "🪔 आज की साहित्यकार जयंती विशेष")
-          : "🪔 साहित्यकार विशेष");
+      ? "🕯️ आज की पुण्यतिथि • सादर श्रद्धांजलि"
+      : (isCurDeceased
+          ? "🪔 आज की साहित्यकार जयंती विशेष"
+          : "🎂 आज का जन्मदिन विशेष • काव्य चौपाल");
     var btnLabel = jayantiCardDataUrl
       ? "🔄 नया HD कार्ड बनाएँ"
-      : (cur.isTributeDeath ? "🕯️ भव्य श्रद्धांजलि कार्ड देखें" : "🎨 भव्य शुभकामना कार्ड देखें");
+      : (cur.isTributeDeath ? "🕯️ भव्य श्रद्धांजलि कार्ड देखें" : (isCurDeceased ? "🪔 भव्य जयंती नमन कार्ड देखें" : "🎨 भव्य शुभकामना कार्ड देखें"));
 
     var avHtml = cur.photo
       ? ("<div class=\"jayanti-bday-avatar\"><img src=\"" + esc(cur.photo) + "\" alt=\"" + esc(cur.name) + "\" /></div>")
@@ -49654,9 +49703,10 @@ window.addEventListener("beforeunload", function() {
 
   function renderWordCardHTML(entry) {
     if (!entry) return "";
+    var _rawLangLbl = String(entry.l || "हिं").trim();
     var langBadge = entry.l === "उ"
       ? "🕌 उर्दू / फ़ारसी-अरबी मूल"
-      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "सं" ? "📿 संस्कृत तत्सम" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : "🪔 हिन्दी / तत्सम-तद्भव")));
+      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "सं" ? "📿 संस्कृत तत्सम" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : (entry.l === "हिं" || !_rawLangLbl ? "🪔 हिन्दी / तत्सम-तद्भव" : ("🌐 " + _rawLangLbl)))));
     var wazanDisp = entry.w
       ? (window.KC_AROOZ_API ? window.KC_AROOZ_API.toDevNums(entry.w) : entry.w)
       : getComputedWazanForWord(entry.word);
@@ -49818,11 +49868,16 @@ window.addEventListener("beforeunload", function() {
         '<div class="modal-body" style="text-align:left;">' +
           '<div class="field"><label>शब्द (हिंदी या उर्दू) *</label><input id="kc-da-word" value="' + esc(curQ) + '" placeholder="जैसे: सारस्वत, महफ़िल…" /></div>' +
           '<div class="field"><label>सटीक हिंदी अर्थ *</label><textarea id="kc-da-meaning" style="min-height:60px;" placeholder="शब्द का स्पष्ट हिंदी अर्थ लिखें…"></textarea></div>' +
-          '<div class="field"><label>मूल भाषा</label><select id="kc-da-origin">' +
-            '<option value="हिं"' + (!isUrGuess ? ' selected' : '') + '>हिं (हिंदी / तत्सम)</option>' +
-            '<option value="उ"' + (isUrGuess ? ' selected' : '') + '>उ (उर्दू / फ़ारसी)</option>' +
-            '<option value="अव">अव (अवधी / ब्रज / लोकभाषा)</option>' +
-          '</select></div>' +
+          '<div class="field"><label>मूल भाषा (लिखें या सुझाव चुनें — जैसे अरबी, पंजाबी, फ़ारसी, संस्कृत…)</label>' +
+            '<input id="kc-da-origin" list="kc-da-origin-list" value="' + (isUrGuess ? 'उर्दू' : 'हिन्दी') + '" placeholder="कोई भी भाषा लिखें (जैसे: अरबी, पंजाबी, फ़ारसी, संस्कृत, ब्रज…)" />' +
+            '<datalist id="kc-da-origin-list">' +
+              '<option value="हिन्दी"></option><option value="संस्कृत"></option><option value="उर्दू"></option>' +
+              '<option value="अरबी"></option><option value="फ़ारसी"></option><option value="पंजाबी"></option>' +
+              '<option value="अवधी"></option><option value="ब्रजभाषा"></option><option value="भोजपुरी"></option>' +
+              '<option value="मैथिली"></option><option value="राजस्थानी"></option><option value="बुन्देली"></option>' +
+              '<option value="मराठी"></option><option value="बांग्ला"></option><option value="गुजराती"></option>' +
+              '<option value="अंग्रेज़ी"></option><option value="देशज"></option><option value="तद्भव"></option><option value="तत्सम"></option>' +
+            '</datalist></div>' +
           '<div class="field"><label>हिंदी पर्यायवाची (अल्पविराम से अलग करें, वैकल्पिक)</label><input id="kc-da-hsyns" placeholder="जैसे: सभा, गोष्ठी" /></div>' +
           '<div class="field"><label>उर्दू पर्यायवाची / समतुल्य (वैकल्पिक)</label><input id="kc-da-usyns" placeholder="जैसे: बज़्म, अंजुमन" /></div>' +
           '<div class="field"><label>विलोम शब्द (वैकल्पिक)</label><input id="kc-da-ant" placeholder="वैकल्पिक" /></div>' +
@@ -49839,7 +49894,7 @@ window.addEventListener("beforeunload", function() {
       var cleanW = ((document.getElementById("kc-da-word") || {}).value || "").trim();
       var meanTxt = ((document.getElementById("kc-da-meaning") || {}).value || "").trim();
       if (!cleanW || !meanTxt) { if (typeof showToast === "function") showToast("कृपया शब्द और उसका हिंदी अर्थ दोनों लिखें"); return; }
-      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिं").trim();
+      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिन्दी").trim() || "हिन्दी";
       var hRaw = ((document.getElementById("kc-da-hsyns") || {}).value || "").trim();
       var uRaw = ((document.getElementById("kc-da-usyns") || {}).value || "").trim();
       var ant = ((document.getElementById("kc-da-ant") || {}).value || "").trim();
@@ -50157,7 +50212,8 @@ window.addEventListener("beforeunload", function() {
           "</div>";
         return;
       }
-      var tag = entry.l === "उ" ? "उर्दू" : (entry.l === "अव" ? "अवधी" : (entry.l === "सं" ? "संस्कृत" : "हिन्दी"));
+      var _pRawL = String(entry.l || "हिं").trim();
+      var tag = _pRawL === "उ" ? "उर्दू" : (_pRawL === "अव" ? "अवधी" : (_pRawL === "सं" ? "संस्कृत" : (_pRawL === "हिं" ? "हिन्दी" : _pRawL)));
       var rootNote = (entry.word && entry.word !== cleanW) ? (" <span style=\"font-size:12px; color:var(--text-muted); font-family:inherit;\">(मूल: " + esc(entry.word) + ")</span>") : "";
       var wazanPill = entry.w ? (" <span class=\"mini-badge\" style=\"font-size:10.5px;\">वज़्न: " + esc(entry.w) + "</span>") : "";
       // [v148 TRILINGUAL POPOVER]: Explicitly show संस्कृत, हिन्दी, उर्दू & विलोम on tap-any-word!
@@ -56285,8 +56341,8 @@ window.addEventListener("beforeunload", function() {
                   "<button type=\"button\" class=\"sm-btn\" style=\"padding:3px 9px; font-size:11px; border-color:var(--gold);\" onclick=\"openPoetProfile(dec('" + arg(p.poet) + "'))\">समस्त " + totPoetR + " रचनाएँ →</button>" +
                 "</div>" +
                 "<div style=\"display:flex; justify-content:space-between; align-items:stretch; gap:8px; flex-wrap:wrap;\">" +
-                  (prevP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:left;\" onclick=\"openReader(dec('" + arg(prevP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">◀ पिछली: " + esc(String(prevP.title || "पिछली रचना").slice(0, 22)) + "</button>") : "<span style=\"flex:1; min-width:120px; font-size:11px; color:var(--text-muted); display:inline-flex; align-items:center;\">✦ पहली रचना</span>") +
-                  (nextP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:right; border-color:var(--gold); color:var(--primary); font-weight:800;\" onclick=\"openReader(dec('" + arg(nextP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">अगली: " + esc(String(nextP.title || "अगली रचना").slice(0, 22)) + " ▶</button>") : "<span style=\"flex:1; min-width:120px; font-size:11px; color:var(--text-muted); display:inline-flex; align-items:center; justify-content:flex-end;\">अन्तिम रचना ✦</span>") +
+                  (prevP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:left;\" onclick=\"openReader(dec('" + arg(prevP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">◀ पिछली: " + esc(String((typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(prevP.title || "पिछली रचना", prevP.language) : (prevP.title || "पिछली रचना"))).slice(0, 22)) + "</button>") : "<span style=\"flex:1; min-width:120px; font-size:11px; color:var(--text-muted); display:inline-flex; align-items:center;\">✦ पहली रचना</span>") +
+                  (nextP ? ("<button type=\"button\" class=\"sm-btn\" style=\"flex:1; min-width:120px; text-align:right; border-color:var(--gold); color:var(--primary); font-weight:800;\" onclick=\"openReader(dec('" + arg(nextP.id) + "')); var rb=document.getElementById('reader-body'); if(rb)rb.scrollTop=0;\">अगली: " + esc(String((typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(nextP.title || "अगली रचना", nextP.language) : (nextP.title || "अगली रचना"))).slice(0, 22)) + " ▶</button>") : "<span style=\"flex:1; min-width:120px; font-size:11px; color:var(--text-muted); display:inline-flex; align-items:center; justify-content:flex-end;\">अन्तिम रचना ✦</span>") +
                 "</div>" +
               "</div>";
             })() +
@@ -69098,7 +69154,7 @@ window.addEventListener("beforeunload", function() {
       var eb = document.getElementById("kc-vid-fs-exit-btn");
       if (eb) eb.remove();
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {}); } catch (e) {}
-      try { if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode("portrait"); } catch (e) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); else if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode("portrait"); } catch (e) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("portrait").catch(function() {}); } catch (e) {}
     };
     window.kcToggleModalVideoFullscreen = function(stageId) {
@@ -69120,7 +69176,7 @@ window.addEventListener("beforeunload", function() {
       stg.classList.add("kc-vid-fs-active");
       stg.classList.toggle("kc-fs-portrait-iframe", !!(isVert && !vChild));
       var mode = isVert ? "portrait" : "landscape";
-      try { if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode(mode); } catch (e) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen(mode); else if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode(mode); } catch (e) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(mode).catch(function() {}); } catch (e) {}
       var oldBtn = document.getElementById("kc-vid-fs-exit-btn");
       if (oldBtn) oldBtn.remove();
@@ -69136,6 +69192,7 @@ window.addEventListener("beforeunload", function() {
     var playerHtml = "";
     if (ytId) {
       window._kcModalVidIsVertical = isYtShort;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isYtShort); } catch (e) {}
       var ytBoxCls = isYtShort ? "kc-video-box-vertical" : "yt-embed-box";
       playerHtml =
         '<div id="kc-modal-player-stage" class="' + ytBoxCls + '">' +
@@ -69150,6 +69207,7 @@ window.addEventListener("beforeunload", function() {
       var fastUrl = (warmMeta && warmMeta.resolvedUrl) || v.fbResolvedUrl || fbPlayUrl;
       var isFbVert = isFbReel || !!(warmMeta && warmMeta.isReel);
       window._kcModalVidIsVertical = isFbVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isFbVert); } catch (e) {}
       var directFbMp4 = v._fbDirectUrl || (warmMeta && warmMeta.directUrl) || "";
       var fbBoxCls = isFbVert ? "fb-reel-embed-box" : "yt-embed-box";
       var fbThumbSrc = v.thumb || (warmMeta && warmMeta.thumb) || "";
@@ -69180,12 +69238,16 @@ window.addEventListener("beforeunload", function() {
           '</div>';
       }
     } else if (driveId) {
-      window._kcModalVidIsVertical = (v.orientation === "vertical");
+      var isDrvVert = (v.orientation === "vertical");
+      window._kcModalVidIsVertical = isDrvVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isDrvVert); } catch (e) {}
       playerHtml =
-        '<div id="kc-modal-player-stage" class="' + (v.orientation === "vertical" ? "kc-video-box-vertical" : "yt-embed-box") + '"><iframe src="https://drive.google.com/file/d/' + escFn(driveId) + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>';
+        '<div id="kc-modal-player-stage" class="' + (isDrvVert ? "kc-video-box-vertical" : "yt-embed-box") + '"><iframe src="https://drive.google.com/file/d/' + escFn(driveId) + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>' +
+        '<div style="text-align:right; margin:-4px 0 8px;"><button type="button" class="sm-btn" onclick="kcToggleModalVideoFullscreen(\'kc-modal-player-stage\')">⛶ फुल स्क्रीन</button></div>';
     } else if (isPlayableDirect) {
       var isDirVert = (v.orientation === "vertical");
       window._kcModalVidIsVertical = isDirVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isDirVert); } catch (e) {}
       playerHtml =
         '<div id="kc-modal-player-stage" class="' + (isDirVert ? 'kc-video-box-vertical' : 'kc-vod-clean-wrap') + '">' +
           '<video id="kcs16-vod-player" src="' + escFn(rawUrl) + '" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="width:100%; max-height:68vh; display:block; background:#000; object-fit:contain;"></video>' +
@@ -69195,11 +69257,15 @@ window.addEventListener("beforeunload", function() {
         '</div>' +
         '<div id="kcs16-vod-loading" style="display:none; text-align:center; font-size:12px; color:var(--text-muted); margin-bottom:8px;"></div>';
     } else if (needsChunkOrIdb) {
+      var isChkVert = (v.orientation === "vertical");
+      window._kcModalVidIsVertical = isChkVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isChkVert); } catch (e) {}
       playerHtml =
-        '<div class="kc-vod-clean-wrap">' +
+        '<div id="kc-modal-player-stage" class="' + (isChkVert ? "kc-video-box-vertical" : "kc-vod-clean-wrap") + '">' +
           '<div id="kcs16-vod-loading" style="padding:26px 14px; text-align:center; color:#FDE68A; font-size:13px; font-weight:700;">⏳ वीडियो लोड हो रहा है, कृपया प्रतीक्षा करें…</div>' +
-          '<video id="kcs16-vod-player" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="display:none; width:100%; max-height:62vh; background:#000;"></video>' +
-        '</div>';
+          '<video id="kcs16-vod-player" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="display:none; width:100%; max-height:62vh; background:#000; object-fit:contain;"></video>' +
+        '</div>' +
+        '<div style="text-align:right; margin:-4px 0 8px;"><button type="button" class="sm-btn" onclick="kcToggleModalVideoFullscreen(\'kc-modal-player-stage\')">⛶ फुल स्क्रीन</button></div>';
     } else if (rawUrl) {
       playerHtml =
         '<div style="text-align:center; padding:18px; background:var(--bg-elevated); border-radius:14px; border:1px solid var(--gold); margin-bottom:10px;">' +
@@ -69249,6 +69315,7 @@ window.addEventListener("beforeunload", function() {
         if (!nw || !nh) return;
         var isV = nh > nw;
         window._kcModalVidIsVertical = isV;
+        try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isV); } catch (e) {}
         if (!stgEl.classList.contains("kc-vid-fs-active")) {
           stgEl.className = isV ? "kc-video-box-vertical" : "yt-embed-box";
           stgEl.style.aspectRatio = nw + " / " + nh;
@@ -69305,7 +69372,11 @@ window.addEventListener("beforeunload", function() {
         if (ifr && fbMeta.resolvedUrl && (/fb\.watch\/|\/share\/[vr]\//i.test(rawUrl))) {
           var nextSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbMeta.resolvedUrl) + "&show_text=false&autoplay=true&t=0";
           if (ifr.src !== nextSrc) ifr.src = nextSrc;
-          if (fbMeta.isReel && ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
+          if (fbMeta.isReel) {
+            window._kcModalVidIsVertical = true;
+            try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(true); } catch (e) {}
+            if (ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
+          }
         }
       }).catch(function() {});
     }
@@ -69355,6 +69426,7 @@ window.addEventListener("beforeunload", function() {
         if (blob && vpEl) {
           if (ldEl) ldEl.style.display = "none";
           vpEl.style.display = "block";
+          kcAutoAdaptVideoBoxRatio(vpEl, document.getElementById("kc-modal-player-stage"));
           vpEl.src = window.kcSetVideoModalBlobUrl(URL.createObjectURL(blob));
           vpEl.load();
           vpEl.play().catch(function() {});
@@ -72036,7 +72108,8 @@ window.addEventListener("beforeunload", function() {
           scrim.className = "kc-reader-real-cover-scrim";
           var cap = document.createElement("div");
           cap.className = "kc-reader-real-cover-caption";
-          var _cLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(p) : String(p.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
+    var _fmtPCont = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || "");
+          var _cLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(Object.assign({}, p, { content: _fmtPCont })) : String(_fmtPCont || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
           var _ptObj = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === p.poet;}) : null;
           var _ptImg = (_ptObj && _ptObj.photo) ? _ptObj.photo : "";
           var _ptAvHtml = _ptImg
@@ -75704,9 +75777,11 @@ window.kcOpenInAppPolicyModal = function(kind) {
   window.__KC_FS_ORIENT_V256__ = true;
   var _fsLockedLandscape = false;
 
-  function kcApplyNativeOrient256(mode) {
+  function kcApplyNativeOrient256(mode, isFsExit) {
     try {
-      if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setMode === "function") {
+      if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") {
+        window.KCAndroidOrientation.setVideoFullscreen(isFsExit ? "exit" : mode);
+      } else if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setMode === "function") {
         window.KCAndroidOrientation.setMode(mode);
       }
     } catch (e) {}
@@ -75717,6 +75792,21 @@ window.kcOpenInAppPolicyModal = function(kind) {
       }
     } catch (e2) {}
   }
+
+  function kcSyncNativeVideoVerticalHint266(el) {
+    try {
+      if (!el || !window.KCAndroidOrientation || typeof window.KCAndroidOrientation.setFullscreenVideoVertical !== "function") return;
+      if (el.tagName === "VIDEO" && el.videoWidth > 0 && el.videoHeight > 0) {
+        window.KCAndroidOrientation.setFullscreenVideoVertical(el.videoHeight > el.videoWidth);
+      }
+    } catch (e) {}
+  }
+  document.addEventListener("loadedmetadata", function(ev) { kcSyncNativeVideoVerticalHint266(ev && ev.target); }, true);
+  document.addEventListener("play", function(ev) { kcSyncNativeVideoVerticalHint266(ev && ev.target); }, true);
+  document.addEventListener("pointerdown", function(ev) {
+    var t = ev && ev.target;
+    if (t && t.tagName === "VIDEO") kcSyncNativeVideoVerticalHint266(t);
+  }, true);
 
   function kcShouldUseLandscapeForFsEl(fsEl) {
     if (!fsEl) return false;
@@ -75738,12 +75828,12 @@ window.kcOpenInAppPolicyModal = function(kind) {
     if (fsEl) {
       if (kcShouldUseLandscapeForFsEl(fsEl)) {
         _fsLockedLandscape = true;
-        kcApplyNativeOrient256("landscape");
+        if (!window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) kcApplyNativeOrient256("landscape");
       }
     } else if (_fsLockedLandscape) {
       _fsLockedLandscape = false;
-      var inStudioLand = !!(window.chaupalStudioState && chaupalStudioState.aspect === "16:9" && (chaupalStudioState.liveFullscreen || chaupalStudioState.isLiveOnApp));
-      if (!inStudioLand) kcApplyNativeOrient256("portrait");
+      var inStudioLand = !!(window.chaupalStudioState && (chaupalStudioState.orientation === "horizontal" || chaupalStudioState.aspect === "16:9") && (chaupalStudioState.liveFullscreen || chaupalStudioState.isLiveOnApp));
+      if (!inStudioLand) kcApplyNativeOrient256("portrait", true);
     }
   }
 
@@ -75759,7 +75849,7 @@ window.kcOpenInAppPolicyModal = function(kind) {
   document.addEventListener("webkitendfullscreen", function() {
     if (_fsLockedLandscape) {
       _fsLockedLandscape = false;
-      kcApplyNativeOrient256("portrait");
+      kcApplyNativeOrient256("portrait", true);
     }
   }, true);
 })();
@@ -76043,7 +76133,10 @@ window.kcOpenInAppPolicyModal = function(kind) {
     ["सौंदर्य","सौन्दर्य"],["सौंदर्यबोध","सौन्दर्यबोध"],["सौंदर्यशास्त्र","सौन्दर्यशास्त्र"],
     ["ईंधन","ईन्धन"],["नींबू","नीम्बू"],["व्यंजनांत","व्यञ्जनान्त"],["व्यञ्जनांत","व्यञ्जनान्त"],
     ["चन्द्रबिंदु","चन्द्रबिन्दु"],["चंद्रबिंदु","चन्द्रबिन्दु"],["पंजी","पञ्जी"],["पंजीकृत","पञ्जीकृत"],["पंजीकरण","पञ्जीकरण"],["मंजीरा","मञ्जीरा"],
-    ["रवींद्र","रवीन्द्र"],["कवींद्र","कवीन्द्र"],["मुनींद्र","मुनीन्द्र"],["फणींद्र","फणीन्द्र"],["यतींद्र","यतीन्द्र"],
+    ["रवींद्र","रवीन्द्र"],["रवींद्रनाथ","रवीन्द्रनाथ"],["कवींद्र","कवीन्द्र"],["मुनींद्र","मुनीन्द्र"],["फणींद्र","फणीन्द्र"],["यतींद्र","यतीन्द्र"],
+    ["योगींद्र","योगीन्द्र"],["गिरींद्र","गिरीन्द्र"],["हरींद्र","हरीन्द्र"],["सचींद्र","सचीन्द्र"],["शचींद्र","शचीन्द्र"],["अतींद्रिय","अतीन्द्रिय"],["सेंद्रिय","सेन्द्रिय"],
+    ["ओंकार","ओङ्कार"],["क्रौंच","क्रौञ्च"],["कौंतेय","कौन्तेय"],["ऐंद्रिक","ऐन्द्रिक"],["ऐंद्रजालिक","ऐन्द्रजालिक"],["सौंदर्यमय","सौन्दर्यमय"],["प्रेमचंद","प्रेमचन्द"],
+    ["बंकिमचंद्र","बङ्किमचन्द्र"],["शरदचंद्र","शरदचन्द्र"],["भारतेंदु","भारतेन्दु"],["सुमित्रानंदन","सुमित्रानन्दन"],["सूर्यकांत","सूर्यकान्त"],
     ["नवंबर","नवम्बर"],["सितंबर","सितम्बर"],["दिसंबर","दिसम्बर"],["अंग्रेजी","अङ्ग्रेज़ी"],["अंग्रेज़ी","अङ्ग्रेज़ी"],
     ["सांप","साँप"],["सांपों","साँपों"],["सांपिन","साँपिन"],["सांपनी","साँपनी"],
     ["दांव","दाँव"],["दांवों","दाँवों"],["सांस","साँस"],["सांसें","साँसें"],["सांसों","साँसों"],
@@ -77458,6 +77551,13 @@ window.kcOpenInAppPolicyModal = function(kind) {
   function startObserver() {
     wrapToastOnce();
     syncLangButtonsUI();
+    // [v268 COLD-BOOT PANCHAMAKSHAR RE-PAINT]: 15-i18n loads last; re-render cached poem cards once so initial boot ALWAYS shows Panchamakshar!
+    if (_kcPoetryOrthoOn && !window.__KC_BOOT_ORTHO_REPAINTED__) {
+      window.__KC_BOOT_ORTHO_REPAINTED__ = true;
+      setTimeout(function() {
+        try { if (typeof window.renderAll === "function") window.renderAll(); } catch (eBo) {}
+      }, 90);
+    }
     if (document.body) localizeSubtree(document.body);
     if (typeof MutationObserver === "undefined" || !document.body) return;
     var obs = new MutationObserver(function(muts) {
