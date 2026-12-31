@@ -185,15 +185,35 @@ exports.onSocialChatPush = fn.firestore
   .document(`${ROOT_COL}/social_chats/items/{msgId}`)
   .onCreate(async (snap, context) => {
     const d = snap.data() || {};
-    const toEm = normEmail(d.toEmail);
     const fromEm = normEmail(d.fromEmail || d.senderEmail);
+    const sender = String(d.fromName || d.senderName || fromEm || "काव्य चौपाल सदस्य");
+    const msgTxt = String(d.text || "नया संदेश प्राप्त हुआ").slice(0, 140);
+    if (d.scope === "group" && d.groupId) {
+      const gSnap = await db.collection(ROOT_COL).doc("social_groups").collection("items").doc(String(d.groupId)).get().catch(() => null);
+      const g = (gSnap && gSnap.exists) ? (gSnap.data() || {}) : null;
+      const mems = (g && Array.isArray(g.members)) ? g.members.map(normEmail).filter((e) => e && e !== fromEm) : [];
+      if (!mems.length) return null;
+      const gEntries = await getTokenEntriesForEmails(mems);
+      if (!gEntries.length) return null;
+      return sendMulticastAndPrune(gEntries, {
+        android: { priority: "high", ttl: 86400000 },
+        data: {
+          type: "social_group",
+          title: `👥 ${String(g.name || "चौपाल ग्रुप")} — ${sender}`,
+          body: msgTxt,
+          targetId: String(d.groupId),
+          msgId: String(context.params.msgId || ""),
+          fromEmail: fromEm,
+          excludeEmail: fromEm,
+          ts: String(Date.now())
+        }
+      });
+    }
+    const toEm = normEmail(d.toEmail);
     if (!toEm || toEm === fromEm) return null;
 
     const entries = await getTokenEntriesForEmails([toEm]);
     if (!entries.length) return null;
-
-    const sender = String(d.fromName || d.senderName || fromEm || "काव्य चौपाल सदस्य");
-    const msgTxt = String(d.text || "नया संदेश प्राप्त हुआ").slice(0, 140);
 
     return sendMulticastAndPrune(entries, {
       android: { priority: "high", ttl: 86400000 },
@@ -241,10 +261,15 @@ exports.onNewNotificationPush = fn.firestore
   .document(`${ROOT_COL}/notifications/items/{notifId}`)
   .onCreate(async (snap, context) => {
     const d = snap.data() || {};
+    const rawTgts = Array.isArray(d.targetEmails) ? d.targetEmails.map(normEmail).filter(Boolean) : [];
     const targetEm = normEmail(d.targetEmail);
-    const excludeEmail = normEmail(d.excludeEmail);
+    if (targetEm && !rawTgts.includes(targetEm)) rawTgts.unshift(targetEm);
+    const nType = String(d.type || "info").trim().toLowerCase();
+    const personalOnlyTypes = { comment: 1, comment_reply: 1, daad: 1, like: 1, follow: 1, reply: 1, admin_edit: 1, social_chat: 1, social_group: 1, chat: 1, missed_call: 1, message: 1, ugc_report: 1, swar_sabha_archive: 1 };
+    if (personalOnlyTypes[nType] && !rawTgts.length) return null;
+    const excludeEmail = (nType === "missed_call") ? "" : normEmail(d.excludeEmail);
     const dataPayload = {
-      type: String(d.type || "info"),
+      type: nType || "info",
       title: String(d.title || "काव्य चौपाल 🪔"),
       body: String(d.body || "काव्य चौपाल पर नई सूचना प्राप्त हुई है।").slice(0, 180),
       targetId: String(d.targetId || ""),
@@ -253,7 +278,7 @@ exports.onNewNotificationPush = fn.firestore
       ts: String(Date.now())
     };
 
-    if (!targetEm) {
+    if (!rawTgts.length) {
       return admin.messaging().send({
         topic: "kc_all_users",
         android: { priority: "high", ttl: 86400000 },
@@ -261,7 +286,7 @@ exports.onNewNotificationPush = fn.firestore
       });
     }
 
-    const entries = await getTokenEntriesForEmails([targetEm]);
+    const entries = await getTokenEntriesForEmails(rawTgts);
     if (!entries.length) return null;
 
     return sendMulticastAndPrune(entries, {
