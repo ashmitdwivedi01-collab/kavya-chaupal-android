@@ -288,6 +288,7 @@
           var res = Object.assign({}, baseRes);
           var origStr = Array.isArray(baseRes.strengths) ? baseRes.strengths : [];
           res.navgeetReport = ng;
+          res.scholarlyNotes = [];
           res.prosodySystem = "vidha_geet";
           res.prosodySystemBadge = ng.isNavgeet
             ? "🎵 नवगीत बंध-शिल्प विश्लेषण (मुखड़ा • अंतरे • पूर्व-मात्रा समांत)"

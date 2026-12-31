@@ -2856,27 +2856,65 @@
     }
     return s.replace(/^[‘'’~⌄ˇ]+/, "");
   }
-  // [v257 4-TIER HALF-CONSONANT & URDU-HINDI OVERLONG CVVC CLASSIFICATION]:
-  // 1) Traditional Pingal (संयोगे गुरु / अष्टाध्यायी 1.4.10-12) stays default (0 extra weight).
-  // 2) Pancham-Varga nasals (ङ्/ञ्/ण्/न्/म् before homorganic stop) & Reph (र्) & Mahapran (म्ह/न्ह/ल्ह) NEVER add extra weight.
-  // 3) Sanskrit tatsama CVVC words (आत्मा, सूर्य, शास्त्र, भास्कर, वाक्य, प्राप्त, आदि) NEVER add extra weight.
-  // 4) Medial long-vowel + independent sakin coda + following vowel-bearing syllable in Urdu-Hindustani loans (काश्मीर, रास्ता, दोस्ती, दास्तान, नाश्ता, वास्ते) exposes dual-valid overlongDelta: 1.
-  var PANCHAM_VARGA_46 = {
-    "ङ": "कखगघङ",
-    "ञ": "चछजझञ",
-    "ण": "टठडढण",
-    "न": "तथदधन",
-    "म": "पफबभम"
+  // [v257 SCHOLARLY 4-TIER OVERLONG SAKIN ENGINE]: Single canonical owner shared across 04a, 04c & 05!
+  // Distinguishes Urdu-Hindustani CVVC+CV (रास्ता 212, दोस्ती 212, काश्मीर 2121) from Sanskrit Tatsam (आत्मा 22, सूर्य 21),
+  // Homorganic Panchamakshar (स्वाङ्ग 21, शान्ति 21), Aspirated म्ह/न्ह/ल्ह, Geminates & Word-Final CVVC+C (दोस्त 21)!
+  var OVERLONG_TATSAM_EXCLUDE_46 = /(?:[आा]त्म|[आा]स्था|शास्त्र|शाश्वत|भास्कर|[आा]प्त|तात्काल|तात्पर्य|साप्ताह|[आा]श्चर्य|पाश्चात्य|वास्तव|वास्तु|[आा]स्तिक|राष्ट्र|तीक्ष्ण|सूक्ष्म|ग्रीष्म|भीष्म|दीक्षा|शिक्षा|राक्षस|साक्षी|लक्ष्मी|आज्ञा|संज्ञा|मोक्ष|ब्राह्म|गार्हस्थ्य)/;
+
+  function kcIsHomorganicPancham46(c, nextC) {
+    return (c === "ङ" && /[कखगघङ]/.test(nextC)) ||
+           (c === "ञ" && /[चछजझञ]/.test(nextC)) ||
+           (c === "ण" && /[टठडढण]/.test(nextC)) ||
+           (c === "न" && /[तथदधन]/.test(nextC)) ||
+           (c === "म" && /[पफबभम]/.test(nextC));
+  }
+
+  window.kcGetOverlongSakinInfo = function(rawWord) {
+    var w = stripPairedQuotes46(rawWord).replace(/[\u093C'’‘~⌄ˇ]/g, "")
+      .replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग")
+      .replace(/ज़/g, "ज").replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ");
+    var empty = { hasOverlong: false, delta: 0, positions: [], sakinList: [] };
+    if (!w || OVERLONG_TATSAM_EXCLUDE_46.test(w)) return empty;
+
+    var chars = Array.from(w);
+    var syls = [];
+    var i = 0;
+    while (i < chars.length) {
+      var ch = chars[i];
+      var code = ch.charCodeAt(0);
+      if (STANDALONE_SWAR_46.has(ch) || ch === "ऋ" || (code >= 0x0915 && code <= 0x0939) || (code >= 0x0958 && code <= 0x095F)) {
+        var hasHal = false, openLong = false, hasNasalOrVis = false, hasAnyVowel = STANDALONE_SWAR_46.has(ch) || ch === "ऋ";
+        if (ch === "आ" || ch === "ई" || ch === "ऊ" || ch === "ए" || ch === "ओ") openLong = true;
+        while (i + 1 < chars.length && ALL_SIGNS_46.has(chars[i + 1])) {
+          i++;
+          var sg = chars[i];
+          if (sg === "्") { hasHal = true; }
+          else if (sg === "ा" || sg === "ी" || sg === "ू" || sg === "े" || sg === "ो") { openLong = true; hasAnyVowel = true; }
+          else if (sg === "ै" || sg === "ौ" || sg === "ि" || sg === "ु" || sg === "ृ" || sg === "ॄ" || sg === "ॅ" || sg === "ॉ") { openLong = false; hasAnyVowel = true; }
+          else if (sg === "ं" || sg === "ः") { hasNasalOrVis = true; }
+        }
+        syls.push({ c: ch, hal: hasHal, openLong: (openLong && !hasNasalOrVis && !hasHal), hasVowel: hasAnyVowel });
+      }
+      i++;
+    }
+
+    var positions = [], sakinList = [];
+    for (var k = 1; k < syls.length - 1; k++) {
+      var prev = syls[k - 1], cur = syls[k], nxt = syls[k + 1];
+      if (!cur.hal || !prev.openLong || nxt.hal) continue;
+      if ((SOFT_H_46.has(cur.c) && nxt.c === "ह") || cur.c === "र") continue;
+      if (kcIsHomorganicPancham46(cur.c, nxt.c)) continue;
+      if (/^[यरलव]$/.test(nxt.c) || cur.c === nxt.c) continue;
+      if ((cur.c === "क" && nxt.c === "ष") || (cur.c === "ज" && nxt.c === "ञ")) continue;
+      if (cur.c === "ष" && /[टठणम]/.test(nxt.c)) continue;
+      var nextIsFinalBare = (k + 1 === syls.length - 1 && !nxt.hasVowel);
+      if (nextIsFinalBare) continue;
+      positions.push({ afterSylIdx: k - 1, sakinCharIdx: k, sakinText: cur.c + "्", nextC: nxt.c });
+      sakinList.push(cur.c + "्");
+    }
+    return { hasOverlong: positions.length > 0, delta: positions.length, positions: positions, sakinList: sakinList };
   };
-  var TATSAMA_CVVC_BLOCK_46 = /(?:आत्म|महात्म|धर्मात्म|परमात्म|जीवात्म|आस्थ|आस्तिक|नास्तिक|नास्ति|वास्तु|वास्तव|शास्त्र|शाश्वत|भास्क|पाश्च|आश्च|राष्ट्र|स्वास्थ|दीक्ष|साक्ष|राक्ष|तीक्ष्ण|सूक्ष्म|भीष्म|ग्रीष्म|ऊष्म|ज्येष्ठ|ओष्ठ|काष्ठ|ब्राह्म|वात्सल्य|तात्पर्य|काव्य|हास्य|लास्य|दास्य|बाह्य|वाक्य|नाट्य|माध्यम|साहित्य|ईश्वर|वैश्व|ऐश्वर्य|सौम्य|आलस्य|आतिथ्य|सामर्थ्य|गाम्भीर्य|माधुर्य|चातुर्य|सामीप्य|तादात्म्य|वाङ्मय|कांस्य|आनन्द|प्रान्त|क्रान्त|शान्त|कान्त|भ्रान्त|क्लान्त|वेदान्त|एकान्त|सिद्धान्त|देहान्त|स्वाङ्ग|मात्रा|यात्रा|पात्र|नेत्र|क्षेत्र|रात्रि|गायत्र|दात्र|गोत्र|सूत्र|प्राप्त|आप्त|व्याप्त|दीप्त|लीप्त|ताम्र|आम्र|तीव्र|सूर्यास्त|अस्त)/;
-  var URDU_LOAN_OVERLONG_SET_46 = new Set([
-    "रास्ता", "रास्ते", "रास्तों", "दोस्ती", "दोस्ताना", "आस्तीन",
-    "दास्तान", "दास्ताँ", "नाश्ता", "नाश्ते", "वास्ता", "वास्ते",
-    "काश्मीर", "काश्मीरी", "बर्खास्ती", "बर्ख़ास्ती", "मास्टर", "पोस्टर",
-    "डॉक्टर", "हॉस्टल", "पास्ता", "ईस्टर", "टोस्टर", "ख़ास्ता"
-  ]);
-  var OVERLONG_CODA_46 = new Set(["स", "श", "ज", "ज़", "फ", "फ़", "ख", "ख़", "क", "क़", "त", "द", "ट", "ड", "प", "ब", "ग"]);
-  var VOWEL_OR_MATRA_NEXT_46 = new Set(["ा", "ि", "ी", "ु", "ू", "ृ", "ॄ", "े", "ै", "ो", "ौ", "ं", "ँ", "ः", "ॅ", "ॉ"]);
+
   function parseOrthographicWordV46(rawWord, wordIdx) {
     var w = stripPairedQuotes46(rawWord);
     var isAwadhiSoftNasal46 = AWADHI_SOFT_NASAL_46.has(w.replace(/['’‘~⌄ˇ]/g, ""));
@@ -2890,12 +2928,10 @@
         var txt = ch;
         var hasHalant = false;
         var hasGuru = GURU_SWAR_46.has(ch);
-        var isLongVowelOrig = (ch === "आ" || ch === "ई" || ch === "ऊ" || ch === "ए" || ch === "ऐ" || ch === "ओ" || ch === "औ");
         var hasDroppable = DROPPABLE_46.has(ch);
         var hasAiAuAm = (ch === "ऐ" || ch === "औ" || ch === "अं" || ch === "अः");
         var hasExplicitLaghu = (ch === "इ" || ch === "उ" || ch === "ऋ");
         var hasNasal = false;
-        var hasHeavyNasal = (ch === "अं" || ch === "अः");
         var patanMarked = false;
         var startsSwar = STANDALONE_SWAR_46.has(ch);
         while (i + 1 < chars.length && (ALL_SIGNS_46.has(chars[i + 1]) || PATAN_MARKS_46.has(chars[i + 1]))) {
@@ -2912,10 +2948,8 @@
                 hasNasal = true;
               } else {
                 hasGuru = true;
-                if (s === "ा" || s === "ी" || s === "ू" || s === "े" || s === "ै" || s === "ो" || s === "ौ") isLongVowelOrig = true;
                 if (DROPPABLE_46.has(s)) hasDroppable = true;
                 if (s === "ै" || s === "ौ" || s === "ं" || s === "ः") hasAiAuAm = true;
-                if (s === "ं" || s === "ः") hasHeavyNasal = true;
                 if (s === "ं") hasNasal = true;
               }
             } else if (LAGHU_MATRA_46.has(s)) {
@@ -2929,34 +2963,19 @@
           var nextCh = (i + 1 < chars.length) ? chars[i + 1] : "";
           var isSoftH = (SOFT_H_46.has(ch) && nextCh === "ह");
           if (tokens.length > 0) {
-            var prevT46 = tokens[tokens.length - 1];
-            var rawClean46 = w.replace(/['’‘~⌄ˇ]/g, "");
-            var rawNoNuq46 = rawClean46.replace(/\u093C/g, "");
-            var jNext46 = i + 1;
-            var nextCons46 = (jNext46 < chars.length) ? chars[jNext46] : "";
-            if (nextCons46 === "\u093C" && jNext46 + 1 < chars.length) nextCons46 = chars[++jNext46];
-            var nIdxAfterC = jNext46 + 1;
-            if (nIdxAfterC < chars.length && chars[nIdxAfterC] === "\u093C") nIdxAfterC++;
-            var nextAfterNextCh = (nIdxAfterC < chars.length) ? chars[nIdxAfterC] : "";
-            var isClusterNext46 = (nextAfterNextCh === "्");
-            var nextHasVowelOrMore = !!(VOWEL_OR_MATRA_NEXT_46.has(nextAfterNextCh) || (nIdxAfterC < chars.length && !isClusterNext46));
-            var isGlideNext46 = (nextCons46 === "य" || nextCons46 === "र" || nextCons46 === "व" || nextCons46 === "ष");
-            var isPancham46 = !!(PANCHAM_VARGA_46[ch] && nextCons46 && PANCHAM_VARGA_46[ch].indexOf(nextCons46) !== -1);
-            var isExplicitUrduLoan46 = URDU_LOAN_OVERLONG_SET_46.has(rawNoNuq46) || URDU_LOAN_OVERLONG_SET_46.has(rawClean46);
-            var isGeneralUrduCoda46 = OVERLONG_CODA_46.has(ch) && !isGlideNext46 && !isClusterNext46 && nextHasVowelOrMore && !TATSAMA_CVVC_BLOCK_46.test(rawNoNuq46);
-
-            if (!isSoftH && !isPancham46 && ch !== "र" && nextCons46 &&
-                prevT46.isLongVowelOrig && !prevT46.hasHeavyNasal && !prevT46.patanApplied && !prevT46.closedByHalant &&
-                (isExplicitUrduLoan46 || (isGeneralUrduCoda46 && prevT46.weight === 2))) {
-              prevT46.overlongDelta = 1;
-              prevT46.overlongLabel = txt;
-              prevT46.overlongWord = rawClean46;
+            var prevTok46 = tokens[tokens.length - 1];
+            if (prevTok46.weight === 2 && prevTok46.canDrop && !prevTok46.closedByHalant) {
+              prevTok46.openLongBeforeHalant = true;
+              prevTok46.halantSakinTxt = txt;
+            } else if (prevTok46.closedByHalant) {
+              prevTok46.openLongBeforeHalant = false;
+              prevTok46.halantSakinTxt = "";
             }
-            prevT46.text += txt;
-            prevT46.closedByHalant = true;
-            if (!isSoftH && prevT46.weight === 1 && !prevT46.patanApplied) {
-              prevT46.weight = 2;
-              prevT46.canDrop = false;
+            prevTok46.text += txt;
+            prevTok46.closedByHalant = true;
+            if (!isSoftH && prevTok46.weight === 1 && !prevTok46.patanApplied) {
+              prevTok46.weight = 2;
+              prevTok46.canDrop = false;
             }
           } else {
             tokens.push({ text: txt, weight: 0, pendingInitial: true, wordIdx: wordIdx, canDrop: false, patanApplied: false, startsSwar: false, bareSchwa: false, afterHalant: false, closedByHalant: false });
@@ -2971,8 +2990,6 @@
             tokens[tokens.length - 1].canDrop = (wt === 2 && hasDroppable && !hasAiAuAm);
             tokens[tokens.length - 1].bareSchwa = false;
             tokens[tokens.length - 1].afterHalant = true;
-            tokens[tokens.length - 1].isLongVowelOrig = isLongVowelOrig;
-            tokens[tokens.length - 1].hasHeavyNasal = hasHeavyNasal;
             delete tokens[tokens.length - 1].pendingInitial;
           } else {
             var isBare = (wt === 1 && !startsSwar && !hasExplicitLaghu && !hasNasal && !afterHal && !patanMarked);
@@ -2985,9 +3002,7 @@
               startsSwar: startsSwar,
               bareSchwa: isBare,
               afterHalant: afterHal,
-              closedByHalant: false,
-              isLongVowelOrig: isLongVowelOrig,
-              hasHeavyNasal: hasHeavyNasal
+              closedByHalant: false
             });
           }
         }
@@ -3072,12 +3087,50 @@
 
   function analyzeLineOrthographicV46(line) {
     var rawWords = String(line || "").trim().replace(/(?:^|\s)l{1,2}(?=\s|$)/g, " ").split(/[\s,।॥;!?“”"()\-—\.]+/).filter(Boolean);
-    var tokens = [];
+    var tokens = [], altTokens = [], overlongWords = [], altDeltaSum = 0;
     rawWords.forEach(function(w, wi) {
-      parseOrthographicWordV46(w, wi).forEach(function(t) { tokens.push(t); });
+      var wToks = parseOrthographicWordV46(w, wi);
+      var wSum = wToks.reduce(function(s, t) { return s + t.weight; }, 0);
+      var ov = window.kcGetOverlongSakinInfo(w);
+      wToks.forEach(function(t) { tokens.push(t); });
+      if (ov && ov.hasOverlong) {
+        var used = 0;
+        wToks.forEach(function(t) {
+          var tCopy = Object.assign({}, t);
+          if (used < ov.delta && t.openLongBeforeHalant && t.halantSakinTxt) {
+            var normSak = String(t.halantSakinTxt).replace(/\u093C/g, "").replace(/क़/g, "क").replace(/ख़/g, "ख").replace(/ग़/g, "ग").replace(/ज़/g, "ज").replace(/ड़/g, "ड").replace(/ढ़/g, "ढ").replace(/फ़/g, "फ");
+            if (normSak === ov.sakinList[used]) {
+              var sakLen = t.halantSakinTxt.length;
+              var baseP = t.text.slice(0, t.text.length - sakLen);
+              if (baseP) {
+                t.isOverlongEligibleHost = true;
+                tCopy.text = baseP;
+                altTokens.push(tCopy);
+                altTokens.push({ text: t.halantSakinTxt, weight: 1, wordIdx: wi, canDrop: false, patanApplied: false, startsSwar: false, bareSchwa: false, afterHalant: false, closedByHalant: true, isOverlongSakin: true });
+                used++;
+                return;
+              }
+            }
+          }
+          altTokens.push(tCopy);
+        });
+        altDeltaSum += used;
+        if (used > 0) {
+          overlongWords.push({ word: w, baseMatra: wSum, altMatra: wSum + used, delta: used, sakinList: ov.sakinList });
+        }
+      } else {
+        wToks.forEach(function(t) { altTokens.push(t); });
+      }
     });
     var total = tokens.reduce(function(s, t) { return s + t.weight; }, 0);
-    return { tokens: tokens, total: total };
+    return {
+      tokens: tokens,
+      total: total,
+      overlongAltTokens: altDeltaSum > 0 ? altTokens : tokens,
+      overlongAltTotal: total + altDeltaSum,
+      overlongDelta: altDeltaSum,
+      overlongWords: overlongWords
+    };
   }
 
   function analyzeLinePronunciationV46(line) {
