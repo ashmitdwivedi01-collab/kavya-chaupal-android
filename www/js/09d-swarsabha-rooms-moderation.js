@@ -1814,7 +1814,7 @@
   window.ssUploadRealSfxClip = function(sfxId, input) {
     var f = input && input.files && input.files[0];
     if (!f) return;
-    if (f.size > 1500000) { ssToast("⚠️ कृपया 1.5 MB से छोटी (2–5 सेकंड की) क्लिप चुनें"); return; }
+    if (f.size > 8 * 1024 * 1024) { ssToast("⚠️ कृपया 8 MB से छोटी क्लिप चुनें"); return; }
     var rdr = new FileReader();
     rdr.onload = function() {
       var dataUrl = String(rdr.result || "");
@@ -1878,49 +1878,85 @@
           if (barS) barS.classList.add("show");
         }
       };
+      // [v272 SFX ZERO-MUTE & GUARANTEED SOUND]: Never block custom clips on CORS; fallback cleanly if remote /stage-audio/ file is missing!
+      var playFallbackSfxSynth = function() {
+        try {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          var actx = new AC();
+          if (actx.state === "suspended") actx.resume().catch(function() {});
+          var dur = (sfxId === "cheer") ? 1.8 : 1.3;
+          var len = Math.floor(actx.sampleRate * dur);
+          var buf = actx.createBuffer(1, len, actx.sampleRate);
+          var ch = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) {
+            var t = i / actx.sampleRate;
+            var env = Math.sin(Math.min(1, t / 0.12) * Math.PI * 0.5) * Math.exp(-t * 1.4);
+            var burst = (sfxId === "clap") ? (0.45 + 0.55 * Math.pow(Math.abs(Math.sin(t * 28)), 6)) : (0.65 + 0.35 * Math.sin(t * 9));
+            ch[i] = (Math.random() * 2 - 1) * env * burst * 0.55;
+          }
+          var src = actx.createBufferSource();
+          src.buffer = buf;
+          var bp = actx.createBiquadFilter();
+          bp.type = "bandpass";
+          bp.frequency.value = (sfxId === "clap") ? 1850 : ((sfxId === "laugh") ? 1100 : 1400);
+          bp.Q.value = 0.9;
+          var g = actx.createGain();
+          g.gain.value = 0.75;
+          src.connect(bp); bp.connect(g); g.connect(actx.destination);
+          if (ssState.isRecording && ssState.recAudioCtx && ssState.recMixDest) {
+            try {
+              var rDest = ssState.recMixDest;
+              var rGain = ssState.recAudioCtx.createGain();
+              rGain.gain.value = 0.72;
+              src.connect(rGain); rGain.connect(rDest);
+            } catch (eRm) {}
+          }
+          src.start();
+          setTimeout(function() { try { actx.close(); } catch (eC) {} }, (dur + 0.4) * 1000);
+        } catch (eSyn) {}
+      };
       var cleanRemoteUrl = (typeof remoteSfxUrl === "string" && /^https:\/\//i.test(remoteSfxUrl.trim())) ? remoteSfxUrl.trim() : "";
       var localData = _ssLocalSfxUrls[sfxId] || "";
       var ownCloudUrl = _ssRemoteSfxUrls[sfxId] || "";
-      if (cleanRemoteUrl) {
-        _ssSfxAudioEl.crossOrigin = "anonymous";
-        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; ssPlayRealSfxFile(sfxId, isLocalTrigger, ""); };
-        _ssSfxAudioEl.volume = 0.85;
-        _ssSfxAudioEl.src = cleanRemoteUrl;
-        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
-        return;
-      }
       if (localData) {
         _ssSfxAudioEl.removeAttribute("crossorigin");
-        _ssSfxAudioEl.onerror = null;
-        _ssSfxAudioEl.volume = 0.85;
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+        _ssSfxAudioEl.volume = 0.92;
         _ssSfxAudioEl.src = localData;
-        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+        _ssSfxAudioEl.play().then(onPlayOk).catch(function() { playFallbackSfxSynth(); onPlayBlocked(); });
+        return;
+      }
+      if (cleanRemoteUrl) {
+        _ssSfxAudioEl.removeAttribute("crossorigin");
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; if (ownCloudUrl && ownCloudUrl !== cleanRemoteUrl) { _ssSfxAudioEl.src = ownCloudUrl; _ssSfxAudioEl.play().then(onPlayOk).catch(playFallbackSfxSynth); } else { playFallbackSfxSynth(); } };
+        _ssSfxAudioEl.volume = 0.92;
+        _ssSfxAudioEl.src = cleanRemoteUrl;
+        _ssSfxAudioEl.play().then(onPlayOk).catch(function() { playFallbackSfxSynth(); onPlayBlocked(); });
         return;
       }
       if (ownCloudUrl) {
-        _ssSfxAudioEl.crossOrigin = "anonymous";
-        _ssSfxAudioEl.onerror = null;
-        _ssSfxAudioEl.volume = 0.85;
+        _ssSfxAudioEl.removeAttribute("crossorigin");
+        _ssSfxAudioEl.onerror = function() { _ssSfxAudioEl.onerror = null; playFallbackSfxSynth(); };
+        _ssSfxAudioEl.volume = 0.92;
         _ssSfxAudioEl.src = ownCloudUrl;
-        _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+        _ssSfxAudioEl.play().then(onPlayOk).catch(function() { playFallbackSfxSynth(); onPlayBlocked(); });
         return;
       }
-      _ssSfxAudioEl.crossOrigin = "anonymous";
+      _ssSfxAudioEl.removeAttribute("crossorigin");
       var triedMp3 = false;
       _ssSfxAudioEl.onerror = function() {
         if (!triedMp3 && item.file.endsWith(".m4a")) {
           triedMp3 = true;
           _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file.replace(/\.m4a$/, ".mp3"));
-          _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+          _ssSfxAudioEl.play().then(onPlayOk).catch(function() { playFallbackSfxSynth(); });
           return;
         }
-        if (isLocalTrigger) {
-          ssToast("ℹ️ ‘" + item.label + "’ के लिए नीचे 📁 बटन से अपनी असली क्लिप चुनें (या audio-library में जोड़ें)");
-        }
+        playFallbackSfxSynth();
       };
-      _ssSfxAudioEl.volume = 0.85;
+      _ssSfxAudioEl.volume = 0.92;
       _ssSfxAudioEl.src = SS_REAL_SFX_BASE + encodeURIComponent(item.file);
-      _ssSfxAudioEl.play().then(onPlayOk).catch(onPlayBlocked);
+      _ssSfxAudioEl.play().then(onPlayOk).catch(function() { playFallbackSfxSynth(); onPlayBlocked(); });
     } catch (e) {}
   }
 

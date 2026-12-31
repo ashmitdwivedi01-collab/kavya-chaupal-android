@@ -1170,6 +1170,9 @@
   window.kcTapSfxIntoSwarSabhaRec = function(audioEl) {
     if (!ssState.isRecording || !audioEl) return;
     try {
+      if (ssState.recAudioCtx && ssState.recAudioCtx.state === "suspended") {
+        ssState.recAudioCtx.resume().catch(function() {});
+      }
       var capFn = (typeof audioEl.captureStream === "function")
         ? function() { return audioEl.captureStream(); }
         : ((typeof audioEl.mozCaptureStream === "function") ? function() { return audioEl.mozCaptureStream(); } : null);
@@ -1179,7 +1182,7 @@
         audioEl._kcSfxCapturedStream = sfxSt;
         addClonedTrackToRecBus("__sfx__", sfxSt);
         if (ssState.recGains && ssState.recGains.__sfx__) {
-          try { ssState.recGains.__sfx__.gain.value = 0.72; } catch (eSg) {}
+          try { ssState.recGains.__sfx__.gain.value = 0.85; } catch (eSg) {}
         }
       }
     } catch (eSfxTap) {}
