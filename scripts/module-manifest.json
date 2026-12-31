@@ -79,7 +79,7 @@
       "layer": "prosody",
       "description": "Matrik/Varnik core rules, Ganaka UI & v12.46 pronunciation engine",
       "playSanitized": false,
-      "exportCount": 27
+      "exportCount": 28
     },
     {
       "path": "js/04b-chhand-mukt-riddles-jayanti.js",

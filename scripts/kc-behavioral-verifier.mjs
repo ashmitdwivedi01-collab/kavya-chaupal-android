@@ -366,6 +366,24 @@ function runSuite2_TukantQafiya() {
   assertOk(izFix === "मन-ए-नादाँ तुझे हुआ क्या है", `Hyphenated izafat fix failed: ${izFix}`);
   const subSafe = ctx.kcReplaceWordByExactSpan("आसमान पर मान है मान का", 4, "मान", "शान");
   assertOk(subSafe === "आसमान पर मान है शान का", `Substring-safe span replace failed: ${subSafe}`);
+
+  // 2C. [v258] Overlong Sakin 4-Tier & Arooz CVVC Parity (रास्ता, काश्मीर, आत्मा, आस्माँ)
+  assertOk(
+    Array.isArray(ctx.window.KC_AROOZ_API.AROOZ_LEX["रास्ता"]) && ctx.window.KC_AROOZ_API.AROOZ_LEX["रास्ता"][0] === "21d",
+    "Suite 2C [v258]: AROOZ_LEX['रास्ता'] must prioritize 21d (with 2d Pingal fallback)"
+  );
+  assertOk(
+    Array.isArray(ctx.window.KC_AROOZ_API.AROOZ_LEX["काश्मीर"]) && ctx.window.KC_AROOZ_API.AROOZ_LEX["काश्मीर"][0] === "2121",
+    "Suite 2C [v258]: AROOZ_LEX['काश्मीर'] must prioritize 2121 (with 221 Pingal fallback)"
+  );
+  assertOk(
+    Array.isArray(ctx.window.KC_AROOZ_API.AROOZ_LEX["आत्मा"]) && ctx.window.KC_AROOZ_API.AROOZ_LEX["आत्मा"][0] === "2d",
+    "Suite 2C [v258]: AROOZ_LEX['आत्मा'] must stay pure Sanskrit Tatsam ['2d']"
+  );
+  assertOk(
+    Array.isArray(ctx.window.KC_AROOZ_API.AROOZ_LEX["आस्माँ"]) && ctx.window.KC_AROOZ_API.AROOZ_LEX["आस्माँ"][0] === "21d",
+    "Suite 2C [v258]: AROOZ_LEX['आस्माँ'] must prioritize 21d"
+  );
 }
 
 /* ============================================================================

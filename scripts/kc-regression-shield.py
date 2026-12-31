@@ -2373,6 +2373,48 @@ def main():
     # 223. v252 CI-Green Suite A6 Reset & Resilient npm Install Lock (1 check -> 1193 total!)
     check("ctx.ssState._wroteParticipantDoc = false;" in read("scripts/kc-runtime-simulator.mjs"), "REGRESSION [v252 #1]: Suite A6 _wroteParticipantDoc reset missing in scripts/kc-runtime-simulator.mjs!")
 
+
+    # 224. v254 Live Comments Global Visibility & Zero-Wipe Sync Lock (2 checks -> 1195 total!)
+    _j01a_254 = read("www/js/01a-core-cloud-state.js")
+    _j09f_254 = read("www/js/09f-video-comments-engagement.js")
+    check("isInPlaceCommentMut" in _j01a_254 and "__KC_DELETED_COMMENT_IDS__" in _j01a_254 and 'kcFetchCatalogPart("extra", false)' in _j01a_254, "REGRESSION [v254 #1]: In-place KV comment upsert, delete-guard, or resume extra sync missing in 01a!")
+    check("function kcSyncLiveCommentsForTarget(" in _j09f_254 and "kcIsTypingInsideEl(" in _j09f_254, "REGRESSION [v254 #2]: Live per-poem/video Firestore comment sync or focus-safe refresh missing in 09f!")
+
+
+    # 225. v255 Chhand Picker DOM Fix, Compact Home Spotlight & Movable Minimized Bars Lock (3 checks -> 1198 total!)
+    check('og.querySelectorAll("option")' in read("www/js/04a-chhand-core-catalog.js") and "og.options.length" not in read("www/js/04a-chhand-core-catalog.js"), "REGRESSION [v255 #1]: <optgroup>.options DOM crash returned in 04a kcCollectAllPickerCatalog!")
+    check("[v255 COMPACT SIDE-BY-SIDE HOME HERO]" in read("www/js/01b-core-literature-corner.js"), "REGRESSION [v255 #2]: Compact Home Spotlight layout missing in 01b!")
+    check("kcAttachMinimizedOverlayDrag" in read("www/js/14-native-app-ui.js") and "#kc-persistent-call-overlay.minimized.kc-dragged" in read("www/css/02-social-rtc-swarsabha.css") and "#kc-ss24-overlay.minimized.kc-dragged" in read("www/css/02-social-rtc-swarsabha.css"), "REGRESSION [v255 #3]: Movable/draggable minimized Call & Swar-Sabha floating bars missing in 14/02-css!")
+
+
+    # 226. v256 Auto-Landscape Fullscreen Video Controller Lock (1 check -> 1199 total!)
+    check("__KC_FS_ORIENT_V256__" in read("www/js/14-native-app-ui.js") and 'kcApplyNativeOrient256("landscape")' in read("www/js/14-native-app-ui.js"), "REGRESSION [v256 #1]: Auto-landscape fullscreen video orientation controller missing in 14-native-app-ui.js!")
+
+
+    # 227. v257 Scholarly 4-Tier Overlong Sakin, List-Comma Yati, AABBCC Rhyme & Weighted Mood Lock (4 checks -> 1203 total!)
+    check("[v257 WEIGHTED BOUNDARY-SAFE MOOD DETECTOR]" in read("www/js/01a-core-cloud-state.js") and "भारत\\s*(?:माँ|मां|माता)" in read("www/js/01a-core-cloud-state.js"), "REGRESSION [v257 #1]: Weighted boundary-safe detectPoemMood missing in 01a!")
+    check("window.kcGetOverlongSakinInfo = function(" in read("www/js/04a-chhand-core-catalog.js") and "OVERLONG_TATSAM_EXCLUDE_46" in read("www/js/04a-chhand-core-catalog.js") and "overlongAltTokens" in read("www/js/04a-chhand-core-catalog.js"), "REGRESSION [v257 #2]: Single-owner 4-tier kcGetOverlongSakinInfo or dual-valid overlong metadata missing in 04a!")
+    check("hasSingleMidComma135" in read("www/js/04c-chhand-scientific-engine.js") and "scholarlyCardHtml" in read("www/js/04c-chhand-scientific-engine.js") and "युग्म समतुकांत (AABBCC…" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v257 #3]: List-comma safe yati, scholarly notes card, or AABBCC… multi-couplet rhyme recognition missing in 04c!")
+    check('"रास्ता": ["21d", "2d"]' in read("www/js/05-arooz-taqti-and-guru.js") and '"काश्मीर": ["2121", "221"]' in read("www/js/05-arooz-taqti-and-guru.js") and "function buildAroozSylsFromMerged(" in read("www/js/05-arooz-taqti-and-guru.js"), "REGRESSION [v257 #4]: Urdu CVVC AROOZ_LEX fixes or rule-based overlong sakin helper missing in 05!")
+
+
+    # 228. v258 Forensic Ideal Seal — Exact Partial-Delta Overlong, 85% Lavani/Kukubh Guard & 3-Consonant Cluster Exclusion (3 checks -> 1206 total!)
+    check("if (!cur.hal || !prev.openLong || nxt.hal) continue;" in read("www/js/04a-chhand-core-catalog.js") and "prevTok46.openLongBeforeHalant = false;" in read("www/js/04a-chhand-core-catalog.js"), "REGRESSION [v258 #1]: 3-consonant cluster overlong guard missing in 04a!")
+    check("function resolveOverlongExact135(" in read("www/js/04c-chhand-scientific-engine.js") and "c22k >= Math.ceil(en * 0.85)" in read("www/js/04c-chhand-scientific-engine.js") and "var effSeqE = (ovItemE && ovItemE.rawSeq)" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v258 #2]: Exact partial-delta overlong resolver, 85% Kukubh/Lavani threshold, or effSeqE charanant check missing in 04c!")
+    check("ovIdxSet05[uIdx]" in read("www/js/05-arooz-taqti-and-guru.js") and '"आस्माँ": ["21d", "2d"]' in read("www/js/05-arooz-taqti-and-guru.js") and "Suite 2C [v258]" in read("scripts/kc-behavioral-verifier.mjs"), "REGRESSION [v258 #3]: Exact index overlong match in 05 or Suite 2C verifier tests missing!")
+
+
+    # 229. v259 Zero-Defect Immutable Overlong Seal — Eligible-Host Tatsam Guard, Winning-Only overlongMap, Maapni-Yukt Overlong & Consensus domM (3 checks -> 1209 total!)
+    check("t.isOverlongEligibleHost = true;" in read("www/js/04a-chhand-core-catalog.js") and 'STANDALONE_SWAR_46.has(ch) || ch === "ऋ"' in read("www/js/04a-chhand-core-catalog.js"), "REGRESSION [v259 #1]: Eligible-host Tatsam guard or syls/units index parity missing in 04a!")
+    check("t.isOverlongEligibleHost && t.halantSakinTxt" in read("www/js/04c-chhand-scientific-engine.js") and "if (out.overlongMap)" in read("www/js/04c-chhand-scientific-engine.js") and "[v259 OVERLONG-CONSENSUS MODE]" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v259 #2]: Tatsam-safe partial overlong, winning-only overlongMap, or consensus domM missing in 04c!")
+    check("usedOverlong: usedOv" in read("www/js/04c-chhand-scientific-engine.js") and "overlongMap: overlongMapM" in read("www/js/04c-chhand-scientific-engine.js") and "overlongMap: overlongMapA" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v259 #3]: Maapni-Yukt or Arddhasam immutable overlongMap missing in 04c!")
+
+
+    # 230. v260 Call-Graph Complete Seal — Effective mMadFull, Resolved primaryMetricText, Half-Line Alt Yati, Partial Maapni Overlong & Stale Note Clear (3 checks -> 1212 total!)
+    check("var effMsForDom = la.map(" in read("www/js/04c-chhand-scientific-engine.js") and "madAround135(effMsForDom, domM)" in read("www/js/04c-chhand-scientific-engine.js") and "(x._usedOverlongAlt && x._resolvedMatra) ? x._resolvedMatra : x.orthoMatra" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v260 #1]: Effective mMadFull or resolved primaryMetricText missing in 04c!")
+    check("wordEndTokenIdxsAlt" in read("www/js/04c-chhand-scientific-engine.js") and "for (var ovD = 1; ovD <= lineItems[k].overlongDelta; ovD++)" in read("www/js/04c-chhand-scientific-engine.js"), "REGRESSION [v260 #2]: Half-line alt yati or partial-delta Maapni overlong missing in 04c!")
+    check("baseRes.scholarlyNotes = [];" in read("www/js/05-arooz-taqti-and-guru.js") and "res.scholarlyNotes = [];" in read("www/js/07-sahitya-vidha-guide.js"), "REGRESSION [v260 #3]: Stale scholarlyNotes clear on Urdu/Geet override missing in 05/07!")
+
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
         for f in failures:
