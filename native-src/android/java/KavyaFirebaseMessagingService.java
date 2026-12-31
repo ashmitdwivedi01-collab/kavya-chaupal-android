@@ -154,7 +154,7 @@ public class KavyaFirebaseMessagingService extends FirebaseMessagingService {
             if (title == null || title.trim().length() == 0) title = remoteMessage.getNotification().getTitle();
             if (body == null || body.trim().length() == 0) body = remoteMessage.getNotification().getBody();
         }
-        String chId = "social_chat".equals(type)
+        String chId = ("social_chat".equals(type) || "social_group".equals(type))
             ? KavyaNotificationHelper.CH_CHATS
             : KavyaNotificationHelper.CH_ALERTS;
         String targetId = (data != null && data.get("targetId") != null)
