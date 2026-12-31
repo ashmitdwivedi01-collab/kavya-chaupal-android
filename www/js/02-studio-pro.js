@@ -113,6 +113,7 @@
   }
 
   function syncOrientationPolicyForCurrentScreen() {
+    if (document.fullscreenElement || document.webkitFullscreenElement || document.body.classList.contains("kc-vid-fs-open") || window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) return;
     if (!isStudioCurrentlyVisible()) {
       if (window.chaupalStudioState && chaupalStudioState.liveFullscreen) {
         chaupalStudioState.liveFullscreen = false;
@@ -1724,6 +1725,12 @@
       kcShowPreRecMicCheckSheet("muted", !!skipCountdown);
       return;
     }
+    // [v268 GESTURE-SYNCHRONOUS AUDIO UNLOCK]: Resume WebAudio inside the user click gesture before countdown!
+    try {
+      if (typeof mgAudioCtx !== "undefined" && mgAudioCtx && mgAudioCtx.state === "suspended") {
+        mgAudioCtx.resume().catch(function() {});
+      }
+    } catch (eUnlA) {}
 
     var ensureReadyThenRecord = function() {
       var prep = (st.isCameraReady && hostCamStream && hostCamStream.active) ? Promise.resolve(hostCamStream) : startStudioCamera(true);
@@ -1773,10 +1780,7 @@
             window._kcStudioPausedSwarSabha = true;
             window.kcPauseSwarSabhaForInAppCall(true);
           }
-          // If no mgAudioCtx was needed (pure direct mic), re-enable lightweight VU meter cleanly
-          if (!mgAudioCtx && hostCamStream) {
-            try { startLightweightMicVu(hostCamStream); } catch (eV1) {}
-          }
+          // [v269 ZERO-MIC-CONTENTION]: Never re-open vuAudioCtx while MediaRecorder records direct mic (prevents Android WebView silent audio!)
           var mime = pickFastHardwareMime();
           // Mobile-optimal crisp HD bitrates -> lean hardware MediaCodec pipeline with ZERO freeze!
           var bps = (st.qualityMode === "sd") ? 950000 : ((st.qualityMode === "hd") ? 1850000 : 1350000);
@@ -2271,6 +2275,14 @@
         mgAudioCtx = new AC();
         mgAudioDest = mgAudioCtx.createMediaStreamDestination();
       }
+      if (!mgAudioDest._kcKeepAliveSink) {
+        try {
+          var _kaGain = mgAudioCtx.createGain();
+          _kaGain.gain.value = 0.0;
+          _kaGain.connect(mgAudioCtx.destination);
+          mgAudioDest._kcKeepAliveSink = _kaGain;
+        } catch (eKa) {}
+      }
       if (mgAudioCtx.state === "suspended") mgAudioCtx.resume().catch(function() {});
       var st = ensureStudioState();
 
@@ -2298,10 +2310,11 @@
           var mLim = mgAudioCtx.createDynamicsCompressor();
           mLim.threshold.value = -2.5; mLim.knee.value = 4; mLim.ratio.value = 12; mLim.attack.value = 0.002; mLim.release.value = 0.08;
           mLim.connect(mgAudioDest);
+          if (mgAudioDest._kcKeepAliveSink) mLim.connect(mgAudioDest._kcKeepAliveSink);
           mgAudioDest._kcMasterLim = mLim;
         }
         var hGate = mgAudioCtx.createGain();
-        hGate.gain.value = (st.voiceNoiseGate !== false) ? 0.06 : 1.0;
+        hGate.gain.value = (st.voiceNoiseGate !== false) ? 0.45 : 1.0;
         var hGain = mgAudioCtx.createGain();
         hGain.gain.value = st.micMuted ? 0 : 1.35;
         var hComp = mgAudioCtx.createDynamicsCompressor();
@@ -2391,8 +2404,8 @@
 
               if (hNode.gate) {
                 if (curS.voiceNoiseGate !== false) {
-                  // Smooth Expander/Gate: 12ms fast open on speech (zero clipped syllables!), 210ms smooth drop to -24dB in pauses!
-                  hNode.gate.gain.setTargetAtTime(isVoiceOpen ? 1.0 : 0.06, nowT, isVoiceOpen ? 0.012 : 0.21);
+                  // [v268 NON-SILENCING SOFT EXPANDER]: Gentle -7dB pause floor (0.45) so soft poetry voices are NEVER muted!
+                  hNode.gate.gain.setTargetAtTime(isVoiceOpen ? 1.0 : 0.45, nowT, isVoiceOpen ? 0.012 : 0.21);
                 } else {
                   hNode.gate.gain.setTargetAtTime(1.0, nowT, 0.03);
                 }
@@ -2671,18 +2684,20 @@
     // [v247 REAL VISUAL FX IN RECORDED VIDEO]: Never bypass compositor when user enabled Beauty, Filter, Ring-Light, or Zoom!
     var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || (st.userZoom && st.userZoom > 1.01);
 
-    var useStudioAudioDsp = (st.voiceNoiseGate !== false) || _hasBgMusMix0 || gIds.length > 0;
-    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn & visual-fx are OFF -> 100% pure hardware Camera2 video + Clean-Voice DSP audio!
+    // [v268 GUARANTEED DIRECT-MIC AUDIO]: Solo recordings without BG music/guests use direct hardware mic track (prevents Android WebView WebAudio silent recording bug!)
+    var useStudioAudioDsp = _hasBgMusMix0 || gIds.length > 0;
+    // [TRUE ZERO-CANVAS HARDWARE-DIRECT PATH] When solo & frame-burn & visual-fx are OFF -> 100% pure hardware Camera2 video + direct mic audio!
     if (gIds.length === 0 && !wantBurnFrame && !wantVisualFx) {
       if (!useStudioAudioDsp) {
         stopMultiGuestMixer(false);
         return hostCamStream;
       }
-      // Solo Direct Video + Studio Clean-Voice Noise Gate & Mid-Recording Music Bus (ZERO Canvas overhead!)
+      // Solo Direct Video + Background Music Mix Bus (ZERO Canvas overhead!)
       syncMultiGuestAudioSources();
       var directMix = new MediaStream();
       if (hostCamStream && hostCamStream.getVideoTracks().length) directMix.addTrack(hostCamStream.getVideoTracks()[0]);
-      var destAud0 = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var ctxRunning0 = !!(mgAudioCtx && mgAudioCtx.state === "running");
+      var destAud0 = (ctxRunning0 && mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
       var rawMic0 = kcGetLiveHostMicTrack();
       if (destAud0) directMix.addTrack(destAud0);
       else if (rawMic0) directMix.addTrack(rawMic0);
@@ -2782,7 +2797,7 @@
     };
 
     var _hasBgMusMix = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
-    var _useCanvasDspAud = (st.voiceNoiseGate !== false) || gIds.length > 0 || _hasBgMusMix;
+    var _useCanvasDspAud = gIds.length > 0 || _hasBgMusMix;
     if (_useCanvasDspAud) syncMultiGuestAudioSources();
 
     var _canvasPushTrack = null;
@@ -2808,7 +2823,8 @@
       }
       if (vSt && vSt.getVideoTracks().length) out.addTrack(vSt.getVideoTracks()[0]);
       else if (hostCamStream && hostCamStream.getVideoTracks().length) out.addTrack(hostCamStream.getVideoTracks()[0]);
-      var destAudTr = (mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
+      var ctxRunningC = !!(mgAudioCtx && mgAudioCtx.state === "running");
+      var destAudTr = (ctxRunningC && mgAudioDest && mgAudioDest.stream) ? mgAudioDest.stream.getAudioTracks().find(function(t) { return t && t.readyState === "live"; }) : null;
       var rawMicTr = kcGetLiveHostMicTrack();
       if (_useCanvasDspAud && destAudTr) {
         out.addTrack(destAudTr);
@@ -5576,8 +5592,9 @@
     if (!p) return;
     if (target === "stage") {
       st.stagePoemId = p.id || "";
-      st.stagePoemTitle = p.title || "कविता";
-      st.stagePoemText = String(p.content || "").split(/\n+/).slice(0, 8).join("\n");
+      st.stagePoemTitle = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.title || "कविता", p.language) : (p.title || "कविता");
+      var _stPText = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || "");
+    st.stagePoemText = String(_stPText).split(/\n+/).slice(0, 8).join("\n");
       st.stagePoemVisible = true;
       renderStudioPane();
       toast("📌 कविता मंच स्क्रीन पर लग गई — हटाने हेतु ‘✕ हटाएँ’ दबाएँ ✓");
@@ -6258,9 +6275,13 @@
   function toggleViewerLiveFullscreen() {
     var wrap = document.getElementById("kcs16-viewer-stage-wrap");
     if (!wrap) return;
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(function() {});
+    var isVertLive = wrap.classList.contains("ori-vertical");
+    try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isVertLive); } catch (e) {}
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); } catch (e) {}
     } else if (wrap.requestFullscreen) {
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen(isVertLive ? "portrait" : "landscape"); } catch (e) {}
       wrap.requestFullscreen().catch(function() {});
     }
   }
@@ -6297,6 +6318,7 @@
 
     var playerHtml = "";
     if (isAppLive) {
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(v.orientation === "vertical"); } catch (eLvO) {}
       var bId = v.broadcastId || v.id;
       playerHtml =
         "<div id=\"kcs16-viewer-stage-wrap\" class=\"kcs16-viewer-wrap " + oriCls + "\">" +
@@ -6381,6 +6403,9 @@
     // [v189 AUTO-EXIT VIDEO FULLSCREEN]: Ensure .kc-vid-fs-active & landscape lock never stick on modal close!
     if (document.querySelector(".kc-vid-fs-active") && typeof window.kcExitModalVideoFullscreen === "function") {
       try { window.kcExitModalVideoFullscreen(); } catch (eVfs) {}
+    } else if (document.fullscreenElement || document.webkitFullscreenElement || window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) {
+      try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {}); } catch (eVfs2) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); } catch (eVfs3) {}
     }
     cleanupViewerLiveRtc();
     if (typeof window.kcEnsureLiveRelaySync === "function") {

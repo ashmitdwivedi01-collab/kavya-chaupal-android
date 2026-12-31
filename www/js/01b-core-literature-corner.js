@@ -1635,7 +1635,7 @@ function kcPaintRoyalGreetingCanvas(person, themeId, portraitImg, logoImg) {
   var ctx = canvas.getContext("2d");
 
   var isDeath = !!person.isTributeDeath;
-  var isDeceasedLegend = !!(isDeath || (person.death && String(person.death).trim()) || /\b(18|19|20)\d{2}\s*[–-]\s*(18|19|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
+  var isDeceasedLegend = !!(isDeath || person.isDeceasedLegend || (person.death && String(person.death).trim()) || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(person.sub || "") + " " + String(person.city || "")));
   var hasRealPhoto = !!(portraitImg && portraitImg.naturalWidth > 0);
   var crestHeaderLogo = hasRealPhoto ? logoImg : null;
   var wishHeadlineShort = isDeath ? "विनम्र श्रद्धांजलि एवं सादर नमन" : (isDeceasedLegend ? "साहित्यकार जयंती पर सादर नमन" : "जन्मदिन की हार्दिक मंगलकामनाएँ");
@@ -2327,7 +2327,8 @@ window.kcDownloadBirthdayCardNow = function() {
     jayantiCardDataUrl = url;
     var fname = "kavya-chaupal-birthday-" + Date.now() + ".jpg";
     var appUrl = window.kcGetAppShareUrl();
-    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ") + cur.name + "\n🪔 काव्य चौपाल ऐप: " + appUrl;
+    var _isLegD = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+    var wishTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : (_isLegD ? "🪔 जन्म-जयंती पर सादर नमन — " : "🎂 जन्मदिन की अनंत शुभकामनाएँ — ")) + cur.name + "\n🪔 काव्य चौपाल ऐप: " + appUrl;
     window.kcDownloadImageDataUrl(url, fname, "काव्य चौपाल शुभकामना कार्ड • " + cur.name, wishTxt);
   });
 };
@@ -2343,7 +2344,8 @@ window.kcShareBirthdayCardImageNow = function() {
     jayantiCardDataUrl = url;
     renderDailyJayantiCorner();
     var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : window.kcGetAppShareUrl();
-    var fullTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *") +
+    var _isLegS = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+    var fullTxt = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — *" : (_isLegS ? "🪔 जन्म-जयंती पर सादर नमन — *" : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — *")) +
       cur.name + "*\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\n📱 सीधे काव्य चौपाल ऐप पर जुड़ें:\n" + appUrl;
     window.kcShareImageCardWithText(url, "kavya-chaupal-card-" + Date.now() + ".jpg", "काव्य चौपाल • " + cur.name, fullTxt).then(function(ok) {
       if (!ok) {
@@ -2359,8 +2361,9 @@ window.kcShareBirthdayEmailNow = function() {
   var idxCur = ((jayantiIndex % list.length) + list.length) % list.length;
   var cur = list[idxCur] || list[0];
   var appUrl = (typeof window.kcBuildDeepLink === "function") ? window.kcBuildDeepLink("jayanti", "", { t: cur.name, sub: cur.sub || "" }) : window.kcGetAppShareUrl();
-  var subj = (cur.isTributeDeath ? "भावपूर्ण श्रद्धांजलि — " : "जन्मदिन की हार्दिक शुभकामनाएँ — ") + cur.name + " | काव्य चौपाल";
-  var body = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — ") +
+  var _isLegE = !!(cur.isDeceasedLegend || /\b(1[4-9]|20)\d{2}\s*[–-]\s*(1[4-9]|20)\d{2}\b/.test(String(cur.sub || "")));
+  var subj = (cur.isTributeDeath ? "भावपूर्ण श्रद्धांजलि — " : (_isLegE ? "जन्म-जयंती पर सादर नमन — " : "जन्मदिन की हार्दिक शुभकामनाएँ — ")) + cur.name + " | काव्य चौपाल";
+  var body = (cur.isTributeDeath ? "🕯️ भावपूर्ण श्रद्धांजलि — " : (_isLegE ? "🪔 जन्म-जयंती पर सादर नमन — " : "🎂 जन्मदिन की अनंत मंगलकामनाएँ — ")) +
     cur.name + "\n" + (cur.sub || "") + "\n\n“" + (cur.line || "") + "”\n\n— काव्य चौपाल साहित्य परिवार 🪔\nसीधे काव्य चौपाल ऐप से जुड़ें: " + appUrl;
   window.location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
 };
@@ -3236,7 +3239,7 @@ function renderMyCorner() {
         "</div></div>";
     }).join("") + "</div>") : (isReaderMe ? "<div class=\"empty-box\">📖 आप अभी <strong>पाठक प्रोफ़ाइल</strong> के रूप में जुड़े हैं। यदि आप अपनी मौलिक रचना प्रकाशित करना चाहते हैं, तो ऊपर ‘✍️ रचनाकार बनें / रचना लिखें’ दबाएँ — आपकी प्रोफ़ाइल स्वतः रचनाकार में उन्नत हो जाएगी।</div>" : "<div class=\"empty-box\">आपकी कोई प्रकाशित रचना अभी नहीं दिखी। यदि आपने अभी-अभी डेटा क्लियर किया है, तो ऊपर ‘↻ ताज़ा करें’ दबाएँ या ‘✍️ नई रचना पोस्ट करें’ से शुरुआत करें।</div>"));
     var pendCards = myPendingPoems.length ? ("<h4 class=\"section-title\" style=\"margin-top:16px;\">⏳ समीक्षाधीन रचनाएँ (" + myPendingPoems.length + ")</h4>" + myPendingPoems.map(function(p) {
-      return "<div class=\"pending-card\"><div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;\"><div><span class=\"genre-tag\">" + esc(p.genre) + "</span>" + (p.mood ? (" <span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") + "</div><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyPendingPoem(dec('" + arg(p.id) + "'))\">✏️ संपादित करें</button><button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyPendingPoem(dec('" + arg(p.id) + "'))\">🗑️ हटाएँ</button></div></div><div class=\"font-royal\" style=\"font-size:18px; color:var(--primary); margin-top:5px;\">" + esc(p.title) + "</div>" + (p.bhavImage ? ("<img src=\"" + p.bhavImage + "\" style=\"width:120px; border-radius:10px; border:1px solid var(--gold); margin-top:6px;\" />") : "") + "<div class=\"pending-poem-preview\">" + esc(p.content) + "</div></div>";
+      return "<div class=\"pending-card\"><div style=\"display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;\"><div><span class=\"genre-tag\">" + esc(p.genre) + "</span>" + (p.mood ? (" <span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") + "</div><div style=\"display:flex; gap:6px; flex-wrap:wrap;\"><button type=\"button\" class=\"sm-btn\" onclick=\"event.stopPropagation(); editMyPendingPoem(dec('" + arg(p.id) + "'))\">✏️ संपादित करें</button><button type=\"button\" class=\"sm-btn del\" onclick=\"event.stopPropagation(); deleteMyPendingPoem(dec('" + arg(p.id) + "'))\">🗑️ हटाएँ</button></div></div><div class=\"font-royal\" style=\"font-size:18px; color:var(--primary); margin-top:5px;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</div>" + (p.bhavImage ? ("<img src=\"" + p.bhavImage + "\" style=\"width:120px; border-radius:10px; border:1px solid var(--gold); margin-top:6px;\" />") : "") + "<div class=\"pending-poem-preview\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</div></div>";
     }).join("")) : "";
     subHtml = "<h3 class=\"section-title\">📜 मेरी प्रकाशित रचनाएँ (" + myPublishedPoems.length + ")</h3>" + pubCards + pendCards;
   } else if (state.cornerSubTab === "bio") {

@@ -1064,9 +1064,11 @@ window.kcOpenInAppPolicyModal = function(kind) {
   window.__KC_FS_ORIENT_V256__ = true;
   var _fsLockedLandscape = false;
 
-  function kcApplyNativeOrient256(mode) {
+  function kcApplyNativeOrient256(mode, isFsExit) {
     try {
-      if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setMode === "function") {
+      if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") {
+        window.KCAndroidOrientation.setVideoFullscreen(isFsExit ? "exit" : mode);
+      } else if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setMode === "function") {
         window.KCAndroidOrientation.setMode(mode);
       }
     } catch (e) {}
@@ -1077,6 +1079,21 @@ window.kcOpenInAppPolicyModal = function(kind) {
       }
     } catch (e2) {}
   }
+
+  function kcSyncNativeVideoVerticalHint266(el) {
+    try {
+      if (!el || !window.KCAndroidOrientation || typeof window.KCAndroidOrientation.setFullscreenVideoVertical !== "function") return;
+      if (el.tagName === "VIDEO" && el.videoWidth > 0 && el.videoHeight > 0) {
+        window.KCAndroidOrientation.setFullscreenVideoVertical(el.videoHeight > el.videoWidth);
+      }
+    } catch (e) {}
+  }
+  document.addEventListener("loadedmetadata", function(ev) { kcSyncNativeVideoVerticalHint266(ev && ev.target); }, true);
+  document.addEventListener("play", function(ev) { kcSyncNativeVideoVerticalHint266(ev && ev.target); }, true);
+  document.addEventListener("pointerdown", function(ev) {
+    var t = ev && ev.target;
+    if (t && t.tagName === "VIDEO") kcSyncNativeVideoVerticalHint266(t);
+  }, true);
 
   function kcShouldUseLandscapeForFsEl(fsEl) {
     if (!fsEl) return false;
@@ -1098,12 +1115,12 @@ window.kcOpenInAppPolicyModal = function(kind) {
     if (fsEl) {
       if (kcShouldUseLandscapeForFsEl(fsEl)) {
         _fsLockedLandscape = true;
-        kcApplyNativeOrient256("landscape");
+        if (!window.__KC_NATIVE_CUSTOM_FS_ACTIVE__) kcApplyNativeOrient256("landscape");
       }
     } else if (_fsLockedLandscape) {
       _fsLockedLandscape = false;
-      var inStudioLand = !!(window.chaupalStudioState && chaupalStudioState.aspect === "16:9" && (chaupalStudioState.liveFullscreen || chaupalStudioState.isLiveOnApp));
-      if (!inStudioLand) kcApplyNativeOrient256("portrait");
+      var inStudioLand = !!(window.chaupalStudioState && (chaupalStudioState.orientation === "horizontal" || chaupalStudioState.aspect === "16:9") && (chaupalStudioState.liveFullscreen || chaupalStudioState.isLiveOnApp));
+      if (!inStudioLand) kcApplyNativeOrient256("portrait", true);
     }
   }
 
@@ -1119,7 +1136,7 @@ window.kcOpenInAppPolicyModal = function(kind) {
   document.addEventListener("webkitendfullscreen", function() {
     if (_fsLockedLandscape) {
       _fsLockedLandscape = false;
-      kcApplyNativeOrient256("portrait");
+      kcApplyNativeOrient256("portrait", true);
     }
   }, true);
 })();

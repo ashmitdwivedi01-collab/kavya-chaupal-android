@@ -777,9 +777,10 @@
 
   function renderWordCardHTML(entry) {
     if (!entry) return "";
+    var _rawLangLbl = String(entry.l || "हिं").trim();
     var langBadge = entry.l === "उ"
       ? "🕌 उर्दू / फ़ारसी-अरबी मूल"
-      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "सं" ? "📿 संस्कृत तत्सम" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : "🪔 हिन्दी / तत्सम-तद्भव")));
+      : (entry.l === "अव" ? "🌾 अवधी / ब्रज / लोकभाषा" : (entry.l === "सं" ? "📿 संस्कृत तत्सम" : (entry.l === "अं→हिं" ? "🌐 अंग्रेज़ी → हिंदी" : (entry.l === "हिं" || !_rawLangLbl ? "🪔 हिन्दी / तत्सम-तद्भव" : ("🌐 " + _rawLangLbl)))));
     var wazanDisp = entry.w
       ? (window.KC_AROOZ_API ? window.KC_AROOZ_API.toDevNums(entry.w) : entry.w)
       : getComputedWazanForWord(entry.word);
@@ -941,11 +942,16 @@
         '<div class="modal-body" style="text-align:left;">' +
           '<div class="field"><label>शब्द (हिंदी या उर्दू) *</label><input id="kc-da-word" value="' + esc(curQ) + '" placeholder="जैसे: सारस्वत, महफ़िल…" /></div>' +
           '<div class="field"><label>सटीक हिंदी अर्थ *</label><textarea id="kc-da-meaning" style="min-height:60px;" placeholder="शब्द का स्पष्ट हिंदी अर्थ लिखें…"></textarea></div>' +
-          '<div class="field"><label>मूल भाषा</label><select id="kc-da-origin">' +
-            '<option value="हिं"' + (!isUrGuess ? ' selected' : '') + '>हिं (हिंदी / तत्सम)</option>' +
-            '<option value="उ"' + (isUrGuess ? ' selected' : '') + '>उ (उर्दू / फ़ारसी)</option>' +
-            '<option value="अव">अव (अवधी / ब्रज / लोकभाषा)</option>' +
-          '</select></div>' +
+          '<div class="field"><label>मूल भाषा (लिखें या सुझाव चुनें — जैसे अरबी, पंजाबी, फ़ारसी, संस्कृत…)</label>' +
+            '<input id="kc-da-origin" list="kc-da-origin-list" value="' + (isUrGuess ? 'उर्दू' : 'हिन्दी') + '" placeholder="कोई भी भाषा लिखें (जैसे: अरबी, पंजाबी, फ़ारसी, संस्कृत, ब्रज…)" />' +
+            '<datalist id="kc-da-origin-list">' +
+              '<option value="हिन्दी"></option><option value="संस्कृत"></option><option value="उर्दू"></option>' +
+              '<option value="अरबी"></option><option value="फ़ारसी"></option><option value="पंजाबी"></option>' +
+              '<option value="अवधी"></option><option value="ब्रजभाषा"></option><option value="भोजपुरी"></option>' +
+              '<option value="मैथिली"></option><option value="राजस्थानी"></option><option value="बुन्देली"></option>' +
+              '<option value="मराठी"></option><option value="बांग्ला"></option><option value="गुजराती"></option>' +
+              '<option value="अंग्रेज़ी"></option><option value="देशज"></option><option value="तद्भव"></option><option value="तत्सम"></option>' +
+            '</datalist></div>' +
           '<div class="field"><label>हिंदी पर्यायवाची (अल्पविराम से अलग करें, वैकल्पिक)</label><input id="kc-da-hsyns" placeholder="जैसे: सभा, गोष्ठी" /></div>' +
           '<div class="field"><label>उर्दू पर्यायवाची / समतुल्य (वैकल्पिक)</label><input id="kc-da-usyns" placeholder="जैसे: बज़्म, अंजुमन" /></div>' +
           '<div class="field"><label>विलोम शब्द (वैकल्पिक)</label><input id="kc-da-ant" placeholder="वैकल्पिक" /></div>' +
@@ -962,7 +968,7 @@
       var cleanW = ((document.getElementById("kc-da-word") || {}).value || "").trim();
       var meanTxt = ((document.getElementById("kc-da-meaning") || {}).value || "").trim();
       if (!cleanW || !meanTxt) { if (typeof showToast === "function") showToast("कृपया शब्द और उसका हिंदी अर्थ दोनों लिखें"); return; }
-      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिं").trim();
+      var orig = ((document.getElementById("kc-da-origin") || {}).value || "हिन्दी").trim() || "हिन्दी";
       var hRaw = ((document.getElementById("kc-da-hsyns") || {}).value || "").trim();
       var uRaw = ((document.getElementById("kc-da-usyns") || {}).value || "").trim();
       var ant = ((document.getElementById("kc-da-ant") || {}).value || "").trim();
@@ -1280,7 +1286,8 @@
           "</div>";
         return;
       }
-      var tag = entry.l === "उ" ? "उर्दू" : (entry.l === "अव" ? "अवधी" : (entry.l === "सं" ? "संस्कृत" : "हिन्दी"));
+      var _pRawL = String(entry.l || "हिं").trim();
+      var tag = _pRawL === "उ" ? "उर्दू" : (_pRawL === "अव" ? "अवधी" : (_pRawL === "सं" ? "संस्कृत" : (_pRawL === "हिं" ? "हिन्दी" : _pRawL)));
       var rootNote = (entry.word && entry.word !== cleanW) ? (" <span style=\"font-size:12px; color:var(--text-muted); font-family:inherit;\">(मूल: " + esc(entry.word) + ")</span>") : "";
       var wazanPill = entry.w ? (" <span class=\"mini-badge\" style=\"font-size:10.5px;\">वज़्न: " + esc(entry.w) + "</span>") : "";
       // [v148 TRILINGUAL POPOVER]: Explicitly show संस्कृत, हिन्दी, उर्दू & विलोम on tap-any-word!

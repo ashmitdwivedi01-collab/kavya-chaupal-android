@@ -772,8 +772,8 @@ function renderAdminStudio() {
         var picked = sIds.indexOf(p.id) !== -1;
         return "<div class=\"admin-list-item\">" +
           "<div class=\"admin-item-info\">" +
-            "<div class=\"admin-item-title\">" + esc(p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
-            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
+            "<div class=\"admin-item-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + " <span class=\"mini-badge\">" + esc(p.genre || "काव्य") + "</span></div>" +
+            "<div class=\"admin-item-sub\">✒️ " + esc(p.poet) + " • " + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(p.content || "").replace(/\n+/g, " ").slice(0, 85), p.language) : String(p.content || "").replace(/\n+/g, " ").slice(0, 85)) + "</div>" +
           "</div>" +
           "<div class=\"admin-item-btns\">" +
             "<button type=\"button\" class=\"" + (picked ? "sm-btn del" : "btn-approve") + "\" onclick=\"toggleChaupalSahityaPoem(dec('" + arg(p.id) + "')); renderAdminStudio();\">" + (picked ? "✓ चयनित (हटाएँ)" : "+ जोड़ें") + "</button>" +
@@ -2913,10 +2913,10 @@ function openAdminSubmissionPreview(kind, id) {
           "<span class=\"genre-tag\">" + esc(p.genre || "कविता") + "</span>" +
           (p.mood ? ("<span class=\"mood-tag\">" + esc(p.mood) + "</span>") : "") +
         "</div>" +
-        "<h2 class=\"reader-poem-title\">" + esc(p.title) + "</h2>" +
+        "<h2 class=\"reader-poem-title\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title, p.language) : p.title) + "</h2>" +
         "<div style=\"font-weight:700; color:var(--primary); margin-bottom:10px;\">✒️ " + esc(p.poet) + (p.ownerEmail ? (" (" + esc(p.ownerEmail) + ")") : "") + "</div>" +
         (autoImg ? ("<img class=\"reader-bhav-img\" src=\"" + autoImg + "\" alt=\"भाव चित्र प्रिव्यू\" />") : "") +
-        "<div class=\"reader-text\" style=\"font-size:17px;\">" + esc(p.content) + "</div>" +
+        "<div class=\"reader-text\" style=\"font-size:17px;\">" + esc(typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content, p.language) : p.content) + "</div>" +
       "</div>" +
       "<div class=\"form-box\">" +
         "<h4 class=\"section-title\" style=\"margin-bottom:8px;\">✏️ स्वीकृति से पूर्व सुधार (वैकल्पिक)</h4>" +
@@ -5592,8 +5592,9 @@ window.addEventListener("beforeunload", function() {
     if (!ctx) return;
 
     var poetStr = String(p.poet || "काव्य चौपाल").trim();
-    var titleStr = String(p.title || "काव्य चौपाल").trim();
-    var linesRaw = String(st.bhavCustomText || p.content || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 6);
+    var titleStr = String((typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.title || "काव्य चौपाल", p.language) : (p.title || "काव्य चौपाल"))).trim();
+    var _bhavSrcTxt = st.bhavCustomText || (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || ""));
+  var linesRaw = String(_bhavSrcTxt || "").split(/\r?\n/).map(function(s) { return s.trim(); }).filter(Boolean).slice(0, 6);
     var themeId = st.bhavTheme || "colored_pencil";
 
     var ptObj = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x) { return x && x.name === poetStr; }) : null;

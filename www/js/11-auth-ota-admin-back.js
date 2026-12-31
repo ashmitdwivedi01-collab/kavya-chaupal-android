@@ -1219,7 +1219,7 @@
       var eb = document.getElementById("kc-vid-fs-exit-btn");
       if (eb) eb.remove();
       try { if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function() {}); } catch (e) {}
-      try { if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode("portrait"); } catch (e) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen("exit"); else if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode("portrait"); } catch (e) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock("portrait").catch(function() {}); } catch (e) {}
     };
     window.kcToggleModalVideoFullscreen = function(stageId) {
@@ -1241,7 +1241,7 @@
       stg.classList.add("kc-vid-fs-active");
       stg.classList.toggle("kc-fs-portrait-iframe", !!(isVert && !vChild));
       var mode = isVert ? "portrait" : "landscape";
-      try { if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode(mode); } catch (e) {}
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setVideoFullscreen === "function") window.KCAndroidOrientation.setVideoFullscreen(mode); else if (window.KCAndroidOrientation && window.KCAndroidOrientation.setMode) window.KCAndroidOrientation.setMode(mode); } catch (e) {}
       try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(mode).catch(function() {}); } catch (e) {}
       var oldBtn = document.getElementById("kc-vid-fs-exit-btn");
       if (oldBtn) oldBtn.remove();
@@ -1257,6 +1257,7 @@
     var playerHtml = "";
     if (ytId) {
       window._kcModalVidIsVertical = isYtShort;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isYtShort); } catch (e) {}
       var ytBoxCls = isYtShort ? "kc-video-box-vertical" : "yt-embed-box";
       playerHtml =
         '<div id="kc-modal-player-stage" class="' + ytBoxCls + '">' +
@@ -1271,6 +1272,7 @@
       var fastUrl = (warmMeta && warmMeta.resolvedUrl) || v.fbResolvedUrl || fbPlayUrl;
       var isFbVert = isFbReel || !!(warmMeta && warmMeta.isReel);
       window._kcModalVidIsVertical = isFbVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isFbVert); } catch (e) {}
       var directFbMp4 = v._fbDirectUrl || (warmMeta && warmMeta.directUrl) || "";
       var fbBoxCls = isFbVert ? "fb-reel-embed-box" : "yt-embed-box";
       var fbThumbSrc = v.thumb || (warmMeta && warmMeta.thumb) || "";
@@ -1301,12 +1303,16 @@
           '</div>';
       }
     } else if (driveId) {
-      window._kcModalVidIsVertical = (v.orientation === "vertical");
+      var isDrvVert = (v.orientation === "vertical");
+      window._kcModalVidIsVertical = isDrvVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isDrvVert); } catch (e) {}
       playerHtml =
-        '<div id="kc-modal-player-stage" class="' + (v.orientation === "vertical" ? "kc-video-box-vertical" : "yt-embed-box") + '"><iframe src="https://drive.google.com/file/d/' + escFn(driveId) + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>';
+        '<div id="kc-modal-player-stage" class="' + (isDrvVert ? "kc-video-box-vertical" : "yt-embed-box") + '"><iframe src="https://drive.google.com/file/d/' + escFn(driveId) + '/preview" allow="autoplay; fullscreen" allowfullscreen></iframe></div>' +
+        '<div style="text-align:right; margin:-4px 0 8px;"><button type="button" class="sm-btn" onclick="kcToggleModalVideoFullscreen(\'kc-modal-player-stage\')">⛶ फुल स्क्रीन</button></div>';
     } else if (isPlayableDirect) {
       var isDirVert = (v.orientation === "vertical");
       window._kcModalVidIsVertical = isDirVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isDirVert); } catch (e) {}
       playerHtml =
         '<div id="kc-modal-player-stage" class="' + (isDirVert ? 'kc-video-box-vertical' : 'kc-vod-clean-wrap') + '">' +
           '<video id="kcs16-vod-player" src="' + escFn(rawUrl) + '" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="width:100%; max-height:68vh; display:block; background:#000; object-fit:contain;"></video>' +
@@ -1316,11 +1322,15 @@
         '</div>' +
         '<div id="kcs16-vod-loading" style="display:none; text-align:center; font-size:12px; color:var(--text-muted); margin-bottom:8px;"></div>';
     } else if (needsChunkOrIdb) {
+      var isChkVert = (v.orientation === "vertical");
+      window._kcModalVidIsVertical = isChkVert;
+      try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isChkVert); } catch (e) {}
       playerHtml =
-        '<div class="kc-vod-clean-wrap">' +
+        '<div id="kc-modal-player-stage" class="' + (isChkVert ? "kc-video-box-vertical" : "kc-vod-clean-wrap") + '">' +
           '<div id="kcs16-vod-loading" style="padding:26px 14px; text-align:center; color:#FDE68A; font-size:13px; font-weight:700;">⏳ वीडियो लोड हो रहा है, कृपया प्रतीक्षा करें…</div>' +
-          '<video id="kcs16-vod-player" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="display:none; width:100%; max-height:62vh; background:#000;"></video>' +
-        '</div>';
+          '<video id="kcs16-vod-player" poster="' + escFn(posterAttr) + '" controls playsinline webkit-playsinline preload="metadata" style="display:none; width:100%; max-height:62vh; background:#000; object-fit:contain;"></video>' +
+        '</div>' +
+        '<div style="text-align:right; margin:-4px 0 8px;"><button type="button" class="sm-btn" onclick="kcToggleModalVideoFullscreen(\'kc-modal-player-stage\')">⛶ फुल स्क्रीन</button></div>';
     } else if (rawUrl) {
       playerHtml =
         '<div style="text-align:center; padding:18px; background:var(--bg-elevated); border-radius:14px; border:1px solid var(--gold); margin-bottom:10px;">' +
@@ -1370,6 +1380,7 @@
         if (!nw || !nh) return;
         var isV = nh > nw;
         window._kcModalVidIsVertical = isV;
+        try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(isV); } catch (e) {}
         if (!stgEl.classList.contains("kc-vid-fs-active")) {
           stgEl.className = isV ? "kc-video-box-vertical" : "yt-embed-box";
           stgEl.style.aspectRatio = nw + " / " + nh;
@@ -1426,7 +1437,11 @@
         if (ifr && fbMeta.resolvedUrl && (/fb\.watch\/|\/share\/[vr]\//i.test(rawUrl))) {
           var nextSrc = "https://www.facebook.com/plugins/video.php?href=" + encodeURIComponent(fbMeta.resolvedUrl) + "&show_text=false&autoplay=true&t=0";
           if (ifr.src !== nextSrc) ifr.src = nextSrc;
-          if (fbMeta.isReel && ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
+          if (fbMeta.isReel) {
+            window._kcModalVidIsVertical = true;
+            try { if (window.KCAndroidOrientation && typeof window.KCAndroidOrientation.setFullscreenVideoVertical === "function") window.KCAndroidOrientation.setFullscreenVideoVertical(true); } catch (e) {}
+            if (ifr.parentElement) ifr.parentElement.className = "fb-reel-embed-box";
+          }
         }
       }).catch(function() {});
     }
@@ -1476,6 +1491,7 @@
         if (blob && vpEl) {
           if (ldEl) ldEl.style.display = "none";
           vpEl.style.display = "block";
+          kcAutoAdaptVideoBoxRatio(vpEl, document.getElementById("kc-modal-player-stage"));
           vpEl.src = window.kcSetVideoModalBlobUrl(URL.createObjectURL(blob));
           vpEl.load();
           vpEl.play().catch(function() {});
@@ -4157,7 +4173,8 @@
           scrim.className = "kc-reader-real-cover-scrim";
           var cap = document.createElement("div");
           cap.className = "kc-reader-real-cover-caption";
-          var _cLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(p) : String(p.content || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
+    var _fmtPCont = (typeof window.kcFormatPoemDisplayText === "function") ? window.kcFormatPoemDisplayText(p.content || "", p.language) : (p.content || "");
+          var _cLines = (typeof window.kcGetPoemPosterLines === "function") ? window.kcGetPoemPosterLines(Object.assign({}, p, { content: _fmtPCont })) : String(_fmtPCont || "").split(/\r?\n/).map(function(s){return s.trim();}).filter(Boolean).slice(0, 2);
           var _ptObj = (typeof getAllPoetObjects === "function") ? getAllPoetObjects().find(function(x){return x && x.name === p.poet;}) : null;
           var _ptImg = (_ptObj && _ptObj.photo) ? _ptObj.photo : "";
           var _ptAvHtml = _ptImg
