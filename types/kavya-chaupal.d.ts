@@ -352,6 +352,7 @@ declare global {
     kcGetPoemLanguageLabel: (...args: any[]) => any; // owner: 15-i18n-dates-orthography.js
     kcGetPoemPosterLines: (...args: any[]) => any; // owner: 00-boot-guards-helpers.js
     kcGetPoemsForAuthor: (...args: any[]) => any; // owner: 01a-core-cloud-state.js
+    kcInvalidateRankingCache: (...args: any[]) => any; // owner: 10-telemetry-ranking-shelves.js
     kcGetPoetHonorBadges: (...args: any[]) => any; // owner: 10-telemetry-ranking-shelves.js
     kcGetProfileTypeLabel: (...args: any[]) => any; // owner: 01a-core-cloud-state.js
     kcGetRealMusicAudioElement: (...args: any[]) => any; // owner: 02-studio-pro.js
