@@ -626,14 +626,16 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
         const bkJ = JSON.parse(rawBk);
         if (bkJ && isSingleton) {
           bkJ[arrK] = Object.assign({}, (bkJ[arrK] && typeof bkJ[arrK] === "object") ? bkJ[arrK] : {}, cleanDoc);
-          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
-          return true;
+          let putOkS = true;
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => { putOkS = false; });
+          return putOkS;
         } else if (bkJ && Array.isArray(bkJ[arrK])) {
           bkJ[arrK] = mergeArr(bkJ[arrK]);
           if (part === "core" && arrK === "poems") bkJ.poemsCount = bkJ.poems.length;
           if (part === "core" && arrK === "poets") bkJ.poetsCount = bkJ.poets.length;
-          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
-          return true;
+          let putOkA = true;
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => { putOkA = false; });
+          return putOkA;
         }
       }
     } catch (eKvU) {}
@@ -643,7 +645,8 @@ async function kcUpsertDocInKvBackup(env, part, section, docObj) {
 
 async function kcPruneDeletedIdFromKvBackup(env, part, section, deletedId) {
   if (!env || !env.KC_BHAV_KV || !part || !section || !deletedId) return false;
-  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands" };
+  // [v282 COMPLETE KV PRUNE MAP]: Include custom_riddles, custom_sahityakars, arooz_lexicon & shabdakosh so deleted entries NEVER resurrect from KV Edge Cache!
+  const secKeyMap = { poems: "poems", poets: "poets", admins: "admins", events: "events", videos: "videos", ebooks: "ebooks", comments: "comments", follows: "follows", social_users: "socialUsers", studio_music: "studioMusic", custom_chhands: "customChhands", custom_riddles: "customRiddles", custom_sahityakars: "customSahityakars", arooz_lexicon: "aroozLexicon", shabdakosh: "shabdakosh" };
   const arrK = secKeyMap[section];
   if (!arrK) return false;
   try {
@@ -656,7 +659,9 @@ async function kcPruneDeletedIdFromKvBackup(env, part, section, deletedId) {
         if (part === "core" && arrK === "poems") bkJ.poemsCount = bkJ.poems.length;
         if (part === "core" && arrK === "poets") bkJ.poetsCount = bkJ.poets.length;
         if (bkJ[arrK].length !== beforeL) {
-          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => {});
+          let putOkP = true;
+          await env.KC_BHAV_KV.put(`catalog_backup_${part}`, JSON.stringify(bkJ)).catch(() => { putOkP = false; });
+          return putOkP;
         }
         return true;
       }
@@ -810,8 +815,7 @@ async function handlePurge(req,env,ctx){
         kvPatchedCleanly=await kcUpsertDocInKvBackup(env,p,delSec,upDoc).catch(()=>false);
       }
       if(delSec&&delId){
-        await kcPruneDeletedIdFromKvBackup(env,p,delSec,delId).catch(()=>{});
-        kvPatchedCleanly=true;
+        kvPatchedCleanly=await kcPruneDeletedIdFromKvBackup(env,p,delSec,delId).catch(()=>false);
       }
       // [v137 ZERO-REBUILD-QUOTA-BURN]: When KV backup was cleanly upserted/pruned in place, do NOT wipe catalog_meta!
       // Next visitor gets fresh KV backup at 0 Firestore reads instead of triggering a 300-600 read full rebuild!

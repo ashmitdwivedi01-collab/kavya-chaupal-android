@@ -106,7 +106,7 @@
             '<a href="https://www.youtube.com/watch?v=' + ssEsc(room.youtubeId) + '" target="_blank" rel="noopener" class="ss-hdr-pill" style="text-decoration:none;">↗ यूट्यूब</a>' +
           '</div>' +
           '<div style="position:relative; width:100%; height:62px; border-radius:11px; overflow:hidden; border:1px solid rgba(247,220,139,0.45); background:#090406;">' +
-            '<iframe src="https://www.youtube.com/embed/' + ssEsc(room.youtubeId) + '?autoplay=1&rel=0&modestbranding=1" allow="autoplay; encrypted-media" style="width:100%; height:100%; border:0;"></iframe>' +
+            '<iframe src="https://www.youtube.com/embed/' + ssEsc(room.youtubeId) + '?autoplay=1&rel=0&playsinline=1&modestbranding=1" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen style="width:100%; height:100%; border:0;"></iframe>' +
           '</div>' +
         '</div>';
     }

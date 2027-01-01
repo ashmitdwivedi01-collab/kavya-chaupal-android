@@ -147,7 +147,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private float initialBeautyLevel = 0.0f;
     private boolean initialAutoLight = false;
     private HandlerThread overlayThread;
-    private Handler overlayHandler;
+    private volatile Handler overlayHandler;
     private String teleprompterText = "";
     private String initialMusicId = "";
     private String initialMusicName = "";
@@ -161,8 +161,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private float tpFontSp = 17f;
 
     private final KavyaBroadcastOverlayRenderer.OverlayState ovlState = new KavyaBroadcastOverlayRenderer.OverlayState();
-    private KavyaBroadcastOverlayRenderer overlayRenderer;
-    private KavyaBroadcastAudioMixer audioMixer;
+    // [v283 ZERO-RACE VOLATILE TEARDOWN]: Shared cross-thread refs snapshotted locally before calls!
+    private volatile KavyaBroadcastOverlayRenderer overlayRenderer;
+    private volatile KavyaBroadcastAudioMixer audioMixer;
 
     private int outW = 720;
     private int outH = 1280;
@@ -184,6 +185,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private Button tpDockBtn;
     private Button moreDockBtn;
     private Button mainActionBtn;
+    private volatile AlertDialog activeSavingDlg;
     private TextView countdownChipTv;
     private FrameLayout countdownOverlay;
     private TextView countdownNumTv;
@@ -220,7 +222,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private CameraDevice cameraDevice;
     private CameraCaptureSession captureSession;
     private Surface glCameraInputSurface;
-    private KavyaGlEncoderBridge glBridge;
+    private volatile KavyaGlEncoderBridge glBridge;
     private boolean isFrontCamera = true;
     private volatile boolean flipBusy = false;
     private CaptureRequest.Builder activeCapReq;
@@ -357,10 +359,12 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        if (glBridge != null) {
-            glBridge.updateDisplayRotation(getDisplayRotationDegrees());
+        KavyaGlEncoderBridge gCfg = glBridge;
+        if (gCfg != null) {
+            gCfg.updateDisplayRotation(getDisplayRotationDegrees());
             uiHandler.postDelayed(() -> {
-                if (glBridge != null) glBridge.updateDisplayRotation(getDisplayRotationDegrees());
+                KavyaGlEncoderBridge gCfg2 = glBridge;
+                if (gCfg2 != null) gCfg2.updateDisplayRotation(getDisplayRotationDegrees());
             }, 200L);
         }
     }
@@ -507,7 +511,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         final int ow = isHorizontal ? 1280 : 720;
         final int ohPx = isHorizontal ? 720 : 1280;
         oh.post(() -> {
-            if (activityClosing.get() || overlayRenderer == null || glBridge == null) return;
+            KavyaBroadcastOverlayRenderer ovr = overlayRenderer;
+            KavyaGlEncoderBridge gb = glBridge;
+            if (activityClosing.get() || ovr == null || gb == null) return;
             try {
                 KavyaBroadcastOverlayRenderer.OverlayState snap = new KavyaBroadcastOverlayRenderer.OverlayState();
                 snap.frameId = fId; snap.showLogo = sLogo; snap.showLiveBug = sLive;
@@ -516,9 +522,14 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 snap.showStagePoem = sPoem; snap.stagePoemTitle = spTtl; snap.stagePoemText = spTxt;
                 snap.daadText = daad; snap.daadUntilMs = daadU;
                 snap.showCaptionBar = sCap; snap.captionText = capTxt;
-                Bitmap bmp = overlayRenderer.render(ow, ohPx, snap);
-                if (bmp != null && !activityClosing.get() && glBridge != null) {
-                    glBridge.setOverlayBitmap(bmp);
+                Bitmap bmp = ovr.render(ow, ohPx, snap);
+                KavyaGlEncoderBridge gb2 = glBridge;
+                if (bmp != null) {
+                    if (!activityClosing.get() && gb2 != null) {
+                        gb2.setOverlayBitmap(bmp);
+                    } else if (!bmp.isRecycled()) {
+                        try { bmp.recycle(); } catch (Throwable ignoredRc) {}
+                    }
                 }
             } catch (Throwable ignored) {}
         });
@@ -532,25 +543,29 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         previewView.getHolder().addCallback(new SurfaceHolder.Callback() {
             @Override
             public void surfaceCreated(SurfaceHolder holder) {
+                if (activityClosing.get()) return;
                 previewSurface = holder.getSurface();
-                if (glBridge != null) {
-                    glBridge.replacePreviewSurface(previewSurface, previewView.getWidth(), previewView.getHeight());
-                    glBridge.updateDisplayRotation(getDisplayRotationDegrees());
+                KavyaGlEncoderBridge gSc = glBridge;
+                if (gSc != null) {
+                    gSc.replacePreviewSurface(previewSurface, previewView.getWidth(), previewView.getHeight());
+                    gSc.updateDisplayRotation(getDisplayRotationDegrees());
                 } else if (hasPermissions()) {
                     initCameraAndStream(previewSurface);
                 }
             }
             @Override
             public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {
-                if (glBridge != null) {
-                    glBridge.updatePreviewSize(width, height);
-                    glBridge.updateDisplayRotation(getDisplayRotationDegrees());
+                KavyaGlEncoderBridge gCh = glBridge;
+                if (gCh != null && !activityClosing.get()) {
+                    gCh.updatePreviewSize(width, height);
+                    gCh.updateDisplayRotation(getDisplayRotationDegrees());
                 }
             }
             @Override
             public void surfaceDestroyed(SurfaceHolder holder) {
                 previewSurface = null;
-                if (glBridge != null) glBridge.replacePreviewSurface(null, 2, 2);
+                KavyaGlEncoderBridge gDs = glBridge;
+                if (gDs != null) gDs.replacePreviewSurface(null, 2, 2);
             }
         });
         previewView.setOnClickListener(v -> triggerTapAutofocus());
@@ -2375,8 +2390,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     }
                     samplesSent += (n / 2L);
                     // Mix Live Mic + Background MP3 Music + Auto-Ducking + Soft Limiter!
-                    if (audioMixer != null) {
-                        lastMicVu = audioMixer.mixIntoMicPcm(pcm, n, micMuted.get());
+                    KavyaBroadcastAudioMixer amSnap = audioMixer;
+                    if (amSnap != null) {
+                        lastMicVu = amSnap.mixIntoMicPcm(pcm, n, micMuted.get());
                     } else if (micMuted.get()) {
                         Arrays.fill(pcm, 0, n, (byte) 0);
                         lastMicVu = 0f;
@@ -2574,24 +2590,26 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             lastResultJson = sum.toString();
         } catch (Throwable ignored) {}
 
-        // [v279 ZERO-ANR ASYNC TEARDOWN]: Move GL detach, thread joins, MediaCodec release & MediaMuxer.stop() off Android Main UI Thread!
-        if (mainActionBtn != null) { try { mainActionBtn.setEnabled(false); } catch (Throwable ignoredBtn) {} }
+        // [v279 ZERO-ANR ASYNC TEARDOWN] + [v281 FGS-PROTECTED MP4 FINALIZE & ZERO-WINDOW-LEAK]:
+        // Keep Foreground Service alive until MediaMuxer.stop() + gallery save complete so Android/MIUI NEVER kills process mid-MP4!
+        final Context appCtx = getApplicationContext();
         final boolean wasActivelyStreaming = streaming.get() || (localRecordOnly && muxerStarted);
-        KavyaRtmpLiveService.stopLive(this);
-
-        AlertDialog savingDlgTmp = null;
-        if (wasActivelyStreaming && !isFinishing() && !isDestroyed()) {
-            try {
-                savingDlgTmp = new AlertDialog.Builder(this)
-                    .setMessage(localRecordOnly ? "⏳ HD वीडियो गैलरी में सहेजा जा रहा है…" : "⏳ प्रसारण सुरक्षित समाप्त हो रहा है…")
-                    .setCancelable(false)
-                    .create();
-                savingDlgTmp.show();
-            } catch (Throwable ignoredDlg) { savingDlgTmp = null; }
-        }
-        final AlertDialog savingDlg = savingDlgTmp;
+        runOnUiThread(() -> {
+            try { if (mainActionBtn != null) mainActionBtn.setEnabled(false); } catch (Throwable ignoredBtn) {}
+            if (wasActivelyStreaming && !isFinishing() && !isDestroyed()) {
+                try {
+                    AlertDialog dlg = new AlertDialog.Builder(KavyaRtmpLiveActivity.this)
+                        .setMessage(localRecordOnly ? "⏳ HD वीडियो गैलरी में सहेजा जा रहा है…" : "⏳ प्रसारण सुरक्षित समाप्त हो रहा है…")
+                        .setCancelable(false)
+                        .create();
+                    activeSavingDlg = dlg;
+                    dlg.show();
+                } catch (Throwable ignoredDlg) { activeSavingDlg = null; }
+            }
+        });
 
         Thread stopThread = new Thread(() -> {
+            try {
             // [v192 CLEAN EOS DRAIN] + [v192 + v207 SAFE GL/EOS/CODEC/OVERLAY SHUTDOWN ORDER]: Sync-detach GL -> signal EOS -> join drains -> release codecs -> quit+join overlayThread -> release overlayRenderer!
             if (glBridge != null) glBridge.detachEncoderSurfaceSync(500L);
             if (localRecordOnly && videoEncoder != null) {
@@ -2602,10 +2620,13 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             AudioRecord arClose = audioRecord;
             audioRecord = null;
             if (arClose != null) { try { arClose.stop(); } catch (Throwable ignored) {} }
-            if (audioMixer != null) { audioMixer.release(); audioMixer = null; }
             if (videoDrainThread != null) { try { videoDrainThread.join(500L); } catch (Throwable ignored) {} }
             if (audioRecThread != null) { try { audioRecThread.join(500L); } catch (Throwable ignored) {} }
             if (audioDrainThread != null) { try { audioDrainThread.join(500L); } catch (Throwable ignored) {} }
+            // Release audioMixer strictly AFTER audioRecThread has exited (zero NPE/race with mixIntoMicPcm!)
+            KavyaBroadcastAudioMixer amClose = audioMixer;
+            audioMixer = null;
+            if (amClose != null) { try { amClose.release(); } catch (Throwable ignoredAm) {} }
             try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
             try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
             try { if (noiseSuppressor != null) { noiseSuppressor.release(); noiseSuppressor = null; } } catch (Throwable ignored) {}
@@ -2626,10 +2647,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     mediaMuxer = null; muxerStarted = false;
                 }
             }
-            if (glBridge != null) { glBridge.release(); glBridge = null; }
-            if (overlayHandler != null) { overlayHandler.removeCallbacksAndMessages(null); overlayHandler = null; }
+            KavyaGlEncoderBridge gClose = glBridge;
+            glBridge = null;
+            if (gClose != null) { try { gClose.release(); } catch (Throwable ignoredGl) {} }
+            Handler ohClose = overlayHandler;
+            overlayHandler = null;
+            if (ohClose != null) { try { ohClose.removeCallbacksAndMessages(null); } catch (Throwable ignoredOh) {} }
             if (overlayThread != null) { try { overlayThread.quitSafely(); overlayThread.join(400L); } catch (Throwable ignored) {} overlayThread = null; }
-            if (overlayRenderer != null) { overlayRenderer.release(); overlayRenderer = null; }
+            KavyaBroadcastOverlayRenderer ovrClose = overlayRenderer;
+            overlayRenderer = null;
+            if (ovrClose != null) { try { ovrClose.release(); } catch (Throwable ignoredOvr) {} }
             if (camThread != null) { try { camThread.quitSafely(); } catch (Throwable ignored) {} camThread = null; }
 
             if (localRecordOnly && directGalleryUri != null) {
@@ -2641,7 +2668,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     try {
                         ContentValues cvDone = new ContentValues();
                         cvDone.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                        getContentResolver().update(directGalleryUri, cvDone, null, null);
+                        appCtx.getContentResolver().update(directGalleryUri, cvDone, null, null);
                     } catch (Throwable ignoredUpDone) {}
                     savedGalleryDisplayName = directGalleryDisplayName;
                     try {
@@ -2657,7 +2684,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                         lastResultJson = sumM.toString();
                     } catch (Throwable ignoredJ) {}
                 } else {
-                    try { getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredDelEmpty) {}
+                    try { appCtx.getContentResolver().delete(directGalleryUri, null, null); } catch (Throwable ignoredDelEmpty) {}
                 }
                 directGalleryUri = null;
             } else if (localRecordOnly && localMp4File != null && localMp4File.exists() && localMp4File.length() > 4096L) {
@@ -2682,17 +2709,23 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     try { srcCopy.delete(); } catch (Throwable ignoredD) {}
                 }
             }
-            pendingResultReady = true;
-            runOnUiThread(() -> {
-                try { if (savingDlg != null && savingDlg.isShowing()) savingDlg.dismiss(); } catch (Throwable ignoredDs) {}
-                if (!isFinishing() && !isDestroyed()) finish();
-            });
+            } finally {
+                try { KavyaRtmpLiveService.stopLive(getApplicationContext()); } catch (Throwable ignoredSl) {}
+                pendingResultReady = true;
+                runOnUiThread(() -> {
+                    AlertDialog dClose = activeSavingDlg;
+                    activeSavingDlg = null;
+                    try { if (dClose != null && dClose.isShowing()) dClose.dismiss(); } catch (Throwable ignoredDs) {}
+                    if (!isFinishing() && !isDestroyed()) finish();
+                });
+            }
         }, "kc-stop-cleanup");
         stopThread.setDaemon(false);
         stopThread.start();
     }
 
     private String saveMp4ToPhoneGallery(File srcFile) {
+        final Context appCtx = getApplicationContext();
         String fname = "KavyaChaupal_HD_" + System.currentTimeMillis() + ".mp4";
         try {
             if (Build.VERSION.SDK_INT >= 29) {
@@ -2701,10 +2734,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 cv.put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4");
                 cv.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/KavyaChaupal");
                 cv.put(MediaStore.MediaColumns.IS_PENDING, 1);
-                Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
+                Uri uri = appCtx.getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, cv);
                 if (uri != null) {
                     boolean copyOk = false;
-                    try (OutputStream out = getContentResolver().openOutputStream(uri); FileInputStream in = new FileInputStream(srcFile)) {
+                    try (OutputStream out = appCtx.getContentResolver().openOutputStream(uri); FileInputStream in = new FileInputStream(srcFile)) {
                         if (out != null) {
                             byte[] buf = new byte[32768]; int n;
                             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
@@ -2715,15 +2748,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                         if (copyOk) {
                             cv.clear();
                             cv.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                            try { getContentResolver().update(uri, cv, null, null); } catch (Throwable ignoredUp) {}
+                            try { appCtx.getContentResolver().update(uri, cv, null, null); } catch (Throwable ignoredUp) {}
                         } else {
-                            try { getContentResolver().delete(uri, null, null); } catch (Throwable ignoredDel) {}
+                            try { appCtx.getContentResolver().delete(uri, null, null); } catch (Throwable ignoredDel) {}
                         }
                     }
                     if (copyOk) return "Movies/KavyaChaupal/" + fname;
                 }
             } else {
-                File dir = new File(getExternalFilesDir(Environment.DIRECTORY_MOVIES), "KavyaChaupal");
+                File dir = new File(appCtx.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "KavyaChaupal");
                 if (!dir.exists()) dir.mkdirs();
                 File dst = new File(dir, fname);
                 try (java.io.FileOutputStream out = new java.io.FileOutputStream(dst); FileInputStream in = new FileInputStream(srcFile)) {
@@ -2731,7 +2764,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                     out.flush();
                 }
-                MediaScannerConnection.scanFile(this, new String[]{dst.getAbsolutePath()}, new String[]{"video/mp4"}, null);
+                MediaScannerConnection.scanFile(appCtx, new String[]{dst.getAbsolutePath()}, new String[]{"video/mp4"}, null);
                 return dst.getName();
             }
         } catch (Throwable ignored) {}
@@ -2777,6 +2810,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
 
     @Override
     protected void onDestroy() {
+        AlertDialog dLeak = activeSavingDlg;
+        activeSavingDlg = null;
+        try { if (dLeak != null && dLeak.isShowing()) dLeak.dismiss(); } catch (Throwable ignoredDl) {}
         if (stopReceiverBound) {
             try { unregisterReceiver(stopReceiver); } catch (Throwable ignored) {}
             stopReceiverBound = false;

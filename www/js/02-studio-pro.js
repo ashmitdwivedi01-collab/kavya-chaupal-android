@@ -776,12 +776,18 @@
     }).catch(function() { return false; });
   }
 
+  var _kcStudioMusicSyncedOnce = false;
   window.kcApplyEdgeStudioMusic = function(list) {
     try {
+      _kcStudioMusicSyncedOnce = true;
       var raw = (Array.isArray(list) ? list : []).filter(function(x) { return x && x.url; });
       var sfxDocs = raw.filter(function(x) { return x.kind === "sfx" || String(x.id || "").indexOf("kc_sfx_") === 0; });
-      if (sfxDocs.length && typeof window.kcApplyCloudSwarSabhaSfx === "function") {
-        try { window.kcApplyCloudSwarSabhaSfx(sfxDocs); } catch (eSfxC) {}
+      if (sfxDocs.length) {
+        if (typeof window.kcApplyCloudSwarSabhaSfx === "function") {
+          try { window.kcApplyCloudSwarSabhaSfx(sfxDocs); } catch (eSfxC) {}
+        } else {
+          window.__KC_PENDING_CLOUD_SFX__ = sfxDocs;
+        }
       }
       var arr = raw.filter(function(x) { return x.kind !== "sfx" && String(x.id || "").indexOf("kc_sfx_") !== 0; });
       arr.sort(function(a, b) { return Number(b.createdAt || 0) - Number(a.createdAt || 0); });
@@ -793,7 +799,8 @@
   };
   function syncCloudOfficialMusic(forceNow) {
     if (typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
-    if (!forceNow && studioCloudMusic.length) return;
+    if (!forceNow && (_kcStudioMusicSyncedOnce || studioCloudMusic.length)) return;
+    _kcStudioMusicSyncedOnce = true;
     db.collection(ROOT_COL).doc("studio_music").collection("items").get().then(function(snap) {
       var raw = [];
       snap.forEach(function(d) {
@@ -1091,7 +1098,7 @@
     var newRec = { id: id, name: nm, url: u, createdAt: Date.now() };
     db.collection(ROOT_COL).doc("studio_music").collection("items").doc(id).set(newRec).then(function() {
       studioCloudMusic = [newRec].concat((studioCloudMusic || []).filter(function(x) { return x && x.id !== id; }));
-      if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
+      if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music", "", newRec);
       if (nEl) nEl.value = "";
       if (uEl) uEl.value = "";
       var st = ensureStudioState();
@@ -1118,7 +1125,7 @@
       var newRec = { id: id, name: cleanNm, url: r.url, mime: f.type || "audio/mpeg", createdAt: Date.now() };
       return db.collection(ROOT_COL).doc("studio_music").collection("items").doc(id).set(newRec).then(function() {
         studioCloudMusic = [newRec].concat((studioCloudMusic || []).filter(function(x) { return x && x.id !== id; }));
-        if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
+        if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music", "", newRec);
         if (nameInp) nameInp.value = "";
         try { input.value = ""; } catch (e) {}
         var st = ensureStudioState();
@@ -1138,12 +1145,13 @@
     if (!cleanId || typeof db === "undefined" || !db || typeof ROOT_COL === "undefined") return;
     if (typeof window.kcConfirmAction === "function" && !window.__kcBypassMusCfm) { window.kcConfirmAction("🗑️ धुन हटाएँ", "क्या आप इस आधिकारिक धुन को स्थायी रूप से हटाना चाहते हैं?", "🗑️ हाँ, हटाएँ", function() { window.__kcBypassMusCfm = true; try { window.kcs16DeleteCloudMusicTrack(trackId); } finally { window.__kcBypassMusCfm = false; } }); return; }
     if (activeMusicTrackId === cleanId) stopAmbientMusic();
-    var delMusP = (typeof window.cloudDeleteDoc === "function")
+    var _usedCloudDelMus = (typeof window.cloudDeleteDoc === "function");
+    var delMusP = _usedCloudDelMus
       ? window.cloudDeleteDoc("studio_music", cleanId).then(function(okD) { if (okD === false) throw new Error("delete_failed"); })
       : db.collection(ROOT_COL).doc("studio_music").collection("items").doc(cleanId).delete();
     delMusP.then(function() {
       studioCloudMusic = (studioCloudMusic || []).filter(function(x) { return x && x.id !== cleanId; });
-      if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
+      if (!_usedCloudDelMus && typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music", cleanId);
       var st = ensureStudioState();
       var dbEl = document.getElementById("kcs18-dock-body");
       if (dbEl && st.dockTab === "audio") dbEl.innerHTML = buildDockBodyHTML();
@@ -6520,7 +6528,7 @@
     }
 
     if (ytId) {
-      playerHtml = "<div class=\"yt-embed-box\"><iframe src=\"https://www.youtube.com/embed/" + safeEsc(ytId) + "?autoplay=1&rel=0\" allow=\"autoplay; encrypted-media; fullscreen\" allowfullscreen></iframe></div>";
+      playerHtml = "<div class=\"yt-embed-box\"><iframe src=\"https://www.youtube.com/embed/" + safeEsc(ytId) + "?autoplay=1&rel=0&playsinline=1&enablejsapi=1\" referrerpolicy=\"strict-origin-when-cross-origin\" allow=\"accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen\" allowfullscreen></iframe></div>";
     } else if (rawUrl && (rawUrl.indexOf("firebasestorage.googleapis.com") !== -1 || /\.(mp4|webm|ogg)(\?|$)/i.test(rawUrl) || rawUrl.indexOf("blob:") === 0)) {
       playerHtml = "<div class=\"kcs16-viewer-wrap " + oriCls + "\"><video id=\"kcs16-vod-player\" src=\"" + safeEsc(rawUrl) + "\" controls autoplay playsinline style=\"width:100%; height:100%; max-height:66vh; background:#000;\"></video></div>";
     } else if (v.hasLocalBlob || v.cloudMode === "firestore_chunks") {

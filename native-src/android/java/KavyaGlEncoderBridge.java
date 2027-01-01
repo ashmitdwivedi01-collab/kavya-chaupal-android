@@ -163,7 +163,8 @@ public class KavyaGlEncoderBridge {
     };
 
     private HandlerThread glThread;
-    private Handler glHandler;
+    // [v283 THREAD-SAFE GL HANDLER]: volatile + local snapshot prevents UI-thread NPE when async stopThread calls release()!
+    private volatile Handler glHandler;
     private EGLDisplay eglDisplay = EGL14.EGL_NO_DISPLAY;
     private EGLContext eglContext = EGL14.EGL_NO_CONTEXT;
     private EGLConfig eglConfig = null;
@@ -283,8 +284,9 @@ public class KavyaGlEncoderBridge {
         this.encoderW = Math.max(2, encW);
         this.encoderH = Math.max(2, encH);
         this.streamStartNs = baseNs;
-        if (glHandler == null || released) return;
-        glHandler.post(() -> {
+        final Handler h = glHandler;
+        if (h == null || released) return;
+        h.post(() -> {
             try {
                 detachEncoderSurfaceInternal();
                 if (encSurface != null && eglDisplay != EGL14.EGL_NO_DISPLAY && eglConfig != null) {
@@ -297,8 +299,9 @@ public class KavyaGlEncoderBridge {
 
     public void detachEncoderSurface() {
         encodingActive = false;
-        if (glHandler == null || released) return;
-        glHandler.post(this::detachEncoderSurfaceInternal);
+        final Handler h = glHandler;
+        if (h == null || released) return;
+        h.post(this::detachEncoderSurfaceInternal);
     }
 
     // [v206 SYNC ENCODER SURFACE DETACH]: Guarantees GL unbinds & destroys encoderEglSurface before MediaCodec.signalEndOfInputStream()!
@@ -335,8 +338,9 @@ public class KavyaGlEncoderBridge {
     public void replacePreviewSurface(Surface newPreview, int w, int h) {
         this.previewW = Math.max(2, w);
         this.previewH = Math.max(2, h);
-        if (glHandler == null || released) return;
-        glHandler.post(() -> {
+        final Handler hGl = glHandler;
+        if (hGl == null || released) return;
+        hGl.post(() -> {
             if (eglDisplay == EGL14.EGL_NO_DISPLAY || eglConfig == null) return;
             try {
                 if (previewEglSurface != EGL14.EGL_NO_SURFACE) {

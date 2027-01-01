@@ -1855,6 +1855,10 @@
       }
     }
   };
+  if (Array.isArray(window.__KC_PENDING_CLOUD_SFX__) && window.__KC_PENDING_CLOUD_SFX__.length) {
+    try { window.kcApplyCloudSwarSabhaSfx(window.__KC_PENDING_CLOUD_SFX__); } catch (ePSfx) {}
+    window.__KC_PENDING_CLOUD_SFX__ = null;
+  }
 
   window.ssStopActiveSfxNow = function() {
     _ssSfxPlaySeq++;
@@ -1897,13 +1901,17 @@
           ssPruneLegacyBase64SfxLS(sfxId);
           var docId = "kc_sfx_" + sfxId;
           var sfxRec = { id: docId, kind: "sfx", sfxId: sfxId, name: item.label, url: r2Url, mime: f.type || "audio/mpeg", updatedAt: Date.now(), createdAt: Date.now() };
-          var persistP = (typeof window.cloudSaveDoc === "function")
+          var _usedCloudSaveSfx = (typeof window.cloudSaveDoc === "function");
+          var persistP = _usedCloudSaveSfx
             ? window.cloudSaveDoc("studio_music", docId, sfxRec)
             : ((typeof db !== "undefined" && db && typeof ROOT_COL !== "undefined")
                 ? db.collection(ROOT_COL).doc("studio_music").collection("items").doc(docId).set(sfxRec, { merge: true }).then(function() { return true; })
                 : Promise.resolve(false));
           persistP.then(function(savedOk) {
-            if (typeof window.kcPurgeEdgeCatalog === "function") window.kcPurgeEdgeCatalog("studio_music");
+            // [v282 ZERO-REBUILD EDGE UPSERT]: cloudSaveDoc already upserts KV in-place; only upsert directly if fallback db.set ran (NEVER blank-purge /catalog/extra!)
+            if (!_usedCloudSaveSfx && savedOk !== false && typeof window.kcPurgeEdgeCatalog === "function") {
+              window.kcPurgeEdgeCatalog("studio_music", "", sfxRec);
+            }
             renderSwarSabhaDrawer(true);
             ssToast(savedOk !== false
               ? "✅ असली क्लिप स्थायी क्लाउड में सहेजी गई — अपडेट व सभी फ़ोनों पर सदा उपलब्ध रहेगी ✓"
@@ -3925,6 +3933,7 @@
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.clearSwarSabhaSession === "function") window.KCAndroidAudio.clearSwarSabhaSession(); } catch (e) {}
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.stopOngoingCall === "function") window.KCAndroidAudio.stopOngoingCall(); } catch (e) {}
     try { if (window.KCAndroidAudio && typeof window.KCAndroidAudio.exitCallAudioMode === "function") window.KCAndroidAudio.exitCallAudioMode(); } catch (e) {}
+    if (typeof window.ssStopActiveSfxNow === "function") window.ssStopActiveSfxNow();
     if (typeof window.ssStopBuiltinTanpura === "function") window.ssStopBuiltinTanpura(true);
     if (typeof window.kcStopRealMusicNow === "function") { try { window.kcStopRealMusicNow(); } catch (eMsStop) {} }
     Object.keys(ssState.recSources || {}).forEach(removeClonedTrackFromRecBus);
