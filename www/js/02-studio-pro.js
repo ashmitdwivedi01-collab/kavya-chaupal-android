@@ -4455,22 +4455,16 @@
     } catch (e) {}
     return null;
   }
-  function kcTierRank(t) {
-    var m = { "480p": 1, "720p": 2, "1080p": 3, "4k": 4, "8k": 5 };
-    return m[String(t || "").toLowerCase()] || 0;
-  }
+  function kcTierRank(t) { return ({ "480p": 1, "720p": 2, "1080p": 3, "2k": 4, "1440p": 4, "4k": 5, "8k": 6 })[String(t || "").toLowerCase()] || 0; }
   function kcTierLabel(t) {
     var s = String(t || "").toLowerCase();
-    if (s === "8k") return "8K UHD";
-    if (s === "4k") return "4K UHD";
-    if (s === "1080p") return "1080p HD";
-    if (s === "720p") return "720p HD";
-    return "480p";
+    return s === "8k" ? "8K UHD" : (s === "4k" ? "4K UHD" : ((s === "2k" || s === "1440p") ? "2K QHD" : (s === "1080p" ? "1080p HD" : (s === "720p" ? "720p HD" : "480p"))));
   }
   function kcNativeRecBtnLabel(q) {
     var k = String(q || "auto_max").toLowerCase();
     if (k === "8k") return "🎞️ 8K रिकॉर्ड";
     if (k === "4k") return "✨ 4K रिकॉर्ड";
+    if (k === "2k" || k === "1440p") return "💎 2K रिकॉर्ड";
     if (k === "1080p") return "📺 1080p रिकॉर्ड";
     if (k === "720p") return "⚡ 720p रिकॉर्ड";
     if (k === "480p") return "💾 480p रिकॉर्ड";
@@ -4916,7 +4910,7 @@
       } else {
         pill.className = "kcs18-pill"; dot.className = "kcs18-dot";
         var _hasNatTop = !!(window.KCAndroidRtmpLive && typeof window.KCAndroidRtmpLive.startBroadcast === "function" && window.KCAndroidRtmpLive.isAvailable());
-        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K UHD", "4k": "4K UHD", "1080p": "1080p HD", "720p": "720p HD", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
+        var _nQShort = { auto_max: "मैक्स HD", "8k": "8K UHD", "4k": "4K UHD", "2k": "2K QHD", "1440p": "2K QHD", "1080p": "1080p HD", "720p": "720p HD", "480p": "480p" }[st.nativeRecQuality || "auto_max"] || "मैक्स HD";
         txt.textContent = st.isCameraReady
           ? (_hasNatTop && st.subMode === "record"
               ? _nQShort
@@ -5265,11 +5259,12 @@
       var backCapTxt = devCaps ? (kcTierLabel(devCaps.backTier) + (devCaps.backMaxW ? (" (" + devCaps.backMaxW + "×" + devCaps.backMaxH + ")") : "")) : "";
       var frontCapTxt = devCaps ? (kcTierLabel(devCaps.frontTier) + (devCaps.frontMaxW ? (" (" + devCaps.frontMaxW + "×" + devCaps.frontMaxH + ")") : "")) : "";
       var natQItems = [
-        { id: "auto_max", lbl: "👑 ऑटो मैक्स (8K/4K/1080p)" },
+        { id: "auto_max", lbl: "👑 ऑटो मैक्स (8K/4K/2K/1080p)" },
         { id: "8k", lbl: "🎞️ 8K UHD" },
-        { id: "4k", lbl: "✨ 4K UHD (32M)" },
+        { id: "4k", lbl: "✨ 4K UHD (36M)" },
+        { id: "2k", lbl: "💎 2K QHD (24M)" },
         { id: "1080p", lbl: "📺 1080p TV (18M)" },
-        { id: "720p", lbl: "⚡ 720p HD (9M)" },
+        { id: "720p", lbl: "⚡ 720p HD (10M)" },
         { id: "480p", lbl: "💾 480p तेज़ (5M)" }
       ];
       var natQCardHtml =
@@ -5277,7 +5272,7 @@
           "<div style=\"font-size:12.5px; font-weight:800; color:var(--primary); margin-bottom:4px;\">🎬 रिकॉर्डिंग गुणवत्ता (नेटिव कैमरा • 8K / 4K / 1080p)</div>" +
           "<div style=\"font-size:11px; color:var(--text-muted); margin-bottom:7px; line-height:1.45;\">" +
             (devCaps
-              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + (curCamIsBack ? "" : "<br/>💡 ज़्यादातर फ़ोनों में असली 4K/8K केवल <strong>बैक कैमरे</strong> पर मिलता है।"))
+              ? ("📱 आपका फ़ोन — <strong>बैक कैमरा:</strong> " + backCapTxt + " • <strong>फ्रंट कैमरा:</strong> " + frontCapTxt + "<br/>💡 दोनों कैमरे अपनी वास्तविक अधिकतम क्षमता (1080p / 2K / 4K) पर ऑटो-ट्यून होते हैं।")
               : "ℹ️ वास्तविक 8K/4K आपके फ़ोन के कैमरा सेंसर व हार्डवेयर चिप पर निर्भर करता है — अनुपलब्ध होने पर ऐप बिना हैंग हुए अधिकतम 1080p TV-Master (18 Mbps) रिकॉर्ड करेगा।") +
           "</div>" +
           "<div class=\"kcs18-chip-row\">" +
@@ -5520,7 +5515,7 @@
         "</div>" +
         (st.subMode === "record"
           ? ("<div class=\"kcs18-chip-row\" id=\"kcs18-top-q-bar\" style=\"margin-top:6px; justify-content:center; gap:4px;\">" +
-              [["auto_max","👑 मैक्स"],["8k","8K"],["4k","4K"],["1080p","1080p"],["720p","720p"]].map(function(qi) {
+              [["auto_max","👑 मैक्स"],["8k","8K"],["4k","4K"],["2k","2K"],["1080p","1080p"],["720p","720p"]].map(function(qi) {
                 var qOn = (st.nativeRecQuality || "auto_max") === qi[0];
                 return "<button type=\"button\" data-kc-nq=\"" + qi[0] + "\" class=\"kcs18-chip " + (qOn ? "active" : "") + "\" style=\"padding:3px 9px; font-size:11px; border-color:rgba(247,220,139,0.6);\" onclick=\"kcs16Action('nativeRecQuality','" + qi[0] + "')\">" + qi[1] + "</button>";
               }).join("") +
@@ -6073,7 +6068,7 @@
       return;
     }
     if (act === "nativeRecQuality") {
-      var validNQ = { auto_max: 1, "8k": 1, "4k": 1, "1080p": 1, "720p": 1, "480p": 1 };
+      var validNQ = { auto_max: 1, "8k": 1, "4k": 1, "2k": 1, "1440p": 1, "1080p": 1, "720p": 1, "480p": 1 };
       st.nativeRecQuality = validNQ[val] ? val : "auto_max";
       try { localStorage.setItem("kc_studio_native_rec_q_v1", st.nativeRecQuality); } catch (e) {}
       document.querySelectorAll("[data-kc-nq]").forEach(function(b) {

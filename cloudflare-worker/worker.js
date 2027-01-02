@@ -1544,7 +1544,8 @@ async function handleAppIcon(req, ctx) {
   return Response.redirect(KC_ICON_RAW_URL, 302);
 }
 
-async function fetchDeepLinkMetaFromFirestore(env, dlType, dlId) {
+// [v299 ZERO-QUOTA-LEAK DEEP-LINK META]: RAM -> KV catalog_backup -> Edge 10-min cache -> rate-limited FS fallback (0 bot quota burn!)
+async function fetchDeepLinkMetaFromFirestore(env, dlType, dlId, req, ctx) {
   if (!dlId || !env) return null;
   try {
     if (dlType === "swarsabha") {
@@ -1553,6 +1554,43 @@ async function fetchDeepLinkMetaFromFirestore(env, dlType, dlId) {
         return { title: String(kvRm.title || ""), sub: String(kvRm.hostName || ""), excerpt: "" };
       }
     }
+    const catMap = { poem: { part: "core", key: "poems" }, video: { part: "extra", key: "videos" }, ebook: { part: "extra", key: "ebooks" }, event: { part: "extra", key: "events" } };
+    const cm = catMap[dlType];
+    const extractMeta = (doc) => doc ? {
+      title: String(doc.title || doc.name || ""),
+      sub: String(doc.poet || doc.hostName || doc.author || doc.lowerThirdPoet || doc.category || ""),
+      excerpt: String(doc.content || doc.description || "")
+    } : null;
+    if (cm) {
+      if (_mc[cm.part] && _mc[cm.part].b && _mc[cm.part].b.length > 40) {
+        try {
+          const pj = JSON.parse(_mc[cm.part].b);
+          const hit = Array.isArray(pj[cm.key]) ? pj[cm.key].find(x => x && String(x.id) === String(dlId)) : null;
+          if (hit) return extractMeta(hit);
+        } catch (_) {}
+      }
+      if (env.KC_BHAV_KV) {
+        try {
+          const rawKv = await env.KC_BHAV_KV.get(`catalog_backup_${cm.part}`).catch(() => null);
+          if (rawKv && rawKv.length > 40) {
+            const kj = JSON.parse(rawKv);
+            const hitK = Array.isArray(kj[cm.key]) ? kj[cm.key].find(x => x && String(x.id) === String(dlId)) : null;
+            if (hitK) return extractMeta(hitK);
+          }
+        } catch (_) {}
+      }
+    }
+    let ec = null; try { ec = caches.default; } catch (_) {}
+    const originUrl = req ? new URL(req.url).origin : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
+    const metaCk = new Request(`${originUrl}/dl-meta/${encodeURIComponent(dlType)}/${encodeURIComponent(dlId)}`, { method: "GET" });
+    if (ec) {
+      const mHit = await ec.match(metaCk).catch(() => null);
+      if (mHit) {
+        const mj = await mHit.json().catch(() => null);
+        return (mj && mj._miss) ? null : mj;
+      }
+    }
+    if (req && !kcCheckRateLimit("dl_meta", req, 20, 300000)) return null;
     const sa = getSA(env);
     const tk = await getTok(sa);
     const p = sa.project_id;
@@ -1564,19 +1602,28 @@ async function fetchDeepLinkMetaFromFirestore(env, dlType, dlId) {
     else if (dlType === "event") docPath = `kavya_chaupal_data/events/items/${encodeURIComponent(dlId)}`;
     if (!docPath) return null;
     const r = await fTo(`${fsBase(p)}${docPath}`, { headers: { Authorization: `Bearer ${tk}` } }, 2800);
-    if (!r.ok) return null;
+    if (!r.ok) {
+      if (r.status === 404 && ec && ctx && typeof ctx.waitUntil === "function") {
+        ctx.waitUntil(ec.put(metaCk, new Response(JSON.stringify({ _miss: true }), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=120, s-maxage=120" } })).catch(() => {}));
+      }
+      return null;
+    }
     const j = await r.json().catch(() => null);
     const f = (j && j.fields) || {};
     const sv = k => (f[k] && (f[k].stringValue || "")) || "";
-    return {
+    const metaOut = {
       title: sv("title") || sv("name") || "",
       sub: sv("poet") || sv("hostName") || sv("author") || sv("lowerThirdPoet") || sv("category") || "",
       excerpt: sv("content") || sv("description") || ""
     };
+    if (ec && ctx && typeof ctx.waitUntil === "function") {
+      ctx.waitUntil(ec.put(metaCk, new Response(JSON.stringify(metaOut), { status: 200, headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=600, s-maxage=600" } })).catch(() => {}));
+    }
+    return metaOut;
   } catch (_) { return null; }
 }
 
-async function handleSmartDeepLinkPage(req, env, path) {
+async function handleSmartDeepLinkPage(req, env, path, ctx) {
   const u = new URL(req.url);
   const sp = u.searchParams;
   let dlType = (sp.get("type") || sp.get("kind") || "").trim().toLowerCase();
@@ -1601,7 +1648,7 @@ async function handleSmartDeepLinkPage(req, env, path) {
 
   let liveExcerpt = "";
   if (dlId && (!dlTitle || dlType === "poem")) {
-    const fsMeta = await fetchDeepLinkMetaFromFirestore(env, dlType, dlId);
+    const fsMeta = await fetchDeepLinkMetaFromFirestore(env, dlType, dlId, req, ctx);
     if (fsMeta) {
       if (!dlTitle && fsMeta.title) dlTitle = fsMeta.title;
       if (!dlSub && fsMeta.sub) dlSub = fsMeta.sub;
@@ -1638,16 +1685,31 @@ async function handleSmartDeepLinkPage(req, env, path) {
   fallbackParams.set("fallback", "1");
   const fallbackPageUrl = `${u.origin}/open?${fallbackParams.toString()}`;
 
-  const customSchemeUrl = `kavyachaupal://open?${qParams.toString()}`;
-  const androidIntentUrl = `intent://open?${qParams.toString()}#Intent;scheme=kavyachaupal;package=${KC_PKG};S.browser_fallback_url=${encodeURIComponent(fallbackPageUrl)};end`;
-
+  // [v299 PLAY-STORE-LIVE-BY-DEFAULT + DEFERRED INSTALL REFERRER]:
+  // Installed app -> opens exact poem/Swar-Sabha/feature directly.
+  // Not installed -> redirects straight to Google Play Store WITH compact referrer= so first launch auto-opens that exact poem/Swar-Sabha!
   const playStoreUrl = String((env && env.PLAY_STORE_URL) || KC_PLAY_URL_DEFAULT).trim();
-  const isPlayLive = Boolean(env && (String(env.PLAY_STORE_LIVE || "") === "1" || (env.PLAY_STORE_URL && String(env.PLAY_STORE_URL).trim().length > 10)));
-  const primaryInstallUrl = isPlayLive ? playStoreUrl : KC_APK_URL;
+  const isPlayLive = String((env && env.PLAY_STORE_LIVE) || "1").trim() !== "0";
+  const refParams = new URLSearchParams();
+  if (dlType && dlType !== "app") {
+    refParams.set("type", dlType);
+    if (dlId) refParams.set("id", dlId.slice(0, 100));
+    if (dlMode) refParams.set("m", dlMode.slice(0, 20));
+  }
+  const refStr = refParams.toString();
+  const playStoreWithRef = refStr
+    ? `${playStoreUrl}${playStoreUrl.includes("?") ? "&" : "?"}referrer=${encodeURIComponent(refStr)}`
+    : playStoreUrl;
+
+  const customSchemeUrl = `kavyachaupal://open?${qParams.toString()}`;
+  const intentFallbackTarget = isPlayLive ? playStoreWithRef : fallbackPageUrl;
+  const androidIntentUrl = `intent://open?${qParams.toString()}#Intent;scheme=kavyachaupal;package=${KC_PKG};S.browser_fallback_url=${encodeURIComponent(intentFallbackTarget)};end`;
+
+  const primaryInstallUrl = isPlayLive ? playStoreWithRef : KC_APK_URL;
   const primaryInstallLabel = isPlayLive ? "▶️ Google Play Store से इंस्टॉल करें" : "⬇️ काव्य चौपाल Android ऐप इंस्टॉल करें";
   const secondaryInstallHtml = isPlayLive
     ? `<a class="btn-sec" href="${kcEscHtml(KC_APK_URL)}">📦 आधिकारिक APK डाउनलोड (वैकल्पिक)</a>`
-    : `<a class="btn-sec" href="${kcEscHtml(playStoreUrl)}" target="_blank" rel="noopener">▶️ Google Play Store पेज</a>`;
+    : `<a class="btn-sec" href="${kcEscHtml(playStoreWithRef)}" target="_blank" rel="noopener">▶️ Google Play Store पेज</a>`;
 
   const ogImageUrl = `${u.origin}/app-icon.png`;
 
@@ -4400,7 +4462,7 @@ export default{
       if((req.method==="GET"||req.method==="HEAD")&&path==="/terms")return handleLegalPage(req,env,"terms");
       if((req.method==="GET"||req.method==="HEAD")&&path==="/delete-account")return handleLegalPage(req,env,"delete");
       if((req.method==="GET"||req.method==="HEAD")&&path==="/child-safety")return handleLegalPage(req,env,"child_safety");
-      if((req.method==="GET"||req.method==="HEAD")&&(path==="/open"||path==="/install"||path==="/download"||path.startsWith("/p/")||path.startsWith("/s/")||path.startsWith("/poet/")||path.startsWith("/v/")||path.startsWith("/b/")||path.startsWith("/e/")))return await handleSmartDeepLinkPage(req,env,path);
+      if((req.method==="GET"||req.method==="HEAD")&&(path==="/open"||path==="/install"||path==="/download"||path.startsWith("/p/")||path.startsWith("/s/")||path.startsWith("/poet/")||path.startsWith("/v/")||path.startsWith("/b/")||path.startsWith("/e/")))return await handleSmartDeepLinkPage(req,env,path,ctx);
       if(req.method==="POST"&&path==="/media/upload")return await uploadR2(req,env);
       if((req.method==="GET"||req.method==="HEAD")&&path.startsWith("/media/"))return await serveR2(req,env,path.slice(7));
       if((req.method==="GET"||req.method==="HEAD")&&path==="/apk-manifest")return await handleApkManifest(req,ctx);

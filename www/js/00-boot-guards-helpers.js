@@ -1045,21 +1045,22 @@ window.KC_LOGO_FALLBACK_DATA_URL = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAA
   window.KC_LEGAL_BASE = "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
   window.KC_PLAY_STORE_URL = "https://play.google.com/store/apps/details?id=com.kavyachaupal.app";
 
+  // [v299 ZERO-LEGACY-GOOGLE-SHARE]: Rejects old Drive/Sites/Docs/Forms/GitHub/WordPress/WebApp URLs so EVERY share routes through smart App/Play Store gateway!
   window.kcIsDeadLegacyShareUrl = function(u) {
     var s = String(u || "").trim().toLowerCase();
     if (!s) return true;
-    return s.indexOf("kavya-chaupal.web.app") !== -1 || /localhost|127\.0\.0\.1|^file:|^capacitor:/i.test(s);
+    return s.indexOf("kavya-chaupal.web.app") !== -1 || s.indexOf("kavya-chaupal.firebaseapp.com") !== -1
+      || /(?:drive|docs|sites)\.google\.com|forms\.gle|goo\.gl|github\.io|github\.com|wordpress\.com|blogspot\.com/i.test(s)
+      || /localhost|127\.0\.0\.1|^file:|^capacitor:/i.test(s);
   };
 
   window.kcBuildDeepLink = function(type, id, meta) {
     var base = window.KC_DEEP_LINK_BASE;
     try {
       var custom = (window.state && state.settings && state.settings.appShareUrl) ? String(state.settings.appShareUrl).trim() : "";
-      if (custom && custom.indexOf("https://") === 0 && !window.kcIsDeadLegacyShareUrl(custom) && custom.indexOf("play.google.com") === -1) {
+      if (custom && custom.indexOf("https://") === 0 && !window.kcIsDeadLegacyShareUrl(custom) && custom.indexOf("play.google.com") === -1 && (custom.indexOf("workers.dev") !== -1 || custom.indexOf("/open") !== -1)) {
         base = custom.replace(/\/+$/, "");
-        if (base.indexOf("/open") === -1 && base.indexOf("?") === -1) {
-          if (base.indexOf("workers.dev") !== -1) base = base + "/open";
-        }
+        if (base.indexOf("/open") === -1 && base.indexOf("?") === -1) base = base + "/open";
       }
     } catch (e) {}
     var m = (meta && typeof meta === "object") ? meta : {};

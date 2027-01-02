@@ -1519,6 +1519,9 @@ function initFirebaseSync() {
     cloudStatus = "live";
     updateSyncUI();
     var nextSettings = Object.assign({}, DEFAULT_SETTINGS, data, { socials: Object.assign({}, DEFAULT_SETTINGS.socials, data.socials || {}) });
+    if (nextSettings.appShareUrl && ((typeof window.kcIsDeadLegacyShareUrl === "function" && window.kcIsDeadLegacyShareUrl(nextSettings.appShareUrl)) || String(nextSettings.appShareUrl).indexOf("play.google.com") !== -1)) {
+      nextSettings.appShareUrl = window.KC_DEEP_LINK_BASE || DEFAULT_SETTINGS.appShareUrl;
+    }
     var nextSig = window.kcFastHash(JSON.stringify({ n: nextSettings.appName, t: nextSettings.tagline, s: data.chaupalSahityaIds || [], sp: data.chaupalSahityaPoets || [], w: nextSettings.pushWebhookUrl || "", rc: nextSettings.remoteConfig || null }));
     state.settings = nextSettings;
     if (typeof window.kcApplyRemoteConfigNow === "function") window.kcApplyRemoteConfigNow();

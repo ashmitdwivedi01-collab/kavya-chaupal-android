@@ -57,6 +57,8 @@ public class KavyaGlEncoderBridge {
         "uniform float uBeautyLevel;\n" +
         "uniform int uAutoLight;\n" +
         "uniform int uIsUltraRes;\n" +
+        "uniform int uResTier;\n" +       // [v299 4-TIER SHADER]: 0=<=720p, 1=1080p/20:9, 2=2K/1440p, 3=4K/8K
+        "uniform float uSceneBright;\n" +  // [v299 PHYSICAL EV BRIGHTNESS]: 0=dark high-ISO room, 1=bright indoor/daylight
         "uniform int uIsPreview;\n" +     // [v295 ZERO-STUTTER 30FPS DUAL-SURFACE BUDGET]: Encoder gets 100% max quality; preview while recording uses half taps!
         "uniform float uDehazeLevel;\n" + // [v284 SUNLIGHT ANTI-GLARE & VEILING-HAZE REMOVAL]
         "uniform float uBokehLevel;\n" +  // [v284 CINEMA PORTRAIT BOKEH (12-TAP VOGEL DISC)]
@@ -85,9 +87,11 @@ public class KavyaGlEncoderBridge {
         "  if (!pureBokehBg) {\n" +
         "    // [v101] Calibrated Indoor LED + Daylight Indian Skin-Tone Mask (rejects white walls, blue/green clothes & dark hair!)\n" +
         "    float isSkin = smoothstep(0.005, 0.052, c.r - c.g) * smoothstep(0.008, 0.082, c.r - c.b) * smoothstep(0.10, 0.24, rawLc) * (1.0 - smoothstep(0.86, 0.97, rawLc));\n" +
-        "    // [v294 GPU SHADOW-ADAPTIVE EDGE-PRESERVING DENOISER] + [v296 SMOOTH-SKIN-FEATHER]: Zero cheek/jaw contour seam when Beauty is ON!\n" +
+        "    // [v294 GPU SHADOW-ADAPTIVE EDGE-PRESERVING DENOISER] + [v296 SMOOTH-SKIN-FEATHER] + [v299 PER-TIER EV DENOISE]: Strong in dim high-ISO rooms, light in crisp daylight!\n" +
         "    if (uIsUltraRes == 0 && uIsPreview == 0) {\n" +
-        "      float darkNoiseW = (1.0 - smoothstep(0.26, 0.66, rawLc)) * (1.0 - smoothstep(0.20, 0.65, isSkin * uBeautyLevel));\n" +
+        "      float dnHi = (uResTier == 2) ? 0.52 : 0.66;\n" +
+        "      float dnEvScale = 1.0 - (0.45 * uSceneBright);\n" +
+        "      float darkNoiseW = (1.0 - smoothstep(0.24, dnHi, rawLc)) * (1.0 - smoothstep(0.20, 0.65, isSkin * uBeautyLevel)) * dnEvScale;\n" +
         "      if (darkNoiseW > 0.03) {\n" +
         "        vec2 dnStep = uTexelSize * 1.35;\n" +
         "        vec3 dn1 = texture2D(sTexture, vTexCoord + vec2(0.0, dnStep.y)).rgb;\n" +
@@ -104,7 +108,9 @@ public class KavyaGlEncoderBridge {
         "    }\n" +
         "    // [v289 BEAUTY-BEFORE-DEHAZE PIPELINE]: Smooths raw skin FIRST so Beauty NEVER overwrites Sunlight Anti-Glare on face!\n" +
         "    if (uBeautyLevel > 0.05 && isSkin > 0.03) {\n" +
-        "      vec2 step1 = uTexelSize * (uIsUltraRes == 1 ? 3.8 : 2.0) * 1.25;\n" +
+        "      float bRad = (uIsUltraRes == 1 ? 3.8 : 2.0);\n" +
+        "      if (uResTier == 2) bRad = 2.8;\n" +
+        "      vec2 step1 = uTexelSize * bRad * 1.25;\n" +
         "      vec3 n1 = texture2D(sTexture, vTexCoord + vec2(0.0, step1.y)).rgb;\n" +
         "      vec3 s1 = texture2D(sTexture, vTexCoord - vec2(0.0, step1.y)).rgb;\n" +
         "      vec3 e1 = texture2D(sTexture, vTexCoord + vec2(step1.x, 0.0)).rgb;\n" +
@@ -115,7 +121,7 @@ public class KavyaGlEncoderBridge {
         "      float ww1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - w1, lumaW)));\n" +
         "      float wSum = 1.0 + wn1 + ws1 + we1 + ww1;\n" +
         "      vec3 bAcc = c + n1 * wn1 + s1 * ws1 + e1 * we1 + w1 * ww1;\n" +
-        "      if (uIsUltraRes == 0 && uIsPreview == 0) {\n" +
+        "      if (uResTier <= 1 && uIsPreview == 0) {\n" +
         "        vec2 step2 = uTexelSize * 3.2;\n" +
         "        vec3 d1 = texture2D(sTexture, vTexCoord + vec2(step2.x, step2.y)).rgb;\n" +
         "        vec3 d2 = texture2D(sTexture, vTexCoord + vec2(-step2.x, step2.y)).rgb;\n" +
@@ -143,9 +149,9 @@ public class KavyaGlEncoderBridge {
         "      vec3 avg4 = (sn + ss + se + sw) * 0.25;\n" +
         "      float detail = rawLc - dot(avg4, lumaW);\n" +
         "      float nonSkinMask = 1.0 - (isSkin * 0.88);\n" +
-        "      // [v294 NOISE-PROOF SHARPENING]: High 0.032 deadzone + bright-luma gate so shadows/ISO grain are NEVER sharpened!\n" +
-        "      float brightGate = smoothstep(0.18, 0.42, rawLc);\n" +
-        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.032) * uSharpStrength * nonSkinMask * brightGate * 0.85;\n" +
+        "      // [v294 NOISE-PROOF SHARPENING] + [v299 EV-GATED CRISP CLARITY]: Sharp eyes/beard in good light, calm in dark high-ISO rooms!\n" +
+        "      float brightGate = smoothstep(0.14, 0.36, rawLc) * (0.35 + 0.65 * uSceneBright);\n" +
+        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.024) * uSharpStrength * nonSkinMask * brightGate * 0.92;\n" +
         "      col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
         "    }\n" +
         "    // [v284 SUNLIGHT ANTI-GLARE & BACKLIT VEIL DE-HAZE]: Uniformly dehazes smoothed skin, hair & background!\n" +
@@ -156,23 +162,23 @@ public class KavyaGlEncoderBridge {
         "      vec3 g3 = texture2D(sTexture, vTexCoord + vec2( dStp.x, -dStp.y)).rgb;\n" +
         "      vec3 g4 = texture2D(sTexture, vTexCoord + vec2(-dStp.x, -dStp.y)).rgb;\n" +
         "      savedAmbLuma = dot((g1 + g2 + g3 + g4) * 0.25, lumaW);\n" +
-        "      // [v294 SUNLIGHT-ONLY DEHAZE GATE]: Stays 100% dormant in dim indoor rooms (zero shadow/chroma grain amplification!) & engages smoothly under sunlit glare!\n" +
-        "      float sunGate = smoothstep(0.46, 0.72, savedAmbLuma);\n" +
-        "      if (sunGate > 0.01) {\n" +
-        "        float minCh = min(col.r, min(col.g, col.b));\n" +
-        "        float hazeTrigger = sunGate * smoothstep(0.10, 0.36, minCh);\n" +
-        "        float veilSub = clamp(hazeTrigger * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
-        "        col = max(vec3(0.0), (col - vec3(veilSub)) / max(0.76, 1.0 - veilSub));\n" +
+        "      // [v299 EV-AWARE DARK-CHANNEL VEIL & RICH-BLACK RESTORATION]: Clears milky haze in sunlit & indoor glare while preserving dim-room brightness!\n" +
+        "      float minCh = min(col.r, min(col.g, col.b));\n" +
+        "      float sunGate = smoothstep(0.32, 0.72, savedAmbLuma);\n" +
+        "      float wallProt = 1.0 - smoothstep(0.64, 0.90, minCh) * 0.62;\n" +
+        "      float veilSub = clamp(smoothstep(0.055, 0.24, minCh) * wallProt * (0.115 + 0.095 * sunGate) * uSceneBright * uDehazeLevel, 0.0, 0.21);\n" +
+        "      if (veilSub > 0.004 || sunGate > 0.02) {\n" +
+        "        col = max(vec3(0.0), (col - vec3(veilSub)) / max(0.74, 1.0 - veilSub));\n" +
         "        float dlum = dot(col, lumaW);\n" +
-        "        float faceLiftMask = smoothstep(0.06, 0.20, dlum) * (1.0 - smoothstep(0.30, 0.64, dlum));\n" +
-        "        col += (col - col * col) * (0.22 * faceLiftMask * sunGate * uDehazeLevel);\n" +
+        "        float hazeAct = smoothstep(0.015, 0.085, veilSub);\n" +
+        "        col = mix(col, col * col * (3.0 - 2.0 * col), 0.16 * hazeAct);\n" +
         "        vec3 aces = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);\n" +
-        "        float hiMask = smoothstep(0.58, 0.94, dlum);\n" +
-        "        col = mix(col, aces, hiMask * 0.42 * sunGate * uDehazeLevel);\n" +
+        "        float hiMask = smoothstep(0.70, 0.96, dlum) * sunGate;\n" +
+        "        col = mix(col, aces, hiMask * 0.34 * uDehazeLevel);\n" +
         "        float mxC = max(col.r, max(col.g, col.b));\n" +
         "        float mnC = min(col.r, min(col.g, col.b));\n" +
         "        float satNow = mxC - mnC;\n" +
-        "        float vibGain = 1.0 + (1.0 - clamp(satNow * 2.2, 0.0, 1.0)) * 0.14 * sunGate * uDehazeLevel;\n" +
+        "        float vibGain = 1.0 + (1.0 - clamp(satNow * 2.0, 0.0, 1.0)) * (0.08 + 0.10 * hazeAct) * uSceneBright * uDehazeLevel;\n" +
         "        col = mix(vec3(dot(col, lumaW)), col, vibGain);\n" +
         "      }\n" +
         "    }\n" +
@@ -209,8 +215,8 @@ public class KavyaGlEncoderBridge {
         "    float maxRad = (uIsUltraRes == 1 ? 15.0 : 10.5) * bgAmt;\n" +
         "    vec3 bSum = c;\n" +
         "    float wTot = 1.0;\n" +
-        "    // [v291 4K-30FPS ADAPTIVE BOKEH TAPS]: Full 12-tap at 1080p enc, 8-tap at 4K enc, 6-tap on live-rec preview!\n" +
-        "    int bMax = (uIsPreview == 1) ? 6 : ((uIsUltraRes == 1) ? 8 : 12);\n" +
+        "    // [v291 4K-30FPS ADAPTIVE BOKEH TAPS] + [v299 4-TIER]: Enc 12/10/8-tap, active-rec preview 6/5/4-tap!\n" +
+        "    int bMax = (uIsPreview == 1) ? ((uResTier >= 3) ? 4 : ((uResTier == 2) ? 5 : 6)) : ((uResTier >= 3) ? 8 : ((uResTier == 2) ? 10 : 12));\n" +
         "    float bDen = float(bMax);\n" +
         "    for (int bi = 1; bi <= 12; bi++) {\n" +
         "      if (bi > bMax) break;\n" +
@@ -228,15 +234,23 @@ public class KavyaGlEncoderBridge {
         "    }\n" +
         "    vec3 bokehCol = bSum / wTot;\n" +
         "    float bkAmb = pureBokehBg ? dot(bokehCol, lumaW) : savedAmbLuma;\n" +
-        "    if (uDehazeLevel > 0.02 && bkAmb > 0.46) {\n" +
-        "      float bSun = smoothstep(0.46, 0.72, bkAmb);\n" +
+        "    if (uDehazeLevel > 0.02) {\n" +
         "      float bMin = min(bokehCol.r, min(bokehCol.g, bokehCol.b));\n" +
-        "      float bTrig = bSun * smoothstep(0.10, 0.36, bMin);\n" +
-        "      float bVeil = clamp(bTrig * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
-        "      bokehCol = max(vec3(0.0), (bokehCol - vec3(bVeil)) / max(0.76, 1.0 - bVeil));\n" +
-        "      float bdl = dot(bokehCol, lumaW);\n" +
-        "      vec3 bAces = clamp((bokehCol * (2.51 * bokehCol + 0.03)) / (bokehCol * (2.43 * bokehCol + 0.59) + 0.14), 0.0, 1.0);\n" +
-        "      bokehCol = mix(bokehCol, bAces, smoothstep(0.58, 0.94, bdl) * 0.42 * bSun * uDehazeLevel);\n" +
+        "      float bSun = smoothstep(0.32, 0.72, bkAmb);\n" +
+        "      float bWall = 1.0 - smoothstep(0.64, 0.90, bMin) * 0.62;\n" +
+        "      float bVeil = clamp(smoothstep(0.055, 0.24, bMin) * bWall * (0.115 + 0.095 * bSun) * uSceneBright * uDehazeLevel, 0.0, 0.21);\n" +
+        "      if (bVeil > 0.004 || bSun > 0.02) {\n" +
+        "        bokehCol = max(vec3(0.0), (bokehCol - vec3(bVeil)) / max(0.74, 1.0 - bVeil));\n" +
+        "        float bdl = dot(bokehCol, lumaW);\n" +
+        "        float bHazeAct = smoothstep(0.015, 0.085, bVeil);\n" +
+        "        bokehCol = mix(bokehCol, bokehCol * bokehCol * (3.0 - 2.0 * bokehCol), 0.16 * bHazeAct);\n" +
+        "        vec3 bAces = clamp((bokehCol * (2.51 * bokehCol + 0.03)) / (bokehCol * (2.43 * bokehCol + 0.59) + 0.14), 0.0, 1.0);\n" +
+        "        bokehCol = mix(bokehCol, bAces, smoothstep(0.70, 0.96, bdl) * 0.34 * bSun * uDehazeLevel);\n" +
+        "        float bMx = max(bokehCol.r, max(bokehCol.g, bokehCol.b));\n" +
+        "        float bMn = min(bokehCol.r, min(bokehCol.g, bokehCol.b));\n" +
+        "        float bVib = 1.0 + (1.0 - clamp((bMx - bMn) * 2.0, 0.0, 1.0)) * (0.08 + 0.10 * bHazeAct) * uSceneBright * uDehazeLevel;\n" +
+        "        bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, bVib);\n" +
+        "      }\n" +
         "    }\n" +
         "    if (uAutoLight == 1) {\n" +
         "      float bLum = dot(bokehCol, lumaW);\n" +
@@ -294,7 +308,7 @@ public class KavyaGlEncoderBridge {
     private EGLSurface encoderEglSurface = EGL14.EGL_NO_SURFACE;
 
     private int camProgram = 0;
-    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uUprightMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1, uIsUltraResLoc = -1, uIsPreviewLoc = -1, uDehazeLoc = -1, uBokehLoc = -1, uFaceRectLoc = -1;
+    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uUprightMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1, uIsUltraResLoc = -1, uResTierLoc = -1, uSceneBrightLoc = -1, uIsPreviewLoc = -1, uDehazeLoc = -1, uBokehLoc = -1, uFaceRectLoc = -1;
     private int oesTexId = 0;
 
     private int ovlProgram = 0;
@@ -324,10 +338,11 @@ public class KavyaGlEncoderBridge {
     private volatile int displayRotationDeg = 0;
     private volatile int extraRotationDeg = 0;
     private volatile int filterMode = 3; // 0=Reels HD, 1=Soft Glow, 2=Royal Cinema, 3=Pure Stock Camera
-    private volatile int sharpnessLevel = 0; // 0=off (zero ISO grain boost), 1=natural crisp(0.22), 2=high crisp(0.42)
+    private volatile int sharpnessLevel = 1; // 0=off, 1=denoised crisp(0.26 / 2K:0.20), 2=high crisp(0.45 / 2K:0.36)
     private volatile float beautyLevel = 0.0f; // 0.0=off (Pure Stock), 0.50=natural, 0.85=glow
     private volatile boolean autoLightEnabled = false;
-    private volatile float dehazeLevel = 0.75f; // [v284] Default ON sunlight anti-glare & veiling-haze protection!
+    private volatile float dehazeLevel = 0.78f; // [v284 + v299] Default ON EV-aware anti-haze & rich-black protection!
+    private volatile float sceneBright = 0.78f; // [v299] Physical EV brightness smoothed EMA (0=dark room, 1=bright/sunlit)
     private volatile float bokehLevel = 0.0f;   // 0.0=off, 0.55=soft cinema, 1.0=deep cinema portrait bokeh
     private volatile float faceCx = 0.50f, faceCy = 0.42f, faceRw = 0.17f, faceRh = 0.16f;
     private final Object overlayLock = new Object();
@@ -418,6 +433,7 @@ public class KavyaGlEncoderBridge {
     public void setDehazeLevel(float v) { this.dehazeLevel = Math.max(0f, Math.min(1f, v)); }
     public float getDehazeLevel() { return this.dehazeLevel; }
     public void setBokehLevel(float v) { this.bokehLevel = Math.max(0f, Math.min(1f, v)); }
+    public void updateSceneBrightSmooth(float raw) { float c = Math.max(0f, Math.min(1f, raw)); this.sceneBright = this.sceneBright * 0.88f + c * 0.12f; }
     public float getBokehLevel() { return this.bokehLevel; }
     public void updateFaceBoxSmooth(float cx, float cy, float rw, float rh) {
         float cxc = Math.max(0.18f, Math.min(0.82f, cx));
@@ -564,6 +580,8 @@ public class KavyaGlEncoderBridge {
         uBeautyLoc = GLES20.glGetUniformLocation(camProgram, "uBeautyLevel");
         uAutoLightLoc = GLES20.glGetUniformLocation(camProgram, "uAutoLight");
         uIsUltraResLoc = GLES20.glGetUniformLocation(camProgram, "uIsUltraRes");
+        uResTierLoc = GLES20.glGetUniformLocation(camProgram, "uResTier");
+        uSceneBrightLoc = GLES20.glGetUniformLocation(camProgram, "uSceneBright");
         uIsPreviewLoc = GLES20.glGetUniformLocation(camProgram, "uIsPreview");
         uDehazeLoc = GLES20.glGetUniformLocation(camProgram, "uDehazeLevel");
         uBokehLoc = GLES20.glGetUniformLocation(camProgram, "uBokehLevel");
@@ -729,13 +747,18 @@ public class KavyaGlEncoderBridge {
         GLES20.glUniformMatrix4fv(uTexLoc, 1, false, stMatrix, 0);
         GLES20.glUniform1i(uFilterLoc, filterMode);
         if (uTexelSizeLoc >= 0) GLES20.glUniform2f(uTexelSizeLoc, 1.0f / Math.max(320f, (float) camBufW), 1.0f / Math.max(320f, (float) camBufH));
+        // [v299 20:9 FULL-HD FIX & 4-TIER SHADER]: 1080x2400 (2.59M px) stays Tier 1 (full quality); 2K=Tier 2; true 4K/8K (>5.5M px)=Tier 3!
+        long outPx = (long) targetW * (long) targetH;
+        int resTier = (outPx > 5500000L) ? 3 : ((outPx > 3000000L) ? 2 : ((outPx > 1200000L) ? 1 : 0));
         if (uSharpLoc >= 0) {
-            float sAmt = (sharpnessLevel == 2 ? 0.42f : (sharpnessLevel == 1 ? 0.22f : 0.0f));
+            float sAmt = (resTier >= 3) ? 0.0f : ((resTier == 2) ? (sharpnessLevel == 2 ? 0.36f : (sharpnessLevel == 1 ? 0.20f : 0.0f)) : (sharpnessLevel == 2 ? 0.45f : (sharpnessLevel == 1 ? 0.26f : 0.0f)));
             GLES20.glUniform1f(uSharpLoc, sAmt);
         }
         if (uBeautyLoc >= 0) GLES20.glUniform1f(uBeautyLoc, beautyLevel);
         if (uAutoLightLoc >= 0) GLES20.glUniform1i(uAutoLightLoc, autoLightEnabled ? 1 : 0);
-        if (uIsUltraResLoc >= 0) GLES20.glUniform1i(uIsUltraResLoc, ((long) targetW * targetH > 2500000L) ? 1 : 0);
+        if (uIsUltraResLoc >= 0) GLES20.glUniform1i(uIsUltraResLoc, (resTier >= 3) ? 1 : 0);
+        if (uResTierLoc >= 0) GLES20.glUniform1i(uResTierLoc, resTier);
+        if (uSceneBrightLoc >= 0) GLES20.glUniform1f(uSceneBrightLoc, sceneBright);
         if (uIsPreviewLoc >= 0) GLES20.glUniform1i(uIsPreviewLoc, isLightPreview ? 1 : 0);
         if (uDehazeLoc >= 0) GLES20.glUniform1f(uDehazeLoc, dehazeLevel);
         if (uBokehLoc >= 0) GLES20.glUniform1f(uBokehLoc, bokehLevel);

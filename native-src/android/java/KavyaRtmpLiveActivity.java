@@ -305,7 +305,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (bitrateTv != null) {
                 int dispW = (localRecordOnly && muxRotate90Portrait) ? outH : outW;
                 int dispH = (localRecordOnly && muxRotate90Portrait) ? outW : outH;
-                String shortQ = activeQualityBadge.contains("8K") ? "8K" : (activeQualityBadge.contains("4K") ? "4K" : (activeQualityBadge.contains("1080") ? "1080p" : (activeQualityBadge.contains("720") ? "720p" : (activeQualityBadge.contains("480") ? "480p" : "HD"))));
+                String shortQ = activeQualityBadge.contains("8K") ? "8K" : (activeQualityBadge.contains("4K") ? "4K" : (activeQualityBadge.contains("2K") ? "2K" : (activeQualityBadge.contains("1080") ? "1080p" : (activeQualityBadge.contains("720") ? "720p" : (activeQualityBadge.contains("480") ? "480p" : "HD")))));
                 bitrateTv.setText(String.format("%s (%d×%d)", shortQ, dispW, dispH));
             }
             if (vuPillTv != null) {
@@ -492,15 +492,25 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         } catch (Throwable ignored) {}
     }
 
+    // [v299 PER-RESOLUTION TIER PROFILES]: Dedicated bitrate & dimensions for 480p / 720p / 1080p / 2K-1440p / 4K / 8K (Front & Back)!
     private void applyOutputResolution(boolean horiz, String q) {
         int shortSide, longSide;
-        if (localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q))) { shortSide = 2160; longSide = 3840; videoBitrateKbps = 32000; }
-        else if (!localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q))) { shortSide = 1080; longSide = 1920; videoBitrateKbps = 4800; }
+        if (localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q))) { shortSide = 2160; longSide = 3840; videoBitrateKbps = 36000; }
+        else if (localRecordOnly && ("2k".equalsIgnoreCase(q) || "1440p".equalsIgnoreCase(q))) { shortSide = 1440; longSide = 2560; videoBitrateKbps = 24000; }
+        else if (!localRecordOnly && ("8k".equalsIgnoreCase(q) || "auto_max".equalsIgnoreCase(q) || "4k".equalsIgnoreCase(q) || "2k".equalsIgnoreCase(q) || "1440p".equalsIgnoreCase(q))) { shortSide = 1080; longSide = 1920; videoBitrateKbps = 4800; }
         else if ("1080p".equalsIgnoreCase(q)) { shortSide = 1080; longSide = 1920; videoBitrateKbps = localRecordOnly ? 18000 : 4800; }
         else if ("480p".equalsIgnoreCase(q)) { shortSide = 480; longSide = 864; videoBitrateKbps = localRecordOnly ? 5000 : 1800; }
-        else { shortSide = 720; longSide = 1280; videoBitrateKbps = localRecordOnly ? 9000 : 3400; }
+        else { shortSide = 720; longSide = 1280; videoBitrateKbps = localRecordOnly ? 10000 : 3400; }
         outW = horiz ? longSide : shortSide;
         outH = horiz ? shortSide : longSide;
+    }
+
+    private static int calcCameraResTier(int w, int h) {
+        long px = (long) w * (long) h;
+        if (px > 5500000L) return 3; // True 4K / 8K UHD
+        if (px > 3000000L) return 2; // 2K / 1440p QHD
+        if (px > 1200000L) return 1; // 1080p FHD (incl. 1080x2400 20:9!)
+        return 0;                    // 480p / 720p HD
     }
 
     private boolean hasPermissions() {
@@ -1135,7 +1145,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         });
         btrow.addView(alBtn);
         KavyaGlEncoderBridge gShCur = glBridge;
-        int curSh = gShCur != null ? gShCur.getSharpnessLevel() : 0;
+        int curSh = gShCur != null ? gShCur.getSharpnessLevel() : 1;
         Button shBtn = makeChipBtn(curSh == 0 ? "शार्प: बंद" : (curSh == 1 ? "शार्प: मध्यम" : "✨ शार्प: तीव्र"), curSh > 0 ? "#0F766E" : "#3B0A10", "#99F6E4");
         shBtn.setOnClickListener(v -> {
             KavyaGlEncoderBridge gSh = glBridge;
@@ -1831,16 +1841,22 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 }
                 if (!sizes.isEmpty()) {
                     boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
-                    // Always check landscape hardware encoder capability (Qualcomm/MediaTek encode 4K/8K portrait rotated 90 deg!)
+                    boolean want2k = localRecordOnly && (wantUltra || "2k".equalsIgnoreCase(qualityPreset) || "1440p".equalsIgnoreCase(qualityPreset));
+                    // Always check landscape hardware encoder capability (Qualcomm/MediaTek encode 2K/4K/8K portrait rotated 90 deg!)
                     boolean hw8k = wantUltra && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset)) && isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 7680, 4320);
                     boolean hw4k = wantUltra && (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 3840, 2160) || isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 3840, 2160));
-                    int maxLong = hw8k ? 7680 : (hw4k ? 3840 : 1920);
-                    int maxShort = hw8k ? 4320 : (hw4k ? 2160 : 1080);
+                    boolean hw2k = want2k && (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 2560, 1440) || isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 2560, 1440));
+                    int maxLong = hw8k ? 7680 : (hw4k ? 3840 : (hw2k ? 2560 : 1920));
+                    int maxShort = hw8k ? 4320 : (hw4k ? 2160 : (hw2k ? 1440 : 1080));
                     int wantLong = maxLong;
                     int wantShort = maxShort;
                     if ("480p".equalsIgnoreCase(qualityPreset)) { maxLong = 1280; maxShort = 720; wantLong = 1280; wantShort = 720; }
                     else if ("720p".equalsIgnoreCase(qualityPreset)) { maxLong = 1920; maxShort = 1080; wantLong = 1280; wantShort = 720; }
                     else if ("1080p".equalsIgnoreCase(qualityPreset)) { maxLong = 1920; maxShort = 1080; wantLong = 1920; wantShort = 1080; }
+                    else if ("2k".equalsIgnoreCase(qualityPreset) || "1440p".equalsIgnoreCase(qualityPreset)) {
+                        maxLong = hw2k ? 2560 : 1920; maxShort = hw2k ? 1440 : 1080;
+                        wantLong = maxLong; wantShort = maxShort;
+                    }
                     Size best = sizes.get(0); int bestDiff = Integer.MAX_VALUE;
                     for (Size s : sizes) {
                         int sw = Math.max(s.getWidth(), s.getHeight()), sh = Math.min(s.getWidth(), s.getHeight());
@@ -1903,6 +1919,14 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 gOpen.resetFaceBoxCenter();
                 gOpen.setCameraParamsSync(camW, camH, isFrontCamera, getDisplayRotationDegrees(), 250L);
             }
+            // [v299 HONEST PREVIEW RES BADGE]: Show true active camera tier & size (never fake 2160x3840 on a 1080p front camera!)
+            if (!streaming.get()) {
+                final int actL = Math.max(camW, camH), actS = Math.min(camW, camH);
+                final int dispW = isHorizontal ? Math.min(outW, actL) : Math.min(outW, actS);
+                final int dispH = isHorizontal ? Math.min(outH, actS) : Math.min(outH, actL);
+                final String actTag = tierFromDims(Math.max(dispW, dispH), Math.min(dispW, dispH)).toUpperCase();
+                uiHandler.post(() -> { if (bitrateTv != null && !streaming.get()) bitrateTv.setText(actTag + " " + dispW + "×" + dispH); });
+            }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { flipBusy = false; return; }
             final Range<Integer> fpsRange = pickBest30FpsRange(cm, cid);
             camHasOis = false;
@@ -1957,13 +1981,18 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 : (camSupportsAfContinuousPic ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE : CaptureRequest.CONTROL_AF_MODE_AUTO);
             try { req.set(CaptureRequest.CONTROL_AF_MODE, bestAf); } catch (Throwable ignoredAf) {}
             req.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO);
-            // [v294 STOCK-BEATING ZERO-SPARKLE 30FPS ISP]: Hardware HQ Noise Reduction + Hot-Pixel HQ kills low-light dancing dots; FAST Edge/Color/Tonemap/Shading keeps full 30fps without sharpening grain!
-            boolean isUltra4kCam = ((long) camW * camH > 2500000L);
+            // [v299 4-TIER PER-RESOLUTION ISP PROFILE]:
+            // - Tier 0/1 (480p/720p/1080p incl. 20:9): HQ NR + HQ Hot-Pixel + HQ Tonemap/Color/Shading + FAST Edge (deep blacks, 0 dancing dots, silky 30fps!)
+            // - Tier 2 (2K/1440p): FAST NR (no HAL stall) + HQ Hot-Pixel + HQ Tonemap/Color/Shading + FAST Edge
+            // - Tier 3 (4K/8K or RTMP Live): FAST ISP for locked 30fps + HQ Hot-Pixel on local record
+            int camResTier = calcCameraResTier(camW, camH);
+            boolean isUltra4kCam = (camResTier >= 3);
             boolean useFastIsp = isUltra4kCam || !localRecordOnly;
-            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastIsp ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            boolean useFastNr = (camResTier >= 2) || !localRecordOnly;
+            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastNr ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.EDGE_MODE, CameraMetadata.EDGE_MODE_FAST); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.HOT_PIXEL_MODE, localRecordOnly ? CameraMetadata.HOT_PIXEL_MODE_HIGH_QUALITY : CameraMetadata.HOT_PIXEL_MODE_FAST); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.COLOR_CORRECTION_MODE, CameraMetadata.COLOR_CORRECTION_MODE_FAST); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.COLOR_CORRECTION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_FAST); } catch (Throwable ignored) {}
             // Stock-Camera / Reels Stabilization Rule:
             // - Front Selfie camera: DISABLE EIS (prevents 20% sensor crop blur!) + prioritize crisp face AE!
@@ -1981,8 +2010,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             try { req.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps); } catch (Throwable ignored) {}
             synchronized (capReqLock) { activeCapReq = req; }
-            try { req.set(CaptureRequest.TONEMAP_MODE, CameraMetadata.TONEMAP_MODE_FAST); } catch (Throwable ignored) {}
-            try { req.set(CaptureRequest.SHADING_MODE, CameraMetadata.SHADING_MODE_FAST); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.TONEMAP_MODE, useFastIsp ? CameraMetadata.TONEMAP_MODE_FAST : CameraMetadata.TONEMAP_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.SHADING_MODE, useFastIsp ? CameraMetadata.SHADING_MODE_FAST : CameraMetadata.SHADING_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_50HZ); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.STATISTICS_FACE_DETECT_MODE, CameraMetadata.STATISTICS_FACE_DETECT_MODE_SIMPLE); } catch (Throwable ignored) {}
             if (fpsRange != null) {
@@ -2001,6 +2030,17 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                             public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, android.hardware.camera2.TotalCaptureResult res) {
                                 if (activityClosing.get() || camSensorRect == null) return;
                                 try {
+                                    // [v299 PHYSICAL SCENE-BRIGHTNESS SENSOR]: Zero GPU cost — reads Camera2 ISO x exposure time so dim rooms stay bright & hazy/sunlit scenes get crisp rich blacks!
+                                    KavyaGlEncoderBridge gbEv = glBridge;
+                                    if (gbEv != null) {
+                                        Integer isoV = res.get(android.hardware.camera2.CaptureResult.SENSOR_SENSITIVITY);
+                                        Long expNsV = res.get(android.hardware.camera2.CaptureResult.SENSOR_EXPOSURE_TIME);
+                                        if (isoV != null && expNsV != null && isoV > 0 && expNsV > 0L) {
+                                            float evMetric = isoV * (expNsV / 1_000_000_000.0f);
+                                            float rawBright = 1.0f - Math.max(0.0f, Math.min(1.0f, (evMetric - 14.0f) / 42.0f));
+                                            gbEv.updateSceneBrightSmooth(rawBright);
+                                        }
+                                    }
                                     android.hardware.camera2.params.Face[] faces = res.get(android.hardware.camera2.CaptureResult.STATISTICS_FACES);
                                     if (faces == null || faces.length == 0) return;
                                     android.graphics.Rect bestF = null;
@@ -2445,9 +2485,18 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private static String tierFromDims(int longSide, int shortSide) {
         if (longSide >= 7000 && shortSide >= 3800) return "8k";
         if (longSide >= 3200 && shortSide >= 1800) return "4k";
+        if (longSide >= 2300 && shortSide >= 1280) return "2k";
         if (longSide >= 1800 && shortSide >= 1000) return "1080p";
         if (longSide >= 1200 && shortSide >= 680) return "720p";
         return "480p";
+    }
+
+    private static String resolveEffectiveTier(String camTier, boolean e8k, boolean e4k, boolean e2k, boolean e1080) {
+        if ("8k".equals(camTier) && e8k) return "8k";
+        if (("8k".equals(camTier) || "4k".equals(camTier)) && e4k) return "4k";
+        if (("8k".equals(camTier) || "4k".equals(camTier) || "2k".equals(camTier)) && e2k) return "2k";
+        if (("8k".equals(camTier) || "4k".equals(camTier) || "2k".equals(camTier) || "1080p".equals(camTier)) && e1080) return "1080p";
+        return "720p".equals(camTier) ? "720p" : "480p";
     }
 
     public static String probeDeviceVideoCapabilities(Context ctx) {
@@ -2456,6 +2505,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             boolean enc8kHevc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 7680, 4320) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 4320, 7680);
             boolean enc4kAvc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 3840, 2160) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 2160, 3840);
             boolean enc4kHevc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 3840, 2160) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 2160, 3840);
+            boolean enc2kAvc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 2560, 1440) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 1440, 2560);
+            boolean enc2kHevc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 2560, 1440) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_HEVC, 1440, 2560);
             boolean enc1080Avc = isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 1920, 1080) || isHwEncoderSupportedStatic(MediaFormat.MIMETYPE_VIDEO_AVC, 1080, 1920);
             int bW = 0, bH = 0, fW = 0, fH = 0;
             CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
@@ -2465,11 +2516,14 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     Integer facing = ch.get(CameraCharacteristics.LENS_FACING);
                     StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
                     if (map == null || facing == null) continue;
+                    // Strict SurfaceTexture probe so reported capability matches actual real GL recording sizes!
                     Size[] stS = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                    Size[] mrS = map.getOutputSizes(android.media.MediaRecorder.class);
                     List<Size> sizes = new ArrayList<>();
                     if (stS != null) for (Size s : stS) sizes.add(s);
-                    if (mrS != null) for (Size s : mrS) sizes.add(s);
+                    if (sizes.isEmpty()) {
+                        Size[] mrS = map.getOutputSizes(android.media.MediaRecorder.class);
+                        if (mrS != null) for (Size s : mrS) sizes.add(s);
+                    }
                     if (sizes.isEmpty()) continue;
                     int maxL = 0, maxS = 0;
                     for (Size s : sizes) {
@@ -2477,8 +2531,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                         int sh = Math.min(s.getWidth(), s.getHeight());
                         if (sw > 7680 || sh > 4320) continue;
                         try {
-                            long md = map.getOutputMinFrameDuration(android.media.MediaRecorder.class, s);
-                            if (md <= 0L) md = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
+                            long md = map.getOutputMinFrameDuration(android.graphics.SurfaceTexture.class, s);
+                            if (md <= 0L) md = map.getOutputMinFrameDuration(android.media.MediaRecorder.class, s);
                             if (md > 42000000L) continue;
                         } catch (Throwable ignoredMd) {}
                         if ((long) sw * sh > (long) maxL * maxS) { maxL = sw; maxS = sh; }
@@ -2487,16 +2541,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     if (facing == CameraCharacteristics.LENS_FACING_FRONT && (long) maxL * maxS > (long) fW * fH) { fW = maxL; fH = maxS; }
                 }
             }
-            String bCamTier = tierFromDims(bW, bH);
-            String fCamTier = tierFromDims(fW, fH);
-            String effB = ("8k".equals(bCamTier) && enc8kHevc) ? "8k" : (("8k".equals(bCamTier) || "4k".equals(bCamTier)) && (enc4kAvc || enc4kHevc) ? "4k" : (("1080p".equals(bCamTier) || "4k".equals(bCamTier) || "8k".equals(bCamTier)) && enc1080Avc ? "1080p" : ("720p".equals(bCamTier) ? "720p" : "480p")));
-            String effF = ("8k".equals(fCamTier) && enc8kHevc) ? "8k" : (("8k".equals(fCamTier) || "4k".equals(fCamTier)) && (enc4kAvc || enc4kHevc) ? "4k" : (("1080p".equals(fCamTier) || "4k".equals(fCamTier) || "8k".equals(fCamTier)) && enc1080Avc ? "1080p" : ("720p".equals(fCamTier) ? "720p" : "480p")));
+            String effB = resolveEffectiveTier(tierFromDims(bW, bH), enc8kHevc, (enc4kAvc || enc4kHevc), (enc2kAvc || enc2kHevc), enc1080Avc);
+            String effF = resolveEffectiveTier(tierFromDims(fW, fH), enc8kHevc, (enc4kAvc || enc4kHevc), (enc2kAvc || enc2kHevc), enc1080Avc);
             out.put("ok", true);
             out.put("backMaxW", bW); out.put("backMaxH", bH); out.put("backTier", effB);
             out.put("frontMaxW", fW); out.put("frontMaxH", fH); out.put("frontTier", effF);
             out.put("enc8kHevc", enc8kHevc);
             out.put("enc4kAvc", enc4kAvc);
             out.put("enc4kHevc", enc4kHevc);
+            out.put("enc2kAvc", enc2kAvc);
+            out.put("enc2kHevc", enc2kHevc);
             out.put("enc1080Avc", enc1080Avc);
         } catch (Throwable ex) {
             try { out.put("ok", false); out.put("err", String.valueOf(ex.getMessage())); } catch (Throwable ignored) {}
@@ -2512,24 +2566,33 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         int camLong = Math.max(camW, camH);
         int camShort = Math.min(camW, camH);
         boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
+        boolean want2k = localRecordOnly && (wantUltra || "2k".equalsIgnoreCase(qualityPreset) || "1440p".equalsIgnoreCase(qualityPreset));
         boolean want8k = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
 
         muxRotate90Portrait = false;
         List<Object[]> attempts = new ArrayList<>();
         if (want8k && freeMb >= 1400L && camLong >= 7000 && camShort >= 3800) {
             if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 7680, 4320)) {
-                // Always encode 8K in native hardware landscape 7680x4320 (+90deg mux hint for portrait!)
                 attempts.add(new Object[]{7680, 4320, 52000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "8K HEVC", !isHorizontal});
             }
         }
         if (wantUltra && freeMb >= 650L && camLong >= 3200 && camShort >= 1800) {
-            // Qualcomm Snapdragon (e.g. Redmi Note 10 Pro Max) & MediaTek require landscape 3840x2160 + MediaMuxer orientationHint(90) for 4K portrait!
             if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 3840, 2160)) {
-                attempts.add(new Object[]{3840, 2160, 34000, MediaFormat.MIMETYPE_VIDEO_AVC, 3, "4K UHD", !isHorizontal});
-                attempts.add(new Object[]{3840, 2160, 28000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "4K UHD", !isHorizontal});
+                attempts.add(new Object[]{3840, 2160, 36000, MediaFormat.MIMETYPE_VIDEO_AVC, 3, "4K UHD", !isHorizontal});
+                attempts.add(new Object[]{3840, 2160, 30000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "4K UHD", !isHorizontal});
             }
             if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 3840, 2160)) {
-                attempts.add(new Object[]{3840, 2160, 24000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "4K HEVC", !isHorizontal});
+                attempts.add(new Object[]{3840, 2160, 26000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "4K HEVC", !isHorizontal});
+            }
+        }
+        // True 2K / 1440p QHD tier (unlocks 1440p/2K front & back sensors!)
+        if (want2k && freeMb >= 450L && camLong >= 2300 && camShort >= 1280) {
+            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_AVC, 2560, 1440)) {
+                attempts.add(new Object[]{2560, 1440, 24000, MediaFormat.MIMETYPE_VIDEO_AVC, 3, "2K QHD", !isHorizontal});
+                attempts.add(new Object[]{2560, 1440, 20000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "2K QHD", !isHorizontal});
+            }
+            if (isHwEncoderSupported(MediaFormat.MIMETYPE_VIDEO_HEVC, 2560, 1440)) {
+                attempts.add(new Object[]{2560, 1440, 18000, MediaFormat.MIMETYPE_VIDEO_HEVC, 0, "2K HEVC", !isHorizontal});
             }
         }
         if (localRecordOnly) {
@@ -2539,8 +2602,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if ("480p".equalsIgnoreCase(qualityPreset)) {
                 attempts.add(new Object[]{w48, h48, 5000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "480p HD"});
             } else if ("720p".equalsIgnoreCase(qualityPreset)) {
-                attempts.add(new Object[]{w7, h7, 9000, MediaFormat.MIMETYPE_VIDEO_AVC, 2, "720p TV-HD"});
-                attempts.add(new Object[]{w7, h7, 7500, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "720p HD"});
+                attempts.add(new Object[]{w7, h7, 10000, MediaFormat.MIMETYPE_VIDEO_AVC, 2, "720p TV-HD"});
+                attempts.add(new Object[]{w7, h7, 8000, MediaFormat.MIMETYPE_VIDEO_AVC, 0, "720p HD"});
             } else {
                 attempts.add(new Object[]{w10, h10, 18000, MediaFormat.MIMETYPE_VIDEO_AVC, 2, "1080p TV-Master"});
                 attempts.add(new Object[]{w10, h10, 14000, MediaFormat.MIMETYPE_VIDEO_AVC, 1, "1080p Main"});
@@ -2595,13 +2658,16 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 videoEncoder = enc; outW = tw; outH = th; videoBitrateKbps = tkbps;
                 activeVideoMime = mime; activeQualityBadge = badge;
                 muxRotate90Portrait = (a.length > 6 && Boolean.TRUE.equals(a[6]));
-                if (localRecordOnly && wantUltra) {
+                if (localRecordOnly && want2k) {
                     boolean picked8k = "8k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset);
-                    if ((picked8k && !badge.startsWith("8K")) || ("4k".equalsIgnoreCase(qualityPreset) && !badge.startsWith("4K"))) {
-                        final String camHint = isFrontCamera ? " (फ्रंट कैमरा सीमित है — बैक कैमरा आज़माएँ)" : "";
+                    boolean picked2k = "2k".equalsIgnoreCase(qualityPreset) || "1440p".equalsIgnoreCase(qualityPreset);
+                    if ((picked8k && !badge.startsWith("8K")) || ("4k".equalsIgnoreCase(qualityPreset) && !badge.startsWith("4K")) || (picked2k && !badge.startsWith("2K"))) {
+                        final String camHint = isFrontCamera ? " (इस फ़ोन के फ़्रंट कैमरे की यही अधिकतम हार्डवेयर सीमा है)" : "";
                         final String msgInfo = badge.startsWith("4K")
-                            ? ("ℹ️ इस कैमरे में 8K नहीं — अधिकतम 4K Ultra-HD सक्रिय" + camHint)
-                            : ("ℹ️ सक्रिय अधिकतम गुणवत्ता: " + badge + " (" + (tkbps / 1000) + " Mbps)" + camHint);
+                            ? ("ℹ️ अधिकतम 4K Ultra-HD सक्रिय" + camHint)
+                            : (badge.startsWith("2K")
+                                ? ("ℹ️ अधिकतम 2K QHD (1440p) सक्रिय (" + (tkbps / 1000) + " Mbps)" + camHint)
+                                : ("ℹ️ सक्रिय अधिकतम गुणवत्ता: " + badge + " (" + (tkbps / 1000) + " Mbps)" + camHint));
                         uiHandler.post(() -> Toast.makeText(this, msgInfo, Toast.LENGTH_LONG).show());
                     }
                 }

@@ -1116,7 +1116,7 @@ function renderAdminStudio() {
         "<h4 class=\"section-title\">⚙️ मंच सेटिंग्स</h4>" +
         "<div class=\"field\"><label>मंच लोगो अपलोड करें</label><div class=\"photo-preview-row\"><div class=\"photo-preview-thumb\" id=\"adm-logo-prev\">" + (s.logo ? ("<img src=\"" + esc(s.logo) + "\">") : "का") + "</div><div style=\"flex:1;\"><input type=\"file\" accept=\"image/*\" onchange=\"handleImageUpload(this, 'tempLogoData', 'adm-logo-prev', 256, true)\" /></div></div></div>" +
         "<div class=\"field\"><label>ऐप का नाम</label><input id=\"f-set-name\" value=\"" + esc(s.appName) + "\" /></div>" +
-        "<div class=\"field\"><label>ऐप / Play Store / वेबसाइट लिंक (WhatsApp व कार्ड शेयर में स्वतः जुड़ेगा)</label><input id=\"f-set-app-url\" type=\"url\" value=\"" + esc(s.appShareUrl || "https://kavya-chaupal.web.app") + "\" placeholder=\"https://play.google.com/store/apps/details?id=com.kavyachaupal.app\" /></div>" +
+        "<div class=\"field\"><label>स्मार्ट शेयर लिंक (ऐप वालों के लिए सीधे वही रचना/स्वर-सभा, नए यूज़र के लिए सीधा Google Play Store)</label><input id=\"f-set-app-url\" type=\"url\" value=\"" + esc((s.appShareUrl && (typeof window.kcIsDeadLegacyShareUrl !== "function" || !window.kcIsDeadLegacyShareUrl(s.appShareUrl)) && String(s.appShareUrl).indexOf("play.google.com") === -1) ? s.appShareUrl : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open") + "\" placeholder=\"https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open\" /></div>" +
         "<div class=\"two-fields\">" +
           "<div class=\"field\"><label>मुख्य एडमिन ईमेल</label><input id=\"f-set-adm-email\" type=\"email\" value=\"" + esc(s.adminEmail || "") + "\" /></div>" +
           "<div class=\"field\"><label>एडमिन पिन 🔒 <span style=\"color:var(--text-muted);font-size:11px;\">(गोपनीय — बदलने हेतु नया पिन लिखें)</span></label><input id=\"f-set-pin\" type=\"password\" inputmode=\"numeric\" value=\"\" placeholder=\"वर्तमान पिन सुरक्षित है (नया पिन लिखें)\" /></div>" +
@@ -2300,7 +2300,8 @@ function saveSettingsForm() {
     };
 
     state.settings.appName = readVal("f-set-name", state.settings.appName || "काव्य चौपाल") || "काव्य चौपाल";
-    state.settings.appShareUrl = readVal("f-set-app-url", state.settings.appShareUrl || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open") || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";
+    var _rawShareIn = readVal("f-set-app-url", state.settings.appShareUrl || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open") || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";
+    state.settings.appShareUrl = ((typeof window.kcIsDeadLegacyShareUrl === "function" && window.kcIsDeadLegacyShareUrl(_rawShareIn)) || _rawShareIn.indexOf("play.google.com") !== -1) ? "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open" : _rawShareIn;
     state.settings.adminEmail = readVal("f-set-adm-email", state.settings.adminEmail || "").toLowerCase();
     var _newPinInput = (document.getElementById("f-set-pin") ? document.getElementById("f-set-pin").value.trim() : "");
     if (_newPinInput) state.settings.adminPin = _newPinInput;

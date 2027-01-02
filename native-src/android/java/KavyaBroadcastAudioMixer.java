@@ -634,7 +634,8 @@ public class KavyaBroadcastAudioMixer {
         boolean speechDuckNow = false;
         if (!micMuted) {
             // [v268 VOICE-SAFE SOFT EXPANDER] + [v284 3-MODE REAL NOISE SUPPRESSION]: Track fan/wind noise up to 0.068f in Outdoor mode without cutting soft vocals!
-            final float noiseFloorCap = (audioPreset == 1) ? 0.068f : ((audioPreset == 2) ? 0.045f : 0.048f);
+            // [v299 CLEAN-SILENCE PRESETS]: Slightly cleaner fan/wind tracking & pause floors without clipping soft poetry lines!
+            final float noiseFloorCap = (audioPreset == 1) ? 0.072f : ((audioPreset == 2) ? 0.045f : 0.052f);
             final float openMult = (audioPreset == 1) ? 1.95f : 1.75f;
             if (noiseCalibFrames < 8) {
                 noiseCalibFrames++;
@@ -691,7 +692,7 @@ public class KavyaBroadcastAudioMixer {
         }
 
         // Per-sample DSP smoothing constants at 44.1kHz (Indoor -15dB, Outdoor -20dB, Mehfil -13dB pause floor + voice-gated makeup!)
-        final float pauseFloor = (audioPreset == 1) ? 0.10f : ((audioPreset == 2) ? 0.22f : 0.18f);
+        final float pauseFloor = (audioPreset == 1) ? 0.08f : ((audioPreset == 2) ? 0.18f : 0.13f);
         final float gateTarget = micMuted ? 0f : (voiceOpenNow ? 1.0f : pauseFloor);
         final float gateStep = (gateTarget > gateGainSmooth) ? 0.0045f : 0.00018f;
         final float compThresh = 0.158f; // -16 dBFS

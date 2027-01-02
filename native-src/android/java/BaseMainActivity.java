@@ -58,6 +58,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public abstract class BaseMainActivity extends BridgeActivity {
     protected boolean kcBridgesAdded = false;
     protected volatile String kcPendingNativeActionJson = "";
+    protected volatile boolean kcHadExplicitLaunchAction = false;
     protected final Object kcActionLock = new Object();
     protected static final int KC_WARM_BG = 0xFF2B070D;
     // [v266 NATIVE VIDEO FULLSCREEN & LANDSCAPE ENGINE]: True Android WebChromeClient custom-view + immersive landscape rotation!
@@ -399,6 +400,36 @@ public abstract class BaseMainActivity extends BridgeActivity {
         if (kcOngoingCallActive && !kcOngoingCallIsVideo) kcRequestListenerMediaFocus();
     }
 
+    protected boolean kcHasExplicitLaunchAction() { return kcHadExplicitLaunchAction; }
+
+    // [v299 SHARED DEEP-LINK DISPATCHER]: Reused by Android App Links, kavyachaupal:// AND Play Install Referrer deferred links!
+    protected void kcDispatchDeepLinkJson(final String dlJson, final boolean dispatchNow) {
+        if (dlJson == null || dlJson.isEmpty()) return;
+        if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
+            // [v195 ZERO-DROP NATIVE ACTION] + [v200 ZERO-DOUBLE-DISPATCH]: Clear before eval; restore ONLY on !"OK" if no newer action arrived!
+            synchronized (kcActionLock) { kcPendingNativeActionJson = ""; }
+            final String dlJs = dlJson.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
+            final String evalScriptDl = "(function(){if(typeof window.kcHandleNativeAction==='function'){window.kcHandleNativeAction('" + dlJs + "');return 'OK';}return 'MISS';})()";
+            runOnUiThread(() -> {
+                try {
+                    getBridge().getWebView().evaluateJavascript(evalScriptDl, res -> {
+                        if (!"\"OK\"".equals(res)) {
+                            synchronized (kcActionLock) {
+                                if (kcPendingNativeActionJson == null || kcPendingNativeActionJson.isEmpty()) kcPendingNativeActionJson = dlJson;
+                            }
+                        }
+                    });
+                } catch (Throwable exDl) {
+                    synchronized (kcActionLock) {
+                        if (kcPendingNativeActionJson == null || kcPendingNativeActionJson.isEmpty()) kcPendingNativeActionJson = dlJson;
+                    }
+                }
+            });
+        } else {
+            synchronized (kcActionLock) { kcPendingNativeActionJson = dlJson; }
+        }
+    }
+
     private void kcCaptureLaunchIntent(Intent intent, boolean dispatchNow) {
         if (intent == null) return;
         try {
@@ -429,29 +460,8 @@ public abstract class BaseMainActivity extends BridgeActivity {
                 dlObj.put("ts", System.currentTimeMillis());
                 final String dlJson = dlObj.toString();
                 intent.setData(null);
-                if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
-                    // [v195 ZERO-DROP NATIVE ACTION] + [v200 ZERO-DOUBLE-DISPATCH]: Clear before eval; restore ONLY on !"OK" if no newer action arrived!
-                    synchronized (kcActionLock) { kcPendingNativeActionJson = ""; }
-                    final String dlJs = dlJson.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");
-                    final String evalScriptDl = "(function(){if(typeof window.kcHandleNativeAction==='function'){window.kcHandleNativeAction('" + dlJs + "');return 'OK';}return 'MISS';})()";
-                    runOnUiThread(() -> {
-                        try {
-                            getBridge().getWebView().evaluateJavascript(evalScriptDl, res -> {
-                                if (!"\"OK\"".equals(res)) {
-                                    synchronized (kcActionLock) {
-                                        if (kcPendingNativeActionJson == null || kcPendingNativeActionJson.isEmpty()) kcPendingNativeActionJson = dlJson;
-                                    }
-                                }
-                            });
-                        } catch (Throwable exDl) {
-                            synchronized (kcActionLock) {
-                                if (kcPendingNativeActionJson == null || kcPendingNativeActionJson.isEmpty()) kcPendingNativeActionJson = dlJson;
-                            }
-                        }
-                    });
-                } else {
-                    synchronized (kcActionLock) { kcPendingNativeActionJson = dlJson; }
-                }
+                kcHadExplicitLaunchAction = true;
+                kcDispatchDeepLinkJson(dlJson, dispatchNow);
                 return;
             }
             if (act == null || act.trim().length() == 0) return;
@@ -468,6 +478,7 @@ public abstract class BaseMainActivity extends BridgeActivity {
             obj.put("ts", System.currentTimeMillis());
             final String capturedJson = obj.toString();
             intent.removeExtra("kc_action");
+            kcHadExplicitLaunchAction = true;
             if (dispatchNow && getBridge() != null && getBridge().getWebView() != null) {
                 synchronized (kcActionLock) { kcPendingNativeActionJson = ""; }
                 final String payloadJs = capturedJson.replace("\\", "\\\\").replace("'", "\\'").replace("\r", " ").replace("\n", " ");

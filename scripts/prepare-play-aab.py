@@ -100,11 +100,19 @@ shutil.copyfile("native-src/play/KavyaPlayUpdateHelper.java", "android/app/src/m
 _ag_play_dep = "android/app/build.gradle"
 if os.path.exists(_ag_play_dep):
   _gdep_txt = open(_ag_play_dep, "r", encoding="utf-8").read()
-  if "com.google.android.play:app-update" not in _gdep_txt and "dependencies {" in _gdep_txt:
-    _gdep_txt = _gdep_txt.replace("dependencies {", "dependencies {\n    implementation 'com.google.android.play:app-update:2.1.0'", 1)
+  _play_changed = False
+  if "dependencies {" in _gdep_txt:
+    if "com.google.android.play:app-update" not in _gdep_txt:
+      _gdep_txt = _gdep_txt.replace("dependencies {", "dependencies {\n    implementation 'com.google.android.play:app-update:2.1.0'", 1)
+      _play_changed = True
+      print("Injected official com.google.android.play:app-update:2.1.0 into Play Store build.gradle")
+    if "com.android.installreferrer:installreferrer" not in _gdep_txt:
+      _gdep_txt = _gdep_txt.replace("dependencies {", "dependencies {\n    implementation 'com.android.installreferrer:installreferrer:2.2'", 1)
+      _play_changed = True
+      print("Injected official com.android.installreferrer:installreferrer:2.2 into Play Store build.gradle")
+  if _play_changed:
     with open(_ag_play_dep, "w", encoding="utf-8") as _gf_d:
       _gf_d.write(_gdep_txt)
-    print("Injected official com.google.android.play:app-update:2.1.0 into Play Store build.gradle")
 
 # 3. Clean KavyaIncomingCallService.java (ONLY shortService FGS + official FullScreenIntent, NO background startActivity!)
 svc_p = "android/app/src/main/java/com/kavyachaupal/app/KavyaIncomingCallService.java"

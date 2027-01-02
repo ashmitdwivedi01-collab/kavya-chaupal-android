@@ -1160,13 +1160,10 @@ window.kcGetAppShareUrl = function() {
   try {
     if (window.state && state.settings && state.settings.appShareUrl && String(state.settings.appShareUrl).trim()) {
       var u = String(state.settings.appShareUrl).trim();
-      if (typeof window.kcIsDeadLegacyShareUrl === "function" ? !window.kcIsDeadLegacyShareUrl(u) : (u.indexOf("kavya-chaupal.web.app") === -1)) {
+      var okCustom = (typeof window.kcIsDeadLegacyShareUrl === "function") ? !window.kcIsDeadLegacyShareUrl(u) : (u.indexOf("kavya-chaupal.web.app") === -1);
+      if (okCustom && u.indexOf("play.google.com") === -1 && (u.indexOf("workers.dev") !== -1 || u.indexOf("/open") !== -1)) {
         return u;
       }
-    }
-    var loc = window.location && window.location.origin ? String(window.location.origin) : "";
-    if (loc && loc.indexOf("https://") === 0 && !/localhost|127\.0\.0\.1|kavya-chaupal\.web\.app/i.test(loc)) {
-      return loc;
     }
   } catch (e) {}
   return window.KC_DEEP_LINK_BASE || "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open";

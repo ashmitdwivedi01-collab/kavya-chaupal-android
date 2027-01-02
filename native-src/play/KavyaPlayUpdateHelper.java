@@ -1,7 +1,16 @@
 package com.kavyachaupal.app;
 
 import android.app.Activity;
+import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
+import android.net.Uri;
+import com.android.installreferrer.api.InstallReferrerClient;
+import com.android.installreferrer.api.InstallReferrerStateListener;
+import com.android.installreferrer.api.ReferrerDetails;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 import android.os.Build;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
@@ -25,6 +34,11 @@ public class KavyaPlayUpdateHelper {
     private AppUpdateManager appUpdateManager;
     private boolean listenerBound = false;
     private volatile boolean flowLaunched = false;
+    // [v299 GOOGLE PLAY DEFERRED DEEP LINKING]: Reads Play Install Referrer once on first launch after install -> opens exact shared poem/Swar-Sabha!
+    private volatile InstallReferrerClient refClient = null;
+    private volatile boolean refCheckStarted = false;
+    private static final String PREF_REF = "kc_install_ref_v1";
+    private static final Set<String> VALID_DL_TYPES = new HashSet<>(Arrays.asList("poem", "swarsabha", "poet", "video", "ebook", "event", "studio", "competition", "jayanti"));
 
     private final InstallStateUpdatedListener installListener = state -> {
         try {
@@ -55,7 +69,67 @@ public class KavyaPlayUpdateHelper {
     }
 
     public Object createJsBridge() {
+        checkInstallReferrerOnce();
         return new KcPlayUpdateBridge();
+    }
+
+    private void checkInstallReferrerOnce() {
+        if (refCheckStarted) return;
+        try {
+            final SharedPreferences sp = activity.getSharedPreferences(PREF_REF, Context.MODE_PRIVATE);
+            if (sp.getBoolean("checked", false)) { refCheckStarted = true; return; }
+            refCheckStarted = true;
+            final InstallReferrerClient client = InstallReferrerClient.newBuilder(activity.getApplicationContext()).build();
+            refClient = client;
+            client.startConnection(new InstallReferrerStateListener() {
+                @Override
+                public void onInstallReferrerSetupFinished(int responseCode) {
+                    try {
+                        if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
+                            ReferrerDetails det = client.getInstallReferrer();
+                            String rawRef = (det != null && det.getInstallReferrer() != null) ? det.getInstallReferrer().trim() : "";
+                            sp.edit().putBoolean("checked", true).apply();
+                            // [v300 EXPLICIT-INTENT-WINS]: Never overwrite a newer direct App Link / notification launch with an older Play Install Referrer!
+                            if (!activity.kcHasExplicitLaunchAction() && !rawRef.isEmpty() && rawRef.contains("type=")) {
+                                Uri u = Uri.parse("https://kavya-chaupal-push.ashmitdwivedi01.workers.dev/open?" + rawRef);
+                                String dType = u.getQueryParameter("type");
+                                dType = (dType != null) ? dType.trim().toLowerCase() : "";
+                                if (VALID_DL_TYPES.contains(dType)) {
+                                    String dId = u.getQueryParameter("id");
+                                    String dMode = u.getQueryParameter("m");
+                                    JSONObject dlObj = new JSONObject();
+                                    dlObj.put("action", "deep_link");
+                                    dlObj.put("url", u.toString());
+                                    dlObj.put("dlType", dType);
+                                    dlObj.put("dlId", dId != null ? dId.trim() : "");
+                                    dlObj.put("dlMode", dMode != null ? dMode.trim().toLowerCase() : "");
+                                    dlObj.put("dlTitle", "");
+                                    dlObj.put("fromInstallReferrer", true);
+                                    dlObj.put("ts", System.currentTimeMillis());
+                                    activity.kcDispatchDeepLinkJson(dlObj.toString(), true);
+                                }
+                            }
+                        } else if (responseCode == InstallReferrerClient.InstallReferrerResponse.FEATURE_NOT_SUPPORTED
+                                || responseCode == InstallReferrerClient.InstallReferrerResponse.DEVELOPER_ERROR) {
+                            sp.edit().putBoolean("checked", true).apply();
+                        } else {
+                            refCheckStarted = false;
+                        }
+                    } catch (Throwable ignoredRef) {
+                    } finally {
+                        try { client.endConnection(); } catch (Throwable ignoredEc) {}
+                        if (refClient == client) refClient = null;
+                    }
+                }
+
+                @Override
+                public void onInstallReferrerServiceDisconnected() {
+                    if (refClient == client) refClient = null;
+                }
+            });
+        } catch (Throwable ignored) {
+            refCheckStarted = false;
+        }
     }
 
     public long getInstalledVersionCode() {
@@ -69,6 +143,7 @@ public class KavyaPlayUpdateHelper {
     }
 
     public void onResume() {
+        checkInstallReferrerOnce();
         if (appUpdateManager == null) return;
         try {
             appUpdateManager.getAppUpdateInfo().addOnSuccessListener(info -> {
@@ -87,6 +162,11 @@ public class KavyaPlayUpdateHelper {
     }
 
     public void onDestroy() {
+        InstallReferrerClient rc = refClient;
+        refClient = null;
+        if (rc != null) {
+            try { rc.endConnection(); } catch (Throwable ignoredRc) {}
+        }
         if (appUpdateManager != null && listenerBound) {
             try { appUpdateManager.unregisterListener(installListener); } catch (Throwable ignored) {}
             listenerBound = false;
