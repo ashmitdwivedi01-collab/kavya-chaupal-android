@@ -2942,11 +2942,9 @@ function buildProfileChatCallButtonsHTML(person) {
     var pName = (person && person.name) ? String(person.name) : "रचनाकार";
     var pEmail = resolveTargetEmailForPerson((person && person.ownerEmail) || "", pName);
     if (me && pEmail && pEmail === me.email) return "";
-    return "<div style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:9px;\">" +
-      "<button type=\"button\" class=\"action-btn primary\" style=\"padding:6px 12px; font-size:12px; border-radius:99px;\" onclick=\"event.stopPropagation(); openDirectChatWithPerson(dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">💬 चैट खोलें</button>" +
-      "<button type=\"button\" class=\"action-btn gold\" style=\"padding:6px 12px; font-size:12px; border-radius:99px;\" onclick=\"event.stopPropagation(); startDirectCallWithPerson(\'audio\', dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">🎙️ ऑडियो कॉल</button>" +
-      "<button type=\"button\" class=\"action-btn gold\" style=\"padding:6px 12px; font-size:12px; border-radius:99px;\" onclick=\"event.stopPropagation(); startDirectCallWithPerson(\'video\', dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">🎥 वीडियो कॉल</button>" +
-    "</div>";
+    return "<button type=\"button\" class=\"action-btn primary\" style=\"width:100%; justify-content:center; padding:8px 4px; font-size:11.5px; border-radius:12px; white-space:nowrap;\" onclick=\"event.stopPropagation(); openDirectChatWithPerson(dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">💬 चैट</button>" +
+      "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center; padding:8px 4px; font-size:11.5px; border-radius:12px; white-space:nowrap;\" onclick=\"event.stopPropagation(); startDirectCallWithPerson(\'audio\', dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">🎙️ कॉल</button>" +
+      "<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center; padding:8px 4px; font-size:11.5px; border-radius:12px; white-space:nowrap;\" onclick=\"event.stopPropagation(); startDirectCallWithPerson(\'video\', dec(\'" + arg(pEmail) + "\'), dec(\'" + arg(pName) + "\'))\">🎥 वीडियो</button>";
   } catch (e) {
     return "";
   }
@@ -3062,7 +3060,7 @@ function renderPoetDetail(poetName) {
   var canSeePrivate = isOwner || !!state.adminUnlocked;
   var isReaderDetail = (typeof window.kcIsReaderProfile === "function") && window.kcIsReaderProfile(pt, allPoems.length);
   var effDetSubView = (isReaderDetail && poetDetailSubView === "poems") ? "following" : poetDetailSubView;
-  var flwActionBtn = buildFollowActionBtnHTML(pt.name, pt.id, "padding:8px 15px; font-size:13px; border-radius:99px;");
+  var flwActionBtn = buildFollowActionBtnHTML(pt.name, pt.id, "width:100%; justify-content:center; padding:8px 4px; font-size:11.5px; border-radius:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;");
 
   var bottomContentHtml = "";
   if (effDetSubView === "followers") {
@@ -3093,45 +3091,55 @@ function renderPoetDetail(poetName) {
         : "<div class=\"empty-box\">अभी इस रचनाकार की कोई रचना प्रकाशित नहीं है।</div>");
   }
 
+  // [v284 ORGANIZED ROYAL PROFILE HERO]: Clean 5-section layout (Identity+TopIcons / Quote / Equal 3-Col Stats / Single Action Row / Compact Admin Strip)
+  var _isAdmHereProf = !!(state.adminUnlocked || (typeof isMainOrMasterAdmin === "function" && isMainOrMasterAdmin()));
+  var _normSProf = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
+  var _inCsPtProf = _isAdmHereProf && Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return _normSProf(x) === _normSProf(pt.name); });
+  var _ptSocEmProf = (!isOwner && typeof resolveTargetEmailForPerson === "function") ? resolveTargetEmailForPerson((pt && (pt.ownerEmail || pt.email)) || "", pt.name) : "";
+  var _chatCallProfHtml = _ptSocEmProf ? buildProfileChatCallButtonsHTML(pt) : "";
+  var _joinTsProf = (typeof window.kcResolvePoetJoinTs === "function") ? window.kcResolvePoetJoinTs(pt, allPoems) : Number(pt.joinedAt || pt.createdAt || 0);
+  var _joinStrProf = (_joinTsProf && typeof window.kcFormatDateOnly === "function") ? window.kcFormatDateOnly(_joinTsProf, false) : "";
+  var _statColsProf = isReaderDetail ? "repeat(2,1fr)" : "repeat(3,1fr)";
+
   container.innerHTML =
     "<button class=\"back-bar\" onclick=\"closePoetDetail()\">" + (isReaderDetail ? "← सभी सदस्य व पाठक" : "← सभी रचनाकार") + "</button>" +
-    "<div class=\"profile-hero\">" +
-      "<div class=\"profile-top\">" +
-        "<div class=\"avatar-lg\">" + av + "</div>" +
+    "<div class=\"profile-hero\" style=\"padding:16px 14px;\">" +
+      "<div style=\"display:flex; align-items:flex-start; gap:13px;\">" +
+        "<div class=\"avatar-lg\" style=\"flex-shrink:0;\">" + av + "</div>" +
         "<div style=\"flex:1; min-width:0;\">" +
-          "<div style=\"display:inline-flex; align-items:center; gap:5px; padding:2px 9px; border-radius:999px; font-size:11px; font-weight:800; margin-bottom:4px; background:" + (isReaderDetail ? "rgba(247,220,139,0.22); color:#FEF08A; border:1px solid rgba(247,220,139,0.6);" : "rgba(255,255,255,0.14); color:#FCE49C; border:1px solid rgba(247,220,139,0.45);") + "\">" + (isReaderDetail ? "📖 साहित्य प्रेमी पाठक" : "✒️ रचनाकार / कवि") + "</div>" +
-          "<h2 class=\"profile-name\">" + esc(pt.name) + "</h2>" +
-          (pt.occupation ? ("<div class=\"profile-sub\" style=\"color:#FCE49C; font-weight:600; margin-bottom:3px;\">" + esc(pt.occupation) + "</div>") : "") +
-          "<div class=\"profile-sub\">📍 " + esc(pt.city || "काव्य चौपाल परिवार") + "</div>" +
-          (function() {
-            var _jt = (typeof window.kcResolvePoetJoinTs === "function") ? window.kcResolvePoetJoinTs(pt, allPoems) : Number(pt.joinedAt || pt.createdAt || 0);
-            var _js = (_jt && typeof window.kcFormatDateOnly === "function") ? window.kcFormatDateOnly(_jt, false) : "";
-            return _js ? ("<div class=\"profile-sub\" style=\"font-size:12px; opacity:0.9; margin-top:2px;\">🗓️ काव्य चौपाल से जुड़े: " + esc(_js) + "</div>") : "";
-          })() +
-          "<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-top:10px;\">" +
-            flwActionBtn +
-            (function() {
-              var isAdmHere = !!(state.adminUnlocked || (typeof isMainOrMasterAdmin === "function" && isMainOrMasterAdmin()));
-              if (!isAdmHere) return "";
-              var normS = (typeof window.kcNormPoetMatchStr === "function") ? window.kcNormPoetMatchStr : function(x) { return String(x || "").trim().toLowerCase(); };
-              var inCsPt = Array.isArray(state.chaupalSahityaPoets) && state.chaupalSahityaPoets.some(function(x) { return normS(x) === normS(pt.name); });
-              return "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:" + (inCsPt ? "rgba(21,128,61,0.85)" : "rgba(198,146,44,0.32)") + ";color:#FFFDF7;border-color:#F7DC8B;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderPoetDetail(dec('" + arg(pt.name) + "'));}\">" + (inCsPt ? "✦ चौपाल साहित्य कवि ✓" : "📖 + चौपाल साहित्य में जोड़ें") + "</button>";
-            })() +
-            "<button type=\"button\" class=\"action-btn\" style=\"padding:7px 13px;font-size:12.5px;border-radius:99px;background:rgba(255,255,255,0.14);color:#FFF9EC;border-color:rgba(247,220,139,0.55);\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲 प्रोफ़ाइल शेयर</button>" + (!isOwner ? ("<button type=\"button\" class=\"action-btn\" style=\"padding:7px 11px;font-size:12px;border-radius:99px;background:rgba(217,38,78,0.22);color:#FECDD3;border-color:rgba(254,205,211,0.5);\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal('poet', dec('" + arg(pt.id || pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'))\">🚩 रिपोर्ट / ब्लॉक</button>") : "") + "<button type=\"button\" class=\"action-btn gold\" style=\"padding:7px 13px; font-size:12.5px; border-radius:99px;\" onclick=\"openSubmitModal('poet')\">✒️ प्रोफ़ाइल बनाएँ / बदलें</button>" +
+          "<div style=\"display:flex; align-items:center; justify-content:space-between; gap:6px; margin-bottom:3px;\">" +
+            "<span style=\"display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-weight:800; background:" + (isReaderDetail ? "rgba(247,220,139,0.22); color:#FEF08A; border:1px solid rgba(247,220,139,0.6);" : "rgba(255,255,255,0.14); color:#FCE49C; border:1px solid rgba(247,220,139,0.45);") + "\">" + (isReaderDetail ? "📖 पाठक" : "✒️ रचनाकार") + "</span>" +
+            (!isOwner ? (
+              "<div style=\"display:inline-flex; gap:5px; flex-shrink:0;\">" +
+                "<button type=\"button\" title=\"प्रोफ़ाइल शेयर करें\" style=\"border:1px solid rgba(247,220,139,0.55); background:rgba(255,255,255,0.13); color:#FFF9EC; border-radius:99px; padding:4px 9px; font-size:11.5px; font-weight:700; cursor:pointer;\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲</button>" +
+                "<button type=\"button\" title=\"रिपोर्ट / ब्लॉक\" style=\"border:1px solid rgba(254,205,211,0.5); background:rgba(217,38,78,0.22); color:#FECDD3; border-radius:99px; padding:4px 9px; font-size:11.5px; font-weight:700; cursor:pointer;\" onclick=\"if(typeof kcOpenUgcReportModal==='function')kcOpenUgcReportModal('poet', dec('" + arg(pt.id || pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'))\">🚩</button>" +
+              "</div>"
+            ) : "") +
           "</div>" +
-          (function() {
-            if (isOwner) return "";
-            var _ptSocEm = (typeof resolveTargetEmailForPerson === "function") ? resolveTargetEmailForPerson((pt && (pt.ownerEmail || pt.email)) || "", pt.name) : "";
-            return _ptSocEm ? buildProfileChatCallButtonsHTML(pt) : "";
-          })() +
+          "<h2 class=\"profile-name\" style=\"font-size:21px; margin:0 0 3px;\">" + esc(pt.name) + "</h2>" +
+          (pt.occupation ? ("<div class=\"profile-sub\" style=\"color:#FCE49C; font-weight:600; font-size:12.5px; margin-bottom:2px;\">" + esc(pt.occupation) + "</div>") : "") +
+          "<div class=\"profile-sub\" style=\"font-size:12.5px;\">📍 " + esc(pt.city || "काव्य चौपाल परिवार") + "</div>" +
+          (_joinStrProf ? ("<div class=\"profile-sub\" style=\"font-size:11.5px; opacity:0.86; margin-top:2px;\">🗓️ काव्य चौपाल से जुड़े: " + esc(_joinStrProf) + "</div>") : "") +
+          "<div class=\"kc-prof-meta-badges\" style=\"display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin-top:6px;\"></div>" +
         "</div>" +
       "</div>" +
-      (pt.quote && pt.quote.trim() ? ("<div class=\"profile-quote\">“" + esc(pt.quote) + "”</div>") : "") +
-      "<div style=\"display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;\">" +
-        (!isReaderDetail ? ("<button type=\"button\" class=\"pill-chip " + (effDetSubView === "poems" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('poems', dec('" + arg(pt.name) + "'))\">📜 रचनाएँ (" + allPoems.length + ")</button>") : "") +
-        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "followers" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('followers', dec('" + arg(pt.name) + "'))\">👥 फ़ॉलोअर्स (" + followersList.length + ")</button>" +
-        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "following" ? "active" : "") + "\" onclick=\"setPoetDetailSubView('following', dec('" + arg(pt.name) + "'))\">✨ फ़ॉलोइंग (" + followingList.length + ")</button>" +
+      (pt.quote && pt.quote.trim() ? ("<div class=\"profile-quote\" style=\"margin-top:11px;\">“" + esc(pt.quote) + "”</div>") : "") +
+      "<div style=\"display:grid; grid-template-columns:" + _statColsProf + "; gap:7px; margin-top:12px;\">" +
+        (!isReaderDetail ? ("<button type=\"button\" class=\"pill-chip " + (effDetSubView === "poems" ? "active" : "") + "\" style=\"width:100%; justify-content:center; padding:8px 6px; font-size:12px; border-radius:12px;\" onclick=\"setPoetDetailSubView('poems', dec('" + arg(pt.name) + "'))\">📜 रचनाएँ (" + allPoems.length + ")</button>") : "") +
+        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "followers" ? "active" : "") + "\" style=\"width:100%; justify-content:center; padding:8px 6px; font-size:12px; border-radius:12px;\" onclick=\"setPoetDetailSubView('followers', dec('" + arg(pt.name) + "'))\">👥 फ़ॉलोअर्स (" + followersList.length + ")</button>" +
+        "<button type=\"button\" class=\"pill-chip " + (effDetSubView === "following" ? "active" : "") + "\" style=\"width:100%; justify-content:center; padding:8px 6px; font-size:12px; border-radius:12px;\" onclick=\"setPoetDetailSubView('following', dec('" + arg(pt.name) + "'))\">✨ फ़ॉलोइंग (" + followingList.length + ")</button>" +
       "</div>" +
+      ((isOwner || flwActionBtn || _chatCallProfHtml) ? (
+        "<div style=\"display:grid; grid-template-columns:" + (isOwner ? "1.4fr 1fr" : ((flwActionBtn && _chatCallProfHtml) ? "1.35fr 1fr 1fr 1.1fr" : (_chatCallProfHtml ? "repeat(3,minmax(0,1fr))" : "1fr"))) + "; gap:6px; margin-top:10px;\">" +
+          (!isOwner ? flwActionBtn : ("<button type=\"button\" class=\"action-btn gold\" style=\"width:100%; justify-content:center; padding:8px 10px; font-size:12px; border-radius:12px; white-space:nowrap;\" onclick=\"openSubmitModal('poet')\">✏️ मेरी प्रोफ़ाइल बदलें</button><button type=\"button\" class=\"action-btn\" style=\"width:100%; justify-content:center; padding:8px 10px; font-size:12px; border-radius:12px; background:rgba(255,255,255,0.14); color:#FFF9EC; border-color:rgba(247,220,139,0.55); white-space:nowrap;\" onclick=\"kcShareEntityLink('poet', dec('" + arg(pt.name) + "'), dec('" + arg(pt.name) + "'), dec('" + arg(pt.city || 'काव्य चौपाल रचनाकार') + "'))\">📲 शेयर करें</button>")) +
+          _chatCallProfHtml +
+        "</div>"
+      ) : "") +
+      (_isAdmHereProf ? (
+        "<div id=\"kc-prof-admin-row\" style=\"display:flex; gap:7px; flex-wrap:wrap; margin-top:10px; padding-top:9px; border-top:1px dashed rgba(247,220,139,0.32);\">" +
+          "<button type=\"button\" class=\"action-btn\" style=\"padding:6px 11px; font-size:11.5px; border-radius:10px; background:" + (_inCsPtProf ? "rgba(21,128,61,0.85)" : "rgba(198,146,44,0.28)") + "; color:#FFFDF7; border-color:#F7DC8B;\" onclick=\"if(typeof toggleChaupalSahityaPoet==='function'){toggleChaupalSahityaPoet(dec('" + arg(pt.name) + "')); renderPoetDetail(dec('" + arg(pt.name) + "'));}\">" + (_inCsPtProf ? "✦ चौपाल साहित्य कवि ✓" : "📖 + चौपाल साहित्य") + "</button>" +
+        "</div>"
+      ) : "") +
     "</div>" +
     renderStructuredBioCard(pt, esc(pt.name) + (isReaderDetail ? " — पाठक परिचय" : " — साहित्यिक परिचय"), canSeePrivate) +
     bottomContentHtml;

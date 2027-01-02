@@ -283,7 +283,10 @@
         stagePoemText: "",
 
         activeMusic: "off",
-        musicVolume: 0.18,
+        musicVolume: 0.34,
+        audioPreset: 0,
+        antiGlare: true,
+        portraitBokeh: 0,
         musicAutoDuck: true,
         voiceNoiseGate: true,
         customMusicName: "",
@@ -1434,6 +1437,7 @@
       var sp = (bf * 0.045).toFixed(3);
       parts.push("brightness(" + br + ") contrast(" + ct + ") saturate(" + sa + ") sepia(" + sp + ")");
     }
+    if (st.antiGlare !== false && st.activeFilter !== "classic_bw") parts.push("contrast(1.09) saturate(1.08)");
     if (st.ringLight) parts.push("brightness(1.10) contrast(1.03)");
     return parts.length ? parts.join(" ") : "none";
   }
@@ -1461,6 +1465,25 @@
     vEl.style.objectPosition = isBalanced ? "center 22%" : "center center";
     vEl.style.transform = "scaleX(" + mir + ") scale(" + effScale.toFixed(2) + ") translateZ(0)";
     vEl.style.filter = getActiveFilterCss();
+    // [v287 WEB STUDIO LIVE BOKEH PREVIEW CUE]: Subtle optical vignette + badge so user immediately sees Bokeh state on preview!
+    if (tile) {
+      var bkLvl = Number(st.portraitBokeh || 0);
+      var vig = tile.querySelector(".kc-bokeh-vig-cue");
+      if (bkLvl > 0 && st.isCameraReady) {
+        if (!vig) {
+          vig = document.createElement("div");
+          vig.className = "kc-bokeh-vig-cue";
+          vig.style.cssText = "position:absolute;inset:0;pointer-events:none;z-index:1;transition:opacity 0.2s ease;";
+          tile.appendChild(vig);
+        }
+        vig.style.background = bkLvl >= 2
+          ? "radial-gradient(ellipse 46% 52% at 50% 46%, rgba(0,0,0,0) 48%, rgba(12,4,8,0.52) 100%)"
+          : "radial-gradient(ellipse 52% 58% at 50% 46%, rgba(0,0,0,0) 54%, rgba(12,4,8,0.32) 100%)";
+        vig.style.opacity = "1";
+      } else if (vig) {
+        vig.style.opacity = "0";
+      }
+    }
   }
 
   function bindStreamsToStageGrid() {
@@ -1653,6 +1676,8 @@
   }
 
   function stopStudioCamera() {
+    if (_studioBokehBuf) { _studioBokehBuf.width = 1; _studioBokehBuf.height = 1; _studioBokehBuf = null; }
+    if (_studioSharpBuf) { _studioSharpBuf.width = 1; _studioSharpBuf.height = 1; _studioSharpBuf = null; }
     cancelStudioCountdown();
     stopMicVuMeter();
     stopAmbientMusic();
@@ -2275,12 +2300,32 @@
           try { ctx.filter = "grayscale(1) contrast(1.10)"; } catch (efBw) {}
         }
       }
-      if (mirrorX) {
-        ctx.translate(x + w, y);
-        ctx.scale(-1, 1);
-        ctx.drawImage(vidEl, sx, sy, sw, sh, 0, 0, w, h);
+      var useWebBokeh = !!(isHostTile && Number(st.portraitBokeh || 0) > 0 && w >= 120 && h >= 120);
+      if (mirrorX) { ctx.translate(x + w, y); ctx.scale(-1, 1); }
+      var dx0 = mirrorX ? 0 : x, dy0 = mirrorX ? 0 : y;
+      if (useWebBokeh) {
+        // [v284 WEB CINEMA BOKEH]: 1/6x downscale blur + feathered head/shoulders sharp poet cutout (0ms heavy filter stall!)
+        var bkDiv = (Number(st.portraitBokeh) >= 2) ? 11 : 7;
+        var bw = Math.max(24, Math.round(w / bkDiv)), bh = Math.max(24, Math.round(h / bkDiv));
+        if (!_studioBokehBuf) _studioBokehBuf = document.createElement("canvas");
+        if (_studioBokehBuf.width !== bw || _studioBokehBuf.height !== bh) { _studioBokehBuf.width = bw; _studioBokehBuf.height = bh; }
+        var bctx = _studioBokehBuf.getContext("2d");
+        bctx.imageSmoothingEnabled = true;
+        bctx.drawImage(vidEl, sx, sy, sw, sh, 0, 0, bw, bh);
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(_studioBokehBuf, 0, 0, bw, bh, dx0, dy0, w, h);
+        if (!_studioSharpBuf) _studioSharpBuf = document.createElement("canvas");
+        if (_studioSharpBuf.width !== w || _studioSharpBuf.height !== h) { _studioSharpBuf.width = w; _studioSharpBuf.height = h; }
+        var sctx = _studioSharpBuf.getContext("2d");
+        sctx.globalCompositeOperation = "source-over"; sctx.clearRect(0, 0, w, h);
+        sctx.drawImage(vidEl, sx, sy, sw, sh, 0, 0, w, h);
+        sctx.globalCompositeOperation = "destination-in";
+        var mg = sctx.createRadialGradient(w * 0.50, h * 0.48, Math.min(w, h) * 0.22, w * 0.50, h * 0.52, Math.max(w, h) * 0.46);
+        mg.addColorStop(0, "rgba(0,0,0,1)"); mg.addColorStop(0.58, "rgba(0,0,0,0.96)"); mg.addColorStop(1, "rgba(0,0,0,0)");
+        sctx.fillStyle = mg; sctx.fillRect(0, 0, w, h);
+        ctx.drawImage(_studioSharpBuf, dx0, dy0, w, h);
       } else {
-        ctx.drawImage(vidEl, sx, sy, sw, sh, x, y, w, h);
+        ctx.drawImage(vidEl, sx, sy, sw, sh, dx0, dy0, w, h);
       }
       if (!_kcStudioIsMobileUA || st.activeFilter === "classic_bw") { try { ctx.filter = "none"; } catch (ef2) {} }
     }
@@ -2509,6 +2554,7 @@
   }
 
   var mgOverlayCanvas = null;
+  var _studioBokehBuf = null, _studioSharpBuf = null;
   var mgOverlaySig = "";
 
   function drawOverlayRoundRect(ctx, x, y, w, h, r) {
@@ -2745,7 +2791,7 @@
     var _hasBgMusMix0 = !!(studioRealAudioEl && !studioRealAudioEl.paused && typeof studioRealAudioEl.captureStream === "function");
     var wantBurnFrame = ((st.burnFrameInVideo !== false) && ((st.frameTheme && st.frameTheme !== "clean") || !!st.showLowerThird || !!st.stagePoemVisible)) || !!(st.showBrandLogo && !st.cleanScreenHud) || !!(st.showCaptionBar && !st.cleanScreenHud);
     // [v247 REAL VISUAL FX IN RECORDED VIDEO]: Never bypass compositor when user enabled Beauty, Filter, Ring-Light, or Zoom!
-    var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || (st.userZoom && st.userZoom > 1.01);
+    var wantVisualFx = (st.activeFilter && st.activeFilter !== "natural") || (typeof st.beautyLevel === "number" && st.beautyLevel > 0 && st.activeFilter !== "classic_bw") || !!st.ringLight || Number(st.portraitBokeh || 0) > 0 || (st.userZoom && st.userZoom > 1.01);
 
     // [v268 GUARANTEED DIRECT-MIC AUDIO]: Solo recordings without BG music/guests use direct hardware mic track (prevents Android WebView WebAudio silent recording bug!)
     var useStudioAudioDsp = _hasBgMusMix0 || gIds.length > 0;
@@ -4204,6 +4250,7 @@
       .filter(function(t) { return t && t.url && /^https?:\/\//i.test(t.url); })
       .map(function(t) { return { id: t.id, name: t.name, url: t.url }; });
     var activeMusId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+    if (!activeMusId && st.activeMusic && st.activeMusic !== "off") activeMusId = String(st.activeMusic);
     var activeMusObj = activeMusId ? allRealTracks.find(function(t) { return t.id === activeMusId; }) : null;
     try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (eMs) {}
 
@@ -4219,6 +4266,11 @@
       camera: camOverride || ((st.facingMode === "environment") ? "back" : "front"),
       teleprompterText: p.sendTeleprompter ? (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(st.teleprompterText || ""), st.tpPoemLang || "हिन्दी") : String(st.teleprompterText || "")) : "",
       tpMode: st.tpMode === "scroll" ? "scroll" : "stanza",
+      showTeleprompter: Boolean(st.showTeleprompter && p.sendTeleprompter),
+      tpOnlyMyPoems: Boolean(st.tpOnlyMyPoems),
+      audioPreset: Number(st.audioPreset || 0),
+      dehazeLevel: (st.antiGlare === false) ? 0.0 : 0.75,
+      bokehLevel: (Number(st.portraitBokeh || 0) >= 2) ? 1.0 : (Number(st.portraitBokeh || 0) === 1 ? 0.55 : 0.0),
       showCaptionBar: Boolean(st.showCaptionBar && !st.cleanScreenHud),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
       showLogo: Boolean(st.showBrandLogo && !st.cleanScreenHud),
@@ -4233,7 +4285,7 @@
       activeMusicId: activeMusObj ? activeMusObj.id : "",
       activeMusicName: activeMusObj ? activeMusObj.name : "",
       activeMusicUrl: activeMusObj ? activeMusObj.url : "",
-      musicVolume: Number(st.musicVolume || 0.20),
+      musicVolume: Number(st.musicVolume || 0.34),
       musicAutoDuck: st.musicAutoDuck !== false,
       musicTracks: allRealTracks,
       poemsList: kcBuildCompactPoemsForNativeTp(),
@@ -4424,22 +4476,22 @@
     if (k === "480p") return "💾 480p रिकॉर्ड";
     return "👑 मैक्स HD रिकॉर्ड";
   }
+  // [v284 FULL UNTRUNCATED NATIVE POEM LIST + MY-POEMS PRIORITY] + [v290 CANONICAL kcIsPoemOwnedByMe PARITY]: Exact 100% parity with Web Studio's My-Poems filter!
   function kcBuildCompactPoemsForNativeTp() {
     try {
       var list = (window.state && Array.isArray(state.poems)) ? state.poems : [];
-      return list.slice(0, 120).map(function(pm) {
-        var _pLng = (pm && pm.language) || "हिन्दी";
-        var _pTtl = String((pm && pm.title) || "");
-        var _pCnt = String((pm && pm.content) || "");
-        if (typeof window.kcFormatPoemDisplayText === "function") {
-          _pTtl = window.kcFormatPoemDisplayText(_pTtl, _pLng);
-          _pCnt = window.kcFormatPoemDisplayText(_pCnt, _pLng);
-        }
-        return {
-          title: _pTtl.slice(0, 80),
-          poet: String((pm && pm.poet) || "").slice(0, 60),
-          content: _pCnt.slice(0, 1600)
-        };
+      var curUid = String((window.state && state.currentUser && state.currentUser.uid) || "").trim();
+      var isMine = function(pm) {
+        if (!pm) return false;
+        if (typeof kcIsPoemOwnedByMe === "function" && kcIsPoemOwnedByMe(pm)) return true;
+        return !!(curUid && pm.ownerUid && String(pm.ownerUid).trim() === curUid);
+      };
+      var myP = [], othP = [];
+      for (var i = 0; i < list.length; i++) { var pm = list[i]; if (!pm || !pm.title || !pm.content) continue; (isMine(pm) ? myP : othP).push(pm); }
+      return myP.concat(othP).slice(0, 250).map(function(pm) {
+        var _pLng = (pm && pm.language) || "हिन्दी", _pTtl = String(pm.title || ""), _pCnt = String(pm.content || "");
+        if (typeof window.kcFormatPoemDisplayText === "function") { _pTtl = window.kcFormatPoemDisplayText(_pTtl, _pLng); _pCnt = window.kcFormatPoemDisplayText(_pCnt, _pLng); }
+        return { title: _pTtl.slice(0, 120), poet: String(pm.poet || "").slice(0, 80), content: _pCnt.slice(0, 16000), mine: isMine(pm) };
       }).filter(function(x) { return x.title && x.content; });
     } catch (e) { return []; }
   }
@@ -4473,13 +4525,15 @@
     }
     var st = ensureStudioState();
     var p = kcLoadRtmpPrefs();
-    try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
-    try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (eMs) {}
+    // [v284 MUSIC-HANDOFF-BEFORE-STOP]: Capture active studio music track BEFORE stopping web audio so Native Recorder continues it seamlessly!
     var allRealTracks = (typeof window.kcGetAllRealMusicTracks === "function" ? window.kcGetAllRealMusicTracks() : [])
       .filter(function(t) { return t && t.url && /^https?:\/\//i.test(t.url); })
       .map(function(t) { return { id: t.id, name: t.name, url: t.url }; });
     var activeMusId = (typeof window.kcGetActiveRealMusicId === "function") ? window.kcGetActiveRealMusicId() : "";
+    if (!activeMusId && st.activeMusic && st.activeMusic !== "off") activeMusId = String(st.activeMusic);
     var activeMusObj = activeMusId ? allRealTracks.find(function(t) { return t.id === activeMusId; }) : null;
+    try { if (typeof stopStudioCamera === "function") stopStudioCamera(); } catch (e) {}
+    try { if (typeof window.kcStopRealMusicNow === "function") window.kcStopRealMusicNow(); } catch (eMs) {}
     var cfg = {
       mode: "local_record",
       title: String(st.lowerThirdPoem || st.liveTitle || "काव्य चौपाल स्टूडियो HD").trim(),
@@ -4493,6 +4547,11 @@
       camera: (st.facingMode === "environment") ? "back" : "front",
       teleprompterText: (typeof window.kcFormatPoemDisplayText === "function" ? window.kcFormatPoemDisplayText(String(st.teleprompterText || ""), st.tpPoemLang || "हिन्दी") : String(st.teleprompterText || "")),
       tpMode: st.tpMode === "scroll" ? "scroll" : "stanza",
+      showTeleprompter: Boolean(st.showTeleprompter),
+      tpOnlyMyPoems: Boolean(st.tpOnlyMyPoems),
+      audioPreset: Number(st.audioPreset || 0),
+      dehazeLevel: (st.antiGlare === false) ? 0.0 : 0.75,
+      bokehLevel: (Number(st.portraitBokeh || 0) >= 2) ? 1.0 : (Number(st.portraitBokeh || 0) === 1 ? 0.55 : 0.0),
       showCaptionBar: Boolean(st.showCaptionBar && !st.cleanScreenHud),
       frameTheme: (st.cleanScreenHud || st.burnFrameInVideo === false) ? "clean" : (st.frameTheme || "royal_gold"),
       showLogo: Boolean(st.showBrandLogo && !st.cleanScreenHud),
@@ -4507,7 +4566,7 @@
       activeMusicId: activeMusObj ? activeMusObj.id : "",
       activeMusicName: activeMusObj ? activeMusObj.name : "",
       activeMusicUrl: activeMusObj ? activeMusObj.url : "",
-      musicVolume: Number(st.musicVolume || 0.20),
+      musicVolume: Number(st.musicVolume || 0.34),
       musicAutoDuck: st.musicAutoDuck !== false,
       musicTracks: allRealTracks,
       poemsList: kcBuildCompactPoemsForNativeTp(),
@@ -4918,6 +4977,8 @@
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.burnFrameInVideo !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleBurnFrame')\">🎬 फ़्रेम सेव: " + (st.burnFrameInVideo !== false ? "ON" : "OFF") + "</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.showLowerThird ? "active" : "") + "\" onclick=\"kcs16Action('toggleLowerThird')\">🏷️ नाम-पट्टी</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (Number(st.portraitBokeh || 0) > 0 ? "active" : "") + "\" onclick=\"kcs16Action('cycleBokeh')\">🎬 बोकेह</button>" +
+            "<button type=\"button\" class=\"kcs18-ld-btn " + (st.antiGlare !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleAntiGlare')\">🌤️ चमक-रोधी</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ लाइट</button>" +
             "<button type=\"button\" class=\"kcs18-ld-btn " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर</button>" +
           "</div>";
@@ -5184,6 +5245,8 @@
         "</div>" +
         "<div class=\"kcs18-hstrip\">" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.showBrandLogo ? "active" : "") + "\" onclick=\"kcs16Action('toggleLogo')\">🪔 काव्य चौपाल लोगो: " + (st.showBrandLogo ? "ON ✓" : "OFF") + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (Number(st.portraitBokeh || 0) > 0 ? "active" : "") + "\" onclick=\"kcs16Action('cycleBokeh')\">🎬 बोकेह: " + (Number(st.portraitBokeh || 0) >= 2 ? "सिनेमा+" : (Number(st.portraitBokeh || 0) === 1 ? "सौम्य" : "बन्द")) + "</button>" +
+          "<button type=\"button\" class=\"kcs18-chip " + (st.antiGlare !== false ? "active" : "") + "\" onclick=\"kcs16Action('toggleAntiGlare')\">🌤️ चमक-रोधी: " + (st.antiGlare !== false ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.ringLight ? "active" : "") + "\" onclick=\"kcs16Action('toggleRingLight')\">☀️ फेस लाइट: " + (st.ringLight ? "ON" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.cleanScreenHud ? "active" : "") + "\" onclick=\"kcs16Action('toggleCleanHud')\">🎯 साफ़ स्क्रीन: " + (st.cleanScreenHud ? "ON ✓" : "OFF") + "</button>" +
           "<button type=\"button\" class=\"kcs18-chip " + (st.mirrorFront ? "active" : "") + "\" onclick=\"kcs16Action('toggleMirror')\">🪞 मिरर: " + (st.mirrorFront ? "ON" : "OFF") + "</button>" +
@@ -6079,6 +6142,8 @@
       syncLiveStageDrawerInPlace();
       toast(st.ringLight ? "☀️ फेस लाइट रिंग चालू ✓" : "फेस लाइट रिंग बंद"); return;
     }
+    if (act === "cycleBokeh") { st.portraitBokeh = (Number(st.portraitBokeh || 0) + 1) % 3; applyVideoElementVisuals(); var dBk = document.getElementById("kcs18-dock-body"); if (dBk && st.dockTab === "beauty") dBk.innerHTML = buildDockBodyHTML(); syncLiveStageDrawerInPlace(); toast(st.portraitBokeh >= 2 ? "🎥 सिनेमा पोर्ट्रेट बोकेह+ चालू (पृष्ठभूमि ब्लर) ✓" : (st.portraitBokeh === 1 ? "🎬 सौम्य पोर्ट्रेट बोकेह चालू ✓" : "🎬 पोर्ट्रेट बोकेह बन्द")); return; }
+    if (act === "toggleAntiGlare") { st.antiGlare = (st.antiGlare === false); applyVideoElementVisuals(); var dAg = document.getElementById("kcs18-dock-body"); if (dAg && st.dockTab === "beauty") dAg.innerHTML = buildDockBodyHTML(); syncLiveStageDrawerInPlace(); toast(st.antiGlare ? "🌤️ सूरज चमक-रोधी व क्लैरिटी चालू ✓" : "🌤️ चमक-रोधी बन्द"); return; }
     if (act === "toggleGrid") { st.showGrid = !st.showGrid; var gEl = document.getElementById("kcs18-grid-guide"); if (gEl) gEl.classList.toggle("show", st.showGrid); return; }
     if (act === "toggleLowerThird") {
       st.showLowerThird = !st.showLowerThird;

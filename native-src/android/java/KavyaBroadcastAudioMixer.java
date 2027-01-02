@@ -16,6 +16,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.ByteBuffer;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public class KavyaBroadcastAudioMixer {
@@ -33,12 +34,19 @@ public class KavyaBroadcastAudioMixer {
 
     private final AtomicBoolean active = new AtomicBoolean(false);
     private volatile int decodeEpoch = 0;
-    private volatile float musicVolume = 0.20f;
+    // [v284 STUDIO REBALANCED AUDIO MIXER]: 0.34f default music, 0.58f velvet ducking, 3 noise presets, voice-gated makeup, instant precache & audible preview!
+    private volatile float musicVolume = 0.34f;
     private volatile boolean autoDuck = true;
+    private volatile int audioPreset = 0; // 0=Indoor, 1=Outdoor (155Hz wind-cut), 2=Mehfil
+    private final AtomicBoolean recordingActive = new AtomicBoolean(false);
+    private final AtomicBoolean previewPaused = new AtomicBoolean(false);
+    private final AtomicBoolean mixerReleased = new AtomicBoolean(false);
+    private final ConcurrentHashMap<String, Object> dlLocks = new ConcurrentHashMap<>();
     private volatile float duckFactor = 1.0f;
     private volatile String activeTrackId = "";
     private volatile String activeTrackName = "";
     private volatile Thread decodeThread = null;
+    private volatile Thread previewThread = null;
     private final Object monitorLock = new Object();
     private volatile AudioTrack monitorTrack = null;
     private volatile boolean headsetMonitorConnected = false;
@@ -46,8 +54,9 @@ public class KavyaBroadcastAudioMixer {
     private volatile long lastHeadsetProbeMs = 0L;
 
     // [v210 STUDIO BROADCAST 44.1kHz REAL-TIME DSP ENGINE — ZERO GC ALLOCATIONS]:
-    // Stage 1: 2nd-order Butterworth HPF @ 110Hz (Q=0.7071) -> kills fan/AC/traffic rumble (-13.9dB @ 50Hz)
+    // Stage 1: 2nd-order Butterworth HPF @ 110Hz (Indoor/Mehfil: -27.8dB @ 50Hz) + 155Hz Wind-Cut HPF (Outdoor: -39.4dB @ 50Hz, -16.6dB @ 100Hz, 0dB @ 1kHz)
     private static final float HPF_B0 =  0.9889791f, HPF_B1 = -1.9779581f, HPF_B2 =  0.9889791f, HPF_A1 = -1.9778366f, HPF_A2 = 0.9780796f;
+    private static final float HPFW_B0 = 0.9845057f, HPFW_B1 = -1.9690114f, HPFW_B2 = 0.9845057f, HPFW_A1 = -1.9687713f, HPFW_A2 = 0.9692515f;
     // Stage 2: 2nd-order Butterworth LPF @ 9.5kHz (Q=0.7071) -> strips high-freq mic hiss/static (-17.4dB @ 16kHz)
     private static final float LPF_B0 =  0.2320128f, LPF_B1 =  0.4640256f, LPF_B2 =  0.2320128f, LPF_A1 = -0.2550389f, LPF_A2 = 0.1830902f;
     // Stage 3: Vocal Presence Peak EQ (+2.2dB @ 2.8kHz, Q=1.0) -> crisp Hindi poetry articulation
@@ -66,7 +75,7 @@ public class KavyaBroadcastAudioMixer {
     private float minStatCur = 1.0f;
     private float minStatPrev = 1.0f;
     private long minStatWinStartMs = 0L;
-    private int noiseCalibFrames = 0;
+    private volatile int noiseCalibFrames = 0;
     private boolean gateSpeechOpen = false;
     private long lastVoiceSpeechMs = 0L;
     private float gateGainSmooth = 0.055f;
@@ -126,9 +135,80 @@ public class KavyaBroadcastAudioMixer {
     public String getActiveTrackName() { return active.get() ? activeTrackName : ""; }
     public float getMusicVolume() { return musicVolume; }
     public boolean isAutoDuck() { return autoDuck; }
+    public int getAudioPreset() { return audioPreset; }
+
+    public void setAudioPreset(int preset) {
+        audioPreset = Math.max(0, Math.min(2, preset));
+        float cap = (audioPreset == 1) ? 0.068f : ((audioPreset == 2) ? 0.045f : 0.048f);
+        if (adaptiveNoiseFloor > cap) adaptiveNoiseFloor = cap;
+    }
+
+    // [v289 ZERO-BACKGROUND-SPEAKER-LEAK] + [v292 ZERO-BLIP CAS]: Only interrupts/restarts previewThread on actual pause<->resume transition!
+    public synchronized void setPreviewPaused(boolean paused) {
+        if (mixerReleased.get() || recordingActive.get()) return;
+        if (paused) {
+            if (!previewPaused.compareAndSet(false, true)) return;
+            Thread pt = previewThread;
+            previewThread = null;
+            if (pt != null) { try { pt.interrupt(); } catch (Throwable ignored) {} }
+            synchronized (monitorLock) {
+                if (monitorTrack != null) { try { monitorTrack.pause(); monitorTrack.flush(); } catch (Throwable ignored) {} }
+            }
+        } else {
+            if (!previewPaused.compareAndSet(true, false)) return;
+            if (active.get() && !activeTrackId.isEmpty()) {
+                startPreviewMonitorLoop(decodeEpoch);
+            }
+        }
+    }
+
+    public void setRecordingActive(boolean on) {
+        if (on) previewPaused.set(false);
+        recordingActive.set(on);
+        if (on) {
+            Thread pt = previewThread;
+            previewThread = null;
+            if (pt != null) { try { pt.interrupt(); } catch (Throwable ignored) {} }
+            if (!probeHeadsetConnected(System.currentTimeMillis())) {
+                synchronized (monitorLock) {
+                    if (monitorTrack != null) { try { monitorTrack.pause(); monitorTrack.flush(); } catch (Throwable ignored) {} }
+                }
+            }
+            if (active.get() && !activeTrackName.isEmpty()) {
+                boolean hsNow = probeHeadsetConnected(System.currentTimeMillis());
+                notifyCb(activeTrackId, activeTrackName, true, (hsNow ? "🎵 🎧 चालू: " : "🎵 रिकॉर्डिंग में जुड़ रहा है: ") + activeTrackName);
+            }
+        }
+    }
+
+    public void precacheTracksInBackground(final java.util.List<String[]> tracks, final int maxCount) {
+        precacheTracksInBackground(tracks, maxCount, null, null);
+    }
+
+    // [v287 PRIORITY PRECACHE]: Downloads user's selected track FIRST (zero bandwidth contention on slow networks!)
+    public void precacheTracksInBackground(final java.util.List<String[]> tracks, final int maxCount, final String priorityId, final String priorityUrl) {
+        final java.util.List<String[]> copy = new java.util.ArrayList<>();
+        if (priorityUrl != null && priorityUrl.startsWith("http")) {
+            copy.add(new String[]{ (priorityId != null ? priorityId : "init"), "init", priorityUrl.trim() });
+        } else if (tracks != null && !tracks.isEmpty()) {
+            for (int i = 0; i < Math.min(maxCount, tracks.size()); i++) {
+                String[] t = tracks.get(i);
+                if (t != null && t.length >= 3 && t[2] != null && t[2].startsWith("http")) copy.add(t);
+            }
+        }
+        if (copy.isEmpty()) return;
+        Thread pc = new Thread(() -> {
+            for (String[] tr : copy) {
+                if (mixerReleased.get()) break;
+                try { downloadOrGetCached(tr[0], tr[2].trim(), -1); } catch (Throwable ignored) {}
+            }
+        }, "KavyaMusicPrecache");
+        pc.setDaemon(true);
+        pc.start();
+    }
 
     public void setMusicVolume(float v) {
-        musicVolume = Math.max(0.03f, Math.min(0.65f, v));
+        musicVolume = Math.max(0.05f, Math.min(0.80f, v));
     }
 
     public void setAutoDuck(boolean enabled) {
@@ -136,6 +216,7 @@ public class KavyaBroadcastAudioMixer {
     }
 
     public synchronized void startTrack(final String id, final String name, final String url) {
+        if (mixerReleased.get()) return;
         if (url == null || url.trim().isEmpty()) {
             stopMusic();
             return;
@@ -144,25 +225,39 @@ public class KavyaBroadcastAudioMixer {
         Thread prevDt = decodeThread;
         decodeThread = null;
         if (prevDt != null) { try { prevDt.interrupt(); } catch (Throwable ignoredInt) {} }
+        Thread prevPt = previewThread;
+        previewThread = null;
+        if (prevPt != null) { try { prevPt.interrupt(); } catch (Throwable ignoredPt) {} }
         active.set(true);
-        activeTrackId = id != null ? id : "";
-        activeTrackName = name != null ? name : "काव्य धुन";
+        final String reqId = id != null ? id : "";
+        final String reqName = name != null ? name : "काव्य धुन";
+        final String reqUrl = url.trim();
+        activeTrackId = reqId;
+        activeTrackName = reqName;
         synchronized (ringLock) { ringRead = 0; ringWrite = 0; mpkZ1 = 0f; mpkZ2 = 0f; }
-        notifyCb(activeTrackId, activeTrackName, true, "⏳ धुन लोड हो रही है…");
+        // [v291 INSTANT TRACK-SWITCH FLUSH]: Clears previous track's buffered AudioTrack tail immediately!
+        synchronized (monitorLock) {
+            if (monitorTrack != null) { try { monitorTrack.pause(); monitorTrack.flush(); } catch (Throwable ignoredFl) {} }
+        }
+        notifyCb(reqId, reqName, true, "⏳ धुन लोड हो रही है…");
 
         ensureMonitorTrack();
 
         decodeThread = new Thread(() -> {
             try {
-                File cached = downloadOrGetCached(activeTrackId, url.trim(), myEpoch);
-                if (myEpoch != decodeEpoch || !active.get()) return;
+                // [v288 IMMUTABLE EPOCH SNAPSHOT]: Uses final reqId/reqName/reqUrl so rapid track switches NEVER mismatch cache keys!
+                File cached = downloadOrGetCached(reqId, reqUrl, myEpoch);
+                if (mixerReleased.get() || myEpoch != decodeEpoch || !active.get()) return;
                 if (cached == null || !cached.exists() || cached.length() < 1024L) {
                     notifyCb("", "", false, "⚠️ संगीत डाउनलोड नहीं हो सका");
                     if (myEpoch == decodeEpoch) stopMusic();
                     return;
                 }
                 boolean hsNow = probeHeadsetConnected(System.currentTimeMillis());
-                notifyCb(activeTrackId, activeTrackName, true, (hsNow ? "🎵 🎧 चालू: " : "🎵 🔇 ईको-शील्ड मिक्स: ") + activeTrackName);
+                boolean recNow = recordingActive.get();
+                String statusPrefix = !recNow ? "🎵 प्रीव्यू चालू: " : (hsNow ? "🎵 🎧 चालू: " : "🎵 रिकॉर्डिंग में जुड़ रहा है: ");
+                notifyCb(reqId, reqName, true, statusPrefix + reqName);
+                if (!recNow && !previewPaused.get()) startPreviewMonitorLoop(myEpoch);
                 while (active.get() && myEpoch == decodeEpoch) {
                     boolean decodedAny = decodeFileIntoRing(cached, myEpoch);
                     if (!decodedAny) {
@@ -198,10 +293,67 @@ public class KavyaBroadcastAudioMixer {
         Thread dt = decodeThread;
         decodeThread = null;
         if (dt != null) dt.interrupt();
+        Thread pt = previewThread;
+        previewThread = null;
+        if (pt != null) pt.interrupt();
         notifyCb("", "", false, "संगीत बंद");
     }
 
+    private void startPreviewMonitorLoop(final int myEpoch) {
+        Thread oldPt = previewThread;
+        previewThread = null;
+        if (oldPt != null) { try { oldPt.interrupt(); } catch (Throwable ignored) {} }
+        Thread pt = new Thread(() -> {
+            final int chunk = 1024;
+            final short[] buf = new short[chunk];
+            while (active.get() && !recordingActive.get() && !previewPaused.get() && myEpoch == decodeEpoch && !Thread.currentThread().isInterrupted()) {
+                int avail;
+                synchronized (ringLock) {
+                    avail = getAvailable();
+                    if (avail >= chunk) {
+                        float g = Math.min(0.85f, musicVolume * 0.92f);
+                        for (int i = 0; i < chunk; i++) {
+                            short s = ring[ringRead];
+                            ringRead = (ringRead + 1) % RING_CAPACITY;
+                            buf[i] = (short) Math.max(-32767, Math.min(32767, Math.round(s * g)));
+                        }
+                    }
+                }
+                if (avail >= chunk) {
+                    // [v285 ZERO-STUTTER PACED PREVIEW LOOP] + [v287 ATOMIC MONITORLOCK WRITE]: Zero speaker restart race on Start & zero write-after-release!
+                    int off = 0;
+                    while (off < chunk && active.get() && !recordingActive.get() && !previewPaused.get() && !mixerReleased.get()
+                            && myEpoch == decodeEpoch && !Thread.currentThread().isInterrupted()) {
+                        int written = -1;
+                        synchronized (monitorLock) {
+                            if (recordingActive.get() || previewPaused.get() || mixerReleased.get() || !active.get() || myEpoch != decodeEpoch || monitorTrack == null) {
+                                break;
+                            }
+                            try {
+                                if (monitorTrack.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) monitorTrack.play();
+                                written = monitorTrack.write(buf, off, chunk - off, AudioTrack.WRITE_NON_BLOCKING);
+                            } catch (Throwable ignoredW) { written = -1; }
+                        }
+                        if (written > 0) {
+                            off += written;
+                        } else if (written < 0) {
+                            break;
+                        } else {
+                            try { Thread.sleep(6L); } catch (InterruptedException ie) { break; }
+                        }
+                    }
+                } else {
+                    try { Thread.sleep(15L); } catch (InterruptedException ie) { break; }
+                }
+            }
+        }, "KavyaMusicPreview-" + myEpoch);
+        pt.setDaemon(true);
+        previewThread = pt;
+        pt.start();
+    }
+
     public void release() {
+        mixerReleased.set(true);
         stopMusic();
         synchronized (monitorLock) {
             AudioTrack at = monitorTrack;
@@ -219,7 +371,9 @@ public class KavyaBroadcastAudioMixer {
     }
 
     private void ensureMonitorTrack() {
+        if (mixerReleased.get()) return;
         synchronized (monitorLock) {
+        if (mixerReleased.get()) return;
         if (monitorTrack != null) {
             try { if (monitorTrack.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) monitorTrack.play(); } catch (Throwable ignored) {}
             return;
@@ -258,42 +412,46 @@ public class KavyaBroadcastAudioMixer {
             String safeName = (baseId + "_" + urlHash).replaceAll("[^a-zA-Z0-9_-]", "_");
             File target = new File(dir, safeName + ".m4a");
             if (target.exists() && target.length() > 4096L) return target;
-
-            File tmp = new File(dir, safeName + ".tmp");
-            HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-            conn.setInstanceFollowRedirects(true);
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(20000);
-            conn.setRequestProperty("User-Agent", "KavyaChaupal-Studio/1.0.1");
-            if (conn.getResponseCode() != 200) {
-                conn.disconnect();
-                return null;
-            }
-            String cType = conn.getContentType();
-            if (cType != null && cType.toLowerCase().contains("text/html")) {
-                conn.disconnect();
-                return null;
-            }
-            try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmp)) {
-                byte[] buf = new byte[16384];
-                long totalBytes = 0L;
-                final long MAX_AUDIO_BYTES = 25L * 1024L * 1024L;
-                int n;
-                while ((n = in.read(buf)) > 0) {
-                    if (myEpoch != decodeEpoch || !active.get()) { tmp.delete(); return null; }
-                    totalBytes += n;
-                    if (totalBytes > MAX_AUDIO_BYTES) { tmp.delete(); return null; }
-                    fos.write(buf, 0, n);
+            // [v285 ZERO-RACE PER-TRACK DOWNLOAD LOCK]: Serializes precache & startTrack on same track + unique per-thread .tmp!
+            Object keyLock = dlLocks.computeIfAbsent(safeName, k -> new Object());
+            synchronized (keyLock) {
+                if (target.exists() && target.length() > 4096L) return target;
+                if (mixerReleased.get()) return null;
+                File tmp = new File(dir, safeName + "_" + Thread.currentThread().getId() + ".tmp");
+                HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
+                conn.setInstanceFollowRedirects(true);
+                conn.setConnectTimeout(10000);
+                conn.setReadTimeout(20000);
+                conn.setRequestProperty("User-Agent", "KavyaChaupal-Studio/1.0.4");
+                if (conn.getResponseCode() != 200) {
+                    conn.disconnect();
+                    return null;
                 }
-            } finally {
-                conn.disconnect();
+                String cType = conn.getContentType();
+                if (cType != null && cType.toLowerCase().contains("text/html")) {
+                    conn.disconnect();
+                    return null;
+                }
+                try (InputStream in = conn.getInputStream(); FileOutputStream fos = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[16384];
+                    long totalBytes = 0L;
+                    final long MAX_AUDIO_BYTES = 25L * 1024L * 1024L;
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        if (mixerReleased.get() || (myEpoch >= 0 && (myEpoch != decodeEpoch || !active.get()))) { tmp.delete(); return null; }
+                        totalBytes += n;
+                        if (totalBytes > MAX_AUDIO_BYTES) { tmp.delete(); return null; }
+                        fos.write(buf, 0, n);
+                    }
+                } finally {
+                    conn.disconnect();
+                }
+                if (tmp.length() > 2048L) {
+                    if (target.exists()) target.delete();
+                    if (tmp.renameTo(target)) return target;
+                }
+                tmp.delete();
             }
-            if (tmp.length() > 2048L) {
-                if (target.exists()) target.delete();
-                tmp.renameTo(target);
-                return target;
-            }
-            tmp.delete();
         } catch (Throwable ignored) {}
         return null;
     }
@@ -437,16 +595,22 @@ public class KavyaBroadcastAudioMixer {
             float h2z1 = hpf2Z1, h2z2 = hpf2Z2;
             float lz1 = lpfZ1, lz2 = lpfZ2;
             float vz1 = vpkZ1, vz2 = vpkZ2;
+            final boolean isOutdoorWind = (audioPreset == 1);
+            final float hb0 = isOutdoorWind ? HPFW_B0 : HPF_B0;
+            final float hb1 = isOutdoorWind ? HPFW_B1 : HPF_B1;
+            final float hb2 = isOutdoorWind ? HPFW_B2 : HPF_B2;
+            final float ha1 = isOutdoorWind ? HPFW_A1 : HPF_A1;
+            final float ha2 = isOutdoorWind ? HPFW_A2 : HPF_A2;
             for (int i = 0; i < numSamples; i++) {
                 short rawS = (short) ((micPcm[i * 2] & 0xFF) | (micPcm[i * 2 + 1] << 8));
                 float x = rawS * (1.0f / 32768.0f);
-                // Stage 1a + 1b: Cascaded 4th-order 110Hz Butterworth HPF (-27.8dB @ 50Hz fan/AC hum!)
-                float y0 = HPF_B0 * x + h1z1;
-                h1z1 = HPF_B1 * x - HPF_A1 * y0 + h1z2;
-                h1z2 = HPF_B2 * x - HPF_A2 * y0;
-                float y1 = HPF_B0 * y0 + h2z1;
-                h2z1 = HPF_B1 * y0 - HPF_A1 * y1 + h2z2;
-                h2z2 = HPF_B2 * y0 - HPF_A2 * y1;
+                // Stage 1a + 1b: Cascaded 4th-order Butterworth HPF (110Hz Indoor / 155Hz Outdoor wind-cut -39.4dB @ 50Hz!)
+                float y0 = hb0 * x + h1z1;
+                h1z1 = hb1 * x - ha1 * y0 + h1z2;
+                h1z2 = hb2 * x - ha2 * y0;
+                float y1 = hb0 * y0 + h2z1;
+                h2z1 = hb1 * y0 - ha1 * y1 + h2z2;
+                h2z2 = hb2 * y0 - ha2 * y1;
                 // Stage 2: 9.5kHz LPF
                 float y2 = LPF_B0 * y1 + lz1;
                 lz1 = LPF_B1 * y1 - LPF_A1 * y2 + lz2;
@@ -469,11 +633,13 @@ public class KavyaBroadcastAudioMixer {
         boolean voiceOpenNow = false;
         boolean speechDuckNow = false;
         if (!micMuted) {
-            // [v268 VOICE-SAFE SOFT EXPANDER]: Cap noise floor at 0.032f & gentle 0.42f pause floor so soft voices NEVER drop to silence!
+            // [v268 VOICE-SAFE SOFT EXPANDER] + [v284 3-MODE REAL NOISE SUPPRESSION]: Track fan/wind noise up to 0.068f in Outdoor mode without cutting soft vocals!
+            final float noiseFloorCap = (audioPreset == 1) ? 0.068f : ((audioPreset == 2) ? 0.045f : 0.048f);
+            final float openMult = (audioPreset == 1) ? 1.95f : 1.75f;
             if (noiseCalibFrames < 8) {
                 noiseCalibFrames++;
                 adaptiveNoiseFloor = (noiseCalibFrames == 1) ? rms : (adaptiveNoiseFloor * 0.70f + rms * 0.30f);
-                adaptiveNoiseFloor = Math.max(0.0020f, Math.min(0.032f, adaptiveNoiseFloor));
+                adaptiveNoiseFloor = Math.max(0.0020f, Math.min(noiseFloorCap, adaptiveNoiseFloor));
                 if (rms < minStatCur) minStatCur = rms;
                 minStatPrev = adaptiveNoiseFloor;
                 minStatWinStartMs = nowMs;
@@ -481,7 +647,7 @@ public class KavyaBroadcastAudioMixer {
                 if (rms < minStatCur) minStatCur = rms;
                 if ((nowMs - minStatWinStartMs) >= 650L) {
                     float winEst = (minStatPrev < 0.9f) ? Math.min(minStatCur, minStatPrev) : minStatCur;
-                    winEst = Math.max(0.0020f, Math.min(0.032f, winEst));
+                    winEst = Math.max(0.0020f, Math.min(noiseFloorCap, winEst));
                     adaptiveNoiseFloor = adaptiveNoiseFloor * 0.55f + winEst * 0.45f;
                     minStatPrev = minStatCur;
                     minStatCur = 1.0f;
@@ -490,8 +656,8 @@ public class KavyaBroadcastAudioMixer {
                     adaptiveNoiseFloor = Math.max(0.0020f, adaptiveNoiseFloor * 0.88f + rms * 0.12f);
                 }
             }
-            float openThresh = Math.max(0.006f, adaptiveNoiseFloor * 1.65f);
-            float closeThresh = openThresh * 0.72f;
+            float openThresh = Math.max(0.007f, adaptiveNoiseFloor * openMult);
+            float closeThresh = openThresh * 0.70f;
             if (!gateSpeechOpen) {
                 if (rms > openThresh) { gateSpeechOpen = true; lastVoiceSpeechMs = nowMs; }
             } else {
@@ -507,28 +673,32 @@ public class KavyaBroadcastAudioMixer {
         // 3. Music Bus Speech-Triggered Velvet Auto-Ducking + Earbuds-Only Anti-Bleed Monitor Check
         boolean hasMusic = active.get() && getAvailable() >= numSamples;
         if (hasMusic) {
-            float targetDuck = (autoDuck && speechDuckNow) ? 0.34f : 1.0f;
-            float duckCoeff = (targetDuck < duckFactor) ? 0.32f : 0.045f; // ~35ms fast duck, ~520ms velvet bloom
+            // [v284 BALANCED VELVET AUTO-DUCKING]: -4.7dB (0.58f) during speech (-3.9dB in Mehfil) so music stays warmly audible!
+            float duckFloor = (audioPreset == 2) ? 0.64f : 0.58f;
+            float targetDuck = (autoDuck && speechDuckNow) ? duckFloor : 1.0f;
+            float duckCoeff = (targetDuck < duckFactor) ? 0.25f : 0.045f;
             duckFactor += (targetDuck - duckFactor) * duckCoeff;
         } else {
             duckFactor = 1.0f;
         }
         boolean sendLocalMonitor = hasMusic && probeHeadsetConnected(nowMs);
         float effMusGain = hasMusic ? (musicVolume * duckFactor) : 0f;
-        float monGain = sendLocalMonitor ? Math.min(0.42f, effMusGain * 0.85f) : 0f;
+        float monGain = sendLocalMonitor ? Math.min(0.65f, effMusGain * 0.90f) : 0f;
         short[] monBuf = null;
         if (sendLocalMonitor) {
             if (reusableMonBuf.length < numSamples) reusableMonBuf = new short[numSamples];
             monBuf = reusableMonBuf;
         }
 
-        // Per-sample DSP smoothing constants at 44.1kHz
-        final float gateTarget = micMuted ? 0f : (voiceOpenNow ? 1.0f : 0.42f); // Gentle -7.5dB pause floor (NEVER silences quiet vocals!)
-        final float gateStep = (gateTarget > gateGainSmooth) ? 0.0045f : 0.00016f; // ~5ms instant open, ~150ms smooth release
+        // Per-sample DSP smoothing constants at 44.1kHz (Indoor -15dB, Outdoor -20dB, Mehfil -13dB pause floor + voice-gated makeup!)
+        final float pauseFloor = (audioPreset == 1) ? 0.10f : ((audioPreset == 2) ? 0.22f : 0.18f);
+        final float gateTarget = micMuted ? 0f : (voiceOpenNow ? 1.0f : pauseFloor);
+        final float gateStep = (gateTarget > gateGainSmooth) ? 0.0045f : 0.00018f;
         final float compThresh = 0.158f; // -16 dBFS
-        final float compAtk = 0.0038f;   // ~6ms attack
-        final float compRel = 0.00017f;  // ~130ms release
-        final float vocalMakeup = 1.48f; // +3.4dB clear broadcast vocal loudness
+        final float compAtk = 0.0038f;
+        final float compRel = 0.00017f;
+        final float vocalMakeup = 1.45f; // Applied strictly proportionally to active voice (NEVER boosts pause noise!)
+        final float invRange = 1.0f / Math.max(0.05f, 1.0f - pauseFloor);
 
         float gSmooth = gateGainSmooth;
         float cEnv = compEnv;
@@ -541,15 +711,16 @@ public class KavyaBroadcastAudioMixer {
                 if (!micMuted) {
                     gSmooth += (gateTarget - gSmooth) * gateStep;
                     float gated = vBuf[i] * gSmooth;
-                    // Post-Gate Soft-Knee Broadcast Vocal Compressor (3:1 above -16 dBFS — NEVER boosts room noise!)
                     float absV = Math.abs(gated);
                     cEnv += (absV - cEnv) * (absV > cEnv ? compAtk : compRel);
                     float compGain = 1.0f;
                     if (cEnv > compThresh) {
                         float over = cEnv / compThresh;
-                        compGain = (float) Math.pow(over, -0.6667); // 3:1 ratio
+                        compGain = (float) Math.pow(over, -0.6667);
                     }
-                    voiceOut = gated * compGain * vocalMakeup;
+                    float voiceAct = Math.max(0f, Math.min(1f, (gSmooth - pauseFloor) * invRange));
+                    float effMakeup = 1.0f + (vocalMakeup - 1.0f) * voiceAct;
+                    voiceOut = gated * compGain * effMakeup;
                 }
                 float musOut = 0f;
                 if (hasMusic) {

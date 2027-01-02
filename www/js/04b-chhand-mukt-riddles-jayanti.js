@@ -1170,10 +1170,16 @@
       if (!det || det.querySelector(".kc-admin-profile-edit-btn")) return;
       var hero = det.querySelector(".profile-hero");
       if (!hero) return;
-      var row = document.createElement("div");
-      row.style.cssText = "margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;";
-      row.innerHTML = "<button type=\"button\" class=\"action-btn gold kc-admin-profile-edit-btn\" style=\"padding:7px 14px; font-size:12.5px;\" onclick=\"adminQuickEditPoet(dec('" + arg(ctx.poetName) + "'))\">👑 एडमिन: यह प्रोफ़ाइल एडिट करें</button>";
-      hero.appendChild(row);
+      var admRow = det.querySelector("#kc-prof-admin-row");
+      var btnHtml = "<button type=\"button\" class=\"action-btn gold kc-admin-profile-edit-btn\" style=\"padding:6px 12px; font-size:11.5px; border-radius:10px;\" onclick=\"adminQuickEditPoet(dec('" + arg(ctx.poetName) + "'))\">👑 एडमिन: एडिट करें</button>";
+      if (admRow) {
+        admRow.insertAdjacentHTML("beforeend", btnHtml);
+      } else {
+        var row = document.createElement("div");
+        row.style.cssText = "margin-top:10px; display:flex; gap:7px; flex-wrap:wrap;";
+        row.innerHTML = btnHtml;
+        hero.appendChild(row);
+      }
     }, 10);
     window.KC_LIFECYCLE.register("openReader:after", "reader_admin_edit_and_glossary", function(ctx) {
       var p = (ctx && ctx.poem) || (state.poems || []).find(function(x) { return x.id === (ctx && ctx.poemId); });

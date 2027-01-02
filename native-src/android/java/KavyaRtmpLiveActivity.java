@@ -53,6 +53,7 @@ import android.util.Range;
 import android.util.Size;
 import android.view.Gravity;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -152,8 +153,27 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private String initialMusicId = "";
     private String initialMusicName = "";
     private String initialMusicUrl = "";
-    private float initialMusicVol = 0.20f;
+    private float initialMusicVol = 0.34f;
     private boolean initialAutoDuck = true;
+    private int initialAudioPreset = 0;
+    private float initialDehazeLevel = 0.75f;
+    private float initialBokehLevel = 0.0f;
+    private boolean initialShowTeleprompter = false;
+    private boolean tpOnlyMyPoems = false;
+    private boolean tpTopPosition = true;
+    private int lastInsetTop = 0;
+    private int lastInsetBottom = 0;
+    private boolean camSupportsAfContinuousVideo = true;
+    private boolean camSupportsAfContinuousPic = false;
+    private int camSensorOrientation = 270;
+    private int camMaxAfRegions = 0;
+    private int camMaxAeRegions = 0;
+    private volatile long lastFaceAeUpdateMs = 0L;
+    private volatile float lastFaceAeCx = -1f, lastFaceAeCy = -1f;
+    private volatile CameraCaptureSession.CaptureCallback activeFaceCb = null;
+    // [v285 THREAD-SAFE CAMERA2 REQUEST LOCK]: Prevents concurrent activeCapReq mutation between UI tap/EV/torch & camHandler faceCb!
+    private final Object capReqLock = new Object();
+    private LinearLayout topWrapRef = null;
     private final List<JSONObject> targetsCfg = new ArrayList<>();
     private final List<String[]> musicTracks = new ArrayList<>();
     private final List<String[]> appPoems = new ArrayList<>();
@@ -225,7 +245,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private volatile KavyaGlEncoderBridge glBridge;
     private boolean isFrontCamera = true;
     private volatile boolean flipBusy = false;
-    private CaptureRequest.Builder activeCapReq;
+    private volatile CaptureRequest.Builder activeCapReq;
     private int activeEvSteps = 0;
     private int stageDrawerSubTab = 0; // 0=Filter/Beauty, 1=Frames, 2=Overlays/Daad
     private int evMinSteps = -4, evMaxSteps = 4;
@@ -336,6 +356,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         }));
         audioMixer.setMusicVolume(initialMusicVol);
         audioMixer.setAutoDuck(initialAutoDuck);
+        audioMixer.setAudioPreset(initialAudioPreset);
+        audioMixer.precacheTracksInBackground(musicTracks, 2, initialMusicId, initialMusicUrl);
 
         buildUi();
         try {
@@ -365,6 +387,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             uiHandler.postDelayed(() -> {
                 KavyaGlEncoderBridge gCfg2 = glBridge;
                 if (gCfg2 != null) gCfg2.updateDisplayRotation(getDisplayRotationDegrees());
+                applyDrawerGravityPosition();
             }, 200L);
         }
     }
@@ -393,6 +416,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 countdownSec = Math.max(0, Math.min(10, o.optInt("countdownSec", 3)));
                 teleprompterText = o.optString("teleprompterText", "");
                 tpStanzaMode = !"scroll".equalsIgnoreCase(o.optString("tpMode", "stanza"));
+                initialShowTeleprompter = o.optBoolean("showTeleprompter", false);
+                tpOnlyMyPoems = o.optBoolean("tpOnlyMyPoems", false);
+                initialAudioPreset = Math.max(0, Math.min(2, o.optInt("audioPreset", 0)));
+                initialDehazeLevel = (float) Math.max(0.0, Math.min(1.0, o.optDouble("dehazeLevel", 0.75)));
+                initialBokehLevel = (float) Math.max(0.0, Math.min(1.0, o.optDouble("bokehLevel", 0.0)));
                 ovlState.showCaptionBar = o.optBoolean("showCaptionBar", false);
                 rebuildNativeTpStanzas();
                 isFrontCamera = !"back".equalsIgnoreCase(o.optString("camera", "front"));
@@ -416,7 +444,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 initialMusicId = o.optString("activeMusicId", "");
                 initialMusicName = o.optString("activeMusicName", "");
                 initialMusicUrl = o.optString("activeMusicUrl", "");
-                initialMusicVol = (float) o.optDouble("musicVolume", 0.20);
+                initialMusicVol = (float) o.optDouble("musicVolume", 0.34);
                 initialAutoDuck = o.optBoolean("musicAutoDuck", true);
 
                 JSONArray arr = o.optJSONArray("targets");
@@ -451,7 +479,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                             String ptT = po.optString("title", "").trim();
                             String ptP = po.optString("poet", "").trim();
                             String ptC = po.optString("content", "").trim();
-                            if (!ptT.isEmpty() && !ptC.isEmpty()) appPoems.add(new String[]{ptT, ptP, ptC});
+                            String ptM = po.optBoolean("mine", false) ? "1" : "0";
+                            if (!ptT.isEmpty() && !ptC.isEmpty()) appPoems.add(new String[]{ptT, ptP, ptC, ptM});
                         }
                     }
                 }
@@ -568,12 +597,33 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 if (gDs != null) gDs.replacePreviewSurface(null, 2, 2);
             }
         });
-        previewView.setOnClickListener(v -> triggerTapAutofocus());
+        // [v287 CLEAN-TAP-ONLY METER/FOCUS]: Rejects swipes/drags so accidental gestures never trigger exposure jumps!
+        final float[] tapDown = new float[2];
+        final long[] tapDownMs = new long[1];
+        previewView.setOnTouchListener((v, ev) -> {
+            if (ev == null) return false;
+            int act = ev.getAction();
+            if (act == MotionEvent.ACTION_DOWN) {
+                tapDown[0] = ev.getX(); tapDown[1] = ev.getY(); tapDownMs[0] = System.currentTimeMillis();
+                return true;
+            }
+            if (act == MotionEvent.ACTION_UP) {
+                float dx = Math.abs(ev.getX() - tapDown[0]);
+                float dy = Math.abs(ev.getY() - tapDown[1]);
+                if (dx < dp(16) && dy < dp(16) && (System.currentTimeMillis() - tapDownMs[0]) < 420L) {
+                    triggerTapMeterAndFocus(ev.getX(), ev.getY(), v.getWidth(), v.getHeight());
+                }
+                return true;
+            }
+            return true;
+        });
         root.addView(previewView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         // Top Telemetry Bar (NOT encoded into stream; only visible to host!)
         LinearLayout topWrap = new LinearLayout(this);
+        topWrapRef = topWrap;
         topWrap.setOrientation(LinearLayout.VERTICAL);
+        topWrap.setClickable(true);
         topWrap.setPadding(dp(10), dp(12), dp(10), dp(6));
 
         LinearLayout row1 = new LinearLayout(this);
@@ -608,8 +658,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         root.addView(topWrap, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         // Dynamic Studio Drawer Container (Music / Stage Frames & Graphics / Teleprompter / Tools)
+        // [v292 ZERO TOUCH FALL-THROUGH]: Swallows drawer/dock padding taps so preview Tap-to-Focus never fires accidentally!
         activeDrawerContainer = new LinearLayout(this);
         activeDrawerContainer.setOrientation(LinearLayout.VERTICAL);
+        activeDrawerContainer.setClickable(true);
         GradientDrawable drBg = new GradientDrawable();
         drBg.setColor(Color.parseColor("#B81B0509"));
         drBg.setCornerRadius(dp(16));
@@ -624,6 +676,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         // Clean 6-Button Broadcast Studio Bottom Console
         LinearLayout dock = new LinearLayout(this);
         dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setClickable(true);
         dock.setGravity(Gravity.CENTER);
         dock.setPadding(dp(6), dp(10), dp(6), dp(16));
         dock.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{Color.parseColor("#D9180408"), Color.parseColor("#00000000")}));
@@ -693,11 +746,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                     l = insets.getSystemWindowInsetLeft(); t = insets.getSystemWindowInsetTop();
                     r = insets.getSystemWindowInsetRight(); b = insets.getSystemWindowInsetBottom();
                 }
+                lastInsetTop = t;
+                lastInsetBottom = b;
                 topWrap.setPadding(dp(10) + l, dp(8) + t, dp(10) + r, dp(4));
                 dock.setPadding(dp(6) + l, dp(8), dp(6) + r, dp(12) + b);
-                FrameLayout.LayoutParams curDrLp = (FrameLayout.LayoutParams) activeDrawerContainer.getLayoutParams();
-                curDrLp.bottomMargin = dp(76) + b;
-                activeDrawerContainer.setLayoutParams(curDrLp);
+                applyDrawerGravityPosition();
             } catch (Throwable ignored) {}
             return insets;
         });
@@ -706,6 +759,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void toggleStudioDrawer(String which) {
+        if (activityClosing.get() || activeDrawerContainer == null) return;
         if (which.equals(openDrawer)) {
             openDrawer = "";
             tpAutoScroll = false;
@@ -721,6 +775,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         uiHandler.removeCallbacks(tpScrollRunnable);
         tpTvRef = null; tpNextPreviewTv = null; tpStanzaCounterTv = null;
         activeDrawerContainer.removeAllViews();
+        applyDrawerGravityPosition();
         activeDrawerContainer.setVisibility(View.VISIBLE);
 
         if ("music".equals(which)) buildMusicDrawer();
@@ -728,6 +783,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         else if ("tp".equals(which)) buildTeleprompterDrawer();
         else buildMoreToolsDrawer();
         updateDockActiveStyles();
+    }
+
+    // [v284 TOP LENS-LINE TELEPROMPTER]: Positions teleprompter directly beneath front camera lens (Gravity.TOP) so eye contact stays natural!
+    private void applyDrawerGravityPosition() {
+        if (activeDrawerContainer == null) return;
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) activeDrawerContainer.getLayoutParams();
+        if (lp == null) return;
+        if ("tp".equals(openDrawer) && tpTopPosition) {
+            lp.gravity = Gravity.TOP;
+            int hdrH = (topWrapRef != null && topWrapRef.getHeight() > 0) ? (topWrapRef.getHeight() + dp(2)) : (lastInsetTop + dp(localRecordOnly ? 56 : 86));
+            lp.topMargin = Math.max(lastInsetTop + dp(52), hdrH);
+            lp.bottomMargin = 0;
+        } else {
+            lp.gravity = Gravity.BOTTOM;
+            lp.topMargin = 0;
+            lp.bottomMargin = dp(76) + lastInsetBottom;
+        }
+        activeDrawerContainer.setLayoutParams(lp);
     }
 
     private void styleBtnBg(Button b, String bgHex, String strokeHex, int radiusDp, int strokeDp) {
@@ -766,8 +839,10 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout hdr = makeDrawerHeader("🎵 मंच बैकग्राउंड संगीत (लाइव ऑडियो में मिक्स)");
         activeDrawerContainer.addView(hdr);
 
+        // [v293 ZERO-DOUBLE-READ SNAPSHOTS]: Local volatile snapshot eliminates any UI-vs-stopThread NPE!
+        final KavyaBroadcastAudioMixer amInit = audioMixer;
         musicStatusTv = new TextView(this);
-        String curNm = audioMixer != null ? audioMixer.getActiveTrackName() : "";
+        String curNm = amInit != null ? amInit.getActiveTrackName() : "";
         musicStatusTv.setText(curNm.isEmpty() ? "कोई धुन चुनें — सीधे लाइव दर्शकों को सुनाई देगी" : ("🎵 चालू: " + curNm));
         musicStatusTv.setTextColor(Color.parseColor("#86EFAC"));
         musicStatusTv.setTextSize(11.5f);
@@ -783,22 +858,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         Button stopMus = makeChipBtn("⏹️ बन्द करें", "#991B1B", "#FCA5A5");
         stopMus.setOnClickListener(v -> {
             userTouchedMusicInPreview = true;
-            if (audioMixer != null) audioMixer.stopMusic();
+            KavyaBroadcastAudioMixer amSt = audioMixer;
+            if (amSt != null) amSt.stopMusic();
             Toast.makeText(this, "⏹️ बैकग्राउण्ड संगीत बन्द", Toast.LENGTH_SHORT).show();
             toggleStudioDrawer(""); toggleStudioDrawer("music");
         });
         row.addView(stopMus);
 
-        String activeId = audioMixer != null ? audioMixer.getActiveTrackId() : "";
+        String activeId = amInit != null ? amInit.getActiveTrackId() : "";
         for (String[] tr : musicTracks) {
             final String tid = tr[0], tnm = tr[1], turl = tr[2];
             boolean isOn = tid.equals(activeId);
             Button tb = makeChipBtn((isOn ? "🔊 " : "▶ ") + tnm, isOn ? "#15803D" : "#5B1118", isOn ? "#86EFAC" : "#F3D47E");
             tb.setOnClickListener(v -> {
                 userTouchedMusicInPreview = true;
-                if (audioMixer != null) {
-                    if (tid.equals(audioMixer.getActiveTrackId())) audioMixer.stopMusic();
-                    else audioMixer.startTrack(tid, tnm, turl);
+                KavyaBroadcastAudioMixer amTr = audioMixer;
+                if (amTr != null) {
+                    if (tid.equals(amTr.getActiveTrackId())) amTr.stopMusic();
+                    else amTr.startTrack(tid, tnm, turl);
                     toggleStudioDrawer(""); toggleStudioDrawer("music");
                 }
             });
@@ -808,46 +885,84 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         attachDrawerScrollMemory(hsv, "music");
         activeDrawerContainer.addView(hsv);
 
-        // Volume slider + Auto-Ducking toggle
+        // Volume slider (5%-80%) + Plain-Hindi Auto-Lower toggle
         LinearLayout volRow = new LinearLayout(this);
         volRow.setOrientation(LinearLayout.HORIZONTAL);
         volRow.setGravity(Gravity.CENTER_VERTICAL);
         volRow.setPadding(0, dp(8), 0, 0);
 
         final TextView vLbl = new TextView(this);
-        int initPct = Math.round((audioMixer != null ? audioMixer.getMusicVolume() : 0.20f) * 100f);
+        int initPct = Math.round((amInit != null ? amInit.getMusicVolume() : 0.34f) * 100f);
         vLbl.setText("🔊 " + initPct + "%");
         vLbl.setTextColor(Color.parseColor("#FEF08A"));
         vLbl.setTextSize(11.5f);
         volRow.addView(vLbl);
 
         SeekBar sb = new SeekBar(this);
-        sb.setMax(55);
-        sb.setProgress(Math.max(3, Math.min(55, initPct)));
+        sb.setMax(80);
+        sb.setProgress(Math.max(5, Math.min(80, initPct)));
         sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int prog, boolean fromUser) {
-                int p = Math.max(3, prog);
+                int p = Math.max(5, prog);
                 vLbl.setText("🔊 " + p + "%");
-                if (audioMixer != null) audioMixer.setMusicVolume(p / 100f);
+                KavyaBroadcastAudioMixer amVol = audioMixer;
+                if (amVol != null) amVol.setMusicVolume(p / 100f);
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
         volRow.addView(sb, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        boolean initDuck = (audioMixer != null && audioMixer.isAutoDuck());
-        final Button duckBtn = makeChipBtn(initDuck ? "🎚️ डकिंग: ON ✓" : "🎚️ डकिंग: OFF", initDuck ? "#15803D" : "#3B0A10", initDuck ? "#86EFAC" : "#FCA5A5");
+        boolean initDuck = (amInit != null && amInit.isAutoDuck());
+        final Button duckBtn = makeChipBtn(initDuck ? "🎚️ स्वतः धीमा: ON" : "🎚️ स्वतः धीमा: OFF", initDuck ? "#15803D" : "#3B0A10", initDuck ? "#86EFAC" : "#FCA5A5");
         duckBtn.setOnClickListener(v -> {
-            if (audioMixer != null) {
-                boolean nv = !audioMixer.isAutoDuck();
-                audioMixer.setAutoDuck(nv);
-                duckBtn.setText(nv ? "🎚️ डकिंग: ON ✓" : "🎚️ डकिंग: OFF");
+            KavyaBroadcastAudioMixer amDk = audioMixer;
+            if (amDk != null) {
+                boolean nv = !amDk.isAutoDuck();
+                amDk.setAutoDuck(nv);
+                duckBtn.setText(nv ? "🎚️ स्वतः धीमा: ON" : "🎚️ स्वतः धीमा: OFF");
                 styleBtnBg(duckBtn, nv ? "#15803D" : "#3B0A10", nv ? "#86EFAC" : "#FCA5A5", 99, nv ? 2 : 1);
-                Toast.makeText(this, nv ? "🎚️ संगीत ऑटो-डकिंग चालू (बोलने पर संगीत दबेगा) ✓" : "🎚️ संगीत ऑटो-डकिंग बन्द", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, nv ? "🎚️ बोलते समय संगीत कोमलता से धीमा होगा ✓" : "🎚️ संगीत एकसमान आवाज़ में बजेगा", Toast.LENGTH_SHORT).show();
             }
         });
         volRow.addView(duckBtn);
         activeDrawerContainer.addView(volRow);
+
+        // [v284 1-TAP 3-MODE NOISE REDUCTION PRESETS] + [v290 NARROW-SCREEN HSCROLL]: Never clips 3rd preset chip on 320-360dp phones!
+        HorizontalScrollView nrHsv = new HorizontalScrollView(this);
+        nrHsv.setHorizontalScrollBarEnabled(false);
+        LinearLayout nrRow = new LinearLayout(this);
+        nrRow.setOrientation(LinearLayout.HORIZONTAL);
+        nrRow.setGravity(Gravity.CENTER_VERTICAL);
+        nrRow.setPadding(0, dp(6), 0, 0);
+        TextView nrLbl = new TextView(this);
+        nrLbl.setText("🎙️ शोर-रोधी:");
+        nrLbl.setTextColor(Color.parseColor("#FDE68A"));
+        nrLbl.setTextSize(11.5f);
+        nrLbl.setPadding(0, 0, dp(6), 0);
+        nrRow.addView(nrLbl);
+        int curPr = (amInit != null) ? amInit.getAudioPreset() : initialAudioPreset;
+        final String[] nrNames = new String[]{"🏠 इंडोर", "🌬️ आउटडोर", "🎵 महफ़िल"};
+        final Button[] nrBtns = new Button[3];
+        for (int pi = 0; pi < 3; pi++) {
+            final int pIdx = pi;
+            boolean pAct = (curPr == pi);
+            Button pb = makeChipBtn(nrNames[pi], pAct ? "#15803D" : "#3B0A10", pAct ? "#86EFAC" : "#F3D47E");
+            nrBtns[pi] = pb;
+            pb.setOnClickListener(v -> {
+                initialAudioPreset = pIdx;
+                KavyaBroadcastAudioMixer amPr = audioMixer;
+                if (amPr != null) amPr.setAudioPreset(pIdx);
+                for (int k = 0; k < 3; k++) {
+                    boolean sel = (k == pIdx);
+                    styleBtnBg(nrBtns[k], sel ? "#15803D" : "#3B0A10", sel ? "#86EFAC" : "#F3D47E", 99, sel ? 2 : 1);
+                }
+                Toast.makeText(this, "🎙️ ऑडियो मोड: " + nrNames[pIdx] + " सक्रिय ✓", Toast.LENGTH_SHORT).show();
+            });
+            nrRow.addView(pb);
+        }
+        nrHsv.addView(nrRow);
+        activeDrawerContainer.addView(nrHsv);
     }
 
     private void buildStageDrawer() {
@@ -943,13 +1058,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         clhsv.setHorizontalScrollBarEnabled(false);
         LinearLayout clrow = new LinearLayout(this);
         clrow.setOrientation(LinearLayout.HORIZONTAL);
-        int curF = glBridge != null ? glBridge.getFilterMode() : initialFilterMode;
+        final KavyaGlEncoderBridge gbStg = glBridge;
+        int curF = gbStg != null ? gbStg.getFilterMode() : initialFilterMode;
         for (int i = 0; i < FILTER_NAMES.length; i++) {
             final int fi = i;
             boolean on = (curF == fi);
             Button cb = makeChipBtn(FILTER_NAMES[i], on ? "#15803D" : "#3B0A10", on ? "#86EFAC" : "#C6922C");
             cb.setOnClickListener(v -> {
-                if (glBridge != null) glBridge.setFilterMode(fi);
+                KavyaGlEncoderBridge gFl = glBridge;
+                if (gFl != null) gFl.setFilterMode(fi);
                 toggleStudioDrawer(""); toggleStudioDrawer("stage");
             });
             clrow.addView(cb);
@@ -963,7 +1080,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         LinearLayout btrow = new LinearLayout(this);
         btrow.setOrientation(LinearLayout.HORIZONTAL);
         btrow.setPadding(0, dp(5), 0, 0);
-        float curBt = glBridge != null ? glBridge.getBeautyLevel() : initialBeautyLevel;
+        float curBt = gbStg != null ? gbStg.getBeautyLevel() : initialBeautyLevel;
         float[] btVals = new float[]{0.0f, 0.45f, 0.75f, 1.0f};
         String[] btLbls = new String[]{"ब्यूटी: बन्द", "सौम्य", "✨ निखार", "💎 ब्यूटी+"};
         for (int bi = 0; bi < btVals.length; bi++) {
@@ -972,22 +1089,53 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             Button bb = makeChipBtn(btLbls[bi], bon ? "#BE185D" : "#3B0A10", bon ? "#FBCFE8" : "#C6922C");
             bb.setOnClickListener(v -> {
                 initialBeautyLevel = bv;
-                if (glBridge != null) glBridge.setBeautyLevel(bv);
+                KavyaGlEncoderBridge gBt = glBridge;
+                if (gBt != null) gBt.setBeautyLevel(bv);
                 toggleStudioDrawer(""); toggleStudioDrawer("stage");
             });
             btrow.addView(bb);
         }
-        boolean curAL = glBridge != null ? glBridge.isAutoLightEnabled() : initialAutoLight;
+        // [v284 1-TAP CINEMA BOKEH & SUNLIGHT ANTI-GLARE CONTROLS]
+        float curBk = gbStg != null ? gbStg.getBokehLevel() : initialBokehLevel;
+        String bkLbl = curBk >= 0.8f ? "🎥 बोकेह: सिनेमा+" : (curBk >= 0.25f ? "🎬 बोकेह: सौम्य" : "🎬 बोकेह: बन्द");
+        Button bkBtn = makeChipBtn(bkLbl, curBk >= 0.25f ? "#7C3AED" : "#3B0A10", curBk >= 0.25f ? "#DDD6FE" : "#C6922C");
+        bkBtn.setOnClickListener(v -> {
+            float nxt = curBk < 0.25f ? 0.55f : (curBk < 0.8f ? 1.0f : 0.0f);
+            initialBokehLevel = nxt;
+            KavyaGlEncoderBridge gBk = glBridge;
+            if (gBk != null) gBk.setBokehLevel(nxt);
+            Toast.makeText(this, nxt >= 0.8f ? "🎥 सिनेमा पोर्ट्रेट बोकेह+ चालू (केवल कवि स्पष्ट, पृष्ठभूमि ब्लर) ✓" : (nxt >= 0.25f ? "🎬 सौम्य पोर्ट्रेट बोकेह चालू ✓" : "🎬 पोर्ट्रेट बोकेह बन्द"), Toast.LENGTH_SHORT).show();
+            toggleStudioDrawer(""); toggleStudioDrawer("stage");
+        });
+        btrow.addView(bkBtn);
+
+        float curDh = gbStg != null ? gbStg.getDehazeLevel() : initialDehazeLevel;
+        boolean dhOn = curDh > 0.1f;
+        Button dhBtn = makeChipBtn(dhOn ? "🌤️ चमक-रोधी: ON" : "🌤️ चमक-रोधी: OFF", dhOn ? "#15803D" : "#3B0A10", dhOn ? "#86EFAC" : "#C6922C");
+        dhBtn.setOnClickListener(v -> {
+            float nxtD = dhOn ? 0.0f : 0.75f;
+            initialDehazeLevel = nxtD;
+            KavyaGlEncoderBridge gDh = glBridge;
+            if (gDh != null) gDh.setDehazeLevel(nxtD);
+            Toast.makeText(this, nxtD > 0.1f ? "🌤️ सूरज चमक-रोधी व क्लैरिटी चालू ✓" : "🌤️ चमक-रोधी बन्द", Toast.LENGTH_SHORT).show();
+            toggleStudioDrawer(""); toggleStudioDrawer("stage");
+        });
+        btrow.addView(dhBtn);
+
+        boolean curAL = gbStg != null ? gbStg.isAutoLightEnabled() : initialAutoLight;
         Button alBtn = makeChipBtn(curAL ? "☀️ ऑटो-लाइट: ON" : "☀️ ऑटो-लाइट: OFF", curAL ? "#B45309" : "#3B0A10", curAL ? "#FEF08A" : "#C6922C");
         alBtn.setOnClickListener(v -> {
-            if (glBridge != null) glBridge.setAutoLightEnabled(!glBridge.isAutoLightEnabled());
+            KavyaGlEncoderBridge gAl = glBridge;
+            if (gAl != null) gAl.setAutoLightEnabled(!gAl.isAutoLightEnabled());
             toggleStudioDrawer(""); toggleStudioDrawer("stage");
         });
         btrow.addView(alBtn);
-        int curSh = glBridge != null ? glBridge.getSharpnessLevel() : 0;
+        KavyaGlEncoderBridge gShCur = glBridge;
+        int curSh = gShCur != null ? gShCur.getSharpnessLevel() : 1;
         Button shBtn = makeChipBtn(curSh == 0 ? "शार्प: बंद" : (curSh == 1 ? "शार्प: मध्यम" : "✨ शार्प: तीव्र"), curSh > 0 ? "#0F766E" : "#3B0A10", "#99F6E4");
         shBtn.setOnClickListener(v -> {
-            if (glBridge != null) glBridge.setSharpnessLevel((glBridge.getSharpnessLevel() + 1) % 3);
+            KavyaGlEncoderBridge gSh = glBridge;
+            if (gSh != null) gSh.setSharpnessLevel((gSh.getSharpnessLevel() + 1) % 3);
             toggleStudioDrawer(""); toggleStudioDrawer("stage");
         });
         btrow.addView(shBtn);
@@ -1118,6 +1266,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         });
         actRow.addView(fsUp);
 
+        Button posBtn = makeChipBtn(tpTopPosition ? "↕ नीचे" : "↕ ऊपर", "#3B0A10", "#F3D47E");
+        posBtn.setOnClickListener(v -> {
+            tpTopPosition = !tpTopPosition;
+            applyDrawerGravityPosition();
+            posBtn.setText(tpTopPosition ? "↕ नीचे" : "↕ ऊपर");
+            Toast.makeText(this, tpTopPosition ? "📜 टेलीप्रॉम्प्टर ऊपर (कैमरा लेंस के पास) ✓" : "📜 टेलीप्रॉम्प्टर नीचे", Toast.LENGTH_SHORT).show();
+        });
+        actRow.addView(posBtn);
+
         Button topBtn = makeChipBtn("↺", "#3B0A10", "#F3D47E");
         topBtn.setOnClickListener(v -> {
             tpStanzaIdx = 0;
@@ -1233,7 +1390,8 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         }
 
         tpOverlay.addView(tpInner);
-        activeDrawerContainer.addView(tpOverlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(148)));
+        // [v287 LANDSCAPE-SAFE TOP TELEPROMPTER HEIGHT]: Keeps poet face & dock clear in both 9:16 Portrait & 16:9 Landscape!
+        activeDrawerContainer.addView(tpOverlay, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(isHorizontal ? 76 : 138)));
         refreshNativeTpDisplay();
     }
 
@@ -1304,38 +1462,66 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(14), dp(10), dp(14), dp(6));
 
+        // [v284 NATIVE MY-POEMS FILTER]: Keep "⭐ केवल मेरी रचनाएँ" toggle right inside Native Recorder picker!
+        int myPoemCount = 0;
+        for (String[] p : appPoems) { if (p.length >= 4 && "1".equals(p[3])) myPoemCount++; }
+        final boolean[] onlyMineFlag = new boolean[]{ tpOnlyMyPoems && myPoemCount > 0 };
+
+        LinearLayout topFilterRow = new LinearLayout(this);
+        topFilterRow.setOrientation(LinearLayout.HORIZONTAL);
+        topFilterRow.setGravity(Gravity.CENTER_VERTICAL);
+        topFilterRow.setPadding(0, 0, 0, dp(6));
+
         final EditText searchEt = new EditText(this);
-        searchEt.setHint("🔍 कविता का शीर्षक या कवि का नाम खोजें...");
-        box.addView(searchEt);
+        searchEt.setHint("🔍 कविता या कवि का नाम खोजें...");
+        topFilterRow.addView(searchEt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        final List<String[]> filtered = new ArrayList<>(appPoems);
+        final Button mineBtn = makeChipBtn(onlyMineFlag[0] ? ("⭐ मेरी: ON (" + myPoemCount + ")") : ("⭐ मेरी (" + myPoemCount + ")"),
+            onlyMineFlag[0] ? "#15803D" : "#5B1118", onlyMineFlag[0] ? "#86EFAC" : "#F3D47E");
+        if (myPoemCount == 0) mineBtn.setVisibility(View.GONE);
+        topFilterRow.addView(mineBtn);
+        box.addView(topFilterRow);
+
+        final List<String[]> filtered = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
-        for (String[] p : filtered) labels.add("📜 " + p[0] + (p[1].isEmpty() ? "" : (" — " + p[1])));
-
         final ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        final Runnable applyFilter = () -> {
+            String q = searchEt.getText() != null ? searchEt.getText().toString().trim().toLowerCase() : "";
+            filtered.clear();
+            labels.clear();
+            for (String[] p : appPoems) {
+                boolean isMineP = (p.length >= 4 && "1".equals(p[3]));
+                if (onlyMineFlag[0] && !isMineP) continue;
+                if (q.isEmpty() || p[0].toLowerCase().contains(q) || p[1].toLowerCase().contains(q) || p[2].toLowerCase().contains(q)) {
+                    filtered.add(p);
+                    labels.add((isMineP ? "⭐ " : "📜 ") + p[0] + (p[1].isEmpty() ? "" : (" — " + p[1])));
+                }
+            }
+            adapter.notifyDataSetChanged();
+        };
+        applyFilter.run();
+
+        final int finalMyCnt = myPoemCount;
+        mineBtn.setOnClickListener(v -> {
+            onlyMineFlag[0] = !onlyMineFlag[0];
+            tpOnlyMyPoems = onlyMineFlag[0];
+            mineBtn.setText(onlyMineFlag[0] ? ("⭐ मेरी: ON (" + finalMyCnt + ")") : ("⭐ मेरी (" + finalMyCnt + ")"));
+            styleBtnBg(mineBtn, onlyMineFlag[0] ? "#15803D" : "#5B1118", onlyMineFlag[0] ? "#86EFAC" : "#F3D47E", 99, onlyMineFlag[0] ? 2 : 1);
+            applyFilter.run();
+        });
+
         ListView lv = new ListView(this);
         lv.setAdapter(adapter);
         box.addView(lv, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(290)));
 
         searchEt.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                String q = s != null ? s.toString().trim().toLowerCase() : "";
-                filtered.clear();
-                labels.clear();
-                for (String[] p : appPoems) {
-                    if (q.isEmpty() || p[0].toLowerCase().contains(q) || p[1].toLowerCase().contains(q) || p[2].toLowerCase().contains(q)) {
-                        filtered.add(p);
-                        labels.add("📜 " + p[0] + (p[1].isEmpty() ? "" : (" — " + p[1])));
-                    }
-                }
-                adapter.notifyDataSetChanged();
-            }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { applyFilter.run(); }
             @Override public void afterTextChanged(Editable s) {}
         });
 
         final AlertDialog dlg = new AlertDialog.Builder(this)
-            .setTitle("📚 ऐप से कविता चुनें (" + appPoems.size() + ")")
+            .setTitle("📚 कविता चुनें (कुल " + appPoems.size() + (myPoemCount > 0 ? (" • मेरी " + myPoemCount) : "") + ")")
             .setView(box)
             .setNegativeButton("बंद करें", null)
             .create();
@@ -1386,23 +1572,26 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             row.addView(zmBtn);
         }
 
-        int curRot = glBridge != null ? glBridge.getExtraRotation() : 0;
+        final KavyaGlEncoderBridge gbMore = glBridge;
+        int curRot = gbMore != null ? gbMore.getExtraRotation() : 0;
         Button rot = makeChipBtn("↻ कोण: " + curRot + "°", curRot != 0 ? "#B45309" : "#4A0B12", curRot != 0 ? "#FEF08A" : "#F3D47E");
         rot.setOnClickListener(v -> {
-            if (glBridge != null) {
-                glBridge.cycleExtraRotation();
-                Toast.makeText(this, "फ़्रेम कोण: " + glBridge.getExtraRotation() + "°", Toast.LENGTH_SHORT).show();
+            KavyaGlEncoderBridge gRt = glBridge;
+            if (gRt != null) {
+                gRt.cycleExtraRotation();
+                Toast.makeText(this, "फ़्रेम कोण: " + gRt.getExtraRotation() + "°", Toast.LENGTH_SHORT).show();
                 toggleStudioDrawer(""); toggleStudioDrawer("more");
             }
         });
         row.addView(rot);
 
-        boolean curMir = glBridge != null && glBridge.isMirrorOverrideActive();
+        boolean curMir = gbMore != null && gbMore.isMirrorOverrideActive();
         Button mir = makeChipBtn(curMir ? "🪞 मिरर: ON" : "🪞 मिरर: OFF", curMir ? "#15803D" : "#4A0B12", curMir ? "#86EFAC" : "#F3D47E");
         mir.setOnClickListener(v -> {
-            if (glBridge != null) {
-                glBridge.toggleMirrorOverride();
-                Toast.makeText(this, glBridge.isMirrorOverrideActive() ? "🪞 मिरर फ़िक्स: चालू" : "🪞 मिरर फ़िक्स: बन्द", Toast.LENGTH_SHORT).show();
+            KavyaGlEncoderBridge gMr = glBridge;
+            if (gMr != null) {
+                gMr.toggleMirrorOverride();
+                Toast.makeText(this, gMr.isMirrorOverrideActive() ? "🪞 मिरर फ़िक्स: चालू" : "🪞 मिरर फ़िक्स: बन्द", Toast.LENGTH_SHORT).show();
                 toggleStudioDrawer(""); toggleStudioDrawer("more");
             }
         });
@@ -1577,17 +1766,27 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         glBridge.setFilterMode(initialFilterMode);
         glBridge.setBeautyLevel(initialBeautyLevel);
         glBridge.setAutoLightEnabled(initialAutoLight);
+        glBridge.setDehazeLevel(initialDehazeLevel);
+        glBridge.setBokehLevel(initialBokehLevel);
         glBridge.setMirrorBroadcastOverride(initialMirrorFront);
         glBridge.init(pSurf, Math.max(2, previewView.getWidth()), Math.max(2, previewView.getHeight()), camW, camH, new KavyaGlEncoderBridge.ReadyCallback() {
             @Override
             public void onReady(Surface cameraSurface) {
                 glCameraInputSurface = cameraSurface;
                 uiHandler.post(() -> {
+                    if (activityClosing.get() || isFinishing() || isDestroyed()) return;
                     refreshBroadcastOverlay();
                     openCamera();
-                    // [v223 READY-PREVIEW-FIRST]: Let user check framing, posture, lighting, logo & music, then tap Start for 3-2-1 countdown!
+                    // [v223 READY-PREVIEW-FIRST] + [v284 SEAMLESS STUDIO CONTINUITY]: Preserve open top Teleprompter & active Music immediately!
+                    if (initialShowTeleprompter && !"tp".equals(openDrawer)) {
+                        toggleStudioDrawer("tp");
+                    }
+                    if (!userTouchedMusicInPreview && audioMixer != null && initialMusicUrl != null && initialMusicUrl.startsWith("http")) {
+                        String curM = audioMixer.getActiveTrackId();
+                        if (curM == null || curM.isEmpty()) audioMixer.startTrack(initialMusicId, initialMusicName, initialMusicUrl);
+                    }
                     if (statusPillTv != null) statusPillTv.setText(localRecordOnly ? "🎥 तैयार — शुरू दबाएँ" : "📡 तैयार — लाइव दबाएँ");
-                    Toast.makeText(KavyaRtmpLiveActivity.this, localRecordOnly ? "🎥 कैमरा तैयार है — तैयार होकर ‘⏺️ शुरू’ दबाएँ (" + countdownSec + "s टाइमर)" : "📡 कैमरा तैयार है — तैयार होकर ‘🔴 लाइव’ दबाएँ (" + countdownSec + "s टाइमर)", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(KavyaRtmpLiveActivity.this, localRecordOnly ? "🎥 तैयार है — ‘⏺️ शुरू’ दबाएँ (" + countdownSec + "s टाइमर)" : "📡 तैयार है — ‘🔴 लाइव’ दबाएँ (" + countdownSec + "s टाइमर)", Toast.LENGTH_SHORT).show();
                 });
             }
             @Override
@@ -1616,14 +1815,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             CameraCharacteristics ch = cm.getCameraCharacteristics(cid);
             StreamConfigurationMap map = ch.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             if (map != null) {
+                // [v284 SURFACETEXTURE-STRICT CAMERA2 SIZE]: Never pick MediaRecorder-only size for SurfaceTexture (eliminates HAL 480p stretch blur!)
                 Size[] stSizes = map.getOutputSizes(android.graphics.SurfaceTexture.class);
-                Size[] mrSizes = map.getOutputSizes(android.media.MediaRecorder.class);
                 List<Size> sizes = new ArrayList<>();
-                if (stSizes != null) for (Size s : stSizes) sizes.add(s);
-                if (mrSizes != null) for (Size s : mrSizes) {
-                    boolean dup = false;
-                    for (Size ex : sizes) { if (ex.getWidth() == s.getWidth() && ex.getHeight() == s.getHeight()) { dup = true; break; } }
-                    if (!dup) sizes.add(s);
+                if (stSizes != null) {
+                    for (Size s : stSizes) sizes.add(s);
+                }
+                if (sizes.isEmpty()) {
+                    Size[] mrSizes = map.getOutputSizes(android.media.MediaRecorder.class);
+                    if (mrSizes != null) for (Size s : mrSizes) sizes.add(s);
                 }
                 if (!sizes.isEmpty()) {
                     boolean wantUltra = localRecordOnly && ("8k".equalsIgnoreCase(qualityPreset) || "4k".equalsIgnoreCase(qualityPreset) || "auto_max".equalsIgnoreCase(qualityPreset));
@@ -1667,14 +1867,13 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 // indoors -> 2x brighter exposure, 2x LOWER ISO noise (zero white speckles/flicker!) & crisp 30fps in good light!
                 Range<Integer> bestAdaptive = null;
                 Range<Integer> exact30 = null;
+                // [v284 ZERO-MOTION-BLUR SHUTTER]: Prefer [24..25, 30] (1/25s = 50Hz flicker-free & zero motion blur!) or [30, 30]; NEVER 12-15fps blur!
                 for (Range<Integer> r : ranges) {
                     if (r.getUpper() == 30) {
                         if (r.getLower() == 30) {
                             exact30 = r;
-                        } else if (r.getLower() <= 24 && r.getLower() >= 12) {
+                        } else if (r.getLower() >= 24 && r.getLower() <= 25) {
                             if (bestAdaptive == null || r.getLower() > bestAdaptive.getLower()) bestAdaptive = r;
-                        } else if (bestAdaptive == null) {
-                            bestAdaptive = r;
                         }
                     }
                 }
@@ -1695,7 +1894,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             if (cid == null) { flipBusy = false; return; }
             Size chosen = pickOptimalCameraSize(cm, cid);
             camW = chosen.getWidth(); camH = chosen.getHeight();
-            if (glBridge != null) glBridge.setCameraParams(camW, camH, isFrontCamera, getDisplayRotationDegrees());
+            KavyaGlEncoderBridge gOpen = glBridge;
+            if (gOpen != null) {
+                gOpen.resetFaceBoxCenter();
+                gOpen.setCameraParamsSync(camW, camH, isFrontCamera, getDisplayRotationDegrees(), 250L);
+            }
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { flipBusy = false; return; }
             final Range<Integer> fpsRange = pickBest30FpsRange(cm, cid);
             camHasOis = false;
@@ -1711,6 +1914,22 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 camMaxDigitalZoom = (maxZ != null && maxZ > 1.0f) ? Math.min(4.0f, maxZ) : 1.0f;
                 camZoomFactor = 1.0f;
                 if (isFrontCamera) camTorchOn = false;
+                Integer sOri = chMeta.get(CameraCharacteristics.SENSOR_ORIENTATION);
+                camSensorOrientation = (sOri != null) ? sOri : (isFrontCamera ? 270 : 90);
+                camSupportsAfContinuousVideo = false;
+                camSupportsAfContinuousPic = false;
+                int[] afModes = chMeta.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES);
+                if (afModes != null) {
+                    for (int am : afModes) {
+                        if (am == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_VIDEO) camSupportsAfContinuousVideo = true;
+                        if (am == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE) camSupportsAfContinuousPic = true;
+                    }
+                }
+                Integer mAfR = chMeta.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AF);
+                Integer mAeR = chMeta.get(CameraCharacteristics.CONTROL_MAX_REGIONS_AE);
+                camMaxAfRegions = (mAfR != null) ? mAfR : 0;
+                camMaxAeRegions = (mAeR != null) ? mAeR : 0;
+                lastFaceAeUpdateMs = 0L; lastFaceAeCx = -1f; lastFaceAeCy = -1f;
             } catch (Throwable ignoredMeta) {}
             cm.openCamera(cid, new CameraDevice.StateCallback() {
                 @Override public void onOpened(CameraDevice device) {
@@ -1730,16 +1949,15 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             final CaptureRequest.Builder req = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD);
             req.addTarget(glCameraInputSurface);
             req.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO);
-            req.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            int bestAf = camSupportsAfContinuousVideo ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                : (camSupportsAfContinuousPic ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE : CaptureRequest.CONTROL_AF_MODE_AUTO);
+            try { req.set(CaptureRequest.CONTROL_AF_MODE, bestAf); } catch (Throwable ignoredAf) {}
             req.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO);
-            // Real-Time 30fps ISP Tuning: Qualcomm/MediaTek drop to ~24fps with 120ms stalls if HIGH_QUALITY is forced at 4K!
-            // Use zero-stall FAST real-time video ISP at 4K/8K & RTMP Live, and HIGH_QUALITY at 1080p/720p!
+            // [v284 ZERO-WAX-BLUR VIDEO ISP]: Crisp EDGE_MODE_HIGH_QUALITY at 1080p + zero-smear NOISE_REDUCTION_MODE_FAST!
             boolean isUltra4kCam = ((long) camW * camH > 2500000L);
             boolean useFastIsp = isUltra4kCam || !localRecordOnly;
             try { req.set(CaptureRequest.EDGE_MODE, useFastIsp ? CameraMetadata.EDGE_MODE_FAST : CameraMetadata.EDGE_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
-            // [v105] Zero-stall ISP: HIGH_QUALITY Noise Reduction at 1080p (zero grain), FAST NR at 4K (zero 120ms frame drops!),
-            // and lightweight HOT_PIXEL_MODE_HIGH_QUALITY on BOTH 1080p & 4K (eliminates white hot-pixel speckles cleanly!)
-            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, useFastIsp ? CameraMetadata.NOISE_REDUCTION_MODE_FAST : CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
+            try { req.set(CaptureRequest.NOISE_REDUCTION_MODE, CameraMetadata.NOISE_REDUCTION_MODE_FAST); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.HOT_PIXEL_MODE, localRecordOnly ? CameraMetadata.HOT_PIXEL_MODE_HIGH_QUALITY : CameraMetadata.HOT_PIXEL_MODE_FAST); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.COLOR_CORRECTION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.COLOR_CORRECTION_ABERRATION_MODE, useFastIsp ? CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_FAST : CameraMetadata.COLOR_CORRECTION_ABERRATION_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
@@ -1758,7 +1976,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             }
             try { req.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_ON); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps); } catch (Throwable ignored) {}
-            activeCapReq = req;
+            synchronized (capReqLock) { activeCapReq = req; }
             try { req.set(CaptureRequest.TONEMAP_MODE, useFastIsp ? CameraMetadata.TONEMAP_MODE_FAST : CameraMetadata.TONEMAP_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.SHADING_MODE, useFastIsp ? CameraMetadata.SHADING_MODE_FAST : CameraMetadata.SHADING_MODE_HIGH_QUALITY); } catch (Throwable ignored) {}
             try { req.set(CaptureRequest.CONTROL_AE_ANTIBANDING_MODE, CameraMetadata.CONTROL_AE_ANTIBANDING_MODE_50HZ); } catch (Throwable ignored) {}
@@ -1770,10 +1988,78 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
                 @Override
                 public void onConfigured(CameraCaptureSession session) {
                     if (activityClosing.get() || cameraDevice == null) { try { session.close(); } catch (Throwable ignoredCl) {} return; }
-                    captureSession = session;
+                    synchronized (capReqLock) { captureSession = session; }
                     try {
                         if (!isFrontCamera && camTorchOn) req.set(CaptureRequest.FLASH_MODE, CameraMetadata.FLASH_MODE_TORCH);
-                        session.setRepeatingRequest(req.build(), null, camHandler);
+                        // [v284 HARDWARE FACE-TRACKING BOKEH & BACKLIT FACE-PRIORITY AE]: Runs on camHandler background thread (0 UI load!)
+                        final CameraCaptureSession.CaptureCallback faceCb = new CameraCaptureSession.CaptureCallback() {
+                            @Override
+                            public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest r, android.hardware.camera2.TotalCaptureResult res) {
+                                if (activityClosing.get() || camSensorRect == null) return;
+                                try {
+                                    android.hardware.camera2.params.Face[] faces = res.get(android.hardware.camera2.CaptureResult.STATISTICS_FACES);
+                                    if (faces == null || faces.length == 0) return;
+                                    android.graphics.Rect bestF = null;
+                                    long bestArea = 0L;
+                                    for (android.hardware.camera2.params.Face f : faces) {
+                                        if (f == null || f.getBounds() == null) continue;
+                                        android.graphics.Rect b = f.getBounds();
+                                        long a = (long) Math.max(0, b.width()) * Math.max(0, b.height());
+                                        if (a > bestArea) { bestArea = a; bestF = b; }
+                                    }
+                                    if (bestF == null || bestArea <= 0L) return;
+                                    int sw = Math.max(1, camSensorRect.width());
+                                    int sh = Math.max(1, camSensorRect.height());
+                                    float sx = (bestF.exactCenterX() - camSensorRect.left) / (float) sw;
+                                    float sy = (bestF.exactCenterY() - camSensorRect.top) / (float) sh;
+                                    float srw = (bestF.width() / (float) sw) * 0.55f;
+                                    float srh = (bestF.height() / (float) sh) * 0.55f;
+                                    float ux, uy, urw, urh;
+                                    int effRot = (camSensorOrientation + (isFrontCamera ? getDisplayRotationDegrees() : (360 - getDisplayRotationDegrees()))) % 360;
+                                    if (effRot == 90) { ux = 1.0f - sy; uy = sx; urw = srh; urh = srw; }
+                                    else if (effRot == 270) { ux = sy; uy = 1.0f - sx; urw = srh; urh = srw; }
+                                    else if (effRot == 180) { ux = 1.0f - sx; uy = 1.0f - sy; urw = srw; urh = srh; }
+                                    else { ux = sx; uy = sy; urw = srw; urh = srh; }
+                                    if (isFrontCamera) ux = 1.0f - ux;
+                                    KavyaGlEncoderBridge gbF = glBridge;
+                                    if (gbF != null) gbF.updateFaceBoxSmooth(ux, uy, urw, urh);
+
+                                    // Throttled Hardware Face-Priority AE (exposes for poet's face instead of sunny window behind!)
+                                    long nowF = System.currentTimeMillis();
+                                    if (camMaxAeRegions > 0 && (nowF - lastFaceAeUpdateMs) > 1500L) {
+                                        float dx = Math.abs(ux - lastFaceAeCx);
+                                        float dy = Math.abs(uy - lastFaceAeCy);
+                                        if (lastFaceAeCx < 0f || dx > 0.06f || dy > 0.06f) {
+                                            synchronized (capReqLock) {
+                                                if (activeCapReq != null && captureSession == s && !activityClosing.get()) {
+                                                    // [v291 EDGE-FACE CLAMP]: Clamps Face.getBounds() inside sensor active array (prevents negative-coord MeteringRectangle IllegalArgumentException!)
+                                                    int cL = Math.max(Math.max(0, camSensorRect.left), bestF.left);
+                                                    int cT = Math.max(Math.max(0, camSensorRect.top), bestF.top);
+                                                    int cR = Math.min(camSensorRect.right, bestF.right);
+                                                    int cB = Math.min(camSensorRect.bottom, bestF.bottom);
+                                                    if ((cR - cL) >= 16 && (cB - cT) >= 16) {
+                                                        lastFaceAeUpdateMs = nowF;
+                                                        lastFaceAeCx = ux; lastFaceAeCy = uy;
+                                                        android.graphics.Rect safeFaceRect = new android.graphics.Rect(cL, cT, cR, cB);
+                                                        android.hardware.camera2.params.MeteringRectangle[] fRegs = new android.hardware.camera2.params.MeteringRectangle[]{
+                                                            new android.hardware.camera2.params.MeteringRectangle(safeFaceRect, 750)
+                                                        };
+                                                        activeCapReq.set(CaptureRequest.CONTROL_AE_REGIONS, fRegs);
+                                                        s.setRepeatingRequest(activeCapReq.build(), this, camHandler);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                } catch (Throwable ignoredF) {}
+                            }
+                        };
+                        synchronized (capReqLock) {
+                            activeFaceCb = faceCb;
+                            if (captureSession == session && !activityClosing.get()) {
+                                session.setRepeatingRequest(req.build(), faceCb, camHandler);
+                            }
+                        }
                         if (!isFrontCamera) uiHandler.postDelayed(() -> triggerTapAutofocusSilent(), 260L);
                     } catch (Throwable ignored) {}
                 }
@@ -1783,31 +2069,71 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     private void triggerTapAutofocusSilent() {
-        try {
-            if (captureSession == null || activeCapReq == null || isFrontCamera) return;
-            activeCapReq.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
-            activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
-            captureSession.capture(activeCapReq.build(), null, camHandler);
-            activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
-            captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
-        } catch (Throwable ignored) {}
+        synchronized (capReqLock) {
+            try {
+                if (captureSession == null || activeCapReq == null || isFrontCamera) return;
+                int afMode = camSupportsAfContinuousVideo ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+                    : (camSupportsAfContinuousPic ? CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE : CaptureRequest.CONTROL_AF_MODE_AUTO);
+                activeCapReq.set(CaptureRequest.CONTROL_AF_MODE, afMode);
+                activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL);
+                captureSession.capture(activeCapReq.build(), null, camHandler);
+                activeCapReq.set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_IDLE);
+                captureSession.setRepeatingRequest(activeCapReq.build(), activeFaceCb, camHandler);
+            } catch (Throwable ignored) {}
+        }
     }
 
-    private void triggerTapAutofocus() {
-        if (openDrawer != null && !openDrawer.isEmpty()) return;
-        triggerTapAutofocusSilent();
-        if (!isFrontCamera) Toast.makeText(this, "🎯 ऑटो-फ़ोकस ताज़ा किया गया", Toast.LENGTH_SHORT).show();
+    private void triggerTapMeterAndFocus(float tx, float ty, int vw, int vh) {
+        if (openDrawer != null && !openDrawer.isEmpty() && !"tp".equals(openDrawer)) return;
+        if (vw <= 0 || vh <= 0) return;
+        try {
+            if (camSensorRect != null && (camMaxAeRegions > 0 || camMaxAfRegions > 0)) {
+                // [v286 EXACT INVERSE TAP->SENSOR MAPPING]: Accurate for both Front (270° mirrored) & Back (90°) in Portrait & Landscape!
+                float ux = Math.max(0.08f, Math.min(0.92f, tx / vw));
+                float uy = Math.max(0.08f, Math.min(0.92f, ty / vh));
+                float rx = isFrontCamera ? (1.0f - ux) : ux;
+                int effRot = (camSensorOrientation + (isFrontCamera ? getDisplayRotationDegrees() : (360 - getDisplayRotationDegrees()))) % 360;
+                float sx, sy;
+                if (effRot == 90) { sx = uy; sy = 1.0f - rx; }
+                else if (effRot == 270) { sx = 1.0f - uy; sy = rx; }
+                else if (effRot == 180) { sx = 1.0f - rx; sy = 1.0f - uy; }
+                else { sx = rx; sy = uy; }
+                int sw = camSensorRect.width(), sh = camSensorRect.height();
+                int sL = Math.max(0, camSensorRect.left), sT = Math.max(0, camSensorRect.top);
+                int cx = sL + Math.round(sx * sw);
+                int cy = sT + Math.round(sy * sh);
+                int half = Math.max(60, Math.min(sw, sh) / 10);
+                int mL = Math.max(sL, cx - half), mT = Math.max(sT, cy - half);
+                int mR = Math.min(camSensorRect.right, cx + half), mB = Math.min(camSensorRect.bottom, cy + half);
+                if ((mR - mL) < 16 || (mB - mT) < 16) return;
+                android.graphics.Rect mr = new android.graphics.Rect(mL, mT, mR, mB);
+                android.hardware.camera2.params.MeteringRectangle[] regs = new android.hardware.camera2.params.MeteringRectangle[]{
+                    new android.hardware.camera2.params.MeteringRectangle(mr, 850)
+                };
+                synchronized (capReqLock) {
+                    if (captureSession == null || activeCapReq == null) return;
+                    if (camMaxAeRegions > 0) activeCapReq.set(CaptureRequest.CONTROL_AE_REGIONS, regs);
+                    if (!isFrontCamera && camMaxAfRegions > 0) activeCapReq.set(CaptureRequest.CONTROL_AF_REGIONS, regs);
+                    captureSession.setRepeatingRequest(activeCapReq.build(), activeFaceCb, camHandler);
+                    lastFaceAeUpdateMs = System.currentTimeMillis() + 3000L; // Hold user's manual tap exposure for 4.5s!
+                }
+            }
+            if (!isFrontCamera) triggerTapAutofocusSilent();
+            Toast.makeText(this, isFrontCamera ? "☀️ चेहरे पर लाइट व क्लैरिटी सेट ✓" : "🎯 फ़ोकस व लाइट सेट ✓", Toast.LENGTH_SHORT).show();
+        } catch (Throwable ignored) {}
     }
 
     private void toggleBackTorch() {
         if (isFrontCamera) return;
         camTorchOn = !camTorchOn;
-        try {
-            if (captureSession != null && activeCapReq != null) {
-                activeCapReq.set(CaptureRequest.FLASH_MODE, camTorchOn ? CameraMetadata.FLASH_MODE_TORCH : CameraMetadata.FLASH_MODE_OFF);
-                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
-            }
-        } catch (Throwable ignored) {}
+        synchronized (capReqLock) {
+            try {
+                if (captureSession != null && activeCapReq != null) {
+                    activeCapReq.set(CaptureRequest.FLASH_MODE, camTorchOn ? CameraMetadata.FLASH_MODE_TORCH : CameraMetadata.FLASH_MODE_OFF);
+                    captureSession.setRepeatingRequest(activeCapReq.build(), activeFaceCb, camHandler);
+                }
+            } catch (Throwable ignored) {}
+        }
         Toast.makeText(this, camTorchOn ? "🔦 बैक फ़्लैश चालू" : "🔦 बैक फ़्लैश बन्द", Toast.LENGTH_SHORT).show();
     }
 
@@ -1816,28 +2142,32 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         if (camZoomFactor < 1.4f) camZoomFactor = Math.min(camMaxDigitalZoom, 1.5f);
         else if (camZoomFactor < 1.9f && camMaxDigitalZoom >= 2.0f) camZoomFactor = 2.0f;
         else camZoomFactor = 1.0f;
-        try {
-            if (captureSession != null && activeCapReq != null) {
-                int sw = camSensorRect.width(), sh = camSensorRect.height();
-                int cw = Math.max(2, Math.round(sw / camZoomFactor));
-                int ch = Math.max(2, Math.round(sh / camZoomFactor));
-                int dx = (sw - cw) / 2, dy = (sh - ch) / 2;
-                activeCapReq.set(CaptureRequest.SCALER_CROP_REGION, new android.graphics.Rect(dx, dy, dx + cw, dy + ch));
-                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
-            }
-        } catch (Throwable ignored) {}
+        synchronized (capReqLock) {
+            try {
+                if (captureSession != null && activeCapReq != null) {
+                    int sw = camSensorRect.width(), sh = camSensorRect.height();
+                    int cw = Math.max(2, Math.round(sw / camZoomFactor));
+                    int ch = Math.max(2, Math.round(sh / camZoomFactor));
+                    int dx = (sw - cw) / 2, dy = (sh - ch) / 2;
+                    activeCapReq.set(CaptureRequest.SCALER_CROP_REGION, new android.graphics.Rect(dx, dy, dx + cw, dy + ch));
+                    captureSession.setRepeatingRequest(activeCapReq.build(), activeFaceCb, camHandler);
+                }
+            } catch (Throwable ignored) {}
+        }
         Toast.makeText(this, String.format("🔍 ज़ूम: %.1fx", camZoomFactor), Toast.LENGTH_SHORT).show();
     }
 
     private void adjustExposureEv(int delta) {
         if (delta == 0) activeEvSteps = 0;
         else activeEvSteps = Math.max(evMinSteps, Math.min(evMaxSteps, activeEvSteps + (delta * 2)));
-        try {
-            if (captureSession != null && activeCapReq != null) {
-                activeCapReq.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps);
-                captureSession.setRepeatingRequest(activeCapReq.build(), null, camHandler);
-            }
-        } catch (Throwable ignored) {}
+        synchronized (capReqLock) {
+            try {
+                if (captureSession != null && activeCapReq != null) {
+                    activeCapReq.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, activeEvSteps);
+                    captureSession.setRepeatingRequest(activeCapReq.build(), activeFaceCb, camHandler);
+                }
+            } catch (Throwable ignored) {}
+        }
         Toast.makeText(this, "☀️ कैमरा लाइट (EV): " + (activeEvSteps > 0 ? ("+" + activeEvSteps) : String.valueOf(activeEvSteps)), Toast.LENGTH_SHORT).show();
     }
 
@@ -1845,10 +2175,12 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
         if (flipBusy || activityClosing.get()) return;
         flipBusy = true;
         isFrontCamera = !isFrontCamera;
-        try {
-            if (captureSession != null) { captureSession.close(); captureSession = null; }
-            if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; }
-        } catch (Throwable ignored) {}
+        synchronized (capReqLock) {
+            activeFaceCb = null;
+            activeCapReq = null;
+            try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
+        }
+        try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
         Toast.makeText(this, isFrontCamera ? "🤳 फ्रंट कैमरा सक्रिय" : "📷 बैक कैमरा सक्रिय", Toast.LENGTH_SHORT).show();
         uiHandler.postDelayed(() -> {
             openCamera();
@@ -1893,7 +2225,7 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     private void onMainRecordOrLiveBtnTapped() {
         if (streaming.get()) { confirmExitLive(); return; }
         if (countdownRunning) { cancelPreStartCountdown(); return; }
-        if (openDrawer != null && !openDrawer.isEmpty()) toggleStudioDrawer("");
+        if (openDrawer != null && !openDrawer.isEmpty() && !"tp".equals(openDrawer)) toggleStudioDrawer("");
         if (countdownSec <= 0) {
             startEncodersAndPublishers();
             return;
@@ -1939,9 +2271,9 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             glBridge.attachEncoderSurface(encSurface, outW, outH, streamStartNs);
         }
         refreshBroadcastOverlay();
+        // [v224 PREVIEW-MUSIC-HONOR] + [v284/v286 ZERO-OVERLAP HANDOFF]: Stop preview monitor strictly BEFORE audioRecThread starts!
+        if (audioMixer != null) audioMixer.setRecordingActive(true);
         setupAudioEncoderAndRecord();
-
-        // [v224 PREVIEW-MUSIC-HONOR]: Auto-start initial studio music ONLY if user did not change/stop music during Ready Preview!
         String curActiveMus = (audioMixer != null) ? audioMixer.getActiveTrackId() : "";
         if (!userTouchedMusicInPreview && audioMixer != null && (curActiveMus == null || curActiveMus.isEmpty()) && initialMusicUrl != null && initialMusicUrl.startsWith("http")) {
             audioMixer.startTrack(initialMusicId, initialMusicName, initialMusicUrl);
@@ -2627,7 +2959,11 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
             KavyaBroadcastAudioMixer amClose = audioMixer;
             audioMixer = null;
             if (amClose != null) { try { amClose.release(); } catch (Throwable ignoredAm) {} }
-            try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
+            synchronized (capReqLock) {
+                activeFaceCb = null;
+                activeCapReq = null;
+                try { if (captureSession != null) { captureSession.close(); captureSession = null; } } catch (Throwable ignored) {}
+            }
             try { if (cameraDevice != null) { cameraDevice.close(); cameraDevice = null; } } catch (Throwable ignored) {}
             try { if (noiseSuppressor != null) { noiseSuppressor.release(); noiseSuppressor = null; } } catch (Throwable ignored) {}
             try { if (echoCanceler != null) { echoCanceler.release(); echoCanceler = null; } } catch (Throwable ignored) {}
@@ -2772,8 +3108,24 @@ public class KavyaRtmpLiveActivity extends Activity implements KavyaRtmpPublishe
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        // [v292 ANDROID 14-16 ZERO-BG-FGS-CRASH]: Cancel pending 3-2-1 countdown on backgrounding so Camera/Mic FGS never starts from background!
+        if (countdownRunning) cancelPreStartCountdown();
+        // [v289 LIFECYCLE PREVIEW SILENCE]: Silence preview music when leaving screen before recording starts (never disrupts active recording/live!)
+        if (!streaming.get() && !activityClosing.get()) {
+            KavyaBroadcastAudioMixer amP = audioMixer;
+            if (amP != null) amP.setPreviewPaused(true);
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (!streaming.get() && !activityClosing.get()) {
+            KavyaBroadcastAudioMixer amR = audioMixer;
+            if (amR != null) amR.setPreviewPaused(false);
+        }
         if (camDisconnectedByOs && !activityClosing.get() && glCameraInputSurface != null && hasPermissions()) {
             camDisconnectedByOs = false;
             openCamera();

@@ -572,6 +572,7 @@ function ensurePersistentCallOverlay() {
       "<button type=\"button\" id=\"kc-btn-cam\" class=\"call-ctrl-btn\" onclick=\"toggleCallVideoMute()\">📷 वीडियो</button>" +
       "<button type=\"button\" id=\"kc-btn-speaker\" class=\"call-ctrl-btn\" onclick=\"toggleCallSpeakerphone()\">🔊 स्पीकर</button>" +
       "<button type=\"button\" id=\"kc-btn-flip\" class=\"call-ctrl-btn\" onclick=\"flipCallCameraFacing()\">🔄 फ़्लिप</button>" +
+      "<button type=\"button\" id=\"kc-btn-bokeh\" class=\"call-ctrl-btn\" onclick=\"kcToggleCallPortraitBokeh()\">🎬 बोकेह</button>" +
       "<button type=\"button\" id=\"kc-btn-screen\" class=\"call-ctrl-btn\" onclick=\"openOrToggleScreenShare()\">🖥️ स्क्रीन शेयर</button>" +
       "<button type=\"button\" id=\"kc-btn-poemshare\" class=\"call-ctrl-btn\" onclick=\"toggleCallStageDrawer()\">📜 कविता/चित्र</button>" +
       "<button type=\"button\" id=\"kc-btn-callrec\" class=\"call-ctrl-btn\" onclick=\"kcToggleConferenceCallRecording()\">⏺️ रिकॉर्ड</button>" +
@@ -1217,6 +1218,13 @@ function _kcSyncPersistentCallStageDOMCore() {
     camBtn.textContent = vidOff ? "📷 बंद" : "📷 वीडियो";
   }
 
+  var bkBtn = document.getElementById("kc-btn-bokeh");
+  if (bkBtn) {
+    var bkOn = !!window.localBokehStream;
+    bkBtn.classList.toggle("active-accent", bkOn);
+    bkBtn.textContent = bkOn ? "🎥 बोकेह: ON" : "🎬 बोकेह";
+  }
+
   var scrBtn = document.getElementById("kc-btn-screen");
   if (scrBtn) {
     scrBtn.classList.toggle("active-accent", !!chaupalSocialState.isScreenSharing);
@@ -1494,7 +1502,7 @@ function syncPersistentCallStageDOM() {
 
 function attachMediaStreamsToStage() {
   var locEl = document.getElementById("local-rtc-video");
-  var activeLocStream = (chaupalSocialState.isScreenSharing && localScreenStream) ? localScreenStream : localMediaStream;
+  var activeLocStream = (chaupalSocialState.isScreenSharing && localScreenStream) ? localScreenStream : (window.localBokehStream || localMediaStream);
   if (locEl && activeLocStream) {
     locEl.muted = true;
     locEl.defaultMuted = true;
@@ -1638,6 +1646,7 @@ async function setupLocalMedia(callType, facingOverride) {
     } catch (e) {}
 
     var oldStream = localMediaStream;
+    if (typeof window.kcStopCallPortraitBokeh === "function") { try { window.kcStopCallPortraitBokeh(true); } catch (eBkSm) {} }
     localMediaStream = freshStream;
 
     localMediaStream.getAudioTracks().forEach(function(t) { t.enabled = !isAudioMuted; });
@@ -1680,6 +1689,7 @@ async function flipCallCameraFacing() {
     showToast("स्क्रीन शेयर बंद करके कैमरा फ़्लिप करें");
     return;
   }
+  if (typeof window.kcStopCallPortraitBokeh === "function") { try { window.kcStopCallPortraitBokeh(true); } catch (eBkFl) {} }
   _kcCallFlipBusy = true;
   var prevFacing = chaupalSocialState.cameraFacingMode || "user";
   var nextFacing = (prevFacing === "environment") ? "user" : "environment";
@@ -1777,6 +1787,7 @@ async function setLiveCallNetworkMode(modeVal) {
 
   if (modeVal === "audio_only") {
     isVideoMuted = true;
+    if (typeof window.kcStopCallPortraitBokeh === "function") { try { window.kcStopCallPortraitBokeh(true); } catch (eBkA) {} }
     if (localMediaStream) localMediaStream.getVideoTracks().forEach(function(t) { t.enabled = false; });
     if (cs && cs.roomId && myEm) kcWriteAtomicPeerState(cs.roomId, myEm, { videoMuted: true });
     showToast("🎙️ केवल ऑडियो मोड — कम डेटा में स्पष्ट आवाज़");
@@ -1833,9 +1844,10 @@ function closeSinglePeerConnection(peerEm) {
 function attachAllLocalTracksToPeer(pc, peerEm) {
   if (!pc || pc.signalingState === "closed" || !localMediaStream) return;
   var senders = pc.getSenders ? pc.getSenders() : [];
+  var _bkLocTr = (window.localBokehStream && window.localBokehStream.getVideoTracks) ? window.localBokehStream.getVideoTracks()[0] : null;
   var vidTrack = (chaupalSocialState.isScreenSharing && localScreenStream)
     ? localScreenStream.getVideoTracks()[0]
-    : localMediaStream.getVideoTracks()[0];
+    : ((_bkLocTr && _bkLocTr.readyState === "live") ? _bkLocTr : localMediaStream.getVideoTracks()[0]);
   var audTrack = localMediaStream.getAudioTracks()[0];
   var tracks = [audTrack, vidTrack].filter(Boolean);
 
@@ -1848,7 +1860,7 @@ function attachAllLocalTracksToPeer(pc, peerEm) {
       }
     } else {
       try {
-        var st = (tr === vidTrack && chaupalSocialState.isScreenSharing && localScreenStream) ? localScreenStream : localMediaStream;
+        var st = (tr === vidTrack && chaupalSocialState.isScreenSharing && localScreenStream) ? localScreenStream : ((tr === vidTrack && window.localBokehStream) ? window.localBokehStream : localMediaStream);
         pc.addTrack(tr, st);
         addedNewKind = true;
       } catch (e) {}
@@ -3047,6 +3059,7 @@ async function toggleCallVideoMute() {
   var meObj = (typeof getCurrentMemberIdentity === "function") ? getCurrentMemberIdentity() : null;
   var myEm = normConfEmail((meObj && meObj.email) || (state.currentUser && state.currentUser.email) || "");
   isVideoMuted = !isVideoMuted;
+  if (isVideoMuted && typeof window.kcStopCallPortraitBokeh === "function") { try { window.kcStopCallPortraitBokeh(true); } catch (eBkM) {} }
   var hasLiveVidM = !!(localMediaStream && localMediaStream.getVideoTracks().some(function(t) { return t && t.readyState === "live"; }));
   if (!isVideoMuted && !hasLiveVidM) {
     await setupLocalMedia("video", chaupalSocialState.cameraFacingMode || "user");
@@ -4237,7 +4250,7 @@ function renderAdminDetail(id, scopePrefix) {
           "<div class=\"profile-sub\" style=\"color:#FCE29A; font-weight:700;\">👑 " + esc(a.designation || "") + "</div>" +
           "<div class=\"profile-sub\">📍 " + esc(merged.city || "") + "</div>" +
           poetLinkBtn +
-          buildProfileChatCallButtonsHTML(merged) +
+          "<div style=\"display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; margin-top:9px;\">" + buildProfileChatCallButtonsHTML(merged) + "</div>" +
         "</div>" +
       "</div>" +
       (merged.quote ? ("<div class=\"profile-quote\">“" + esc(merged.quote) + "”</div>") : "") +

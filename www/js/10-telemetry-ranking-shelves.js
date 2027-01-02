@@ -507,10 +507,10 @@
         var pres2 = getMemberPresenceRecord(ptObj || { name: pnm });
         if (pres2) {
           var ls2 = kcFormatLastSeen(pres2.lastActiveAt || pres2.updatedAt, pres2.isOffline);
-          var span = document.createElement("div");
-          span.style.marginTop = "6px";
+          var metaHost = detailView.querySelector(".kc-prof-meta-badges") || pNameEl.parentNode;
+          var span = document.createElement("span");
           span.innerHTML = "<span class=\"kc-lastseen-pill " + ls2.cls + "\" style=\"background:rgba(0,0,0,0.34); color:#FFE8A8; border-color:rgba(247,220,139,0.55);\">" + escH(ls2.text) + "</span>";
-          pNameEl.parentNode.appendChild(span);
+          metaHost.appendChild(span);
         }
       }
     }
@@ -1351,13 +1351,14 @@
         var nm = (pNameEl.textContent || "").trim();
         var badges = d.poetBadges[nm];
         if (badges && badges.length) {
-          var strip = document.createElement("div");
+          var metaHost2 = detail.querySelector(".kc-prof-meta-badges") || pNameEl.parentNode;
+          var strip = document.createElement("span");
           strip.className = "kc-honor-strip";
-          strip.style.marginTop = "7px";
+          strip.style.cssText = "display:inline-flex; gap:5px; flex-wrap:wrap; margin-top:0;";
           strip.innerHTML = badges.map(function(b) {
             return "<span class=\"kc-honor-badge " + b.cls + "\">" + escH(b.label) + "</span>";
           }).join("");
-          pNameEl.parentNode.appendChild(strip);
+          metaHost2.appendChild(strip);
         }
       }
     }

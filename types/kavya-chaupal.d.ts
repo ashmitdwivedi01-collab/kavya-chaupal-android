@@ -592,6 +592,9 @@ declare global {
     kcToggleAroozBeat: (...args: any[]) => any; // owner: 05-arooz-taqti-and-guru.js
     kcToggleBlockAuthor: (...args: any[]) => any; // owner: 14-native-app-ui.js
     kcToggleCommentLike: (...args: any[]) => any; // owner: 09f-video-comments-engagement.js
+    kcStopCallPortraitBokeh: (...args: any[]) => any; // owner: 12-rtc-calling-screenshare.js
+    kcToggleCallPortraitBokeh: (...args: any[]) => any; // owner: 12-rtc-calling-screenshare.js
+    localBokehStream: MediaStream | null; // owner: 12-rtc-calling-screenshare.js
     kcToggleConferenceCallRecording: (...args: any[]) => any; // owner: 12-rtc-calling-screenshare.js
     kcToggleDesignationBar: (...args: any[]) => any; // owner: 11-auth-ota-admin-back.js
     kcToggleDiaryBookmark: (...args: any[]) => any; // owner: 09a-diary-voice-engagement.js

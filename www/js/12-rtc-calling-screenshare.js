@@ -378,6 +378,7 @@
   }
 
   function pushVideoTrackSmoothlyToAllPeers(newStream, isSharingFlag) {
+    if (isSharingFlag && _callBokeh.active) window.kcStopCallPortraitBokeh(true);
     var cs = window.chaupalSocialState;
     if (!cs || !cs.activeCallSession) return;
     var roomId = cs.activeCallSession.roomId;
@@ -1357,9 +1358,138 @@
     }
   };
 
+  // [v284 LIVE CONFERENCE CINEMA PORTRAIT BOKEH + ANTI-GLARE]: Real-time 15fps downscaled bokeh + sharp poet head/shoulders cutout pushed to ALL conference peers!
+  var _callBokeh = { active: false, timer: null, srcVid: null, outC: null, blurC: null, sharpC: null, rawTrack: null, outStream: null };
+  function kcUpdateCallBokehBtnUI() {
+    var b = document.getElementById("kc-btn-bokeh");
+    if (!b) return;
+    b.classList.toggle("active-accent", !!_callBokeh.active);
+    b.textContent = _callBokeh.active ? "🎥 बोकेह: ON" : "🎬 बोकेह";
+  }
+  window.kcStopCallPortraitBokeh = function(silent) {
+    var wasOn = _callBokeh.active;
+    _callBokeh.active = false;
+    if (_callBokeh.timer) { clearInterval(_callBokeh.timer); _callBokeh.timer = null; }
+    window.localBokehStream = null;
+    if (_callBokeh.outStream) {
+      try { _callBokeh.outStream.getTracks().forEach(function(t) { t.stop(); }); } catch (e1) {}
+      _callBokeh.outStream = null;
+    }
+    if (_callBokeh.srcVid) {
+      try { _callBokeh.srcVid.pause(); _callBokeh.srcVid.srcObject = null; if (_callBokeh.srcVid.parentNode) _callBokeh.srcVid.parentNode.removeChild(_callBokeh.srcVid); } catch (e2) {}
+      _callBokeh.srcVid = null;
+    }
+    _callBokeh.outC = null; _callBokeh.blurC = null; _callBokeh.sharpC = null;
+    var rawT = _callBokeh.rawTrack;
+    _callBokeh.rawTrack = null;
+    if (wasOn && rawT && rawT.readyState === "live" && window.chaupalSocialState && chaupalSocialState.activeCallSession && !chaupalSocialState.isScreenSharing) {
+      Object.keys(chaupalSocialState.peerConnections || {}).forEach(function(pe) {
+        var pc = chaupalSocialState.peerConnections[pe];
+        if (!pc || pc.signalingState === "closed") return;
+        var s = (pc.getSenders ? pc.getSenders() : []).find(function(x) { return x && x.track && x.track.kind === "video"; })
+          || (pc.getTransceivers ? (pc.getTransceivers().find(function(tr) { return tr && tr.sender && tr.receiver && tr.receiver.track && tr.receiver.track.kind === "video"; }) || {}).sender : null);
+        if (s && typeof s.replaceTrack === "function") s.replaceTrack(rawT).catch(function() {});
+      });
+      var locV = document.getElementById("local-rtc-video");
+      if (locV && window.localMediaStream) { locV.srcObject = window.localMediaStream; locV.play().catch(function() {}); }
+    }
+    kcUpdateCallBokehBtnUI();
+    if (wasOn && !silent && typeof window.showToast === "function") window.showToast("🎬 कॉन्फ़्रेंस पोर्ट्रेट बोकेह बन्द");
+  };
+  window.kcToggleCallPortraitBokeh = function() {
+    if (_callBokeh.active) { window.kcStopCallPortraitBokeh(false); return; }
+    var cs = window.chaupalSocialState;
+    if (!cs || !cs.activeCallSession) return;
+    if (cs.isScreenSharing) { if (typeof window.showToast === "function") window.showToast("पहले स्क्रीन शेयर बन्द करें"); return; }
+    if (typeof window.isVideoMuted !== "undefined" && window.isVideoMuted) {
+      if (typeof window.showToast === "function") window.showToast("पहले 📷 वीडियो चालू करें");
+      return;
+    }
+    var locSt = (typeof window.localMediaStream !== "undefined" && window.localMediaStream) ? window.localMediaStream : null;
+    var rawT = (locSt && locSt.getVideoTracks) ? locSt.getVideoTracks().find(function(t) { return t && t.readyState === "live" && t.enabled !== false; }) : null;
+    if (!rawT) { if (typeof window.showToast === "function") window.showToast("पहले 📷 वीडियो चालू करें"); return; }
+    try {
+      var oc = document.createElement("canvas"); oc.width = 480; oc.height = 640;
+      var bc = document.createElement("canvas"); bc.width = 56; bc.height = 76;
+      var sc = document.createElement("canvas"); sc.width = 480; sc.height = 640;
+      var octx = oc.getContext("2d", { alpha: false });
+      var bctx = bc.getContext("2d", { alpha: false });
+      var sctx = sc.getContext("2d");
+      if (!octx || !bctx || !sctx || typeof oc.captureStream !== "function") {
+        if (typeof window.showToast === "function") window.showToast("⚠️ इस ब्राउज़र में बोकेह उपलब्ध नहीं है");
+        return;
+      }
+      // [v286 ZERO-BLACK-FRAME DOM-ATTACHED BOKEH SOURCE] + [v288 ZERO-ORPHAN-DOM]: Only append <video> after capability check passes!
+      var sv = document.createElement("video");
+      sv.muted = true; sv.defaultMuted = true; sv.playsInline = true; sv.autoplay = true;
+      sv.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0.001;pointer-events:none;";
+      if (document.body) document.body.appendChild(sv);
+      sv.srcObject = new MediaStream([rawT]);
+      sv.play().catch(function() {});
+      _callBokeh.active = true; _callBokeh.srcVid = sv; _callBokeh.outC = oc; _callBokeh.blurC = bc; _callBokeh.sharpC = sc; _callBokeh.rawTrack = rawT;
+      var drawBokehFromEl = function(srcEl) {
+        if (!srcEl || srcEl.readyState < 2 || !srcEl.videoWidth || !srcEl.videoHeight) return false;
+        try {
+          // [v287 EXACT NATIVE ASPECT CONFERENCE BOKEH]: Preserves 16:9 / 9:16 / 4:3 camera ratio with even encoder dimensions (zero face stretch!)
+          var vw = srcEl.videoWidth, vh = srcEl.videoHeight;
+          var maxS = 640;
+          var scRatio = maxS / Math.max(vw, vh);
+          var W = Math.max(160, (Math.round(vw * scRatio) & ~1));
+          var H = Math.max(160, (Math.round(vh * scRatio) & ~1));
+          if (oc.width !== W || oc.height !== H) {
+            oc.width = W; oc.height = H;
+            sc.width = W; sc.height = H;
+            bc.width = Math.max(24, Math.round(W / 9));
+            bc.height = Math.max(24, Math.round(H / 9));
+          }
+          bctx.imageSmoothingEnabled = true;
+          bctx.drawImage(srcEl, 0, 0, vw, vh, 0, 0, bc.width, bc.height);
+          octx.imageSmoothingEnabled = true;
+          octx.drawImage(bc, 0, 0, bc.width, bc.height, 0, 0, W, H);
+          sctx.globalCompositeOperation = "source-over"; sctx.clearRect(0, 0, W, H);
+          sctx.drawImage(srcEl, 0, 0, vw, vh, 0, 0, W, H);
+          sctx.globalCompositeOperation = "destination-in";
+          var mg = sctx.createRadialGradient(W * 0.50, H * 0.48, Math.min(W, H) * 0.22, W * 0.50, H * 0.52, Math.max(W, H) * 0.46);
+          mg.addColorStop(0, "rgba(0,0,0,1)"); mg.addColorStop(0.58, "rgba(0,0,0,0.96)"); mg.addColorStop(1, "rgba(0,0,0,0)");
+          sctx.fillStyle = mg; sctx.fillRect(0, 0, W, H);
+          octx.drawImage(sc, 0, 0, W, H);
+          return true;
+        } catch (eBkDr) { return false; }
+      };
+      var drawBokehFrame = function() {
+        if (!_callBokeh.active) return;
+        if (_callBokeh.rawTrack && _callBokeh.rawTrack.readyState !== "live") { window.kcStopCallPortraitBokeh(true); return; }
+        if (document.hidden) return;
+        drawBokehFromEl(sv);
+      };
+      var preLocV = document.getElementById("local-rtc-video");
+      if (!drawBokehFromEl(sv) && preLocV) drawBokehFromEl(preLocV);
+      _callBokeh.timer = setInterval(drawBokehFrame, 66);
+      var outSt = oc.captureStream(15);
+      _callBokeh.outStream = outSt;
+      window.localBokehStream = outSt;
+      var bokehTr = outSt.getVideoTracks()[0];
+      if (!bokehTr) { window.kcStopCallPortraitBokeh(true); return; }
+      Object.keys(cs.peerConnections || {}).forEach(function(pe) {
+        var pc = cs.peerConnections[pe];
+        if (!pc || pc.signalingState === "closed") return;
+        var s = (pc.getSenders ? pc.getSenders() : []).find(function(x) { return x && x.track && x.track.kind === "video"; })
+          || (pc.getTransceivers ? (pc.getTransceivers().find(function(tr) { return tr && tr.sender && tr.receiver && tr.receiver.track && tr.receiver.track.kind === "video"; }) || {}).sender : null);
+        if (s && typeof s.replaceTrack === "function") s.replaceTrack(bokehTr).catch(function() {});
+      });
+      var locV = document.getElementById("local-rtc-video");
+      if (locV) { locV.srcObject = outSt; locV.play().catch(function() {}); }
+      kcUpdateCallBokehBtnUI();
+      if (typeof window.showToast === "function") window.showToast("🎥 कॉन्फ़्रेंस सिनेमा पोर्ट्रेट बोकेह चालू ✓");
+    } catch (eBk) {
+      window.kcStopCallPortraitBokeh(true);
+    }
+  };
+
   // Auto-clean on call end/leave via KC_LIFECYCLE (ZERO dynamic global wrapping!)
   if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.register === "function") {
     window.KC_LIFECYCLE.register("callSession:ending", "12_cleanup_rec_and_screenshare", function() {
+      if (_callBokeh.active) window.kcStopCallPortraitBokeh(true);
       if (callRecState.active) kcStopConferenceCallRecording(true);
       if (ssState.active) stopAllScreenShare(false);
       _lastParamSigByPeer = {};
