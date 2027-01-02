@@ -12,7 +12,7 @@
   <script id="kc-app-manifest-meta">
     window.KC_APP_VERSION = "1.0.4";
     window.KC_ANDROID_VERSION_CODE = 5;
-    window.KC_BUILD_EPOCH = 1801400000293;
+    window.KC_BUILD_EPOCH = 1801400000298;
     window.KC_REQUIRED_NATIVE_REV = 106;
     window.KC_PLAY_STORE_BUILD = false;
     window.KC_APK_RELEASE_URL = "https://github.com/ashmitdwivedi01-collab/kavya-chaupal-android/releases/download/latest-apk/KavyaChaupal-latest.apk";
@@ -11667,7 +11667,7 @@ var DEFAULT_SETTINGS = {
   forceTurnRelay: false,
   fcmVapidKey: "",
   pushWebhookUrl: "",
-  featuredPoemId: "poem_rahul_1",
+  featuredPoemId: "",
   genres: ["कविता", "गीत", "नवगीत", "ग़ज़ल", "दोहा", "मुक्तक", "छंद", "कुण्डलिया", "सवैया", "चौपाई", "सोरठा", "रोला", "हरिगीतिका", "शायरी", "हाइकू", "माहिया", "त्रिवेणी", "भजन / स्तुति", "गद्यकाव्य", "बाल साहित्य", "कहानी", "लघुकथा", "लेख / निबंध", "संस्मरण", "यात्रा वृत्तांत", "जीवनी", "समीक्षा", "व्यंग्य", "एकांकी / नाटक"],
   socials: {
     facebook: "https://www.facebook.com/KavyaChaupal",
@@ -11742,11 +11742,29 @@ var DEFAULT_ADMINS = [
   { id: "admin_sunita", name: "डॉ० सुनीता आजमगढ़ी", designation: "संयोजिका (मासिक काव्य गोष्ठी)", city: "आजमगढ़, उत्तर प्रदेश", role: "मासिक काव्य गोष्ठी एवं सजीव कवि सम्मेलन संयोजन", photo: "", bio: "काव्य चौपाल के नियमित साहित्यिक आयोजनों एवं कवि सम्मेलनों के समन्वय और संवर्धन में समर्पित साहित्यकार।", order: 3 }
 ];
 
-var DEFAULT_POEMS = [
-  { id: "poem_rahul_1", title: "प्राण लेकर आ गये तुम", poet: "राहुल द्विवेदी 'स्मित'", genre: "गीत", mood: "प्रेम व श्रृंगार", bhavImage: "", createdAt: 1732500003000, content: "साँझ की मैं देहरी पर प्राण देकर जा रहा था\nरात्रि के सूने प्रहर में प्राण लेकर आ गये तुम ।." },
-  { id: "poem_rahul_2", title: "दीप बन कर जल चलो", poet: "राहुल द्विवेदी 'स्मित'", genre: "दोहा", mood: "प्रेरणा व दर्शन", bhavImage: "", createdAt: 1732500002000, content: "तिमिर घना है पथ कठिन, फिर भी रख विश्वास।\nएक अकेला दीप भी, कर देता उजियास।." },
-  { id: "poem_dheeraj_1", title: "समय की पगडंडी", poet: "धीरज श्रीवास्तव", genre: "गीत", mood: "प्रेरणा व दर्शन", bhavImage: "", createdAt: 1732500001000, content: "धूप-छाँव के इस आँगन में, गीत नया इक गाना है,\nहर उलझन के पार क्षितिज पर, सूरज नया उगाना है." }
-];
+// [v294 ZERO-DEMO-RESURRECTION]: Never fabricate or re-inject dummy/truncated demo poems under real poets' names!
+var DEFAULT_POEMS = [];
+var KC_DELETED_POEMS_LS_KEY = "kc_deleted_poem_ids_v1";
+function kcGetDeletedPoemMap() {
+  try {
+    var raw = JSON.parse(localStorage.getItem(KC_DELETED_POEMS_LS_KEY) || "{}") || {};
+    var now = Date.now(), out = {};
+    Object.keys(raw).forEach(function(k) {
+      if (k && (now - Number(raw[k] || 0)) < 604800000) out[k] = Number(raw[k]);
+    });
+    window.__KC_DELETED_POEM_IDS__ = out;
+    return out;
+  } catch (e) { return window.__KC_DELETED_POEM_IDS__ || {}; }
+}
+function kcMarkPoemDeletedLocally(pid) {
+  if (!pid) return;
+  try {
+    var m = kcGetDeletedPoemMap();
+    m[String(pid)] = Date.now();
+    window.__KC_DELETED_POEM_IDS__ = m;
+    localStorage.setItem(KC_DELETED_POEMS_LS_KEY, JSON.stringify(m));
+  } catch (e) {}
+}
 
 var DEFAULT_EVENTS = [
   { id: "evt_1", title: "काव्य चौपाल — मासिक सजीव काव्य गोष्ठी", date: "आगामी रविवार", time: "सायं 7:00 बजे", platform: "काव्य चौपाल फ़ेसबुक एवं यूट्यूब लाइव", host: "संयोजन: काव्य चौपाल प्रबन्धकीय मण्डल", status: "आगामी", description: "देश के विभिन्न अंचलों से आमंत्रित रचनाकारों की स्वरचित काव्य प्रस्तुतियों के साथ साहित्यिक संध्या।", link: "https://youtube.com/@kavyachaupal", poster: "", createdAt: 1732500002000 },
@@ -11898,7 +11916,8 @@ window.kcDedupeListById = kcDedupeListById;
 var cached = safeParseJson(window.kcSafeGetLS(LS_KEY, "null"), null);
 if (cached) {
   if (cached.settings) state.settings = Object.assign({}, DEFAULT_SETTINGS, cached.settings, { socials: Object.assign({}, DEFAULT_SETTINGS.socials, cached.settings.socials || {}) });
-  if (Array.isArray(cached.poems) && cached.poems.length) state.poems = kcDedupeListById(cached.poems);
+  var _bootDelPm = kcGetDeletedPoemMap();
+  if (Array.isArray(cached.poems) && cached.poems.length) state.poems = kcDedupeListById(cached.poems).filter(function(x) { return x && x.id && !_bootDelPm[x.id]; });
   if (Array.isArray(cached.poets) && cached.poets.length) state.poets = kcDedupeListById(cached.poets);
   if (Array.isArray(cached.admins) && cached.admins.length) state.admins = cached.admins;
   if (Array.isArray(cached.events) && cached.events.length) state.events = cached.events;
@@ -12023,8 +12042,10 @@ function kcHydrateFullCatalogFromIdb() {
       var rPt = st.get("poets");
       tx.oncomplete = function() {
         var changed = false;
-        if (Array.isArray(rP.result) && rP.result.length > (state.poems ? state.poems.length : 0)) {
-          state.poems = kcDedupeListById((state.poems || []).concat(rP.result));
+        var _delPmIdb = kcGetDeletedPoemMap();
+        var _cleanIdbP = Array.isArray(rP.result) ? rP.result.filter(function(x) { return x && x.id && !_delPmIdb[x.id]; }) : [];
+        if (_cleanIdbP.length > (state.poems ? state.poems.length : 0)) {
+          state.poems = kcDedupeListById((state.poems || []).concat(_cleanIdbP)).filter(function(x) { return x && x.id && !_delPmIdb[x.id]; });
           state.poems.sort(function(a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); });
           changed = true;
         }
@@ -12362,6 +12383,10 @@ function initFirebaseSync() {
     }
     // [Zero-Duplicate Map Merge] NEVER let stale Edge Cache wipe local saves (incl. comments!) AND NEVER shift array indices!
     if (stateKey === "poems" || stateKey === "poets" || stateKey === "pendingPoems" || stateKey === "pendingPoets" || stateKey === "comments") {
+      if (stateKey === "poems") {
+        var _delPmMap = kcGetDeletedPoemMap();
+        arr = arr.filter(function(x) { return x && x.id && !_delPmMap[x.id]; });
+      }
       if (stateKey === "comments" && Array.isArray(state.comments) && state.comments.length) {
         var _delCmtMap = window.__KC_DELETED_COMMENT_IDS__ || {};
         var _nowCmtM = Date.now();
@@ -13186,7 +13211,7 @@ function seedInitialCloudData() {
     var rootRef = db.collection(ROOT_COL);
     batch.set(rootRef.doc("settings"), state.settings);
     batch.set(rootRef.doc("competition"), state.competition);
-    state.poems.forEach(function(p) { batch.set(rootRef.doc("poems").collection("items").doc(p.id), p); });
+    // [v294] Never re-seed demo poems into live Firestore!
     state.poets.forEach(function(p) { batch.set(rootRef.doc("poets").collection("items").doc(p.id), p); });
     state.admins.forEach(function(a, idx) { batch.set(rootRef.doc("admins").collection("items").doc(a.id), Object.assign({}, a, { order: idx + 1 })); });
     state.events.forEach(function(e) { batch.set(rootRef.doc("events").collection("items").doc(e.id), e); });
@@ -13525,6 +13550,12 @@ window.kcClearRecentLocalSave = function(section, id) {
 };
 
 function cloudSaveDoc(section, id, data) {
+  if (section === "poems" && id) {
+    try {
+      var _dmCl = kcGetDeletedPoemMap();
+      if (_dmCl[String(id)]) { delete _dmCl[String(id)]; window.__KC_DELETED_POEM_IDS__ = _dmCl; localStorage.setItem(KC_DELETED_POEMS_LS_KEY, JSON.stringify(_dmCl)); }
+    } catch (eClDm) {}
+  }
   if (window.KC_LIFECYCLE && typeof window.KC_LIFECYCLE.emit === "function") {
     window.KC_LIFECYCLE.emit("cloudSaveDoc:before", { section: section, id: id, data: data });
   }
@@ -13633,8 +13664,9 @@ function kcTryAdminWorkerDeleteDoc(section, id) {
 function cloudDeleteDoc(section, id) {
   // [v153 ZERO-GHOST-RESURRECTION]: Clear 24h local save + retry queue immediately on delete/approve/reject!
   if (section === "comments" && id) { window.__KC_DELETED_COMMENT_IDS__ = window.__KC_DELETED_COMMENT_IDS__ || {}; window.__KC_DELETED_COMMENT_IDS__[id] = Date.now(); }
+  if (section === "poems" && id) kcMarkPoemDeletedLocally(id);
   if (typeof window.kcClearRecentLocalSave === "function") window.kcClearRecentLocalSave(section, id);
-  saveLocalCache();
+  saveLocalCache(section === "poems" || section === "poets" || section === "videos");
   if (!db) return kcTryAdminWorkerDeleteDoc(section, id);
   var delP = new Promise(function(resolve, reject) {
     var done = false;
@@ -13654,6 +13686,7 @@ function cloudDeleteDoc(section, id) {
 }
 
 window.kcTryDeleteOwnPoemViaWorker = function(id) {
+  if (id) kcMarkPoemDeletedLocally(id);
   try {
     if (!window.auth || !auth.currentUser || typeof auth.currentUser.getIdToken !== "function") return Promise.resolve(false);
     var base = (typeof kcGetEdgeBaseUrl === "function") ? kcGetEdgeBaseUrl() : "https://kavya-chaupal-push.ashmitdwivedi01.workers.dev";
@@ -23988,7 +24021,11 @@ function deletePoem(id) {
     renderAll();
     if (typeof renderKavyaKoshTab === "function") try { renderKavyaKoshTab(); } catch (e) {}
     if (typeof renderAdminStudio === "function" && document.getElementById("admin-modal") && document.getElementById("admin-modal").classList.contains("open")) renderAdminStudio();
-    cloudDeleteDoc("poems", id).then(function() {
+    cloudDeleteDoc("poems", id).then(function(okDel) {
+      if (okDel === false) {
+        if (typeof showToast === "function") showToast("⚠️ क्लाउड से हटाने में त्रुटि — कृपया एडमिन लॉगिन व इंटरनेट जाँचकर पुनः प्रयास करें");
+        return;
+      }
       if (typeof showToast === "function") showToast("🗑️ रचना स्थायी रूप से हटाई गई ✓");
       renderAll();
     }).catch(function() { if (typeof showToast === "function") showToast("⚠️ क्लाउड से हटाने में त्रुटि"); });

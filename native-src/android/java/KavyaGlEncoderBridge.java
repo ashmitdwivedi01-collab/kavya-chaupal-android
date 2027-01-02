@@ -57,6 +57,7 @@ public class KavyaGlEncoderBridge {
         "uniform float uBeautyLevel;\n" +
         "uniform int uAutoLight;\n" +
         "uniform int uIsUltraRes;\n" +
+        "uniform int uIsPreview;\n" +     // [v295 ZERO-STUTTER 30FPS DUAL-SURFACE BUDGET]: Encoder gets 100% max quality; preview while recording uses half taps!
         "uniform float uDehazeLevel;\n" + // [v284 SUNLIGHT ANTI-GLARE & VEILING-HAZE REMOVAL]
         "uniform float uBokehLevel;\n" +  // [v284 CINEMA PORTRAIT BOKEH (12-TAP VOGEL DISC)]
         "uniform vec4 uFaceRect;\n" +     // (cx, cy, rw, rh) smoothed upright face box
@@ -67,160 +68,192 @@ public class KavyaGlEncoderBridge {
         "  vec3 lumaW = vec3(0.299, 0.587, 0.114);\n" +
         "  // [v288 IMMUTABLE RAW LUMA]: Keeps raw sensor luma separate from dehazed luma so sharpening & bokeh edge-protection have ZERO flat-surface bias!\n" +
         "  float rawLc = dot(c, lumaW);\n" +
-        "  // [v101] Calibrated Indoor LED + Daylight Indian Skin-Tone Mask (rejects white walls, blue/green clothes & dark hair!)\n" +
-        "  float isSkin = smoothstep(0.005, 0.052, c.r - c.g) * smoothstep(0.008, 0.082, c.r - c.b) * smoothstep(0.10, 0.24, rawLc) * (1.0 - smoothstep(0.86, 0.97, rawLc));\n" +
-        "  // [v289 BEAUTY-BEFORE-DEHAZE PIPELINE]: Smooths raw skin FIRST so Beauty NEVER overwrites Sunlight Anti-Glare on face!\n" +
-        "  if (uBeautyLevel > 0.05 && isSkin > 0.03) {\n" +
-        "    vec2 step1 = uTexelSize * (uIsUltraRes == 1 ? 3.8 : 2.0) * 1.25;\n" +
-        "    vec3 n1 = texture2D(sTexture, vTexCoord + vec2(0.0, step1.y)).rgb;\n" +
-        "    vec3 s1 = texture2D(sTexture, vTexCoord - vec2(0.0, step1.y)).rgb;\n" +
-        "    vec3 e1 = texture2D(sTexture, vTexCoord + vec2(step1.x, 0.0)).rgb;\n" +
-        "    vec3 w1 = texture2D(sTexture, vTexCoord - vec2(step1.x, 0.0)).rgb;\n" +
-        "    float wn1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - n1, lumaW)));\n" +
-        "    float ws1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - s1, lumaW)));\n" +
-        "    float we1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - e1, lumaW)));\n" +
-        "    float ww1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - w1, lumaW)));\n" +
-        "    float wSum = 1.0 + wn1 + ws1 + we1 + ww1;\n" +
-        "    vec3 bAcc = c + n1 * wn1 + s1 * ws1 + e1 * we1 + w1 * ww1;\n" +
-        "    if (uIsUltraRes == 0) {\n" +
-        "      vec2 step2 = uTexelSize * 3.2;\n" +
-        "      vec3 d1 = texture2D(sTexture, vTexCoord + vec2(step2.x, step2.y)).rgb;\n" +
-        "      vec3 d2 = texture2D(sTexture, vTexCoord + vec2(-step2.x, step2.y)).rgb;\n" +
-        "      vec3 d3 = texture2D(sTexture, vTexCoord + vec2(step2.x, -step2.y)).rgb;\n" +
-        "      vec3 d4 = texture2D(sTexture, vTexCoord + vec2(-step2.x, -step2.y)).rgb;\n" +
-        "      float wd1 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d1, lumaW)))) * 0.85;\n" +
-        "      float wd2 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d2, lumaW)))) * 0.85;\n" +
-        "      float wd3 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d3, lumaW)))) * 0.85;\n" +
-        "      float wd4 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d4, lumaW)))) * 0.85;\n" +
-        "      wSum += wd1 + wd2 + wd3 + wd4;\n" +
-        "      bAcc += d1 * wd1 + d2 * wd2 + d3 * wd3 + d4 * wd4;\n" +
-        "    }\n" +
-        "    vec3 bAvg = bAcc / wSum;\n" +
-        "    col = mix(col, bAvg, clamp(isSkin * uBeautyLevel * 0.94, 0.0, 0.92));\n" +
-        "    col += vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel * (1.0 - rawLc * 0.65);\n" +
-        "    col = mix(col, col * vec3(1.022, 1.006, 0.992), isSkin * uBeautyLevel * 0.35);\n" +
-        "  }\n" +
-        "  // Skin-Masked Micro-Sharpening (pure rawLc vs raw neighbors -> zero flat-surface halo!)\n" +
-        "  if (uIsUltraRes == 0 && uSharpStrength > 0.01) {\n" +
-        "    vec2 sStep = uTexelSize * 1.15;\n" +
-        "    vec3 sn = texture2D(sTexture, vTexCoord + vec2(0.0, sStep.y)).rgb;\n" +
-        "    vec3 ss = texture2D(sTexture, vTexCoord - vec2(0.0, sStep.y)).rgb;\n" +
-        "    vec3 se = texture2D(sTexture, vTexCoord + vec2(sStep.x, 0.0)).rgb;\n" +
-        "    vec3 sw = texture2D(sTexture, vTexCoord - vec2(sStep.x, 0.0)).rgb;\n" +
-        "    vec3 avg4 = (sn + ss + se + sw) * 0.25;\n" +
-        "    float detail = rawLc - dot(avg4, lumaW);\n" +
-        "    float nonSkinMask = 1.0 - (isSkin * 0.88);\n" +
-        "    float delta = sign(detail) * max(0.0, abs(detail) - 0.010) * uSharpStrength * nonSkinMask * 0.90;\n" +
-        "    col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
-        "  }\n" +
-        "  // [v284 SUNLIGHT ANTI-GLARE & BACKLIT VEIL DE-HAZE]: Uniformly dehazes smoothed skin, hair & background!\n" +
-        "  float savedAmbLuma = 0.0;\n" +
-        "  if (uDehazeLevel > 0.02) {\n" +
-        "    vec2 dStp = uTexelSize * (uIsUltraRes == 1 ? 14.0 : 8.5);\n" +
-        "    vec3 g1 = texture2D(sTexture, vTexCoord + vec2( dStp.x,  dStp.y)).rgb;\n" +
-        "    vec3 g2 = texture2D(sTexture, vTexCoord + vec2(-dStp.x,  dStp.y)).rgb;\n" +
-        "    vec3 g3 = texture2D(sTexture, vTexCoord + vec2( dStp.x, -dStp.y)).rgb;\n" +
-        "    vec3 g4 = texture2D(sTexture, vTexCoord + vec2(-dStp.x, -dStp.y)).rgb;\n" +
-        "    savedAmbLuma = dot((g1 + g2 + g3 + g4) * 0.25, lumaW);\n" +
-        "    float minCh = min(col.r, min(col.g, col.b));\n" +
-        "    float hazeTrigger = smoothstep(0.26, 0.72, savedAmbLuma) * smoothstep(0.06, 0.34, minCh);\n" +
-        "    float veilSub = clamp(hazeTrigger * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
-        "    col = max(vec3(0.0), (col - vec3(veilSub)) / max(0.76, 1.0 - veilSub));\n" +
-        "    float dlum = dot(col, lumaW);\n" +
-        "    float faceLiftMask = smoothstep(0.04, 0.18, dlum) * (1.0 - smoothstep(0.28, 0.64, dlum));\n" +
-        "    col += (col - col * col) * (0.24 * faceLiftMask * uDehazeLevel);\n" +
-        "    vec3 aces = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);\n" +
-        "    float hiMask = smoothstep(0.58, 0.94, dlum);\n" +
-        "    col = mix(col, aces, hiMask * 0.42 * uDehazeLevel);\n" +
-        "    float mxC = max(col.r, max(col.g, col.b));\n" +
-        "    float mnC = min(col.r, min(col.g, col.b));\n" +
-        "    float satNow = mxC - mnC;\n" +
-        "    float vibGain = 1.0 + (1.0 - clamp(satNow * 2.2, 0.0, 1.0)) * 0.15 * uDehazeLevel;\n" +
-        "    col = mix(vec3(dot(col, lumaW)), col, vibGain);\n" +
-        "  }\n" +
-        "  // Adaptive Low-Light Face Lift (works in ALL modes including Stock when user toggles Auto-Light ON!)\n" +
-        "  if (uAutoLight == 1) {\n" +
-        "    float lum = dot(col, lumaW);\n" +
-        "    float shadowMask = 1.0 - smoothstep(0.16, 0.62, lum);\n" +
-        "    col = col + (col - col * col) * (0.28 * shadowMask);\n" +
-        "  }\n" +
-        "  // Filmic Soft-Knee Highlight Protection above 0.76 (zero blown white lights!)\n" +
-        "  if (uFilterMode != 3 || uAutoLight == 1 || uBeautyLevel > 0.05) {\n" +
-        "    vec3 hiOver = max(vec3(0.0), col - vec3(0.76));\n" +
-        "    col = col - hiOver + (hiOver / (vec3(1.0) + hiOver * 1.45));\n" +
-        "  }\n" +
-        "  if (uFilterMode == 0) {\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.08);\n" +
-        "    col.r *= 1.015;\n" +
-        "  } else if (uFilterMode == 1) {\n" +
-        "    col = col + (col - col * col) * 0.16;\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.09);\n" +
-        "    col.r *= 1.032; col.g *= 1.010; col.b *= 0.985;\n" +
-        "  } else if (uFilterMode == 2) {\n" +
-        "    col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);\n" +
-        "    float l = dot(col, lumaW);\n" +
-        "    col = mix(vec3(l), col, 1.12);\n" +
-        "    col.r *= 1.035; col.b *= 0.945;\n" +
-        "  }\n" +
-        "  // [v284 TRUE CINEMA PORTRAIT BOKEH] + [v289 TONE-MATCHED BOKEH]: Applies matching Dehaze/AutoLight/ColorFilter to bokehCol (0 extra texture reads!)\n" +
+        "  // [v295 EARLY-BRANCH BOKEH MASK]: Computes fgMask BEFORE Denoise/Beauty/Sharpen so pure background skips 16-20 wasted OES texture fetches!\n" +
+        "  float fgMask = 1.0;\n" +
+        "  float bgAmt = 0.0;\n" +
         "  if (uBokehLevel > 0.02) {\n" +
         "    vec2 dh = (vScreenUv - uFaceRect.xy) / vec2(max(0.08, uFaceRect.z * 1.32), max(0.08, uFaceRect.w * 1.48));\n" +
         "    float headMask = 1.0 - smoothstep(0.76, 1.38, length(dh));\n" +
         "    vec2 bodyCtr = vec2(uFaceRect.x, uFaceRect.y + uFaceRect.w * 2.15);\n" +
         "    vec2 db = (vScreenUv - bodyCtr) / vec2(max(0.14, uFaceRect.z * 2.48), max(0.14, uFaceRect.w * 2.40));\n" +
         "    float bodyMask = 1.0 - smoothstep(0.72, 1.32, length(db));\n" +
-        "    float fgMask = clamp(max(headMask, bodyMask), 0.0, 1.0);\n" +
-        "    if (fgMask < 0.96) {\n" +
-        "      float bgAmt = (1.0 - fgMask) * uBokehLevel;\n" +
-        "      float maxRad = (uIsUltraRes == 1 ? 15.0 : 10.5) * bgAmt;\n" +
-        "      vec3 bSum = c;\n" +
-        "      float wTot = 1.0;\n" +
-        "      // [v291 4K-30FPS ADAPTIVE BOKEH TAPS]: Full 12-tap Vogel disc at 1080p, smooth 8-tap at 4K UHD (33% less 4K GPU load!)\n" +
-        "      float bDen = (uIsUltraRes == 1) ? 8.0 : 12.0;\n" +
-        "      for (int bi = 1; bi <= 12; bi++) {\n" +
-        "        if (uIsUltraRes == 1 && bi > 8) break;\n" +
-        "        float fk = float(bi);\n" +
-        "        float ang = fk * 2.3999632;\n" +
-        "        float rk = sqrt(fk / bDen) * maxRad;\n" +
-        "        vec2 off = vec2(cos(ang), sin(ang)) * rk * uTexelSize;\n" +
-        "        vec3 smp = texture2D(sTexture, vTexCoord + off).rgb;\n" +
-        "        float sLum = dot(smp, lumaW);\n" +
-        "        float orbW = 1.0 + 0.50 * pow(max(0.001, clamp(sLum, 0.0, 1.0)), 2.4);\n" +
-        "        float edgeW = (fgMask > 0.18) ? (1.0 - 0.55 * smoothstep(0.28, 0.65, abs(sLum - rawLc))) : 1.0;\n" +
-        "        float w = orbW * edgeW;\n" +
-        "        bSum += smp * w;\n" +
-        "        wTot += w;\n" +
+        "    fgMask = clamp(max(headMask, bodyMask), 0.0, 1.0);\n" +
+        "    bgAmt = (1.0 - fgMask) * uBokehLevel;\n" +
+        "  }\n" +
+        "  bool pureBokehBg = (uBokehLevel > 0.02 && fgMask < 0.05 && bgAmt > 0.84);\n" +
+        "  float savedAmbLuma = rawLc;\n" +
+        "  if (!pureBokehBg) {\n" +
+        "    // [v101] Calibrated Indoor LED + Daylight Indian Skin-Tone Mask (rejects white walls, blue/green clothes & dark hair!)\n" +
+        "    float isSkin = smoothstep(0.005, 0.052, c.r - c.g) * smoothstep(0.008, 0.082, c.r - c.b) * smoothstep(0.10, 0.24, rawLc) * (1.0 - smoothstep(0.86, 0.97, rawLc));\n" +
+        "    // [v294 GPU SHADOW-ADAPTIVE EDGE-PRESERVING DENOISER] + [v296 SMOOTH-SKIN-FEATHER]: Zero cheek/jaw contour seam when Beauty is ON!\n" +
+        "    if (uIsUltraRes == 0 && uIsPreview == 0) {\n" +
+        "      float darkNoiseW = (1.0 - smoothstep(0.26, 0.66, rawLc)) * (1.0 - smoothstep(0.20, 0.65, isSkin * uBeautyLevel));\n" +
+        "      if (darkNoiseW > 0.03) {\n" +
+        "        vec2 dnStep = uTexelSize * 1.35;\n" +
+        "        vec3 dn1 = texture2D(sTexture, vTexCoord + vec2(0.0, dnStep.y)).rgb;\n" +
+        "        vec3 dn2 = texture2D(sTexture, vTexCoord - vec2(0.0, dnStep.y)).rgb;\n" +
+        "        vec3 dn3 = texture2D(sTexture, vTexCoord + vec2(dnStep.x, 0.0)).rgb;\n" +
+        "        vec3 dn4 = texture2D(sTexture, vTexCoord - vec2(dnStep.x, 0.0)).rgb;\n" +
+        "        float wdn1 = 1.0 - smoothstep(0.022, 0.095, length(c - dn1));\n" +
+        "        float wdn2 = 1.0 - smoothstep(0.022, 0.095, length(c - dn2));\n" +
+        "        float wdn3 = 1.0 - smoothstep(0.022, 0.095, length(c - dn3));\n" +
+        "        float wdn4 = 1.0 - smoothstep(0.022, 0.095, length(c - dn4));\n" +
+        "        vec3 dnAvg = (c + dn1 * wdn1 + dn2 * wdn2 + dn3 * wdn3 + dn4 * wdn4) / (1.0 + wdn1 + wdn2 + wdn3 + wdn4);\n" +
+        "        col = mix(col, dnAvg, darkNoiseW * 0.78);\n" +
         "      }\n" +
-        "      vec3 bokehCol = bSum / wTot;\n" +
-        "      if (uDehazeLevel > 0.02) {\n" +
-        "        float bMin = min(bokehCol.r, min(bokehCol.g, bokehCol.b));\n" +
-        "        float bTrig = smoothstep(0.26, 0.72, savedAmbLuma) * smoothstep(0.06, 0.34, bMin);\n" +
-        "        float bVeil = clamp(bTrig * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
-        "        bokehCol = max(vec3(0.0), (bokehCol - vec3(bVeil)) / max(0.76, 1.0 - bVeil));\n" +
-        "        float bdl = dot(bokehCol, lumaW);\n" +
-        "        vec3 bAces = clamp((bokehCol * (2.51 * bokehCol + 0.03)) / (bokehCol * (2.43 * bokehCol + 0.59) + 0.14), 0.0, 1.0);\n" +
-        "        bokehCol = mix(bokehCol, bAces, smoothstep(0.58, 0.94, bdl) * 0.42 * uDehazeLevel);\n" +
-        "      }\n" +
-        "      if (uAutoLight == 1) {\n" +
-        "        float bLum = dot(bokehCol, lumaW);\n" +
-        "        bokehCol += (bokehCol - bokehCol * bokehCol) * (0.24 * (1.0 - smoothstep(0.16, 0.62, bLum)));\n" +
-        "      }\n" +
-        "      if (uFilterMode == 0) {\n" +
-        "        bokehCol = mix(bokehCol, bokehCol * bokehCol * (3.0 - 2.0 * bokehCol), 0.12);\n" +
-        "        bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.08); bokehCol.r *= 1.015;\n" +
-        "      } else if (uFilterMode == 1) {\n" +
-        "        bokehCol += (bokehCol - bokehCol * bokehCol) * 0.16;\n" +
-        "        bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.09); bokehCol.r *= 1.032; bokehCol.g *= 1.010; bokehCol.b *= 0.985;\n" +
-        "      } else if (uFilterMode == 2) {\n" +
-        "        bokehCol = mix(bokehCol, bokehCol * bokehCol * (3.0 - 2.0 * bokehCol), 0.22);\n" +
-        "        bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.12); bokehCol.r *= 1.035; bokehCol.b *= 0.945;\n" +
-        "      }\n" +
-        "      col = mix(col, bokehCol, smoothstep(0.02, 0.85, bgAmt));\n" +
-        "      col *= (1.0 - 0.13 * bgAmt);\n" +
         "    }\n" +
+        "    // [v289 BEAUTY-BEFORE-DEHAZE PIPELINE]: Smooths raw skin FIRST so Beauty NEVER overwrites Sunlight Anti-Glare on face!\n" +
+        "    if (uBeautyLevel > 0.05 && isSkin > 0.03) {\n" +
+        "      vec2 step1 = uTexelSize * (uIsUltraRes == 1 ? 3.8 : 2.0) * 1.25;\n" +
+        "      vec3 n1 = texture2D(sTexture, vTexCoord + vec2(0.0, step1.y)).rgb;\n" +
+        "      vec3 s1 = texture2D(sTexture, vTexCoord - vec2(0.0, step1.y)).rgb;\n" +
+        "      vec3 e1 = texture2D(sTexture, vTexCoord + vec2(step1.x, 0.0)).rgb;\n" +
+        "      vec3 w1 = texture2D(sTexture, vTexCoord - vec2(step1.x, 0.0)).rgb;\n" +
+        "      float wn1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - n1, lumaW)));\n" +
+        "      float ws1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - s1, lumaW)));\n" +
+        "      float we1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - e1, lumaW)));\n" +
+        "      float ww1 = 1.0 - smoothstep(0.04, 0.19, abs(dot(c - w1, lumaW)));\n" +
+        "      float wSum = 1.0 + wn1 + ws1 + we1 + ww1;\n" +
+        "      vec3 bAcc = c + n1 * wn1 + s1 * ws1 + e1 * we1 + w1 * ww1;\n" +
+        "      if (uIsUltraRes == 0 && uIsPreview == 0) {\n" +
+        "        vec2 step2 = uTexelSize * 3.2;\n" +
+        "        vec3 d1 = texture2D(sTexture, vTexCoord + vec2(step2.x, step2.y)).rgb;\n" +
+        "        vec3 d2 = texture2D(sTexture, vTexCoord + vec2(-step2.x, step2.y)).rgb;\n" +
+        "        vec3 d3 = texture2D(sTexture, vTexCoord + vec2(step2.x, -step2.y)).rgb;\n" +
+        "        vec3 d4 = texture2D(sTexture, vTexCoord + vec2(-step2.x, -step2.y)).rgb;\n" +
+        "        float wd1 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d1, lumaW)))) * 0.85;\n" +
+        "        float wd2 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d2, lumaW)))) * 0.85;\n" +
+        "        float wd3 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d3, lumaW)))) * 0.85;\n" +
+        "        float wd4 = (1.0 - smoothstep(0.04, 0.18, abs(dot(c - d4, lumaW)))) * 0.85;\n" +
+        "        wSum += wd1 + wd2 + wd3 + wd4;\n" +
+        "        bAcc += d1 * wd1 + d2 * wd2 + d3 * wd3 + d4 * wd4;\n" +
+        "      }\n" +
+        "      vec3 bAvg = bAcc / wSum;\n" +
+        "      col = mix(col, bAvg, clamp(isSkin * uBeautyLevel * 0.94, 0.0, 0.92));\n" +
+        "      col += vec3(0.055, 0.042, 0.030) * isSkin * uBeautyLevel * (1.0 - rawLc * 0.65);\n" +
+        "      col = mix(col, col * vec3(1.022, 1.006, 0.992), isSkin * uBeautyLevel * 0.35);\n" +
+        "    }\n" +
+        "    // Skin-Masked Micro-Sharpening (pure rawLc vs raw neighbors -> zero flat-surface halo!)\n" +
+        "    if (uIsUltraRes == 0 && uSharpStrength > 0.01) {\n" +
+        "      vec2 sStep = uTexelSize * 1.15;\n" +
+        "      vec3 sn = texture2D(sTexture, vTexCoord + vec2(0.0, sStep.y)).rgb;\n" +
+        "      vec3 ss = texture2D(sTexture, vTexCoord - vec2(0.0, sStep.y)).rgb;\n" +
+        "      vec3 se = texture2D(sTexture, vTexCoord + vec2(sStep.x, 0.0)).rgb;\n" +
+        "      vec3 sw = texture2D(sTexture, vTexCoord - vec2(sStep.x, 0.0)).rgb;\n" +
+        "      vec3 avg4 = (sn + ss + se + sw) * 0.25;\n" +
+        "      float detail = rawLc - dot(avg4, lumaW);\n" +
+        "      float nonSkinMask = 1.0 - (isSkin * 0.88);\n" +
+        "      // [v294 NOISE-PROOF SHARPENING]: High 0.032 deadzone + bright-luma gate so shadows/ISO grain are NEVER sharpened!\n" +
+        "      float brightGate = smoothstep(0.18, 0.42, rawLc);\n" +
+        "      float delta = sign(detail) * max(0.0, abs(detail) - 0.032) * uSharpStrength * nonSkinMask * brightGate * 0.85;\n" +
+        "      col = clamp(col + vec3(delta), 0.0, 1.0);\n" +
+        "    }\n" +
+        "    // [v284 SUNLIGHT ANTI-GLARE & BACKLIT VEIL DE-HAZE]: Uniformly dehazes smoothed skin, hair & background!\n" +
+        "    if (uDehazeLevel > 0.02) {\n" +
+        "      vec2 dStp = uTexelSize * (uIsUltraRes == 1 ? 14.0 : 8.5);\n" +
+        "      vec3 g1 = texture2D(sTexture, vTexCoord + vec2( dStp.x,  dStp.y)).rgb;\n" +
+        "      vec3 g2 = texture2D(sTexture, vTexCoord + vec2(-dStp.x,  dStp.y)).rgb;\n" +
+        "      vec3 g3 = texture2D(sTexture, vTexCoord + vec2( dStp.x, -dStp.y)).rgb;\n" +
+        "      vec3 g4 = texture2D(sTexture, vTexCoord + vec2(-dStp.x, -dStp.y)).rgb;\n" +
+        "      savedAmbLuma = dot((g1 + g2 + g3 + g4) * 0.25, lumaW);\n" +
+        "      // [v294 SUNLIGHT-ONLY DEHAZE GATE]: Stays 100% dormant in dim indoor rooms (zero shadow/chroma grain amplification!) & engages smoothly under sunlit glare!\n" +
+        "      float sunGate = smoothstep(0.46, 0.72, savedAmbLuma);\n" +
+        "      if (sunGate > 0.01) {\n" +
+        "        float minCh = min(col.r, min(col.g, col.b));\n" +
+        "        float hazeTrigger = sunGate * smoothstep(0.10, 0.36, minCh);\n" +
+        "        float veilSub = clamp(hazeTrigger * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
+        "        col = max(vec3(0.0), (col - vec3(veilSub)) / max(0.76, 1.0 - veilSub));\n" +
+        "        float dlum = dot(col, lumaW);\n" +
+        "        float faceLiftMask = smoothstep(0.06, 0.20, dlum) * (1.0 - smoothstep(0.30, 0.64, dlum));\n" +
+        "        col += (col - col * col) * (0.22 * faceLiftMask * sunGate * uDehazeLevel);\n" +
+        "        vec3 aces = clamp((col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14), 0.0, 1.0);\n" +
+        "        float hiMask = smoothstep(0.58, 0.94, dlum);\n" +
+        "        col = mix(col, aces, hiMask * 0.42 * sunGate * uDehazeLevel);\n" +
+        "        float mxC = max(col.r, max(col.g, col.b));\n" +
+        "        float mnC = min(col.r, min(col.g, col.b));\n" +
+        "        float satNow = mxC - mnC;\n" +
+        "        float vibGain = 1.0 + (1.0 - clamp(satNow * 2.2, 0.0, 1.0)) * 0.14 * sunGate * uDehazeLevel;\n" +
+        "        col = mix(vec3(dot(col, lumaW)), col, vibGain);\n" +
+        "      }\n" +
+        "    }\n" +
+        "    // Adaptive Low-Light Face Lift (works in ALL modes including Stock when user toggles Auto-Light ON!)\n" +
+        "    if (uAutoLight == 1) {\n" +
+        "      float lum = dot(col, lumaW);\n" +
+        "      float shadowMask = 1.0 - smoothstep(0.16, 0.62, lum);\n" +
+        "      col = col + (col - col * col) * (0.28 * shadowMask);\n" +
+        "    }\n" +
+        "    // Filmic Soft-Knee Highlight Protection above 0.76 (zero blown white lights!)\n" +
+        "    if (uFilterMode != 3 || uAutoLight == 1 || uBeautyLevel > 0.05) {\n" +
+        "      vec3 hiOver = max(vec3(0.0), col - vec3(0.76));\n" +
+        "      col = col - hiOver + (hiOver / (vec3(1.0) + hiOver * 1.45));\n" +
+        "    }\n" +
+        "    if (uFilterMode == 0) {\n" +
+        "      col = mix(col, col * col * (3.0 - 2.0 * col), 0.12);\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.08);\n" +
+        "      col.r *= 1.015;\n" +
+        "    } else if (uFilterMode == 1) {\n" +
+        "      col = col + (col - col * col) * 0.16;\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.09);\n" +
+        "      col.r *= 1.032; col.g *= 1.010; col.b *= 0.985;\n" +
+        "    } else if (uFilterMode == 2) {\n" +
+        "      col = mix(col, col * col * (3.0 - 2.0 * col), 0.22);\n" +
+        "      float l = dot(col, lumaW);\n" +
+        "      col = mix(vec3(l), col, 1.12);\n" +
+        "      col.r *= 1.035; col.b *= 0.945;\n" +
+        "    }\n" +
+        "  }\n" +
+        "  // [v284 TRUE CINEMA PORTRAIT BOKEH] + [v289 TONE-MATCHED BOKEH]: Encoder gets full 12-tap Vogel disc; active-rec preview uses fast 6-tap!\n" +
+        "  if (uBokehLevel > 0.02 && fgMask < 0.96) {\n" +
+        "    float maxRad = (uIsUltraRes == 1 ? 15.0 : 10.5) * bgAmt;\n" +
+        "    vec3 bSum = c;\n" +
+        "    float wTot = 1.0;\n" +
+        "    // [v291 4K-30FPS ADAPTIVE BOKEH TAPS]: Full 12-tap at 1080p enc, 8-tap at 4K enc, 6-tap on live-rec preview!\n" +
+        "    int bMax = (uIsPreview == 1) ? 6 : ((uIsUltraRes == 1) ? 8 : 12);\n" +
+        "    float bDen = float(bMax);\n" +
+        "    for (int bi = 1; bi <= 12; bi++) {\n" +
+        "      if (bi > bMax) break;\n" +
+        "      float fk = float(bi);\n" +
+        "      float ang = fk * 2.3999632;\n" +
+        "      float rk = sqrt(fk / bDen) * maxRad;\n" +
+        "      vec2 off = vec2(cos(ang), sin(ang)) * rk * uTexelSize;\n" +
+        "      vec3 smp = texture2D(sTexture, vTexCoord + off).rgb;\n" +
+        "      float sLum = dot(smp, lumaW);\n" +
+        "      float orbW = 1.0 + 0.50 * pow(max(0.001, clamp(sLum, 0.0, 1.0)), 2.4);\n" +
+        "      float edgeW = (fgMask > 0.18) ? (1.0 - 0.55 * smoothstep(0.28, 0.65, abs(sLum - rawLc))) : 1.0;\n" +
+        "      float w = orbW * edgeW;\n" +
+        "      bSum += smp * w;\n" +
+        "      wTot += w;\n" +
+        "    }\n" +
+        "    vec3 bokehCol = bSum / wTot;\n" +
+        "    float bkAmb = pureBokehBg ? dot(bokehCol, lumaW) : savedAmbLuma;\n" +
+        "    if (uDehazeLevel > 0.02 && bkAmb > 0.46) {\n" +
+        "      float bSun = smoothstep(0.46, 0.72, bkAmb);\n" +
+        "      float bMin = min(bokehCol.r, min(bokehCol.g, bokehCol.b));\n" +
+        "      float bTrig = bSun * smoothstep(0.10, 0.36, bMin);\n" +
+        "      float bVeil = clamp(bTrig * 0.145 * uDehazeLevel, 0.0, 0.16);\n" +
+        "      bokehCol = max(vec3(0.0), (bokehCol - vec3(bVeil)) / max(0.76, 1.0 - bVeil));\n" +
+        "      float bdl = dot(bokehCol, lumaW);\n" +
+        "      vec3 bAces = clamp((bokehCol * (2.51 * bokehCol + 0.03)) / (bokehCol * (2.43 * bokehCol + 0.59) + 0.14), 0.0, 1.0);\n" +
+        "      bokehCol = mix(bokehCol, bAces, smoothstep(0.58, 0.94, bdl) * 0.42 * bSun * uDehazeLevel);\n" +
+        "    }\n" +
+        "    if (uAutoLight == 1) {\n" +
+        "      float bLum = dot(bokehCol, lumaW);\n" +
+        "      bokehCol += (bokehCol - bokehCol * bokehCol) * (0.24 * (1.0 - smoothstep(0.16, 0.62, bLum)));\n" +
+        "    }\n" +
+        "    if (uFilterMode == 0) {\n" +
+        "      bokehCol = mix(bokehCol, bokehCol * bokehCol * (3.0 - 2.0 * bokehCol), 0.12);\n" +
+        "      bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.08); bokehCol.r *= 1.015;\n" +
+        "    } else if (uFilterMode == 1) {\n" +
+        "      bokehCol += (bokehCol - bokehCol * bokehCol) * 0.16;\n" +
+        "      bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.09); bokehCol.r *= 1.032; bokehCol.g *= 1.010; bokehCol.b *= 0.985;\n" +
+        "    } else if (uFilterMode == 2) {\n" +
+        "      bokehCol = mix(bokehCol, bokehCol * bokehCol * (3.0 - 2.0 * bokehCol), 0.22);\n" +
+        "      bokehCol = mix(vec3(dot(bokehCol, lumaW)), bokehCol, 1.12); bokehCol.r *= 1.035; bokehCol.b *= 0.945;\n" +
+        "    }\n" +
+        "    col = pureBokehBg ? bokehCol : mix(col, bokehCol, smoothstep(0.02, 0.85, bgAmt));\n" +
+        "    col *= (1.0 - 0.13 * bgAmt);\n" +
         "  }\n" +
         "  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);\n" +
         "}\n";
@@ -261,7 +294,7 @@ public class KavyaGlEncoderBridge {
     private EGLSurface encoderEglSurface = EGL14.EGL_NO_SURFACE;
 
     private int camProgram = 0;
-    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uUprightMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1, uIsUltraResLoc = -1, uDehazeLoc = -1, uBokehLoc = -1, uFaceRectLoc = -1;
+    private int aPosLoc = -1, aTexLoc = -1, uMvpLoc = -1, uUprightMvpLoc = -1, uTexLoc = -1, uFilterLoc = -1, uTexelSizeLoc = -1, uSharpLoc = -1, uBeautyLoc = -1, uAutoLightLoc = -1, uIsUltraResLoc = -1, uIsPreviewLoc = -1, uDehazeLoc = -1, uBokehLoc = -1, uFaceRectLoc = -1;
     private int oesTexId = 0;
 
     private int ovlProgram = 0;
@@ -291,7 +324,7 @@ public class KavyaGlEncoderBridge {
     private volatile int displayRotationDeg = 0;
     private volatile int extraRotationDeg = 0;
     private volatile int filterMode = 3; // 0=Reels HD, 1=Soft Glow, 2=Royal Cinema, 3=Pure Stock Camera
-    private volatile int sharpnessLevel = 1; // 0=off, 1=natural crisp(0.24), 2=high crisp(0.48)
+    private volatile int sharpnessLevel = 0; // 0=off (zero ISO grain boost), 1=natural crisp(0.22), 2=high crisp(0.42)
     private volatile float beautyLevel = 0.0f; // 0.0=off (Pure Stock), 0.50=natural, 0.85=glow
     private volatile boolean autoLightEnabled = false;
     private volatile float dehazeLevel = 0.75f; // [v284] Default ON sunlight anti-glare & veiling-haze protection!
@@ -531,6 +564,7 @@ public class KavyaGlEncoderBridge {
         uBeautyLoc = GLES20.glGetUniformLocation(camProgram, "uBeautyLevel");
         uAutoLightLoc = GLES20.glGetUniformLocation(camProgram, "uAutoLight");
         uIsUltraResLoc = GLES20.glGetUniformLocation(camProgram, "uIsUltraRes");
+        uIsPreviewLoc = GLES20.glGetUniformLocation(camProgram, "uIsPreview");
         uDehazeLoc = GLES20.glGetUniformLocation(camProgram, "uDehazeLevel");
         uBokehLoc = GLES20.glGetUniformLocation(camProgram, "uBokehLevel");
         uFaceRectLoc = GLES20.glGetUniformLocation(camProgram, "uFaceRect");
@@ -641,13 +675,13 @@ public class KavyaGlEncoderBridge {
             uploadPendingOverlayIfAny();
 
             if (previewEglSurface != EGL14.EGL_NO_SURFACE) {
-                renderScene(previewW, previewH, false, false);
+                renderScene(previewW, previewH, false, false, encodingActive);
                 EGL14.eglSwapBuffers(eglDisplay, previewEglSurface);
             }
 
             if (encodingActive && encoderEglSurface != EGL14.EGL_NO_SURFACE) {
                 EGL14.eglMakeCurrent(eglDisplay, encoderEglSurface, encoderEglSurface, eglContext);
-                renderScene(encoderW, encoderH, isFrontCam && mirrorBroadcastOverride, encoderPortraitRotate90);
+                renderScene(encoderW, encoderH, isFrontCam && mirrorBroadcastOverride, encoderPortraitRotate90, false);
                 long ptsNs = Math.max(0L, System.nanoTime() - streamStartNs);
                 EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, ptsNs);
                 EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface);
@@ -655,7 +689,7 @@ public class KavyaGlEncoderBridge {
         } catch (Throwable ignored) {}
     }
 
-    private void renderScene(int targetW, int targetH, boolean flipHorizontal, boolean rotate90LandscapeEnc) {
+    private void renderScene(int targetW, int targetH, boolean flipHorizontal, boolean rotate90LandscapeEnc, boolean isLightPreview) {
         GLES20.glViewport(0, 0, targetW, targetH);
         GLES20.glClearColor(0f, 0f, 0f, 1f);
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
@@ -696,12 +730,13 @@ public class KavyaGlEncoderBridge {
         GLES20.glUniform1i(uFilterLoc, filterMode);
         if (uTexelSizeLoc >= 0) GLES20.glUniform2f(uTexelSizeLoc, 1.0f / Math.max(320f, (float) camBufW), 1.0f / Math.max(320f, (float) camBufH));
         if (uSharpLoc >= 0) {
-            float sAmt = (sharpnessLevel == 2 ? 0.48f : (sharpnessLevel == 1 ? 0.24f : 0.0f));
+            float sAmt = (sharpnessLevel == 2 ? 0.42f : (sharpnessLevel == 1 ? 0.22f : 0.0f));
             GLES20.glUniform1f(uSharpLoc, sAmt);
         }
         if (uBeautyLoc >= 0) GLES20.glUniform1f(uBeautyLoc, beautyLevel);
         if (uAutoLightLoc >= 0) GLES20.glUniform1i(uAutoLightLoc, autoLightEnabled ? 1 : 0);
         if (uIsUltraResLoc >= 0) GLES20.glUniform1i(uIsUltraResLoc, ((long) targetW * targetH > 2500000L) ? 1 : 0);
+        if (uIsPreviewLoc >= 0) GLES20.glUniform1i(uIsPreviewLoc, isLightPreview ? 1 : 0);
         if (uDehazeLoc >= 0) GLES20.glUniform1f(uDehazeLoc, dehazeLevel);
         if (uBokehLoc >= 0) GLES20.glUniform1f(uBokehLoc, bokehLevel);
         if (uFaceRectLoc >= 0) GLES20.glUniform4f(uFaceRectLoc, faceCx, faceCy, faceRw, faceRh);
@@ -739,6 +774,11 @@ public class KavyaGlEncoderBridge {
     }
 
     public void release() {
+        releaseSync(0L);
+    }
+
+    // [v295 ZERO-REOPEN-RACE SYNC EGL TEARDOWN]: Background stopThread waits cleanly (up to timeoutMs) for EGL destroy before Activity finish()!
+    public void releaseSync(long timeoutMs) {
         released = true;
         encodingActive = false;
         Bitmap pb = null;
@@ -752,6 +792,7 @@ public class KavyaGlEncoderBridge {
         glHandler = null;
         glThread = null;
         if (h != null) {
+            final CountDownLatch relLatch = (timeoutMs > 0L && Thread.currentThread() != ht) ? new CountDownLatch(1) : null;
             h.post(() -> {
                 try {
                     if (cameraInputSurface != null) { cameraInputSurface.release(); cameraInputSurface = null; }
@@ -772,9 +813,15 @@ public class KavyaGlEncoderBridge {
                         EGL14.eglTerminate(eglDisplay);
                         eglDisplay = EGL14.EGL_NO_DISPLAY;
                     }
-                } catch (Throwable ignored) {}
-                if (ht != null) { try { ht.quitSafely(); } catch (Throwable ignored) {} }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (ht != null) { try { ht.quitSafely(); } catch (Throwable ignoredQ) {} }
+                    if (relLatch != null) relLatch.countDown();
+                }
             });
+            if (relLatch != null) {
+                try { relLatch.await(timeoutMs, TimeUnit.MILLISECONDS); } catch (Throwable ignoredW) {}
+            }
         }
     }
 }

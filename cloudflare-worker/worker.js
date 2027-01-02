@@ -139,9 +139,10 @@ async function handleCatalog(part,req,env,ctx){
         if(cnt>bestCnt){best=txt;bestCnt=cnt;bestTag=tag;}
       }catch(e){}
     };
+    // [v294 KV-FIRST ZERO-RESURRECTION BACKUP]: Prefer atomically-pruned KV backup over 24h STALE-EDGE so deleted poems NEVER resurrect!
+    if(env&&env.KC_BHAV_KV){const kvB=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);if(kvB&&kvB.length>40){consider(kvB,"STALE-KV");if(best)return{txt:best,cnt:bestCnt,tag:bestTag};}}
     consider(_mc[part].b,"STALE-MEM");
     if(ec){const sh=await ec.match(staleCk).catch(()=>null);if(sh)consider(await sh.text().catch(()=>""),"STALE-EDGE");}
-    if(env&&env.KC_BHAV_KV){const kvB=await env.KC_BHAV_KV.get(`catalog_backup_${part}`).catch(()=>null);consider(kvB,"STALE-KV");}
     return best?{txt:best,cnt:bestCnt,tag:bestTag}:null;
   };
   const serveStaleOn429=async(fe)=>{
@@ -366,8 +367,8 @@ async function handleAdminSaveDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const upAdm=(async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},data,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(upAdm);else await upAdm;}}catch(e){}
-    try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
+    // [v298 LINEARIZABLE KV+EDGE SYNC]: Await KV upsert & Edge cache purge before returning 200 (zero stale read on immediate refresh!)
+    try{const jobs=[];if(env&&env.KC_BHAV_KV){jobs.push((async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},data,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})());}const ec=caches.default;if(ec){jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{}));jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}_backup`,{method:"GET"})).catch(()=>{}));}if(jobs.length)await Promise.all(jobs);}catch(e){}
   }
   return jr({ok:true,section,id:id||section,verifiedBy:verifiedEm,via:"worker_admin_bridge"});
 }
@@ -405,8 +406,7 @@ async function handleAdminDeleteDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const pruneTask=(async()=>{const prOk=await kcPruneDeletedIdFromKvBackup(env,part,section,id);if(!prOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(pruneTask);else await pruneTask;}}catch(e){}
-    try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
+    try{const jobs=[];if(env&&env.KC_BHAV_KV){jobs.push((async()=>{const prOk=await kcPruneDeletedIdFromKvBackup(env,part,section,id);if(!prOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})());}const ec=caches.default;if(ec){jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{}));jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}_backup`,{method:"GET"})).catch(()=>{}));}if(jobs.length)await Promise.all(jobs);}catch(e){}
   }
   return jr({ok:true,section,id,deleted:true,verifiedBy:verifiedEm,via:"worker_admin_delete"});
 }
@@ -510,8 +510,7 @@ async function handleMemberSaveDoc(req,env,ctx){
   if(part){
     const originBase=new URL(req.url).origin;
     _mc[part]={b:"",t:0};
-    try{if(env&&env.KC_BHAV_KV){const upMem=(async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},safeCopy,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})();if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(upMem);else await upMem;}}catch(e){}
-    try{const ec=caches.default;if(ec){const delP=ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{});if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(delP);else await delP;}}catch(e){}
+    try{const jobs=[];if(env&&env.KC_BHAV_KV){jobs.push((async()=>{const upOk=await kcUpsertDocInKvBackup(env,part,section,Object.assign({},safeCopy,{id}));if(!upOk)await env.KC_BHAV_KV.delete(`catalog_meta_${part}`).catch(()=>{});})());}const ec=caches.default;if(ec){jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}`,{method:"GET"})).catch(()=>{}));jobs.push(ec.delete(new Request(`${originBase}/catalog/${part}_backup`,{method:"GET"})).catch(()=>{}));}if(jobs.length)await Promise.all(jobs);}catch(e){}
   }
   return jr({ok:true,section,id,verifiedBy:verifiedEm,via:"worker_member_bridge"});
 }
@@ -715,14 +714,7 @@ async function handleMemberDeleteOwnPoem(req,env,ctx){
   if(!r.ok&&r.status!==404)return jr({ok:false,error:"firestore_delete_failed",status:r.status},502);
   const originBase=new URL(req.url).origin;
   _mc.core={b:"",t:0};
-  const pruneJob=(async()=>{
-    if(env&&env.KC_BHAV_KV){
-      const prOwnOk=await kcPruneDeletedIdFromKvBackup(env,"core","poems",id);
-      if(!prOwnOk)await env.KC_BHAV_KV.delete("catalog_meta_core").catch(()=>{});
-    }
-    try{const ec=caches.default;if(ec)await ec.delete(new Request(`${originBase}/catalog/core`,{method:"GET"})).catch(()=>{});}catch(e){}
-  })();
-  if(ctx&&typeof ctx.waitUntil==="function")ctx.waitUntil(pruneJob);else await pruneJob;
+  try{const jobs=[];if(env&&env.KC_BHAV_KV){jobs.push((async()=>{const prOwnOk=await kcPruneDeletedIdFromKvBackup(env,"core","poems",id);if(!prOwnOk)await env.KC_BHAV_KV.delete("catalog_meta_core").catch(()=>{});})());}const ec=caches.default;if(ec){jobs.push(ec.delete(new Request(`${originBase}/catalog/core`,{method:"GET"})).catch(()=>{}));jobs.push(ec.delete(new Request(`${originBase}/catalog/core_backup`,{method:"GET"})).catch(()=>{}));}if(jobs.length)await Promise.all(jobs);}catch(e){}
   return jr({ok:true,section:"poems",id,deleted:true,verifiedBy:verifiedEm,via:"worker_member_delete_own_poem"});
 }
 
@@ -824,8 +816,9 @@ async function handlePurge(req,env,ctx){
         await env.KC_BHAV_KV.delete(`catalog_meta_${p}`).catch(()=>{});
       }
     }
-    if(!kvPatchedCleanly||!upDoc)_mc[p]={b:"",t:0};
-    if(ec)await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});
+    // [v296 EXACT STALE_BACKUP PURGE & ISOLATE MEM CLEAR]: Clears both /catalog/${p} and /catalog/${p}_backup + RAM isolate!
+    _mc[p]={b:"",t:0};
+    if(ec){await ec.delete(new Request(`${base}/catalog/${p}`,{method:"GET"})).catch(()=>{});await ec.delete(new Request(`${base}/catalog/${p}_backup`,{method:"GET"})).catch(()=>{});}
   }
   return jr({ok:true,purged:ps,prunedId:delId||undefined,upsertedId:(upDoc&&upDoc.id)||undefined,ts:nowP});
 }

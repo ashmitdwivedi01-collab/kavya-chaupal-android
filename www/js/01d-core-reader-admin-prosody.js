@@ -1452,7 +1452,11 @@ function deletePoem(id) {
     renderAll();
     if (typeof renderKavyaKoshTab === "function") try { renderKavyaKoshTab(); } catch (e) {}
     if (typeof renderAdminStudio === "function" && document.getElementById("admin-modal") && document.getElementById("admin-modal").classList.contains("open")) renderAdminStudio();
-    cloudDeleteDoc("poems", id).then(function() {
+    cloudDeleteDoc("poems", id).then(function(okDel) {
+      if (okDel === false) {
+        if (typeof showToast === "function") showToast("⚠️ क्लाउड से हटाने में त्रुटि — कृपया एडमिन लॉगिन व इंटरनेट जाँचकर पुनः प्रयास करें");
+        return;
+      }
       if (typeof showToast === "function") showToast("🗑️ रचना स्थायी रूप से हटाई गई ✓");
       renderAll();
     }).catch(function() { if (typeof showToast === "function") showToast("⚠️ क्लाउड से हटाने में त्रुटि"); });

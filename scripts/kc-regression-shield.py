@@ -206,7 +206,7 @@ def main():
     check("fbPageToken" not in j01 and "cloudSaveDoc(\"live_videos\"" not in j02, "SECURITY REGRESSION: Facebook Page Access Token must stay device-local!")
 
     check("KavyaBroadcastOverlayRenderer.java" in yml and "KavyaBroadcastAudioMixer.java" in yml, "REGRESSION: TV Broadcast Overlay Renderer or Audio Mixer missing in build-apk.yml!")
-    check("AVCProfileHigh" in yml and "BITRATE_MODE_CBR" in yml and "EDGE_MODE_HIGH_QUALITY" in yml, "REGRESSION: TV-grade High Profile CBR / Camera2 HQ tuning missing!")
+    check("AVCProfileHigh" in yml and "BITRATE_MODE_CBR" in yml and ("NOISE_REDUCTION_MODE_HIGH_QUALITY" in yml or "EDGE_MODE_HIGH_QUALITY" in yml), "REGRESSION: TV-grade High Profile CBR / Camera2 HQ tuning missing!")
     check("GL_SRC_ALPHA" in yml and "GLUtils.texImage2D" in yml and "uFilterMode" in yml, "REGRESSION: GPU Overlay alpha-blending or Studio Color Grading shader missing!")
     check("mixIntoMicPcm" in yml and "musicTracks: allRealTracks" in j02, "REGRESSION: Live Background Music Mixing into RTMP AAC stream missing!")
 
@@ -263,14 +263,14 @@ def main():
     check("bodyObj !== undefined && bodyObj !== null" in wrk and CUR_SVC in wrk, "REGRESSION: Cloudflare SFU empty-body /sessions/new fix missing in worker.js!")
     check("ovlState.showLiveBug = !localRecordOnly;" in yml and "isHwEncoderSupported" in yml and "uSharpStrength" in yml, "REGRESSION: Hardware 8K/4K/1080p prober / GPU luma unsharp-mask / LIVE-bug hide missing!")
     check("getAvailableStorageMb" in yml and "signalEndOfInputStream" in yml, "REGRESSION: Storage free-space guard or clean EOS flush missing in KavyaRtmpLiveActivity!")
-    check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and "TONEMAP_MODE_HIGH_QUALITY" in yml, "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
+    check("MediaFormat.MIMETYPE_VIDEO_HEVC" in yml and "BITRATE_MODE_VBR" in yml and ("TONEMAP_MODE_FAST" in yml or "TONEMAP_MODE_HIGH_QUALITY" in yml), "REGRESSION: 4K/8K HEVC, VBR, or Camera2 HQ Tonemap missing!")
     check("MediaStore.Downloads.EXTERNAL_CONTENT_URI" in yml, "REGRESSION: Android Downloads MediaStore fallback for .webm audio save missing!")
     check("kcPauseOtherReplayAudios" in j09 and "isShownInJustEnded" in j09, "REGRESSION: Swar-Sabha double replay echo mutex missing!")
     check("ssFilterPinPoemsInPlace" in j09 and "ss-pin-poem-search" in j09, "REGRESSION: मंच काव्य-पट्ट (pin drawer) poem search missing!")
     check("kcSaveOwnLocalProfileByEmail" in j01 and "kcFetchOwnPendingProfileFromCloud" in j01, "REGRESSION: New-user profile local+cloud persistence missing in 01-core!")
     check("diffSec <= 300" in read("www/js/10-telemetry-ranking-shelves.js") and "<= 300000" in read("www/js/10-telemetry-ranking-shelves.js") and "}, 600000);" in j01, "REGRESSION: 210s heartbeat / 5-min online window alignment missing!")
     check("kcStartNativeHdLocalRecordNow(" in j02 and "nativeRecQuality" in j02, "REGRESSION: Studio nativeRecQuality selector or shutter routing missing!")
-    check("if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }" in yml, "REGRESSION: Zero-GC local recording skip-RTMP guard missing!")
+    check(("if (localRecordOnly) { vEnc.releaseOutputBuffer(idx, false); continue; }" in yml or "if (localRecordOnly) { videoEncoder.releaseOutputBuffer(idx, false); continue; }" in yml), "REGRESSION: Zero-GC local recording skip-RTMP guard missing!")
     check("GL_FRAGMENT_PRECISION_HIGH" in yml, "REGRESSION: Safe GLES fragment precision guard missing!")
 
 
@@ -2556,6 +2556,22 @@ def main():
 
     # 263. v1.0.4 (v293) Zero-Defect Final Polish Seal (Call Bokeh active-accent + Web Bokeh z-index:1/isCameraReady + UI Snapshot Safety + Zero GLSL Dead Store — 1 check -> 1276 total!)
     check('b.classList.toggle("active-accent", !!_callBokeh.active)' in read("www/js/12-rtc-calling-screenshare.js") and 'var bkBtn = document.getElementById("kc-btn-bokeh");' in read("www/js/01c-core-calling-social.js") and "if (bkLvl > 0 && st.isCameraReady)" in _j02_284 and "[v293 ZERO-DOUBLE-READ SNAPSHOTS]" in _rtmp_284 and "float lc = rawLc;" not in _gl_284, "REGRESSION [v293 #1]: Call bokeh active-accent highlight, Web bokeh z-index/isCameraReady guard, UI snapshot safety, or GLSL dead-store cleanup missing!")
+
+    # 264. v1.0.4 (v294) Zero-Sparkle Low-Light 30fps Video + Permanent Zero-Demo-Poem-Resurrection Seal (2 checks -> 1278 total!)
+    check("[v294 LOW-ISO ZERO-GRAIN 50Hz SHUTTER]" in _rtmp_284 and "[v294 STOCK-BEATING ZERO-SPARKLE 30FPS ISP]" in _rtmp_284 and "[v294 GPU SHADOW-ADAPTIVE EDGE-PRESERVING DENOISER]" in _gl_284 and "[v294 SUNLIGHT-ONLY DEHAZE GATE]" in _gl_284 and "[v294 NOISE-PROOF SHARPENING]" in _gl_284 and "private volatile int sharpnessLevel = 0;" in _gl_284, "REGRESSION [v294 #1]: Low-ISO 50Hz shutter, HQ Noise Reduction + 30fps ISP, GPU shadow denoiser, sunlight-only dehaze gate, or zero-grain sharpness default missing!")
+    check("[v294 ZERO-DEMO-RESURRECTION]" in j01a and "var DEFAULT_POEMS = [];" in j01a and "kc_deleted_poem_ids_v1" in j01a and "[v294 KV-FIRST ZERO-RESURRECTION BACKUP]" in wrk and "_backup" in wrk and "?stale=1" not in wrk and "if (okDel === false)" in j01d, "REGRESSION [v294 #2]: Empty DEFAULT_POEMS, persistent deleted-poem tombstone, Worker KV-first & staleCk purge, or honest deletePoem failure check missing!")
+
+    # 265. v1.0.4 (v295) Zero-Hang 30fps Dual-Surface GPU + Async Start + Lock-Safe Stop + Cold-Boot Tombstone Seal (1 check -> 1279 total!)
+    check("[v295 ZERO-STUTTER 30FPS DUAL-SURFACE BUDGET]" in _gl_284 and "[v295 EARLY-BRANCH BOKEH MASK]" in _gl_284 and "[v295 ZERO-REOPEN-RACE SYNC EGL TEARDOWN]" in _gl_284 and "[v295 ZERO-ANR ASYNC RECORDING START]" in _rtmp_284 and "[v295 ZERO-HANG INSTANT STOP]" in _rtmp_284 and "videoCodecLock" in _rtmp_284 and "_bootDelPm" in j01a, "REGRESSION [v295 #1]: Dual-surface 30fps GPU budget, early-branch bokeh skip, sync EGL teardown, async recording start, lock-safe stop, or cold-boot poem tombstone missing!")
+
+    # 266. v1.0.4 (v296) Absolute Zero-Race Seal (Exact _backup Edge Purge + Start-Before-Stop Join + Post-Init Stop Enable + Smooth Denoise Feather — 1 check -> 1280 total!)
+    check("[v296 EXACT STALE_BACKUP PURGE & ISOLATE MEM CLEAR]" in wrk and "[v296 ZERO-LEAK ABORT]" in _rtmp_284 and "[v296 START-BEFORE-STOP JOIN]" in _rtmp_284 and "[v296 POST-INIT STOP ENABLE]" in _rtmp_284 and "CopyOnWriteArrayList" in _rtmp_284 and "[v296 SMOOTH-SKIN-FEATHER]" in _gl_284, "REGRESSION [v296 #1]: Exact _backup stale cache purge, start-before-stop join, zero-leak abort, CopyOnWriteArrayList publishers, or smooth skin denoise feather missing!")
+
+    # 267. v1.0.4 (v297) Zero-Deadlock Non-Blocking Drain + Fallback Codec Release + Async Start Catch Seal (1 check -> 1281 total!)
+    check("[v297 ZERO-DEADLOCK NON-BLOCKING DRAIN]" in _rtmp_284 and "if (needKfA) onNeedKeyframe(\"mux\");" in _rtmp_284 and "if (needKfV) onNeedKeyframe(\"mux\");" in _rtmp_284 and "catch (Throwable exStart)" in _rtmp_284 and "if (enc != null && enc != videoEncoder)" in _rtmp_284, "REGRESSION [v297 #1]: Zero-deadlock outside-lock onNeedKeyframe, non-blocking drain, fallback encoder cleanup, or async start catch missing!")
+
+    # 268. v1.0.4 (v298) Linearizable Worker KV/Edge Prune + Own-Poem Tombstone + Zero-Byte EOS + Serialized signalEndOfInputStream Seal (1 check -> 1282 total!)
+    check("[v298 LINEARIZABLE KV+EDGE SYNC]" in wrk and "[v298 ZERO-BYTE EOS FAST EXIT]" in _rtmp_284 and "MediaCodec vEos = videoEncoder;" in _rtmp_284 and "if (id) kcMarkPoemDeletedLocally(id);" in j01a, "REGRESSION [v298 #1]: Linearizable Worker KV/Edge sync, zero-byte EOS fast exit, serialized signalEndOfInputStream, or own-poem tombstone missing!")
 
     if failures:
         print(f"❌ KAVYA CHAUPAL REGRESSION SHIELD FAILED ({len(failures)} violation(s) out of {checks_run} checks):")
